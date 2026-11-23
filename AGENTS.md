@@ -14,6 +14,7 @@ acts as CTO: builds, and gives honest product advice, including "no".
 | `just check` | Format lint, unit tests, app build. **Must pass before every commit** |
 | `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed |
 | `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
+| `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt |
 | `just run` | Build and (re)launch the app |
 | `just logs` | Stream the app's logs |
 | `just format` | Fix formatting |
@@ -24,13 +25,16 @@ Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --
 
 | Path | What |
 |---|---|
-| `App/` | The thin app: menu bar mark, status popover, hotkey, the record → transcribe → paste flow (`AppModel.swift`) |
+| `App/` | The thin app: menu bar mark, status popover, hotkey, recording and pasting (`AppModel.swift`) |
 | `Packages/MorseKit/` | All logic, as Swift package targets, each testable without the app |
 | ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, logging |
 | ↳ `MorseAudio` | Mic capture, converted to 16 kHz mono as it arrives |
 | ↳ `MorseSpeech` | `SpeechToText` protocol and its engines (Parakeet via FluidAudio today) |
 | ↳ `MorseContext` | What the user is looking at: front app today; selection, focused field, screen later |
 | ↳ `MorseInsert` | Paste into the front app, clipboard restore, Accessibility check |
+| ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
+| ↳ `MorseEval`, `morse-eval` | Scoring and the `just eval` runner |
+| `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
 | `project.yml` | XcodeGen spec. `just gen` makes `Morse.xcodeproj`, which is not committed. **Never edit the .xcodeproj** |
 | `.agents/skills/` | Dev workflow skills (`.claude/skills` links here). Index: `.agents/skills/README.md` |
 | `docs/` | `PLAN.md`, decisions in `docs/adr/` |

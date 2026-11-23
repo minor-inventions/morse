@@ -20,6 +20,7 @@ build: gen
 # Build, then (re)launch the app
 run: build
     pkill -x Morse || true
+    for _ in $(seq 1 50); do pgrep -x Morse >/dev/null || break; sleep 0.1; done
     open "{{app}}"
 
 # Unit tests for MorseKit
@@ -32,6 +33,11 @@ test-e2e:
 
 # Format check, tests and an app build. Must pass before every commit.
 check: lint test build
+
+# Score dictation on the test set: code words right, word accuracy, speed.
+# Downloads ~400 MB once. `just eval --all` prints every prompt.
+eval *args:
+    cd Packages/MorseKit && swift run -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
 # Check formatting
 lint:

@@ -1,0 +1,36 @@
+import Foundation
+
+/// A list of prompts with the text Morse should produce for each. The synthetic
+/// set lives in `evals/synthetic.json`; recorded sets (issue #11) use the same shape.
+public struct TestSet: Codable, Sendable {
+    public var name: String
+    /// macOS `say` voices. Prompts take turns: prompt 0 gets the first voice, and so on.
+    public var voices: [String]
+    public var prompts: [Prompt]
+
+    public init(name: String, voices: [String], prompts: [Prompt]) {
+        self.name = name
+        self.voices = voices
+        self.prompts = prompts
+    }
+
+    public static func load(_ url: URL) throws -> TestSet {
+        try JSONDecoder().decode(TestSet.self, from: Data(contentsOf: url))
+    }
+
+    public func voice(for index: Int) -> String {
+        voices[index % voices.count]
+    }
+}
+
+public struct Prompt: Codable, Sendable {
+    public var id: String
+    /// What `say` speaks: the words as a person would say them out loud.
+    public var say: String?
+    /// A recorded clip instead of `say`, relative to the test set file.
+    public var audio: String?
+    /// What Morse should paste.
+    public var expected: String
+    /// Words that must come out spelled exactly like this.
+    public var codeWords: [String]
+}

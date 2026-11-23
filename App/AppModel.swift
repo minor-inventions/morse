@@ -4,6 +4,7 @@ import MorseAudio
 import MorseContext
 import MorseCore
 import MorseInsert
+import MorsePipeline
 import MorseSpeech
 import Observation
 
@@ -29,8 +30,9 @@ final class AppModel {
 
     let speechModels = SpeechModels(loader: ParakeetSpeech.loader)
     private let recorder = Recorder()
-    /// Read at transcribe time, so a model switch applies to the next dictation.
-    private var speech: (any SpeechToText)? { speechModels.engine }
+    /// Built from the current model at transcribe time, so a model switch
+    /// applies to the next dictation.
+    private var pipeline: Pipeline? { speechModels.engine.map { Pipeline(speech: $0) } }
     private let log = Log.make("app")
 
     init() {
@@ -56,7 +58,7 @@ final class AppModel {
     }
 
     private func press() {
-        guard speech != nil else {
+        guard pipeline != nil else {
             status = "Still getting ready. Try again in a moment."
             return
         }
@@ -77,45 +79,42 @@ final class AppModel {
     }
 
     private func finish(_ samples: [Float]) async {
-        let level = Audio.loudness(samples)
-        if level == 0 {
-            return fail(
-                "Morse got no sound from the microphone. Allow it in System Settings → Privacy & Security → Microphone."
-            )
-        }
-        guard level >= Audio.silence, samples.count >= Audio.shortest else {
-            phase = .idle
-            status = "Didn't hear anything. Hold ⌥Space the whole time you talk."
-            return
-        }
-        guard let speech else { return }
-
-        let started = ContinuousClock.now
+        guard let pipeline else { return }
         do {
-            let text = try await speech.transcribe(samples)
-            let took = started.duration(to: .now)
-            guard !text.isEmpty else {
+            let result = try await pipeline.run(samples, context: Context(), mode: .dictate)
+            switch result.outcome {
+            case .skip(.micBlocked):
+                fail(
+                    "Morse got no sound from the microphone. Allow it in System Settings → Privacy & Security → Microphone."
+                )
+            case .skip(.silence):
+                phase = .idle
+                status = "Didn't hear anything. Hold ⌥Space the whole time you talk."
+            case .skip(.noWords):
                 phase = .idle
                 status = "Didn't catch any words."
-                return
+            case .paste(let text):
+                await paste(text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero)
             }
-            lastText = text
-            let seconds = Double(samples.count) / Double(Audio.sampleRate)
-            let summary = String(format: "%.1fs of speech, %d ms to transcribe", seconds, took.milliseconds)
-            if Inserter.isAllowed(prompt: false) {
-                await Inserter.paste(text)
-                phase = .idle
-                status = summary
-            } else {
-                Inserter.copy(text)
-                fail(
-                    "Copied, not pasted. Allow Morse in System Settings → Privacy & Security → Accessibility to paste for you."
-                )
-            }
-            log.info("transcribed \(seconds, format: .fixed(precision: 1))s in \(took.milliseconds) ms")
         } catch {
             fail("Couldn't transcribe: \(error.localizedDescription)")
         }
+    }
+
+    private func paste(_ text: String, seconds: Double, took: Duration) async {
+        lastText = text
+        let summary = String(format: "%.1fs of speech, %d ms to transcribe", seconds, took.milliseconds)
+        if Inserter.isAllowed(prompt: false) {
+            await Inserter.paste(text)
+            phase = .idle
+            status = summary
+        } else {
+            Inserter.copy(text)
+            fail(
+                "Copied, not pasted. Allow Morse in System Settings → Privacy & Security → Accessibility to paste for you."
+            )
+        }
+        log.info("transcribed \(seconds, format: .fixed(precision: 1))s in \(took.milliseconds) ms")
     }
 
     private func fail(_ message: String) {
@@ -123,8 +122,4 @@ final class AppModel {
         status = message
         log.error("\(message, privacy: .public)")
     }
-}
-
-extension Duration {
-    var milliseconds: Int { Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000) }
 }
