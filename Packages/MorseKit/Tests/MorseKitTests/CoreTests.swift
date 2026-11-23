@@ -31,3 +31,32 @@ import Testing
         #expect(Audio.padded(long) == long)
     }
 }
+
+@Suite struct QuietEndTests {
+    let second = Audio.sampleRate
+    func tone(_ seconds: Int, level: Float) -> [Float] {
+        (0..<(seconds * Audio.sampleRate)).map { Float(sin(Double($0) / 10)) * level * 1.414 }
+    }
+
+    @Test("Two minutes of quiet after the talking is cut down to one second")
+    func trimsQuietTail() {
+        let clip = tone(3, level: 0.05) + tone(120, level: 0.0005)
+        let trimmed = Audio.trimmingQuietEnd(clip)
+        #expect(trimmed.count == 4 * second)
+        #expect(Audio.loudness(trimmed) > Audio.silence)
+    }
+
+    @Test("Quiet in the middle stays")
+    func keepsQuietMiddle() {
+        let clip = tone(2, level: 0.05) + tone(5, level: 0.0005) + tone(2, level: 0.05)
+        #expect(Audio.trimmingQuietEnd(clip).count == clip.count)
+    }
+
+    @Test("All quiet, or a blocked mic, is left for the pipeline to judge")
+    func allQuiet() {
+        let zeros = [Float](repeating: 0, count: 130 * Audio.sampleRate)
+        #expect(Audio.trimmingQuietEnd(zeros).count == zeros.count)
+        let hum = tone(10, level: 0.0005)
+        #expect(Audio.trimmingQuietEnd(hum).count == hum.count)
+    }
+}

@@ -49,6 +49,8 @@ final class AppModel {
     /// Starting the mic can take a few hundred ms. Doing it here, in order,
     /// keeps the main thread free to time key presses.
     private let audio = DispatchQueue(label: "fyi.savi.morse.audio")
+    /// Counts mic starts, so a late failure from an earlier one is ignored.
+    private var take = 0
     /// Built from the current model at transcribe time, so a model switch
     /// applies to the next dictation.
     private var pipeline: Pipeline? { speechModels.engine.map { Pipeline(speech: $0) } }
@@ -75,7 +77,9 @@ final class AppModel {
     }
 
     private func useKeys() {
-        if trigger.isListening { cancel() }
+        cancel()
+        timer?.cancel()
+        keyMonitor.catchEscape(false)
         trigger = Trigger(keys.layout)
         keyMonitor.use(keys)
         if phase == .idle { status = "Ready. \(howTo)" }
@@ -99,6 +103,7 @@ final class AppModel {
 
     /// A key event or time passing: let the trigger decide, then do what it says.
     private func handle(_ event: Trigger.Event) {
+        let handsFree = trigger.isHandsFree
         let commands = trigger.handle(event, at: ProcessInfo.processInfo.systemUptime)
         if event != .sound(loud: true) && event != .sound(loud: false) {
             let line = "\(event) → \(commands)"
@@ -107,7 +112,7 @@ final class AppModel {
         for command in commands {
             switch command {
             case .listen: listen()
-            case .finish: finish()
+            case .finish: finish(trimQuiet: handsFree)
             case .discard: cancel()
             }
         }
@@ -145,18 +150,21 @@ final class AppModel {
         }
         guard phase == .idle || phase == .problem else { return trigger.reset() }
         phase = .listening
+        take += 1
+        let take = take
         let recorder = recorder
         audio.async { [weak self] in
             do {
                 try recorder.start()
             } catch {
                 let message = "Couldn't start the microphone: \(error.localizedDescription)"
-                Task { @MainActor in self?.micFailed(message) }
+                Task { @MainActor in self?.micFailed(message, take: take) }
             }
         }
     }
 
-    private func micFailed(_ message: String) {
+    private func micFailed(_ message: String, take: Int) {
+        guard take == self.take, phase == .listening || phase == .working else { return }
         trigger.reset()
         keyMonitor.catchEscape(false)
         timer?.cancel()
@@ -173,18 +181,22 @@ final class AppModel {
         status = "Cancelled. \(howTo)"
     }
 
-    private func finish() {
+    /// Close the mic and transcribe. After hands-free, quiet at the end (up to
+    /// the two minutes that stopped it) is cut first: silence never reaches a model.
+    private func finish(trimQuiet: Bool) {
         guard phase == .listening else { return }
         phase = .working
         let recorder = recorder
         audio.async { [weak self] in
-            let samples = recorder.stop()
+            let heard = recorder.stop()
+            let samples = trimQuiet ? Audio.trimmingQuietEnd(heard) : heard
             Task { @MainActor in await self?.transcribe(samples) }
         }
     }
 
     private func transcribe(_ samples: [Float]) async {
-        guard let pipeline else { return }
+        // Not working any more if the mic failed to start: keep that message.
+        guard phase == .working, let pipeline else { return }
         do {
             let result = try await pipeline.run(samples, context: Context(), mode: .dictate)
             switch result.outcome {

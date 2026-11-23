@@ -62,6 +62,13 @@ public enum Shortcut: Codable, Hashable, Sendable {
 
     public static let optionSpace = Shortcut.combo(key: 49, modifiers: .option)
 
+    /// A combination someone can set: it needs ⌃, ⌥ or ⌘. Without one, the
+    /// key (or its capital, with ⇧) could no longer be typed.
+    public init?(key: Int, modifiers: Modifiers) {
+        guard !modifiers.subtracting(.shift).isEmpty else { return nil }
+        self = .combo(key: key, modifiers: modifiers)
+    }
+
     /// A modifier on its own, which only counts when pressed and released alone.
     public var isLone: Bool {
         if case .modifier = self { true } else { false }

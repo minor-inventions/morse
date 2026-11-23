@@ -72,6 +72,15 @@ import Testing
         #expect(key.keyCode == code)
     }
 
+    @Test("A combination needs ⌃, ⌥ or ⌘, so plain or capital letters still type")
+    func recordable() {
+        #expect(Shortcut(key: 0, modifiers: []) == nil)
+        #expect(Shortcut(key: 0, modifiers: .shift) == nil)
+        #expect(Shortcut(key: 0, modifiers: .option) == .combo(key: 0, modifiers: .option))
+        #expect(Shortcut(key: 2, modifiers: [.control, .shift]) != nil)
+        #expect(Shortcut(key: 0, modifiers: .command) != nil)
+    }
+
     @Test("Only lone modifiers are lone")
     func lone() {
         #expect(Shortcut.modifier(.rightOption).isLone)

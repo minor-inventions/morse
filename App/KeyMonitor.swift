@@ -25,7 +25,7 @@ final class KeyMonitor {
     /// Ignore every key, while Settings records a new shortcut.
     var paused = false {
         didSet {
-            let names: [KeyboardShortcuts.Name] = [.dictate, .dictateTap]
+            let names: [KeyboardShortcuts.Name] = [.dictate, .dictateTap, .cancelListening]
             paused ? KeyboardShortcuts.disable(names) : KeyboardShortcuts.enable(names)
         }
     }
@@ -42,7 +42,16 @@ final class KeyMonitor {
         // Never left on from a previous run that quit while listening.
         KeyboardShortcuts.setShortcut(nil, for: .cancelListening)
         KeyboardShortcuts.onKeyDown(for: .cancelListening) { [weak self] in self?.onEvent(.escape) }
+    }
 
+    /// Watching every key and click is only needed for a lone modifier, to
+    /// tell right ⌥ alone from ⌥e. With only combinations set, nothing is watched.
+    private func watch(_ on: Bool) {
+        guard on == monitors.isEmpty else { return }
+        guard on else {
+            monitors.forEach(NSEvent.removeMonitor)
+            return monitors = []
+        }
         let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
         if let global = NSEvent.addGlobalMonitorForEvents(
             matching: mask,
@@ -82,6 +91,7 @@ final class KeyMonitor {
             }
         }
         for name in unused { KeyboardShortcuts.setShortcut(nil, for: name) }
+        watch(!lone.isEmpty)
     }
 
     /// While listening, Esc belongs to Morse.
@@ -154,9 +164,7 @@ extension Shortcut {
     }
 
     init?(key: UInt16, flags: NSEvent.ModifierFlags) {
-        let modifiers = Modifiers(flags)
-        guard !modifiers.isEmpty else { return nil }
-        self = .combo(key: Int(key), modifiers: modifiers)
+        self.init(key: Int(key), modifiers: Modifiers(flags))
     }
 }
 

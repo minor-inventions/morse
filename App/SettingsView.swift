@@ -65,7 +65,7 @@ struct ShortcutsSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("Keys", selection: $model.keys.separate) {
+                Picker("Keys", selection: separate) {
                     Text("One key").tag(false)
                     Text("Separate keys for hold and tap").tag(true)
                 }
@@ -105,6 +105,17 @@ struct ShortcutsSettings: View {
         }
         .formStyle(.grouped)
     }
+
+    /// Switching to two keys starts with the one key as the hold key, so
+    /// dictation keeps working while the tap key is set.
+    private var separate: Binding<Bool> {
+        Binding(
+            get: { model.keys.separate },
+            set: { separate in
+                if separate && model.keys.hold == nil { model.keys.hold = model.keys.one }
+                model.keys.separate = separate
+            })
+    }
 }
 
 /// A button that shows a shortcut and records a new one: a combination like
@@ -124,9 +135,16 @@ struct ShortcutField: View {
                 .frame(minWidth: 180)
         }
         .onDisappear(perform: stop)
+        // Switching to another app mid-recording would leave dictation paused.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
     }
 
+    /// The field recording now, if any: starting another one stops it.
+    @MainActor private static var stopCurrent: (() -> Void)?
+
     private func start() {
+        Self.stopCurrent?()
+        Self.stopCurrent = stop
         recording = true
         monitor.paused = true
         modifiers = ModifierKey.allCases.map(LoneKey.init)
@@ -138,6 +156,7 @@ struct ShortcutField: View {
     private func stop() {
         guard recording else { return }
         recording = false
+        Self.stopCurrent = nil
         monitor.paused = false
         if let events { NSEvent.removeMonitor(events) }
         events = nil
