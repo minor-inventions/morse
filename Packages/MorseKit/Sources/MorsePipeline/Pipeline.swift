@@ -3,6 +3,7 @@ import MorseContext
 import MorseCore
 import MorseModels
 import MorseSpeech
+import Synchronization
 
 /// What the user wants done with what they said.
 public enum Mode: Sendable, Equatable {
@@ -29,6 +30,51 @@ public struct Context: Sendable, Equatable {
     public init(frontApp: FrontApp? = nil, words: WordList = .empty) {
         self.frontApp = frontApp
         self.words = words
+    }
+}
+
+extension Context {
+    /// What's in front, with the names in its project when it's a terminal
+    /// running Claude Code. Takes up to a project scan, so it's started on key down.
+    public static func lookUp(_ front: FrontApp?, with lookup: ProjectLookup) async -> Context {
+        var context = Context(frontApp: front)
+        if let front, ClaudeCodeFinder.isTerminal(front), let found = await lookup.lookUp(front) {
+            context.words = found.words
+        }
+        return context
+    }
+
+    /// `lookup`'s context if it's ready within `limit`, else nil. After a quick
+    /// tap the scan may still be running: the text is pasted without the
+    /// project's words rather than late, and the scan finishes for next time.
+    public static func ready(_ lookup: Task<Context, Never>, within limit: Duration) async -> Context? {
+        // Not a task group: a group waits for every child, so it would wait for the scan anyway.
+        let once = Once()
+        return await withCheckedContinuation { continuation in
+            let timer = Task {
+                try? await Task.sleep(for: limit)
+                if once.claim() { continuation.resume(returning: nil) }
+            }
+            Task {
+                let context = await lookup.value
+                if once.claim() {
+                    timer.cancel()
+                    continuation.resume(returning: context)
+                }
+            }
+        }
+    }
+}
+
+/// True for the first caller only, from any thread.
+private final class Once: Sendable {
+    private let claimed = Mutex(false)
+
+    func claim() -> Bool {
+        claimed.withLock { claimed in
+            defer { claimed = true }
+            return !claimed
+        }
     }
 }
 

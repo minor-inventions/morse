@@ -276,6 +276,21 @@ private struct Folder {
         #expect(scanner.scan(folder.url).files.isEmpty)
     }
 
+    @Test(
+        "Folders macOS guards with a permission prompt are never scanned",
+        arguments: ["Documents/app", "Desktop/app", "Downloads/app", "Library/Mobile Documents/x"])
+    func notProtected(path: String) {
+        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(path)
+        #expect(ProjectScanner.isProtected(folder))
+        #expect(ProjectScanner().scan(folder) == ProjectNames())
+    }
+
+    @Test("Other folders under home can be scanned")
+    func notProtectedElsewhere() {
+        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("code/DocumentsApp")
+        #expect(!ProjectScanner.isProtected(folder))
+    }
+
     @Test("The home folder is never scanned")
     func notHome() {
         let names = ProjectScanner().scan(FileManager.default.homeDirectoryForCurrentUser)
@@ -450,5 +465,52 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         let result = try await Pipeline(speech: Heard(text: "open app model dot swift"))
             .run(speech, context: Context(), mode: .dictate)
         #expect(result.outcome == .paste("open app model dot swift"))
+    }
+}
+
+@Suite struct ContextLookupTests {
+    @Test("A terminal running Claude Code gives a context with the project's words")
+    func terminalWithClaude() async throws {
+        let folder = try Folder()
+        defer { folder.remove() }
+        try folder.write("AppModel.swift")
+        let table = FakeProcesses(fakes: [
+            process(100, parent: 1, "Terminal"),
+            process(101, parent: 100, "claude", executable: claudeBinary, folder: folder.url.path),
+        ])
+        let context = await Context.lookUp(terminal, with: ProjectLookup(table: table))
+        #expect(context.frontApp == terminal)
+        #expect(context.words.entries.contains { $0.written == "AppModel.swift" })
+    }
+
+    @Test("Any other app gives a context with no extra words")
+    func otherApp() async {
+        let notes = FrontApp(name: "Notes", bundleID: "com.apple.Notes", pid: 100)
+        let table = FakeProcesses(fakes: [
+            process(100, parent: 1, "Notes"),
+            process(101, parent: 100, "claude", executable: claudeBinary, folder: "/tmp"),
+        ])
+        let context = await Context.lookUp(notes, with: ProjectLookup(table: table))
+        #expect(context.words.entries.isEmpty)
+    }
+
+    @Test("A lookup still running after the limit is given up on, not waited for")
+    func slowLookupSkipped() async {
+        let slow = Task<Context, Never> {
+            try? await Task.sleep(for: .seconds(5))
+            return Context(words: WordList(entries: [.init(said: "late", written: "Late")]))
+        }
+        defer { slow.cancel() }
+        let started = ContinuousClock.now
+        let context = await Context.ready(slow, within: .milliseconds(20))
+        #expect(context == nil)
+        #expect(started.duration(to: .now) < .seconds(1))
+    }
+
+    @Test("A finished lookup is used")
+    func readyLookupUsed() async {
+        let words = WordList(entries: [.init(said: "app model", written: "AppModel")])
+        let done = Task<Context, Never> { Context(words: words) }
+        #expect(await Context.ready(done, within: .seconds(1))?.words == words)
     }
 }

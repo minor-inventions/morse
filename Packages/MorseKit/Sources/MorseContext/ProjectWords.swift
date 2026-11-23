@@ -13,18 +13,20 @@ public actor ProjectWords {
 
     public init(scanner: ProjectScanner = ProjectScanner(), freshFor: Duration = .seconds(30)) {
         self.scanner = scanner
-        self.freshFor = TimeInterval(freshFor.components.seconds)
+        self.freshFor = Double(freshFor.components.seconds) + Double(freshFor.components.attoseconds) / 1e18
     }
 
     /// The words for the project in `folder`: cached, or scanned now if
     /// there's nothing fresh. A scan takes at most the scanner's time limit.
     public func words(for folder: URL, now: Date = .now) -> WordList {
+        // Looking for .git above a protected folder would itself ask for permission.
+        guard !ProjectScanner.isProtected(folder) else { return .empty }
         let root = ProjectScanner.projectRoot(containing: folder)
         if let hit = cache[root], now.timeIntervalSince(hit.scanned) < freshFor { return hit.words }
+        // Names aren't kept past their use: stale projects are dropped.
+        cache = cache.filter { now.timeIntervalSince($0.value.scanned) < freshFor }
         let words = scanner.scan(root).words
-        if cache.count >= Self.mostProjects, cache[root] == nil,
-            let oldest = cache.min(by: { $0.value.scanned < $1.value.scanned })?.key
-        {
+        if cache.count >= Self.mostProjects, let oldest = cache.min(by: { $0.value.scanned < $1.value.scanned })?.key {
             cache[oldest] = nil
         }
         cache[root] = (words, now)

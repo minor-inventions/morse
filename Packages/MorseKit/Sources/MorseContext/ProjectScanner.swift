@@ -50,6 +50,17 @@ public struct ProjectScanner: Sendable {
 
     /// The repository `folder` is in (the nearest folder above it with `.git`),
     /// or `folder` itself when it's not in one.
+    /// Folders macOS asks permission for before an app may read them. A
+    /// project there is skipped rather than show the user a prompt.
+    public static func isProtected(_ folder: URL) -> Bool {
+        let path = folder.standardizedFileURL.path
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        let protected =
+            ["Documents", "Desktop", "Downloads", "Library/Mobile Documents", "Library/CloudStorage"]
+            .map { home + "/" + $0 } + ["/Volumes"]
+        return protected.contains { path == $0 || path.hasPrefix($0 + "/") }
+    }
+
     public static func projectRoot(containing folder: URL) -> URL {
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
         var candidate = folder.standardizedFileURL
@@ -69,7 +80,7 @@ public struct ProjectScanner: Sendable {
         let root = root.standardizedFileURL
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
         // A terminal sitting in ~ or / isn't a project.
-        guard root.path != home.path, root.path != "/" else { return names }
+        guard root.path != home.path, root.path != "/", !Self.isProtected(root) else { return names }
 
         let deadline = ContinuousClock.now.advanced(by: timeLimit)
         var seen = (files: Set<String>(), folders: Set<String>(), symbols: Set<String>(), modules: Set<String>())
@@ -145,12 +156,22 @@ public struct ProjectScanner: Sendable {
     }
 
     // swift-format-ignore
-    nonisolated(unsafe) private static let declaration = try! Regex(
-        #"^([ \t]*)((?:(?:public|private|internal|fileprivate|open|static|final|class|export|default|async|override|abstract|pub|nonisolated|mutating|indirect|@\w+(?:\([^)]*\))?)\s+)*)(class|struct|enum|protocol|actor|extension|func|interface|type|def|fn|function|trait|typealias|object|let|var|const)\s+([A-Za-z_][A-Za-z0-9_]*)"#
+    private static let declaration = try! NSRegularExpression(
+        pattern:
+            #"^([ \t]*)((?:(?:public|private|internal|fileprivate|open|static|final|class|export|default|async|override|abstract|pub|nonisolated|mutating|indirect|@\w+(?:\([^)]*\))?)\s+)*)(class|struct|enum|protocol|actor|extension|func|interface|type|def|fn|function|trait|typealias|object|let|var|const)\s+([A-Za-z_][A-Za-z0-9_]*)"#
     )
     // swift-format-ignore
-    nonisolated(unsafe) private static let importLine = try! Regex(
-        #"^(?:@\w+\s+)*import\s+(?:(?:class|struct|enum|protocol|func|var|typealias)\s+)?([A-Za-z_][A-Za-z0-9_]*)"#)
+    private static let importLine = try! NSRegularExpression(
+        pattern: #"^(?:@\w+\s+)*import\s+(?:(?:class|struct|enum|protocol|func|var|typealias)\s+)?([A-Za-z_][A-Za-z0-9_]*)"#)
+
+    /// The capture groups of `regex`'s first match in `line`, or nil if it doesn't match.
+    private static func groups(_ regex: NSRegularExpression, in line: String) -> [Substring]? {
+        let range = NSRange(line.startIndex..., in: line)
+        guard let match = regex.firstMatch(in: line, range: range) else { return nil }
+        return (1..<match.numberOfRanges).map { index in
+            Range(match.range(at: index), in: line).map { line[$0] } ?? ""
+        }
+    }
 
     static let typeKinds: Set<String> = [
         "class", "struct", "enum", "protocol", "actor", "extension", "interface", "trait", "object",
@@ -164,18 +185,14 @@ public struct ProjectScanner: Sendable {
         var currentType: String?
         for line in text.split(whereSeparator: \.isNewline) {
             let line = String(line)
-            if let match = line.firstMatch(of: importLine), let module = match.output[1].substring {
+            if let module = groups(importLine, in: line)?.first {
                 modules.append(String(module))
                 continue
             }
-            guard let match = line.firstMatch(of: declaration),
-                let indentText = match.output[1].substring,
-                let modifiers = match.output[2].substring,
-                let kindText = match.output[3].substring,
-                let nameText = match.output[4].substring
-            else { continue }
-            let kind = String(kindText)
-            let name = String(nameText)
+            guard let found = groups(declaration, in: line), found.count == 4 else { continue }
+            let (indentText, modifiers) = (found[0], found[1])
+            let kind = String(found[2])
+            let name = String(found[3])
             let indent = indentText.reduce(0) { $0 + ($1 == "\t" ? 4 : 1) }
             let isStatic = modifiers.contains("static")
 
