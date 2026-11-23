@@ -1,11 +1,15 @@
 import Foundation
 import MorseContext
 import MorseCore
+import MorseModels
 import MorseSpeech
 
-/// What the user wants done with what they said. Dictation is the only one today.
+/// What the user wants done with what they said.
 public enum Mode: Sendable, Equatable {
+    /// Exactly what was said. Never leaves the Mac.
     case dictate
+    /// What was said, lightly cleaned up by the user's chosen model.
+    case clean
 }
 
 /// What the user was looking at when they pressed the key. Read on keypress only.
@@ -36,6 +40,15 @@ public struct Dictation: Sendable, Equatable {
     public let outcome: Outcome
     /// Time from reading the word list to the text being ready, or nil if the clip never reached the model.
     public let took: Duration?
+    /// How cleanup went, in `.clean` mode once there were words to clean.
+    public var cleanup: CleanupReport? = nil
+}
+
+public enum CleanupReport: Sendable, Equatable {
+    /// The cleaned text is what's pasted. `took` is the time in the cleanup model.
+    case cleaned(took: Duration)
+    /// The plain transcript is pasted instead, and this is why.
+    case failed(CleanupError)
 }
 
 /// The steps between letting go of the key and pasting: check the clip is
@@ -46,10 +59,19 @@ public struct Pipeline: Sendable {
     public let speech: any SpeechToText
     /// Read on every run, so edits to the word file apply to the next dictation.
     public let words: any WordSource
+    /// Nil when the user hasn't added a key: `.clean` then pastes the plain text.
+    public let cleanup: (any Cleanup)?
+    /// How long to wait for the cleanup model before pasting the plain text.
+    public let cleanupTimeout: Duration
 
-    public init(speech: any SpeechToText, words: any WordSource = WordList.empty) {
+    public init(
+        speech: any SpeechToText, words: any WordSource = WordList.empty, cleanup: (any Cleanup)? = nil,
+        cleanupTimeout: Duration = .seconds(4)
+    ) {
         self.speech = speech
         self.words = words
+        self.cleanup = cleanup
+        self.cleanupTimeout = cleanupTimeout
     }
 
     /// `samples` are 16 kHz mono. Throws if the speech model fails.
@@ -68,6 +90,66 @@ public struct Pipeline: Sendable {
         let heard = try await speech.transcribe(samples, words: list)
         let text = list.spell(heard)
         let took = started.duration(to: .now)
-        return Dictation(outcome: text.isEmpty ? .skip(.noWords) : .paste(text), took: took)
+        guard !text.isEmpty else { return Dictation(outcome: .skip(.noWords), took: took) }
+        guard mode == .clean else { return Dictation(outcome: .paste(text), took: took) }
+
+        let (pasted, report) = await clean(text)
+        return Dictation(outcome: .paste(pasted), took: took, cleanup: report)
+    }
+
+    /// Cleans `text` up, or returns it as it was with the reason. Never throws:
+    /// whatever goes wrong, what the user said still gets pasted.
+    private func clean(_ text: String) async -> (String, CleanupReport) {
+        guard let cleanup else { return (text, .failed(.noKey)) }
+        let started = ContinuousClock.now
+        do {
+            let reply = try await withTimeout(cleanupTimeout) { try await cleanup.clean(text) }
+            let cleaned = Self.trimmed(reply)
+            guard !cleaned.isEmpty, !Self.adds(cleaned, to: text) else { return (text, .failed(.unusable)) }
+            return (cleaned, .cleaned(took: started.duration(to: .now)))
+        } catch let error as CleanupError {
+            return (text, .failed(error))
+        } catch {
+            return (text, .failed(.unreachable))
+        }
+    }
+
+    /// Strips spaces and any `<transcript>` tags the model echoed back.
+    static func trimmed(_ reply: String) -> String {
+        reply.replacingOccurrences(of: "<transcript>", with: "")
+            .replacingOccurrences(of: "</transcript>", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Light cleanup only removes and fixes, so a reply much longer than what
+    /// was said ("Sure! Here's…"), or mostly made of words the user never said
+    /// (an answer to a dictated question), means the model added something.
+    /// Room is left for punctuation, capitals and the odd fixed word.
+    static func adds(_ cleaned: String, to said: String) -> Bool {
+        if cleaned.count > said.count + max(20, said.count / 4) { return true }
+        let saidWords = Set(words(said))
+        let replyWords = words(cleaned)
+        guard !replyWords.isEmpty else { return false }
+        let theirs = replyWords.filter(saidWords.contains).count
+        return Double(theirs) < Double(replyWords.count) * 0.6
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+    }
+}
+
+/// Runs `work`, or throws `CleanupError.timeout` once `limit` passes.
+private func withTimeout(
+    _ limit: Duration, _ work: @escaping @Sendable () async throws -> String
+) async throws -> String {
+    try await withThrowingTaskGroup(of: String.self) { group in
+        group.addTask(operation: work)
+        group.addTask {
+            try await Task.sleep(for: limit)
+            throw CleanupError.timeout
+        }
+        defer { group.cancelAll() }
+        return try await group.next()!
     }
 }

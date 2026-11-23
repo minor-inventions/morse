@@ -1,0 +1,168 @@
+import Foundation
+import Testing
+
+@testable import MorseModels
+@testable import MorsePipeline
+@testable import MorseSpeech
+
+/// Stands in for the speech model: always hears the same words.
+private struct Heard: SpeechToText {
+    let name = "Fake"
+    let text: String
+    func transcribe(_ samples: [Float]) async throws -> String { text }
+}
+
+/// Stands in for the cleanup model. Replies with `reply`, or throws, after
+/// `delay`, and remembers what it was sent.
+private actor FakeCleanup: Cleanup {
+    nonisolated let name = "Fake Model"
+    private let reply: Result<String, CleanupError>
+    private let delay: Duration
+    private(set) var sent: [String] = []
+
+    init(_ reply: Result<String, CleanupError>, delay: Duration = .zero) {
+        self.reply = reply
+        self.delay = delay
+    }
+
+    func clean(_ text: String) async throws -> String {
+        sent.append(text)
+        try await Task.sleep(for: delay)
+        return try reply.get()
+    }
+}
+
+/// One second of a quiet tone: loud enough to count as speech.
+private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
+private let said = "so um I think we should we should ship it today"
+
+@Suite struct CleanupPipelineTests {
+    @Test("Holding the cleanup key pastes the cleaned text")
+    func pastesCleanedText() async throws {
+        let model = FakeCleanup(.success("I think we should ship it today."))
+        let pipeline = Pipeline(speech: Heard(text: said), cleanup: model)
+        let result = try await pipeline.run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste("I think we should ship it today."))
+        guard case .cleaned = result.cleanup else {
+            Issue.record("not cleaned: \(String(describing: result.cleanup))"); return
+        }
+        #expect(await model.sent == [said])
+    }
+
+    @Test("Plain dictation never reaches the cleanup model")
+    func dictationStaysLocal() async throws {
+        let model = FakeCleanup(.success("anything"))
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: model)
+            .run(speech, context: Context(), mode: .dictate)
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == nil)
+        #expect(await model.sent.isEmpty)
+    }
+
+    @Test("Silence never reaches the cleanup model either")
+    func silenceStaysLocal() async throws {
+        let model = FakeCleanup(.success("You"))
+        let result = try await Pipeline(speech: Heard(text: "You"), cleanup: model)
+            .run(Array(repeating: Float(0.0005), count: 16_000), context: Context(), mode: .clean)
+        #expect(result.outcome == .skip(.silence))
+        #expect(await model.sent.isEmpty)
+    }
+
+    @Test("No key: the plain text is pasted, and why")
+    func noKey() async throws {
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: nil)
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == .failed(.noKey))
+    }
+
+    @Test(
+        "When the provider fails, the plain text is pasted, and why",
+        arguments: [CleanupError.badKey, .offline, .unreachable, .busy, .server(500)])
+    func providerFails(error: CleanupError) async throws {
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: FakeCleanup(.failure(error)))
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == .failed(error))
+    }
+
+    @Test("A slow provider times out, and the plain text is pasted")
+    func timeout() async throws {
+        let slow = FakeCleanup(.success("too late"), delay: .seconds(10))
+        let pipeline = Pipeline(speech: Heard(text: said), cleanup: slow, cleanupTimeout: .milliseconds(50))
+        let started = ContinuousClock.now
+        let result = try await pipeline.run(speech, context: Context(), mode: .clean)
+        #expect(started.duration(to: .now) < .seconds(2))
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == .failed(.timeout))
+    }
+
+    @Test(
+        "A reply that adds to what was said isn't pasted",
+        arguments: [
+            "Sure! Here's the cleaned-up text: I think we should ship it today. Let me know if you'd like any other changes to the wording.",
+            "",
+        ])
+    func repliesThatAdd(reply: String) async throws {
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: FakeCleanup(.success(reply)))
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == .failed(.unusable))
+    }
+
+    @Test("A short answer to a dictated question isn't pasted in place of the question")
+    func answersAreNotCleanup() async throws {
+        let question = "what's two plus two"
+        let result = try await Pipeline(speech: Heard(text: question), cleanup: FakeCleanup(.success("Four.")))
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(question))
+        #expect(result.cleanup == .failed(.unusable))
+    }
+
+    @Test(
+        "Cleanup that fixes grammar and cuts repeats is kept",
+        arguments: [
+            ("so um I think we should we should ship it today", "So I think we should ship it today."),
+            (
+                "open the read me and uh fix the typo in the second paragraph no the third paragraph",
+                "Open the README and fix the typo in the third paragraph."
+            ),
+            ("we're gonna need to refactor this", "We're going to need to refactor this."),
+        ])
+    func realCleanupKept(said: String, cleaned: String) async throws {
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: FakeCleanup(.success(cleaned)))
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(cleaned))
+    }
+
+    @Test("Not set up yet: the reason reaches the popover, and nothing is sent")
+    func notSetUp() async throws {
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: Unavailable(.badAddress))
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == .failed(.badAddress))
+    }
+
+    @Test("Spaces and echoed tags around the reply are trimmed")
+    func trimsReply() async throws {
+        let result = try await Pipeline(
+            speech: Heard(text: said), cleanup: FakeCleanup(.success("\n<transcript>Ship it today.</transcript>\n"))
+        ).run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste("Ship it today."))
+    }
+}
+
+@Suite struct CleanupMessageTests {
+    @Test("No key says exactly what to do")
+    func noKeyMessage() {
+        #expect(CleanupError.noKey.message(provider: "Anthropic") == "Add a key in Settings to clean up.")
+    }
+
+    @Test("Other failures say the plain text went in, and what went wrong")
+    func failureMessage() {
+        #expect(
+            CleanupError.badKey.message(provider: "Anthropic")
+                == "Pasted without cleanup: Anthropic didn't accept your key. Check it in Settings.")
+        #expect(CleanupError.offline.message(provider: "OpenAI") == "Pasted without cleanup: you're offline.")
+    }
+}
