@@ -46,10 +46,7 @@ struct SettingsView: View {
                     ContentUnavailableView(
                         "Words", systemImage: Section.words.symbol,
                         description: Text("Coming soon: teach Morse names and terms it gets wrong."))
-                case .cleanup:
-                    CleanupSettingsView(
-                        settings: model.cleanup, shortcut: model.cleanupKeys.label ?? "the cleanup key",
-                        dictateKey: model.dictateKeys.label ?? "Dictation")
+                case .cleanup: CleanupSettingsView(settings: model.cleanup)
                 }
             }
             .navigationTitle(section.title)
@@ -59,24 +56,42 @@ struct SettingsView: View {
     }
 }
 
-/// Each action's keys: one that holds or taps, or a key for each.
+/// The dictation keys: one that holds or taps, or a key for each.
 struct ShortcutsSettings: View {
     @Bindable var model: AppModel
 
     var body: some View {
         Form {
-            KeysSection(
-                title: "Dictation", verb: "talk", keys: $model.dictateKeys, monitor: model.keyMonitor)
-            KeysSection(
-                title: "Cleanup", verb: "get a cleaned-up version", keys: $model.cleanupKeys,
-                monitor: model.keyMonitor)
             Section {
+                Picker("Keys", selection: separate) {
+                    Text("One key").tag(false)
+                    Text("Separate keys for hold and tap").tag(true)
+                }
+                if model.keys.separate {
+                    LabeledContent("Hold to talk") {
+                        ShortcutField(shortcut: $model.keys.hold, monitor: model.keyMonitor)
+                    }
+                    LabeledContent("Tap to start and stop") {
+                        ShortcutField(shortcut: $model.keys.tap, monitor: model.keyMonitor)
+                    }
+                } else {
+                    LabeledContent("Dictate") {
+                        ShortcutField(shortcut: $model.keys.one, monitor: model.keyMonitor)
+                    }
+                }
+            } header: {
+                Text("Dictation")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(
+                        model.keys.separate
+                            ? "Hold one key to talk until you let go. Tap the other to talk hands-free until you tap it again."
+                            : "Hold the key to talk until you let go. Tap it to talk hands-free until you tap it again."
+                    )
+                    Text(
                         "A modifier like right ⌥ works on its own, and still types ⌥ characters. Hands-free: Esc cancels, and 2 minutes of silence stops it."
                     )
-                    if model.dictateKeys.usesFunctionKey || model.cleanupKeys.usesFunctionKey {
+                    if model.keys.usesFunctionKey {
                         Text(
                             "To stop macOS using 🌐 Fn too, set \"Press 🌐 key to\" to \"Do Nothing\" in System Settings → Keyboard."
                         )
@@ -88,55 +103,15 @@ struct ShortcutsSettings: View {
         }
         .formStyle(.grouped)
     }
-}
-
-/// One action's keys: a single key, or separate hold and tap keys.
-struct KeysSection: View {
-    let title: String
-    /// What holding the key does: "talk".
-    let verb: String
-    @Binding var keys: KeyBindings
-    let monitor: KeyMonitor
-
-    var body: some View {
-        Section {
-            Picker("Keys", selection: separate) {
-                Text("One key").tag(false)
-                Text("Separate keys for hold and tap").tag(true)
-            }
-            if keys.separate {
-                LabeledContent("Hold") {
-                    ShortcutField(shortcut: $keys.hold, monitor: monitor)
-                }
-                LabeledContent("Tap to start and stop") {
-                    ShortcutField(shortcut: $keys.tap, monitor: monitor)
-                }
-            } else {
-                LabeledContent("Key") {
-                    ShortcutField(shortcut: $keys.one, monitor: monitor)
-                }
-            }
-        } header: {
-            Text(title)
-        } footer: {
-            Text(
-                keys.separate
-                    ? "Hold one key to \(verb) until you let go. Tap the other to start hands-free, and tap it again to finish."
-                    : "Hold the key to \(verb) until you let go. Or tap it to start hands-free, and tap it again to finish."
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
-        }
-    }
 
     /// Switching to two keys starts with the one key as the hold key, so
-    /// the action keeps working while the tap key is set.
+    /// dictation keeps working while the tap key is set.
     private var separate: Binding<Bool> {
         Binding(
-            get: { keys.separate },
+            get: { model.keys.separate },
             set: { separate in
-                if separate && keys.hold == nil { keys.hold = keys.one }
-                keys.separate = separate
+                if separate && model.keys.hold == nil { model.keys.hold = model.keys.one }
+                model.keys.separate = separate
             })
     }
 }
@@ -243,13 +218,10 @@ struct SpeechModelSettings: View {
     }
 }
 
-/// Which model cleans up what you say with the cleanup key, and its key. Nothing is
+/// Which model cleans up what you say, and its key. Nothing is
 /// picked until the user picks it.
 struct CleanupSettingsView: View {
     @Bindable var settings: CleanupSettings
-    /// The cleanup and dictation shortcuts, as shown: "⌥⇧Space".
-    let shortcut: String
-    let dictateKey: String
     @State private var key = ""
     @State private var keyError: String?
 
@@ -326,8 +298,8 @@ struct CleanupSettingsView: View {
     private var footer: some View {
         Text(
             settings.provider == nil
-                ? "Use \(shortcut) to get what you said with grammar fixed and repeats cut, nothing added. Pick a provider and add your own key to turn it on. Until then \(shortcut) pastes exactly what you said."
-                : "Only what you say with \(shortcut) is sent, as text, only to \(settings.destination). \(dictateKey) never leaves your Mac."
+                ? "Cleanup gives you what you said with grammar fixed and repeats cut, nothing added. Pick a provider and add your own key. A switch to turn it on comes next; until then Morse pastes exactly what you said."
+                : "Once cleanup is on, what you say is sent as text only to \(settings.destination). Nothing is sent yet: a switch to turn it on comes next."
         )
         .font(.caption)
         .foregroundStyle(.secondary)

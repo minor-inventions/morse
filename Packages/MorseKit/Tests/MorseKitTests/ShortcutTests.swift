@@ -100,13 +100,6 @@ import Testing
         #expect(keys.active == [.main: .optionSpace])
     }
 
-    @Test("Cleanup's default is one key, ⌥⇧Space, which holds or taps")
-    func defaultCleanup() {
-        let keys = KeyBindings.load(from: defaults, key: "cleanupKeys", default: .cleanup)
-        #expect(keys.active == [.main: .combo(key: 49, modifiers: [.option, .shift])])
-        #expect(keys.layout == .oneKey(lone: false))
-    }
-
     @Test("Saved keys survive a restart")
     func roundTrip() {
         var keys = KeyBindings.dictate

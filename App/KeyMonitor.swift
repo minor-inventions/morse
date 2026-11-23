@@ -1,33 +1,18 @@
 import AppKit
 import KeyboardShortcuts
 import MorseKeys
-import MorsePipeline
 
 extension KeyboardShortcuts.Name {
     /// The one dictation key, or the hold key when there are two.
     static let dictate = Self("dictate")
     static let dictateTap = Self("dictateTap")
-    /// The same for cleanup.
-    static let cleanup = Self("cleanup")
-    static let cleanupTap = Self("cleanupTap")
-    static let actionKeys: [KeyboardShortcuts.Name] = [.dictate, .dictateTap, .cleanup, .cleanupTap]
-
-    /// The system hotkey name for one key of one action.
-    static func of(_ mode: Mode, _ key: Trigger.Key) -> Self {
-        switch (mode, key) {
-        case (.dictate, .tap): .dictateTap
-        case (.dictate, _): .dictate
-        case (.clean, .tap): .cleanupTap
-        case (.clean, _): .cleanup
-        }
-    }
     /// Esc, registered only while Morse is listening, so it doesn't also
     /// reach the app in front.
     static let cancelListening = Self("cancelListening")
 }
 
-/// Watches for each action's keys (dictate, clean up) anywhere on the Mac and
-/// reports them as `Trigger` events for that action.
+/// Watches for the dictation keys anywhere on the Mac and reports them as
+/// `Trigger` events.
 ///
 /// Combinations (⌥Space) are system hotkeys: macOS hands them to Morse and
 /// the app in front never sees them. A lone modifier can't be a hotkey, so it's
@@ -35,35 +20,28 @@ extension KeyboardShortcuts.Name {
 /// pasting) allows. Monitors only watch: right ⌥ still reaches the front app.
 @MainActor
 final class KeyMonitor {
-    /// Which action's key it was (nil for Esc, which belongs to whichever is listening).
-    var onEvent: (Mode?, Trigger.Event) -> Void = { _, _ in }
-
-    /// One key of one action.
-    private struct Slot: Hashable {
-        var mode: Mode
-        var key: Trigger.Key
-    }
+    var onEvent: (Trigger.Event) -> Void = { _ in }
 
     /// Ignore every key, while Settings records a new shortcut.
     var paused = false {
         didSet {
-            let names = KeyboardShortcuts.Name.actionKeys + [.cancelListening]
+            let names: [KeyboardShortcuts.Name] = [.dictate, .dictateTap, .cancelListening]
             paused ? KeyboardShortcuts.disable(names) : KeyboardShortcuts.enable(names)
         }
     }
 
-    private var lone: [Slot: LoneKey] = [:]
-    private var combos: [KeyboardShortcuts.Name: Slot] = [:]
+    private var lone: [Trigger.Key: LoneKey] = [:]
+    private var combos: [KeyboardShortcuts.Name: Trigger.Key] = [:]
     private var monitors: [Any] = []
 
     init() {
-        for name in KeyboardShortcuts.Name.actionKeys {
+        for name in [KeyboardShortcuts.Name.dictate, .dictateTap] {
             KeyboardShortcuts.onKeyDown(for: name) { [weak self] in self?.combo(name, down: true) }
             KeyboardShortcuts.onKeyUp(for: name) { [weak self] in self?.combo(name, down: false) }
         }
         // Never left on from a previous run that quit while listening.
         KeyboardShortcuts.setShortcut(nil, for: .cancelListening)
-        KeyboardShortcuts.onKeyDown(for: .cancelListening) { [weak self] in self?.onEvent(nil, .escape) }
+        KeyboardShortcuts.onKeyDown(for: .cancelListening) { [weak self] in self?.onEvent(.escape) }
     }
 
     /// Watching every key and click is only needed for a lone modifier, to
@@ -96,23 +74,20 @@ final class KeyMonitor {
         }
     }
 
-    /// Start listening for each action's keys, replacing whatever was set before.
-    func use(_ keys: [Mode: KeyBindings]) {
+    /// Start listening for `keys`, replacing whatever was set before.
+    func use(_ keys: KeyBindings) {
         lone = [:]
         combos = [:]
-        var unused = Set(KeyboardShortcuts.Name.actionKeys)
-        for (mode, bindings) in keys {
-            for (role, shortcut) in bindings.active {
-                let slot = Slot(mode: mode, key: role)
-                switch shortcut {
-                case .modifier(let key):
-                    lone[slot] = LoneKey(key)
-                case .combo:
-                    let name = KeyboardShortcuts.Name.of(mode, role)
-                    KeyboardShortcuts.setShortcut(shortcut.hotkey, for: name)
-                    combos[name] = slot
-                    unused.remove(name)
-                }
+        var unused: Set<KeyboardShortcuts.Name> = [.dictate, .dictateTap]
+        for (role, shortcut) in keys.active {
+            switch shortcut {
+            case .modifier(let key):
+                lone[role] = LoneKey(key)
+            case .combo:
+                let name: KeyboardShortcuts.Name = role == .tap ? .dictateTap : .dictate
+                KeyboardShortcuts.setShortcut(shortcut.hotkey, for: name)
+                combos[name] = role
+                unused.remove(name)
             }
         }
         for name in unused { KeyboardShortcuts.setShortcut(nil, for: name) }
@@ -127,22 +102,22 @@ final class KeyMonitor {
     }
 
     private func combo(_ name: KeyboardShortcuts.Name, down: Bool) {
-        guard let slot = combos[name] else { return }
+        guard let role = combos[name] else { return }
         if down { otherInput() }
-        onEvent(slot.mode, down ? .down(slot.key) : .up(slot.key))
+        onEvent(down ? .down(role) : .up(role))
     }
 
     private func handle(_ event: NSEvent) {
         guard !paused else { return }
         if event.type == .flagsChanged {
             let held = ModifierKey.held(in: event.modifierFlags)
-            for (slot, var key) in lone {
+            for (role, var key) in lone {
                 let change = key.modifiers(held)
-                lone[slot] = key
+                lone[role] = key
                 switch change {
-                case .pressed: onEvent(slot.mode, .down(slot.key))
-                case .released: onEvent(slot.mode, .up(slot.key))
-                case .interrupted: onEvent(slot.mode, .interrupted(slot.key))
+                case .pressed: onEvent(.down(role))
+                case .released: onEvent(.up(role))
+                case .interrupted: onEvent(.interrupted(role))
                 case nil: break
                 }
             }
@@ -153,10 +128,10 @@ final class KeyMonitor {
 
     /// A key or click that isn't a modifier: any lone modifier held now is part of a chord.
     private func otherInput() {
-        for (slot, var key) in lone {
+        for (role, var key) in lone {
             let change = key.otherInput()
-            lone[slot] = key
-            if change == .interrupted { onEvent(slot.mode, .interrupted(slot.key)) }
+            lone[role] = key
+            if change == .interrupted { onEvent(.interrupted(role)) }
         }
     }
 }
