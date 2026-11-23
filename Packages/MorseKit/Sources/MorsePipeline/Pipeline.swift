@@ -22,9 +22,13 @@ extension Mode {
 /// What the user was looking at when they pressed the key. Read on keypress only.
 public struct Context: Sendable, Equatable {
     public var frontApp: FrontApp?
+    /// Words from what's in front, like the names in the project Claude Code
+    /// is working on. The pipeline's own word sources win where both say the same thing.
+    public var words: WordList
 
-    public init(frontApp: FrontApp? = nil) {
+    public init(frontApp: FrontApp? = nil, words: WordList = .empty) {
         self.frontApp = frontApp
+        self.words = words
     }
 }
 
@@ -81,6 +85,18 @@ public struct Pipeline: Sendable {
         self.cleanupTimeout = cleanupTimeout
     }
 
+    /// The words a run with `context` will use: the context's, then the
+    /// pipeline's own sources on top, so the user's words win clashes.
+    public func words(for context: Context) -> WordList {
+        context.words.adding(words.load())
+    }
+
+    /// Gets the speech model ready for `context`'s words while the user is
+    /// still talking, so it doesn't happen after they let go of the key.
+    public func prepare(_ context: Context) async {
+        await speech.prepare(words: words(for: context))
+    }
+
     /// `samples` are 16 kHz mono. Throws if the speech model fails.
     public func run(_ samples: [Float], context: Context, mode: Mode) async throws -> Dictation {
         // Too short to tell a blocked mic from a quick press.
@@ -92,7 +108,7 @@ public struct Pipeline: Sendable {
         }
 
         let started = ContinuousClock.now
-        let list = words.load()
+        let list = words(for: context)
         // Two steps: the model listens for the listed words, so it hears
         // "parakeet" rather than "parapet"; then the list writes them the
         // user's way ("app model dot swift" → AppModel.swift).
