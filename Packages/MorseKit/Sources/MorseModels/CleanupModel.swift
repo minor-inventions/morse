@@ -34,23 +34,23 @@ public struct CleanupModel: Identifiable, Hashable, Sendable {
 
     public static let claudeHaiku = CleanupModel(
         id: "claude-haiku-5-5", name: "Claude Haiku 5.5", provider: .anthropic,
-        purpose: "Fastest. Plenty for cleanup.", effort: "low", thinking: "disabled")
+        purpose: "Fastest, lowest cost.", effort: "low", thinking: "disabled")
     public static let claudeSonnet = CleanupModel(
         id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", provider: .anthropic,
-        purpose: "Slower, more careful with long rambles.", effort: "low", thinking: "between_tools")
+        purpose: "Slower, more careful.", effort: "low", thinking: "between_tools")
     public static let claudeOpus = CleanupModel(
         id: "claude-opus-5-5", name: "Claude Opus 5.5", provider: .anthropic,
-        purpose: "Slowest. Rarely worth it for cleanup.", effort: "low")
+        purpose: "Slowest, most careful, highest cost.", effort: "low")
     public static let gptLuna = CleanupModel(
         id: "gpt-6-luna", name: "GPT-6 Luna", provider: .openAICompatible,
-        purpose: "OpenAI's fastest.", reasoningEffort: "none")
+        purpose: "OpenAI. Fastest, lowest cost.", reasoningEffort: "none")
     public static let gptTerra = CleanupModel(
         id: "gpt-6.1-terra", name: "GPT-6.1 Terra", provider: .openAICompatible,
-        purpose: "OpenAI, more careful.", reasoningEffort: "none")
+        purpose: "OpenAI. Slower, more careful.", reasoningEffort: "none")
 
     public static let all: [CleanupModel] = [.claudeHaiku, .claudeSonnet, .claudeOpus, .gptLuna, .gptTerra]
 
-    /// The suggested models for `provider`; the first is the default.
+    /// The listed models for `provider`. None is a default: the user picks.
     public static func suggested(for provider: CleanupProvider) -> [CleanupModel] {
         all.filter { $0.provider == provider }
     }

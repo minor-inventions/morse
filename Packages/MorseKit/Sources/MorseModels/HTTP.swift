@@ -18,7 +18,8 @@ extension HTTP {
     /// HTTP failures into `CleanupError`s. Never logs bodies: they hold what
     /// the user said.
     func postJSON(_ url: URL, headers: [String: String], body: [String: Any]) async throws -> [String: Any] {
-        var request = URLRequest(url: url, timeoutInterval: 10)
+        // The pipeline gives up sooner (4s); this only stops a request outliving it.
+        var request = URLRequest(url: url, timeoutInterval: 5)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }

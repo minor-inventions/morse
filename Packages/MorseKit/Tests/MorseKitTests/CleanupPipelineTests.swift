@@ -110,6 +110,39 @@ private let said = "so um I think we should we should ship it today"
         #expect(result.cleanup == .failed(.unusable))
     }
 
+    @Test("A short answer to a dictated question isn't pasted in place of the question")
+    func answersAreNotCleanup() async throws {
+        let question = "what's two plus two"
+        let result = try await Pipeline(speech: Heard(text: question), cleanup: FakeCleanup(.success("Four.")))
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(question))
+        #expect(result.cleanup == .failed(.unusable))
+    }
+
+    @Test(
+        "Cleanup that fixes grammar and cuts repeats is kept",
+        arguments: [
+            ("so um I think we should we should ship it today", "So I think we should ship it today."),
+            (
+                "open the read me and uh fix the typo in the second paragraph no the third paragraph",
+                "Open the README and fix the typo in the third paragraph."
+            ),
+            ("we're gonna need to refactor this", "We're going to need to refactor this."),
+        ])
+    func realCleanupKept(said: String, cleaned: String) async throws {
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: FakeCleanup(.success(cleaned)))
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(cleaned))
+    }
+
+    @Test("Not set up yet: the reason reaches the popover, and nothing is sent")
+    func notSetUp() async throws {
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: Unavailable(.badAddress))
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == .failed(.badAddress))
+    }
+
     @Test("Spaces and echoed tags around the reply are trimmed")
     func trimsReply() async throws {
         let result = try await Pipeline(

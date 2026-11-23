@@ -46,7 +46,7 @@ final class AppModel {
     init() {
         for (shortcut, mode) in [(KeyboardShortcuts.Name.dictate, Mode.dictate), (.cleanup, .clean)] {
             KeyboardShortcuts.onKeyDown(for: shortcut) { [weak self] in self?.press(mode) }
-            KeyboardShortcuts.onKeyUp(for: shortcut) { [weak self] in self?.release() }
+            KeyboardShortcuts.onKeyUp(for: shortcut) { [weak self] in self?.release(mode) }
         }
         Task { await prepare() }
     }
@@ -82,8 +82,9 @@ final class AppModel {
         }
     }
 
-    private func release() {
-        guard phase == .listening else { return }
+    /// Only the shortcut that started the recording can stop it.
+    private func release(_ mode: Mode) {
+        guard phase == .listening, mode == self.mode else { return }
         let samples = recorder.stop()
         released = .now
         phase = .working
@@ -127,12 +128,16 @@ final class AppModel {
         case .cleaned(let cleanTook):
             summary += ", \(cleanTook.milliseconds) ms to clean up with \(model ?? "your model")"
             log.info(
-                "cleaned up by \(self.cleanup.provider.rawValue, privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms"
+                "cleaned up by \(self.cleanup.provider?.rawValue ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms"
             )
         case .failed(let error):
-            problem = error.message(provider: cleanup.destination)
+            if error.needsAttention {
+                problem = error.message(provider: cleanup.destination)
+            } else {
+                summary = error.message(provider: cleanup.destination)
+            }
             log.error(
-                "cleanup by \(self.cleanup.provider.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)"
+                "cleanup by \(self.cleanup.provider?.rawValue ?? "none", privacy: .public) failed: \(String(describing: error), privacy: .public)"
             )
         case nil: break
         }

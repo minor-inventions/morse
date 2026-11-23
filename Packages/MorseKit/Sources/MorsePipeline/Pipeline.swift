@@ -110,10 +110,20 @@ public struct Pipeline: Sendable {
     }
 
     /// Light cleanup only removes and fixes, so a reply much longer than what
-    /// was said means the model added something ("Sure! Here's…", an answer).
-    /// Room is left for punctuation and capitals.
+    /// was said ("Sure! Here's…"), or mostly made of words the user never said
+    /// (an answer to a dictated question), means the model added something.
+    /// Room is left for punctuation, capitals and the odd fixed word.
     static func adds(_ cleaned: String, to said: String) -> Bool {
-        cleaned.count > said.count + max(20, said.count / 4)
+        if cleaned.count > said.count + max(20, said.count / 4) { return true }
+        let saidWords = Set(words(said))
+        let replyWords = words(cleaned)
+        guard !replyWords.isEmpty else { return false }
+        let theirs = replyWords.filter(saidWords.contains).count
+        return Double(theirs) < Double(replyWords.count) * 0.6
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
     }
 }
 

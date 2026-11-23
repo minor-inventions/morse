@@ -2,19 +2,20 @@ import Foundation
 import Observation
 
 /// What the user picked for cleanup in Settings: provider, model, server
-/// address, and whether a key is saved. Choices go in preferences; keys go in
-/// the Keychain only.
+/// address, and whether a key is saved. Nothing is picked out of the box.
+/// Choices go in preferences; keys go in the Keychain only.
 @MainActor
 @Observable
 public final class CleanupSettings {
-    public var provider: CleanupProvider {
-        didSet { defaults.set(provider.rawValue, forKey: Keys.provider) }
+    /// Nil until the user picks one: cleanup is off.
+    public var provider: CleanupProvider? {
+        didSet { defaults.set(provider?.rawValue, forKey: Keys.provider) }
     }
-    /// The Anthropic model's id.
-    public var anthropicModel: String {
+    /// The Anthropic model's id, once picked.
+    public var anthropicModel: String? {
         didSet { defaults.set(anthropicModel, forKey: Keys.anthropicModel) }
     }
-    /// Any model the OpenAI-compatible server knows, typed or picked.
+    /// Any model the OpenAI-compatible server knows.
     public var openAIModel: String {
         didSet { defaults.set(openAIModel, forKey: Keys.openAIModel) }
     }
@@ -22,8 +23,8 @@ public final class CleanupSettings {
     public var baseURL: String {
         didSet { defaults.set(baseURL, forKey: Keys.baseURL) }
     }
-    /// Providers with a key in the Keychain, so Settings can say so without reading it.
-    public private(set) var keyed: Set<CleanupProvider> = []
+    /// Bumped when a key is saved or removed, so views asking `hasKey` update.
+    private var keysChanged = 0
 
     private enum Keys {
         static let provider = "cleanupProvider"
@@ -38,65 +39,95 @@ public final class CleanupSettings {
     public init(defaults: UserDefaults = .standard, keys: any KeyStore = Keychain()) {
         self.defaults = defaults
         self.keys = keys
-        provider = defaults.string(forKey: Keys.provider).flatMap(CleanupProvider.init(rawValue:)) ?? .anthropic
-        anthropicModel = defaults.string(forKey: Keys.anthropicModel) ?? CleanupModel.claudeHaiku.id
-        openAIModel = defaults.string(forKey: Keys.openAIModel) ?? CleanupModel.gptLuna.id
-        baseURL = defaults.string(forKey: Keys.baseURL) ?? OpenAICompatibleCleanup.openAI.absoluteString
-        keyed = Set(CleanupProvider.allCases.filter { keys.contains($0.rawValue) })
+        provider = defaults.string(forKey: Keys.provider).flatMap(CleanupProvider.init(rawValue:))
+        anthropicModel = defaults.string(forKey: Keys.anthropicModel)
+        openAIModel = defaults.string(forKey: Keys.openAIModel) ?? ""
+        baseURL = defaults.string(forKey: Keys.baseURL) ?? ""
     }
 
-    public func hasKey(for provider: CleanupProvider) -> Bool { keyed.contains(provider) }
+    /// The Keychain item for the current choice: one for Anthropic, one per
+    /// server for OpenAI-compatible, so a key only goes where it was saved for.
+    private var account: String? {
+        switch provider {
+        case nil: nil
+        case .anthropic: "anthropic"
+        case .openAICompatible: server.map { "openai-compatible:\($0.host() ?? "")" }
+        }
+    }
 
-    /// Saves `key` in the Keychain, trimmed of the spaces and newlines a paste brings along.
-    public func setKey(_ key: String, for provider: CleanupProvider) throws {
+    /// Whether a key is saved for the current provider and server. Doesn't read it.
+    public var hasKey: Bool {
+        _ = keysChanged
+        return account.map(keys.contains) ?? false
+    }
+
+    /// Saves `key` for the current provider and server, trimmed of the spaces
+    /// and newlines a paste brings along.
+    public func setKey(_ key: String) throws {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { return try removeKey(for: provider) }
-        try keys.setKey(key, for: provider.rawValue)
-        keyed.insert(provider)
+        guard let account else { return }
+        try keys.setKey(key.isEmpty ? nil : key, for: account)
+        keysChanged += 1
     }
 
-    public func removeKey(for provider: CleanupProvider) throws {
-        try keys.setKey(nil, for: provider.rawValue)
-        keyed.remove(provider)
+    public func removeKey() throws {
+        guard let account else { return }
+        try keys.setKey(nil, for: account)
+        keysChanged += 1
+    }
+
+    /// The OpenAI-compatible server, if the address is usable: https, or
+    /// plain http only to this Mac.
+    var server: URL? {
+        let text = baseURL.trimmingCharacters(in: .whitespaces)
+        guard let url = URL(string: text), url.host()?.isEmpty == false else { return nil }
+        switch url.scheme?.lowercased() {
+        case "https": return url
+        case "http": return Self.isThisMac(url) ? url : nil
+        default: return nil
+        }
     }
 
     /// Whether the chosen server needs a key. Servers on this Mac (Ollama) don't.
     public var needsKey: Bool {
-        provider == .anthropic || !Self.isLocal(URL(string: baseURL))
+        provider != .openAICompatible || !Self.isThisMac(server)
     }
 
-    /// The display name of who the text goes to, for the popover and Settings.
+    /// Who the text goes to, for the popover and Settings.
     public var destination: String {
         switch provider {
+        case nil: return "nobody"
         case .anthropic: return "Anthropic"
         case .openAICompatible:
-            guard let host = URL(string: baseURL)?.host() else { return "the server" }
+            guard let server, let host = server.host() else { return "the server" }
             if host == "api.openai.com" { return "OpenAI" }
-            return Self.isLocal(URL(string: baseURL)) ? "the server on this Mac" : host
+            return Self.isThisMac(server) ? "the server on this Mac" : host
         }
     }
 
     /// The cleanup engine for the current choices, reading the key from the
-    /// Keychain. Nil when a key is needed and there isn't one.
-    public func makeCleanup() -> (any Cleanup)? {
-        let key = keys.key(for: provider.rawValue)
-        guard key != nil || !needsKey else { return nil }
+    /// Keychain. When something's missing, an `Unavailable` that says what.
+    public func makeCleanup() -> any Cleanup {
         switch provider {
+        case nil:
+            return Unavailable(.noKey)
         case .anthropic:
-            let model = CleanupModel(id: anthropicModel) ?? .claudeHaiku
-            return AnthropicCleanup(model: model, key: key ?? "")
+            guard let model = anthropicModel.flatMap(CleanupModel.init(id:)) else { return Unavailable(.noModel) }
+            guard let key = account.flatMap(keys.key) else { return Unavailable(.noKey) }
+            return AnthropicCleanup(model: model, key: key)
         case .openAICompatible:
-            guard let url = URL(string: baseURL.trimmingCharacters(in: .whitespaces)), url.host() != nil else {
-                return nil
-            }
+            guard let server else { return Unavailable(.badAddress) }
             let model = openAIModel.trimmingCharacters(in: .whitespaces)
-            return OpenAICompatibleCleanup(
-                baseURL: url, model: model.isEmpty ? CleanupModel.gptLuna.id : model, key: key)
+            guard !model.isEmpty else { return Unavailable(.noModel) }
+            let key = account.flatMap(keys.key)
+            guard key != nil || !needsKey else { return Unavailable(.noKey) }
+            return OpenAICompatibleCleanup(baseURL: server, model: model, key: key)
         }
     }
 
-    static func isLocal(_ url: URL?) -> Bool {
+    /// Loopback only. A `.local` name or a LAN address is another machine.
+    static func isThisMac(_ url: URL?) -> Bool {
         guard let host = url?.host()?.lowercased() else { return false }
-        return host == "localhost" || host == "127.0.0.1" || host == "::1" || host.hasSuffix(".local")
+        return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]"
     }
 }

@@ -12,9 +12,14 @@ default), and holds:
 
 - the transcript of that one recording, as text, and nothing else: no audio, no app name, no
   screen, no clipboard, no history;
-- sent only to the provider and server picked in Settings → Cleanup, over https (plain http
-  only to a server on the Mac itself, for Ollama);
+- sent only to the provider and server picked in Settings → Cleanup, over https. Plain http
+  is allowed only to this Mac itself (localhost, 127.0.0.1, ::1), for Ollama; any other http
+  address is refused, `.local` names and LAN addresses included;
 - with the user's key, which lives in the macOS Keychain, never in a file or preferences.
+  Each server has its own key, so changing the address never sends a key somewhere else.
+
+Nothing is picked out of the box: cleanup stays off until the user chooses a provider and
+model and adds a key.
 
 Plain dictation (⌥Space) never goes online. With no key, Morse sends nothing and pastes the
 plain text. If the request fails or takes over 4 seconds, Morse pastes the plain text and

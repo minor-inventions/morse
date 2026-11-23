@@ -21,50 +21,104 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
         return (CleanupSettings(defaults: defaults, keys: keys), defaults, keys)
     }
 
-    @Test("Out of the box: Anthropic's fastest model, no key, so no cleanup")
-    func defaults() {
-        let (settings, _, _) = fresh()
-        #expect(settings.provider == .anthropic)
-        #expect(settings.anthropicModel == "claude-haiku-5-5")
-        #expect(settings.openAIModel == "gpt-6-luna")
-        #expect(settings.baseURL == "https://api.openai.com/v1")
-        #expect(settings.makeCleanup() == nil)
+    /// Why cleanup can't run with these settings, or nil if it can.
+    private func reason(_ settings: CleanupSettings) -> CleanupError? {
+        (settings.makeCleanup() as? Unavailable)?.reason
     }
 
-    @Test("With a key, cleanup uses the chosen provider and model")
-    func withKey() throws {
+    @Test("Out of the box nothing is picked, so nothing is sent and the popover asks for a key")
+    func nothingPicked() {
         let (settings, _, _) = fresh()
-        try settings.setKey(" sk-ant-123 \n", for: .anthropic)
+        #expect(settings.provider == nil)
+        #expect(settings.anthropicModel == nil)
+        #expect(settings.openAIModel == "")
+        #expect(settings.baseURL == "")
+        #expect(reason(settings) == .noKey)
+    }
+
+    @Test("Anthropic needs a model and a key, then uses them")
+    func anthropic() throws {
+        let (settings, _, _) = fresh()
+        settings.provider = .anthropic
+        #expect(reason(settings) == .noModel)
         settings.anthropicModel = "claude-sonnet-5-5"
+        #expect(reason(settings) == .noKey)
+        try settings.setKey(" sk-ant-123 \n")
         let cleanup = try #require(settings.makeCleanup() as? AnthropicCleanup)
         #expect(cleanup.model == .claudeSonnet)
-        #expect(settings.hasKey(for: .anthropic))
+        #expect(settings.hasKey)
     }
 
     @Test("Ollama on this Mac needs no key; OpenAI does")
     func keyOnlyWhereNeeded() throws {
         let (settings, _, _) = fresh()
         settings.provider = .openAICompatible
-        #expect(settings.makeCleanup() == nil)
+        settings.baseURL = "https://api.openai.com/v1"
+        settings.openAIModel = "gpt-6-luna"
+        #expect(reason(settings) == .noKey)
 
         settings.baseURL = "http://localhost:11434/v1"
         settings.openAIModel = "llama3.2"
         let cleanup = try #require(settings.makeCleanup() as? OpenAICompatibleCleanup)
         #expect(cleanup.model == "llama3.2")
         #expect(cleanup.baseURL.absoluteString == "http://localhost:11434/v1")
+        #expect(settings.destination == "the server on this Mac")
+    }
+
+    @Test(
+        "Plain http only goes to this Mac; other addresses must be https",
+        arguments: [
+            "http://192.168.1.20:11434/v1", "http://studio.local:11434/v1", "http://example.com/v1", "not a url",
+        ]
+    )
+    func httpOnlyLocally(address: String) throws {
+        let (settings, _, _) = fresh()
+        settings.provider = .openAICompatible
+        settings.openAIModel = "llama3.2"
+        settings.baseURL = address
+        try settings.setKey("sk-123")
+        #expect(reason(settings) == .badAddress)
+    }
+
+    @Test("Another Mac on the network isn't \"this Mac\", so it needs a key")
+    func dotLocalIsNotThisMac() {
+        let (settings, _, _) = fresh()
+        settings.provider = .openAICompatible
+        settings.baseURL = "https://studio.local/v1"
+        settings.openAIModel = "llama3.2"
+        #expect(settings.needsKey)
+        #expect(settings.destination == "studio.local")
+    }
+
+    @Test("A key saved for one server is never sent to another")
+    func keyPerServer() throws {
+        let (settings, _, _) = fresh()
+        settings.provider = .openAICompatible
+        settings.openAIModel = "gpt-6-luna"
+        settings.baseURL = "https://api.openai.com/v1"
+        try settings.setKey("sk-openai")
+        #expect(settings.hasKey)
+
+        settings.baseURL = "https://openrouter.ai/api/v1"
+        #expect(!settings.hasKey)
+        #expect(reason(settings) == .noKey)
+
+        settings.baseURL = "http://localhost:11434/v1"
+        let local = try #require(settings.makeCleanup() as? OpenAICompatibleCleanup)
+        #expect(local.key == nil)
     }
 
     @Test("Choices survive a restart; the key never goes in preferences")
     func persistence() throws {
         let (settings, defaults, keys) = fresh()
-        settings.provider = .openAICompatible
-        settings.openAIModel = "gpt-6.1-terra"
-        try settings.setKey("sk-secret-value", for: .openAICompatible)
+        settings.provider = .anthropic
+        settings.anthropicModel = "claude-haiku-5-5"
+        try settings.setKey("sk-secret-value")
 
         let again = CleanupSettings(defaults: defaults, keys: keys)
-        #expect(again.provider == .openAICompatible)
-        #expect(again.openAIModel == "gpt-6.1-terra")
-        #expect(again.hasKey(for: .openAICompatible))
+        #expect(again.provider == .anthropic)
+        #expect(again.anthropicModel == "claude-haiku-5-5")
+        #expect(again.hasKey)
         let saved = defaults.dictionaryRepresentation().values.map { "\($0)" }.joined()
         #expect(!saved.contains("sk-secret-value"))
     }
@@ -72,10 +126,12 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
     @Test("Removing the key turns cleanup off again")
     func removeKey() throws {
         let (settings, _, _) = fresh()
-        try settings.setKey("sk-ant-123", for: .anthropic)
-        try settings.removeKey(for: .anthropic)
-        #expect(!settings.hasKey(for: .anthropic))
-        #expect(settings.makeCleanup() == nil)
+        settings.provider = .anthropic
+        settings.anthropicModel = "claude-haiku-5-5"
+        try settings.setKey("sk-ant-123")
+        try settings.removeKey()
+        #expect(!settings.hasKey)
+        #expect(reason(settings) == .noKey)
     }
 }
 

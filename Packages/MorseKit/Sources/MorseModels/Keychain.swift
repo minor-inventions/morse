@@ -15,7 +15,8 @@ extension KeyStore {
 }
 
 /// API keys as generic passwords in the user's login Keychain, never in a
-/// file or preferences. One item per provider.
+/// file or preferences. One item per provider, and per server for
+/// OpenAI-compatible ones, so a key only ever goes where it was saved for.
 public struct Keychain: KeyStore {
     public let service: String
 
@@ -49,13 +50,20 @@ public struct Keychain: KeyStore {
         return SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess
     }
 
+    /// Updates an existing key in place, so a failed save never loses the old one.
     public func setKey(_ key: String?, for account: String) throws {
-        let deleted = SecItemDelete(base(account) as CFDictionary)
-        guard deleted == errSecSuccess || deleted == errSecItemNotFound else { throw Failure(status: deleted) }
-        guard let key else { return }
+        guard let key else {
+            let deleted = SecItemDelete(base(account) as CFDictionary)
+            guard deleted == errSecSuccess || deleted == errSecItemNotFound else { throw Failure(status: deleted) }
+            return
+        }
+        let data = Data(key.utf8)
+        let updated = SecItemUpdate(base(account) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if updated == errSecSuccess { return }
+        guard updated == errSecItemNotFound else { throw Failure(status: updated) }
 
         var item = base(account)
-        item[kSecValueData as String] = Data(key.utf8)
+        item[kSecValueData as String] = data
         item[kSecAttrLabel as String] = "Morse cleanup key (\(account))"
         item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
         let added = SecItemAdd(item as CFDictionary, nil)

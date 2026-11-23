@@ -17,12 +17,12 @@ struct LiveCleanupTests {
     ]
 
     @Test func anthropic() async throws {
-        let key = try #require(key(env: "ANTHROPIC_API_KEY", account: .anthropic), "no Anthropic key")
+        let key = try #require(key(env: "ANTHROPIC_API_KEY", account: "anthropic"), "no Anthropic key")
         try await run(AnthropicCleanup(model: .claudeHaiku, key: key))
     }
 
     @Test func openAI() async throws {
-        let key = try #require(key(env: "OPENAI_API_KEY", account: .openAICompatible), "no OpenAI key")
+        let key = try #require(key(env: "OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
         try await run(OpenAICompatibleCleanup(baseURL: OpenAICompatibleCleanup.openAI, model: "gpt-6-luna", key: key))
     }
 
@@ -43,8 +43,9 @@ struct LiveCleanupTests {
         print("\(cleanup.name): median \(sorted[sorted.count / 2]) ms, slowest \(sorted.last!) ms")
     }
 
-    private func key(env: String, account: CleanupProvider) -> String? {
+    /// From the environment, or the key saved in Settings (`account` is its Keychain item).
+    private func key(env: String, account: String) -> String? {
         if let key = ProcessInfo.processInfo.environment[env], !key.isEmpty { return key }
-        return Keychain().key(for: account.rawValue)
+        return Keychain().key(for: account)
     }
 }

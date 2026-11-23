@@ -7,7 +7,7 @@ public struct OpenAICompatibleCleanup: Cleanup {
 
     public let baseURL: URL
     public let model: String
-    private let key: String?
+    let key: String?
     private let http: any HTTP
 
     public var name: String { CleanupModel(id: model)?.name ?? model }
