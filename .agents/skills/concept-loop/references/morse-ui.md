@@ -1,0 +1,50 @@
+# Morse UI rules
+
+What every frame and every built screen follows. A frame that breaks one is a defect, not
+a choice. Change a rule only with Savi, in this file.
+
+## Look
+
+- **Native first.** SwiftUI system controls, the system font (SF Pro), SF Symbols, system
+  semantic colors (`labelColor`, `secondaryLabelColor`, `separatorColor`, the user's accent
+  color), system materials for anything that floats. Light and dark both, from the same
+  colors. No brand colors, no custom toggles, no gradients, no cards with drop shadows.
+- **Type**: macOS text styles. Body 13 pt, callout 12 pt, footnote/caption 10–11 pt,
+  headline 13 pt semibold, title3 15 pt. Nothing under 10 pt.
+- **Sizes today**: popover 320 pt wide, 16 pt padding. Settings 720×440 by default, at least
+  560×340, sidebar plus grouped `Form`.
+- **The mark**: `·–` idle, `●` listening, `…` working, `·!` problem. Monochrome, in the menu
+  bar's own color. It's Morse code for the name; keep the idea even if the glyphs change.
+
+## Words
+
+- Sentence case, plain words, short. Say what happened and the one thing to do.
+- Name keys the way the keyboard does: ⌥Space, right ⌥, Fn.
+- No captions, hint badges, counts or "pro tip" lines explaining the UI. If it needs one,
+  redesign it.
+- No sparkles, no "AI", no exclamation marks. Errors aren't apologies.
+- Never pre-select a vendor or model, and never tag one "recommended". Savi and our users
+  pick their own.
+
+## Behavior
+
+- Click does the thing. No confirm dialogs for anything you can undo.
+- Nothing Morse shows while you dictate takes focus from the app you're in.
+- The user can always see when the mic is on (● the whole time), and Settings says exactly
+  what goes over the network and to whom.
+- Ask for a permission at the moment it's needed, with one line on why.
+
+## Motion (Emil Kowalski's rules; see `emil-design-eng`, `animate`, `review-animations`)
+
+- Ask first whether it should move at all. Things that happen many times a day (the mark,
+  opening the popover, the listening indicator appearing) don't animate, or animate so
+  briefly it reads as instant.
+- When something moves: ease-out, under 300 ms, interruptible, transform and opacity only.
+- Reduce Motion on: no movement, at most a short cross-fade.
+
+## What we leave out on purpose
+
+From Savi's teardowns of Wispr Flow and Granola: no survey before value, no streaks,
+leaderboards, referral offers or hours-saved counters, no meeting features, no account,
+no plan upsell, no pre-checked data-sharing box. These go in `.out-of-scope/` if someone
+proposes them.

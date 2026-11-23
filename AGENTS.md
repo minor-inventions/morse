@@ -51,6 +51,8 @@ created when their stage starts, not before.
 
 Feature: `grill-me` → `to-spec` (GitHub issue with "Done when") → `to-tickets` → build each
 ticket with `tdd` on its own branch → `code-review` → `pr`. Bugs: `diagnosing-bugs`.
+UI whose shape is still open: `concept-loop` first (Savi picks from drawn options), then
+`to-spec`. Motion goes through `review-animations`.
 End of a session: `retro`, and `handoff` if work is unfinished. Details in each skill.
 
 ## Rules

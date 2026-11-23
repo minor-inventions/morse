@@ -18,6 +18,14 @@ the `.claude/skills` symlink.
 | [retro](retro/SKILL.md) | Turn a session's mistakes into checks so they don't happen again |
 | [handoff](handoff/SKILL.md) | Leave a note so a fresh session can pick up the work |
 | [run-morse](run-morse/SKILL.md) | Build, launch, read logs, take screenshots, fix permission problems |
+| [concept-loop](concept-loop/SKILL.md) | Design a surface whose shape is open: jobs, ground, 4 to 6 interaction models, compare, Savi picks, milestones, spec |
+| [emil-design-eng](emil-design-eng/SKILL.md) | UI polish and the small details that make an interface feel right |
+| [animate](animate/SKILL.md) | Build one animation, deciding first whether it should move at all |
+| [review-animations](review-animations/SKILL.md) | Review motion against a strict bar before it ships |
+
+The three design-engineering skills are written for the web (CSS, Framer Motion). In Morse,
+translate them to SwiftUI: `withAnimation(.easeOut(duration:))`, `.transition`, and
+`@Environment(\.accessibilityReduceMotion)`. The rules carry over unchanged.
 
 A Claude Code hook (`.claude/hooks/git-guardrails.sh`) blocks force-pushes, pushes to `main`,
 `git reset --hard`, `git clean -f`, `git branch -D` and deleting the repo.
@@ -27,4 +35,8 @@ A Claude Code hook (`.claude/hooks/git-guardrails.sh`) blocks force-pushes, push
 Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, © 2026 Matt
 Pocock): grill-me, to-spec, to-tickets, tdd, diagnosing-bugs, code-review, pr, retro and
 handoff. The `pr` skill's structure there credits Dex Horthy's show-me skill (HumanLayer).
-run-morse is new. License: [LICENSE-mattpocock](LICENSE-mattpocock).
+run-morse and concept-loop are new. License: [LICENSE-mattpocock](LICENSE-mattpocock).
+
+emil-design-eng, animate and review-animations are copied unchanged from
+[emilkowalski/skills](https://github.com/emilkowalski/skills) (MIT, © 2026 Emil Kowalski),
+each with its LICENSE file.
