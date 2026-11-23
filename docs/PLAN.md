@@ -13,7 +13,9 @@ starred open-source dictation app and is deliberately minimal. OpenWhispr (MIT, 
 the most complete open-source one and has sprawled into meetings, teams and enterprise.
 
 **Assistants that see the screen.** Clicky went viral in April with 8k stars and became a YC
-company. People loved the pointing cursor. The top complaints in its issues: it can't act ("if
+company. The launch post (3M views, 15.7k likes) pitched it as a teacher: Farza used it to
+learn DaVinci Resolve, with the cursor pointing at what to click. That's the lesson for stage
+2: the first job for "show me" is learning a hard app, not general chat. The top complaints in its issues: it can't act ("if
 it can't type on my behalf what's the USP?"), it's cloud-only, you can't bring your own keys,
 and it has no memory. Its open-source repo is now frozen. OpenAI bought Sky for Mac control
 and shut its Atlas browser down after under a year. Computer-use models score about 85% on
