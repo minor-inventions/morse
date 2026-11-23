@@ -41,3 +41,7 @@ strip = true
 
 [dev-dependencies]
 hound = "3.5.1"
+
+# Always optimize dependencies (whisper.cpp especially), even in dev builds.
+[profile.dev.package."*"]
+opt-level = 3
