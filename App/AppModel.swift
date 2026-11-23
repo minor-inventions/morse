@@ -276,6 +276,25 @@ final class AppModel {
         )
     }
 
+    /// Click-to-fix in the popover: next time `heard` is said, write `written`.
+    /// Only what the user typed is saved, and only to `learned.txt`.
+    func learn(heard: String, written: String) -> Bool {
+        do {
+            try LearnedWords.standard.learn(heard: heard, written: written)
+            log.info("learned a fix")
+            return true
+        } catch {
+            log.error("couldn't save a fix: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    #if DEBUG
+        /// Snapshots only: a dictation to show, and words already picked to fix.
+        @ObservationIgnored var snapshotPick: (from: Int, to: Int, typed: String)?
+        func showForSnapshot(_ text: String?) { lastText = text }
+    #endif
+
     private func fail(_ message: String) {
         phase = .problem
         status = message

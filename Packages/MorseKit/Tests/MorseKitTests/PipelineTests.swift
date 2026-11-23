@@ -118,3 +118,21 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         }
     }
 }
+
+@Suite struct LearnedFixPipelineTests {
+    @Test("A fix saved from the popover spells the next dictation")
+    func appliesFix() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-tests-\(UUID().uuidString)")
+        let learned = LearnedWords(url: folder.appendingPathComponent("learned.txt"))
+        let words = WordSources.user(words: WordFile(url: folder.appendingPathComponent("words.txt")), learned: learned)
+        let pipeline = Pipeline(speech: FakeSpeech(reply: "Open mor se and para keet."), words: words)
+
+        let before = try await pipeline.run(speech, context: Context(), mode: .dictate)
+        #expect(before.outcome == .paste("Open mor se and para keet."))
+
+        try learned.learn(heard: "mor se", written: "Morse")
+        try learned.learn(heard: "para keet.", written: "Parakeet")
+        let after = try await pipeline.run(speech, context: Context(), mode: .dictate)
+        #expect(after.outcome == .paste("Open Morse and Parakeet."))
+    }
+}

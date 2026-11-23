@@ -65,6 +65,11 @@
                 await shootHandsFree(into: folder)
             }
 
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_FIX"] != nil {
+                window.close()
+                await shootFix(into: folder)
+            }
+
             if let pick = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SWITCH"].flatMap(SpeechModel.init(id:)) {
                 UserDefaults.standard.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
                 Task { await model.speechModels.choose(pick) }
@@ -90,6 +95,36 @@
             try? await Task.sleep(for: .milliseconds(300))
             log.notice("after Esc: mark \(model.mark, privacy: .public)")
             await shootPopover(folder.appendingPathComponent("popover-after-esc.png"))
+        }
+
+        /// Click-to-fix: shows a made-up dictation with "mor se" picked and
+        /// "Morse" typed, presses Return in the real field, then shows the
+        /// result. The fix is saved to learned.txt through the real code, read
+        /// back, then removed again.
+        private func shootFix(into folder: URL) async {
+            let last = model.lastText
+            defer { model.showForSnapshot(last) }
+            model.showForSnapshot("Open mor se and check the popover.")
+            model.snapshotPick = (from: 1, to: 2, typed: "Morse")
+            guard let button = statusButton else { return log.error("no status item") }
+            button.performClick(nil)
+            try? await Task.sleep(for: .seconds(1))
+            guard let popover = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel }) else {
+                return log.error("no popover")
+            }
+            save(popover, to: folder.appendingPathComponent("popover-fix-typing.png"))
+            let returnKey = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: popover.windowNumber, context: nil, characters: "\r",
+                charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)
+            returnKey.map(popover.sendEvent)
+            try? await Task.sleep(for: .milliseconds(600))
+            save(popover, to: folder.appendingPathComponent("popover-fix-saved.png"))
+            let spelled = WordSources.standard.load().spell("open mor se now")
+            log.notice("after the fix, 'open mor se now' is spelled \(spelled, privacy: .public)")
+            try? LearnedWords.standard.forget(heard: "mor se")
+            button.performClick(nil)
+            try? await Task.sleep(for: .milliseconds(300))
         }
 
         private func shootPopover(_ url: URL) async {
