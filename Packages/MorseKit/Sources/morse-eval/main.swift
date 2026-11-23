@@ -1,0 +1,118 @@
+import AVFoundation
+import Foundation
+import MorseCore
+import MorseEval
+import MorsePipeline
+import MorseSpeech
+
+// `just eval`: runs a test set through the same pipeline the app uses and prints
+// how many prompts got every code word right, word accuracy, and speed.
+//
+//   morse-eval --set evals/synthetic.json [--all]
+//
+// --set   the test set (JSON). Later flags win, so `just eval --set other.json` works.
+// --all   print every prompt, not just the misses.
+
+struct Failure: Error, CustomStringConvertible {
+    let description: String
+}
+
+func samples(from url: URL) throws -> [Float] {
+    let file = try AVAudioFile(forReading: url)
+    let format = file.processingFormat
+    guard format.sampleRate == Double(Audio.sampleRate), format.channelCount == 1 else {
+        throw Failure(description: "\(url.lastPathComponent) must be 16 kHz mono, got \(format)")
+    }
+    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length)) else {
+        throw Failure(description: "Couldn't read \(url.lastPathComponent)")
+    }
+    try file.read(into: buffer)
+    return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+}
+
+/// Has macOS `say` speak the prompt into a 16 kHz mono WAV.
+func speak(_ text: String, voice: String, to url: URL) throws {
+    let say = Process()
+    say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+    say.arguments = ["-v", voice, "--data-format=LEF32@16000", "-o", url.path, text]
+    try say.run()
+    say.waitUntilExit()
+    guard say.terminationStatus == 0 else { throw Failure(description: "say failed for voice \(voice)") }
+}
+
+func clip(for prompt: Prompt, at index: Int, in set: TestSet, setURL: URL, scratch: URL) throws -> [Float] {
+    if let audio = prompt.audio {
+        return try samples(from: URL(fileURLWithPath: audio, relativeTo: setURL.deletingLastPathComponent()))
+    }
+    guard let text = prompt.say else { throw Failure(description: "\(prompt.id) has neither say nor audio") }
+    let wav = scratch.appendingPathComponent("\(prompt.id).wav")
+    try speak(text, voice: set.voice(for: index), to: wav)
+    return try samples(from: wav)
+}
+
+func main() async throws {
+    var arguments = CommandLine.arguments.dropFirst()
+    var setPath: String?
+    var showAll = false
+    while let argument = arguments.popFirst() {
+        switch argument {
+        case "--set": setPath = arguments.popFirst()
+        case "--all": showAll = true
+        default: throw Failure(description: "Unknown option \(argument). Use --set <file.json> and --all.")
+        }
+    }
+    guard let setPath else { throw Failure(description: "Pass a test set: --set evals/synthetic.json") }
+    let setURL = URL(fileURLWithPath: setPath)
+    let set = try TestSet.load(setURL)
+
+    let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("morse-eval/\(set.name)")
+    try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+
+    print("Preparing \(set.prompts.count) clips (\(set.name), voices: \(set.voices.joined(separator: ", ")))…")
+    let clips = try set.prompts.enumerated().map { index, prompt in
+        try clip(for: prompt, at: index, in: set, setURL: setURL, scratch: scratch)
+    }
+
+    print("Loading the speech model…")
+    let speech = try await ParakeetSpeech.load()
+    let pipeline = Pipeline(speech: speech)
+    print("Model: \(speech.name)\n")
+    _ = try await pipeline.run(clips[0], context: Context(), mode: .dictate)  // warms up the Neural Engine
+
+    var results: [ClipResult] = []
+    for (prompt, samples) in zip(set.prompts, clips) {
+        let dictation = try await pipeline.run(samples, context: Context(), mode: .dictate)
+        let heard: String
+        switch dictation.outcome {
+        case .paste(let text): heard = text
+        case .skip(let reason): heard = "(nothing: \(reason))"
+        }
+        let result = ClipResult(
+            id: prompt.id, heard: heard,
+            missing: Score.missingCodeWords(in: heard, codeWords: prompt.codeWords),
+            errors: Score.wordErrors(heard: heard, expected: prompt.expected),
+            milliseconds: dictation.took?.milliseconds ?? 0)
+        results.append(result)
+
+        if showAll || !result.missing.isEmpty {
+            let mark = result.missing.isEmpty ? "✓" : "✗"
+            print("\(mark) \(prompt.id) (\(result.milliseconds) ms)")
+            print("    expected: \(prompt.expected)")
+            print("    heard:    \(heard)")
+            if !result.missing.isEmpty { print("    missed:   \(result.missing.joined(separator: ", "))") }
+        }
+    }
+
+    print("\n" + Report(clips: results).summary)
+}
+
+extension Duration {
+    var milliseconds: Int { Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000) }
+}
+
+do {
+    try await main()
+} catch {
+    FileHandle.standardError.write(Data("morse-eval: \(error)\n".utf8))
+    exit(1)
+}

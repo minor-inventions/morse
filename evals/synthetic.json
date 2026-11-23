@@ -1,0 +1,261 @@
+{
+  "name": "synthetic",
+  "voices": [
+    "Samantha",
+    "Daniel",
+    "Karen"
+  ],
+  "prompts": [
+    {
+      "id": "use-effect",
+      "say": "Refactor the use effect hook so it only runs on mount.",
+      "expected": "Refactor the useEffect hook so it only runs on mount.",
+      "codeWords": [
+        "useEffect"
+      ]
+    },
+    {
+      "id": "app-model",
+      "say": "Open app model dot swift and read the finish function.",
+      "expected": "Open AppModel.swift and read the finish function.",
+      "codeWords": [
+        "AppModel.swift"
+      ]
+    },
+    {
+      "id": "just-check",
+      "say": "Run just check before you commit.",
+      "expected": "Run just check before you commit.",
+      "codeWords": [
+        "just check"
+      ]
+    },
+    {
+      "id": "transcript-clean",
+      "say": "Add a test for transcript dot clean in core tests dot swift.",
+      "expected": "Add a test for Transcript.clean in CoreTests.swift.",
+      "codeWords": [
+        "Transcript.clean",
+        "CoreTests.swift"
+      ]
+    },
+    {
+      "id": "parakeet-speech",
+      "say": "The parakeet speech actor should load the model once.",
+      "expected": "The ParakeetSpeech actor should load the model once.",
+      "codeWords": [
+        "ParakeetSpeech"
+      ]
+    },
+    {
+      "id": "speech-to-text",
+      "say": "Make the speech to text protocol return a result instead of a string.",
+      "expected": "Make the SpeechToText protocol return a result instead of a string.",
+      "codeWords": [
+        "SpeechToText"
+      ]
+    },
+    {
+      "id": "audio-loudness",
+      "say": "Check audio dot loudness before anything reaches the model.",
+      "expected": "Check Audio.loudness before anything reaches the model.",
+      "codeWords": [
+        "Audio.loudness"
+      ]
+    },
+    {
+      "id": "inserter",
+      "say": "Move the clipboard restore out of the inserter enum.",
+      "expected": "Move the clipboard restore out of the Inserter enum.",
+      "codeWords": [
+        "Inserter"
+      ]
+    },
+    {
+      "id": "use-state",
+      "say": "Use a use state hook for the loading flag.",
+      "expected": "Use a useState hook for the loading flag.",
+      "codeWords": [
+        "useState"
+      ]
+    },
+    {
+      "id": "project-yml",
+      "say": "Edit project dot Y M L, not the Xcode project.",
+      "expected": "Edit project.yml, not the Xcode project.",
+      "codeWords": [
+        "project.yml"
+      ]
+    },
+    {
+      "id": "npm",
+      "say": "Run npm install and then npm run dev.",
+      "expected": "Run npm install and then npm run dev.",
+      "codeWords": [
+        "npm install",
+        "npm run dev"
+      ]
+    },
+    {
+      "id": "gh-pr",
+      "say": "Push the branch and open it with G H P R create.",
+      "expected": "Push the branch and open it with gh pr create.",
+      "codeWords": [
+        "gh pr create"
+      ]
+    },
+    {
+      "id": "get-user-by-id",
+      "say": "Rename the get user by I D function to fetch user.",
+      "expected": "Rename the getUserById function to fetchUser.",
+      "codeWords": [
+        "getUserById",
+        "fetchUser"
+      ]
+    },
+    {
+      "id": "on-key-up",
+      "say": "The keyboard shortcuts package calls on key up too late.",
+      "expected": "The KeyboardShortcuts package calls onKeyUp too late.",
+      "codeWords": [
+        "KeyboardShortcuts",
+        "onKeyUp"
+      ]
+    },
+    {
+      "id": "subsystem",
+      "say": "Log it under the subsystem F Y I dot savi dot morse.",
+      "expected": "Log it under the subsystem fyi.savi.morse.",
+      "codeWords": [
+        "fyi.savi.morse"
+      ]
+    },
+    {
+      "id": "main-actor",
+      "say": "Mark the class with at main actor.",
+      "expected": "Mark the class with @MainActor.",
+      "codeWords": [
+        "@MainActor"
+      ]
+    },
+    {
+      "id": "sendable",
+      "say": "Swift six strict concurrency says the type isn't sendable.",
+      "expected": "Swift 6 strict concurrency says the type isn't Sendable.",
+      "codeWords": [
+        "Sendable"
+      ]
+    },
+    {
+      "id": "index-tsx",
+      "say": "Fix the type error in index dot T S X.",
+      "expected": "Fix the type error in index.tsx.",
+      "codeWords": [
+        "index.tsx"
+      ]
+    },
+    {
+      "id": "xcodegen",
+      "say": "Install it with brew install X code gen.",
+      "expected": "Install it with brew install xcodegen.",
+      "codeWords": [
+        "brew install xcodegen"
+      ]
+    },
+    {
+      "id": "agents-md",
+      "say": "Read the readme dot M D and agents dot M D first.",
+      "expected": "Read the README.md and AGENTS.md first.",
+      "codeWords": [
+        "README.md",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "git-status",
+      "say": "Run git status and then git diff.",
+      "expected": "Run git status and then git diff.",
+      "codeWords": [
+        "git status",
+        "git diff"
+      ]
+    },
+    {
+      "id": "recorder-stop",
+      "say": "Call recorder dot stop when the key comes up.",
+      "expected": "Call recorder.stop when the key comes up.",
+      "codeWords": [
+        "recorder.stop"
+      ]
+    },
+    {
+      "id": "json-parse",
+      "say": "Parse the body with JSON dot parse and check the status code.",
+      "expected": "Parse the body with JSON.parse and check the statusCode.",
+      "codeWords": [
+        "JSON.parse",
+        "statusCode"
+      ]
+    },
+    {
+      "id": "api-key",
+      "say": "Put API underscore key in the dot env file.",
+      "expected": "Put API_KEY in the .env file.",
+      "codeWords": [
+        "API_KEY",
+        ".env"
+      ]
+    },
+    {
+      "id": "swift-testing",
+      "say": "Write it with the at test macro and pound expect.",
+      "expected": "Write it with the @Test macro and #expect.",
+      "codeWords": [
+        "@Test",
+        "#expect"
+      ]
+    },
+    {
+      "id": "fluid-audio",
+      "say": "Fluid audio downloads the model on first run.",
+      "expected": "FluidAudio downloads the model on first run.",
+      "codeWords": [
+        "FluidAudio"
+      ]
+    },
+    {
+      "id": "class-name",
+      "say": "Set the class name to flex and gap four.",
+      "expected": "Set the className to flex and gap-4.",
+      "codeWords": [
+        "className",
+        "gap-4"
+      ]
+    },
+    {
+      "id": "pytest",
+      "say": "Run pytest on test underscore pipeline dot pie.",
+      "expected": "Run pytest on test_pipeline.py.",
+      "codeWords": [
+        "pytest",
+        "test_pipeline.py"
+      ]
+    },
+    {
+      "id": "localhost",
+      "say": "Kill the dev server on localhost three thousand.",
+      "expected": "Kill the dev server on localhost:3000.",
+      "codeWords": [
+        "localhost:3000"
+      ]
+    },
+    {
+      "id": "status-view",
+      "say": "Change the menu bar mark in status view dot swift.",
+      "expected": "Change the menu bar mark in StatusView.swift.",
+      "codeWords": [
+        "StatusView.swift"
+      ]
+    }
+  ]
+}
