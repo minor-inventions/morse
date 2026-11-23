@@ -17,13 +17,15 @@ struct LiveCleanupTests {
     ]
 
     @Test func anthropic() async throws {
-        let key = try #require(key(env: "ANTHROPIC_API_KEY", account: "anthropic"), "no Anthropic key")
-        try await run(AnthropicCleanup(model: .claudeHaiku, key: key))
+        let apiKey = try #require(key(env: "ANTHROPIC_API_KEY", account: "anthropic"), "no Anthropic key")
+        try await run(AnthropicCleanup(model: .claudeHaiku, key: apiKey))
     }
 
     @Test func openAI() async throws {
-        let key = try #require(key(env: "OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
-        try await run(OpenAICompatibleCleanup(baseURL: OpenAICompatibleCleanup.openAI, model: "gpt-6-luna", key: key))
+        let apiKey = try #require(
+            key(env: "OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
+        try await run(
+            OpenAICompatibleCleanup(baseURL: OpenAICompatibleCleanup.openAI, model: "gpt-6-luna", key: apiKey))
     }
 
     private func run(_ cleanup: any Cleanup) async throws {
