@@ -53,7 +53,9 @@ End of a session: `retro`, and `handoff` if work is unfinished. Details in each 
 
 - **Privacy.** The mic and screen are used only while the user holds the key. Never log or
   store what the user said or saw. No network calls except model downloads and providers
-  the user chose. A new kind of network call needs an ADR in `docs/adr/`.
+  the user chose. A new kind of network call needs an ADR in `docs/adr/`. One exception:
+  `just record-evals` stores the user's voice on purpose (scripted test prompts, started by
+  them, kept in Application Support, never committed or sent anywhere).
 - **Speed.** Measure key release → text pasted. Don't make it slower without saying so in
   the PR, with numbers.
 - **Silence never reaches a model.** Speech models invent words from silence ("You").
