@@ -1,7 +1,8 @@
 # Morse
 
 Dictation for talking to AI tools. Hold ⌥Space, say what you want, let go, and the text is
-pasted into whatever app you're in: Claude Code, Cursor, ChatGPT, a terminal.
+pasted into whatever app you're in: Claude Code, Cursor, ChatGPT, a terminal. Or tap it, talk
+hands-free, and tap again. Pick any key in Settings, even right ⌥ or 🌐 Fn on its own.
 
 It runs on your Mac. Your voice never leaves it, and there's no account or subscription.
 

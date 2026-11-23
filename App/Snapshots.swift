@@ -1,6 +1,7 @@
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseKeys
     import MorseSpeech
     import SwiftUI
     import os
@@ -9,7 +10,10 @@
     /// Settings section through the real code paths and saves them as PNGs, for
     /// PR evidence. Morse can't be clicked by automation tools, so it does it itself.
     /// `MORSE_SNAPSHOT_SWITCH=<model id>` also switches model to show a download
-    /// (a real one, if it isn't on disk yet). The section and model are put back after.
+    /// (a real one, if it isn't on disk yet). `MORSE_SNAPSHOT_LISTEN=1` also taps
+    /// the dictation key to show hands-free listening, then cancels it (the mic is
+    /// on for a few seconds; the audio is thrown away). The section, keys and model
+    /// are put back after.
     struct SnapshotDriver: ViewModifier {
         let model: AppModel
         @Environment(\.openWindow) private var openWindow
@@ -25,7 +29,9 @@
         private func run(into folder: URL) async {
             let section = UserDefaults.standard.string(forKey: "settingsSection")
             let speechModel = model.speechModels.chosen
+            let keys = model.keys
             defer {
+                model.keys = keys
                 UserDefaults.standard.set(section, forKey: "settingsSection")
                 Task { await model.speechModels.choose(speechModel) }
             }
@@ -44,6 +50,21 @@
                 save(window, to: folder.appendingPathComponent("settings-\(section.rawValue).png"))
             }
 
+            UserDefaults.standard.set(SettingsView.Section.shortcuts.rawValue, forKey: "settingsSection")
+            model.keys = KeyBindings(one: .modifier(.rightOption))
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("settings-shortcuts-right-option.png"))
+            model.keys = KeyBindings(
+                one: keys.one, separate: true, hold: .optionSpace, tap: .modifier(.function))
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("settings-shortcuts-two-keys.png"))
+            model.keys = keys
+
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LISTEN"] != nil {
+                window.close()
+                await shootHandsFree(into: folder)
+            }
+
             if let pick = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SWITCH"].flatMap(SpeechModel.init(id:)) {
                 UserDefaults.standard.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
                 Task { await model.speechModels.choose(pick) }
@@ -52,6 +73,23 @@
                 await shootPopover(folder.appendingPathComponent("popover-downloading.png"))
             }
             log.notice("snapshots done")
+        }
+
+        /// Taps the key as a person would (press, let go 0.1s later), shows the
+        /// popover while hands-free, then presses Esc. The mark is logged: the
+        /// menu bar can't be captured without Screen Recording permission.
+        private func shootHandsFree(into folder: URL) async {
+            while model.phase == .loading { try? await Task.sleep(for: .milliseconds(200)) }
+            model.simulate(.down(.main))
+            try? await Task.sleep(for: .milliseconds(100))
+            model.simulate(.up(.main))
+            try? await Task.sleep(for: .seconds(1.5))
+            log.notice("hands-free: mark \(model.mark, privacy: .public), status \(model.status, privacy: .public)")
+            await shootPopover(folder.appendingPathComponent("popover-hands-free.png"))
+            model.simulate(.escape)
+            try? await Task.sleep(for: .milliseconds(300))
+            log.notice("after Esc: mark \(model.mark, privacy: .public)")
+            await shootPopover(folder.appendingPathComponent("popover-after-esc.png"))
         }
 
         private func shootPopover(_ url: URL) async {
@@ -94,6 +132,7 @@
                 return log.error("no CGWindowListCreateImage")
             }
             let create = unsafeBitCast(symbol, to: CreateImage.self)
+            guard window.windowNumber > 0 else { return log.error("window has no number to capture") }
             guard
                 let image = create(
                     .null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.bestResolution]

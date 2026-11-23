@@ -72,6 +72,13 @@ public final class Recorder: @unchecked Sendable {
         log.debug("recording at \(inFormat.sampleRate) Hz, \(inFormat.channelCount) ch")
     }
 
+    /// How loud the last `seconds` were. Hands-free listening uses it to stop
+    /// on its own after a long silence.
+    public func loudness(lastSeconds seconds: Double = 1) -> Float {
+        let count = Int(Double(Audio.sampleRate) * seconds)
+        return buffer.withLock { Audio.loudness(Array($0.suffix(count))) }
+    }
+
     /// Stops recording and returns everything heard since `start()`.
     public func stop() -> [Float] {
         lock.lock()

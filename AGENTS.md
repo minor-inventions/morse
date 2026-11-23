@@ -1,7 +1,8 @@
 # Morse
 
-Open-source macOS voice assistant. Today: hold ⌥Space, talk, let go, and the text is pasted
-into the app in front. Where it's going: `VISION.md`. The plan and the reasoning: `docs/PLAN.md`.
+Open-source macOS voice assistant. Today: hold ⌥Space and talk (or tap it, talk, tap
+again), and the text is pasted into the app in front. Where it's going: `VISION.md`. The
+plan and the reasoning: `docs/PLAN.md`.
 
 Savi Singh owns the product and approves every PR; he's not an engineer, so explain
 results in plain language with proof (screenshots, numbers). AI agents write the code. Claude
@@ -32,6 +33,7 @@ Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --
 | ↳ `MorseSpeech` | `SpeechToText` protocol and its engines (Parakeet via FluidAudio today) |
 | ↳ `MorseContext` | What the user is looking at: front app today; selection, focused field, screen later |
 | ↳ `MorseInsert` | Paste into the front app, clipboard restore, Accessibility check |
+| ↳ `MorseKeys` | Shortcuts, and hold-or-tap: key presses in, listen / finish / discard out |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
 | ↳ `MorseEval`, `morse-eval` | Scoring and the `just eval` runner |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
@@ -51,8 +53,9 @@ End of a session: `retro`, and `handoff` if work is unfinished. Details in each 
 
 ## Rules
 
-- **Privacy.** The mic and screen are used only while the user holds the key. Never log or
-  store what the user said or saw. No network calls except model downloads and providers
+- **Privacy.** The mic and screen are used only while the user has asked: holding the key,
+  or tapped on until tapped off (● shows the whole time). Never log or store what the user
+  said or saw. No network calls except model downloads and providers
   the user chose. A new kind of network call needs an ADR in `docs/adr/`.
 - **Speed.** Measure key release → text pasted. Don't make it slower without saying so in
   the PR, with numbers.

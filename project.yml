@@ -36,7 +36,7 @@ targets:
         CFBundleDisplayName: Morse
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
-        NSMicrophoneUsageDescription: Morse listens only while you hold the hotkey, and turns your speech into text on this Mac.
+        NSMicrophoneUsageDescription: Morse listens only while you hold its key or have tapped it on, and turns your speech into text on this Mac.
     entitlements:
       path: App/Morse.entitlements
       properties:

@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [
         .library(name: "MorseKit", targets: [
-                "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorsePipeline",
+                "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorsePipeline", "MorseKeys",
             ]),
     ],
     dependencies: [
@@ -19,12 +19,13 @@ let package = Package(
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
         .target(name: "MorseInsert", dependencies: ["MorseCore"]),
         .target(name: "MorsePipeline", dependencies: ["MorseCore", "MorseSpeech", "MorseContext"]),
+        .target(name: "MorseKeys"),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(name: "morse-eval", dependencies: ["MorseCore", "MorseSpeech", "MorsePipeline", "MorseEval"]),
         .testTarget(
             name: "MorseKitTests",
             dependencies: [
-                "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorsePipeline", "MorseEval",
+                "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorsePipeline", "MorseEval", "MorseKeys",
             ]),
     ]
 )

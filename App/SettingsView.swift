@@ -1,4 +1,4 @@
-import KeyboardShortcuts
+import MorseKeys
 import MorseSpeech
 import SwiftUI
 
@@ -27,7 +27,7 @@ struct SettingsView: View {
         }
     }
 
-    let speechModels: SpeechModels
+    let model: AppModel
     @AppStorage("settingsSection") private var section = Section.shortcuts
 
     var body: some View {
@@ -39,8 +39,8 @@ struct SettingsView: View {
         } detail: {
             Group {
                 switch section {
-                case .shortcuts: ShortcutsSettings()
-                case .speech: SpeechModelSettings(models: speechModels)
+                case .shortcuts: ShortcutsSettings(model: model)
+                case .speech: SpeechModelSettings(models: model.speechModels)
                 case .words:
                     ContentUnavailableView(
                         "Words", systemImage: Section.words.symbol,
@@ -58,15 +58,111 @@ struct SettingsView: View {
     }
 }
 
-/// The current shortcuts. Changing them comes next (#13).
+/// The dictation keys: one that holds or taps, or a key for each.
 struct ShortcutsSettings: View {
+    @Bindable var model: AppModel
+
     var body: some View {
         Form {
-            LabeledContent("Dictate") {
-                Text(KeyboardShortcuts.getShortcut(for: .dictate).map { "Hold \($0.description)" } ?? "Not set")
+            Section {
+                Picker("Keys", selection: $model.keys.separate) {
+                    Text("One key").tag(false)
+                    Text("Separate keys for hold and tap").tag(true)
+                }
+                if model.keys.separate {
+                    LabeledContent("Hold to talk") {
+                        ShortcutField(shortcut: $model.keys.hold, monitor: model.keyMonitor)
+                    }
+                    LabeledContent("Tap to start and stop") {
+                        ShortcutField(shortcut: $model.keys.tap, monitor: model.keyMonitor)
+                    }
+                } else {
+                    LabeledContent("Dictate") {
+                        ShortcutField(shortcut: $model.keys.one, monitor: model.keyMonitor)
+                    }
+                }
+            } header: {
+                Text("Dictation")
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(
+                        model.keys.separate
+                            ? "Hold one key to talk until you let go. Tap the other to talk hands-free until you tap it again."
+                            : "Hold the key to talk until you let go. Tap it to talk hands-free until you tap it again."
+                    )
+                    Text(
+                        "A modifier like right ⌥ works on its own, and still types ⌥ characters. Hands-free: Esc cancels, and 2 minutes of silence stops it."
+                    )
+                    if model.keys.usesFunctionKey {
+                        Text(
+                            "To stop macOS using 🌐 Fn too, set \"Press 🌐 key to\" to \"Do Nothing\" in System Settings → Keyboard."
+                        )
+                    }
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// A button that shows a shortcut and records a new one: a combination like
+/// ⌃⇧D, or a modifier pressed and released on its own, like right ⌥.
+struct ShortcutField: View {
+    @Binding var shortcut: Shortcut?
+    let monitor: KeyMonitor
+    @State private var recording = false
+    @State private var events: Any?
+    @State private var modifiers = ModifierKey.allCases.map(LoneKey.init)
+
+    var body: some View {
+        Button {
+            recording ? stop() : start()
+        } label: {
+            Text(recording ? "Press a shortcut or a modifier…" : shortcut?.label ?? "Click to set")
+                .frame(minWidth: 180)
+        }
+        .onDisappear(perform: stop)
+    }
+
+    private func start() {
+        recording = true
+        monitor.paused = true
+        modifiers = ModifierKey.allCases.map(LoneKey.init)
+        events = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
+            record(event) ? nil : event
+        }
+    }
+
+    private func stop() {
+        guard recording else { return }
+        recording = false
+        monitor.paused = false
+        if let events { NSEvent.removeMonitor(events) }
+        events = nil
+    }
+
+    /// Whether the event was used up while recording.
+    private func record(_ event: NSEvent) -> Bool {
+        if event.type == .keyDown {
+            for index in modifiers.indices { modifiers[index].otherInput() }
+            if event.keyCode == 53 && Modifiers(event.modifierFlags).isEmpty {
+                stop()  // Esc: keep what was there
+            } else if let combo = Shortcut(key: event.keyCode, flags: event.modifierFlags) {
+                shortcut = combo
+                stop()
+            } else {
+                NSSound.beep()  // a plain letter would make that letter untypeable
+            }
+            return true
+        }
+        let held = ModifierKey.held(in: event.modifierFlags)
+        for index in modifiers.indices where modifiers[index].modifiers(held) == .released {
+            shortcut = .modifier(modifiers[index].key)
+            stop()
+        }
+        return false
     }
 }
 

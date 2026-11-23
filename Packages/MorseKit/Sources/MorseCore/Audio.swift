@@ -9,6 +9,10 @@ public enum Audio {
     /// "You" or "Thank you.", so silence never reaches them.
     public static let silence: Float = 0.002
 
+    /// A second quieter than this (RMS) counts as nobody talking, for stopping
+    /// hands-free listening. Above a quiet room's hum, below soft speech.
+    public static let quiet: Float = 0.01
+
     /// Clips shorter than this are a mis-press, not speech.
     public static let shortest = sampleRate / 4
 

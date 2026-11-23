@@ -61,6 +61,17 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         #expect(await model.heardAnything == false)
     }
 
+    @Test(
+        "A press too short to hold any audio is too short, not a blocked mic",
+        arguments: [0, 800])
+    func tooShortIsNotBlocked(count: Int) async throws {
+        let model = FakeSpeech(reply: "You")
+        let result = try await Pipeline(speech: model).run(
+            Array(repeating: 0, count: count), context: Context(), mode: .dictate)
+        #expect(result.outcome == .skip(.silence))
+        #expect(await !model.heardAnything)
+    }
+
     @Test("When the model hears no words, there's nothing to paste")
     func noWords() async throws {
         let result = try await Pipeline(speech: FakeSpeech(reply: "")).run(

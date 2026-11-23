@@ -50,9 +50,11 @@ public struct Pipeline: Sendable {
 
     /// `samples` are 16 kHz mono. Throws if the speech model fails.
     public func run(_ samples: [Float], context: Context, mode: Mode) async throws -> Dictation {
+        // Too short to tell a blocked mic from a quick press.
+        guard samples.count >= Audio.shortest else { return Dictation(outcome: .skip(.silence), took: nil) }
         let level = Audio.loudness(samples)
         if level == 0 { return Dictation(outcome: .skip(.micBlocked), took: nil) }
-        guard level >= Audio.silence, samples.count >= Audio.shortest else {
+        guard level >= Audio.silence else {
             return Dictation(outcome: .skip(.silence), took: nil)
         }
 

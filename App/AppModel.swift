@@ -1,14 +1,15 @@
 import AVFoundation
-import KeyboardShortcuts
 import MorseAudio
 import MorseContext
 import MorseCore
 import MorseInsert
+import MorseKeys
 import MorsePipeline
 import MorseSpeech
 import Observation
 
-/// Hold the hotkey, talk, let go: record → transcribe → paste.
+/// Hold the dictation key and talk, or tap it to talk hands-free:
+/// record → transcribe → paste.
 @MainActor
 @Observable
 final class AppModel {
@@ -28,17 +29,56 @@ final class AppModel {
         }
     }
 
+    /// Preferences key for the dictation keys.
+    static let keysKey = "dictateKeys"
+
+    /// The dictation keys. Saved, and used straight away when changed.
+    var keys: KeyBindings {
+        didSet {
+            guard keys != oldValue else { return }
+            keys.save(to: .standard, key: Self.keysKey)
+            useKeys()
+        }
+    }
+
     let speechModels = SpeechModels(loader: ParakeetSpeech.loader)
+    let keyMonitor = KeyMonitor()
+    private var trigger: Trigger
+    private var timer: Task<Void, Never>?
     private let recorder = Recorder()
+    /// Starting the mic can take a few hundred ms. Doing it here, in order,
+    /// keeps the main thread free to time key presses.
+    private let audio = DispatchQueue(label: "fyi.savi.morse.audio")
     /// Built from the current model at transcribe time, so a model switch
     /// applies to the next dictation.
     private var pipeline: Pipeline? { speechModels.engine.map { Pipeline(speech: $0) } }
     private let log = Log.make("app")
 
     init() {
-        KeyboardShortcuts.onKeyDown(for: .dictate) { [weak self] in self?.press() }
-        KeyboardShortcuts.onKeyUp(for: .dictate) { [weak self] in self?.release() }
+        keys = KeyBindings.load(from: .standard, key: Self.keysKey, default: .dictate)
+        trigger = Trigger(.oneKey(lone: false))
+        keyMonitor.onEvent = { [weak self] event in self?.handle(event) }
+        useKeys()
         Task { await prepare() }
+    }
+
+    /// What to do, in a few words, for the popover.
+    var howTo: String {
+        let active = keys.active
+        if let one = active[.main] {
+            return "Hold \(one.label) and talk, or tap it to talk hands-free."
+        }
+        let hold = active[.hold].map { "Hold \($0.label) and talk" }
+        let tap = active[.tap].map { "tap \($0.label) to talk hands-free" }
+        let both = [hold, tap].compactMap(\.self).joined(separator: ", or ")
+        return both.isEmpty ? "Set a dictation key in Settings." : both.prefix(1).uppercased() + both.dropFirst() + "."
+    }
+
+    private func useKeys() {
+        if trigger.isListening { cancel() }
+        trigger = Trigger(keys.layout)
+        keyMonitor.use(keys)
+        if phase == .idle { status = "Ready. \(howTo)" }
     }
 
     private func prepare() async {
@@ -51,34 +91,99 @@ final class AppModel {
         await speechModels.start()
         if speechModels.engine != nil {
             phase = .idle
-            status = "Ready. Hold ⌥Space, talk, let go."
+            status = "Ready. \(howTo)"
         } else {
             fail(speechModels.failure ?? "Couldn't load the speech model.")
         }
     }
 
-    private func press() {
+    /// A key event or time passing: let the trigger decide, then do what it says.
+    private func handle(_ event: Trigger.Event) {
+        let commands = trigger.handle(event, at: ProcessInfo.processInfo.systemUptime)
+        if event != .sound(loud: true) && event != .sound(loud: false) {
+            let line = "\(event) → \(commands)"
+            log.debug("key \(line, privacy: .public)")
+        }
+        for command in commands {
+            switch command {
+            case .listen: listen()
+            case .finish: finish()
+            case .discard: cancel()
+            }
+        }
+        if phase == .listening {
+            status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
+        }
+        keyMonitor.catchEscape(trigger.isListening)
+        schedule()
+    }
+
+    #if DEBUG
+        /// For `MORSE_SNAPSHOTS`: act as if a key was pressed.
+        func simulate(_ event: Trigger.Event) { handle(event) }
+    #endif
+
+    /// Wakes the trigger at its deadline, and once a second while hands-free
+    /// to tell it whether anyone's talking.
+    private func schedule() {
+        timer?.cancel()
+        timer = nil
+        guard trigger.deadline != nil else { return }
+        let handsFree = trigger.isHandsFree
+        let wait = handsFree ? 1.0 : max(0, trigger.deadline! - ProcessInfo.processInfo.systemUptime)
+        timer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self else { return }
+            handle(handsFree ? .sound(loud: recorder.loudness(lastSeconds: 1) > Audio.quiet) : .tick)
+        }
+    }
+
+    private func listen() {
         guard pipeline != nil else {
             status = "Still getting ready. Try again in a moment."
-            return
+            return trigger.reset()
         }
-        guard phase == .idle || phase == .problem else { return }
-        do {
-            try recorder.start()
-            phase = .listening
-        } catch {
-            fail("Couldn't start the microphone: \(error.localizedDescription)")
+        guard phase == .idle || phase == .problem else { return trigger.reset() }
+        phase = .listening
+        let recorder = recorder
+        audio.async { [weak self] in
+            do {
+                try recorder.start()
+            } catch {
+                let message = "Couldn't start the microphone: \(error.localizedDescription)"
+                Task { @MainActor in self?.micFailed(message) }
+            }
         }
     }
 
-    private func release() {
+    private func micFailed(_ message: String) {
+        trigger.reset()
+        keyMonitor.catchEscape(false)
+        timer?.cancel()
+        fail(message)
+    }
+
+    /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
+    private func cancel() {
         guard phase == .listening else { return }
-        let samples = recorder.stop()
-        phase = .working
-        Task { await finish(samples) }
+        let recorder = recorder
+        audio.async { _ = recorder.stop() }
+        trigger.reset()
+        phase = .idle
+        status = "Cancelled. \(howTo)"
     }
 
-    private func finish(_ samples: [Float]) async {
+    private func finish() {
+        guard phase == .listening else { return }
+        phase = .working
+        let recorder = recorder
+        audio.async { [weak self] in
+            let samples = recorder.stop()
+            Task { @MainActor in await self?.transcribe(samples) }
+        }
+    }
+
+    private func transcribe(_ samples: [Float]) async {
         guard let pipeline else { return }
         do {
             let result = try await pipeline.run(samples, context: Context(), mode: .dictate)
@@ -89,7 +194,7 @@ final class AppModel {
                 )
             case .skip(.silence):
                 phase = .idle
-                status = "Didn't hear anything. Hold ⌥Space the whole time you talk."
+                status = "Didn't hear anything. \(howTo)"
             case .skip(.noWords):
                 phase = .idle
                 status = "Didn't catch any words."
