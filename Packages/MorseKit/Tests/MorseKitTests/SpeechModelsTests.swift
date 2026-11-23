@@ -15,6 +15,13 @@ import Testing
         }
     }
 
+    @Test("Every listed model has an engine that can load it")
+    func everyModelIsLoadable() {
+        for model in SpeechModel.all {
+            #expect(ParakeetSpeech.supports(model), "\(model.name)")
+        }
+    }
+
     @Test func findsAModelBySavedID() {
         #expect(SpeechModel(id: "parakeet-verbatim") == .verbatim)
         #expect(SpeechModel(id: "no-such-model") == nil)
@@ -111,6 +118,27 @@ import Testing
         await slow.value
         #expect(models.engine?.name == "Parakeet Clean")
         #expect(SpeechModels(defaults: defaults, loader: loader.load).chosen == .clean)
+    }
+
+    @Test("Picking another model while the first is still loading: launch ends ready with the new one")
+    func pickDuringLaunch() async throws {
+        let models = makeModels()
+        await loader.hold(.clean)
+        await loader.hold(.verbatim)
+        let launching = Task { () -> String? in
+            await models.start()
+            return models.engine?.name
+        }
+        await loader.waitUntilStarted(.clean)
+
+        let picking = Task { await models.choose(.verbatim) }
+        await loader.waitUntilStarted(.verbatim)
+        await loader.release(.clean)
+        try await Task.sleep(for: .milliseconds(50))  // a premature return from start() would happen here
+        await loader.release(.verbatim)
+
+        #expect(await launching.value == "Parakeet Verbatim")
+        await picking.value
     }
 
     @Test("A failed download keeps the old model and says why")

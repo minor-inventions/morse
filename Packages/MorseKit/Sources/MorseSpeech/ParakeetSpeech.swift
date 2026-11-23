@@ -22,8 +22,9 @@ public actor ParakeetSpeech: SpeechToText {
         _ model: SpeechModel = .standard,
         progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> ParakeetSpeech {
+        guard let version = version(of: model) else { throw Unsupported(model: model.name) }
         let models = try await AsrModels.downloadAndLoad(
-            version: version(of: model),
+            version: version,
             progressHandler: { progress($0.fractionCompleted) })
         let manager = AsrManager(config: .default)
         try await manager.loadModels(models)
@@ -38,14 +39,22 @@ public actor ParakeetSpeech: SpeechToText {
         try await load(model) { fraction in Task { @MainActor in progress(fraction) } }
     }
 
+    static func supports(_ model: SpeechModel) -> Bool { version(of: model) != nil }
+
     /// Ultra is FluidAudio's recommended multilingual model: more accurate than
     /// v3 in every language it was measured on, at the same speed.
-    private static func version(of model: SpeechModel) -> AsrModelVersion {
-        switch model.id {
-        case SpeechModel.verbatim.id: .bark3
-        case SpeechModel.multilingual.id: .ultra
-        default: .bark3Clean
+    private static func version(of model: SpeechModel) -> AsrModelVersion? {
+        switch model {
+        case .clean: .bark3Clean
+        case .verbatim: .bark3
+        case .multilingual: .ultra
+        default: nil
         }
+    }
+
+    struct Unsupported: LocalizedError {
+        let model: String
+        var errorDescription: String? { "Parakeet can't run \(model)." }
     }
 
     public func transcribe(_ samples: [Float]) async throws -> String {

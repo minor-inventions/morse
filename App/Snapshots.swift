@@ -8,9 +8,11 @@
     /// Debug builds only: `MORSE_SNAPSHOTS=<folder>` opens the popover and each
     /// Settings section through the real code paths and saves them as PNGs, for
     /// PR evidence. Morse can't be clicked by automation tools, so it does it itself.
+    /// `MORSE_SNAPSHOT_SWITCH=<model id>` also switches model to show a download
+    /// (a real one, if it isn't on disk yet). The section and model are put back after.
     struct SnapshotDriver: ViewModifier {
         let model: AppModel
-        @Environment(\.openSettings) private var openSettings
+        @Environment(\.openWindow) private var openWindow
         private let log = Log.make("snapshots")
 
         func body(content: Content) -> some View {
@@ -21,14 +23,20 @@
         }
 
         private func run(into folder: URL) async {
+            let section = UserDefaults.standard.string(forKey: "settingsSection")
+            let speechModel = model.speechModels.chosen
+            defer {
+                UserDefaults.standard.set(section, forKey: "settingsSection")
+                Task { await model.speechModels.choose(speechModel) }
+            }
             try? await Task.sleep(for: .seconds(2))
             await shootPopover(folder.appendingPathComponent("popover.png"))
 
-            SettingsWindow.open(with: openSettings)
+            SettingsWindow.open(with: openWindow)
             try? await Task.sleep(for: .seconds(1))
             guard let window = SettingsWindow.window else { return log.error("no settings window") }
             log.notice(
-                "settings: app active \(NSApp.isActive), window key \(window.isKeyWindow), in front of every app \(frontmost(window))"
+                "settings: app active \(NSApp.isActive), window key \(window.isKeyWindow), in front of every app \(frontmost(window)), resizable \(window.styleMask.contains(.resizable)), frame \(NSStringFromRect(window.frame), privacy: .public), min \(NSStringFromSize(window.minSize), privacy: .public), max \(NSStringFromSize(window.maxSize), privacy: .public)"
             )
             for section in SettingsView.Section.allCases {
                 UserDefaults.standard.set(section.rawValue, forKey: "settingsSection")

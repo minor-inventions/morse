@@ -38,6 +38,8 @@ public final class SpeechModels {
     private let loader: Loader
     private var task: Task<any SpeechToText, any Error>?
     private var generation = 0
+    /// `start()` callers waiting for the latest load to finish or fail.
+    private var settled: [CheckedContinuation<Void, Never>] = []
     private let log = Log.make("speech")
 
     public init(defaults: UserDefaults = .standard, loader: @escaping Loader) {
@@ -46,9 +48,14 @@ public final class SpeechModels {
         chosen = defaults.string(forKey: Self.key).flatMap(SpeechModel.init(id:)) ?? .standard
     }
 
-    /// Loads the saved choice. Call once at launch.
+    /// Loads the saved choice. Call once at launch. If the user picks another
+    /// model before it's loaded, waits for that one instead, so on return
+    /// `engine` is set unless the latest load failed.
     public func start() async {
         await choose(chosen)
+        if engine == nil && loading != nil {
+            await withCheckedContinuation { settled.append($0) }
+        }
     }
 
     /// Switches to `model`. Returns once it's loaded, failed, or was replaced
@@ -81,6 +88,7 @@ public final class SpeechModels {
             active = model
             loading = nil
             self.task = nil
+            settle()
             log.info("speech model: \(model.id, privacy: .public)")
         } catch {
             guard generation == mine else { return }
@@ -89,7 +97,13 @@ public final class SpeechModels {
             failure = "Couldn't load \(model.name): \(error.localizedDescription)"
             log.error("couldn't load \(model.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             if let active { save(active) }
+            settle()
         }
+    }
+
+    private func settle() {
+        for waiter in settled { waiter.resume() }
+        settled = []
     }
 
     private func save(_ model: SpeechModel) {

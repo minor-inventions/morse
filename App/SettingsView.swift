@@ -11,7 +11,7 @@ struct SettingsView: View {
         var title: String {
             switch self {
             case .shortcuts: "Shortcuts"
-            case .speech: "Speech Model"
+            case .speech: "Speech"
             case .words: "Words"
             case .cleanup: "Cleanup"
             }
@@ -35,7 +35,6 @@ struct SettingsView: View {
             List(Section.allCases, selection: Binding($section)) { section in
                 Label(section.title, systemImage: section.symbol)
             }
-            .navigationSplitViewColumnWidth(170)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             Group {
@@ -64,7 +63,7 @@ struct ShortcutsSettings: View {
     var body: some View {
         Form {
             LabeledContent("Dictate") {
-                Text("Hold \(KeyboardShortcuts.getShortcut(for: .dictate)?.description ?? "nothing")")
+                Text(KeyboardShortcuts.getShortcut(for: .dictate).map { "Hold \($0.description)" } ?? "Not set")
             }
         }
         .formStyle(.grouped)
@@ -127,11 +126,16 @@ struct ModelProgress: View {
 /// Opens Settings in front of whatever app you're in. Morse has no Dock icon,
 /// so macOS leaves a newly opened window behind the active app unless Morse
 /// activates and orders it front itself.
+///
+/// It's a plain `Window` scene, not SwiftUI's `Settings` scene: that one makes
+/// a fixed-size window, and Settings should be resizable and keep its size.
 @MainActor
 enum SettingsWindow {
-    static func open(with openSettings: OpenSettingsAction) {
+    static let id = "settings"
+
+    static func open(with openWindow: OpenWindowAction) {
         NSApplication.shared.activate()
-        openSettings()
+        openWindow(id: id)
         Task {
             try? await Task.sleep(for: .milliseconds(100))
             guard let window else { return }
@@ -142,10 +146,9 @@ enum SettingsWindow {
     }
 
     static var window: NSWindow? {
-        NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue.contains("Settings") == true }
+        NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue.hasPrefix(id) == true }
     }
 }
-
 /// Makes the hosting window remember its size and position between openings.
 private struct WindowFrameAutosave: NSViewRepresentable {
     let name: String

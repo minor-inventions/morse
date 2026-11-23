@@ -17,9 +17,12 @@ struct MorseApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Settings {
+        Window("Morse Settings", id: SettingsWindow.id) {
             SettingsView(speechModels: model.speechModels)
         }
+        .defaultSize(width: 720, height: 440)
         .windowResizability(.contentMinSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
     }
 }
