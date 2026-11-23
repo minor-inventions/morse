@@ -28,8 +28,11 @@ final class AppModel {
         }
     }
 
+    let speechModels = SpeechModels(loader: ParakeetSpeech.loader)
     private let recorder = Recorder()
-    private var pipeline: Pipeline?
+    /// Built from the current model at transcribe time, so a model switch
+    /// applies to the next dictation.
+    private var pipeline: Pipeline? { speechModels.engine.map { Pipeline(speech: $0) } }
     private let log = Log.make("app")
 
     init() {
@@ -45,17 +48,12 @@ final class AppModel {
         }
         _ = Inserter.isAllowed(prompt: true)
 
-        do {
-            let speech = try await ParakeetSpeech.load { [weak self] fraction in
-                Task { @MainActor in
-                    self?.status = "Downloading the speech model: \(Int(fraction * 100))%"
-                }
-            }
-            pipeline = Pipeline(speech: speech)
+        await speechModels.start()
+        if speechModels.engine != nil {
             phase = .idle
             status = "Ready. Hold ⌥Space, talk, let go."
-        } catch {
-            fail("Couldn't load the speech model: \(error.localizedDescription)")
+        } else {
+            fail(speechModels.failure ?? "Couldn't load the speech model.")
         }
     }
 

@@ -1,0 +1,113 @@
+#if DEBUG
+    import AppKit
+    import MorseCore
+    import MorseSpeech
+    import SwiftUI
+    import os
+
+    /// Debug builds only: `MORSE_SNAPSHOTS=<folder>` opens the popover and each
+    /// Settings section through the real code paths and saves them as PNGs, for
+    /// PR evidence. Morse can't be clicked by automation tools, so it does it itself.
+    /// `MORSE_SNAPSHOT_SWITCH=<model id>` also switches model to show a download
+    /// (a real one, if it isn't on disk yet). The section and model are put back after.
+    struct SnapshotDriver: ViewModifier {
+        let model: AppModel
+        @Environment(\.openWindow) private var openWindow
+        private let log = Log.make("snapshots")
+
+        func body(content: Content) -> some View {
+            content.task {
+                guard let folder = ProcessInfo.processInfo.environment["MORSE_SNAPSHOTS"] else { return }
+                await run(into: URL(fileURLWithPath: folder))
+            }
+        }
+
+        private func run(into folder: URL) async {
+            let section = UserDefaults.standard.string(forKey: "settingsSection")
+            let speechModel = model.speechModels.chosen
+            defer {
+                UserDefaults.standard.set(section, forKey: "settingsSection")
+                Task { await model.speechModels.choose(speechModel) }
+            }
+            try? await Task.sleep(for: .seconds(2))
+            await shootPopover(folder.appendingPathComponent("popover.png"))
+
+            SettingsWindow.open(with: openWindow)
+            try? await Task.sleep(for: .seconds(1))
+            guard let window = SettingsWindow.window else { return log.error("no settings window") }
+            log.notice(
+                "settings: app active \(NSApp.isActive), window key \(window.isKeyWindow), in front of every app \(frontmost(window)), resizable \(window.styleMask.contains(.resizable)), frame \(NSStringFromRect(window.frame), privacy: .public), min \(NSStringFromSize(window.minSize), privacy: .public), max \(NSStringFromSize(window.maxSize), privacy: .public)"
+            )
+            for section in SettingsView.Section.allCases {
+                UserDefaults.standard.set(section.rawValue, forKey: "settingsSection")
+                try? await Task.sleep(for: .milliseconds(600))
+                save(window, to: folder.appendingPathComponent("settings-\(section.rawValue).png"))
+            }
+
+            if let pick = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SWITCH"].flatMap(SpeechModel.init(id:)) {
+                UserDefaults.standard.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
+                Task { await model.speechModels.choose(pick) }
+                try? await Task.sleep(for: .seconds(4))
+                save(window, to: folder.appendingPathComponent("settings-downloading.png"))
+                await shootPopover(folder.appendingPathComponent("popover-downloading.png"))
+            }
+            log.notice("snapshots done")
+        }
+
+        private func shootPopover(_ url: URL) async {
+            guard let button = statusButton else { return log.error("no status item") }
+            button.performClick(nil)
+            try? await Task.sleep(for: .seconds(1))
+            if let popover = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel }) {
+                save(popover, to: url)
+            } else {
+                log.error("no popover; windows: \(NSApp.windows.map { "\(type(of: $0))" }, privacy: .public)")
+            }
+            button.performClick(nil)
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+
+        /// Whether `window` is the topmost ordinary window on screen, across all apps.
+        private func frontmost(_ window: NSWindow) -> Bool {
+            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            let windows = list as? [[String: Any]] ?? []
+            let top = windows.first { ($0[kCGWindowLayer as String] as? Int) == 0 }
+            return (top?[kCGWindowNumber as String] as? Int) == window.windowNumber
+        }
+
+        private var statusButton: NSStatusBarButton? {
+            func find(_ view: NSView?) -> NSStatusBarButton? {
+                guard let view else { return nil }
+                if let button = view as? NSStatusBarButton { return button }
+                return view.subviews.lazy.compactMap(find).first
+            }
+            return NSApp.windows.lazy.compactMap { find($0.contentView) }.first
+        }
+
+        /// `CGWindowListCreateImage` is marked unavailable from macOS 15, but
+        /// still works for an app's own windows without Screen Recording
+        /// permission, which ScreenCaptureKit would need. Debug builds only.
+        private func save(_ window: NSWindow, to url: URL) {
+            typealias CreateImage =
+                @convention(c) (CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption) -> Unmanaged<CGImage>?
+            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
+                return log.error("no CGWindowListCreateImage")
+            }
+            let create = unsafeBitCast(symbol, to: CreateImage.self)
+            guard
+                let image = create(
+                    .null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.bestResolution]
+                )?.takeRetainedValue()
+            else { return log.error("window capture failed") }
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+        }
+    }
+
+    extension View {
+        func snapshots(_ model: AppModel) -> some View { modifier(SnapshotDriver(model: model)) }
+    }
+#else
+    extension View {
+        func snapshots(_ model: AppModel) -> some View { self }
+    }
+#endif

@@ -1,0 +1,213 @@
+import Foundation
+import Testing
+
+@testable import MorseSpeech
+
+@Suite struct SpeechModelCatalogTests {
+    @Test("The three Parakeet models are listed, Clean first and by default")
+    func catalog() {
+        #expect(SpeechModel.all.map(\.name) == ["Parakeet Clean", "Parakeet Verbatim", "Parakeet Multilingual"])
+        #expect(SpeechModel.standard == .clean)
+        #expect(Set(SpeechModel.all.map(\.id)).count == SpeechModel.all.count)
+        for model in SpeechModel.all {
+            #expect(!model.purpose.isEmpty)
+            #expect(model.megabytes > 100)
+        }
+    }
+
+    @Test("Every listed model has an engine that can load it")
+    func everyModelIsLoadable() {
+        for model in SpeechModel.all {
+            #expect(ParakeetSpeech.supports(model), "\(model.name)")
+        }
+    }
+
+    @Test func findsAModelBySavedID() {
+        #expect(SpeechModel(id: "parakeet-verbatim") == .verbatim)
+        #expect(SpeechModel(id: "no-such-model") == nil)
+    }
+}
+
+@MainActor
+@Suite struct SpeechModelSwitchingTests {
+    let defaults = UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)")!
+    let loader = FakeLoader()
+
+    func makeModels() -> SpeechModels {
+        SpeechModels(defaults: defaults, loader: loader.load)
+    }
+
+    @Test("First launch loads Parakeet Clean")
+    func startsWithTheStandardModel() async {
+        let models = makeModels()
+        await models.start()
+        #expect(models.engine?.name == "Parakeet Clean")
+        #expect(models.active == .clean)
+        #expect(models.loading == nil)
+    }
+
+    @Test("The choice survives a restart")
+    func remembersTheChoice() async {
+        let first = makeModels()
+        await first.start()
+        await first.choose(.verbatim)
+
+        let second = makeModels()
+        #expect(second.chosen == .verbatim)
+        await second.start()
+        #expect(second.engine?.name == "Parakeet Verbatim")
+    }
+
+    @Test("A saved model that's no longer listed falls back to Clean")
+    func unknownSavedChoice() {
+        defaults.set("parakeet-retired", forKey: SpeechModels.key)
+        #expect(makeModels().chosen == .clean)
+    }
+
+    @Test("While a new model downloads, dictation keeps the old one, then switches")
+    func keepsOldEngineWhileLoading() async throws {
+        let models = makeModels()
+        await models.start()
+        await loader.hold(.verbatim)
+
+        let switching = Task { await models.choose(.verbatim) }
+        await loader.waitUntilStarted(.verbatim)
+
+        #expect(models.chosen == .verbatim)
+        #expect(models.engine?.name == "Parakeet Clean")
+        #expect(models.loading == .init(model: .verbatim, progress: 0.5))
+
+        await loader.release(.verbatim)
+        await switching.value
+        #expect(models.engine?.name == "Parakeet Verbatim")
+        #expect(models.active == .verbatim)
+        #expect(models.loading == nil)
+    }
+
+    @Test("Picking another model mid-download: the last pick wins")
+    func lastChoiceWins() async {
+        let models = makeModels()
+        await models.start()
+        await loader.hold(.verbatim)
+
+        let slow = Task { await models.choose(.verbatim) }
+        await loader.waitUntilStarted(.verbatim)
+        await models.choose(.multilingual)
+        #expect(models.engine?.name == "Parakeet Multilingual")
+
+        await loader.release(.verbatim)
+        await slow.value
+        #expect(models.engine?.name == "Parakeet Multilingual")
+        #expect(models.chosen == .multilingual)
+        #expect(models.loading == nil)
+    }
+
+    @Test("Going back to the model in use cancels the download")
+    func backToActiveCancelsDownload() async {
+        let models = makeModels()
+        await models.start()
+        await loader.hold(.verbatim)
+
+        let slow = Task { await models.choose(.verbatim) }
+        await loader.waitUntilStarted(.verbatim)
+        await models.choose(.clean)
+        #expect(models.loading == nil)
+        #expect(models.chosen == .clean)
+
+        await loader.release(.verbatim)
+        await slow.value
+        #expect(models.engine?.name == "Parakeet Clean")
+        #expect(SpeechModels(defaults: defaults, loader: loader.load).chosen == .clean)
+    }
+
+    @Test("Picking another model while the first is still loading: launch ends ready with the new one")
+    func pickDuringLaunch() async throws {
+        let models = makeModels()
+        await loader.hold(.clean)
+        await loader.hold(.verbatim)
+        let launching = Task { () -> String? in
+            await models.start()
+            return models.engine?.name
+        }
+        await loader.waitUntilStarted(.clean)
+
+        let picking = Task { await models.choose(.verbatim) }
+        await loader.waitUntilStarted(.verbatim)
+        await loader.release(.clean)
+        try await Task.sleep(for: .milliseconds(50))  // a premature return from start() would happen here
+        await loader.release(.verbatim)
+
+        #expect(await launching.value == "Parakeet Verbatim")
+        await picking.value
+    }
+
+    @Test("A failed download keeps the old model and says why")
+    func failedDownloadKeepsOldModel() async {
+        let models = makeModels()
+        await models.start()
+        await loader.fail(.multilingual)
+
+        await models.choose(.multilingual)
+        #expect(models.engine?.name == "Parakeet Clean")
+        #expect(models.chosen == .clean)
+        #expect(models.loading == nil)
+        #expect(models.failure != nil)
+
+        await models.choose(.verbatim)
+        #expect(models.failure == nil)
+    }
+}
+
+struct FakeEngine: SpeechToText {
+    let name: String
+    func transcribe(_ samples: [Float]) async throws -> String { name }
+}
+
+/// Stands in for the model download: reports half-way progress, can be held
+/// at that point until the test releases it, or made to fail.
+actor FakeLoader {
+    struct Failed: Error {}
+    private var held: [String: CheckedContinuation<Void, Never>] = [:]
+    private var holding: Set<String> = []
+    private var failing: Set<String> = []
+    private var started: Set<String> = []
+    private var startWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
+
+    func hold(_ model: SpeechModel) { holding.insert(model.id) }
+    func fail(_ model: SpeechModel) { failing.insert(model.id) }
+
+    func release(_ model: SpeechModel) {
+        holding.remove(model.id)
+        held.removeValue(forKey: model.id)?.resume()
+    }
+
+    func waitUntilStarted(_ model: SpeechModel) async {
+        if started.contains(model.id) { return }
+        await withCheckedContinuation { startWaiters[model.id, default: []].append($0) }
+    }
+
+    nonisolated func load(
+        _ model: SpeechModel, progress: @escaping @MainActor @Sendable (Double) -> Void
+    ) async throws -> any SpeechToText {
+        await progress(0.5)
+        try await run(model)
+        return FakeEngine(name: model.name)
+    }
+
+    private func run(_ model: SpeechModel) async throws {
+        if failing.contains(model.id) { throw Failed() }
+        if holding.contains(model.id) {
+            await withCheckedContinuation { continuation in
+                held[model.id] = continuation
+                markStarted(model)
+            }
+        } else {
+            markStarted(model)
+        }
+    }
+
+    private func markStarted(_ model: SpeechModel) {
+        started.insert(model.id)
+        for waiter in startWaiters.removeValue(forKey: model.id) ?? [] { waiter.resume() }
+    }
+}

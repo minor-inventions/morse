@@ -20,6 +20,7 @@ build: gen
 # Build, then (re)launch the app
 run: build
     pkill -x Morse || true
+    for _ in $(seq 1 50); do pgrep -x Morse >/dev/null || break; sleep 0.1; done
     open "{{app}}"
 
 # Unit tests for MorseKit

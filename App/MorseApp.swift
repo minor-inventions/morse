@@ -13,8 +13,16 @@ struct MorseApp: App {
         MenuBarExtra {
             StatusView(model: model)
         } label: {
-            Text(model.mark)
+            Text(model.mark).snapshots(model)
         }
         .menuBarExtraStyle(.window)
+
+        Window("Morse Settings", id: SettingsWindow.id) {
+            SettingsView(speechModels: model.speechModels)
+        }
+        .defaultSize(width: 720, height: 440)
+        .windowResizability(.contentMinSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
     }
 }

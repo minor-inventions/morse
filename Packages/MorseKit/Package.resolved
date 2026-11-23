@@ -1,5 +1,5 @@
 {
-  "originHash" : "fb608a585fcdbaf43828bc192410737eb70efa68131fc5056dc37c602a7a2029",
+  "originHash" : "5212c88fc100a7f22e4c305b1865d16626f30656615c3992eddf9688ee964457",
   "pins" : [
     {
       "identity" : "fluidaudio",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "e0c6103bc87a88d25276cad491c86e757f58c865",
         "version" : "0.18.4"
+      }
+    },
+    {
+      "identity" : "keyboardshortcuts",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sindresorhus/KeyboardShortcuts",
+      "state" : {
+        "revision" : "1aef85578fdd4f9eaeeb8d53b7b4fc31bf08fe27",
+        "version" : "2.4.0"
       }
     }
   ],
