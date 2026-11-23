@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import MorseCore
 import MorseEval
@@ -8,26 +7,18 @@ import MorseSpeech
 // `just eval`: runs a test set through the same pipeline the app uses and prints
 // how many prompts got every code word right, word accuracy, and speed.
 //
-//   morse-eval --set evals/synthetic.json [--all]
+//   morse-eval --set evals/synthetic.json [--all] [--words <file>] [--no-words] [--no-boost] [--mine]
 //
-// --set   the test set (JSON). Later flags win, so `just eval --set other.json` works.
-// --all   print every prompt, not just the misses.
+// --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
+// --all       print every prompt, not just the misses.
+// --words     a word list to use on top of Morse's starter list (never your own
+//             words.txt, so results don't depend on whose Mac it runs on).
+// --no-words  no word list at all, not even the starter list.
+// --no-boost  apply word lists as text replacements only, without the word checker.
+// --mine      your own recordings from `just record-evals` instead (Application Support).
 
 struct Failure: Error, CustomStringConvertible {
     let description: String
-}
-
-func samples(from url: URL) throws -> [Float] {
-    let file = try AVAudioFile(forReading: url)
-    let format = file.processingFormat
-    guard format.sampleRate == Double(Audio.sampleRate), format.channelCount == 1 else {
-        throw Failure(description: "\(url.lastPathComponent) must be 16 kHz mono, got \(format)")
-    }
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length)) else {
-        throw Failure(description: "Couldn't read \(url.lastPathComponent)")
-    }
-    try file.read(into: buffer)
-    return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
 }
 
 /// Has macOS `say` speak the prompt into a 16 kHz mono WAV.
@@ -41,24 +32,51 @@ func speak(_ text: String, voice: String, to url: URL) throws {
 }
 
 func clip(for prompt: Prompt, at index: Int, in set: TestSet, setURL: URL, scratch: URL) throws -> [Float] {
-    if let audio = prompt.audio {
-        return try samples(from: URL(fileURLWithPath: audio, relativeTo: setURL.deletingLastPathComponent()))
-    }
+    if let recorded = set.clipURL(for: prompt, in: setURL) { return try Clip.read(recorded) }
     guard let text = prompt.say else { throw Failure(description: "\(prompt.id) has neither say nor audio") }
     let wav = scratch.appendingPathComponent("\(prompt.id).wav")
     try speak(text, voice: set.voice(for: index), to: wav)
-    return try samples(from: wav)
+    return try Clip.read(wav)
+}
+
+/// `just eval` runs from inside the package, so relative paths are read from
+/// the folder `just` was started in (MORSE_CALLER_DIR), not the package.
+func resolve(_ path: String) -> URL {
+    if path.hasPrefix("/") { return URL(fileURLWithPath: path) }
+    let base = ProcessInfo.processInfo.environment["MORSE_CALLER_DIR"] ?? FileManager.default.currentDirectoryPath
+    return URL(fileURLWithPath: base).appendingPathComponent(path).standardizedFileURL
 }
 
 func main() async throws {
     var arguments = CommandLine.arguments.dropFirst()
     var setPath: String?
     var showAll = false
+    var words = WordList.starter
+    var boosting = true
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPath = arguments.popFirst()
         case "--all": showAll = true
-        default: throw Failure(description: "Unknown option \(argument). Use --set <file.json> and --all.")
+        case "--words":
+            guard let path = arguments.popFirst() else { throw Failure(description: "--words needs a file") }
+            let url = resolve(path)
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                throw Failure(description: "No word file at \(url.path)")
+            }
+            words = words.adding(WordFile(url: url).load())
+        case "--no-words": words = .empty
+        case "--no-boost": boosting = false
+        case "--mine":
+            let mine = Recordings.standard
+            guard mine.exists else {
+                throw Failure(description: "No recordings yet. Run `just record-evals` first.")
+            }
+            setPath = mine.listURL.path
+        default:
+            throw Failure(
+                description:
+                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --words <file>, --no-words, --no-boost."
+            )
         }
     }
     guard let setPath else { throw Failure(description: "Pass a test set: --set evals/synthetic.json") }
@@ -68,15 +86,17 @@ func main() async throws {
     let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("morse-eval/\(set.name)")
     try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
 
-    print("Preparing \(set.prompts.count) clips (\(set.name), voices: \(set.voices.joined(separator: ", ")))…")
+    guard !set.prompts.isEmpty else { throw Failure(description: "\(setURL.path) has no prompts.") }
+    let voices = set.voices.isEmpty ? "recorded" : "voices: \(set.voices.joined(separator: ", "))"
+    print("Preparing \(set.prompts.count) clips (\(set.name), \(voices))…")
     let clips = try set.prompts.enumerated().map { index, prompt in
         try clip(for: prompt, at: index, in: set, setURL: setURL, scratch: scratch)
     }
 
     print("Loading the speech model…")
-    let speech = try await ParakeetSpeech.load()
-    let pipeline = Pipeline(speech: speech)
-    print("Model: \(speech.name)\n")
+    let speech = try await ParakeetSpeech.load(boosting: boosting)
+    let pipeline = Pipeline(speech: speech, words: words)
+    print("Model: \(speech.name), \(words.entries.count) listed words, word checker \(boosting ? "on" : "off")\n")
     _ = try await pipeline.run(clips[0], context: Context(), mode: .dictate)  // warms up the Neural Engine
 
     var results: [ClipResult] = []

@@ -1,7 +1,8 @@
 # Morse
 
-Open-source macOS voice assistant. Today: hold ⌥Space, talk, let go, and the text is pasted
-into the app in front. Where it's going: `VISION.md`. The plan and the reasoning: `docs/PLAN.md`.
+Open-source macOS voice assistant. Today: hold ⌥Space and talk (or tap it, talk, tap
+again), and the text is pasted into the app in front. Where it's going: `VISION.md`. The
+plan and the reasoning: `docs/PLAN.md`.
 
 Savi Singh owns the product and approves every PR; he's not an engineer, so explain
 results in plain language with proof (screenshots, numbers). AI agents write the code. Claude
@@ -14,7 +15,8 @@ acts as CTO: builds, and gives honest product advice, including "no".
 | `just check` | Format lint, unit tests, app build. **Must pass before every commit** |
 | `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed |
 | `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
-| `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt |
+| `just test-cleanup` | Cleanup against a real provider, with timings. Needs a key (env var or Settings); costs a fraction of a cent |
+| `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt; `--words <file>` adds a word list, `--no-boost` skips the word checker |
 | `just run` | Build and (re)launch the app |
 | `just logs` | Stream the app's logs |
 | `just format` | Fix formatting |
@@ -27,11 +29,13 @@ Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --
 |---|---|
 | `App/` | The thin app: menu bar mark, status popover, hotkey, recording and pasting (`AppModel.swift`) |
 | `Packages/MorseKit/` | All logic, as Swift package targets, each testable without the app |
-| ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, logging |
+| ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, word lists, logging |
 | ↳ `MorseAudio` | Mic capture, converted to 16 kHz mono as it arrives |
 | ↳ `MorseSpeech` | `SpeechToText` protocol and its engines (Parakeet via FluidAudio today) |
 | ↳ `MorseContext` | What the user is looking at: front app today; selection, focused field, screen later |
 | ↳ `MorseInsert` | Paste into the front app, clipboard restore, Accessibility check |
+| ↳ `MorseKeys` | Shortcuts, and hold-or-tap: key presses in, listen / finish / discard out |
+| ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
 | ↳ `MorseEval`, `morse-eval` | Scoring and the `just eval` runner |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
@@ -40,7 +44,7 @@ Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --
 | `docs/` | `PLAN.md`, decisions in `docs/adr/` |
 | `SCOPE.md`, `.out-of-scope/` | What we're building now, and ideas we've said no to (with why) |
 
-Planned targets (`MorseModels`, `MorseAgent`, `MorseVoice`, `MorseOverlay`, `MorseServer`) get
+Planned targets (`MorseAgent`, `MorseVoice`, `MorseOverlay`, `MorseServer`) get
 created when their stage starts, not before.
 
 ## How work happens
@@ -51,14 +55,17 @@ End of a session: `retro`, and `handoff` if work is unfinished. Details in each 
 
 ## Rules
 
-- **Privacy.** The mic and screen are used only while the user holds the key. Never log or
-  store what the user said or saw. No network calls except model downloads and providers
-  the user chose. A new kind of network call needs an ADR in `docs/adr/`.
+- **Privacy.** The mic and screen are used only while the user has asked: holding the key,
+  or tapped on until tapped off (● shows the whole time). Never log or store what the user
+  said or saw. No network calls except model downloads and providers
+  the user chose. A new kind of network call needs an ADR in `docs/adr/`. One exception:
+  `just record-evals` stores the user's voice on purpose (scripted test prompts, started by
+  them, kept in Application Support, never committed or sent anywhere).
 - **Speed.** Measure key release → text pasted. Don't make it slower without saying so in
   the PR, with numbers.
 - **Silence never reaches a model.** Speech models invent words from silence ("You").
   Check `Audio.loudness` first.
-- **New engines go behind the protocol** (`SpeechToText` today). The app never imports a
+- **New engines go behind the protocol** (`SpeechToText`, `Cleanup`). The app never imports a
   vendor SDK directly.
 - **Minimal UI.** The menu bar mark (`·–` idle, `●` listening, `…` working, `·!` problem) and
   one small popover. No onboarding wizards, badges or toggles nobody asked for.

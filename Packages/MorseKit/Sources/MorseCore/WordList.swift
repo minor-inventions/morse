@@ -1,0 +1,265 @@
+import Foundation
+
+/// Words Morse should spell the way you write them: "use effect" → `useEffect`.
+///
+/// Lists come from several places (the starter list, your own file, and later
+/// fixes Morse learns and your project's names) and are combined with `adding`.
+/// A list is plain text, one entry per line:
+///
+///     # Comments start with "# ".
+///     use effect -> useEffect
+///     app model dot swift → AppModel.swift
+public struct WordList: Hashable, Sendable {
+    public struct Entry: Hashable, Sendable {
+        /// How it's said, in plain lowercase words: "use effect", "dot swift", "g h".
+        public let said: String
+        /// How it's written: "useEffect", ".swift", "gh".
+        public let written: String
+
+        public init(said: String, written: String) {
+            self.said = said.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+            self.written = written
+        }
+    }
+
+    public private(set) var entries: [Entry]
+
+    public static let empty = WordList(entries: [])
+
+    public init(entries: [Entry]) {
+        // Later entries win when two lists say the same thing.
+        var seen = Set<String>()
+        self.entries = entries.reversed().filter { seen.insert($0.said).inserted }.reversed()
+    }
+
+    /// Reads the plain-text format. Lines that aren't entries are skipped.
+    public init(parsing text: String) {
+        var entries: [Entry] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line == "#" || line.hasPrefix("# ") { continue }
+            guard let arrow = line.range(of: "->") ?? line.range(of: "→") else { continue }
+            let said = line[..<arrow.lowerBound].trimmingCharacters(in: .whitespaces)
+            let written = line[arrow.upperBound...].trimmingCharacters(in: .whitespaces)
+            guard !said.isEmpty, !written.isEmpty else { continue }
+            entries.append(Entry(said: said, written: written))
+        }
+        self.init(entries: entries)
+    }
+
+    /// This list with `other`'s entries added. `other` wins where both say the same thing.
+    public func adding(_ other: WordList) -> WordList {
+        WordList(entries: entries + other.entries)
+    }
+
+    /// Replaces said words in a transcript with how they're written. Matches
+    /// whole words, ignoring case, and allows for how the speech model writes
+    /// spoken spelling: "y m. l." for "y m l", "model. swift" for "model dot swift".
+    public func spell(_ text: String) -> String {
+        guard !entries.isEmpty else { return text }
+        let words = Self.words(in: text)
+        guard !words.isEmpty else { return text }
+        // Longest first, so "app model dot swift" wins over "app model".
+        let sorted = entries.map { (entry: $0, said: $0.said.split(separator: " ").map(String.init)) }
+            .sorted { ($0.entry.said.count, $1.entry.said) > ($1.entry.said.count, $0.entry.said) }
+
+        var out = ""
+        var copied = text.startIndex  // text before this is already in `out`
+        var index = 0
+        while index < words.count {
+            let found = sorted.lazy.compactMap { candidate in
+                Self.match(candidate.said, written: candidate.entry.written, at: index, in: words, text: text)
+                    .map { (candidate.entry, $0) }
+            }.first
+            guard let (entry, match) = found, match.start >= copied else {
+                index += 1
+                continue
+            }
+            out += text[copied..<match.start] + entry.written
+            copied = match.end
+            index = match.next
+            // "agents. m. d. first": the dot after a spelled last letter is
+            // part of the spelling, not the end of a sentence.
+            if entry.said.split(separator: " ").last?.count == 1, text[copied...].hasPrefix(".") {
+                let after = text[text.index(after: copied)...]
+                if after.first?.isWhitespace == true, after.drop(while: \.isWhitespace).first?.isLowercase == true {
+                    copied = after.startIndex
+                }
+            }
+        }
+        return out + text[copied...]
+    }
+
+    private struct Word {
+        /// Lowercased.
+        let text: String
+        let range: Range<String.Index>
+        /// Where the gap before this word starts: the end of the previous word.
+        let gapStart: String.Index
+    }
+
+    private struct Match {
+        let start: String.Index
+        let end: String.Index
+        /// The first word after the match.
+        let next: Int
+    }
+
+    private static func words(in text: String) -> [Word] {
+        var words: [Word] = []
+        var gapStart = text.startIndex
+        var index = text.startIndex
+        while index < text.endIndex {
+            guard isWordCharacter(text[index]) else {
+                index = text.index(after: index)
+                continue
+            }
+            let start = index
+            while index < text.endIndex, isWordCharacter(text[index]) { index = text.index(after: index) }
+            words.append(Word(text: text[start..<index].lowercased(), range: start..<index, gapStart: gapStart))
+            gapStart = index
+        }
+        return words
+    }
+
+    private static func isWordCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || character == "_" || character == "'"
+    }
+
+    /// Between spoken words: spaces, commas, hyphens, or a dot the model added.
+    /// A dot then a space before a capital ("done. Go") ends a sentence.
+    private static func isGap(_ gap: Substring, before word: Word, in text: String) -> Bool {
+        guard !gap.isEmpty, gap.allSatisfy({ $0.isWhitespace || $0 == "," || $0 == "-" || $0 == "." }) else {
+            return false
+        }
+        return !endsSentence(gap, before: word, in: text)
+    }
+
+    private static func endsSentence(_ gap: Substring, before word: Word, in text: String) -> Bool {
+        gap.contains(".") && gap.last?.isWhitespace == true && text[word.range.lowerBound].isUppercase
+    }
+
+    /// Whether `said` matches the transcript's words starting at word `first`.
+    /// "dot" matches the word "dot" or a "." the model wrote between words.
+    private static func match(_ said: [String], written: String, at first: Int, in words: [Word], text: String)
+        -> Match?
+    {
+        var index = first
+        var start: String.Index?
+        var end: String.Index?
+        var dotInGap = false  // a said "dot" was matched by the "." in the gap before `words[index]`
+        for (position, saidWord) in said.enumerated() {
+            guard index < words.count else { return nil }
+            let word = words[index]
+            let gap = text[word.gapStart..<word.range.lowerBound]
+            let needsGap = position > 0 && !dotInGap
+            if needsGap && !isGap(gap, before: word, in: text) { return nil }
+
+            if saidWord == "dot" {
+                if word.text == "dot" {
+                    // A leading "dot" eats the gap before it, so ".swift" glues onto the word before.
+                    if position == 0 && !isGap(gap, before: word, in: text) { return nil }
+                    start = start ?? word.gapStart
+                    end = word.range.upperBound
+                    index += 1
+                    dotInGap = false
+                } else if !dotInGap, gap.contains("."), !endsSentence(gap, before: word, in: text),
+                    position == 0 || isGap(gap, before: word, in: text)
+                {
+                    start = start ?? word.gapStart
+                    dotInGap = true
+                } else {
+                    return nil
+                }
+                continue
+            }
+
+            guard word.text == saidWord else { return nil }
+            start = start ?? word.range.lowerBound
+            end = word.range.upperBound
+            index += 1
+            dotInGap = false
+        }
+        guard var start, var end, !dotInGap else { return nil }
+        // "_" joins the words either side: "api underscore key" → "api_key".
+        if written.hasPrefix("_"), first < words.count { start = min(start, words[first].gapStart) }
+        if written.hasSuffix("_"), index < words.count,
+            text[end..<words[index].range.lowerBound].allSatisfy(\.isWhitespace)
+        {
+            end = words[index].range.lowerBound
+        }
+        return Match(start: start, end: end, next: index)
+    }
+}
+
+extension WordList {
+    /// Common developer words, shipped with Morse.
+    public static let starter: WordList = {
+        guard let url = Bundle.module.url(forResource: "starter-words", withExtension: "txt"),
+            let text = try? String(contentsOf: url, encoding: .utf8)
+        else { return .empty }
+        return WordList(parsing: text)
+    }()
+}
+
+/// Somewhere words come from. Read again on every dictation, so edits apply
+/// to the next one without a restart.
+public protocol WordSource: Sendable {
+    func load() -> WordList
+}
+
+extension WordList: WordSource {
+    public func load() -> WordList { self }
+}
+
+/// A word list kept in a plain text file the user edits.
+public struct WordFile: WordSource {
+    public let url: URL
+
+    public init(url: URL) {
+        self.url = url
+    }
+
+    /// `~/Library/Application Support/Morse/words.txt`.
+    public static let standard = WordFile(
+        url: URL.applicationSupportDirectory.appendingPathComponent("Morse/words.txt"))
+
+    /// A missing or unreadable file is an empty list: dictation never fails over it.
+    public func load() -> WordList {
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return .empty }
+        return WordList(parsing: text)
+    }
+
+    /// Writes a short how-to so the user has a file to open. Leaves an existing file alone.
+    public func createIfMissing() throws {
+        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Self.template.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    static let template = """
+        # Your words for Morse. One per line: how you say it, an arrow, how it's written.
+        # Spell letters out with spaces ("g h"), and say "dot" for a dot.
+        # Changes apply to your next dictation. Lines starting with "# " are notes.
+        #
+        # use effect -> useEffect
+        # app model dot swift -> AppModel.swift
+
+        """
+}
+
+/// Several sources read together. Later sources win where two say the same thing.
+public struct WordSources: WordSource {
+    public let sources: [any WordSource]
+
+    public init(_ sources: [any WordSource]) {
+        self.sources = sources
+    }
+
+    /// The starter list plus the user's own file.
+    public static let standard = WordSources([WordList.starter, WordFile.standard])
+
+    public func load() -> WordList {
+        sources.reduce(WordList.empty) { $0.adding($1.load()) }
+    }
+}

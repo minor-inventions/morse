@@ -1,4 +1,5 @@
-import KeyboardShortcuts
+import MorseKeys
+import MorseModels
 import MorseSpeech
 import SwiftUI
 
@@ -27,7 +28,7 @@ struct SettingsView: View {
         }
     }
 
-    let speechModels: SpeechModels
+    let model: AppModel
     @AppStorage("settingsSection") private var section = Section.shortcuts
 
     var body: some View {
@@ -39,16 +40,13 @@ struct SettingsView: View {
         } detail: {
             Group {
                 switch section {
-                case .shortcuts: ShortcutsSettings()
-                case .speech: SpeechModelSettings(models: speechModels)
+                case .shortcuts: ShortcutsSettings(model: model)
+                case .speech: SpeechModelSettings(models: model.speechModels)
                 case .words:
                     ContentUnavailableView(
                         "Words", systemImage: Section.words.symbol,
                         description: Text("Coming soon: teach Morse names and terms it gets wrong."))
-                case .cleanup:
-                    ContentUnavailableView(
-                        "Cleanup", systemImage: Section.cleanup.symbol,
-                        description: Text("Coming soon: tidy up what you said before it's pasted."))
+                case .cleanup: CleanupSettingsView(settings: model.cleanup)
                 }
             }
             .navigationTitle(section.title)
@@ -58,15 +56,130 @@ struct SettingsView: View {
     }
 }
 
-/// The current shortcuts. Changing them comes next (#13).
+/// The dictation keys: one that holds or taps, or a key for each.
 struct ShortcutsSettings: View {
+    @Bindable var model: AppModel
+
     var body: some View {
         Form {
-            LabeledContent("Dictate") {
-                Text(KeyboardShortcuts.getShortcut(for: .dictate).map { "Hold \($0.description)" } ?? "Not set")
+            Section {
+                Picker("Keys", selection: separate) {
+                    Text("One key").tag(false)
+                    Text("Separate keys for hold and tap").tag(true)
+                }
+                if model.keys.separate {
+                    LabeledContent("Hold to talk") {
+                        ShortcutField(shortcut: $model.keys.hold, monitor: model.keyMonitor)
+                    }
+                    LabeledContent("Tap to start and stop") {
+                        ShortcutField(shortcut: $model.keys.tap, monitor: model.keyMonitor)
+                    }
+                } else {
+                    LabeledContent("Dictate") {
+                        ShortcutField(shortcut: $model.keys.one, monitor: model.keyMonitor)
+                    }
+                }
+            } header: {
+                Text("Dictation")
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(
+                        model.keys.separate
+                            ? "Hold one key to talk until you let go. Tap the other to talk hands-free until you tap it again."
+                            : "Hold the key to talk until you let go. Tap it to talk hands-free until you tap it again."
+                    )
+                    Text(
+                        "A modifier like right ⌥ works on its own, and still types ⌥ characters. Hands-free: Esc cancels, and 2 minutes of silence stops it."
+                    )
+                    if model.keys.usesFunctionKey {
+                        Text(
+                            "To stop macOS using 🌐 Fn too, set \"Press 🌐 key to\" to \"Do Nothing\" in System Settings → Keyboard."
+                        )
+                    }
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Switching to two keys starts with the one key as the hold key, so
+    /// dictation keeps working while the tap key is set.
+    private var separate: Binding<Bool> {
+        Binding(
+            get: { model.keys.separate },
+            set: { separate in
+                if separate && model.keys.hold == nil { model.keys.hold = model.keys.one }
+                model.keys.separate = separate
+            })
+    }
+}
+
+/// A button that shows a shortcut and records a new one: a combination like
+/// ⌃⇧D, or a modifier pressed and released on its own, like right ⌥.
+struct ShortcutField: View {
+    @Binding var shortcut: Shortcut?
+    let monitor: KeyMonitor
+    @State private var recording = false
+    @State private var events: Any?
+    @State private var modifiers = ModifierKey.allCases.map(LoneKey.init)
+
+    var body: some View {
+        Button {
+            recording ? stop() : start()
+        } label: {
+            Text(recording ? "Press a shortcut or a modifier…" : shortcut?.label ?? "Click to set")
+                .frame(minWidth: 180)
+        }
+        .onDisappear(perform: stop)
+        // Switching to another app mid-recording would leave dictation paused.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
+    }
+
+    /// The field recording now, if any: starting another one stops it.
+    @MainActor private static var stopCurrent: (() -> Void)?
+
+    private func start() {
+        Self.stopCurrent?()
+        Self.stopCurrent = stop
+        recording = true
+        monitor.paused = true
+        modifiers = ModifierKey.allCases.map(LoneKey.init)
+        events = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
+            record(event) ? nil : event
+        }
+    }
+
+    private func stop() {
+        guard recording else { return }
+        recording = false
+        Self.stopCurrent = nil
+        monitor.paused = false
+        if let events { NSEvent.removeMonitor(events) }
+        events = nil
+    }
+
+    /// Whether the event was used up while recording.
+    private func record(_ event: NSEvent) -> Bool {
+        if event.type == .keyDown {
+            for index in modifiers.indices { modifiers[index].otherInput() }
+            if event.keyCode == 53 && Modifiers(event.modifierFlags).isEmpty {
+                stop()  // Esc: keep what was there
+            } else if let combo = Shortcut(key: event.keyCode, flags: event.modifierFlags) {
+                shortcut = combo
+                stop()
+            } else {
+                NSSound.beep()  // a plain letter would make that letter untypeable
+            }
+            return true
+        }
+        let held = ModifierKey.held(in: event.modifierFlags)
+        for index in modifiers.indices where modifiers[index].modifiers(held) == .released {
+            shortcut = .modifier(modifiers[index].key)
+            stop()
+        }
+        return false
     }
 }
 
@@ -102,6 +215,145 @@ struct SpeechModelSettings: View {
 
     private var choice: Binding<SpeechModel> {
         Binding(get: { models.chosen }, set: { model in Task { await models.choose(model) } })
+    }
+}
+
+/// Which model cleans up what you say, and its key. Nothing is
+/// picked until the user picks it.
+struct CleanupSettingsView: View {
+    @Bindable var settings: CleanupSettings
+    @State private var key = ""
+    @State private var keyError: String?
+    @FocusState private var keyFocused: Bool
+
+    var body: some View {
+        Form {
+            SwiftUI.Section {
+                Toggle("Clean up what I say", isOn: $settings.enabled)
+            } footer: {
+                Text(
+                    "Fixes grammar and cuts repeats, nothing added. When on, the text of each dictation is sent to the provider you pick below, which adds a moment."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Group {
+                cleanupChoices
+            }
+            .disabled(!settings.enabled)
+        }
+        .formStyle(.grouped)
+        // Closing the window or switching section saves a typed key too.
+        .onDisappear { save(key) }
+        .onChange(of: settings.provider) { clearKeyField() }
+        .onChange(of: settings.baseURL) { clearKeyField() }
+    }
+
+    /// Provider, model and key: used only while the switch is on.
+    @ViewBuilder private var cleanupChoices: some View {
+        SwiftUI.Section {
+            Picker("Provider", selection: $settings.provider) {
+                Text("None").tag(CleanupProvider?.none)
+                ForEach(CleanupProvider.allCases) { Text($0.name).tag(Optional($0)) }
+            }
+            switch settings.provider {
+            case .anthropic:
+                Picker("Model", selection: $settings.anthropicModel) {
+                    ForEach(CleanupModel.suggested(for: .anthropic)) { model in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.name)
+                            Text(model.purpose).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                        .tag(Optional(model.id))
+                    }
+                }
+                .pickerStyle(.radioGroup)
+            case .openAICompatible:
+                TextField("Server", text: $settings.baseURL, prompt: Text("https://…/v1"))
+                TextField("Model", text: $settings.openAIModel, prompt: Text("Model name"))
+                Text(serverHelp)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            case nil:
+                EmptyView()
+            }
+        }
+
+        if settings.provider != nil {
+            SwiftUI.Section {
+                if settings.hasKey {
+                    LabeledContent("API key") {
+                        HStack {
+                            Text("Saved in your Keychain").foregroundStyle(.secondary)
+                            Button("Remove") { remove() }
+                        }
+                    }
+                } else {
+                    SecureField(
+                        "API key", text: $key,
+                        prompt: Text(settings.needsKey ? "Paste your key" : "Not needed for this server")
+                    )
+                    .focused($keyFocused)
+                    .onSubmit { save(key) }
+                    // A typed key is saved when you click elsewhere, too,
+                    // so it can't be lost by forgetting Save Key.
+                    .onChange(of: keyFocused) { _, focused in
+                        if !focused { save(key) }
+                    }
+                    HStack {
+                        Spacer()
+                        Button("Save Key") { save(key) }.disabled(key.isEmpty)
+                    }
+                }
+                if let keyError {
+                    Text(keyError).foregroundStyle(.red)
+                }
+            } footer: {
+                footer
+            }
+        }
+    }
+
+    private var footer: some View {
+        Text("Your words go only to \(settings.destination), as text. Nothing else is sent.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var serverHelp: String {
+        let openAI = CleanupModel.suggested(for: .openAICompatible).map(\.id).joined(separator: ", ")
+        return
+            "OpenAI: https://api.openai.com/v1 (models: \(openAI)). OpenRouter: https://openrouter.ai/api/v1. Ollama on this Mac: http://localhost:11434/v1 with a model you've pulled. Addresses other than this Mac must start with https."
+    }
+
+    private func clearKeyField() {
+        key = ""
+        keyError = nil
+    }
+
+    /// Saves a typed key. Blank does nothing, so leaving the field empty is safe.
+    private func save(_ text: String) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        do {
+            try settings.setKey(text)
+            clearKeyField()
+        } catch {
+            keyError = "Couldn't save the key in your Keychain: \(error)"
+        }
+    }
+
+    private func remove() {
+        do {
+            try settings.removeKey()
+            clearKeyField()
+        } catch {
+            keyError = "Couldn't remove the key from your Keychain: \(error)"
+        }
     }
 }
 

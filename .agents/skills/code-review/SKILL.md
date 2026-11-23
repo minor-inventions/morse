@@ -37,7 +37,7 @@ says "Part of #N". No issue? Ask; if there is none, skip the Spec review and say
 how code is written. Always add these Morse checks:
 
 - Local only: no new network calls except model downloads.
-- Mic and screen used only while the key is held.
+- Mic and screen used only while the user has asked: key held, or tapped on until tapped off.
 - No new permission prompt, setting or onboarding step the spec didn't ask for.
 - Nothing that slows key-release-to-paste without a measurement in the PR.
 - Logic that can live in MorseKit lives there, with Swift Testing tests at the agreed seam.

@@ -1,0 +1,82 @@
+import Foundation
+
+/// Tidies up a transcript with a language model the user chose: grammar
+/// fixed, repetition cut, nothing added. Engines go behind this protocol, so
+/// the app never talks to a provider directly.
+public protocol Cleanup: Sendable {
+    /// Shown in the popover and logs, e.g. "Claude Haiku 5.5".
+    var name: String { get }
+    /// Returns the cleaned text. Throws `CleanupError`.
+    func clean(_ text: String) async throws -> String
+}
+
+/// Why cleanup didn't happen. The plain transcript is pasted instead.
+public enum CleanupError: Error, Sendable, Equatable {
+    /// No provider picked yet, or no API key saved for it.
+    case noKey
+    /// A provider is picked but no model.
+    case noModel
+    /// The server address in Settings isn't a usable https URL (or http on this Mac).
+    case badAddress
+    /// The provider turned the key down (401 or 403).
+    case badKey
+    /// The provider doesn't know the model, or the address is wrong (404).
+    case badModel
+    /// Too many requests, or the account is out of credit (429).
+    case busy
+    /// No internet connection.
+    case offline
+    /// The server didn't answer: wrong base URL, or Ollama isn't running.
+    case unreachable
+    /// No answer in time.
+    case timeout
+    /// The model declined.
+    case refused
+    /// The reply was empty, cut off, or longer than what was said (cleanup never adds).
+    case unusable
+    /// Any other error from the server, with its HTTP status.
+    case server(Int)
+
+    /// Whether the user has to change something in Settings, as opposed to a
+    /// passing problem or cleanup simply not being set up yet.
+    public var needsAttention: Bool {
+        switch self {
+        case .badKey, .badModel, .badAddress, .noModel: true
+        default: false
+        }
+    }
+
+    /// What the popover says. The plain text was pasted either way.
+    public func message(provider: String) -> String {
+        switch self {
+        case .noKey: return "Add a key in Settings to clean up."
+        default: return "Pasted without cleanup: \(reason(provider: provider))"
+        }
+    }
+
+    private func reason(provider: String) -> String {
+        switch self {
+        case .noKey: "no key."
+        case .noModel: "pick a cleanup model in Settings."
+        case .badAddress: "the server address in Settings doesn't look right."
+        case .badKey: "\(provider) didn't accept your key. Check it in Settings."
+        case .badModel: "\(provider) couldn't find that model. Check the model and address in Settings."
+        case .busy: "\(provider) is busy, or your account is out of credit."
+        case .offline: "you're offline."
+        case .unreachable: "couldn't reach \(provider). Check the address in Settings."
+        case .timeout: "\(provider) took too long."
+        case .refused: "the model declined."
+        case .unusable: "the model's reply didn't look like your words."
+        case .server(let status): "\(provider) had a problem (error \(status))."
+        }
+    }
+}
+
+/// Stands in when cleanup isn't set up, so the pipeline pastes the plain text
+/// and says why. Sends nothing anywhere.
+public struct Unavailable: Cleanup {
+    public let reason: CleanupError
+    public var name: String { "Cleanup" }
+    public init(_ reason: CleanupError) { self.reason = reason }
+    public func clean(_ text: String) async throws -> String { throw reason }
+}

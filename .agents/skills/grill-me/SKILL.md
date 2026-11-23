@@ -43,7 +43,7 @@ prompt), translate it into that effect and ask about the effect.
 
 Say so plainly when an answer:
 
-- breaks a belief in `VISION.md` (local first, only listens while the key is held, asks
+- breaks a belief in `VISION.md` (local first, only listens while you've asked, asks
   before anything irreversible, speed is the product);
 - belongs to a later stage in `docs/PLAN.md`;
 - adds a setting, badge or onboarding step that could be a sensible default instead.

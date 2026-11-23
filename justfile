@@ -31,13 +31,36 @@ test:
 test-e2e:
     cd Packages/MorseKit && MORSE_E2E=1 swift test -c release --filter EndToEnd
 
-# Format check, tests and an app build. Must pass before every commit.
-check: lint test build
+# Cleanup against a real provider: prints the cleaned text and the time per prompt.
+# Uses ANTHROPIC_API_KEY / OPENAI_API_KEY, or the key saved in Settings.
+test-cleanup:
+    cd Packages/MorseKit && MORSE_LIVE_CLEANUP=1 swift test --filter LiveCleanup
+
+# Format check, no audio in git, tests and an app build. Must pass before every commit.
+check: lint no-audio test build
 
 # Score dictation on the test set: code words right, word accuracy, speed.
 # Downloads ~400 MB once. `just eval --all` prints every prompt.
+# `just eval --mine` scores your own recordings (`just record-evals`) instead.
 eval *args:
-    cd Packages/MorseKit && swift run -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
+    cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
+
+# Record your own voice reading about 20 prompts, for `just eval --mine`.
+# Clips stay in ~/Library/Application Support/Morse/Recordings, never the repo.
+# Resume any time; `--redo <id>` records one again.
+record-evals *args:
+    cd Packages/MorseKit && swift run --quiet -c release morse-record --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
+
+# Fail if git tracks any audio file. Recordings of people never go in the repo.
+no-audio:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tracked=$(git ls-files | grep -iE '\.(wav|m4a|caf|aiff?|aifc|mp3|aac|flac|ogg|oga|opus|amr)$' || true)
+    if [ -n "$tracked" ]; then
+        echo "Audio files are tracked by git. Recordings never go in the repo; remove them with git rm --cached:"
+        echo "$tracked"
+        exit 1
+    fi
 
 # Check formatting
 lint:
