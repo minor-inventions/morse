@@ -229,73 +229,20 @@ struct CleanupSettingsView: View {
     var body: some View {
         Form {
             SwiftUI.Section {
-                Picker("Provider", selection: $settings.provider) {
-                    Text("None").tag(CleanupProvider?.none)
-                    ForEach(CleanupProvider.allCases) { Text($0.name).tag(Optional($0)) }
-                }
-                switch settings.provider {
-                case .anthropic:
-                    Picker("Model", selection: $settings.anthropicModel) {
-                        ForEach(CleanupModel.suggested(for: .anthropic)) { model in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(model.name)
-                                Text(model.purpose).font(.caption).foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 2)
-                            .tag(Optional(model.id))
-                        }
-                    }
-                    .pickerStyle(.radioGroup)
-                case .openAICompatible:
-                    TextField("Server", text: $settings.baseURL, prompt: Text("https://…/v1"))
-                    TextField("Model", text: $settings.openAIModel, prompt: Text("Model name"))
-                    Text(serverHelp)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                case nil:
-                    EmptyView()
-                }
+                Toggle("Clean up what I say", isOn: $settings.enabled)
+            } footer: {
+                Text(
+                    "Fixes grammar and cuts repeats, nothing added. When on, the text of each dictation is sent to the provider you pick below, which adds a moment."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
 
-            if settings.provider != nil {
-                SwiftUI.Section {
-                    if settings.hasKey {
-                        LabeledContent("API key") {
-                            HStack {
-                                Text("Saved in your Keychain").foregroundStyle(.secondary)
-                                Button("Remove") { remove() }
-                            }
-                        }
-                    } else {
-                        SecureField(
-                            "API key", text: $key,
-                            prompt: Text(settings.needsKey ? "Paste your key" : "Not needed for this server")
-                        )
-                        .focused($keyFocused)
-                        .onSubmit { save(key) }
-                        // A typed key is saved when you click elsewhere, too,
-                        // so it can't be lost by forgetting Save Key.
-                        .onChange(of: keyFocused) { _, focused in
-                            if !focused { save(key) }
-                        }
-                        HStack {
-                            Spacer()
-                            Button("Save Key") { save(key) }.disabled(key.isEmpty)
-                        }
-                    }
-                    if let keyError {
-                        Text(keyError).foregroundStyle(.red)
-                    }
-                } footer: {
-                    footer
-                }
-            } else {
-                SwiftUI.Section {
-                } footer: {
-                    footer
-                }
+            Group {
+                cleanupChoices
             }
+            .disabled(!settings.enabled)
         }
         .formStyle(.grouped)
         // Closing the window or switching section saves a typed key too.
@@ -304,15 +251,78 @@ struct CleanupSettingsView: View {
         .onChange(of: settings.baseURL) { clearKeyField() }
     }
 
+    /// Provider, model and key: used only while the switch is on.
+    @ViewBuilder private var cleanupChoices: some View {
+        SwiftUI.Section {
+            Picker("Provider", selection: $settings.provider) {
+                Text("None").tag(CleanupProvider?.none)
+                ForEach(CleanupProvider.allCases) { Text($0.name).tag(Optional($0)) }
+            }
+            switch settings.provider {
+            case .anthropic:
+                Picker("Model", selection: $settings.anthropicModel) {
+                    ForEach(CleanupModel.suggested(for: .anthropic)) { model in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.name)
+                            Text(model.purpose).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                        .tag(Optional(model.id))
+                    }
+                }
+                .pickerStyle(.radioGroup)
+            case .openAICompatible:
+                TextField("Server", text: $settings.baseURL, prompt: Text("https://…/v1"))
+                TextField("Model", text: $settings.openAIModel, prompt: Text("Model name"))
+                Text(serverHelp)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            case nil:
+                EmptyView()
+            }
+        }
+
+        if settings.provider != nil {
+            SwiftUI.Section {
+                if settings.hasKey {
+                    LabeledContent("API key") {
+                        HStack {
+                            Text("Saved in your Keychain").foregroundStyle(.secondary)
+                            Button("Remove") { remove() }
+                        }
+                    }
+                } else {
+                    SecureField(
+                        "API key", text: $key,
+                        prompt: Text(settings.needsKey ? "Paste your key" : "Not needed for this server")
+                    )
+                    .focused($keyFocused)
+                    .onSubmit { save(key) }
+                    // A typed key is saved when you click elsewhere, too,
+                    // so it can't be lost by forgetting Save Key.
+                    .onChange(of: keyFocused) { _, focused in
+                        if !focused { save(key) }
+                    }
+                    HStack {
+                        Spacer()
+                        Button("Save Key") { save(key) }.disabled(key.isEmpty)
+                    }
+                }
+                if let keyError {
+                    Text(keyError).foregroundStyle(.red)
+                }
+            } footer: {
+                footer
+            }
+        }
+    }
+
     private var footer: some View {
-        Text(
-            settings.provider == nil
-                ? "Cleanup gives you what you said with grammar fixed and repeats cut, nothing added. Pick a provider and add your own key. A switch to turn it on comes next; until then Morse pastes exactly what you said."
-                : "Once cleanup is on, what you say is sent as text only to \(settings.destination). Nothing is sent yet: a switch to turn it on comes next."
-        )
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
+        Text("Your words go only to \(settings.destination), as text. Nothing else is sent.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var serverHelp: String {

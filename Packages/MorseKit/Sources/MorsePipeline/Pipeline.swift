@@ -12,6 +12,13 @@ public enum Mode: Sendable, Equatable {
     case clean
 }
 
+extension Mode {
+    /// What the Cleanup switch in Settings means for the next dictation.
+    @MainActor public init(_ cleanup: CleanupSettings) {
+        self = cleanup.enabled ? .clean : .dictate
+    }
+}
+
 /// What the user was looking at when they pressed the key. Read on keypress only.
 public struct Context: Sendable, Equatable {
     public var frontApp: FrontApp?

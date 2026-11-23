@@ -152,6 +152,44 @@ private let said = "so um I think we should we should ship it today"
     }
 }
 
+/// The app's path: the Cleanup switch decides the mode and the model.
+@MainActor
+@Suite struct CleanupSwitchTests {
+    private func settings(on: Bool) -> CleanupSettings {
+        let suite = "morse-switch-tests-\(UUID().uuidString)"
+        let settings = CleanupSettings(defaults: UserDefaults(suiteName: suite)!, keys: NoKeys())
+        settings.enabled = on
+        return settings
+    }
+
+    @Test("Switch off: plain dictation, exactly what was said")
+    func off() async throws {
+        let choice = settings(on: false)
+        #expect(Mode(choice) == .dictate)
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: choice.forDictation)
+            .run(speech, context: Context(), mode: Mode(choice))
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == nil)
+    }
+
+    @Test("Switch on, no provider or key: the plain text, and \"Add a key in Settings to clean up.\"")
+    func onWithoutKey() async throws {
+        let choice = settings(on: true)
+        #expect(Mode(choice) == .clean)
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: choice.forDictation)
+            .run(speech, context: Context(), mode: Mode(choice))
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == .failed(.noKey))
+        #expect(CleanupError.noKey.message(provider: choice.destination) == "Add a key in Settings to clean up.")
+    }
+}
+
+/// A Keychain with nothing in it.
+private struct NoKeys: KeyStore {
+    func key(for account: String) -> String? { nil }
+    func setKey(_ key: String?, for account: String) throws {}
+}
+
 @Suite struct CleanupMessageTests {
     @Test("No key says exactly what to do")
     func noKeyMessage() {
