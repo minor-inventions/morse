@@ -123,6 +123,17 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
         #expect(!saved.contains("sk-secret-value"))
     }
 
+    @Test("Leaving the key field empty never deletes a saved key", arguments: ["", "   ", "\n"])
+    func blankKeepsKey(typed: String) throws {
+        let (settings, _, keys) = fresh()
+        settings.provider = .anthropic
+        settings.anthropicModel = "claude-haiku-5-5"
+        try settings.setKey("sk-ant-123")
+        try settings.setKey(typed)
+        #expect(settings.hasKey)
+        #expect(keys.keys["anthropic"] == "sk-ant-123")
+    }
+
     @Test("Removing the key turns cleanup off again")
     func removeKey() throws {
         let (settings, _, _) = fresh()

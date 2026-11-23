@@ -112,6 +112,7 @@ struct CleanupSettingsView: View {
     @Bindable var settings: CleanupSettings
     @State private var key = ""
     @State private var keyError: String?
+    @FocusState private var keyFocused: Bool
 
     var body: some View {
         Form {
@@ -151,7 +152,7 @@ struct CleanupSettingsView: View {
                         LabeledContent("API key") {
                             HStack {
                                 Text("Saved in your Keychain").foregroundStyle(.secondary)
-                                Button("Remove") { save("") }
+                                Button("Remove") { remove() }
                             }
                         }
                     } else {
@@ -159,7 +160,13 @@ struct CleanupSettingsView: View {
                             "API key", text: $key,
                             prompt: Text(settings.needsKey ? "Paste your key" : "Not needed for this server")
                         )
+                        .focused($keyFocused)
                         .onSubmit { save(key) }
+                        // A typed key is saved when you click elsewhere, too,
+                        // so it can't be lost by forgetting Save Key.
+                        .onChange(of: keyFocused) { _, focused in
+                            if !focused { save(key) }
+                        }
                         HStack {
                             Spacer()
                             Button("Save Key") { save(key) }.disabled(key.isEmpty)
@@ -179,6 +186,8 @@ struct CleanupSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // Closing the window or switching section saves a typed key too.
+        .onDisappear { save(key) }
         .onChange(of: settings.provider) { clearKeyField() }
         .onChange(of: settings.baseURL) { clearKeyField() }
     }
@@ -205,12 +214,23 @@ struct CleanupSettingsView: View {
         keyError = nil
     }
 
+    /// Saves a typed key. Blank does nothing, so leaving the field empty is safe.
     private func save(_ text: String) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         do {
             try settings.setKey(text)
             clearKeyField()
         } catch {
             keyError = "Couldn't save the key in your Keychain: \(error)"
+        }
+    }
+
+    private func remove() {
+        do {
+            try settings.removeKey()
+            clearKeyField()
+        } catch {
+            keyError = "Couldn't remove the key from your Keychain: \(error)"
         }
     }
 }
