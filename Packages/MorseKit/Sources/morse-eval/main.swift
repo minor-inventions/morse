@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import MorseCore
 import MorseEval
@@ -8,26 +7,14 @@ import MorseSpeech
 // `just eval`: runs a test set through the same pipeline the app uses and prints
 // how many prompts got every code word right, word accuracy, and speed.
 //
-//   morse-eval --set evals/synthetic.json [--all]
+//   morse-eval --set evals/synthetic.json [--all] [--mine]
 //
 // --set   the test set (JSON). Later flags win, so `just eval --set other.json` works.
+// --mine  your own recordings from `just record-evals` instead (Application Support).
 // --all   print every prompt, not just the misses.
 
 struct Failure: Error, CustomStringConvertible {
     let description: String
-}
-
-func samples(from url: URL) throws -> [Float] {
-    let file = try AVAudioFile(forReading: url)
-    let format = file.processingFormat
-    guard format.sampleRate == Double(Audio.sampleRate), format.channelCount == 1 else {
-        throw Failure(description: "\(url.lastPathComponent) must be 16 kHz mono, got \(format)")
-    }
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length)) else {
-        throw Failure(description: "Couldn't read \(url.lastPathComponent)")
-    }
-    try file.read(into: buffer)
-    return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
 }
 
 /// Has macOS `say` speak the prompt into a 16 kHz mono WAV.
@@ -41,13 +28,11 @@ func speak(_ text: String, voice: String, to url: URL) throws {
 }
 
 func clip(for prompt: Prompt, at index: Int, in set: TestSet, setURL: URL, scratch: URL) throws -> [Float] {
-    if let audio = prompt.audio {
-        return try samples(from: URL(fileURLWithPath: audio, relativeTo: setURL.deletingLastPathComponent()))
-    }
+    if let recorded = set.clipURL(for: prompt, in: setURL) { return try Clip.read(recorded) }
     guard let text = prompt.say else { throw Failure(description: "\(prompt.id) has neither say nor audio") }
     let wav = scratch.appendingPathComponent("\(prompt.id).wav")
     try speak(text, voice: set.voice(for: index), to: wav)
-    return try samples(from: wav)
+    return try Clip.read(wav)
 }
 
 func main() async throws {
@@ -58,7 +43,13 @@ func main() async throws {
         switch argument {
         case "--set": setPath = arguments.popFirst()
         case "--all": showAll = true
-        default: throw Failure(description: "Unknown option \(argument). Use --set <file.json> and --all.")
+        case "--mine":
+            let mine = Recordings.standard
+            guard mine.exists else {
+                throw Failure(description: "No recordings yet. Run `just record-evals` first.")
+            }
+            setPath = mine.listURL.path
+        default: throw Failure(description: "Unknown option \(argument). Use --set <file.json>, --mine and --all.")
         }
     }
     guard let setPath else { throw Failure(description: "Pass a test set: --set evals/synthetic.json") }
@@ -68,7 +59,9 @@ func main() async throws {
     let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("morse-eval/\(set.name)")
     try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
 
-    print("Preparing \(set.prompts.count) clips (\(set.name), voices: \(set.voices.joined(separator: ", ")))…")
+    guard !set.prompts.isEmpty else { throw Failure(description: "\(setURL.path) has no prompts.") }
+    let voices = set.voices.isEmpty ? "recorded" : "voices: \(set.voices.joined(separator: ", "))"
+    print("Preparing \(set.prompts.count) clips (\(set.name), \(voices))…")
     let clips = try set.prompts.enumerated().map { index, prompt in
         try clip(for: prompt, at: index, in: set, setURL: setURL, scratch: scratch)
     }
