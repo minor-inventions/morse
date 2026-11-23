@@ -26,6 +26,40 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
         (settings.makeCleanup() as? Unavailable)?.reason
     }
 
+    @Test("Cleanup is off out of the box, so dictation never builds a cleanup model")
+    func offByDefault() throws {
+        let (settings, _, _) = fresh()
+        #expect(settings.enabled == false)
+        settings.provider = .anthropic
+        settings.anthropicModel = "claude-haiku-5-5"
+        try settings.setKey("sk-ant-123")
+        #expect(settings.forDictation == nil)
+    }
+
+    @Test("Switched on, dictation gets the chosen model")
+    func onUsesChoice() throws {
+        let (settings, _, _) = fresh()
+        settings.enabled = true
+        settings.provider = .anthropic
+        settings.anthropicModel = "claude-haiku-5-5"
+        try settings.setKey("sk-ant-123")
+        #expect(settings.forDictation is AnthropicCleanup)
+    }
+
+    @Test("Switched on with nothing picked: the popover asks for a key, nothing is sent")
+    func onWithNothingPicked() {
+        let (settings, _, _) = fresh()
+        settings.enabled = true
+        #expect((settings.forDictation as? Unavailable)?.reason == .noKey)
+    }
+
+    @Test("The switch survives a restart")
+    func switchPersists() {
+        let (settings, defaults, keys) = fresh()
+        settings.enabled = true
+        #expect(CleanupSettings(defaults: defaults, keys: keys).enabled)
+    }
+
     @Test("Out of the box nothing is picked, so nothing is sent and the popover asks for a key")
     func nothingPicked() {
         let (settings, _, _) = fresh()

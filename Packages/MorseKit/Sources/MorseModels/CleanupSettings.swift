@@ -1,13 +1,18 @@
 import Foundation
 import Observation
 
-/// What the user picked for cleanup in Settings: provider, model, server
-/// address, and whether a key is saved. Nothing is picked out of the box.
+/// What the user picked for cleanup in Settings: whether it's on, provider,
+/// model, server address, and whether a key is saved. Off, with nothing
+/// picked, out of the box.
 /// Choices go in preferences; keys go in the Keychain only.
 @MainActor
 @Observable
 public final class CleanupSettings {
-    /// Nil until the user picks one: cleanup is off.
+    /// "Clean up what I say": when on, every dictation is cleaned up before it's pasted.
+    public var enabled: Bool {
+        didSet { defaults.set(enabled, forKey: Keys.enabled) }
+    }
+    /// Nil until the user picks one.
     public var provider: CleanupProvider? {
         didSet { defaults.set(provider?.rawValue, forKey: Keys.provider) }
     }
@@ -27,6 +32,7 @@ public final class CleanupSettings {
     private var keysChanged = 0
 
     private enum Keys {
+        static let enabled = "cleanupEnabled"
         static let provider = "cleanupProvider"
         static let anthropicModel = "cleanupAnthropicModel"
         static let openAIModel = "cleanupOpenAIModel"
@@ -39,6 +45,7 @@ public final class CleanupSettings {
     public init(defaults: UserDefaults = .standard, keys: any KeyStore = Keychain()) {
         self.defaults = defaults
         self.keys = keys
+        enabled = defaults.bool(forKey: Keys.enabled)
         provider = defaults.string(forKey: Keys.provider).flatMap(CleanupProvider.init(rawValue:))
         anthropicModel = defaults.string(forKey: Keys.anthropicModel)
         openAIModel = defaults.string(forKey: Keys.openAIModel) ?? ""
@@ -104,6 +111,12 @@ public final class CleanupSettings {
             if host == "api.openai.com" { return "OpenAI" }
             return Self.isThisMac(server) ? "the server on this Mac" : host
         }
+    }
+
+    /// What the next dictation cleans up with: nil when the switch is off, so
+    /// nothing is read from the Keychain and nothing is sent.
+    public var forDictation: (any Cleanup)? {
+        enabled ? makeCleanup() : nil
     }
 
     /// The cleanup engine for the current choices, reading the key from the

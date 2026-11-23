@@ -1,14 +1,16 @@
 # 3. Cleanup is Morse's first network call
 
-Date: 2026-11-23. Status: accepted.
+Date: 2026-11-23. Status: accepted. Updated the same week: a switch instead of a second
+shortcut.
 
 **Context.** Until now Morse only went online to download speech models. Cleanup (#10) needs
 a language model, and this week that means one the user reaches with their own key:
 Anthropic, or any server that speaks OpenAI's API (OpenAI, OpenRouter, Ollama on the Mac).
 The vision says Morse never sends anything you didn't ask it to send.
 
-**Decision.** A request goes out only when the user holds the cleanup shortcut (⌥⇧Space by
-default), and holds:
+**Decision.** Cleanup is one switch, "Clean up what I say" in Settings → Cleanup, off by
+default. A request goes out only while that switch is on, once per dictation, after the user
+lets go of the dictation key (or taps it again, hands-free). It holds:
 
 - the transcript of that one recording, as text, and nothing else: no audio, no app name, no
   screen, no clipboard, no history;
@@ -18,11 +20,10 @@ default), and holds:
 - with the user's key, which lives in the macOS Keychain, never in a file or preferences.
   Each server has its own key, so changing the address never sends a key somewhere else.
 
-Nothing is picked out of the box: cleanup stays off until the user chooses a provider and
-model and adds a key.
-
-Plain dictation (⌥Space) never goes online. With no key, Morse sends nothing and pastes the
-plain text. If the request fails or takes over 4 seconds, Morse pastes the plain text and
+Nothing is picked out of the box: with the switch off, or on with no provider or key, nothing
+is sent, and dictation stays on the Mac. The line under the switch says that, when it's on,
+the text of each dictation goes to the provider picked. With the switch on and no key, Morse
+pastes the plain text and says "Add a key in Settings to clean up." If the request fails or takes over 4 seconds, Morse pastes the plain text and
 says why. Logs record the provider, model and timing, never the text or the reply.
 
 **Consequences.** Cleanup costs the user a little money per use and depends on their network

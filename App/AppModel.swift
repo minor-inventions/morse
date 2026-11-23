@@ -43,8 +43,8 @@ final class AppModel {
     }
 
     let speechModels = SpeechModels(loader: ParakeetSpeech.loader)
-    /// Cleanup's provider and key, set in Settings → Cleanup. Dictation
-    /// doesn't use it yet: cleanup becomes an on/off setting next.
+    /// Settings → Cleanup: when it's on, every dictation is cleaned up by the
+    /// user's chosen model before it's pasted.
     let cleanup = CleanupSettings()
     let keyMonitor = KeyMonitor()
     private var trigger: Trigger
@@ -56,10 +56,11 @@ final class AppModel {
     /// Counts mic starts, so a late failure from an earlier one is ignored.
     private var take = 0
     private var released = ContinuousClock.now
-    /// Built from the current model at transcribe time, so a model switch
-    /// applies to the next dictation.
-    private var pipeline: Pipeline? {
-        speechModels.engine.map { Pipeline(speech: $0, words: WordSources.standard, cleanup: nil) }
+    /// Built from the current choices at transcribe time, so a model switch or
+    /// the Cleanup switch applies to the next dictation. The cleanup key is
+    /// read from the Keychain only when cleanup is on.
+    private func pipeline() -> Pipeline? {
+        speechModels.engine.map { Pipeline(speech: $0, words: WordSources.standard, cleanup: cleanup.forDictation) }
     }
     private let log = Log.make("app")
 
@@ -153,7 +154,7 @@ final class AppModel {
     }
 
     private func listen() {
-        guard pipeline != nil else {
+        guard speechModels.engine != nil else {
             status = "Still getting ready. Try again in a moment."
             return trigger.reset()
         }
@@ -206,9 +207,9 @@ final class AppModel {
 
     private func transcribe(_ samples: [Float]) async {
         // Not working any more if the mic failed to start: keep that message.
-        guard phase == .working, let pipeline else { return }
+        guard phase == .working, let pipeline = pipeline() else { return }
         do {
-            let result = try await pipeline.run(samples, context: Context(), mode: .dictate)
+            let result = try await pipeline.run(samples, context: Context(), mode: Mode(cleanup))
             switch result.outcome {
             case .skip(.micBlocked):
                 fail(
@@ -221,20 +222,49 @@ final class AppModel {
                 phase = .idle
                 status = "Didn't catch any words."
             case .paste(let text):
-                await paste(text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero)
+                await paste(
+                    text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero,
+                    cleanup: result.cleanup, by: pipeline.cleanup?.name)
             }
         } catch {
             fail("Couldn't transcribe: \(error.localizedDescription)")
         }
     }
 
-    private func paste(_ text: String, seconds: Double, took: Duration) async {
+    private func paste(
+        _ text: String, seconds: Double, took: Duration, cleanup report: CleanupReport?, by model: String?
+    )
+        async
+    {
         lastText = text
-        let summary = String(format: "%.1fs of speech, %d ms to transcribe", seconds, took.milliseconds)
+        var summary = String(format: "%.1fs of speech, %d ms to transcribe", seconds, took.milliseconds)
+        var problem: String?
+        switch report {
+        case .cleaned(let cleanTook):
+            summary += ", \(cleanTook.milliseconds) ms to clean up with \(model ?? "your model")"
+            log.info(
+                "cleaned up by \(self.cleanup.provider?.rawValue ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms"
+            )
+        case .failed(let error):
+            // The plain text is pasted either way; say why it wasn't cleaned up.
+            if error.needsAttention {
+                problem = error.message(provider: cleanup.destination)
+            } else {
+                summary = error.message(provider: cleanup.destination)
+            }
+            log.error(
+                "cleanup by \(self.cleanup.provider?.rawValue ?? "none", privacy: .public) failed: \(String(describing: error), privacy: .public)"
+            )
+        case nil: break
+        }
         if Inserter.isAllowed(prompt: false) {
             await Inserter.paste(text)
-            phase = .idle
-            status = summary
+            if let problem {
+                fail(problem)
+            } else {
+                phase = .idle
+                status = summary
+            }
         } else {
             Inserter.copy(text)
             fail(

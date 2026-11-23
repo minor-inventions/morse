@@ -4,7 +4,10 @@ Dictation for talking to AI tools. Hold ⌥Space, say what you want, let go, and
 pasted into whatever app you're in: Claude Code, Cursor, ChatGPT, a terminal. Or tap it, talk
 hands-free, and tap again. Pick any key in Settings, even right ⌥ or 🌐 Fn on its own.
 
-It runs on your Mac. Your voice never leaves it, and there's no account or subscription.
+It runs on your Mac. Your voice never leaves it, and there's no account or subscription. If
+you turn on cleanup in Settings, the text of what you said goes to the model you pick
+(Anthropic, OpenAI, OpenRouter, or Ollama on your Mac) with your own key, and comes back with
+the grammar fixed and the repeats cut.
 
 Early. Right now it turns speech into text with Parakeet running on the Mac's Neural Engine
 (through [FluidAudio](https://github.com/FluidInference/FluidAudio)), using a model trained
