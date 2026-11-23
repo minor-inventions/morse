@@ -89,9 +89,19 @@ fn on_release(app: &AppHandle) {
         match result {
             Ok(Some(report)) => set_status(&app, report),
             Ok(None) => {}
-            Err(e) => set_status(&app, format!("Something went wrong: {e:#}")),
+            Err(e) => {
+                show_window(&app);
+                set_status(&app, format!("Something went wrong: {e:#}"));
+            }
         }
     });
+}
+
+fn show_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
 }
 
 fn transcribe_and_paste(app: &AppHandle) -> anyhow::Result<Option<String>> {
@@ -99,6 +109,17 @@ fn transcribe_and_paste(app: &AppHandle) -> anyhow::Result<Option<String>> {
     let audio = state.recorder.stop()?;
     let transcriber = state.transcriber.lock().unwrap().clone();
     let Some(transcriber) = transcriber else { return Ok(None) };
+
+    let level = transcribe::loudness(&audio);
+    if level == 0.0 {
+        show_window(app);
+        return Ok(Some(
+            "Morse got no sound from the microphone. Allow it in System Settings → Privacy & Security → Microphone, then quit and reopen Morse.".into(),
+        ));
+    }
+    if level < transcribe::SILENCE {
+        return Ok(Some("Didn't hear anything. Hold ⌥Space the whole time you talk.".into()));
+    }
 
     let started = Instant::now();
     let text = transcriber.transcribe(&audio, &vocabulary(app))?;
@@ -147,6 +168,9 @@ fn load_model(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Keep whisper.cpp's debug output out of the terminal.
+    whisper_rs::install_logging_hooks();
+
     let shortcuts = tauri_plugin_global_shortcut::Builder::new()
         .with_shortcuts([HOTKEY])
         .expect("hotkey is valid")
@@ -179,12 +203,7 @@ pub fn run() {
                 .tooltip("Morse")
                 .menu(&menu)
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "open" => {
-                        if let Some(w) = app.get_webview_window("main") {
-                            let _ = w.show();
-                            let _ = w.set_focus();
-                        }
-                    }
+                    "open" => show_window(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -202,6 +221,13 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Morse");
+        .build(tauri::generate_context!())
+        .expect("error while starting Morse")
+        .run(|app, event| {
+            // Free the model before the process exits; whisper.cpp's Metal
+            // code aborts if it's still loaded at exit.
+            if let tauri::RunEvent::Exit = event {
+                app.state::<Morse>().transcriber.lock().unwrap().take();
+            }
+        });
 }

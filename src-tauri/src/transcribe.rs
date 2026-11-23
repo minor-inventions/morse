@@ -55,6 +55,19 @@ pub fn ensure_model(dir: &Path, progress: impl Fn(u64, Option<u64>)) -> Result<P
     Ok(path)
 }
 
+/// How loud the clip is (root mean square). A denied microphone gives
+/// exact zeros; a quiet room is around 0.001.
+pub fn loudness(audio: &[f32]) -> f32 {
+    if audio.is_empty() {
+        return 0.0;
+    }
+    (audio.iter().map(|s| s * s).sum::<f32>() / audio.len() as f32).sqrt()
+}
+
+/// Below this, there's no speech to transcribe. Whisper turns silence into
+/// "You" or "Thank you.", so we never hand it silence.
+pub const SILENCE: f32 = 0.002;
+
 pub struct Transcriber {
     ctx: WhisperContext,
 }
