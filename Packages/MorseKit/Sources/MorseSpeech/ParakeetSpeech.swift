@@ -4,6 +4,7 @@ import MorseCore
 
 /// Parakeet on the Neural Engine, through FluidAudio. The default is
 /// Bark 3.0 Clean: English, and it drops "um", false starts and repeats.
+/// The choices are listed in `SpeechModel`.
 public actor ParakeetSpeech: SpeechToText {
     public nonisolated let name: String
     private let manager: AsrManager
@@ -18,15 +19,33 @@ public actor ParakeetSpeech: SpeechToText {
     /// Downloads the model on first use (about 400 MB), then loads it.
     /// `progress` gets 0...1 while downloading.
     public static func load(
+        _ model: SpeechModel = .standard,
         progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> ParakeetSpeech {
         let models = try await AsrModels.downloadAndLoad(
-            version: .bark3Clean,
+            version: version(of: model),
             progressHandler: { progress($0.fractionCompleted) })
         let manager = AsrManager(config: .default)
         try await manager.loadModels(models)
         let layers = await manager.decoderLayerCount
-        return ParakeetSpeech(name: "Parakeet (Bark 3 Clean)", manager: manager, decoderLayers: layers)
+        return ParakeetSpeech(name: model.name, manager: manager, decoderLayers: layers)
+    }
+
+    /// For `SpeechModels`: loads a model, reporting progress on the main actor.
+    public static func loader(
+        _ model: SpeechModel, progress: @escaping @MainActor @Sendable (Double) -> Void
+    ) async throws -> any SpeechToText {
+        try await load(model) { fraction in Task { @MainActor in progress(fraction) } }
+    }
+
+    /// Ultra is FluidAudio's recommended multilingual model: more accurate than
+    /// v3 in every language it was measured on, at the same speed.
+    private static func version(of model: SpeechModel) -> AsrModelVersion {
+        switch model.id {
+        case SpeechModel.verbatim.id: .bark3
+        case SpeechModel.multilingual.id: .ultra
+        default: .bark3Clean
+        }
     }
 
     public func transcribe(_ samples: [Float]) async throws -> String {

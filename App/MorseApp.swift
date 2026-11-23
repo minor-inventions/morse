@@ -13,8 +13,13 @@ struct MorseApp: App {
         MenuBarExtra {
             StatusView(model: model)
         } label: {
-            Text(model.mark)
+            Text(model.mark).snapshots(model)
         }
         .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView(speechModels: model.speechModels)
+        }
+        .windowResizability(.contentMinSize)
     }
 }

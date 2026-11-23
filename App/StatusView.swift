@@ -3,6 +3,7 @@ import SwiftUI
 /// What you see when you click the mark in the menu bar.
 struct StatusView: View {
     let model: AppModel
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -14,7 +15,17 @@ struct StatusView: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let loading = model.speechModels.loading {
+                ModelProgress(loading: loading)
+            }
+            if let failure = model.speechModels.failure {
+                Text(failure)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Divider()
+            Button("Settings…") { SettingsWindow.open(with: openSettings) }
+                .keyboardShortcut(",")
             Button("Quit Morse") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
         }

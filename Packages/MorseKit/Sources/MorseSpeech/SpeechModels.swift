@@ -1,0 +1,99 @@
+import Foundation
+import MorseCore
+import Observation
+
+/// Which speech model dictation uses, and switching between them.
+///
+/// A switch takes effect without a restart. A model that isn't downloaded yet
+/// downloads in the background while dictation keeps using `engine`, the model
+/// already loaded; it changes over only once the new one is ready.
+@MainActor
+@Observable
+public final class SpeechModels {
+    /// Downloads (if needed) and loads a model. Progress is 0...1.
+    public typealias Loader =
+        @Sendable (SpeechModel, _ progress: @escaping @MainActor @Sendable (Double) -> Void) async throws ->
+        any SpeechToText
+
+    public struct Loading: Equatable, Sendable {
+        public var model: SpeechModel
+        public var progress: Double
+    }
+
+    /// Preferences key for the chosen model's id.
+    public static let key = "speechModel"
+
+    /// What dictation transcribes with right now. Nil until the first model loads.
+    public private(set) var engine: (any SpeechToText)?
+    /// The model `engine` runs.
+    public private(set) var active: SpeechModel?
+    /// What the user picked. Saved, so it survives a restart.
+    public private(set) var chosen: SpeechModel
+    /// The model being downloaded and loaded, if any.
+    public private(set) var loading: Loading?
+    /// Why the last switch failed, if it did.
+    public private(set) var failure: String?
+
+    private let defaults: UserDefaults
+    private let loader: Loader
+    private var task: Task<any SpeechToText, any Error>?
+    private var generation = 0
+    private let log = Log.make("speech")
+
+    public init(defaults: UserDefaults = .standard, loader: @escaping Loader) {
+        self.defaults = defaults
+        self.loader = loader
+        chosen = defaults.string(forKey: Self.key).flatMap(SpeechModel.init(id:)) ?? .standard
+    }
+
+    /// Loads the saved choice. Call once at launch.
+    public func start() async {
+        await choose(chosen)
+    }
+
+    /// Switches to `model`. Returns once it's loaded, failed, or was replaced
+    /// by a later choice.
+    public func choose(_ model: SpeechModel) async {
+        guard model != loading?.model else { return }
+        save(model)
+        failure = nil
+        task?.cancel()
+        task = nil
+        loading = nil
+        generation += 1
+        guard model != active else { return }
+
+        let mine = generation
+        loading = Loading(model: model, progress: 0)
+        let loader = loader
+        let task = Task { [weak self] in
+            try await loader(model) { [weak self] fraction in
+                guard let self, self.generation == mine else { return }
+                self.loading?.progress = fraction
+            }
+        }
+        self.task = task
+
+        do {
+            let engine = try await task.value
+            guard generation == mine else { return }
+            self.engine = engine
+            active = model
+            loading = nil
+            self.task = nil
+            log.info("speech model: \(model.id, privacy: .public)")
+        } catch {
+            guard generation == mine else { return }
+            loading = nil
+            self.task = nil
+            failure = "Couldn't load \(model.name): \(error.localizedDescription)"
+            log.error("couldn't load \(model.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            if let active { save(active) }
+        }
+    }
+
+    private func save(_ model: SpeechModel) {
+        chosen = model
+        defaults.set(model.id, forKey: Self.key)
+    }
+}
