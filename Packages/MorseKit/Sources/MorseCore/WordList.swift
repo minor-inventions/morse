@@ -20,6 +20,21 @@ public struct WordList: Hashable, Sendable {
             self.said = said.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
             self.written = written
         }
+
+        /// One line of the plain-text format, or nil for comments, blanks and
+        /// anything else that isn't an entry.
+        public init?(line: some StringProtocol) {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line == "#" || line.hasPrefix("# ") { return nil }
+            guard let arrow = line.range(of: "->") ?? line.range(of: "→") else { return nil }
+            let said = line[..<arrow.lowerBound].trimmingCharacters(in: .whitespaces)
+            let written = line[arrow.upperBound...].trimmingCharacters(in: .whitespaces)
+            guard !said.isEmpty, !written.isEmpty else { return nil }
+            self.init(said: said, written: written)
+        }
+
+        /// The entry as a line of the plain-text format.
+        public var line: String { "\(said) -> \(written)" }
     }
 
     public private(set) var entries: [Entry]
@@ -34,17 +49,7 @@ public struct WordList: Hashable, Sendable {
 
     /// Reads the plain-text format. Lines that aren't entries are skipped.
     public init(parsing text: String) {
-        var entries: [Entry] = []
-        for line in text.split(whereSeparator: \.isNewline) {
-            let line = line.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty || line == "#" || line.hasPrefix("# ") { continue }
-            guard let arrow = line.range(of: "->") ?? line.range(of: "→") else { continue }
-            let said = line[..<arrow.lowerBound].trimmingCharacters(in: .whitespaces)
-            let written = line[arrow.upperBound...].trimmingCharacters(in: .whitespaces)
-            guard !said.isEmpty, !written.isEmpty else { continue }
-            entries.append(Entry(said: said, written: written))
-        }
-        self.init(entries: entries)
+        self.init(entries: text.split(whereSeparator: \.isNewline).compactMap(Entry.init(line:)))
     }
 
     /// This list with `other`'s entries added. `other` wins where both say the same thing.
