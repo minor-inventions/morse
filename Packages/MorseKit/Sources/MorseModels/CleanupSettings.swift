@@ -62,11 +62,12 @@ public final class CleanupSettings {
     }
 
     /// Saves `key` for the current provider and server, trimmed of the spaces
-    /// and newlines a paste brings along.
+    /// and newlines a paste brings along. A blank key does nothing, so leaving
+    /// an empty field never deletes a saved one; `removeKey()` does that.
     public func setKey(_ key: String) throws {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let account else { return }
-        try keys.setKey(key.isEmpty ? nil : key, for: account)
+        guard let account, !key.isEmpty else { return }
+        try keys.setKey(key, for: account)
         keysChanged += 1
     }
 
