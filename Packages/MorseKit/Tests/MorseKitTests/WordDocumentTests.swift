@@ -33,7 +33,7 @@ import Testing
     func addWithoutNewline() throws {
         var document = WordDocument(parsing: "use effect -> useEffect")
         try document.set(WordList.Entry(said: "g h", written: "gh"))
-        #expect(document.text == "use effect -> useEffect\ng h -> gh")
+        #expect(document.text == "use effect -> useEffect\ng h -> gh\n")
     }
 
     @Test("Editing a word changes its line in place")
@@ -69,6 +69,61 @@ import Testing
             try document.set(WordList.Entry(said: said, written: written))
         }
         #expect(document.text == "# keep\n")
+    }
+
+    @Test("Windows line endings are read like dictation reads them, and kept")
+    func crlf() throws {
+        let text = "# notes\r\nuse effect -> useEffect\r\nx -> y\r\n"
+        var document = WordDocument(parsing: text)
+        #expect(document.entries == WordList(parsing: text).entries)
+        #expect(document.text == text)
+        try document.set(WordList.Entry(said: "g h", written: "gh"))
+        document.remove(said: "x")
+        #expect(document.text == "# notes\r\nuse effect -> useEffect\r\ng h -> gh\r\n")
+    }
+
+    @Test("Adding to an empty file")
+    func addToEmpty() throws {
+        var document = WordDocument(parsing: "")
+        try document.add(WordList.Entry(said: "g h", written: "gh"))
+        #expect(document.text == "g h -> gh\n")
+    }
+
+    @Test("Adding a word that's already there is refused, so its spelling isn't lost")
+    func addTaken() {
+        var document = WordDocument(parsing: "use effect -> useEffect\n")
+        #expect(throws: WordDocument.Taken(said: "use effect")) {
+            try document.add(WordList.Entry(said: "Use Effect", written: "UseEffect"))
+        }
+        #expect(document.text == "use effect -> useEffect\n")
+    }
+
+    @Test("Renaming a word onto another one is refused, so that one isn't lost")
+    func renameTaken() {
+        var document = WordDocument(parsing: "a -> A\nb -> B\n")
+        #expect(throws: WordDocument.Taken(said: "b")) {
+            try document.set(WordList.Entry(said: "b", written: "A"), replacing: "a")
+        }
+        #expect(document.text == "a -> A\nb -> B\n")
+    }
+
+    @Test("A file that can't be read is never overwritten")
+    func unreadable() throws {
+        let url = scratchFile()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let bytes = Data([0x61, 0x20, 0x2D, 0x3E, 0x20, 0xFF, 0xFE, 0x0A])  // not UTF-8
+        try bytes.write(to: url)
+        #expect(throws: (any Error).self) {
+            try WordFile(url: url).update { try $0.set(WordList.Entry(said: "g h", written: "gh")) }
+        }
+        #expect(try Data(contentsOf: url) == bytes)
+    }
+
+    @Test("Removing from a missing file doesn't create it")
+    func removeFromMissing() throws {
+        let url = scratchFile("learned.txt")
+        try WordFile(url: url).update { $0.remove(said: "x") }
+        #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
     @Test("Saving through the file keeps what the editor didn't touch")

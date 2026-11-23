@@ -67,7 +67,8 @@ struct WordsSettings: View {
 
     private func add() {
         guard !blank(newSaid), !blank(newWritten) else { return }
-        if save(WordList.Entry(said: newSaid, written: newWritten.trimmingCharacters(in: .whitespaces))) {
+        let entry = WordList.Entry(said: newSaid, written: newWritten.trimmingCharacters(in: .whitespaces))
+        if save(with: { try $0.add(entry) }) {
             newSaid = ""
             newWritten = ""
             newFocused = true
@@ -75,15 +76,20 @@ struct WordsSettings: View {
     }
 
     /// Whether it was saved.
-    @discardableResult
-    private func save(_ entry: WordList.Entry, replacing said: String? = nil) -> Bool {
+    private func save(_ entry: WordList.Entry, replacing said: String) -> Bool {
+        save { try $0.set(entry, replacing: said) }
+    }
+
+    private func save(with change: (inout WordDocument) throws -> Void) -> Bool {
         do {
-            // A first word gets the file with its how-to comments, as dictation would.
+            // A first word gets the file with its how-to comments.
             try words.createIfMissing()
-            try words.update { try $0.set(entry, replacing: said) }
+            try words.update(change)
             problem = nil
             reload()
             return true
+        } catch let taken as WordDocument.Taken {
+            problem = "\"\(taken.said)\" is already in your words."
         } catch is WordDocument.Invalid {
             problem = "What you say can't contain an arrow or start with \"# \"."
         } catch {
@@ -128,6 +134,8 @@ private struct WordRow: View {
     @State private var said = ""
     @State private var written = ""
     @FocusState private var field: Field?
+    /// Saved or removed: this row is about to be replaced, so it mustn't save again.
+    @State private var done = false
 
     private enum Field { case said, written }
 
@@ -136,7 +144,10 @@ private struct WordRow: View {
             TextField("What you say", text: $said).focused($field, equals: .said)
             Image(systemName: "arrow.right").foregroundStyle(.secondary)
             TextField("How it's written", text: $written).focused($field, equals: .written)
-            RemoveButton(action: remove)
+            RemoveButton {
+                done = true
+                remove()
+            }
         }
         .labelsHidden()
         .onSubmit(commit)
@@ -146,17 +157,22 @@ private struct WordRow: View {
         }
         .onAppear(perform: revert)
         .onChange(of: entry) { revert() }
+        // Closing Settings or switching section mid-edit still saves.
+        .onDisappear(perform: commit)
     }
 
     private func commit() {
+        guard !done else { return }
         let edited = WordList.Entry(said: said, written: written.trimmingCharacters(in: .whitespaces))
         guard edited != entry else { return revert() }
         guard !edited.said.isEmpty, !edited.written.isEmpty, save(edited) else { return revert() }
+        done = true
     }
 
     private func revert() {
         said = entry.said
         written = entry.written
+        done = false
     }
 }
 

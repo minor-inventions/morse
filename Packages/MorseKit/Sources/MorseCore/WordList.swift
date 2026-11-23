@@ -17,8 +17,13 @@ public struct WordList: Hashable, Sendable {
         public let written: String
 
         public init(said: String, written: String) {
-            self.said = said.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+            self.said = Self.normalized(said)
             self.written = written
+        }
+
+        /// How a said phrase is compared: lowercase, single spaces.
+        public static func normalized(_ said: String) -> String {
+            said.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
         }
 
         /// One line of the plain-text format, or nil for comments, blanks and
