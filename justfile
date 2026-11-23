@@ -33,6 +33,11 @@ test-e2e:
 # Format check, tests and an app build. Must pass before every commit.
 check: lint test build
 
+# Score dictation on the test set: code words right, word accuracy, speed.
+# Downloads ~400 MB once. `just eval --all` prints every prompt.
+eval *args:
+    cd Packages/MorseKit && swift run -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
+
 # Check formatting
 lint:
     swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
