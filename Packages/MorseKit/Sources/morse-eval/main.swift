@@ -8,10 +8,14 @@ import MorseSpeech
 // `just eval`: runs a test set through the same pipeline the app uses and prints
 // how many prompts got every code word right, word accuracy, and speed.
 //
-//   morse-eval --set evals/synthetic.json [--all]
+//   morse-eval --set evals/synthetic.json [--all] [--words <file>] [--no-words] [--no-boost]
 //
-// --set   the test set (JSON). Later flags win, so `just eval --set other.json` works.
-// --all   print every prompt, not just the misses.
+// --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
+// --all       print every prompt, not just the misses.
+// --words     a word list to use on top of Morse's starter list (never your own
+//             words.txt, so results don't depend on whose Mac it runs on).
+// --no-words  no word list at all, not even the starter list.
+// --no-boost  apply word lists as text replacements only, without the word checker.
 
 struct Failure: Error, CustomStringConvertible {
     let description: String
@@ -54,11 +58,22 @@ func main() async throws {
     var arguments = CommandLine.arguments.dropFirst()
     var setPath: String?
     var showAll = false
+    var words = WordList.starter
+    var boosting = true
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPath = arguments.popFirst()
         case "--all": showAll = true
-        default: throw Failure(description: "Unknown option \(argument). Use --set <file.json> and --all.")
+        case "--words":
+            guard let path = arguments.popFirst() else { throw Failure(description: "--words needs a file") }
+            words = words.adding(WordFile(url: URL(fileURLWithPath: path)).load())
+        case "--no-words": words = .empty
+        case "--no-boost": boosting = false
+        default:
+            throw Failure(
+                description:
+                    "Unknown option \(argument). Use --set <file.json>, --all, --words <file>, --no-words, --no-boost."
+            )
         }
     }
     guard let setPath else { throw Failure(description: "Pass a test set: --set evals/synthetic.json") }
@@ -74,9 +89,9 @@ func main() async throws {
     }
 
     print("Loading the speech model…")
-    let speech = try await ParakeetSpeech.load()
-    let pipeline = Pipeline(speech: speech)
-    print("Model: \(speech.name)\n")
+    let speech = try await ParakeetSpeech.load(boosting: boosting)
+    let pipeline = Pipeline(speech: speech, words: words)
+    print("Model: \(speech.name), \(words.entries.count) listed words, word checker \(boosting ? "on" : "off")\n")
     _ = try await pipeline.run(clips[0], context: Context(), mode: .dictate)  // warms up the Neural Engine
 
     var results: [ClipResult] = []

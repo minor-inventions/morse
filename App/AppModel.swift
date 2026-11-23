@@ -47,6 +47,8 @@ final class AppModel {
             _ = await AVCaptureDevice.requestAccess(for: .audio)
         }
         _ = Inserter.isAllowed(prompt: true)
+        // So there's a word list to open and edit. Read on every dictation.
+        try? WordFile.standard.createIfMissing()
 
         await speechModels.start()
         if speechModels.engine != nil {

@@ -13,7 +13,7 @@ let package = Package(
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
     ],
     targets: [
-        .target(name: "MorseCore"),
+        .target(name: "MorseCore", resources: [.copy("Resources/starter-words.txt")]),
         .target(name: "MorseAudio", dependencies: ["MorseCore"]),
         .target(name: "MorseSpeech", dependencies: ["MorseCore", .product(name: "FluidAudio", package: "FluidAudio")]),
         .target(name: "MorseContext", dependencies: ["MorseCore"]),

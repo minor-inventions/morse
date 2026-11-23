@@ -11,12 +11,19 @@ private actor FakeSpeech: SpeechToText {
     nonisolated let name = "Fake"
     private let reply: String
     private(set) var heardAnything = false
+    /// The word list the model was given to listen for.
+    private(set) var listenedFor: WordList?
 
     init(reply: String) { self.reply = reply }
 
     func transcribe(_ samples: [Float]) async throws -> String {
         heardAnything = true
         return reply
+    }
+
+    func transcribe(_ samples: [Float], words: WordList) async throws -> String {
+        listenedFor = words
+        return try await transcribe(samples)
     }
 }
 
@@ -66,6 +73,38 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         let result = try await Pipeline(speech: FakeSpeech(reply: "")).run(
             speech, context: Context(), mode: .dictate)
         #expect(result.outcome == .skip(.noWords))
+    }
+
+    @Test("Saying 'use effect' pastes useEffect when it's in the word list")
+    func spellsListedWords() async throws {
+        let words = WordList(parsing: "use effect -> useEffect")
+        let model = FakeSpeech(reply: "Refactor the use effect hook.")
+        let result = try await Pipeline(speech: model, words: words).run(speech, context: Context(), mode: .dictate)
+        #expect(result.outcome == .paste("Refactor the useEffect hook."))
+        #expect(await model.listenedFor == words)
+    }
+
+    @Test("Editing the word file changes the next dictation, no restart")
+    func rereadsWordFile() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("morse-tests-\(UUID().uuidString)/words.txt")
+        let file = WordFile(url: url)
+        try file.createIfMissing()
+        let pipeline = Pipeline(speech: FakeSpeech(reply: "fluid audio downloads it"), words: file)
+
+        let before = try await pipeline.run(speech, context: Context(), mode: .dictate)
+        #expect(before.outcome == .paste("fluid audio downloads it"))
+
+        try "fluid audio -> FluidAudio\n".write(to: url, atomically: true, encoding: .utf8)
+        let after = try await pipeline.run(speech, context: Context(), mode: .dictate)
+        #expect(after.outcome == .paste("FluidAudio downloads it"))
+    }
+
+    @Test("Without a word list, Morse uses the starter list")
+    func starterByDefault() async throws {
+        let pipeline = Pipeline(speech: FakeSpeech(reply: "Add a use state hook."), words: WordList.starter)
+        let result = try await pipeline.run(speech, context: Context(), mode: .dictate)
+        #expect(result.outcome == .paste("Add a useState hook."))
     }
 
     @Test("A model failure reaches the caller")

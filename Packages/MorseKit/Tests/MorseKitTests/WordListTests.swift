@@ -1,0 +1,113 @@
+import Foundation
+import Testing
+
+@testable import MorseCore
+
+@Suite struct WordListTests {
+    @Test("A line says how a word is said and how it's written")
+    func parsesEntries() {
+        let list = WordList(parsing: "use effect -> useEffect\nat main actor → @MainActor\n")
+        #expect(
+            list.entries == [
+                WordList.Entry(said: "use effect", written: "useEffect"),
+                WordList.Entry(said: "at main actor", written: "@MainActor"),
+            ])
+    }
+
+    @Test("Comments, blank lines and lines without an arrow are skipped")
+    func skipsNoise() {
+        let list = WordList(parsing: "# my words\n\n   \nnot an entry\n -> nothing said\nsaid only -> \n")
+        #expect(list.entries.isEmpty)
+    }
+
+    @Test("A word starting with # is an entry, not a comment")
+    func hashWords() {
+        let list = WordList(parsing: "pound expect -> #expect")
+        #expect(list.entries == [WordList.Entry(said: "pound expect", written: "#expect")])
+    }
+
+    @Test(
+        "Said words are written the way the list says",
+        arguments: [
+            ("Refactor the use effect hook.", "Refactor the useEffect hook."),
+            ("Refactor the Use Effect hook.", "Refactor the useEffect hook."),
+            ("Refactor the use-effect hook.", "Refactor the useEffect hook."),
+            ("use effect", "useEffect"),
+            ("Mark it at main actor.", "Mark it @MainActor."),
+            ("I use effective names.", "I use effective names."),
+            ("abuse effect", "abuse effect"),
+        ])
+    func spells(heard: String, expected: String) {
+        let list = WordList(parsing: "use effect -> useEffect\nat main actor -> @MainActor")
+        #expect(list.spell(heard) == expected)
+    }
+
+    @Test("The longest match wins")
+    func longestFirst() {
+        let list = WordList(parsing: "app model -> AppModel\napp model dot swift -> AppModel.swift")
+        #expect(list.spell("Open app model dot swift now.") == "Open AppModel.swift now.")
+        #expect(list.spell("The app model is fine.") == "The AppModel is fine.")
+    }
+
+    @Test(
+        "Spoken spelling comes out the way Parakeet writes it, and is still matched",
+        arguments: [
+            ("Open app model. swift and read it.", "Open AppModel.swift and read it."),
+            ("read the read me and agents. m. d. first.", "read the read me and AGENTS.md first."),
+            ("Fix the type error and index. t. s. x.", "Fix the type error and index.tsx."),
+            ("edit project dot y m. l. not the x code project.", "edit project.yml not the Xcode project."),
+            ("Push it with g. h. p. r. create.", "Push it with gh pr create."),
+            ("Run py test on test underscore pipeline dot pi.", "Run pytest on test_pipeline.py."),
+            ("Parse it with J S O N. parse now.", "Parse it with JSON.parse now."),
+        ])
+    func spokenSpelling(heard: String, expected: String) {
+        let list = WordList.starter.adding(WordList(parsing: "app model -> AppModel"))
+        #expect(list.spell(heard) == expected)
+    }
+
+    @Test("A later list wins when two say the same thing")
+    func laterWins() {
+        let starter = WordList(parsing: "x code -> Xcode")
+        let mine = WordList(parsing: "x code -> xcode")
+        #expect(starter.adding(mine).spell("Open x code.") == "Open xcode.")
+    }
+
+    @Test("The starter list ships with Morse")
+    func starter() {
+        #expect(WordList.starter.spell("Add a use state hook.") == "Add a useState hook.")
+    }
+}
+
+@Suite struct WordFileTests {
+    private func scratchFile() -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("morse-tests-\(UUID().uuidString)")
+            .appendingPathComponent("words.txt")
+    }
+
+    @Test("A missing file is an empty list")
+    func missing() {
+        #expect(WordFile(url: scratchFile()).load().entries.isEmpty)
+    }
+
+    @Test("Editing the file changes the next read")
+    func rereads() throws {
+        let url = scratchFile()
+        let file = WordFile(url: url)
+        try file.createIfMissing()
+        #expect(file.load().entries.isEmpty)
+
+        try "fluid audio -> FluidAudio\n".write(to: url, atomically: true, encoding: .utf8)
+        #expect(file.load().spell("fluid audio") == "FluidAudio")
+    }
+
+    @Test("Creating the file never overwrites one that's there")
+    func keepsExisting() throws {
+        let url = scratchFile()
+        let file = WordFile(url: url)
+        try file.createIfMissing()
+        try "fluid audio -> FluidAudio\n".write(to: url, atomically: true, encoding: .utf8)
+        try file.createIfMissing()
+        #expect(file.load().entries.count == 1)
+    }
+}

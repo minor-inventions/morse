@@ -39,13 +39,17 @@ public struct Dictation: Sendable, Equatable {
 }
 
 /// The steps between letting go of the key and pasting: check the clip is
-/// speech, transcribe it, decide what to paste. No mic, window or clipboard,
-/// so it runs the same in the app, in tests and in `just eval`.
+/// speech, transcribe it, spell the user's words their way, decide what to
+/// paste. No mic, window or clipboard, so it runs the same in the app, in
+/// tests and in `just eval`.
 public struct Pipeline: Sendable {
     public let speech: any SpeechToText
+    /// Read on every run, so edits to the word file apply to the next dictation.
+    public let words: any WordSource
 
-    public init(speech: any SpeechToText) {
+    public init(speech: any SpeechToText, words: any WordSource = WordSources.standard) {
         self.speech = speech
+        self.words = words
     }
 
     /// `samples` are 16 kHz mono. Throws if the speech model fails.
@@ -56,8 +60,13 @@ public struct Pipeline: Sendable {
             return Dictation(outcome: .skip(.silence), took: nil)
         }
 
+        let list = words.load()
         let started = ContinuousClock.now
-        let text = try await speech.transcribe(samples)
+        // Two steps: the model listens for the listed words, so it hears
+        // "parakeet" rather than "parapet"; then the list writes them the
+        // user's way ("app model dot swift" → AppModel.swift).
+        let heard = try await speech.transcribe(samples, words: list)
+        let text = list.spell(heard)
         let took = started.duration(to: .now)
         return Dictation(outcome: text.isEmpty ? .skip(.noWords) : .paste(text), took: took)
     }
