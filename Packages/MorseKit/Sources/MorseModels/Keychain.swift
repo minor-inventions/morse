@@ -1,0 +1,72 @@
+import Foundation
+import Security
+
+/// Where API keys live. The real one is the macOS Keychain; tests use a fake.
+public protocol KeyStore: Sendable {
+    func key(for account: String) -> String?
+    /// Whether a key is saved, without reading it.
+    func contains(_ account: String) -> Bool
+    /// Saves `key`, or deletes it when nil.
+    func setKey(_ key: String?, for account: String) throws
+}
+
+extension KeyStore {
+    public func contains(_ account: String) -> Bool { key(for: account) != nil }
+}
+
+/// API keys as generic passwords in the user's login Keychain, never in a
+/// file or preferences. One item per provider.
+public struct Keychain: KeyStore {
+    public let service: String
+
+    public init(service: String = "fyi.savi.morse.cleanup") {
+        self.service = service
+    }
+
+    public struct Failure: Error, CustomStringConvertible {
+        public let status: OSStatus
+        public var description: String {
+            SecCopyErrorMessageString(status, nil) as String? ?? "Keychain error \(status)"
+        }
+    }
+
+    public func key(for account: String) -> String? {
+        var query = base(account)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else {
+            return nil
+        }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// Asks only whether the item exists, so macOS never prompts for it.
+    public func contains(_ account: String) -> Bool {
+        var query = base(account)
+        query[kSecReturnAttributes as String] = true
+        var item: CFTypeRef?
+        return SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess
+    }
+
+    public func setKey(_ key: String?, for account: String) throws {
+        let deleted = SecItemDelete(base(account) as CFDictionary)
+        guard deleted == errSecSuccess || deleted == errSecItemNotFound else { throw Failure(status: deleted) }
+        guard let key else { return }
+
+        var item = base(account)
+        item[kSecValueData as String] = Data(key.utf8)
+        item[kSecAttrLabel as String] = "Morse cleanup key (\(account))"
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
+        let added = SecItemAdd(item as CFDictionary, nil)
+        guard added == errSecSuccess else { throw Failure(status: added) }
+    }
+
+    private func base(_ account: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+    }
+}

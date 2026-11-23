@@ -1,4 +1,5 @@
 import KeyboardShortcuts
+import MorseModels
 import MorseSpeech
 import SwiftUI
 
@@ -28,6 +29,7 @@ struct SettingsView: View {
     }
 
     let speechModels: SpeechModels
+    let cleanup: CleanupSettings
     @AppStorage("settingsSection") private var section = Section.shortcuts
 
     var body: some View {
@@ -45,10 +47,7 @@ struct SettingsView: View {
                     ContentUnavailableView(
                         "Words", systemImage: Section.words.symbol,
                         description: Text("Coming soon: teach Morse names and terms it gets wrong."))
-                case .cleanup:
-                    ContentUnavailableView(
-                        "Cleanup", systemImage: Section.cleanup.symbol,
-                        description: Text("Coming soon: tidy up what you said before it's pasted."))
+                case .cleanup: CleanupSettingsView(settings: cleanup)
                 }
             }
             .navigationTitle(section.title)
@@ -62,8 +61,10 @@ struct SettingsView: View {
 struct ShortcutsSettings: View {
     var body: some View {
         Form {
-            LabeledContent("Dictate") {
-                Text(KeyboardShortcuts.getShortcut(for: .dictate).map { "Hold \($0.description)" } ?? "Not set")
+            ForEach([(KeyboardShortcuts.Name.dictate, "Dictate"), (.cleanup, "Clean up")], id: \.1) { name, label in
+                LabeledContent(label) {
+                    Text(KeyboardShortcuts.getShortcut(for: name).map { "Hold \($0.description)" } ?? "Not set")
+                }
             }
         }
         .formStyle(.grouped)
@@ -102,6 +103,91 @@ struct SpeechModelSettings: View {
 
     private var choice: Binding<SpeechModel> {
         Binding(get: { models.chosen }, set: { model in Task { await models.choose(model) } })
+    }
+}
+
+/// Which model cleans up what you say on ⌥⇧Space, and its key.
+struct CleanupSettingsView: View {
+    @Bindable var settings: CleanupSettings
+    @State private var key = ""
+    @State private var keyError: String?
+
+    var body: some View {
+        Form {
+            SwiftUI.Section {
+                Picker("Provider", selection: $settings.provider) {
+                    ForEach(CleanupProvider.allCases) { Text($0.name).tag($0) }
+                }
+                if settings.provider == .anthropic {
+                    Picker("Model", selection: $settings.anthropicModel) {
+                        ForEach(CleanupModel.suggested(for: .anthropic)) { model in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(model.name)
+                                Text(model.purpose).font(.caption).foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 2)
+                            .tag(model.id)
+                        }
+                    }
+                    .pickerStyle(.radioGroup)
+                } else {
+                    TextField("Server", text: $settings.baseURL, prompt: Text("https://api.openai.com/v1"))
+                    TextField("Model", text: $settings.openAIModel, prompt: Text("gpt-6-luna"))
+                    Text(
+                        "OpenAI: https://api.openai.com/v1 with gpt-6-luna. OpenRouter: https://openrouter.ai/api/v1. Ollama on this Mac: http://localhost:11434/v1 with a model you've pulled, like llama3.2."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                }
+            }
+
+            SwiftUI.Section {
+                if settings.hasKey(for: settings.provider) {
+                    LabeledContent("API key") {
+                        HStack {
+                            Text("Saved in your Keychain").foregroundStyle(.secondary)
+                            Button("Remove") { save("") }
+                        }
+                    }
+                } else {
+                    SecureField(
+                        "API key", text: $key,
+                        prompt: Text(settings.needsKey ? "Paste your key" : "Not needed for this server")
+                    )
+                    .onSubmit { save(key) }
+                    HStack {
+                        Spacer()
+                        Button("Save Key") { save(key) }.disabled(key.isEmpty)
+                    }
+                }
+                if let keyError {
+                    Text(keyError).foregroundStyle(.red)
+                }
+            } footer: {
+                Text(
+                    "Hold ⌥⇧Space to get what you said with grammar fixed and repeats cut, nothing added. Only that text is sent, only to \(settings.destination), only when you use ⌥⇧Space. ⌥Space never leaves your Mac."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .formStyle(.grouped)
+        .onChange(of: settings.provider) {
+            key = ""
+            keyError = nil
+        }
+    }
+
+    private func save(_ text: String) {
+        do {
+            try settings.setKey(text, for: settings.provider)
+            key = ""
+            keyError = nil
+        } catch {
+            keyError = "Couldn't save the key in your Keychain: \(error)"
+        }
     }
 }
 

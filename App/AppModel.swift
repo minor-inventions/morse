@@ -4,11 +4,12 @@ import MorseAudio
 import MorseContext
 import MorseCore
 import MorseInsert
+import MorseModels
 import MorsePipeline
 import MorseSpeech
 import Observation
 
-/// Hold the hotkey, talk, let go: record → transcribe → paste.
+/// Hold the hotkey, talk, let go: record → transcribe → (clean up) → paste.
 @MainActor
 @Observable
 final class AppModel {
@@ -29,15 +30,24 @@ final class AppModel {
     }
 
     let speechModels = SpeechModels(loader: ParakeetSpeech.loader)
+    let cleanup = CleanupSettings()
     private let recorder = Recorder()
-    /// Built from the current model at transcribe time, so a model switch
-    /// applies to the next dictation.
-    private var pipeline: Pipeline? { speechModels.engine.map { Pipeline(speech: $0) } }
+    /// Which key is held: plain dictation, or cleaned up.
+    private var mode = Mode.dictate
+    private var released = ContinuousClock.now
+    /// Built from the current choices at transcribe time, so a model switch
+    /// applies to the next dictation. The cleanup key is read from the
+    /// Keychain only when the cleanup shortcut was used.
+    private func pipeline(for mode: Mode) -> Pipeline? {
+        speechModels.engine.map { Pipeline(speech: $0, cleanup: mode == .clean ? cleanup.makeCleanup() : nil) }
+    }
     private let log = Log.make("app")
 
     init() {
-        KeyboardShortcuts.onKeyDown(for: .dictate) { [weak self] in self?.press() }
-        KeyboardShortcuts.onKeyUp(for: .dictate) { [weak self] in self?.release() }
+        for (shortcut, mode) in [(KeyboardShortcuts.Name.dictate, Mode.dictate), (.cleanup, .clean)] {
+            KeyboardShortcuts.onKeyDown(for: shortcut) { [weak self] in self?.press(mode) }
+            KeyboardShortcuts.onKeyUp(for: shortcut) { [weak self] in self?.release() }
+        }
         Task { await prepare() }
     }
 
@@ -51,20 +61,21 @@ final class AppModel {
         await speechModels.start()
         if speechModels.engine != nil {
             phase = .idle
-            status = "Ready. Hold ⌥Space, talk, let go."
+            status = "Ready. Hold ⌥Space, talk, let go. ⌥⇧Space cleans it up."
         } else {
             fail(speechModels.failure ?? "Couldn't load the speech model.")
         }
     }
 
-    private func press() {
-        guard pipeline != nil else {
+    private func press(_ mode: Mode) {
+        guard speechModels.engine != nil else {
             status = "Still getting ready. Try again in a moment."
             return
         }
         guard phase == .idle || phase == .problem else { return }
         do {
             try recorder.start()
+            self.mode = mode
             phase = .listening
         } catch {
             fail("Couldn't start the microphone: \(error.localizedDescription)")
@@ -74,14 +85,15 @@ final class AppModel {
     private func release() {
         guard phase == .listening else { return }
         let samples = recorder.stop()
+        released = .now
         phase = .working
         Task { await finish(samples) }
     }
 
     private func finish(_ samples: [Float]) async {
-        guard let pipeline else { return }
+        guard let pipeline = pipeline(for: mode) else { return }
         do {
-            let result = try await pipeline.run(samples, context: Context(), mode: .dictate)
+            let result = try await pipeline.run(samples, context: Context(), mode: mode)
             switch result.outcome {
             case .skip(.micBlocked):
                 fail(
@@ -94,27 +106,53 @@ final class AppModel {
                 phase = .idle
                 status = "Didn't catch any words."
             case .paste(let text):
-                await paste(text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero)
+                await paste(
+                    text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero,
+                    cleanup: result.cleanup, by: pipeline.cleanup?.name)
             }
         } catch {
             fail("Couldn't transcribe: \(error.localizedDescription)")
         }
     }
 
-    private func paste(_ text: String, seconds: Double, took: Duration) async {
+    private func paste(
+        _ text: String, seconds: Double, took: Duration, cleanup report: CleanupReport?, by model: String?
+    )
+        async
+    {
         lastText = text
-        let summary = String(format: "%.1fs of speech, %d ms to transcribe", seconds, took.milliseconds)
+        var summary = String(format: "%.1fs of speech, %d ms to transcribe", seconds, took.milliseconds)
+        var problem: String?
+        switch report {
+        case .cleaned(let cleanTook):
+            summary += ", \(cleanTook.milliseconds) ms to clean up with \(model ?? "your model")"
+            log.info(
+                "cleaned up by \(self.cleanup.provider.rawValue, privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms"
+            )
+        case .failed(let error):
+            problem = error.message(provider: cleanup.destination)
+            log.error(
+                "cleanup by \(self.cleanup.provider.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)"
+            )
+        case nil: break
+        }
         if Inserter.isAllowed(prompt: false) {
             await Inserter.paste(text)
-            phase = .idle
-            status = summary
+            if let problem {
+                fail(problem)
+            } else {
+                phase = .idle
+                status = summary
+            }
         } else {
             Inserter.copy(text)
             fail(
                 "Copied, not pasted. Allow Morse in System Settings → Privacy & Security → Accessibility to paste for you."
             )
         }
-        log.info("transcribed \(seconds, format: .fixed(precision: 1))s in \(took.milliseconds) ms")
+        log.info(
+            "transcribed \(seconds, format: .fixed(precision: 1))s in \(took.milliseconds) ms; key release to paste \(self.released.duration(to: .now).milliseconds) ms"
+        )
     }
 
     private func fail(_ message: String) {
