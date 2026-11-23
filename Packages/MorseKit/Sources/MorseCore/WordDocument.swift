@@ -106,11 +106,6 @@ public struct WordDocument: Hashable, Sendable {
 }
 
 extension WordFile {
-    /// `~/Library/Application Support/Morse/learned.txt`: fixes Morse saves
-    /// when you correct a word (#8). Same format as `words.txt`.
-    public static let learned = WordFile(
-        url: URL.applicationSupportDirectory.appendingPathComponent("Morse/learned.txt"))
-
     /// The file opened for editing. A missing or unreadable file is empty.
     public func document() -> WordDocument {
         (try? read()) ?? WordDocument(parsing: "")

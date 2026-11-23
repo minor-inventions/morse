@@ -7,8 +7,8 @@ import SwiftUI
 /// back, so comments and edits made in a text editor are kept, and the next
 /// dictation reads the new list.
 struct WordsSettings: View {
-    var words = Self.file(.standard)
-    var learned = Self.file(.learned)
+    var words = Self.snapshotFile(WordFile.standard.url).map(WordFile.init) ?? .standard
+    var learned = Self.snapshotFile(LearnedWords.standard.url).map(LearnedWords.init) ?? .standard
 
     @State private var mine: [WordList.Entry] = []
     @State private var fixes: [WordList.Entry] = []
@@ -44,7 +44,7 @@ struct WordsSettings: View {
                             Image(systemName: "arrow.right").foregroundStyle(.secondary)
                             Text(entry.written)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            RemoveButton { remove(entry, from: learned) }
+                            RemoveButton { forget(entry) }
                         }
                         .textSelection(.enabled)
                     }
@@ -62,7 +62,7 @@ struct WordsSettings: View {
 
     private func reload() {
         mine = words.document().entries
-        fixes = learned.document().entries
+        fixes = learned.load().entries
     }
 
     private func add() {
@@ -108,20 +108,29 @@ struct WordsSettings: View {
         reload()
     }
 
+    private func forget(_ entry: WordList.Entry) {
+        do {
+            try learned.forget(heard: entry.said)
+            problem = nil
+        } catch {
+            problem = "Couldn't save \(learned.url.lastPathComponent): \(error.localizedDescription)"
+        }
+        reload()
+    }
+
     private func blank(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     /// Debug builds: `MORSE_SNAPSHOT_WORDS=<folder>` reads and writes the word
     /// files there instead, so screenshots never show your own words.
-    private static func file(_ standard: WordFile) -> WordFile {
+    private static func snapshotFile(_ standard: URL) -> URL? {
         #if DEBUG
             if let folder = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_WORDS"] {
-                return WordFile(
-                    url: URL(fileURLWithPath: folder).appendingPathComponent(standard.url.lastPathComponent))
+                return URL(fileURLWithPath: folder).appendingPathComponent(standard.lastPathComponent)
             }
         #endif
-        return standard
+        return nil
     }
 }
 

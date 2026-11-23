@@ -147,21 +147,12 @@ import Testing
 
     @Test("Removing a learned word takes it out of learned.txt and leaves the rest")
     func removeLearned() throws {
-        let url = scratchFile("learned.txt")
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try "# Fixes Morse learned\nfluid audio -> FluidAudio\nmorse -> Morse\n".write(
-            to: url, atomically: true, encoding: .utf8)
-        let learned = WordFile(url: url)
+        let learned = LearnedWords(url: scratchFile("learned.txt"))
+        try learned.learn(heard: "fluid audio", written: "FluidAudio")
+        try learned.learn(heard: "morse", written: "Morse")
 
-        try learned.update { $0.remove(said: "fluid audio") }
+        try learned.forget(heard: "fluid audio")
 
-        #expect(try String(contentsOf: url, encoding: .utf8) == "# Fixes Morse learned\nmorse -> Morse\n")
         #expect(learned.load().entries == [WordList.Entry(said: "morse", written: "Morse")])
-    }
-
-    @Test("learned.txt sits next to words.txt")
-    func learnedLocation() {
-        #expect(WordFile.learned.url.lastPathComponent == "learned.txt")
-        #expect(WordFile.learned.url.deletingLastPathComponent() == WordFile.standard.url.deletingLastPathComponent())
     }
 }
