@@ -1,0 +1,65 @@
+# Morse's starter word list: common developer words, spelled the way they're written.
+# One per line: how it's said, an arrow, how it's written. Your own list
+# (~/Library/Application Support/Morse/words.txt) wins where both say the same thing.
+
+# React
+use effect -> useEffect
+use state -> useState
+use ref -> useRef
+use memo -> useMemo
+use callback -> useCallback
+on click -> onClick
+on key up -> onKeyUp
+on key down -> onKeyDown
+
+# JavaScript and the web
+j s o n dot parse -> JSON.parse
+json dot parse -> JSON.parse
+j s o n dot stringify -> JSON.stringify
+json dot stringify -> JSON.stringify
+console dot log -> console.log
+local host -> localhost
+n p m install -> npm install
+n p m run -> npm run
+n p m -> npm
+n p x -> npx
+
+# Swift
+at main actor -> @MainActor
+pound expect -> #expect
+pound require -> #require
+sendable -> Sendable
+swift six -> Swift 6
+x code gen -> xcodegen
+x code -> Xcode
+
+# Tools
+g h p r create -> gh pr create
+g h p r -> gh pr
+g h -> gh
+py test -> pytest
+git hub -> GitHub
+
+# Files
+read me dot m d -> README.md
+agents dot m d -> AGENTS.md
+claude dot m d -> CLAUDE.md
+dot swift -> .swift
+dot t s x -> .tsx
+dot t s -> .ts
+dot j s x -> .jsx
+dot j s -> .js
+dot j s o n -> .json
+dot json -> .json
+dot m d -> .md
+dot y m l -> .yml
+dot y a m l -> .yaml
+dot p y -> .py
+dot pi -> .py
+dot pie -> .py
+dot e n v -> .env
+dot env -> .env
+dot r s -> .rs
+dot html -> .html
+dot css -> .css
+dot s h -> .sh

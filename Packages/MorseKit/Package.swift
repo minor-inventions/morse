@@ -6,26 +6,29 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [
         .library(name: "MorseKit", targets: [
-                "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorsePipeline", "MorseKeys",
+                "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
+                "MorsePipeline",
             ]),
     ],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
     ],
     targets: [
-        .target(name: "MorseCore"),
+        .target(name: "MorseCore", resources: [.copy("Resources/starter-words.txt")]),
         .target(name: "MorseAudio", dependencies: ["MorseCore"]),
         .target(name: "MorseSpeech", dependencies: ["MorseCore", .product(name: "FluidAudio", package: "FluidAudio")]),
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
         .target(name: "MorseInsert", dependencies: ["MorseCore"]),
-        .target(name: "MorsePipeline", dependencies: ["MorseCore", "MorseSpeech", "MorseContext"]),
         .target(name: "MorseKeys"),
+        .target(name: "MorseModels"),
+        .target(name: "MorsePipeline", dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels"]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(name: "morse-eval", dependencies: ["MorseCore", "MorseSpeech", "MorsePipeline", "MorseEval"]),
         .testTarget(
             name: "MorseKitTests",
             dependencies: [
-                "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorsePipeline", "MorseEval", "MorseKeys",
+                "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
+                "MorsePipeline", "MorseEval",
             ]),
     ]
 )

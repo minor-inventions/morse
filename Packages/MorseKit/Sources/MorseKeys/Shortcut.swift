@@ -97,6 +97,7 @@ public struct KeyBindings: Codable, Equatable, Sendable {
     }
 
     public static let dictate = KeyBindings(one: .optionSpace)
+    public static let cleanup = KeyBindings(one: .combo(key: 49, modifiers: [.option, .shift]))
 
     /// Two keys set to the same shortcut act as one.
     private var isOneKey: Bool { !separate || (hold != nil && hold == tap) }

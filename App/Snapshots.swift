@@ -29,9 +29,9 @@
         private func run(into folder: URL) async {
             let section = UserDefaults.standard.string(forKey: "settingsSection")
             let speechModel = model.speechModels.chosen
-            let keys = model.keys
+            let keys = model.dictateKeys
             defer {
-                model.keys = keys
+                model.dictateKeys = keys
                 UserDefaults.standard.set(section, forKey: "settingsSection")
                 Task { await model.speechModels.choose(speechModel) }
             }
@@ -51,14 +51,14 @@
             }
 
             UserDefaults.standard.set(SettingsView.Section.shortcuts.rawValue, forKey: "settingsSection")
-            model.keys = KeyBindings(one: .modifier(.rightOption))
+            model.dictateKeys = KeyBindings(one: .modifier(.rightOption))
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("settings-shortcuts-right-option.png"))
-            model.keys = KeyBindings(
+            model.dictateKeys = KeyBindings(
                 one: keys.one, separate: true, hold: .optionSpace, tap: .modifier(.function))
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("settings-shortcuts-two-keys.png"))
-            model.keys = keys
+            model.dictateKeys = keys
 
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LISTEN"] != nil {
                 window.close()

@@ -31,6 +31,11 @@ test:
 test-e2e:
     cd Packages/MorseKit && MORSE_E2E=1 swift test -c release --filter EndToEnd
 
+# Cleanup against a real provider: prints the cleaned text and the time per prompt.
+# Uses ANTHROPIC_API_KEY / OPENAI_API_KEY, or the key saved in Settings.
+test-cleanup:
+    cd Packages/MorseKit && MORSE_LIVE_CLEANUP=1 swift test --filter LiveCleanup
+
 # Format check, tests and an app build. Must pass before every commit.
 check: lint test build
 
