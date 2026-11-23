@@ -1,50 +1,5 @@
-import AVFoundation
 import Foundation
 import MorseCore
-
-/// Reads and writes 16 kHz mono WAV clips.
-public enum Clip {
-    public struct Unreadable: Error, CustomStringConvertible {
-        public let description: String
-    }
-
-    public static func read(_ url: URL) throws -> [Float] {
-        let file = try AVAudioFile(forReading: url)
-        let format = file.processingFormat
-        guard format.sampleRate == Double(Audio.sampleRate), format.channelCount == 1 else {
-            throw Unreadable(description: "\(url.lastPathComponent) must be 16 kHz mono, got \(format)")
-        }
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16_384),
-            let data = buffer.floatChannelData
-        else { throw Unreadable(description: "Couldn't read \(url.lastPathComponent)") }
-        // One read can return fewer frames than asked for, so keep going to the end.
-        var samples: [Float] = []
-        samples.reserveCapacity(Int(file.length))
-        while file.framePosition < file.length {
-            try file.read(into: buffer)
-            if buffer.frameLength == 0 { break }
-            samples.append(contentsOf: UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))
-        }
-        return samples
-    }
-
-    public static func write(_ samples: [Float], to url: URL) throws {
-        guard
-            let format = AVAudioFormat(
-                commonFormat: .pcmFormatFloat32, sampleRate: Double(Audio.sampleRate), channels: 1,
-                interleaved: false),
-            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))
-        else { throw Unreadable(description: "Couldn't make a buffer for \(url.lastPathComponent)") }
-        buffer.frameLength = AVAudioFrameCount(samples.count)
-        samples.withUnsafeBufferPointer { source in
-            buffer.floatChannelData![0].update(from: source.baseAddress!, count: samples.count)
-        }
-        try? FileManager.default.removeItem(at: url)
-        let file = try AVAudioFile(forWriting: url, settings: format.settings)
-        try file.write(from: buffer)
-        file.close()
-    }
-}
 
 /// Your own recorded test prompts (`just record-evals`). Clips and their list live in
 /// Morse's Application Support folder, never in the repo. The list is a `TestSet`, so
@@ -71,6 +26,22 @@ public struct Recordings: Sendable {
     /// The recorded set, or an empty one if nothing has been recorded yet.
     public func load() throws -> TestSet {
         exists ? try TestSet.load(listURL) : TestSet(name: "mine", voices: [], prompts: [])
+    }
+
+    /// Whether a take is worth keeping. Checked before saving, so a mis-press or a
+    /// blocked mic never ends up in the test set.
+    public enum TakeProblem: Sendable, Equatable {
+        /// Long enough, but exact zeros: macOS is blocking the microphone.
+        case micBlocked
+        /// Too quiet or too short to be speech.
+        case tooQuietOrShort
+    }
+
+    public static func problem(with samples: [Float]) -> TakeProblem? {
+        if samples.count < Audio.shortest { return .tooQuietOrShort }
+        let level = Audio.loudness(samples)
+        if level == 0 { return .micBlocked }
+        return level < Audio.silence ? .tooQuietOrShort : nil
     }
 
     /// Prompts from `script` that don't have a clip yet, in script order.

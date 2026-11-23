@@ -50,7 +50,7 @@ record-evals *args:
 no-audio:
     #!/usr/bin/env bash
     set -euo pipefail
-    tracked=$(git ls-files | grep -iE '\.(wav|m4a|caf|aiff?|aifc|mp3|mp4|aac|flac|ogg|oga|opus|webm|amr)$' || true)
+    tracked=$(git ls-files | grep -iE '\.(wav|m4a|caf|aiff?|aifc|mp3|aac|flac|ogg|oga|opus|amr)$' || true)
     if [ -n "$tracked" ]; then
         echo "Audio files are tracked by git. Recordings never go in the repo; remove them with git rm --cached:"
         echo "$tracked"

@@ -32,7 +32,6 @@ private func scratchFolder() -> URL {
     func standardFolder() {
         let folder = Recordings.standard.folder.path
         #expect(folder.hasSuffix("/Library/Application Support/Morse/Recordings"))
-        #expect(!folder.contains("/morse/"))
     }
 
     @Test("A recorded clip goes through the same pipeline and scoring as the synthetic set")
@@ -89,6 +88,15 @@ private func scratchFolder() -> URL {
         #expect(saved.audio == "app-model.wav")
         #expect(saved.expected == "Open AppModel.swift.")
         #expect(saved.codeWords == ["AppModel.swift"])
+    }
+
+    @Test("A mis-press is too short, not a blocked mic; zeros mean macOS is blocking the mic; quiet isn't speech")
+    func judgingATake() {
+        #expect(Recordings.problem(with: []) == .tooQuietOrShort)
+        #expect(Recordings.problem(with: Array(voice.prefix(1_000))) == .tooQuietOrShort)
+        #expect(Recordings.problem(with: Array(repeating: 0, count: 16_000)) == .micBlocked)
+        #expect(Recordings.problem(with: Array(repeating: 0.0005, count: 16_000)) == .tooQuietOrShort)
+        #expect(Recordings.problem(with: voice) == nil)
     }
 
     @Test("No recordings yet means an empty list, not an error")

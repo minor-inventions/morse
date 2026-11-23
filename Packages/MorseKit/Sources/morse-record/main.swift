@@ -34,7 +34,7 @@ func record(_ prompt: Prompt, number: String, recorder: Recorder, into recording
     print("    \(prompt.say ?? prompt.expected)\n")
     print("    (Morse should write: \(prompt.expected))\n")
     while true {
-        guard let start = ask("Return to start recording, s to skip, q to quit:") else { return .quit }
+        guard let start = ask("Return to start recording, s to skip for now, q to quit:") else { return .quit }
         if start == "q" { return .quit }
         if start == "s" { return .skipped }
 
@@ -42,23 +42,31 @@ func record(_ prompt: Prompt, number: String, recorder: Recorder, into recording
         _ = ask("● Recording. Return when you're done.")
         let samples = recorder.stop()
 
-        let level = Audio.loudness(samples)
-        if level == 0 {
+        switch Recordings.problem(with: samples) {
+        case .micBlocked:
             throw Failure(
                 description: """
                     The microphone gave nothing but silence, so macOS is probably blocking it.
                     Open System Settings → Privacy & Security → Microphone, turn on your terminal app, \
                     then run `just record-evals` again.
                     """)
-        }
-        if level < Audio.silence || samples.count < Audio.shortest {
+        case .tooQuietOrShort:
             print("That was too quiet or too short to use. Let's try again.")
             continue
+        case nil: break
         }
 
         let seconds = String(format: "%.1f", Double(samples.count) / Double(Audio.sampleRate))
-        guard let next = ask("Got \(seconds) s. Return to keep it, r to record again:") else { return .quit }
-        if next == "r" { continue }
+        var choice: String?
+        repeat {
+            choice = ask("Got \(seconds) s. Return to keep it, r to record again, s to skip, q to quit:")
+        } while choice.map({ !["", "r", "s", "q"].contains($0) }) ?? false
+        switch choice {
+        case "r": continue
+        case "s": return .skipped
+        case "q", nil: return .quit
+        default: break
+        }
         try recordings.save(samples, for: prompt)
         return .saved
     }
@@ -81,13 +89,16 @@ func main() async throws {
                 throw Failure(description: "--count needs a number, like --count 20")
             }
             count = value
-        case "--redo": redo = arguments.popFirst()
+        case "--redo":
+            guard let id = arguments.popFirst() else { throw Failure(description: "--redo needs a prompt id") }
+            redo = id
         default:
             throw Failure(description: "Unknown option \(argument). Use --set <file.json>, --count <n>, --redo <id>.")
         }
     }
     guard let setPath else { throw Failure(description: "Pass the prompts: --set evals/synthetic.json") }
-    let script = Array(try TestSet.load(URL(fileURLWithPath: setPath)).prompts.prefix(count))
+    let all = try TestSet.load(URL(fileURLWithPath: setPath)).prompts
+    let script = Array(all.prefix(count))
 
     guard await AVCaptureDevice.requestAccess(for: .audio) else {
         throw Failure(
@@ -100,8 +111,8 @@ func main() async throws {
     let recordings = Recordings.standard
     let todo: [Prompt]
     if let redo {
-        guard let prompt = script.first(where: { $0.id == redo }) else {
-            throw Failure(description: "No prompt called \(redo). Ids: \(script.map(\.id).joined(separator: ", "))")
+        guard let prompt = all.first(where: { $0.id == redo }) else {
+            throw Failure(description: "No prompt called \(redo). Ids: \(all.map(\.id).joined(separator: ", "))")
         }
         todo = [prompt]
     } else {
