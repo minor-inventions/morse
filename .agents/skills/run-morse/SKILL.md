@@ -1,0 +1,72 @@
+---
+name: run-morse
+description: Build and launch the Morse app, read its logs, take screenshots, and sort out macOS permission problems. Use to see a change working in the real app, to gather PR evidence, or when mic or Accessibility permissions stop working.
+---
+
+# Run Morse
+
+## Build and launch
+
+```sh
+just run
+```
+
+Builds the app and launches it. Morse lives in the menu bar (no Dock icon): `·–` idle,
+`●` listening, `…` working. Hold ⌥Space and talk to trigger it.
+
+To relaunch after a change, quit the old copy first (`pkill -x Morse`), then `just run`
+again.
+
+## Logs
+
+```sh
+just logs
+```
+
+Streams `log stream --predicate 'subsystem == "fyi.savi.morse"'`. Run it in the background
+(or a second terminal) before triggering the thing you're checking, and read it after.
+For something that already happened:
+
+```sh
+log show --last 5m --predicate 'subsystem == "fyi.savi.morse"'
+```
+
+App code logs with `Logger(subsystem: "fyi.savi.morse", category: "<area>")`. Never log what
+the user said or pasted.
+
+## Screenshots
+
+```sh
+screencapture -x /tmp/morse-<what>.png          # whole screen, no shutter sound
+screencapture -x -R x,y,w,h /tmp/morse-<what>.png  # just a region
+```
+
+Look at the image before using it as evidence. Crop out notifications, other apps and
+anything private before it goes in a PR. For a recording: `screencapture -v` (Ctrl-C to
+stop) and say how long it is.
+
+## Permissions: check signing first
+
+Morse needs Microphone and Accessibility (to paste). macOS ties those grants to the app's
+code signature. Every build is signed with the same Apple Development identity, so the grants
+survive rebuilds.
+
+**If grants vanish after a build, check signing before anything else:**
+
+```sh
+codesign -dv --verbose=4 <path to Morse.app> 2>&1 | grep -E "Authority|TeamIdentifier|Identifier"
+security find-identity -v -p codesigning
+```
+
+The Authority should be the Apple Development identity and the TeamIdentifier should match
+earlier builds. If it says `adhoc`, or the team changed, that's the cause: fix the signing
+settings, rebuild, relaunch. Don't reset permissions with `tccutil` or ask Savi to re-grant
+until signing is confirmed right; re-granting an ad-hoc build just breaks again next build.
+
+Granting permissions is Savi's job: System Settings > Privacy & Security > Microphone /
+Accessibility. Tell him exactly which toggle; never script around the prompt.
+
+## Can't see something?
+
+If an agent can't check a behavior from logs and screenshots (it needs a real voice, or a
+key held down), ask Savi to do it with short numbered steps and tell you what happened.

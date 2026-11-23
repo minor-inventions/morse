@@ -5,34 +5,29 @@ pasted into whatever app you're in: Claude Code, Cursor, ChatGPT, a terminal.
 
 It runs on your Mac. Your voice never leaves it, and there's no account or subscription.
 
-Early and rough. Right now it does one thing: speech to text with
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp), about a third of a second for a
-one-sentence prompt on an M-series Mac. What's next is the part other dictation apps skip:
-writing "use effect" as `useEffect`, getting your file names right, and turning a ramble
-into a prompt.
+Early. Right now it turns speech into text with Parakeet running on the Mac's Neural Engine
+(through [FluidAudio](https://github.com/FluidInference/FluidAudio)), using a model trained
+for dictation that drops the "um"s and false starts. Next is the part other dictation apps
+skip: writing "use effect" as `useEffect`, getting your file names right, and letting you
+pick your own models. Where it's headed: [VISION.md](VISION.md).
 
 ## Run it
 
-You need macOS 13 or later on Apple Silicon, [Rust](https://rustup.rs), Node 20+ and cmake
-(`brew install cmake`).
+You need macOS 15 or later on Apple Silicon, Xcode, and `brew install xcodegen just`.
 
 ```bash
-npm install
-npm run tauri dev
+just run
 ```
 
-The first launch downloads the speech model (about 150 MB) to
-`~/Library/Application Support/fyi.savi.morse/models`. Morse lives in the menu bar as `·–`.
+Morse lives in the menu bar as `·–`. It turns to `●` while it's listening and `…` while it's
+working. The first launch downloads the speech model (about 400 MB).
 
-macOS will ask for two permissions. Microphone, so it can hear you. Accessibility, so it can
-press ⌘V in the app you're using. Without Accessibility it still works, but copies the text
-instead of pasting it. When you run it with `npm run tauri dev`, macOS asks on behalf of
-your terminal app, so that's the one to allow.
+macOS asks for two permissions. Microphone, so it can hear you, and Accessibility, so it can
+press ⌘V in the app you're using. Without Accessibility it still works but copies the text
+instead of pasting it.
 
-## Your own words
-
-Put a `vocabulary.txt` in `~/Library/Application Support/fyi.savi.morse/` with the names
-and terms you use, separated by commas. Whisper leans toward those spellings.
+Building it yourself? The project signs with the maintainer's Apple team. Change
+`DEVELOPMENT_TEAM` in `project.yml` to yours.
 
 ## License
 

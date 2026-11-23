@@ -1,0 +1,28 @@
+import Foundation
+
+/// Shared facts about the audio Morse works with.
+public enum Audio {
+    /// Every speech model we use wants 16 kHz mono Float32.
+    public static let sampleRate = 16_000
+
+    /// Below this loudness (RMS) there's no speech. Models turn silence into
+    /// "You" or "Thank you.", so silence never reaches them.
+    public static let silence: Float = 0.002
+
+    /// Clips shorter than this are a mis-press, not speech.
+    public static let shortest = sampleRate / 4
+
+    /// Root mean square of the clip. A blocked microphone gives exact zeros.
+    public static func loudness(_ samples: [Float]) -> Float {
+        guard !samples.isEmpty else { return 0 }
+        let sum = samples.reduce(Float(0)) { $0 + $1 * $1 }
+        return (sum / Float(samples.count)).squareRoot()
+    }
+
+    /// Pads with silence up to `seconds`. Models do badly on very short clips.
+    public static func padded(_ samples: [Float], toSeconds seconds: Double = 1.1) -> [Float] {
+        let minimum = Int(Double(sampleRate) * seconds)
+        guard samples.count < minimum else { return samples }
+        return samples + Array(repeating: 0, count: minimum - samples.count)
+    }
+}

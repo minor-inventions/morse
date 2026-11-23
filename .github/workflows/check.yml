@@ -1,0 +1,17 @@
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: cd Packages/MorseKit && swift test
+      - name: Format
+        run: swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
