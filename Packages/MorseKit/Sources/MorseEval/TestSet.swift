@@ -21,6 +21,11 @@ public struct TestSet: Codable, Sendable {
     public func voice(for index: Int) -> String {
         voices[index % voices.count]
     }
+
+    /// Where a prompt's recorded clip is, if it has one. `setURL` is this set's file.
+    public func clipURL(for prompt: Prompt, in setURL: URL) -> URL? {
+        prompt.audio.map { URL(fileURLWithPath: $0, relativeTo: setURL.deletingLastPathComponent()) }
+    }
 }
 
 public struct Prompt: Codable, Sendable {

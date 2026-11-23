@@ -24,6 +24,7 @@ let package = Package(
         .target(name: "MorsePipeline", dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels"]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(name: "morse-eval", dependencies: ["MorseCore", "MorseSpeech", "MorsePipeline", "MorseEval"]),
+        .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),
         .testTarget(
             name: "MorseKitTests",
             dependencies: [
