@@ -1,0 +1,70 @@
+# Morse
+
+Open-source macOS voice assistant. Today: hold ⌥Space, talk, let go, and the text is pasted
+into the app in front. Where it's going: `VISION.md`. The plan and the reasoning: `docs/PLAN.md`.
+
+Savi Singh owns the product and approves every PR; he's not an engineer, so explain
+results in plain language with proof (screenshots, numbers). AI agents write the code. Claude
+acts as CTO: builds, and gives honest product advice, including "no".
+
+## Commands
+
+| Command | What |
+|---|---|
+| `just check` | Format lint, unit tests, app build. **Must pass before every commit** |
+| `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed |
+| `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
+| `just run` | Build and (re)launch the app |
+| `just logs` | Stream the app's logs |
+| `just format` | Fix formatting |
+
+Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --filter <Name>`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `App/` | The thin app: menu bar mark, status popover, hotkey, the record → transcribe → paste flow (`AppModel.swift`) |
+| `Packages/MorseKit/` | All logic, as Swift package targets, each testable without the app |
+| ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, logging |
+| ↳ `MorseAudio` | Mic capture, converted to 16 kHz mono as it arrives |
+| ↳ `MorseSpeech` | `SpeechToText` protocol and its engines (Parakeet via FluidAudio today) |
+| ↳ `MorseContext` | What the user is looking at: front app today; selection, focused field, screen later |
+| ↳ `MorseInsert` | Paste into the front app, clipboard restore, Accessibility check |
+| `project.yml` | XcodeGen spec. `just gen` makes `Morse.xcodeproj`, which is not committed. **Never edit the .xcodeproj** |
+| `.agents/skills/` | Dev workflow skills (`.claude/skills` links here). Index: `.agents/skills/README.md` |
+| `docs/` | `PLAN.md`, decisions in `docs/adr/` |
+| `SCOPE.md`, `.out-of-scope/` | What we're building now, and ideas we've said no to (with why) |
+
+Planned targets (`MorseModels`, `MorseAgent`, `MorseVoice`, `MorseOverlay`, `MorseServer`) get
+created when their stage starts, not before.
+
+## How work happens
+
+Feature: `grill-me` → `to-spec` (GitHub issue with "Done when") → `to-tickets` → build each
+ticket with `tdd` on its own branch → `code-review` → `pr`. Bugs: `diagnosing-bugs`.
+End of a session: `retro`, and `handoff` if work is unfinished. Details in each skill.
+
+## Rules
+
+- **Privacy.** The mic and screen are used only while the user holds the key. Never log or
+  store what the user said or saw. No network calls except model downloads and providers
+  the user chose. A new kind of network call needs an ADR in `docs/adr/`.
+- **Speed.** Measure key release → text pasted. Don't make it slower without saying so in
+  the PR, with numbers.
+- **Silence never reaches a model.** Speech models invent words from silence ("You").
+  Check `Audio.loudness` first.
+- **New engines go behind the protocol** (`SpeechToText` today). The app never imports a
+  vendor SDK directly.
+- **Minimal UI.** The menu bar mark (`·–` idle, `●` listening, `…` working, `·!` problem) and
+  one small popover. No onboarding wizards, badges or toggles nobody asked for.
+- **Signing.** Builds are signed with Savi's Apple Development identity (team `7V37E9XS66`)
+  so macOS keeps Microphone and Accessibility grants. If grants vanish, check signing first.
+- **Swift 6 strict concurrency.** No `@unchecked Sendable` without a comment saying why it's
+  safe.
+- **Git.** Branch and PR for everything; a hook blocks pushes to `main` and force-pushes.
+  Plain commit messages, no `Co-Authored-By` trailers.
+- **Writing** for people (README, PRs, release notes) goes through the `write-like-a-person`
+  skill (user-level). Build logs go on savi.fyi via `debrief`; never mention job interviews.
+- **Keep this file under 150 lines.** Procedures belong in skills; rules that can be checked
+  belong in `just check`.

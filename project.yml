@@ -1,0 +1,47 @@
+# XcodeGen spec. `just gen` turns this into Morse.xcodeproj (not committed).
+# Edit this file, never the .xcodeproj.
+name: Morse
+options:
+  bundleIdPrefix: fyi.savi
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: 7V37E9XS66
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "Apple Development"
+    ENABLE_HARDENED_RUNTIME: YES
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  MorseKit:
+    path: Packages/MorseKit
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    from: "2.0.0"
+targets:
+  Morse:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: MorseKit
+        product: MorseKit
+      - package: KeyboardShortcuts
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Morse
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.productivity
+        NSMicrophoneUsageDescription: Morse listens only while you hold the hotkey, and turns your speech into text on this Mac.
+    entitlements:
+      path: App/Morse.entitlements
+      properties:
+        com.apple.security.device.audio-input: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fyi.savi.morse
+        PRODUCT_NAME: Morse
