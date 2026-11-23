@@ -54,6 +54,14 @@ func clip(for prompt: Prompt, at index: Int, in set: TestSet, setURL: URL, scrat
     return try samples(from: wav)
 }
 
+/// `just eval` runs from inside the package, so relative paths are read from
+/// the folder `just` was started in (MORSE_CALLER_DIR), not the package.
+func resolve(_ path: String) -> URL {
+    if path.hasPrefix("/") { return URL(fileURLWithPath: path) }
+    let base = ProcessInfo.processInfo.environment["MORSE_CALLER_DIR"] ?? FileManager.default.currentDirectoryPath
+    return URL(fileURLWithPath: base).appendingPathComponent(path).standardizedFileURL
+}
+
 func main() async throws {
     var arguments = CommandLine.arguments.dropFirst()
     var setPath: String?
@@ -66,7 +74,11 @@ func main() async throws {
         case "--all": showAll = true
         case "--words":
             guard let path = arguments.popFirst() else { throw Failure(description: "--words needs a file") }
-            words = words.adding(WordFile(url: URL(fileURLWithPath: path)).load())
+            let url = resolve(path)
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                throw Failure(description: "No word file at \(url.path)")
+            }
+            words = words.adding(WordFile(url: url).load())
         case "--no-words": words = .empty
         case "--no-boost": boosting = false
         default:
