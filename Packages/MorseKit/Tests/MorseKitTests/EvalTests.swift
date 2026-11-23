@@ -42,7 +42,9 @@ import Testing
 }
 
 @Suite struct ReportTests {
-    @Test("The summary counts prompts with every code word right, word accuracy and speed")
+    @Test(
+        "The summary counts prompts with every code word right, word accuracy, and speed of clips that reached the model"
+    )
     func summary() {
         let clips = [
             ClipResult(id: "a", heard: "x", missing: [], errors: WordErrors(errors: 0, words: 10), milliseconds: 40),
@@ -50,10 +52,12 @@ import Testing
                 id: "b", heard: "x", missing: ["useEffect"], errors: WordErrors(errors: 2, words: 5), milliseconds: 90),
             ClipResult(id: "c", heard: "x", missing: [], errors: WordErrors(errors: 1, words: 5), milliseconds: 50),
             ClipResult(id: "d", heard: "x", missing: ["gh"], errors: WordErrors(errors: 0, words: 0), milliseconds: 30),
+            ClipResult(id: "e", heard: "", missing: ["gh"], errors: WordErrors(errors: 0, words: 0), milliseconds: nil),
         ]
         let report = Report(clips: clips)
         #expect(report.allCodeWordsRight == 2)
-        #expect(report.prompts == 4)
+        #expect(report.prompts == 5)
+        #expect(report.skipped == 1)
         #expect(report.wordAccuracy == 0.85)  // 3 errors in 20 words
         #expect(report.medianMilliseconds == 45)
         #expect(report.worstMilliseconds == 90)
@@ -79,7 +83,7 @@ import Testing
         }
     }
 
-    @Test("Voices take turns, so each one reads about a third of the prompts")
+    @Test("Voices take turns reading the prompts")
     func voicesRotate() throws {
         let set = TestSet(name: "t", voices: ["A", "B"], prompts: [])
         #expect((0..<4).map(set.voice(for:)) == ["A", "B", "A", "B"])

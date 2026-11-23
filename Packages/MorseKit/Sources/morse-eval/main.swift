@@ -91,12 +91,12 @@ func main() async throws {
             id: prompt.id, heard: heard,
             missing: Score.missingCodeWords(in: heard, codeWords: prompt.codeWords),
             errors: Score.wordErrors(heard: heard, expected: prompt.expected),
-            milliseconds: dictation.took?.milliseconds ?? 0)
+            milliseconds: dictation.took?.milliseconds)
         results.append(result)
 
         if showAll || !result.missing.isEmpty {
             let mark = result.missing.isEmpty ? "✓" : "✗"
-            print("\(mark) \(prompt.id) (\(result.milliseconds) ms)")
+            print("\(mark) \(prompt.id) (\(result.milliseconds.map { "\($0) ms" } ?? "never reached the model"))")
             print("    expected: \(prompt.expected)")
             print("    heard:    \(heard)")
             if !result.missing.isEmpty { print("    missed:   \(result.missing.joined(separator: ", "))") }
@@ -104,10 +104,6 @@ func main() async throws {
     }
 
     print("\n" + Report(clips: results).summary)
-}
-
-extension Duration {
-    var milliseconds: Int { Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000) }
 }
 
 do {

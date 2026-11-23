@@ -7,10 +7,10 @@ public struct ClipResult: Sendable, Equatable {
     /// Code words the transcript got wrong.
     public var missing: [String]
     public var errors: WordErrors
-    /// Time in the speech model.
-    public var milliseconds: Int
+    /// Time in the speech model, or nil if the clip never reached it.
+    public var milliseconds: Int?
 
-    public init(id: String, heard: String, missing: [String], errors: WordErrors, milliseconds: Int) {
+    public init(id: String, heard: String, missing: [String], errors: WordErrors, milliseconds: Int?) {
         self.id = id
         self.heard = heard
         self.missing = missing
@@ -40,20 +40,23 @@ public struct Report: Sendable {
         return max(0, 1 - Double(errors) / Double(words))
     }
 
+    /// Clips the pipeline skipped as silence. They count as misses, not in the timing.
+    public var skipped: Int { clips.filter { $0.milliseconds == nil }.count }
+
     public var medianMilliseconds: Int {
-        let sorted = clips.map(\.milliseconds).sorted()
+        let sorted = clips.compactMap(\.milliseconds).sorted()
         guard !sorted.isEmpty else { return 0 }
         let middle = sorted.count / 2
         return sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
     }
 
-    public var worstMilliseconds: Int { clips.map(\.milliseconds).max() ?? 0 }
+    public var worstMilliseconds: Int { clips.compactMap(\.milliseconds).max() ?? 0 }
 
     public var summary: String {
         """
         Code words all right:  \(allCodeWordsRight)/\(prompts) prompts
         Word accuracy:         \(String(format: "%.1f", wordAccuracy * 100))%
         Transcription time:    median \(medianMilliseconds) ms, worst \(worstMilliseconds) ms per clip
-        """
+        """ + (skipped > 0 ? "\nNever reached the model: \(skipped) clips (too quiet or too short)" : "")
     }
 }

@@ -30,7 +30,6 @@ final class AppModel {
 
     private let recorder = Recorder()
     private var pipeline: Pipeline?
-    private var context = Context()
     private let log = Log.make("app")
 
     init() {
@@ -68,7 +67,6 @@ final class AppModel {
         guard phase == .idle || phase == .problem else { return }
         do {
             try recorder.start()
-            context = Context(frontApp: FrontApp.current())
             phase = .listening
         } catch {
             fail("Couldn't start the microphone: \(error.localizedDescription)")
@@ -85,7 +83,7 @@ final class AppModel {
     private func finish(_ samples: [Float]) async {
         guard let pipeline else { return }
         do {
-            let result = try await pipeline.run(samples, context: context, mode: .dictate)
+            let result = try await pipeline.run(samples, context: Context(), mode: .dictate)
             switch result.outcome {
             case .skip(.micBlocked):
                 fail(
@@ -126,8 +124,4 @@ final class AppModel {
         status = message
         log.error("\(message, privacy: .public)")
     }
-}
-
-extension Duration {
-    var milliseconds: Int { Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000) }
 }
