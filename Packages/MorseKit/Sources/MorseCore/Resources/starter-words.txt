@@ -8,8 +8,6 @@ use state -> useState
 use ref -> useRef
 use memo -> useMemo
 use callback -> useCallback
-use context -> useContext
-class name -> className
 on click -> onClick
 on key up -> onKeyUp
 on key down -> onKeyDown
@@ -20,7 +18,6 @@ json dot parse -> JSON.parse
 j s o n dot stringify -> JSON.stringify
 json dot stringify -> JSON.stringify
 console dot log -> console.log
-status code -> statusCode
 local host -> localhost
 n p m install -> npm install
 n p m run -> npm run
@@ -63,8 +60,6 @@ dot pie -> .py
 dot e n v -> .env
 dot env -> .env
 dot r s -> .rs
-dot go -> .go
 dot html -> .html
 dot css -> .css
 dot s h -> .sh
-underscore -> _

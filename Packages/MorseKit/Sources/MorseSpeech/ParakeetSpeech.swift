@@ -17,7 +17,7 @@ public actor ParakeetSpeech: SpeechToText {
     private let ctcModels: CtcModels?
     /// Built for the last word list seen, and rebuilt only when the list changes.
     private var boosting: (terms: [String], session: VocabularyBoostingSession?)?
-    private let log = Log.make("speech")
+    private static let log = Log.make("speech")
 
     private init(name: String, manager: AsrManager, decoderLayers: Int, ctcModels: CtcModels?) {
         self.name = name
@@ -36,6 +36,9 @@ public actor ParakeetSpeech: SpeechToText {
         progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> ParakeetSpeech {
         guard let version = version(of: model) else { throw Unsupported(model: model.name) }
+        // FluidAudio's debug and info lines can include what was said (the word
+        // checker logs each word it swaps). Morse never logs transcripts.
+        AppLogger.minimumLevel = .warning
         let share = boosting ? 0.8 : 1
         let models = try await AsrModels.downloadAndLoad(
             version: version,
@@ -52,7 +55,7 @@ public actor ParakeetSpeech: SpeechToText {
                     progressHandler: { progress(share + $0.fractionCompleted * (1 - share)) })
             } catch {
                 // Dictation still works without it; word lists apply as text only.
-                Log.make("speech").error(
+                log.error(
                     "word checker didn't load: \(error.localizedDescription, privacy: .public)")
             }
         }
@@ -118,7 +121,7 @@ public actor ParakeetSpeech: SpeechToText {
                     ctcModels: ctcModels,
                     thresholds: Self.thresholds)
             } catch {
-                log.error("word checker failed to start: \(error.localizedDescription, privacy: .public)")
+                Self.log.error("word checker failed to start: \(error.localizedDescription, privacy: .public)")
             }
         }
         boosting = (terms, session)
@@ -137,25 +140,16 @@ public actor ParakeetSpeech: SpeechToText {
     /// These are FluidAudio's suggested settings for dictation (its issue #967).
     static let thresholds = VocabularyBoostingSession.Thresholds(cbw: 0, minSimilarity: 0.7)
 
-    /// What the word checker listens for: the spoken words of each entry.
-    /// Spelled letters ("g h p r"), "dot" and "underscore" are left to the
-    /// text step; the checker scores real words against the audio, so
-    /// "app model dot swift" becomes "app model" and "swift".
+    /// What the word checker listens for: entries said as plain words, like
+    /// "parakeet speech". Entries with spelled letters ("g h p r create"),
+    /// "dot" or "underscore" are left to the spelling step: their pieces
+    /// ("create", "swift") are ordinary words the checker would only get wrong.
     static func boostTerms(for words: WordList) -> [String] {
-        var terms: [String] = []
         var seen = Set<String>()
-        for entry in words.entries {
-            var run: [Substring] = []
-            func flush() {
-                let term = run.joined(separator: " ")
-                if term.count >= 4, seen.insert(term).inserted { terms.append(term) }
-                run = []
-            }
-            for word in entry.said.split(separator: " ") {
-                if word.count == 1 || word == "dot" || word == "underscore" { flush() } else { run.append(word) }
-            }
-            flush()
+        return words.entries.map(\.said).filter { said in
+            let parts = said.split(separator: " ")
+            return said.count >= 4 && parts.allSatisfy { $0.count > 1 && $0 != "dot" && $0 != "underscore" }
+                && seen.insert(said).inserted
         }
-        return terms
     }
 }

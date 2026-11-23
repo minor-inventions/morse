@@ -32,7 +32,7 @@ final class AppModel {
     private let recorder = Recorder()
     /// Built from the current model at transcribe time, so a model switch
     /// applies to the next dictation.
-    private var pipeline: Pipeline? { speechModels.engine.map { Pipeline(speech: $0) } }
+    private var pipeline: Pipeline? { speechModels.engine.map { Pipeline(speech: $0, words: WordSources.standard) } }
     private let log = Log.make("app")
 
     init() {

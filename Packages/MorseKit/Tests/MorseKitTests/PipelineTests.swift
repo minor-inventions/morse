@@ -100,13 +100,6 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         #expect(after.outcome == .paste("FluidAudio downloads it"))
     }
 
-    @Test("Without a word list, Morse uses the starter list")
-    func starterByDefault() async throws {
-        let pipeline = Pipeline(speech: FakeSpeech(reply: "Add a use state hook."), words: WordList.starter)
-        let result = try await pipeline.run(speech, context: Context(), mode: .dictate)
-        #expect(result.outcome == .paste("Add a useState hook."))
-    }
-
     @Test("A model failure reaches the caller")
     func modelFails() async {
         await #expect(throws: Broken.self) {

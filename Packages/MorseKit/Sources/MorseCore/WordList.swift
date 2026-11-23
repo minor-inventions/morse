@@ -127,8 +127,16 @@ public struct WordList: Hashable, Sendable {
     }
 
     /// Between spoken words: spaces, commas, hyphens, or a dot the model added.
-    private static func isGap(_ gap: Substring) -> Bool {
-        !gap.isEmpty && gap.allSatisfy { $0.isWhitespace || $0 == "," || $0 == "-" || $0 == "." }
+    /// A dot then a space before a capital ("done. Go") ends a sentence.
+    private static func isGap(_ gap: Substring, before word: Word, in text: String) -> Bool {
+        guard !gap.isEmpty, gap.allSatisfy({ $0.isWhitespace || $0 == "," || $0 == "-" || $0 == "." }) else {
+            return false
+        }
+        return !endsSentence(gap, before: word, in: text)
+    }
+
+    private static func endsSentence(_ gap: Substring, before word: Word, in text: String) -> Bool {
+        gap.contains(".") && gap.last?.isWhitespace == true && text[word.range.lowerBound].isUppercase
     }
 
     /// Whether `said` matches the transcript's words starting at word `first`.
@@ -145,17 +153,19 @@ public struct WordList: Hashable, Sendable {
             let word = words[index]
             let gap = text[word.gapStart..<word.range.lowerBound]
             let needsGap = position > 0 && !dotInGap
-            if needsGap && !isGap(gap) { return nil }
+            if needsGap && !isGap(gap, before: word, in: text) { return nil }
 
             if saidWord == "dot" {
                 if word.text == "dot" {
                     // A leading "dot" eats the gap before it, so ".swift" glues onto the word before.
-                    if position == 0 && !isGap(gap) { return nil }
+                    if position == 0 && !isGap(gap, before: word, in: text) { return nil }
                     start = start ?? word.gapStart
                     end = word.range.upperBound
                     index += 1
                     dotInGap = false
-                } else if !dotInGap, gap.contains("."), position == 0 || isGap(gap) {
+                } else if !dotInGap, gap.contains("."), !endsSentence(gap, before: word, in: text),
+                    position == 0 || isGap(gap, before: word, in: text)
+                {
                     start = start ?? word.gapStart
                     dotInGap = true
                 } else {

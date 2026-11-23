@@ -5,7 +5,9 @@ import Testing
 @testable import MorseSpeech
 
 @Suite struct WordCheckerTests {
-    @Test("The word checker listens for real words, and leaves spelled letters and dots to the text step")
+    @Test(
+        "The word checker listens for entries said as plain words, and leaves spelled letters and dots to the text step"
+    )
     func listensForWords() {
         let list = WordList(
             parsing: """
@@ -15,7 +17,7 @@ import Testing
                 dot t s x -> .tsx
                 n p m -> npm
                 """)
-        #expect(ParakeetSpeech.boostTerms(for: list) == ["parakeet speech", "app model", "swift", "create"])
+        #expect(ParakeetSpeech.boostTerms(for: list) == ["parakeet speech"])
     }
 }
 

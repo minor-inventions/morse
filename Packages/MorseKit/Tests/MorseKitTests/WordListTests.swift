@@ -61,8 +61,21 @@ import Testing
             ("Parse it with J S O N. parse now.", "Parse it with JSON.parse now."),
         ])
     func spokenSpelling(heard: String, expected: String) {
-        let list = WordList.starter.adding(WordList(parsing: "app model -> AppModel"))
+        let list = WordList.starter.adding(WordList(parsing: "app model -> AppModel\nunderscore -> _"))
         #expect(list.spell(heard) == expected)
+    }
+
+    @Test(
+        "Everyday sentences are left alone",
+        arguments: [
+            "We're done. Go home.",
+            "That's it. Swift is fine. Json too.",
+            "I want to underscore the point.",
+            "Check the class name and the status code.",
+            "Look at test results.",
+        ])
+    func everydayEnglish(text: String) {
+        #expect(WordList.starter.spell(text) == text)
     }
 
     @Test("A later list wins when two say the same thing")

@@ -34,7 +34,7 @@ public enum Skip: Sendable, Equatable {
 
 public struct Dictation: Sendable, Equatable {
     public let outcome: Outcome
-    /// Time spent in the speech model, or nil if the clip never reached it.
+    /// Time from reading the word list to the text being ready, or nil if the clip never reached the model.
     public let took: Duration?
 }
 
@@ -47,7 +47,7 @@ public struct Pipeline: Sendable {
     /// Read on every run, so edits to the word file apply to the next dictation.
     public let words: any WordSource
 
-    public init(speech: any SpeechToText, words: any WordSource = WordSources.standard) {
+    public init(speech: any SpeechToText, words: any WordSource = WordList.empty) {
         self.speech = speech
         self.words = words
     }
@@ -60,8 +60,8 @@ public struct Pipeline: Sendable {
             return Dictation(outcome: .skip(.silence), took: nil)
         }
 
-        let list = words.load()
         let started = ContinuousClock.now
+        let list = words.load()
         // Two steps: the model listens for the listed words, so it hears
         // "parakeet" rather than "parapet"; then the list writes them the
         // user's way ("app model dot swift" → AppModel.swift).
