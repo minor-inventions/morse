@@ -276,3 +276,21 @@ private struct Run {
         #expect(run.at(2, .escape) == [.discard])
     }
 }
+
+@Suite struct ClickMatchesTapTests {
+    @Test("Finishing hands-free with a click does what a second tap does")
+    func sameAsTap() {
+        var tapped = Run()
+        tapped.at(0, .down(.main))
+        tapped.at(0.1, .up(.main))
+        let byTap = tapped.at(3, .down(.main)) + tapped.at(3.1, .up(.main))
+
+        var clicked = Run()
+        clicked.at(0, .down(.main))
+        clicked.at(0.1, .up(.main))
+        let byClick = clicked.at(3, .click)
+
+        #expect(byTap == byClick)
+        #expect(tapped.trigger.state == clicked.trigger.state)
+    }
+}

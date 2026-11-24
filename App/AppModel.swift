@@ -54,10 +54,7 @@ final class AppModel {
     private let pill = PillPanel()
     /// Feeds the pill's voice level while listening.
     private var levels: Task<Void, Never>?
-    private var trigger: Trigger {
-        // Hands-free starts and stops while the phase stays "listening".
-        didSet { showPill() }
-    }
+    private var trigger: Trigger
     private var timer: Task<Void, Never>?
     private let recorder = Recorder()
     /// Starting the mic can take a few hundred ms. Doing it here, in order,
@@ -142,6 +139,8 @@ final class AppModel {
         }
         keyMonitor.catchEscape(trigger.isListening)
         schedule()
+        // Hands-free starts and stops while the phase stays "listening".
+        showPill()
     }
 
     /// Shows the phase in the pill, and reads the voice level 20 times a second while

@@ -26,10 +26,6 @@ final class PillPanel {
     /// Room around the pill for its shadow. The window is this much bigger than
     /// the largest pill, and the pill sits at its bottom center.
     private static let size = CGSize(width: 240, height: 56)
-    private static let shadowRoom: CGFloat = 8
-    /// Where the pointer counts as over the pill: wider and taller than the faint
-    /// line, so it's easy to hit. Measured from the panel's bottom center.
-    private static let hotArea = CGSize(width: 130, height: 46)
 
     private let model = Model()
     private let panel: NSPanel
@@ -45,7 +41,7 @@ final class PillPanel {
     /// The key that starts and stops hands-free, shown when hovering.
     var key: String {
         get { model.key }
-        set { model.key = newValue }
+        set { if model.key != newValue { model.key = newValue } }
     }
 
     init() {
@@ -62,7 +58,11 @@ final class PillPanel {
         panel.isReleasedWhenClosed = false
         // Clicks go to whatever is under the panel, except while the pointer is over the pill.
         panel.ignoresMouseEvents = true
-        panel.contentView = ClickThroughHost(rootView: PillView(model: model))
+        let host = PillHost(rootView: PillView(model: model))
+        // Once the pill takes the mouse, pointer moves over it come here instead of
+        // to the monitors below, so hover still turns off when the pointer leaves.
+        host.onPointer = { [weak self] in self?.pointerMoved() }
+        panel.contentView = host
         place()
         panel.orderFrontRegardless()
 
@@ -133,29 +133,48 @@ final class PillPanel {
     private func place() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         var frame = Pill.frame(size: Self.size, screen: screen.frame, visible: screen.visibleFrame)
-        frame.origin.y -= Self.shadowRoom
+        frame.origin.y -= Pill.shadowRoom
         if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 
     /// The pill takes the mouse only where it can be clicked: the idle line (to start
     /// talking) and hands-free (to finish). Everywhere else, clicks pass through.
     private func pointerMoved() {
-        let frame = panel.frame
-        let area = CGRect(
-            x: frame.midX - Self.hotArea.width / 2, y: frame.minY, width: Self.hotArea.width,
-            height: Self.hotArea.height)
-        let over = area.contains(NSEvent.mouseLocation)
-        let clickable = model.pill == .idle || model.pill == .handsFree
-        panel.ignoresMouseEvents = !(over && clickable)
+        let over = Pill.clickArea(model.pill, panel: panel.frame)?.contains(NSEvent.mouseLocation) ?? false
+        if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
         let hovering = over && model.pill == .idle
         if model.hovering != hovering { model.hovering = hovering }
     }
 }
 
-/// A hosting view that takes the first click, so the pill works without Morse
-/// being the active app (and without becoming it).
-private final class ClickThroughHost<Content: View>: NSHostingView<Content> {
+/// Hosts the pill. Takes the first click, so the pill works without Morse being
+/// the active app (and without becoming it), and reports pointer moves over the
+/// panel even while another app is active.
+private final class PillHost<Content: View>: NSHostingView<Content> {
+    var onPointer: () -> Void = {}
+    private var pointerArea: NSTrackingArea?
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        // Only ours: SwiftUI keeps its own tracking areas on this view.
+        if let pointerArea { removeTrackingArea(pointerArea) }
+        let area = NSTrackingArea(
+            rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .mouseEnteredAndExited], owner: self)
+        addTrackingArea(area)
+        pointerArea = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        onPointer()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        onPointer()
+    }
 }
 
 /// Draws one `Pill` state, bottom-centered in the panel.

@@ -28,5 +28,7 @@ Later milestones put problems and first-run progress in the pill.
 **Consequences.** Something from Morse is always on screen, even if faint. That's a change
 to the "Minimal UI" rule, which now reads: the menu bar mark, the pill, and one small popover.
 The pill reads the mic level only from audio Morse is already recording while listening;
-nothing new is stored or sent. Size changes take 120 ms, ease-out, and none with Reduce
+nothing new is stored or sent. To know when the pointer is over the pill, Morse watches
+the pointer's position as it moves over any app (no permission needed, nothing kept); the
+panel takes clicks only on the drawn pill, and only when there's something to click. Size changes take 120 ms, ease-out, and none with Reduce
 Motion. Revisit if the idle line gets in the way in daily use or in screen recordings.
