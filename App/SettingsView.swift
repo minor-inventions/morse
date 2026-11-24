@@ -29,7 +29,7 @@ struct SettingsView: View {
     }
 
     let model: AppModel
-    @AppStorage("settingsSection") private var section = Section.shortcuts
+    @AppStorage("settingsSection", store: AppDefaults.shared) private var section = Section.shortcuts
 
     var body: some View {
         NavigationSplitView {

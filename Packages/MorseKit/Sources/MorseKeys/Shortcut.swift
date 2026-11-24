@@ -115,6 +115,16 @@ public struct KeyBindings: Codable, Equatable, Sendable {
         return keys
     }
 
+    /// A lone modifier is heard through event monitors, which need Accessibility.
+    /// Combinations are system hotkeys and need nothing.
+    public var needsAccessibility: Bool { active.values.contains(where: \.isLone) }
+
+    /// The active lone key, for saying it can't be heard; nil if none.
+    public var loneKey: Shortcut? {
+        let active = active
+        return [Trigger.Key.main, .hold, .tap].lazy.compactMap { active[$0] }.first(where: \.isLone)
+    }
+
     public var usesFunctionKey: Bool { active.values.contains(.modifier(.function)) }
 
     public static func load(from defaults: UserDefaults, key: String, default fallback: KeyBindings) -> KeyBindings {

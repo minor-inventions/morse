@@ -124,6 +124,27 @@ import Testing
         #expect(keys.active == [.main: .modifier(.function)])
     }
 
+    @Test("Only a lone modifier needs Accessibility to be heard; combinations are system hotkeys")
+    func needsAccessibility() {
+        #expect(!KeyBindings.dictate.needsAccessibility)
+        #expect(KeyBindings(one: .modifier(.rightOption)).needsAccessibility)
+        #expect(
+            KeyBindings(one: .optionSpace, separate: true, hold: .optionSpace, tap: .modifier(.rightOption))
+                .needsAccessibility)
+        // Not the one key while two are in use.
+        #expect(
+            !KeyBindings(one: .modifier(.rightOption), separate: true, hold: .optionSpace, tap: nil).needsAccessibility)
+    }
+
+    @Test("The lone key that needs Accessibility, for the pill to name")
+    func loneKey() {
+        #expect(KeyBindings.dictate.loneKey == nil)
+        #expect(KeyBindings(one: .modifier(.leftOption)).loneKey == .modifier(.leftOption))
+        #expect(
+            KeyBindings(one: .optionSpace, separate: true, hold: .optionSpace, tap: .modifier(.rightOption)).loneKey
+                == .modifier(.rightOption))
+    }
+
     @Test("A missing key just isn't active")
     func missing() {
         let keys = KeyBindings(one: .optionSpace, separate: true, hold: nil, tap: .modifier(.rightOption))
@@ -142,5 +163,43 @@ import Testing
         #expect(!KeyBindings.dictate.usesFunctionKey)
         #expect(KeyBindings(one: .modifier(.function)).usesFunctionKey)
         #expect(!KeyBindings(one: .modifier(.function), separate: true, hold: .optionSpace).usesFunctionKey)
+    }
+}
+
+@Suite("Telling the user a lone key can't be heard")
+struct KeyAccessTests {
+    @Test("At launch: says so if it's missing, nothing if it's there or not needed")
+    func launch() {
+        var watch = KeyAccess()
+        #expect(watch.check(needed: true, allowed: false) == .lost)
+        var fine = KeyAccess()
+        #expect(fine.check(needed: true, allowed: true) == nil)
+        var combo = KeyAccess()
+        #expect(combo.check(needed: false, allowed: false) == nil)
+    }
+
+    @Test("Once said, not again every second, so dismissing it sticks")
+    func once() {
+        var watch = KeyAccess()
+        _ = watch.check(needed: true, allowed: false)
+        #expect(watch.check(needed: true, allowed: false) == nil)
+    }
+
+    @Test("Allowed later: the problem can go; taken away later: says so again")
+    func changes() {
+        var watch = KeyAccess()
+        _ = watch.check(needed: true, allowed: false)
+        #expect(watch.check(needed: true, allowed: true) == .granted)
+        #expect(watch.check(needed: true, allowed: true) == nil)
+        #expect(watch.check(needed: true, allowed: false) == .lost)
+    }
+
+    @Test("Switching to a combination clears it; new keys are checked afresh")
+    func keysChange() {
+        var watch = KeyAccess()
+        _ = watch.check(needed: true, allowed: false)
+        #expect(watch.check(needed: false, allowed: false) == .granted)
+        watch.reset()
+        #expect(watch.check(needed: true, allowed: false) == .lost)
     }
 }

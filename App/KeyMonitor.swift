@@ -16,8 +16,8 @@ extension KeyboardShortcuts.Name {
 ///
 /// Combinations (⌥Space) are system hotkeys: macOS hands them to Morse and
 /// the app in front never sees them. A lone modifier can't be a hotkey, so it's
-/// watched with event monitors, which Accessibility (already granted, for
-/// pasting) allows. Monitors only watch: right ⌥ still reaches the front app.
+/// watched with event monitors, which need Accessibility (asked for when a
+/// lone key is set; the pill says so when it's missing). Monitors only watch: right ⌥ still reaches the front app.
 @MainActor
 final class KeyMonitor {
     var onEvent: (Trigger.Event) -> Void = { _ in }
@@ -91,6 +91,13 @@ final class KeyMonitor {
             }
         }
         for name in unused { KeyboardShortcuts.setShortcut(nil, for: name) }
+        watch(!lone.isEmpty)
+    }
+
+    /// Accessibility was just allowed: put the monitors in again, so the lone key is
+    /// heard without restarting Morse.
+    func rewatch() {
+        watch(false)
         watch(!lone.isEmpty)
     }
 

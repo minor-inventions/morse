@@ -126,7 +126,15 @@ struct ProblemTests {
                 Problem.pasteNotAllowed, "Copied, not pasted. Morse needs Accessibility to paste.", "Allow…",
                 Problem.Fix.systemSettings("Privacy_Accessibility")
             ),
+            (
+                .keyNeedsAccessibility("Left ⌥"), "Allow Accessibility so Left ⌥ reaches Morse.", "Allow…",
+                .systemSettings("Privacy_Accessibility")
+            ),
             (.noSound, "No sound from the microphone.", "Open Settings", .systemSettings("Privacy_Microphone")),
+            (
+                .micNotAllowed, "Morse isn't allowed to use the microphone.", "Open Settings",
+                .systemSettings("Privacy_Microphone")
+            ),
             (.modelFailed, "Couldn't load the speech model.", "Settings…", .morseSettings("speech")),
             (.cleanup("Your key was refused."), "Your key was refused.", "Settings…", .morseSettings("cleanup")),
         ])
@@ -140,6 +148,7 @@ struct ProblemTests {
         "Some problems have nothing to fix",
         arguments: [
             (Problem.micWontStart, "Couldn't start the microphone."), (.transcribeFailed, "Couldn't transcribe that."),
+            (.askedForMic, "Allow the microphone, then try again."),
         ])
     func noFix(problem: Problem, message: String) {
         #expect(problem.fix == nil)

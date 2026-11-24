@@ -13,7 +13,8 @@
     /// (a real one, if it isn't on disk yet). `MORSE_SNAPSHOT_LISTEN=1` also taps
     /// the dictation key to show hands-free listening, then cancels it (the mic is
     /// on for a few seconds; the audio is thrown away). The section, keys and model
-    /// are put back after.
+    /// are put back after. It all happens in a copy of the preferences (`AppDefaults`),
+    /// so a run stopped halfway leaves the user's own untouched.
     struct SnapshotDriver: ViewModifier {
         let model: AppModel
         @Environment(\.openWindow) private var openWindow
@@ -27,12 +28,12 @@
         }
 
         private func run(into folder: URL) async {
-            let section = UserDefaults.standard.string(forKey: "settingsSection")
+            let section = AppDefaults.shared.string(forKey: "settingsSection")
             let speechModel = model.speechModels.chosen
             let keys = model.keys
             defer {
                 model.keys = keys
-                UserDefaults.standard.set(section, forKey: "settingsSection")
+                AppDefaults.shared.set(section, forKey: "settingsSection")
                 Task { await model.speechModels.choose(speechModel) }
             }
             try? await Task.sleep(for: .seconds(2))
@@ -45,12 +46,12 @@
                 "settings: app active \(NSApp.isActive), window key \(window.isKeyWindow), in front of every app \(frontmost(window)), resizable \(window.styleMask.contains(.resizable)), frame \(NSStringFromRect(window.frame), privacy: .public), min \(NSStringFromSize(window.minSize), privacy: .public), max \(NSStringFromSize(window.maxSize), privacy: .public)"
             )
             for section in SettingsView.Section.allCases {
-                UserDefaults.standard.set(section.rawValue, forKey: "settingsSection")
+                AppDefaults.shared.set(section.rawValue, forKey: "settingsSection")
                 try? await Task.sleep(for: .milliseconds(600))
                 save(window, to: folder.appendingPathComponent("settings-\(section.rawValue).png"))
             }
 
-            UserDefaults.standard.set(SettingsView.Section.shortcuts.rawValue, forKey: "settingsSection")
+            AppDefaults.shared.set(SettingsView.Section.shortcuts.rawValue, forKey: "settingsSection")
             model.keys = KeyBindings(one: .modifier(.rightOption))
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("settings-shortcuts-right-option.png"))
@@ -65,7 +66,9 @@
                 ("locked", .locked("Ghostty")),
                 ("downloading", .download(.downloading(0.42))), ("preparing", .download(.preparing)),
                 ("hint", .hint("⌥Space")),
-                ("problem-paste", .problem(.pasteNotAllowed)), ("problem-mic", .problem(.noSound)),
+                ("problem-paste", .problem(.pasteNotAllowed)),
+                ("problem-key", .problem(.keyNeedsAccessibility("Left ⌥"))), ("problem-mic", .problem(.noSound)),
+                ("problem-ask-mic", .problem(.askedForMic)), ("problem-mic-off", .problem(.micNotAllowed)),
                 ("problem-mic-start", .problem(.micWontStart)), ("problem-model", .problem(.modelFailed)),
                 ("problem-transcribe", .problem(.transcribeFailed)),
                 (
@@ -101,7 +104,7 @@
             }
 
             if let pick = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SWITCH"].flatMap(SpeechModel.init(id:)) {
-                UserDefaults.standard.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
+                AppDefaults.shared.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
                 Task { await model.speechModels.choose(pick) }
                 try? await Task.sleep(for: .seconds(4))
                 save(window, to: folder.appendingPathComponent("settings-downloading.png"))

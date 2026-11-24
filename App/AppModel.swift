@@ -51,15 +51,25 @@ final class AppModel {
     var keys: KeyBindings {
         didSet {
             guard keys != oldValue else { return }
-            keys.save(to: .standard, key: Self.keysKey)
+            keys.save(to: AppDefaults.shared, key: Self.keysKey)
             useKeys()
+            // Choosing a lone modifier: it's only heard with Accessibility. macOS
+            // shows nothing if it's already allowed. Never asked at launch, nor for
+            // the snapshot run's made-up keys.
+            if keys.needsAccessibility && !oldValue.needsAccessibility && !AppDefaults.snapshotting {
+                _ = Inserter.isAllowed(prompt: true)
+            }
+            // The old key's problem goes; the new keys are checked afresh.
+            if case .keyNeedsAccessibility = currentProblem { dismissProblem() }
+            keyAccess.reset()
+            checkKeyAccess()
         }
     }
 
-    let speechModels = SpeechModels(loader: ParakeetSpeech.loader)
+    let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: ParakeetSpeech.loader)
     /// Settings → Cleanup: when it's on, every dictation is cleaned up by the
     /// user's chosen model before it's pasted.
-    let cleanup = CleanupSettings()
+    let cleanup = CleanupSettings(defaults: AppDefaults.shared)
     let keyMonitor = KeyMonitor()
     /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
     private let pill = PillPanel()
@@ -92,7 +102,7 @@ final class AppModel {
     private static let longestContextWait: Duration = .milliseconds(100)
 
     init() {
-        keys = KeyBindings.load(from: .standard, key: Self.keysKey, default: .dictate)
+        keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         trigger = Trigger(.oneKey(lone: false))
         keyMonitor.onEvent = { [weak self] event in self?.handle(event) }
         useKeys()
@@ -127,11 +137,8 @@ final class AppModel {
     }
 
     private func prepare() async {
-        // Ask for both permissions up front: Morse is useless without them.
-        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
-            _ = await AVCaptureDevice.requestAccess(for: .audio)
-        }
-        _ = Inserter.isAllowed(prompt: true)
+        // Nothing is asked for here: the microphone on the first dictation, Accessibility
+        // on the first paste (or when a lone-modifier key is set).
         // So there's a word list to open and edit. Read on every dictation.
         try? WordFile.standard.createIfMissing()
 
@@ -139,6 +146,7 @@ final class AppModel {
         if speechModels.engine != nil {
             phase = .idle
             status = "Ready. \(howTo)"
+            checkKeyAccess()
         } else {
             fail(.modelFailed, detail: speechModels.failure)
         }
@@ -199,9 +207,43 @@ final class AppModel {
         }
     }
 
+    /// Whether the lone dictation key can be heard, as last told to the user.
+    private var keyAccess = KeyAccess()
+
+    /// A lone-modifier key without Accessibility is never heard, and macOS gives no sign,
+    /// so the pill says so, with Allow… (no dialog). Checked at launch, when the keys
+    /// change and once a second; it only speaks when the answer changes, so ✕ sticks.
+    private func checkKeyAccess() {
+        guard phase == .idle || phase == .problem else { return }
+        let lone = keys.loneKey
+        let allowed = lone == nil || Inserter.isAllowed(prompt: false)
+        // Not over another problem: it's said once that one is dealt with.
+        if !allowed && phase != .idle { return }
+        switch keyAccess.check(needed: lone != nil, allowed: allowed) {
+        case .lost:
+            fail(.keyNeedsAccessibility(lone?.label ?? ""))
+        case .granted:
+            keyMonitor.rewatch()
+            if case .keyNeedsAccessibility = currentProblem { dismissProblem() }
+        case nil:
+            break
+        }
+    }
+
+    /// Preferences key: macOS's own Accessibility dialog has been shown for pasting.
+    static let askedForAccessibilityKey = "askedForAccessibility"
+
+    /// The first paste without Accessibility shows macOS's dialog, once ever. After
+    /// that the pill's Allow… opens the page, without a dialog on every dictation.
+    private func askForAccessibilityOnce() {
+        guard !AppDefaults.shared.bool(forKey: Self.askedForAccessibilityKey) else { return }
+        AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
+        _ = Inserter.isAllowed(prompt: true)
+    }
+
     /// Preferences key: set once the first dictation lands, and the first-run hint goes.
     static let hasDictatedKey = "hasDictated"
-    private var hasDictated = UserDefaults.standard.bool(forKey: AppModel.hasDictatedKey)
+    private var hasDictated = AppDefaults.shared.bool(forKey: AppModel.hasDictatedKey)
 
     /// The key to hold, for the first-run hint ("Hold ⌥Space and talk"); nil once the
     /// first dictation lands. The hold key, where hovering the line names the tap key.
@@ -214,7 +256,7 @@ final class AppModel {
     private func dictated() {
         guard !hasDictated else { return }
         hasDictated = true
-        UserDefaults.standard.set(true, forKey: Self.hasDictatedKey)
+        AppDefaults.shared.set(true, forKey: Self.hasDictatedKey)
     }
 
     /// The first-time download, for the pill: nil when the model is already on the Mac.
@@ -275,6 +317,7 @@ final class AppModel {
             return trigger.reset()
         }
         guard phase == .idle || phase == .problem else { return trigger.reset() }
+        guard micAllowed() else { return trigger.reset() }
         phase = .listening
         lookUpContext()
         take += 1
@@ -287,6 +330,28 @@ final class AppModel {
                 let message = error.localizedDescription
                 Task { @MainActor in self?.micFailed(message, take: take) }
             }
+        }
+    }
+
+    /// Whether the mic may record. The first time, macOS asks: that press doesn't
+    /// record, and the pill says to try again once it's allowed.
+    private func micAllowed() -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            return true
+        case .notDetermined:
+            // Already asking: macOS's dialog is still up.
+            guard currentProblem != .askedForMic else { return false }
+            fail(.askedForMic)
+            Task { [weak self] in
+                let allowed = await AVCaptureDevice.requestAccess(for: .audio)
+                guard let self, currentProblem == .askedForMic else { return }
+                if allowed { dismissProblem() } else { fail(.micNotAllowed) }
+            }
+            return false
+        default:
+            fail(.micNotAllowed)
+            return false
         }
     }
 
@@ -418,6 +483,7 @@ final class AppModel {
             }
         } else {
             Inserter.copy(text)
+            askForAccessibilityOnce()
             fail(.pasteNotAllowed)
         }
         dictated()  // After the paste, so it adds nothing before it.
@@ -458,7 +524,8 @@ final class AppModel {
     }
 
     /// Checks once a second whether secure input is on (a yes/no flag from macOS; it
-    /// needs no permission and says nothing about what's typed), for the pill's lock.
+    /// needs no permission and says nothing about what's typed), for the pill's lock,
+    /// and whether a lone dictation key can still be heard.
     private func watchSecureInput() {
         // AppModel lives as long as the app, so this loop does too.
         Task { [weak self] in
@@ -475,6 +542,7 @@ final class AppModel {
                     blockedBy = now
                     showPill()
                 }
+                checkKeyAccess()
                 try? await Task.sleep(for: .seconds(1))
             }
         }
@@ -490,7 +558,7 @@ final class AppModel {
         case .morseSettings(let section):
             // MorseCore names the section; an unknown name opens the first one.
             let known = SettingsView.Section(rawValue: section) ?? .shortcuts
-            UserDefaults.standard.set(known.rawValue, forKey: "settingsSection")
+            AppDefaults.shared.set(known.rawValue, forKey: "settingsSection")
             openSettings()
         }
         dismissProblem()
