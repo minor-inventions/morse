@@ -154,3 +154,35 @@ struct ProblemTests {
         #expect(Problem.Fix.morseSettings("speech").url == nil)
     }
 }
+
+@Suite("The lock: when the front app blocks the dictation key")
+struct PillLockTests {
+    @Test("The idle line becomes a lock while keys are blocked")
+    func locks() {
+        #expect(Pill(.idle, handsFree: false, blockedBy: "Ghostty") == .locked("Ghostty"))
+        #expect(Pill(.idle, handsFree: false, blockedBy: nil) == .idle)
+    }
+
+    @Test("Listening and problems show over the lock")
+    func priority() {
+        #expect(Pill(.listening, handsFree: true, blockedBy: "Ghostty") == .handsFree)
+        #expect(Pill(.problem, handsFree: false, problem: .noSound, blockedBy: "Ghostty") == .problem(.noSound))
+    }
+
+    @Test("Says which app and which key")
+    func message() {
+        #expect(
+            Pill.lockMessage(app: "Ghostty", key: "⌥Space")
+                == "Ghostty has Secure Keyboard Entry on, so ⌥Space can't reach Morse.")
+        #expect(
+            Pill.lockMessage(app: nil, key: "⌥Space")
+                == "Secure Keyboard Entry is on, so ⌥Space can't reach Morse.")
+    }
+
+    @Test("The lock takes clicks, so you can still talk with a click")
+    func clickable() {
+        let area = Pill.clickArea(
+            .locked("Ghostty"), panel: CGRect(x: 0, y: 0, width: 520, height: 56), drawn: CGSize(width: 30, height: 22))
+        #expect(area == CGRect(x: 210, y: 8, width: 100, height: 30))
+    }
+}

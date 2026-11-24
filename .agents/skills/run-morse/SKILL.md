@@ -23,12 +23,13 @@ again.
 just logs
 ```
 
-Streams `log stream --predicate 'subsystem == "fyi.savi.morse"'`. Run it in the background
+Streams `/usr/bin/log stream --predicate 'subsystem == "fyi.savi.morse"'`. Always write
+`/usr/bin/log`: in zsh, plain `log` is a shell built-in and silently does something else. Run it in the background
 (or a second terminal) before triggering the thing you're checking, and read it after.
 For something that already happened:
 
 ```sh
-log show --last 5m --predicate 'subsystem == "fyi.savi.morse"'
+/usr/bin/log show --last 5m --predicate 'subsystem == "fyi.savi.morse"'
 ```
 
 App code logs with `Logger(subsystem: "fyi.savi.morse", category: "<area>")`. Never log what
