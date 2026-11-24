@@ -1,4 +1,5 @@
 import Foundation
+import MorseContext
 import MorseCore
 import MorseEval
 import MorsePipeline
@@ -7,12 +8,14 @@ import MorseSpeech
 // `just eval`: runs a test set through the same pipeline the app uses and prints
 // how many prompts got every code word right, word accuracy, and speed.
 //
-//   morse-eval --set evals/synthetic.json [--all] [--words <file>] [--no-words] [--no-boost] [--mine]
+//   morse-eval --set evals/synthetic.json [--all] [--words <file>] [--project <folder>] [--no-words] [--no-boost] [--mine]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
 // --all       print every prompt, not just the misses.
 // --words     a word list to use on top of Morse's starter list (never your own
 //             words.txt, so results don't depend on whose Mac it runs on).
+// --project   words from a project folder's names, as when Claude Code works there
+//             (`--project .` is the morse repo, which the prompts are about).
 // --no-words  no word list at all, not even the starter list.
 // --no-boost  apply word lists as text replacements only, without the word checker.
 // --mine      your own recordings from `just record-evals` instead (Application Support).
@@ -53,6 +56,7 @@ func main() async throws {
     var showAll = false
     var words = WordList.starter
     var boosting = true
+    var project: WordList?
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPath = arguments.popFirst()
@@ -64,6 +68,22 @@ func main() async throws {
                 throw Failure(description: "No word file at \(url.path)")
             }
             words = words.adding(WordFile(url: url).load())
+        case "--project":
+            guard let path = arguments.popFirst() else { throw Failure(description: "--project needs a folder") }
+            let url = resolve(path)
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue else {
+                throw Failure(description: "No folder at \(url.path)")
+            }
+            let started = ContinuousClock.now
+            let root = ProjectScanner.projectRoot(containing: url)
+            let names = ProjectScanner().scan(root)
+            let list = names.words
+            let took = started.duration(to: .now)
+            print(
+                "Project \(root.lastPathComponent): \(names.files.count) files, \(names.folders.count) folders, "
+                    + "\(names.symbols.count) code names → \(list.entries.count) words in \(took.milliseconds) ms")
+            project = list
         case "--no-words": words = .empty
         case "--no-boost": boosting = false
         case "--mine":
@@ -75,7 +95,7 @@ func main() async throws {
         default:
             throw Failure(
                 description:
-                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --words <file>, --no-words, --no-boost."
+                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --words <file>, --project <folder>, --no-words, --no-boost."
             )
         }
     }
@@ -96,12 +116,17 @@ func main() async throws {
     print("Loading the speech model…")
     let speech = try await ParakeetSpeech.load(boosting: boosting)
     let pipeline = Pipeline(speech: speech, words: words)
-    print("Model: \(speech.name), \(words.entries.count) listed words, word checker \(boosting ? "on" : "off")\n")
-    _ = try await pipeline.run(clips[0], context: Context(), mode: .dictate)  // warms up the Neural Engine
+    // Project words come in through the context, as in the app.
+    let context = Context(words: project ?? .empty)
+    let listed = context.words.adding(words).entries.count
+    print("Model: \(speech.name), \(listed) listed words, word checker \(boosting ? "on" : "off")\n")
+    let warmup = ContinuousClock.now
+    _ = try await pipeline.run(clips[0], context: context, mode: .dictate)  // warms up the Neural Engine
+    print("First run, with the word checker set up for this list: \(warmup.duration(to: .now).milliseconds) ms\n")
 
     var results: [ClipResult] = []
     for (prompt, samples) in zip(set.prompts, clips) {
-        let dictation = try await pipeline.run(samples, context: Context(), mode: .dictate)
+        let dictation = try await pipeline.run(samples, context: context, mode: .dictate)
         let heard: String
         switch dictation.outcome {
         case .paste(let text): heard = text
