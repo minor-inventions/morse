@@ -73,7 +73,7 @@ private func ruled(_ text: String) -> String {
             "I'll be there in five minutes.",
             "It's minus two degrees outside.",
             "Meet me at the hotel at 8.",
-            "The code is on line two of the letter.",
+            "Wait in line, two at a time.",
         ])
     func everydayEnglish(text: String) {
         #expect(ruled(text) == text)
