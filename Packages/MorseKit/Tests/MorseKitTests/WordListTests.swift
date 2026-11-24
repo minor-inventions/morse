@@ -73,6 +73,10 @@ import Testing
             "I want to underscore the point.",
             "Check the class name and the status code.",
             "Look at test results.",
+            "Read me the list. Go test it.",
+            "Make the file smaller and use context from the file.",
+            "Pick a cherry. Type a script. On change, call me.",
+            "That's the main idea at state level.",
         ])
     func everydayEnglish(text: String) {
         #expect(WordList.starter.spell(text) == text)
@@ -83,6 +87,26 @@ import Testing
         let starter = WordList(parsing: "x code -> Xcode")
         let mine = WordList(parsing: "x code -> xcode")
         #expect(starter.adding(mine).spell("Open x code.") == "Open xcode.")
+    }
+
+    @Test(
+        "The starter list spells everyday developer words",
+        arguments: [
+            ("Run Git status and then Git diff.", "Run git status and then git diff."),
+            ("Git cherry pick that commit.", "git cherry-pick that commit."),
+            ("Install it with brew install xcode gen.", "Install it with brew install xcodegen."),
+            ("Use kube control to list the pods.", "Use kubectl to list the pods."),
+            ("Bump the version in package dot json.", "Bump the version in package.json."),
+            ("Add the docker file and delete node modules.", "Add the Dockerfile and delete node_modules."),
+            ("Mark it at published.", "Mark it @Published."),
+            ("Put it in dunder init dot p y.", "Put it in __init__.py."),
+            ("Rewrite it in type script with swift u i later.", "Rewrite it in TypeScript with SwiftUI later."),
+            ("Pin it in requirements dot t x t.", "Pin it in requirements.txt."),
+            ("Call the a p i from the c l i.", "Call the API from the CLI."),
+            ("Read the readme dot m d first.", "Read the README.md first."),
+        ])
+    func starterWords(heard: String, expected: String) {
+        #expect(WordList.starter.spell(heard) == expected)
     }
 
     @Test("The starter list ships with Morse")
