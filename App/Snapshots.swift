@@ -62,6 +62,7 @@
 
             for (name, shown) in [
                 ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
+                ("locked", .locked("Ghostty")),
                 ("problem-paste", .problem(.pasteNotAllowed)), ("problem-mic", .problem(.noSound)),
                 ("problem-mic-start", .problem(.micWontStart)), ("problem-model", .problem(.modelFailed)),
                 ("problem-transcribe", .problem(.transcribeFailed)),
@@ -79,6 +80,11 @@
             model.snapshotHover(true)
             try? await Task.sleep(for: .milliseconds(400))
             save(idle, to: folder.appendingPathComponent("pill-hover.png"))
+            model.snapshotHover(false)
+            let locked = model.snapshotPill(.locked("Ghostty"), level: 0)
+            model.snapshotHover(true)
+            try? await Task.sleep(for: .milliseconds(400))
+            save(locked, to: folder.appendingPathComponent("pill-locked-hover.png"))
             model.snapshotHover(false)
             model.snapshotPillDone()
 

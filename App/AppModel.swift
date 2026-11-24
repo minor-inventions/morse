@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import Carbon
 import MorseAudio
 import MorseContext
 import MorseCore
@@ -25,6 +26,9 @@ final class AppModel {
     }
     /// What went wrong, while `phase` is `.problem`: shown in the pill with its fix.
     private(set) var currentProblem: Problem?
+    /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
+    /// macOS then hides key presses from Morse, so the pill shows a lock.
+    private var blockedBy: String?
     /// Opens Morse Settings. Set by the menu bar label, which can open windows.
     @ObservationIgnored var openSettings: () -> Void = {}
     private(set) var status = "Getting ready…"
@@ -94,6 +98,7 @@ final class AppModel {
         pill.onClick = { [weak self] in self?.handle(.click) }
         pill.onFix = { [weak self] in self?.fixProblem() }
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
+        watchSecureInput()
     }
 
     /// What to do, in a few words, for the popover.
@@ -171,7 +176,7 @@ final class AppModel {
             case .problem: .problem
             }
         pill.key = (keys.active[.tap] ?? keys.active[.main])?.label ?? ""
-        pill.show(Pill(shown, handsFree: trigger.isHandsFree, problem: currentProblem))
+        pill.show(Pill(shown, handsFree: trigger.isHandsFree, problem: currentProblem, blockedBy: blockedBy))
         if phase == .listening, levels == nil {
             let recorder = recorder
             levels = Task { [weak self] in
@@ -403,6 +408,29 @@ final class AppModel {
         // so the log says why. Callers must keep it that way.
         log.error("\(problem.message, privacy: .public) \(detail ?? "", privacy: .public)")
         showPill()
+    }
+
+    /// Checks once a second whether secure input is on (a yes/no flag from macOS; it
+    /// needs no permission and says nothing about what's typed), for the pill's lock.
+    private func watchSecureInput() {
+        // AppModel lives as long as the app, so this loop does too.
+        Task { [weak self] in
+            while let self {
+                // Only while idle: during a dictation the pill shows that instead.
+                guard phase == .idle || phase == .problem || phase == .loading else {
+                    try? await Task.sleep(for: .seconds(1))
+                    continue
+                }
+                let blocked = IsSecureEventInputEnabled()
+                let now = blocked ? (NSWorkspace.shared.frontmostApplication?.localizedName ?? "") : nil
+                if now != blockedBy {
+                    log.notice("dictation key blocked by secure input: \(now != nil, privacy: .public)")
+                    blockedBy = now
+                    showPill()
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 
     /// The fix button, in the pill or the popover: open the page that fixes it, and

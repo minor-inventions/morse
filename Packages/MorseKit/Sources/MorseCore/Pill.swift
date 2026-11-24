@@ -12,19 +12,30 @@ public enum Pill: Equatable, Sendable {
     case handsFree
     /// Between letting go and the paste.
     case working
+    /// Idle, but the front app (named, if known) has Secure Keyboard Entry on, so the
+    /// dictation key can't reach Morse. Clicking still works.
+    case locked(String?)
     /// What went wrong, with its one fix. Stays until dismissed, fixed, or the next dictation.
     case problem(Problem)
 
     /// What the app is doing, in the app's own terms.
     public enum Phase: Sendable { case loading, idle, listening, working, problem }
 
-    public init(_ phase: Phase, handsFree: Bool, problem: Problem? = nil) {
+    /// `blockedBy` is set while keys are blocked: the front app's name, or "" if unknown.
+    public init(_ phase: Phase, handsFree: Bool, problem: Problem? = nil, blockedBy: String? = nil) {
+        let idle = blockedBy.map { Pill.locked($0.isEmpty ? nil : $0) } ?? .idle
         switch phase {
         case .listening: self = handsFree ? .handsFree : .listening
         case .working: self = .working
-        case .problem: self = problem.map(Pill.problem) ?? .idle
-        case .loading, .idle: self = .idle
+        case .problem: self = problem.map(Pill.problem) ?? idle
+        case .loading, .idle: self = idle
         }
+    }
+
+    /// What hovering the lock says.
+    public static func lockMessage(app: String?, key: String) -> String {
+        let who = app.map { "\($0) has Secure Keyboard Entry on" } ?? "Secure Keyboard Entry is on"
+        return "\(who), so \(key) can't reach Morse."
     }
 
     /// Gap between the pill and the Dock, or the bottom edge when there's no Dock below.
@@ -51,7 +62,7 @@ public enum Pill: Equatable, Sendable {
     public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize) -> CGRect? {
         var size = drawn
         switch pill {
-        case .idle: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
+        case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
         case .handsFree, .problem: break
         case .listening, .working: return nil
         }

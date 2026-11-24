@@ -139,8 +139,12 @@ final class PillPanel {
     #if DEBUG
         /// For `MORSE_SNAPSHOTS`: the panel, to capture it.
         var window: NSPanel { panel }
-        /// For `MORSE_SNAPSHOTS`: draw the hover state.
-        func hover(_ on: Bool) { model.hovering = on }
+        /// For `MORSE_SNAPSHOTS`: draw the hover state, whatever the pointer does.
+        func hover(_ on: Bool) {
+            hoverOverride = on ? true : nil
+            model.hovering = on
+        }
+        private var hoverOverride: Bool?
     #endif
 
     /// The latest voice level, 0...1. The bars scroll left as levels come in.
@@ -162,7 +166,17 @@ final class PillPanel {
         let area = Pill.clickArea(model.pill, panel: panel.frame, drawn: model.drawn)
         let over = area?.contains(NSEvent.mouseLocation) ?? false
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
-        let hovering = over && model.pill == .idle
+        let hovering: Bool
+        switch model.pill {
+        case .idle, .locked: hovering = over
+        default: hovering = false
+        }
+        #if DEBUG
+            if let hoverOverride {
+                model.hovering = hoverOverride
+                return
+            }
+        #endif
         if model.hovering != hovering { model.hovering = hovering }
     }
 }
@@ -229,6 +243,32 @@ struct PillView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Talk to Morse")
+        case .locked(let app) where model.hovering:
+            Button(action: model.click) {
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.fill").font(.system(size: 10))
+                    Text(Pill.lockMessage(app: app, key: model.key)).font(.system(size: 12)).lineLimit(1)
+                }
+                .foregroundStyle(.white.opacity(0.85))
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .background(HUD())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: 500)
+            .accessibilityLabel(Pill.lockMessage(app: app, key: model.key))
+            .accessibilityHint("Click to talk to Morse")
+        case .locked:
+            Image(systemName: "lock.fill")
+                .font(.system(size: 9))
+                .foregroundStyle(.black.opacity(0.7))
+                .frame(width: 30, height: 20)
+                .background(
+                    Capsule().fill(.white.opacity(0.35))
+                        .overlay(Capsule().strokeBorder(.black.opacity(0.15), lineWidth: 0.5))
+                )
+                .accessibilityLabel("Morse can't hear its key in this app")
         case .idle:
             Capsule()
                 .fill(.black.opacity(0.28))
