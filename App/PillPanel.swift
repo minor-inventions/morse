@@ -20,12 +20,20 @@ final class PillPanel {
         var key = ""
         /// When listening started, for the hands-free clock.
         var since = Date.now
+        /// The pill's size as drawn, so only it takes clicks.
+        @ObservationIgnored var drawn = CGSize.zero {
+            // A new size after a state change: re-check whether the pointer is over it.
+            didSet { drawnChanged() }
+        }
+        @ObservationIgnored var drawnChanged: () -> Void = {}
         @ObservationIgnored var click: () -> Void = {}
+        @ObservationIgnored var fix: () -> Void = {}
+        @ObservationIgnored var dismiss: () -> Void = {}
     }
 
     /// Room around the pill for its shadow. The window is this much bigger than
     /// the largest pill, and the pill sits at its bottom center.
-    private static let size = CGSize(width: 240, height: 56)
+    private static let size = CGSize(width: 520, height: 56)
 
     private let model = Model()
     private let panel: NSPanel
@@ -36,6 +44,16 @@ final class PillPanel {
     var onClick: () -> Void {
         get { model.click }
         set { model.click = newValue }
+    }
+
+    /// A problem's fix button, and its ✕.
+    var onFix: () -> Void {
+        get { model.fix }
+        set { model.fix = newValue }
+    }
+    var onDismiss: () -> Void {
+        get { model.dismiss }
+        set { model.dismiss = newValue }
     }
 
     /// The key that starts and stops hands-free, shown when hovering.
@@ -62,6 +80,7 @@ final class PillPanel {
         // Once the pill takes the mouse, pointer moves over it come here instead of
         // to the monitors below, so hover still turns off when the pointer leaves.
         host.onPointer = { [weak self] in self?.pointerMoved() }
+        model.drawnChanged = { [weak self] in self?.pointerMoved() }
         panel.contentView = host
         place()
         panel.orderFrontRegardless()
@@ -140,7 +159,8 @@ final class PillPanel {
     /// The pill takes the mouse only where it can be clicked: the idle line (to start
     /// talking) and hands-free (to finish). Everywhere else, clicks pass through.
     private func pointerMoved() {
-        let over = Pill.clickArea(model.pill, panel: panel.frame)?.contains(NSEvent.mouseLocation) ?? false
+        let area = Pill.clickArea(model.pill, panel: panel.frame, drawn: model.drawn)
+        let over = area?.contains(NSEvent.mouseLocation) ?? false
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
         let hovering = over && model.pill == .idle
         if model.hovering != hovering { model.hovering = hovering }
@@ -186,7 +206,8 @@ struct PillView: View {
         VStack {
             Spacer(minLength: 0)
             pill
-                .padding(.bottom, 8)
+                .onGeometryChange(for: CGSize.self, of: \.size) { model.drawn = $0 }
+                .padding(.bottom, Pill.shadowRoom)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Size changes are quick and quiet; they happen on every dictation.
@@ -246,6 +267,43 @@ struct PillView: View {
             .background(HUD())
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Morse is listening hands-free")
+        case .problem(let problem):
+            HStack(spacing: 8) {
+                Circle().fill(.orange).frame(width: 7, height: 7)
+                Text(problem.message)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if let fix = problem.fix {
+                    Button(action: model.fix) {
+                        Text(fix.label)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .frame(height: 22)
+                            .background(Capsule().fill(Color.accentColor))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Button(action: model.dismiss) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .frame(width: 20, height: 20)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss")
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 6)
+            .frame(height: 34)
+            .background(HUD())
+            .frame(maxWidth: 500)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(problem.message)
         case .working:
             HStack(spacing: 4) {
                 ForEach([1.0, 0.6, 0.3], id: \.self) { opacity in
@@ -284,5 +342,16 @@ private struct LevelBars: View {
             }
         }
         .frame(height: 16)
+    }
+}
+
+/// Gives the app model a way to open Morse Settings, which only a view can do.
+/// Put on the menu bar label, which exists for the app's whole life.
+struct OpensSettings: ViewModifier {
+    let model: AppModel
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        content.task { model.openSettings = { SettingsWindow.open(with: openWindow) } }
     }
 }

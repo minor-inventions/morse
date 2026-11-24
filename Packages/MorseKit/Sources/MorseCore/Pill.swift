@@ -12,15 +12,18 @@ public enum Pill: Equatable, Sendable {
     case handsFree
     /// Between letting go and the paste.
     case working
+    /// What went wrong, with its one fix. Stays until dismissed, fixed, or the next dictation.
+    case problem(Problem)
 
     /// What the app is doing, in the app's own terms.
     public enum Phase: Sendable { case loading, idle, listening, working, problem }
 
-    public init(_ phase: Phase, handsFree: Bool) {
+    public init(_ phase: Phase, handsFree: Bool, problem: Problem? = nil) {
         switch phase {
         case .listening: self = handsFree ? .handsFree : .listening
         case .working: self = .working
-        case .loading, .idle, .problem: self = .idle
+        case .problem: self = problem.map(Pill.problem) ?? .idle
+        case .loading, .idle: self = .idle
         }
     }
 
@@ -41,17 +44,19 @@ public enum Pill: Equatable, Sendable {
     /// Room between the panel's bottom edge and the pill, for its shadow.
     public static let shadowRoom: CGFloat = 8
 
-    /// Where the pill takes clicks inside its panel: the drawn pill only, and only in
-    /// states with something to click (the idle line starts talking, hands-free has
-    /// a finish button). Everywhere else, clicks reach what's underneath.
-    public static func clickArea(_ pill: Pill, panel: CGRect) -> CGRect? {
-        let width: CGFloat
+    /// Where the pill takes clicks inside its panel: the pill as drawn, and only in
+    /// states with something to click (the idle line starts talking, hands-free has a
+    /// finish button, a problem has its fix and ✕). The faint idle line counts as at
+    /// least 100 by 30, so it's easy to hit. Everywhere else, clicks reach what's underneath.
+    public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize) -> CGRect? {
+        var size = drawn
         switch pill {
-        case .idle: width = 100
-        case .handsFree: width = 170
+        case .idle: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
+        case .handsFree, .problem: break
         case .listening, .working: return nil
         }
-        return CGRect(x: panel.midX - width / 2, y: panel.minY + shadowRoom, width: width, height: 30)
+        return CGRect(
+            x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)
     }
 
     /// How long hands-free has been listening, as the pill shows it: 0:12, 2:05.

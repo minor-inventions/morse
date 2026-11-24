@@ -62,6 +62,14 @@
 
             for (name, shown) in [
                 ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
+                ("problem-paste", .problem(.pasteNotAllowed)), ("problem-mic", .problem(.noSound)),
+                ("problem-mic-start", .problem(.micWontStart)), ("problem-model", .problem(.modelFailed)),
+                ("problem-transcribe", .problem(.transcribeFailed)),
+                (
+                    "problem-cleanup",
+                    .problem(
+                        .cleanup("Pasted without cleanup: Anthropic didn't accept your key. Check it in Settings."))
+                ),
             ] {
                 let panel = model.snapshotPill(shown, level: 0.9)
                 try? await Task.sleep(for: .milliseconds(400))

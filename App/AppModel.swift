@@ -18,8 +18,15 @@ final class AppModel {
     enum Phase { case loading, idle, listening, working, problem }
 
     private(set) var phase = Phase.loading {
-        didSet { showPill() }
+        didSet {
+            if phase != .problem { currentProblem = nil }
+            showPill()
+        }
     }
+    /// What went wrong, while `phase` is `.problem`: shown in the pill with its fix.
+    private(set) var currentProblem: Problem?
+    /// Opens Morse Settings. Set by the menu bar label, which can open windows.
+    @ObservationIgnored var openSettings: () -> Void = {}
     private(set) var status = "Getting ready…"
     private(set) var lastText: String?
 
@@ -85,6 +92,8 @@ final class AppModel {
         useKeys()
         Task { await prepare() }
         pill.onClick = { [weak self] in self?.handle(.click) }
+        pill.onFix = { [weak self] in self?.fixProblem() }
+        pill.onDismiss = { [weak self] in self?.dismissProblem() }
     }
 
     /// What to do, in a few words, for the popover.
@@ -122,7 +131,7 @@ final class AppModel {
             phase = .idle
             status = "Ready. \(howTo)"
         } else {
-            fail(speechModels.failure ?? "Couldn't load the speech model.")
+            fail(.modelFailed, detail: speechModels.failure)
         }
     }
 
@@ -162,7 +171,7 @@ final class AppModel {
             case .problem: .problem
             }
         pill.key = (keys.active[.tap] ?? keys.active[.main])?.label ?? ""
-        pill.show(Pill(shown, handsFree: trigger.isHandsFree))
+        pill.show(Pill(shown, handsFree: trigger.isHandsFree, problem: currentProblem))
         if phase == .listening, levels == nil {
             let recorder = recorder
             levels = Task { [weak self] in
@@ -224,7 +233,7 @@ final class AppModel {
             do {
                 try recorder.start()
             } catch {
-                let message = "Couldn't start the microphone: \(error.localizedDescription)"
+                let message = error.localizedDescription
                 Task { @MainActor in self?.micFailed(message, take: take) }
             }
         }
@@ -258,7 +267,7 @@ final class AppModel {
         trigger.reset()
         keyMonitor.catchEscape(false)
         timer?.cancel()
-        fail(message)
+        fail(.micWontStart, detail: message)
     }
 
     /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
@@ -305,9 +314,7 @@ final class AppModel {
             let result = try await pipeline.run(samples, context: context, mode: Mode(cleanup))
             switch result.outcome {
             case .skip(.micBlocked):
-                fail(
-                    "Morse got no sound from the microphone. Allow it in System Settings → Privacy & Security → Microphone."
-                )
+                fail(.noSound)
             case .skip(.silence):
                 phase = .idle
                 status = "Didn't hear anything. \(howTo)"
@@ -320,7 +327,7 @@ final class AppModel {
                     cleanup: result.cleanup, by: pipeline.cleanup?.name)
             }
         } catch {
-            fail("Couldn't transcribe: \(error.localizedDescription)")
+            fail(.transcribeFailed, detail: error.localizedDescription)
         }
     }
 
@@ -353,16 +360,14 @@ final class AppModel {
         if Inserter.isAllowed(prompt: false) {
             await Inserter.paste(text)
             if let problem {
-                fail(problem)
+                fail(.cleanup(problem))
             } else {
                 phase = .idle
                 status = summary
             }
         } else {
             Inserter.copy(text)
-            fail(
-                "Copied, not pasted. Allow Morse in System Settings → Privacy & Security → Accessibility to paste for you."
-            )
+            fail(.pasteNotAllowed)
         }
         log.info(
             "transcribed \(seconds, format: .fixed(precision: 1))s in \(took.milliseconds) ms; key release to paste \(self.released.duration(to: .now).milliseconds) ms"
@@ -388,9 +393,44 @@ final class AppModel {
         func showForSnapshot(_ text: String?) { lastText = text }
     #endif
 
-    private func fail(_ message: String) {
+    /// Something stopped a dictation: say so in the pill and the popover. `detail`
+    /// (an error's own words) goes to the log only.
+    private func fail(_ problem: Problem, detail: String? = nil) {
+        currentProblem = problem
         phase = .problem
-        status = message
-        log.error("\(message, privacy: .public)")
+        status = problem.message
+        // `detail` is an error's own description (never what the user said), public
+        // so the log says why. Callers must keep it that way.
+        log.error("\(problem.message, privacy: .public) \(detail ?? "", privacy: .public)")
+        showPill()
+    }
+
+    /// The fix button, in the pill or the popover: open the page that fixes it, and
+    /// clear the problem.
+    func fixProblem() {
+        guard let fix = currentProblem?.fix?.action else { return }
+        switch fix {
+        case .systemSettings:
+            if let url = fix.url { NSWorkspace.shared.open(url) }
+        case .morseSettings(let section):
+            // MorseCore names the section; an unknown name opens the first one.
+            let known = SettingsView.Section(rawValue: section) ?? .shortcuts
+            UserDefaults.standard.set(known.rawValue, forKey: "settingsSection")
+            openSettings()
+        }
+        dismissProblem()
+    }
+
+    /// The pill's ✕: back to ready. The menu bar and popover clear too.
+    private func dismissProblem() {
+        guard phase == .problem else { return }
+        if speechModels.engine == nil {
+            // Nothing to dictate with yet: say so, rather than "Ready".
+            phase = .loading
+            status = "No speech model loaded. Pick one in Settings → Speech."
+        } else {
+            phase = .idle
+            status = "Ready. \(howTo)"
+        }
     }
 }
