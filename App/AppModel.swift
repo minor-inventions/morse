@@ -70,6 +70,13 @@ final class AppModel {
         speechModels.engine.map { Pipeline(speech: $0, words: WordSources.standard, cleanup: cleanup.forDictation) }
     }
     private let log = Log.make("app")
+    /// Finds the project Claude Code is working on in the terminal in front.
+    private let projectLookup = ProjectLookup()
+    /// What was in front when the key went down, with its project's words,
+    /// looked up while the user talks.
+    private var context: Task<Context, Never>?
+    /// How long key release → paste may wait for the project's words.
+    private static let longestContextWait: Duration = .milliseconds(100)
 
     init() {
         keys = KeyBindings.load(from: .standard, key: Self.keysKey, default: .dictate)
@@ -209,6 +216,7 @@ final class AppModel {
         }
         guard phase == .idle || phase == .problem else { return trigger.reset() }
         phase = .listening
+        lookUpContext()
         take += 1
         let take = take
         let recorder = recorder
@@ -219,6 +227,29 @@ final class AppModel {
                 let message = "Couldn't start the microphone: \(error.localizedDescription)"
                 Task { @MainActor in self?.micFailed(message, take: take) }
             }
+        }
+    }
+
+    /// Reads the app in front now, then finds its project's words and gets
+    /// the speech model ready for them while the user talks, so neither the
+    /// scan nor the word checker's setup lands between key release and paste.
+    private func lookUpContext() {
+        let front = FrontApp.current()
+        let pipeline = pipeline()
+        let lookup = projectLookup
+        let log = log
+        context = Task.detached {
+            let started = ContinuousClock.now
+            let context = await Context.lookUp(front, with: lookup)
+            // Also when there's no project: switching back from a terminal changes the list.
+            await pipeline?.prepare(context)
+            if !context.words.entries.isEmpty {
+                // Counts and times only: never which project or which names.
+                log.info(
+                    "project words: \(context.words.entries.count, privacy: .public) ready in \(started.duration(to: .now).milliseconds, privacy: .public) ms"
+                )
+            }
+            return context
         }
     }
 
@@ -258,7 +289,20 @@ final class AppModel {
         // Not working any more if the mic failed to start: keep that message.
         guard phase == .working, let pipeline = pipeline() else { return }
         do {
-            let result = try await pipeline.run(samples, context: Context(), mode: Mode(cleanup))
+            // Usually ready long before the key comes up. After a quick tap it
+            // may not be: paste on time without the project's words.
+            var context = Context()
+            if let lookup = self.context {
+                let waited = ContinuousClock.now
+                if let ready = await Context.ready(lookup, within: Self.longestContextWait) {
+                    context = ready
+                } else {
+                    log.info("project words weren't ready; pasted without them")
+                }
+                let wait = waited.duration(to: .now).milliseconds
+                if wait > 0 { log.info("waited \(wait, privacy: .public) ms for project words") }
+            }
+            let result = try await pipeline.run(samples, context: context, mode: Mode(cleanup))
             switch result.outcome {
             case .skip(.micBlocked):
                 fail(

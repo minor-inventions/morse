@@ -41,6 +41,7 @@ check: lint no-audio test build
 
 # Score dictation on the test set: code words right, word accuracy, speed.
 # Downloads ~400 MB once. `just eval --all` prints every prompt.
+# `just eval --project .` adds this repo's names, as when Claude Code works here.
 # `just eval --mine` scores your own recordings (`just record-evals`) instead.
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}

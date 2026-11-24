@@ -1,6 +1,7 @@
 # Words someone working on Morse would add to their own list: the project's
 # type and file names. `just eval --words evals/morse-words.txt` runs with them
-# on top of the starter list. Later, Claude Code project names (#9) fill this in.
+# on top of the starter list. `just eval --project .` makes these from the repo
+# itself, the way Morse does when Claude Code is working in it (#9).
 
 app model -> AppModel
 core tests -> CoreTests
