@@ -54,12 +54,13 @@ func main() async throws {
     var arguments = CommandLine.arguments.dropFirst()
     var setPath: String?
     var showAll = false
-    var words = WordList.starter
+    var starter = WordList.starter
+    var words = WordList.empty
     var boosting = true
     var project: WordList?
     while let argument = arguments.popFirst() {
         switch argument {
-        case "--set": setPath = arguments.popFirst()
+        case "--set": setPath = arguments.popFirst().map { resolve($0).path }
         case "--all": showAll = true
         case "--words":
             guard let path = arguments.popFirst() else { throw Failure(description: "--words needs a file") }
@@ -84,7 +85,7 @@ func main() async throws {
                 "Project \(root.lastPathComponent): \(names.files.count) files, \(names.folders.count) folders, "
                     + "\(names.symbols.count) code names → \(list.entries.count) words in \(took.milliseconds) ms")
             project = list
-        case "--no-words": words = .empty
+        case "--no-words": (starter, words) = (.empty, .empty)
         case "--no-boost": boosting = false
         case "--mine":
             let mine = Recordings.standard
@@ -115,11 +116,13 @@ func main() async throws {
 
     print("Loading the speech model…")
     let speech = try await ParakeetSpeech.load(boosting: boosting)
-    let pipeline = Pipeline(speech: speech, words: words)
+    let pipeline = Pipeline(speech: speech, starter: starter, words: words)
     // Project words come in through the context, as in the app.
     let context = Context(words: project ?? .empty)
-    let listed = context.words.adding(words).entries.count
-    print("Model: \(speech.name), \(listed) listed words, word checker \(boosting ? "on" : "off")\n")
+    let listed = pipeline.words(for: context)
+    let checked =
+        boosting ? "word checker on, listening for \(ParakeetSpeech.boostTerms(for: listed).count)" : "word checker off"
+    print("Model: \(speech.name), \(listed.entries.count) listed words, \(checked)\n")
     let warmup = ContinuousClock.now
     _ = try await pipeline.run(clips[0], context: context, mode: .dictate)  // warms up the Neural Engine
     print("First run, with the word checker set up for this list: \(warmup.duration(to: .now).milliseconds) ms\n")

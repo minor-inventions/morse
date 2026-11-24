@@ -1,6 +1,17 @@
 # Morse's starter word list: common developer words, spelled the way they're written.
-# One per line: how it's said, an arrow, how it's written. Your own list
-# (~/Library/Application Support/Morse/words.txt) wins where both say the same thing.
+# One per line: how it's said, an arrow, how it's written. Your project's names and
+# your own list (~/Library/Application Support/Morse/words.txt) win where they say
+# the same thing.
+#
+# Keep it to words developers say every day, and leave out anything that's also
+# ordinary English ("use context", "make file", "on change", "class name",
+# "main actor", "at published", "tail wind"): the
+# list is applied to everything you say. Entries said as plain words also go to
+# the word checker, which listens for at most 100 terms; the starter list gets
+# whatever room your project's and your own words leave.
+#
+# Patterns no list can hold (localhost:3000, API_KEY, "the at published wrapper")
+# are spelled by CodePatterns.swift.
 
 # React
 use effect -> useEffect
@@ -8,6 +19,8 @@ use state -> useState
 use ref -> useRef
 use memo -> useMemo
 use callback -> useCallback
+use reducer -> useReducer
+use layout effect -> useLayoutEffect
 on click -> onClick
 on key up -> onKeyUp
 on key down -> onKeyDown
@@ -23,27 +36,155 @@ n p m install -> npm install
 n p m run -> npm run
 n p m -> npm
 n p x -> npx
+p n p m -> pnpm
+pnpm -> pnpm
+package dot json -> package.json
+package json -> package.json
+package lock dot json -> package-lock.json
+t s config dot json -> tsconfig.json
+ts config dot json -> tsconfig.json
+node modules -> node_modules
+node j s -> Node.js
+next j s -> Next.js
+type script -> TypeScript
+java script -> JavaScript
+es lint -> ESLint
+e s lint -> ESLint
+web socket -> WebSocket
+web sockets -> WebSockets
+graph q l -> GraphQL
 
 # Swift
 at main actor -> @MainActor
+at state object -> @StateObject
+at observed object -> @ObservedObject
+at environment object -> @EnvironmentObject
+at app storage -> @AppStorage
+at discardable result -> @discardableResult
+at testable import -> @testable import
+at objc -> @objc
 pound expect -> #expect
 pound require -> #require
 sendable -> Sendable
 swift six -> Swift 6
 x code gen -> xcodegen
+xcode gen -> xcodegen
 x code -> Xcode
+swift u i -> SwiftUI
+swift ui -> SwiftUI
+swift data -> SwiftData
+app kit -> AppKit
+u i kit -> UIKit
+ui kit -> UIKit
+x c test -> XCTest
+mac o s -> macOS
+macos -> macOS
+i o s -> iOS
 
-# Tools
+# Python
+dunder init -> __init__
+dunder main -> __main__
+py test -> pytest
+pi test -> pytest
+pie test -> pytest
+fast api -> FastAPI
+num py -> NumPy
+py torch -> PyTorch
+pi torch -> PyTorch
+
+# git (lowercase, the way it's typed)
+git hub -> GitHub
+git lab -> GitLab
+git status -> git status
+git diff -> git diff
+git add -> git add
+git commit -> git commit
+git push -> git push
+git pull -> git pull
+git fetch -> git fetch
+git checkout -> git checkout
+git switch -> git switch
+git branch -> git branch
+git merge -> git merge
+git rebase -> git rebase
+git stash -> git stash
+git log -> git log
+git reset -> git reset
+git restore -> git restore
+git clone -> git clone
+git blame -> git blame
+git worktree -> git worktree
+git cherry pick -> git cherry-pick
+cherry pick -> cherry-pick
 g h p r create -> gh pr create
 g h p r -> gh pr
 g h -> gh
-py test -> pytest
-git hub -> GitHub
+
+# Other tools
+brew install -> brew install
+home brew -> Homebrew
+homebrew -> Homebrew
+pip install -> pip install
+cargo build -> cargo build
+cargo run -> cargo run
+cargo test -> cargo test
+go mod tidy -> go mod tidy
+docker compose -> docker compose
+docker file -> Dockerfile
+dockerfile -> Dockerfile
+kube control -> kubectl
+cube control -> kubectl
+kube c t l -> kubectl
+cube c t l -> kubectl
+s s h -> ssh
+make dir -> mkdir
+ch mod -> chmod
+j q -> jq
+v s code -> VS Code
+claude code -> Claude Code
+pipe line -> pipeline
+
+# Acronyms, spelled out
+a p i -> API
+c l i -> CLI
+s d k -> SDK
+u r l -> URL
+j w t -> JWT
+c s s -> CSS
+h t m l -> HTML
+s q l -> SQL
+l l m -> LLM
+m c p -> MCP
+j s x -> JSX
+y a m l -> YAML
+my s q l -> MySQL
+s q lite -> SQLite
+post gres -> Postgres
 
 # Files
 read me dot m d -> README.md
+readme dot m d -> README.md
+read me dot md -> README.md
+readme dot md -> README.md
+readme -> README
 agents dot m d -> AGENTS.md
 claude dot m d -> CLAUDE.md
+change log dot m d -> CHANGELOG.md
+contributing dot m d -> CONTRIBUTING.md
+package dot swift -> Package.swift
+info dot p list -> Info.plist
+cargo dot toml -> Cargo.toml
+go dot mod -> go.mod
+makefile -> Makefile
+requirements dot t x t -> requirements.txt
+requirements dot txt -> requirements.txt
+py project dot toml -> pyproject.toml
+pie project dot toml -> pyproject.toml
+dot git ignore -> .gitignore
+dot gitignore -> .gitignore
+dot env dot local -> .env.local
+dot docker ignore -> .dockerignore
+dot z s h r c -> .zshrc
 dot swift -> .swift
 dot t s x -> .tsx
 dot t s -> .ts
@@ -63,3 +204,25 @@ dot r s -> .rs
 dot html -> .html
 dot css -> .css
 dot s h -> .sh
+dot t x t -> .txt
+dot txt -> .txt
+dot toml -> .toml
+dot lock -> .lock
+dot go -> .go
+dot r b -> .rb
+dot java -> .java
+dot k t -> .kt
+dot c p p -> .cpp
+dot s q l -> .sql
+dot vue -> .vue
+dot svelte -> .svelte
+dot m j s -> .mjs
+dot x m l -> .xml
+dot p list -> .plist
+dot c s v -> .csv
+dot s v g -> .svg
+dot p n g -> .png
+dot log -> .log
+dot scss -> .scss
+dot s c s s -> .scss
+dot m d x -> .mdx

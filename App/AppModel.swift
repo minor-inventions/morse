@@ -88,7 +88,9 @@ final class AppModel {
     /// the Cleanup switch applies to the next dictation. The cleanup key is
     /// read from the Keychain only when cleanup is on.
     private func pipeline() -> Pipeline? {
-        speechModels.engine.map { Pipeline(speech: $0, words: WordSources.standard, cleanup: cleanup.forDictation) }
+        speechModels.engine.map {
+            Pipeline(speech: $0, starter: .starter, words: WordSources.user(), cleanup: cleanup.forDictation)
+        }
     }
     private let log = Log.make("app")
     /// Finds the project Claude Code is working on in the terminal in front.
