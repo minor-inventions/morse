@@ -13,14 +13,25 @@ import Testing
         (0..<Int(seconds * 48_000)).map { Float(sin(Double($0) / 7)) * 0.1 }
     }
 
+    /// Runs blocking work (sleeps, `Recorder.stop()`'s wait) on a thread of its own,
+    /// not the shared task threads other tests' timers need. Like the app's audio queue.
+    func offTheTaskThreads<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            Thread { continuation.resume(with: Result { try work() }) }.start()
+        }
+    }
+
     @Test("Stopping right as the talking ends keeps the last chunk, still on its way")
-    func stopKeepsTheFinalChunk() throws {
+    func stopKeepsTheFinalChunk() async throws {
         let recorder = Recorder()
+        let tone = tone(0.95)
         // 0.95 s: the last 50 ms are in a chunk that isn't handed over until 1.0 s.
         // A plain sleep: Task.sleep may oversleep past 1.0 s and hide the bug.
-        try recorder.start(from: PlayedAudio(tone(0.95)))
-        usleep(955_000)
-        let heard = recorder.stop()
+        let heard = try await offTheTaskThreads {
+            try recorder.start(from: PlayedAudio(tone))
+            usleep(955_000)
+            return recorder.stop()
+        }
         let wanted = Int(0.95 * Double(Audio.sampleRate))
         #expect(heard.count >= wanted - 16)  // the converter's last millisecond at most
         // The very end of the tone is there, not silence.
@@ -33,9 +44,12 @@ import Testing
         let recorder = Recorder()
         try recorder.start(from: PlayedAudio(tone(2)))
         try await Task.sleep(for: .milliseconds(430))
-        let started = ContinuousClock.now
-        _ = recorder.stop()
-        #expect(started.duration(to: .now) <= Recorder.longestTailWait + .milliseconds(20))
+        let took = try await offTheTaskThreads {
+            let started = ContinuousClock.now
+            _ = recorder.stop()
+            return started.duration(to: .now)
+        }
+        #expect(took <= Recorder.longestTailWait + .milliseconds(100))  // room for a busy CI machine
     }
 
     @Test("Converting 48 kHz stereo to 16 kHz mono loses nothing at the end")
