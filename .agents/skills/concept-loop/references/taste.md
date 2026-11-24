@@ -73,6 +73,11 @@ sees it.
 - Line length for reading text: 45 to 75 characters.
 - Concentric radii: inner radius = outer radius minus padding.
 - Copy test: if cutting 30% makes it better, keep cutting.
+- Dark mode is designed, not inverted. Raised surfaces step up in lightness enough to see
+  (about 1.2:1 over what's behind them), with a hairline where two surfaces meet. The accent
+  is lifted only as far as its label needs, keeping its hue, so it doesn't turn into the
+  stock dark-mode blue. Placeholders and secondary text use the quiet color, never the
+  system grey.
 - Native where it counts: the system window, sidebar, controls and menus. The brand lives
   in content: the display line, the accent's job, the mark, the empty state.
 
