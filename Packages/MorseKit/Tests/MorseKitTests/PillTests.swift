@@ -220,3 +220,28 @@ struct PillDownloadTests {
         #expect(Pill.clickArea(.download(.preparing), panel: panel, drawn: CGSize(width: 200, height: 30)) == nil)
     }
 }
+
+@Suite("First run: what to do, until the first dictation")
+struct PillHintTests {
+    @Test("Ready and never dictated: says which key to hold")
+    func shows() {
+        #expect(Pill(.idle, handsFree: false, hint: "⌥Space") == .hint("⌥Space"))
+        #expect(Pill.hintMessage(key: "⌥Space") == "Hold ⌥Space and talk")
+    }
+
+    @Test("Not while loading, listening or working, and not over a problem or the lock")
+    func priority() {
+        #expect(Pill(.loading, handsFree: false, hint: "⌥Space") == .idle)
+        #expect(Pill(.listening, handsFree: false, hint: "⌥Space") == .listening)
+        #expect(Pill(.working, handsFree: false, hint: "⌥Space") == .working)
+        #expect(Pill(.problem, handsFree: false, problem: .noSound, hint: "⌥Space") == .problem(.noSound))
+        #expect(Pill(.idle, handsFree: false, hint: "⌥Space", blockedBy: "Terminal") == .locked("Terminal"))
+    }
+
+    @Test("Clicking it starts hands-free, like the idle line, over the whole drawn pill")
+    func clickable() {
+        let panel = CGRect(x: 0, y: 0, width: 520, height: 56)
+        let area = Pill.clickArea(.hint("⌥Space"), panel: panel, drawn: CGSize(width: 170, height: 30))
+        #expect(area?.size == CGSize(width: 170, height: 30))
+    }
+}

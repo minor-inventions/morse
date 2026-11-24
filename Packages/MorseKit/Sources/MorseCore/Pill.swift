@@ -17,6 +17,8 @@ public enum Pill: Equatable, Sendable {
     case locked(String?)
     /// What went wrong, with its one fix. Stays until dismissed, fixed, or the next dictation.
     case problem(Problem)
+    /// First run, once ready: which key to hold (its name), until the first dictation.
+    case hint(String)
     /// First run: the speech model is downloading, or being made ready after it.
     case download(Download)
 
@@ -37,9 +39,11 @@ public enum Pill: Equatable, Sendable {
     public enum Phase: Sendable { case loading, idle, listening, working, problem }
 
     /// `blockedBy` is set while keys are blocked: the front app's name, or "" if unknown.
-    /// `download` is set while the speech model downloads for the first time.
+    /// `download` is set while the speech model downloads for the first time. `hint`
+    /// is the key to hold, until the first dictation.
     public init(
-        _ phase: Phase, handsFree: Bool, problem: Problem? = nil, download: Download? = nil, blockedBy: String? = nil
+        _ phase: Phase, handsFree: Bool, problem: Problem? = nil, download: Download? = nil, hint: String? = nil,
+        blockedBy: String? = nil
     ) {
         let idle = blockedBy.map { Pill.locked($0.isEmpty ? nil : $0) } ?? .idle
         switch phase {
@@ -47,9 +51,12 @@ public enum Pill: Equatable, Sendable {
         case .working: self = .working
         case .problem: self = problem.map(Pill.problem) ?? idle
         case .loading: self = download.map(Pill.download) ?? idle
-        case .idle: self = idle
+        case .idle: self = blockedBy == nil ? hint.map(Pill.hint) ?? .idle : idle
         }
     }
+
+    /// What the first-run hint says.
+    public static func hintMessage(key: String) -> String { "Hold \(key) and talk" }
 
     /// What hovering the lock says.
     public static func lockMessage(app: String?, key: String) -> String {
@@ -75,14 +82,14 @@ public enum Pill: Equatable, Sendable {
     public static let shadowRoom: CGFloat = 8
 
     /// Where the pill takes clicks inside its panel: the pill as drawn, and only in
-    /// states with something to click (the idle line starts talking, hands-free has a
+    /// states with something to click (the idle line and the hint start talking, hands-free has a
     /// finish button, a problem has its fix and ✕). The faint idle line counts as at
     /// least 100 by 30, so it's easy to hit. Everywhere else, clicks reach what's underneath.
     public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize) -> CGRect? {
         var size = drawn
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
-        case .handsFree, .problem: break
+        case .handsFree, .problem, .hint: break
         case .listening, .working, .download: return nil
         }
         return CGRect(

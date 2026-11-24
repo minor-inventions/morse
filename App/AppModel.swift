@@ -121,6 +121,7 @@ final class AppModel {
         trigger = Trigger(keys.layout)
         keyMonitor.use(keys)
         if phase == .idle { status = "Ready. \(howTo)" }
+        showPill()  // The hint names the key.
     }
 
     private func prepare() async {
@@ -179,7 +180,7 @@ final class AppModel {
         pill.key = (keys.active[.tap] ?? keys.active[.main])?.label ?? ""
         pill.show(
             Pill(
-                shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download,
+                shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
                 blockedBy: blockedBy))
         if phase == .listening, levels == nil {
             let recorder = recorder
@@ -194,6 +195,23 @@ final class AppModel {
             levels?.cancel()
             levels = nil
         }
+    }
+
+    /// Preferences key: set once the first dictation lands, and the first-run hint goes.
+    static let hasDictatedKey = "hasDictated"
+    private var hasDictated = UserDefaults.standard.bool(forKey: AppModel.hasDictatedKey)
+
+    /// The key to hold, for the first-run hint; nil once the first dictation lands.
+    private var hint: String? {
+        guard !hasDictated else { return nil }
+        return (keys.active[.hold] ?? keys.active[.main])?.label
+    }
+
+    /// The first dictation landed (pasted or copied): the hint goes for good.
+    private func dictated() {
+        guard !hasDictated else { return }
+        hasDictated = true
+        UserDefaults.standard.set(true, forKey: Self.hasDictatedKey)
     }
 
     /// The first-time download, for the pill: nil when the model is already on the Mac.
@@ -387,6 +405,7 @@ final class AppModel {
             )
         case nil: break
         }
+        dictated()
         if Inserter.isAllowed(prompt: false) {
             await Inserter.paste(text)
             if let problem {
