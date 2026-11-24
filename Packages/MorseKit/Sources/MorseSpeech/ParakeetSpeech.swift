@@ -109,6 +109,12 @@ public actor ParakeetSpeech: SpeechToText {
         return Transcript.clean(text)
     }
 
+    /// Builds the word checker for a new list ahead of time: a few hundred
+    /// terms take 100–200 ms, better spent while the user talks.
+    public func prepare(words: WordList) async {
+        _ = await session(for: words)
+    }
+
     private func session(for words: WordList) async -> VocabularyBoostingSession? {
         guard let ctcModels else { return nil }
         let terms = Self.boostTerms(for: words)
@@ -146,10 +152,16 @@ public actor ParakeetSpeech: SpeechToText {
     /// ("create", "swift") are ordinary words the checker would only get wrong.
     static func boostTerms(for words: WordList) -> [String] {
         var seen = Set<String>()
-        return words.entries.map(\.said).filter { said in
+        let terms = words.entries.map(\.said).filter { said in
             let parts = said.split(separator: " ")
             return said.count >= 4 && parts.allSatisfy { $0.count > 1 && $0 != "dot" && $0 != "underscore" }
                 && seen.insert(said).inserted
         }
+        return Array(terms.suffix(mostBoostTerms))
     }
+
+    /// The checker's time grows with the number of terms, and a project can
+    /// list hundreds. Lists are combined with the user's own words last, so
+    /// keeping the last ones keeps theirs.
+    static let mostBoostTerms = 100
 }

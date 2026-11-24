@@ -11,10 +11,15 @@ public protocol SpeechToText: Sendable {
     /// The same, listening harder for the words in `words`. Engines that can't
     /// be steered ignore the list; the pipeline still spells the words after.
     func transcribe(_ samples: [Float], words: WordList) async throws -> String
+    /// Gets ready to listen for `words`, so the next `transcribe` with the
+    /// same list starts straight away. Called while the user is still talking.
+    func prepare(words: WordList) async
 }
 
 extension SpeechToText {
     public func transcribe(_ samples: [Float], words: WordList) async throws -> String {
         try await transcribe(samples)
     }
+
+    public func prepare(words: WordList) async {}
 }
