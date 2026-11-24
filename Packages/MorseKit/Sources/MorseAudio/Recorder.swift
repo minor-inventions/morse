@@ -178,8 +178,10 @@ final class Resampler: @unchecked Sendable {
     }
 
     func convert(_ chunk: AVAudioPCMBuffer) -> [Float] {
-        // The converter calls this synchronously, inside `run`.
+        // The converter calls this synchronously, inside `run`, so neither
+        // escapes this call (some SDKs mark the block @Sendable).
         nonisolated(unsafe) var given = false
+        nonisolated(unsafe) let chunk = chunk
         return run(capacity: Double(chunk.frameLength) * ratio) { _, status in
             if given {
                 status.pointee = .noDataNow
