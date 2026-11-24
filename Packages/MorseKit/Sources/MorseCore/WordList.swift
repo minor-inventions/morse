@@ -256,8 +256,15 @@ public struct WordSources: WordSource {
         self.sources = sources
     }
 
-    /// The starter list plus the user's own file.
-    public static let standard = WordSources([WordList.starter, WordFile.standard])
+    /// The starter list, then fixes learned in the popover, then the user's own
+    /// file, which wins over both.
+    public static let standard = WordSources([WordList.starter, user()])
+
+    /// The user's words: learned fixes, then their word file. The file wins a clash,
+    /// because it's what they wrote down on purpose.
+    public static func user(words: WordFile = .standard, learned: LearnedWords = .standard) -> WordSources {
+        WordSources([learned, words])
+    }
 
     public func load() -> WordList {
         sources.reduce(WordList.empty) { $0.adding($1.load()) }
