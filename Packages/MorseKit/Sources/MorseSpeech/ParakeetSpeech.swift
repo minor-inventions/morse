@@ -162,7 +162,7 @@ public actor ParakeetSpeech: SpeechToText {
     /// "parakeet speech". Entries with spelled letters ("g h p r create"),
     /// "dot" or "underscore" are left to the spelling step: their pieces
     /// ("create", "swift") are ordinary words the checker would only get wrong.
-    static func boostTerms(for words: WordList) -> [String] {
+    public static func boostTerms(for words: WordList) -> [String] {
         var seen = Set<String>()
         let terms = words.entries.map(\.said).filter { said in
             let parts = said.split(separator: " ")
@@ -175,5 +175,5 @@ public actor ParakeetSpeech: SpeechToText {
     /// The checker's time grows with the number of terms, and a project can
     /// list hundreds. Lists are combined with the user's own words last, so
     /// keeping the last ones keeps theirs.
-    static let mostBoostTerms = 100
+    public static let mostBoostTerms = 100
 }

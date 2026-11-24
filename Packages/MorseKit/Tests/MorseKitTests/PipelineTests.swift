@@ -95,6 +95,14 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         #expect(await model.listenedFor == words)
     }
 
+    @Test("Code patterns are spelled after the word list: ports, underscores")
+    func spellsPatterns() async throws {
+        let words = WordList(parsing: "dot p y -> .py\ndot pie -> .py")
+        let model = FakeSpeech(reply: "Run test underscore pipeline dot pie on local host3000.")
+        let result = try await Pipeline(speech: model, words: words).run(speech, context: Context(), mode: .dictate)
+        #expect(result.outcome == .paste("Run test_pipeline.py on localhost:3000."))
+    }
+
     @Test("Editing the word file changes the next dictation, no restart")
     func rereadsWordFile() async throws {
         let url = FileManager.default.temporaryDirectory
