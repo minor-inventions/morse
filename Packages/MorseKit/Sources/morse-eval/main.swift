@@ -152,9 +152,7 @@ func main() async throws {
             missing: Score.missingCodeWords(in: heard, codeWords: prompt.codeWords),
             errors: Score.wordErrors(heard: heard, expected: prompt.expected),
             milliseconds: dictation.took?.milliseconds,
-            fired: dictation.changes.filter { $0.source != TextRules.words }.reduce(into: [:]) {
-                $0[$1.source, default: 0] += 1
-            },
+            fired: Revision(heard, changes: dictation.changes).counts.filter { $0.key != TextRules.spelling },
             rulesMicroseconds: Int(dictation.rulesTook / .microseconds(1)))
         results.append(result)
 

@@ -28,13 +28,13 @@ public struct TextRules: Sendable {
     public static let none = TextRules([])
 
     /// The source the spelling stage writes as. Rules never edit inside its spans.
-    public static let words = "words"
+    public static let spelling = "words"
 
     /// Runs the rules that apply in `place`, each on the text the one before it left.
     public func apply(to revision: Revision, in place: Place) -> Revision {
         var revision = revision
         for rule in rules where rule.places.contains(place) {
-            revision.apply(rule.edits(revision.text), as: rule.id, protecting: [Self.words])
+            revision.apply(rule.edits(revision.text), as: rule.id, protecting: [Self.spelling])
         }
         return revision
     }

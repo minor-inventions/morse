@@ -107,7 +107,7 @@ public struct WordList: Hashable, Sendable {
                 }
             }
         }
-        return Revision(out + text[copied...], changes: spans.map { Change(source: TextRules.words, range: $0) })
+        return Revision(out + text[copied...], changes: spans.map { Change(source: TextRules.spelling, range: $0) })
     }
 
     private struct Word {

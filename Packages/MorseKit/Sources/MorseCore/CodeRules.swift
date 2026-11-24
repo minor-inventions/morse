@@ -19,7 +19,7 @@ extension TextRules {
 enum CodeRules {
     /// "local host3000", "localhost 8080", "localhost colon 5173" → localhost:3000.
     static func ports(_ text: String) -> [Edit] {
-        replace(#"(?i)\blocal ?host(?::| colon | ?)(\d{2,5})\b"#, in: text) { "localhost:\($0[1])" }
+        TextRules.edits(#"(?i)\blocal ?host(?::| colon | ?)(\d{2,5})\b"#, in: text) { "localhost:\($0[1])" }
     }
 
     /// "test underscore pipeline" → test_pipeline, "a p. i. underscore key" → API_KEY.
@@ -28,7 +28,7 @@ enum CodeRules {
         let letters = #"(?:\b[A-Za-z]\.? ){2,}"#  // "a p. i. " or "A P I "
         let word = #"\b[A-Za-z][A-Za-z0-9]*"#
         let pattern = "(\(letters)|\(word)\\s)(?:underscore\\s+\(word)(?:\\s|$|(?=[.,;:!?])))+"
-        return replace(pattern, in: text) { match in
+        return TextRules.edits(pattern, in: text) { match in
             var parts = match[0].components(separatedBy: "underscore").map {
                 $0.trimmingCharacters(in: .whitespaces)
             }
@@ -60,13 +60,13 @@ enum CodeRules {
     static func dotFiles(_ text: String) -> [Edit] {
         let before = "the|a|an|in|to|into|this|that|your|my|our|of|from|and|or|with|its"
         let files = "env|gitignore|zshrc|bashrc|npmrc|nvmrc|dockerignore|prettierrc|eslintrc|editorconfig|github"
-        return replace("(?i)\\b(\(before))\\.(\(files))\\b", in: text) { "\($0[1]) .\($0[2])" }
+        return TextRules.edits("(?i)\\b(\(before))\\.(\(files))\\b", in: text) { "\($0[1]) .\($0[2])" }
     }
 
     /// "the at state wrapper" → "the @State wrapper". After "the", "a" or "an",
     /// "at" can't be the preposition, so it's an attribute or decorator.
     static func attributes(_ text: String) -> [Edit] {
-        replace(#"\b([Tt]he|[Aa]n?) at ([a-z][a-z]+)\b"#, in: text) { match in
+        TextRules.edits(#"\b([Tt]he|[Aa]n?) at ([a-z][a-z]+)\b"#, in: text) { match in
             let name = match[2]
             if notAttributes.contains(name) { return nil }
             let written = lowercaseAttributes.contains(name) ? name : name.prefix(1).uppercased() + name.dropFirst()
@@ -84,8 +84,4 @@ enum CodeRules {
         "unknown", "main", "discardableresult", "property", "staticmethod", "classmethod", "dataclass",
         "abstractmethod", "override", "cache", "wraps", "contextmanager", "pytest",
     ]
-
-    private static func replace(_ pattern: String, in text: String, _ transform: ([String]) -> String?) -> [Edit] {
-        TextRules.edits(pattern, in: text, transform)
-    }
 }
