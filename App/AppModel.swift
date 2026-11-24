@@ -53,6 +53,9 @@ final class AppModel {
             guard keys != oldValue else { return }
             keys.save(to: .standard, key: Self.keysKey)
             useKeys()
+            // Choosing a lone modifier: it's only heard with Accessibility. macOS
+            // shows nothing if it's already allowed. Never asked at launch.
+            if keys.needsAccessibility && !oldValue.needsAccessibility { _ = Inserter.isAllowed(prompt: true) }
         }
     }
 
@@ -120,8 +123,6 @@ final class AppModel {
         keyMonitor.catchEscape(false)
         trigger = Trigger(keys.layout)
         keyMonitor.use(keys)
-        // A lone modifier is only heard with Accessibility. macOS shows nothing if it's allowed.
-        if keys.needsAccessibility { _ = Inserter.isAllowed(prompt: true) }
         if phase == .idle { status = "Ready. \(howTo)" }
         showPill()  // The hint names the key.
     }
@@ -306,6 +307,8 @@ final class AppModel {
         case .authorized:
             return true
         case .notDetermined:
+            // Already asking: macOS's dialog is still up.
+            guard currentProblem != .askedForMic else { return false }
             fail(.askedForMic)
             Task { [weak self] in
                 let allowed = await AVCaptureDevice.requestAccess(for: .audio)
