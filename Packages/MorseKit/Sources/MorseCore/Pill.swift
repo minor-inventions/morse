@@ -38,6 +38,28 @@ public enum Pill: Equatable, Sendable {
         return CGRect(x: x, y: y, width: size.width, height: size.height)
     }
 
+    /// Room between the panel's bottom edge and the pill, for its shadow.
+    public static let shadowRoom: CGFloat = 8
+
+    /// Where the pill takes clicks inside its panel: the drawn pill only, and only in
+    /// states with something to click (the idle line starts talking, hands-free has
+    /// a finish button). Everywhere else, clicks reach what's underneath.
+    public static func clickArea(_ pill: Pill, panel: CGRect) -> CGRect? {
+        let width: CGFloat
+        switch pill {
+        case .idle: width = 100
+        case .handsFree: width = 170
+        case .listening, .working: return nil
+        }
+        return CGRect(x: panel.midX - width / 2, y: panel.minY + shadowRoom, width: width, height: 30)
+    }
+
+    /// How long hands-free has been listening, as the pill shows it: 0:12, 2:05.
+    public static func clock(_ seconds: Double) -> String {
+        let whole = max(0, Int(seconds))
+        return "\(whole / 60):" + String(format: "%02d", whole % 60)
+    }
+
     /// Loudness (RMS) as 0...1 for the level bars, on a log scale so a soft voice
     /// still moves them: silence is 0, a loud voice (0.1 and up) is 1.
     public static func level(_ loudness: Float) -> Double {

@@ -84,6 +84,7 @@ final class AppModel {
         keyMonitor.onEvent = { [weak self] event in self?.handle(event) }
         useKeys()
         Task { await prepare() }
+        pill.onClick = { [weak self] in self?.handle(.click) }
     }
 
     /// What to do, in a few words, for the popover.
@@ -145,6 +146,8 @@ final class AppModel {
         }
         keyMonitor.catchEscape(trigger.isListening)
         schedule()
+        // Hands-free starts and stops while the phase stays "listening".
+        showPill()
     }
 
     /// Shows the phase in the pill, and reads the voice level 20 times a second while
@@ -158,6 +161,7 @@ final class AppModel {
             case .working: .working
             case .problem: .problem
             }
+        pill.key = (keys.active[.tap] ?? keys.active[.main])?.label ?? ""
         pill.show(Pill(shown, handsFree: trigger.isHandsFree))
         if phase == .listening, levels == nil {
             let recorder = recorder
@@ -187,6 +191,7 @@ final class AppModel {
 
         /// For `MORSE_SNAPSHOTS`: back to showing what Morse is really doing.
         func snapshotPillDone() { showPill() }
+        func snapshotHover(_ on: Bool) { pill.hover(on) }
     #endif
 
     /// Wakes the trigger at its deadline, and once a second while hands-free

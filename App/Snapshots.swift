@@ -60,11 +60,18 @@
             save(window, to: folder.appendingPathComponent("settings-shortcuts-two-keys.png"))
             model.keys = keys
 
-            for (name, shown) in [("idle", Pill.idle), ("listening", .listening), ("working", .working)] {
+            for (name, shown) in [
+                ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
+            ] {
                 let panel = model.snapshotPill(shown, level: 0.9)
                 try? await Task.sleep(for: .milliseconds(400))
                 save(panel, to: folder.appendingPathComponent("pill-\(name).png"))
             }
+            let idle = model.snapshotPill(.idle, level: 0)
+            model.snapshotHover(true)
+            try? await Task.sleep(for: .milliseconds(400))
+            save(idle, to: folder.appendingPathComponent("pill-hover.png"))
+            model.snapshotHover(false)
             model.snapshotPillDone()
 
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LISTEN"] != nil {

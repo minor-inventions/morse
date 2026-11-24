@@ -70,3 +70,31 @@ struct PillTests {
         #expect(soft > 0 && soft < normal && normal < 1)
     }
 }
+
+@Suite("The pill's hands-free clock")
+struct PillClockTests {
+    @Test(
+        "Minutes and seconds", arguments: [(0.0, "0:00"), (12.4, "0:12"), (59.9, "0:59"), (60, "1:00"), (125, "2:05")])
+    func clock(seconds: Double, expected: String) {
+        #expect(Pill.clock(seconds) == expected)
+    }
+}
+
+@Suite("Where the pill takes clicks")
+struct PillClickAreaTests {
+    @Test(
+        "Only the idle line and hands-free take clicks",
+        arguments: [
+            (Pill.idle, true), (.handsFree, true), (.listening, false), (.working, false),
+        ])
+    func clickable(pill: Pill, takesClicks: Bool) {
+        #expect((Pill.clickArea(pill, panel: CGRect(x: 0, y: 0, width: 240, height: 56)) != nil) == takesClicks)
+    }
+
+    @Test("The area sits on the drawn pill, bottom-centered, not the whole panel")
+    func idleArea() {
+        let panel = CGRect(x: 600, y: 72, width: 240, height: 56)
+        let area = Pill.clickArea(.idle, panel: panel)
+        #expect(area == CGRect(x: 670, y: 80, width: 100, height: 30))
+    }
+}
