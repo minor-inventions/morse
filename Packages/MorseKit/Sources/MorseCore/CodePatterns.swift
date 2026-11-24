@@ -16,7 +16,7 @@ public enum CodePatterns {
 
     /// "local host3000", "localhost 8080", "localhost colon 5173" → localhost:3000.
     static func ports(_ text: String) -> String {
-        replace(#"(?i)\blocal ?host(?::| colon |[ ,]*)(\d{2,5})\b"#, in: text) { "localhost:\($0[1])" }
+        replace(#"(?i)\blocal ?host(?::| colon | ?)(\d{2,5})\b"#, in: text) { "localhost:\($0[1])" }
     }
 
     /// "test underscore pipeline" → test_pipeline, "a p. i. underscore key" → API_KEY.
@@ -48,7 +48,8 @@ public enum CodePatterns {
         "to", "will", "would", "i", "we", "they", "you", "also", "really", "just", "must", "should", "can",
         "could", "might", "may", "it", "this", "that", "which", "did", "does", "do", "only", "further",
         "the", "a", "an", "how", "why", "what", "its", "my", "our", "your", "their", "his", "her", "them",
-        "these", "those", "both", "all",
+        "these", "those", "both", "all", "every", "each", "any", "some", "please", "then", "and", "or", "but",
+        "so", "not", "never", "always",
     ]
 
     /// "the.env" → "the .env": the model glues a said "dot" onto the word before,

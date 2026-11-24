@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import MorseCore
+@testable import MorseSpeech
 
 @Suite struct WordListTests {
     @Test("A line says how a word is said and how it's written")
@@ -77,6 +78,8 @@ import Testing
             "Make the file smaller and use context from the file.",
             "Pick a cherry. Type a script. On change, call me.",
             "That's the main idea at state level.",
+            "Look at available options and at published papers.",
+            "The main actor in the film had a tail wind.",
         ])
     func everydayEnglish(text: String) {
         #expect(WordList.starter.spell(text) == text)
@@ -98,7 +101,7 @@ import Testing
             ("Use kube control to list the pods.", "Use kubectl to list the pods."),
             ("Bump the version in package dot json.", "Bump the version in package.json."),
             ("Add the docker file and delete node modules.", "Add the Dockerfile and delete node_modules."),
-            ("Mark it at published.", "Mark it @Published."),
+            ("Keep it in an at state object.", "Keep it in an @StateObject."),
             ("Put it in dunder init dot p y.", "Put it in __init__.py."),
             ("Rewrite it in type script with swift u i later.", "Rewrite it in TypeScript with SwiftUI later."),
             ("Pin it in requirements dot t x t.", "Pin it in requirements.txt."),
@@ -107,6 +110,11 @@ import Testing
         ])
     func starterWords(heard: String, expected: String) {
         #expect(WordList.starter.spell(heard) == expected)
+    }
+
+    @Test("The starter list fits in the word checker on its own")
+    func starterFits() {
+        #expect(ParakeetSpeech.boostTerms(for: WordList.starter).count <= ParakeetSpeech.mostBoostTerms)
     }
 
     @Test("The starter list ships with Morse")

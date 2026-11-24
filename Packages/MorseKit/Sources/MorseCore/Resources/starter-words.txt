@@ -4,13 +4,14 @@
 # the same thing.
 #
 # Keep it to words developers say every day, and leave out anything that's also
-# ordinary English ("use context", "make file", "on change", "class name"): the
+# ordinary English ("use context", "make file", "on change", "class name",
+# "main actor", "at published", "tail wind"): the
 # list is applied to everything you say. Entries said as plain words also go to
 # the word checker, which listens for at most 100 terms; the starter list gets
 # whatever room your project's and your own words leave.
 #
-# Patterns no list can hold (localhost:3000, API_KEY, the @State wrapper) are
-# spelled by CodePatterns.swift.
+# Patterns no list can hold (localhost:3000, API_KEY, "the at published wrapper")
+# are spelled by CodePatterns.swift.
 
 # React
 use effect -> useEffect
@@ -47,7 +48,6 @@ node j s -> Node.js
 next j s -> Next.js
 type script -> TypeScript
 java script -> JavaScript
-tail wind -> Tailwind
 es lint -> ESLint
 e s lint -> ESLint
 web socket -> WebSocket
@@ -56,17 +56,12 @@ graph q l -> GraphQL
 
 # Swift
 at main actor -> @MainActor
-main actor -> MainActor
-at observable -> @Observable
-at published -> @Published
 at state object -> @StateObject
 at observed object -> @ObservedObject
 at environment object -> @EnvironmentObject
 at app storage -> @AppStorage
 at discardable result -> @discardableResult
 at testable import -> @testable import
-at escaping -> @escaping
-at available -> @available
 at objc -> @objc
 pound expect -> #expect
 pound require -> #require

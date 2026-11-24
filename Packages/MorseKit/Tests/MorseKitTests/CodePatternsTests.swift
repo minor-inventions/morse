@@ -62,6 +62,8 @@ import Testing
             "We met at state level.",
             "The host is local. Port 80 is open.",
             "We're done. Go home.",
+            "Please underscore every heading, then underscore each title.",
+            "Ask the local host, 25 guests are coming.",
         ])
     func everydayEnglish(text: String) {
         #expect(CodePatterns.apply(text) == text)

@@ -60,7 +60,7 @@ func main() async throws {
     var project: WordList?
     while let argument = arguments.popFirst() {
         switch argument {
-        case "--set": setPath = arguments.popFirst()
+        case "--set": setPath = arguments.popFirst().map { resolve($0).path }
         case "--all": showAll = true
         case "--words":
             guard let path = arguments.popFirst() else { throw Failure(description: "--words needs a file") }
