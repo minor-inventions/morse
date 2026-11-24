@@ -83,7 +83,8 @@ private func ruled(_ text: String) -> String {
         "Every rule is off in prose, and applies in every code place",
         arguments: [
             "kill the dev server on local host3000", "Set API underscore key first.", "Put it in the.env file.",
-            "Add the at state wrapper.",
+            "Add the at state wrapper.", "cargo build dash dash release", "git commit dash m", "port eighty eighty",
+            "Return a four oh four.",
         ])
     func places(text: String) {
         #expect(TextRules.standard.apply(text, in: .prose).text == text)

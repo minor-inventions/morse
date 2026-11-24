@@ -22,6 +22,7 @@ private func ruled(_ text: String) -> String {
             ("Run git rebase dash I on main.", "Run git rebase -i on main."),
             ("curl dash capital X POST", "curl -X POST"),
             ("tar dash XVF the file", "tar -xvf the file"),
+            ("rm dash r f the folder", "rm -rf the folder"),
             ("npm test dash dash watch dash dash coverage", "npm test --watch --coverage"),
         ])
     func flags(heard: String, expected: String) {
@@ -42,6 +43,8 @@ private func ruled(_ text: String) -> String {
             ("exit code one means it failed", "exit code 1 means it failed"),
             ("use port three thousand one", "use port 3001"),
             ("on line twenty, then", "on line 20, then"),
+            ("it fails with error four oh four", "it fails with error 404"),
+            ("check error code two", "check error code 2"),
         ])
     func numbers(heard: String, expected: String) {
         #expect(ruled(heard) == expected)
@@ -83,6 +86,17 @@ private func ruled(_ text: String) -> String {
             "Version control is hard.",
             "line up the boxes",
             "Look at error handling first.",
+            "Let me dash a quick note off.",
+            "Plan dash B is fine.",
+            "Then dash I think we're done.",
+            "She made a mad dash I said.",
+            "Use the CLI dash API for that.",
+            "It hit the same error three times.",
+            "Drop me a line one of these days.",
+            "status: two people are out sick",
+            "The ship left port two days ago.",
+            "It's a two hundred page report.",
+            "We did three hundred code reviews.",
         ])
     func everydayEnglish(text: String) {
         #expect(ruled(text) == text)

@@ -20,19 +20,23 @@ enum SpokenRules {
 
     /// "dash m" → -m, "dash L A" → -la, "dash capital X" → -X. Only single
     /// letters (or a short run of capitals the model wrote for spelled
-    /// letters), and never after "a" or "the": "a dash of salt" is food.
+    /// letters), and only right after a lowercase word that could be a
+    /// command or another flag: "commit dash m", not "a dash of salt",
+    /// "Plan dash B" or "had to dash I think".
     static func shortFlags(_ text: String) -> [Edit] {
         let letter = #"(?:(?:capital|cap|uppercase) )?[A-Za-z]\.?(?![A-Za-z0-9_'])"#
         // Later letters: not "I", which is far more often the next sentence's "I".
         let more = #"(?: (?:(?:capital|cap|uppercase) )?(?!I\b)[A-Za-z]\.?(?![A-Za-z0-9_']))*"#
-        let pattern = #"(\b[A-Za-z']+[ ,]+)?\b[Dd]ash ((?:"# + letter + more + #")|[A-Z]{2,4}\b)"#
-        return TextRules.edits(pattern, in: text) { match in
-            let before = match[1]
-            let previous = before.trimmingCharacters(in: CharacterSet(charactersIn: " ,")).lowercased()
-            if notBeforeDash.contains(previous) { return nil }
+        let pattern = #"(?<= )\b[Dd]ash ((?:"# + letter + more + #")|[A-Z]{2,4}\b)"#
+        return TextRules.edits(pattern, in: text) { match, before in
+            let previous = TextRules.lastWord(before)
+            // "commit dash a dash m": the word before the second is the first flag.
+            let afterFlag = TextRules.lastWord(String(before.dropLast(previous.count + 1))).lowercased() == "dash"
+            let command = previous.first?.isLowercase == true && previous.last?.isLetter == true
+            guard afterFlag || (command && !notBeforeDash.contains(previous)) else { return nil }
             var letters = ""
             var capital = false
-            for word in match[2].split(separator: " ") {
+            for word in match[1].split(separator: " ") {
                 if ["capital", "cap", "uppercase"].contains(word.lowercased()) {
                     capital = true
                     continue
@@ -42,13 +46,15 @@ enum SpokenRules {
                 capital = false
             }
             guard !letters.isEmpty else { return nil }
-            return before + "-" + letters
+            return "-" + letters
         }
     }
 
-    /// Words before "dash" that make it the English noun.
+    /// Lowercase words before "dash" that make it English: the noun, or the verb.
     private static let notBeforeDash: Set<String> = [
         "a", "an", "the", "mad", "quick", "little", "made", "em", "en", "one", "this", "that", "my", "final", "last",
+        "to", "me", "and", "or", "but", "so", "then", "will", "would", "could", "should", "must", "can", "just",
+        "i", "you", "we", "they", "he", "she", "it", "us", "them", "had", "have", "has", "plan", "of", "another",
     ]
 
     /// After "dash dash", words that mean it isn't a flag.
@@ -65,7 +71,10 @@ enum SpokenRules {
         let pattern =
             #"(?i)\b("# + anchors + #")((?: colon)?[: ]+)("# + Numbers.word + #"(?:[ -]+(?:"#
             + Numbers.word + #"|point|dot))*)\b"#
-        return TextRules.edits(pattern, in: text) { match in
+        return TextRules.edits(pattern, in: text) { match, before in
+            let anchor = match[1].lowercased()
+            // "drop me a line one of these days", "in line two at a time".
+            if anchor == "line", ["a", "in"].contains(TextRules.lastWord(before).lowercased()) { return nil }
             let words = match[3].lowercased().split(whereSeparator: { $0 == " " || $0 == "-" }).map(String.init)
             let versions = match[1].lowercased() == "version"
             // A "point" outside a version, or at the end, isn't part of the number.
@@ -85,7 +94,10 @@ enum SpokenRules {
                 used -= 1
             }
             let digits = parts.map(Numbers.digits)
-            guard !digits.isEmpty, digits.allSatisfy({ $0 != nil }) else { return nil }
+            guard !digits.isEmpty, digits.allSatisfy({ $0 != nil }), let first = Int(digits[0]!) else { return nil }
+            // Ports have two digits or more ("left port two days ago" isn't one),
+            // and a bare error or status is a code ("the same error three times").
+            if first < (Self.smallest[anchor] ?? 0) { return nil }
             let rest = words.dropFirst(used)
             guard rest.isEmpty else {
                 // Only the leading run converts; keep the rest as written.
@@ -97,6 +109,11 @@ enum SpokenRules {
             return match[1] + match[2] + digits.map { $0! }.joined(separator: ".")
         }
     }
+
+    /// The smallest number each anchor takes. Others take any.
+    private static let smallest: [String: Int] = [
+        "port": 10, "localhost": 10, "local host": 10, "error": 100, "status": 100, "http": 100,
+    ]
 
     /// "a four oh four" → a 404, "a five hundred error" → a 500 error. HTTP
     /// status codes said the way people say them, after a word that makes it
@@ -114,7 +131,10 @@ enum SpokenRules {
         let hundreds =
             #"(one|two|three|four|five) hundred(?:[ -]+(?:and[ -]+)?("# + Numbers.word + #"(?:[ -]+"#
             + Numbers.word + #")?))?"#
-        let after = #"(?i)\b(?:"# + ohForm + "|" + hundreds + #")(?= (?:error|response|status|page|code)\b)"#
+        // "a four oh four page", but not "a two hundred page report".
+        let after =
+            #"(?i)\b(?:"# + ohForm + #"(?= (?:error|response|status|page|code)\b)|"# + hundreds
+            + #"(?= (?:error|response|status)\b))"#
         let taken = edits.map(\.range)
         edits += TextRules.edits(after, in: text) { match in
             let spoken = match[0].lowercased().split(whereSeparator: { $0 == " " || $0 == "-" }).map(String.init)
