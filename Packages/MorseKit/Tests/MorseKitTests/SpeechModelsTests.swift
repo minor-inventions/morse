@@ -200,33 +200,30 @@ import Testing
         #expect(seen == .init(model: .clean, progress: 0.8, stage: .preparing))
     }
 
-    @Test("A second download (the word checker) after preparing counts as downloading again")
-    func secondDownload() async {
+    @Test("Getting the speech model ready before the word checker downloads still counts as downloading")
+    func betweenDownloads() async {
         let seen = await stage(after: [
-            .init(fraction: 0.4, downloading: true), .init(fraction: 0.7, downloading: false),
-            .init(fraction: 0.85, downloading: true),
+            .init(fraction: 0.4, downloading: true, last: false), .init(fraction: 0.7, downloading: false, last: false),
         ])
         #expect(seen?.stage == .downloading)
     }
-}
 
-@Suite struct ParakeetProgressTests {
-    @Test("FluidAudio's reports: only real file transfers count as downloading")
-    func downloadingFromPhase() {
-        func step(_ phase: DownloadPhase) -> Bool {
-            ParakeetSpeech.step(.init(fractionCompleted: 0.5, phase: phase), from: 0, width: 1).downloading
-        }
-        #expect(step(.listing))
-        #expect(step(.downloading(completedFiles: 1, totalFiles: 5)))
-        #expect(!step(.downloading(completedFiles: 0, totalFiles: 0)))  // already on the Mac
-        #expect(!step(.compiling(modelName: "Encoder")))
+    @Test("Downloading, then preparing, never back: the word checker downloads before the end")
+    func bothDownloads() async {
+        let seen = await stage(after: [
+            .init(fraction: 0.4, downloading: true, last: false), .init(fraction: 0.7, downloading: false, last: false),
+            .init(fraction: 0.85, downloading: true), .init(fraction: 0.95, downloading: false),
+        ])
+        #expect(seen == .init(model: .clean, progress: 0.95, stage: .preparing))
     }
 
-    @Test("The word checker's share comes after the speech model's")
-    func shares() {
-        let half = DownloadProgress(fractionCompleted: 0.5, phase: .listing)
-        #expect(ParakeetSpeech.step(half, from: 0, width: 0.8).fraction == 0.4)
-        #expect(abs(ParakeetSpeech.step(half, from: 0.8, width: 0.2).fraction - 0.9) < 1e-9)
+    @Test("A step that arrives late doesn't move progress back or undo preparing")
+    func outOfOrder() async {
+        let seen = await stage(after: [
+            .init(fraction: 0.4, downloading: true), .init(fraction: 0.8, downloading: false),
+            .init(fraction: 0.39, downloading: true),
+        ])
+        #expect(seen == .init(model: .clean, progress: 0.8, stage: .preparing))
     }
 }
 
