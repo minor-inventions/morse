@@ -31,9 +31,13 @@ public struct LoadStep: Equatable, Sendable {
     /// Whether files are being downloaded right now (as opposed to read from the Mac
     /// or made ready to run).
     public var downloading: Bool
+    /// Whether this comes from the last model of the load. A load can fetch two
+    /// (the speech model, then the word checker): between them it's still downloading.
+    public var last: Bool
 
-    public init(fraction: Double, downloading: Bool) {
+    public init(fraction: Double, downloading: Bool, last: Bool = true) {
         self.fraction = fraction
         self.downloading = downloading
+        self.last = last
     }
 }
