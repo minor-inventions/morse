@@ -32,6 +32,8 @@ public struct Trigger: Sendable {
         case sound(loud: Bool)
         /// Time passed. Send it at `deadline`.
         case tick
+        /// The pill was clicked: the same as a tap, whichever keys are set.
+        case click
     }
 
     public enum Command: Equatable, Sendable {
@@ -127,6 +129,14 @@ public struct Trigger: Sendable {
 
         case (.handsFree(let lastSound), .down(let key)) where canTap(key):
             state = .stopping(key, lastSound: lastSound)
+
+        case (.idle, .click):
+            state = .handsFree(lastSound: time)
+            commands.append(.listen)
+
+        case (.handsFree, .click):
+            state = .idle
+            commands.append(.finish)
 
         case (.handsFree, .sound(loud: true)):
             state = .handsFree(lastSound: time)

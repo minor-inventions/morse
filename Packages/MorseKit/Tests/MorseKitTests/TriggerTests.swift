@@ -237,3 +237,42 @@ private struct Run {
         #expect(run.at(1, .down(.main)) == [.listen])
     }
 }
+
+@Suite struct PillClickTests {
+    @Test(
+        "Clicking the idle pill starts hands-free, clicking again finishes",
+        arguments: [
+            Trigger.Layout.oneKey(lone: false), .oneKey(lone: true), .twoKeys(holdLone: false, tapLone: true),
+        ])
+    func clickToTalk(layout: Trigger.Layout) {
+        var run = Run(layout)
+        #expect(run.at(0, .click) == [.listen])
+        #expect(run.trigger.isHandsFree)
+        #expect(run.at(5, .click) == [.finish])
+        #expect(!run.trigger.isListening)
+    }
+
+    @Test("A click finishes hands-free started with the key")
+    func clickFinishesTap() {
+        var run = Run()
+        run.at(0, .down(.main))
+        run.at(0.1, .up(.main))
+        #expect(run.at(4, .click) == [.finish])
+    }
+
+    @Test("A click while holding the key does nothing")
+    func clickWhileHolding() {
+        var run = Run()
+        run.at(0, .down(.main))
+        run.at(0.5, .tick)
+        #expect(run.at(1, .click) == [])
+        #expect(run.at(2, .up(.main)) == [.finish])
+    }
+
+    @Test("Esc cancels hands-free started with a click")
+    func escapeAfterClick() {
+        var run = Run()
+        run.at(0, .click)
+        #expect(run.at(2, .escape) == [.discard])
+    }
+}

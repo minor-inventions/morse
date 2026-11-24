@@ -38,6 +38,12 @@ public enum Pill: Equatable, Sendable {
         return CGRect(x: x, y: y, width: size.width, height: size.height)
     }
 
+    /// How long hands-free has been listening, as the pill shows it: 0:12, 2:05.
+    public static func clock(_ seconds: Double) -> String {
+        let whole = max(0, Int(seconds))
+        return "\(whole / 60):" + String(format: "%02d", whole % 60)
+    }
+
     /// Loudness (RMS) as 0...1 for the level bars, on a log scale so a soft voice
     /// still moves them: silence is 0, a loud voice (0.1 and up) is 1.
     public static func level(_ loudness: Float) -> Double {

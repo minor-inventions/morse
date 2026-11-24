@@ -9,21 +9,44 @@ import SwiftUI
 /// and where; this only draws it.
 @MainActor
 final class PillPanel {
-    /// What the view draws. Changed only through `show` and `level`.
+    /// What the view draws. Changed only through this class.
     @Observable final class Model {
         var pill = Pill.idle
         /// Recent voice levels, 0...1, oldest first: seven bars.
         var levels = [Double](repeating: 0, count: 7)
+        /// The pointer is over the idle line.
+        var hovering = false
+        /// The key to name when hovering, like ⌥Space.
+        var key = ""
+        /// When listening started, for the hands-free clock.
+        var since = Date.now
+        @ObservationIgnored var click: () -> Void = {}
     }
 
     /// Room around the pill for its shadow. The window is this much bigger than
     /// the largest pill, and the pill sits at its bottom center.
     private static let size = CGSize(width: 240, height: 56)
     private static let shadowRoom: CGFloat = 8
+    /// Where the pointer counts as over the pill: wider and taller than the faint
+    /// line, so it's easy to hit. Measured from the panel's bottom center.
+    private static let hotArea = CGSize(width: 130, height: 46)
 
     private let model = Model()
     private let panel: NSPanel
     private var observers: [NSObjectProtocol] = []
+    private var mouse: [Any] = []
+
+    /// Clicking the pill: start talking hands-free, or finish.
+    var onClick: () -> Void {
+        get { model.click }
+        set { model.click = newValue }
+    }
+
+    /// The key that starts and stops hands-free, shown when hovering.
+    var key: String {
+        get { model.key }
+        set { model.key = newValue }
+    }
 
     init() {
         panel = NSPanel(
@@ -37,9 +60,9 @@ final class PillPanel {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        // Nothing in the pill is clickable yet: clicks go to whatever is under it.
+        // Clicks go to whatever is under the panel, except while the pointer is over the pill.
         panel.ignoresMouseEvents = true
-        panel.contentView = NSHostingView(rootView: PillView(model: model))
+        panel.contentView = ClickThroughHost(rootView: PillView(model: model))
         place()
         panel.orderFrontRegardless()
 
@@ -47,7 +70,7 @@ final class PillPanel {
         let center = NotificationCenter.default
         let workspace = NSWorkspace.shared.notificationCenter
         // Delivered on the main queue, so the panel moves before the next frame.
-        // The panel lives as long as the app, so the observers are never removed.
+        // The panel lives as long as the app, so observers and monitors are never removed.
         let replace: @Sendable (Notification) -> Void = { [weak self] _ in
             MainActor.assumeIsolated { self?.place() }
         }
@@ -59,20 +82,46 @@ final class PillPanel {
             workspace.addObserver(
                 forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main, using: replace),
         ]
+
+        // Hover: where the pointer is, from mouse moves over any app. Watching the
+        // pointer's position needs no permission; nothing about it is kept.
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+        if let global = NSEvent.addGlobalMonitorForEvents(
+            matching: moves,
+            handler: { [weak self] _ in
+                MainActor.assumeIsolated { self?.pointerMoved() }
+            })
+        {
+            mouse.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(
+            matching: moves,
+            handler: { [weak self] event in
+                MainActor.assumeIsolated { self?.pointerMoved() }
+                return event
+            })
+        {
+            mouse.append(local)
+        }
     }
 
     func show(_ pill: Pill) {
         guard pill != model.pill else { return }
-        if pill == .listening || pill == .handsFree {
+        let wasListening = model.pill == .listening || model.pill == .handsFree
+        if pill == .listening || pill == .handsFree, !wasListening {
             model.levels = model.levels.map { _ in 0 }
+            model.since = .now
         }
         model.pill = pill
         place()
+        pointerMoved()
     }
 
     #if DEBUG
         /// For `MORSE_SNAPSHOTS`: the panel, to capture it.
         var window: NSPanel { panel }
+        /// For `MORSE_SNAPSHOTS`: draw the hover state.
+        func hover(_ on: Bool) { model.hovering = on }
     #endif
 
     /// The latest voice level, 0...1. The bars scroll left as levels come in.
@@ -87,11 +136,30 @@ final class PillPanel {
         frame.origin.y -= Self.shadowRoom
         if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
+
+    /// The pill takes the mouse only where it can be clicked: the idle line (to start
+    /// talking) and hands-free (to finish). Everywhere else, clicks pass through.
+    private func pointerMoved() {
+        let frame = panel.frame
+        let area = CGRect(
+            x: frame.midX - Self.hotArea.width / 2, y: frame.minY, width: Self.hotArea.width,
+            height: Self.hotArea.height)
+        let over = area.contains(NSEvent.mouseLocation)
+        let clickable = model.pill == .idle || model.pill == .handsFree
+        panel.ignoresMouseEvents = !(over && clickable)
+        let hovering = over && model.pill == .idle
+        if model.hovering != hovering { model.hovering = hovering }
+    }
+}
+
+/// A hosting view that takes the first click, so the pill works without Morse
+/// being the active app (and without becoming it).
+private final class ClickThroughHost<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// Draws one `Pill` state, bottom-centered in the panel.
 struct PillView: View {
-
     let model: PillPanel.Model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -104,23 +172,61 @@ struct PillView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Size changes are quick and quiet; they happen on every dictation.
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.pill)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.hovering)
     }
 
     @ViewBuilder private var pill: some View {
         switch model.pill {
+        case .idle where model.hovering:
+            Button(action: model.click) {
+                Text(model.key)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.horizontal, 14)
+                    .frame(height: 30)
+                    .background(HUD())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Talk to Morse")
         case .idle:
             Capsule()
                 .fill(.black.opacity(0.28))
                 .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
                 .frame(width: 40, height: 8)
                 .accessibilityLabel("Morse")
-        case .listening, .handsFree:
+        case .listening:
             LevelBars(levels: model.levels)
                 .padding(.horizontal, 12)
                 .frame(height: 30)
                 .background(HUD())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Morse is listening")
+        case .handsFree:
+            HStack(spacing: 8) {
+                LevelBars(levels: model.levels)
+                TimelineView(.periodic(from: model.since, by: 1)) { context in
+                    Text(Pill.clock(context.date.timeIntervalSince(model.since)))
+                        .font(.system(size: 12).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.8))
+                }
+                Button(action: model.click) {
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(.white)
+                        .frame(width: 7, height: 7)
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(.white.opacity(0.16)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Finish")
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 5)
+            .frame(height: 30)
+            .background(HUD())
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Morse is listening hands-free")
         case .working:
             HStack(spacing: 4) {
                 ForEach([1.0, 0.6, 0.3], id: \.self) { opacity in
