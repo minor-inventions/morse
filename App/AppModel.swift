@@ -138,7 +138,6 @@ final class AppModel {
         }
         keyMonitor.catchEscape(trigger.isListening)
         schedule()
-        showPill()
     }
 
     /// Shows the phase in the pill, and reads the voice level 20 times a second while
