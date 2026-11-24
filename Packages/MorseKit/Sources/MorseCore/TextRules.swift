@@ -47,6 +47,12 @@ public struct TextRules: Sendable {
     /// leaves it if nil. `transform` gets the whole match, then each group
     /// ("" if it didn't take part).
     public static func edits(_ pattern: String, in text: String, _ transform: ([String]) -> String?) -> [Edit] {
+        edits(pattern, in: text) { groups, _ in transform(groups) }
+    }
+
+    /// `edits`, with `transform` also getting the text before the match, for
+    /// rules that look at the word before ("a dash" is the noun).
+    public static func edits(_ pattern: String, in text: String, _ transform: ([String], String) -> String?) -> [Edit] {
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let source = text as NSString
         return regex.matches(in: text, range: NSRange(location: 0, length: source.length)).compactMap { match in
@@ -54,8 +60,14 @@ public struct TextRules: Sendable {
                 let range = match.range(at: index)
                 return range.location == NSNotFound ? "" : source.substring(with: range)
             }
-            guard let replacement = transform(groups), let range = Range(match.range) else { return nil }
+            let before = source.substring(to: match.range.location)
+            guard let replacement = transform(groups, before), let range = Range(match.range) else { return nil }
             return Edit(range: range, replacement: replacement)
         }
+    }
+
+    /// The last word of `text`, as written ("" if none).
+    static func lastWord(_ text: String) -> String {
+        String(text.reversed().drop(while: { $0 == " " }).prefix(while: { !$0.isWhitespace }).reversed())
     }
 }

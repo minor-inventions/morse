@@ -3,6 +3,11 @@ import Foundation
 extension TextRules {
     /// Morse's rules, in the order they run.
     public static let standard = TextRules([
+        // Numbers first: "localhost five thousand" → "localhost 5000" → localhost:5000.
+        TextRule(id: "numbers", edits: SpokenRules.anchoredNumbers),
+        TextRule(id: "http-codes", edits: SpokenRules.httpCodes),
+        TextRule(id: "long-flags", edits: SpokenRules.longFlags),
+        TextRule(id: "short-flags", edits: SpokenRules.shortFlags),
         TextRule(id: "ports", edits: CodeRules.ports),
         TextRule(id: "underscores", edits: CodeRules.underscores),
         TextRule(id: "dot-files", edits: CodeRules.dotFiles),
@@ -17,9 +22,9 @@ extension TextRules {
 /// Each rule needs something that never happens in plain English ("the at",
 /// "underscore" between two names), so ordinary sentences come through as said.
 enum CodeRules {
-    /// "local host3000", "localhost 8080", "localhost colon 5173" → localhost:3000.
+    /// "local host3000", "localhost 8080", "localhost colon 5173", "localhost: 5000" → localhost:3000.
     static func ports(_ text: String) -> [Edit] {
-        TextRules.edits(#"(?i)\blocal ?host(?::| colon | ?)(\d{2,5})\b"#, in: text) { "localhost:\($0[1])" }
+        TextRules.edits(#"(?i)\blocal ?host(?:: ?| colon | ?)(\d{2,5})\b"#, in: text) { "localhost:\($0[1])" }
     }
 
     /// "test underscore pipeline" → test_pipeline, "a p. i. underscore key" → API_KEY.
