@@ -192,8 +192,10 @@ public struct WordList: Hashable, Sendable {
         }
         guard var start, var end, !dotInGap else { return nil }
         // "_" joins the words either side: "api underscore key" → "api_key".
-        if written.hasPrefix("_"), first < words.count { start = min(start, words[first].gapStart) }
-        if written.hasSuffix("_"), index < words.count,
+        // A name that only starts or ends with one (__init__) stands on its own.
+        let joins = written.allSatisfy { $0 == "_" }
+        if joins, first < words.count { start = min(start, words[first].gapStart) }
+        if joins, index < words.count,
             text[end..<words[index].range.lowerBound].allSatisfy(\.isWhitespace)
         {
             end = words[index].range.lowerBound

@@ -1,0 +1,26 @@
+{
+  "name": "holdout",
+  "voices": ["Samantha", "Daniel", "Karen"],
+  "prompts": [
+    { "id": "git-rebase", "say": "Run git rebase dash i on main before you push.", "expected": "Run git rebase -i on main before you push.", "codeWords": ["git rebase -i"] },
+    { "id": "git-cherry-pick", "say": "Do a git cherry pick of that commit, then git stash pop.", "expected": "Do a git cherry-pick of that commit, then git stash pop.", "codeWords": ["git cherry-pick", "git stash pop"] },
+    { "id": "pnpm-add", "say": "Run pnpm add dash D vitest in the web package.", "expected": "Run pnpm add -D vitest in the web package.", "codeWords": ["pnpm add -D", "vitest"] },
+    { "id": "cargo-release", "say": "Build it with cargo build dash dash release and check the binary size.", "expected": "Build it with cargo build --release and check the binary size.", "codeWords": ["cargo build --release"] },
+    { "id": "pip-requirements", "say": "Run pip install dash r requirements dot txt inside the venv.", "expected": "Run pip install -r requirements.txt inside the venv.", "codeWords": ["pip install -r", "requirements.txt"] },
+    { "id": "docker-compose", "say": "Edit the Dockerfile, then run docker compose up dash d.", "expected": "Edit the Dockerfile, then run docker compose up -d.", "codeWords": ["Dockerfile", "docker compose up -d"] },
+    { "id": "kubectl-pods", "say": "Use cube control get pods dash n staging to see what crashed.", "expected": "Use kubectl get pods -n staging to see what crashed.", "codeWords": ["kubectl get pods -n"] },
+    { "id": "curl-post", "say": "Hit it with curl dash X POST on localhost colon five thousand.", "expected": "Hit it with curl -X POST on localhost:5000.", "codeWords": ["curl -X POST", "localhost:5000"] },
+    { "id": "ssh-key", "say": "S S H into the box with dash i id underscore rsa.", "expected": "SSH into the box with -i id_rsa.", "codeWords": ["ssh", "id_rsa"] },
+    { "id": "python-property", "say": "Add at property to the name method and at dataclass to the class.", "expected": "Add @property to the name method and @dataclass to the class.", "codeWords": ["@property", "@dataclass"] },
+    { "id": "tsconfig-strict", "say": "Turn on strict in tsconfig dot json and fix the type errors.", "expected": "Turn on strict in tsconfig.json and fix the type errors.", "codeWords": ["tsconfig.json"] },
+    { "id": "node-env", "say": "Set NODE underscore E N V to production in the deploy script.", "expected": "Set NODE_ENV to production in the deploy script.", "codeWords": ["NODE_ENV"] },
+    { "id": "react-onchange-ref", "say": "Pass an on change prop to the input and keep a use ref for focus.", "expected": "Pass an onChange prop to the input and keep a useRef for focus.", "codeWords": ["onChange", "useRef"] },
+    { "id": "swift-published", "say": "Mark it at Published in the view model and use at StateObject in the view.", "expected": "Mark it @Published in the view model and use @StateObject in the view.", "codeWords": ["@Published", "@StateObject"] },
+    { "id": "rust-derive", "say": "Put hash square bracket derive Debug on the struct and drop the unwrap.", "expected": "Put #[derive(Debug)] on the struct and drop the unwrap.", "codeWords": ["#[derive(Debug)]"] },
+    { "id": "go-mod-tidy", "say": "Run go mod tidy, then go test dot slash dot dot dot.", "expected": "Run go mod tidy, then go test ./...", "codeWords": ["go mod tidy", "go test ./..."] },
+    { "id": "gitignore-node-modules", "say": "Add node underscore modules to the dot gitignore file.", "expected": "Add node_modules to the .gitignore file.", "codeWords": ["node_modules", ".gitignore"] },
+    { "id": "http-404-header", "say": "Return a four oh four and set the Content dash Type header to JSON.", "expected": "Return a 404 and set the Content-Type header to JSON.", "codeWords": ["404", "Content-Type"] },
+    { "id": "jest-watch", "say": "Run jest dash dash watch and fix the failing snapshot.", "expected": "Run jest --watch and fix the failing snapshot.", "codeWords": ["jest --watch"] },
+    { "id": "vite-dev-port", "say": "Use the dev script in package dot json, then open localhost colon five one seven three.", "expected": "Use the dev script in package.json, then open localhost:5173.", "codeWords": ["package.json", "localhost:5173"] }
+  ]
+}
