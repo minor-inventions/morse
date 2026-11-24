@@ -351,6 +351,19 @@ struct PillView: View {
             .frame(maxWidth: 500)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(problem.message)
+        case .hint(let key):
+            Button(action: model.click) {
+                Text(Pill.hintMessage(key: key))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .padding(.horizontal, 14)
+                    .frame(height: 30)
+                    .background(HUD())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Pill.hintMessage(key: key))
+            .accessibilityHint("Click to talk to Morse")
         case .download(let download):
             HStack(spacing: 8) {
                 Text(download.message)
