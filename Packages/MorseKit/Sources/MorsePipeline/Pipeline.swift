@@ -160,8 +160,10 @@ public struct Pipeline: Sendable {
         await speech.prepare(words: words(for: context))
     }
 
-    /// `samples` are 16 kHz mono. Throws if the speech model fails.
-    public func run(_ samples: [Float], context: Context, mode: Mode) async throws -> Dictation {
+    /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
+    /// gets a span for each stage.
+    public func run(_ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil) async throws -> Dictation {
+        let trace = trace ?? Trace()
         // Too short to tell a blocked mic from a quick press.
         guard samples.count >= Audio.shortest else { return Dictation(outcome: .skip(.silence), took: nil) }
         let level = Audio.loudness(samples)
@@ -177,10 +179,10 @@ public struct Pipeline: Sendable {
         // the list writes them the user's way ("app model dot swift" →
         // AppModel.swift), then rules fix what no list can hold, in code
         // places only ("local host3000" → localhost:3000), then cleanup.
-        let heard = try await speech.transcribe(samples, words: list)
-        let spelled = list.revise(heard)
+        let heard = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
+        let spelled = trace.measure("spelling") { list.revise(heard) }
         let rulesStarted = ContinuousClock.now
-        let revision = rules.apply(to: spelled, in: context.place)
+        let revision = trace.measure("rules") { rules.apply(to: spelled, in: context.place) }
         let rulesTook = rulesStarted.duration(to: .now)
         let text = revision.text
         let took = started.duration(to: .now)
@@ -190,7 +192,7 @@ public struct Pipeline: Sendable {
         guard !text.isEmpty else { return done(.skip(.noWords)) }
         guard mode == .clean else { return done(.paste(text)) }
 
-        let (pasted, report) = await clean(text)
+        let (pasted, report) = await trace.measure("cleanup") { await clean(text) }
         return done(.paste(pasted), cleanup: report)
     }
 
