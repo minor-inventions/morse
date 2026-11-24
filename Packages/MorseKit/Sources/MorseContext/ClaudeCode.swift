@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// Finds the project Claude Code is working on in the terminal in front, from
 /// the process tree alone: no Accessibility, no reading the screen.
@@ -9,18 +10,12 @@ public struct ClaudeCodeFinder: Sendable {
         self.table = table
     }
 
-    /// Terminals by bundle ID, with the names of helper processes their shells
-    /// run under when those aren't children of the app itself.
-    static let terminals: [String: [String]] = [
-        "com.apple.Terminal": [],
-        "com.mitchellh.ghostty": [],
-        "com.googlecode.iterm2": ["iTermServer"],
-        "dev.warp.Warp-Stable": [],
-        "dev.warp.Warp-Preview": [],
-    ]
+    /// Helper processes a terminal's shells run under when those aren't
+    /// children of the app itself, by bundle ID. Which apps are terminals is `Place`'s call.
+    static let helpers: [String: [String]] = ["com.googlecode.iterm2": ["iTermServer"]]
 
     public static func isTerminal(_ app: FrontApp) -> Bool {
-        app.bundleID.map { terminals[$0] != nil } ?? false
+        Place(app) == .terminal
     }
 
     /// The working folder of the `claude` process running in `app`, if `app`
@@ -28,9 +23,8 @@ public struct ClaudeCodeFinder: Sendable {
     /// and which tab is showing can't be told from processes; the one started
     /// most recently is taken, as the likeliest one being used.
     public func projectFolder(for app: FrontApp) -> URL? {
-        guard let bundleID = app.bundleID, let helpers = Self.terminals[bundleID], let pid = app.pid else {
-            return nil
-        }
+        guard Self.isTerminal(app), let pid = app.pid else { return nil }
+        let helpers = app.bundleID.flatMap { Self.helpers[$0] } ?? []
         let processes = table.all()
         var children: [Int32: [RunningProcess]] = [:]
         for process in processes { children[process.parent, default: []].append(process) }

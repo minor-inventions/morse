@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 
+@testable import MorseContext
 @testable import MorseCore
 @testable import MorsePipeline
 @testable import MorseSpeech
@@ -95,12 +96,36 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         #expect(await model.listenedFor == words)
     }
 
-    @Test("Code patterns are spelled after the word list: ports, underscores")
+    @Test("Rules run after the word list, in code places: ports, underscores")
     func spellsPatterns() async throws {
         let words = WordList(parsing: "dot p y -> .py\ndot pie -> .py")
         let model = FakeSpeech(reply: "Run test underscore pipeline dot pie on local host3000.")
-        let result = try await Pipeline(speech: model, words: words).run(speech, context: Context(), mode: .dictate)
+        let result = try await Pipeline(speech: model, words: words).run(
+            speech, context: Context(place: .terminal), mode: .dictate)
         #expect(result.outcome == .paste("Run test_pipeline.py on localhost:3000."))
+        // Sources and spans only: ".py" from the list, then the "_" and the ":".
+        #expect(result.changes.map(\.source) == ["words", "ports", "underscores"])
+        #expect(result.changes.map(\.range) == [17..<20, 29..<34, 8..<9])
+    }
+
+    @Test("In prose apps, and apps Morse doesn't know, rules leave the text as said")
+    func noRulesInProse() async throws {
+        let model = FakeSpeech(reply: "Run test underscore pipeline on local host3000.")
+        for context in [Context(), Context(frontApp: FrontApp(name: "Notes", bundleID: "com.apple.Notes"))] {
+            let result = try await Pipeline(speech: model).run(speech, context: context, mode: .dictate)
+            #expect(result.outcome == .paste("Run test underscore pipeline on local host3000."))
+            #expect(result.changes.isEmpty)
+        }
+    }
+
+    @Test("The user's words beat rules: a rule never rewrites what the list wrote")
+    func userWordsWin() async throws {
+        // Without the list, the underscore rule would make this test_pipeline.
+        let words = WordList(parsing: "test underscore pipeline -> test underscore pipeline")
+        let model = FakeSpeech(reply: "Say test underscore pipeline here.")
+        let result = try await Pipeline(speech: model, words: words).run(
+            speech, context: Context(place: .terminal), mode: .dictate)
+        #expect(result.outcome == .paste("Say test underscore pipeline here."))
     }
 
     @Test("Editing the word file changes the next dictation, no restart")

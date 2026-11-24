@@ -62,6 +62,21 @@ import Testing
         #expect(report.medianMilliseconds == 45)
         #expect(report.worstMilliseconds == 90)
     }
+
+    @Test("Rule fire counts add up across clips, most first")
+    func fired() {
+        let none = WordErrors(errors: 0, words: 1)
+        let clips = [
+            ClipResult(id: "a", heard: "x", missing: [], errors: none, milliseconds: 1, fired: ["ports": 1]),
+            ClipResult(
+                id: "b", heard: "x", missing: [], errors: none, milliseconds: 1, fired: ["flags": 2, "ports": 1],
+                rulesMicroseconds: 80),
+        ]
+        #expect(Report(clips: clips).fired == ["ports": 2, "flags": 2])
+        #expect(Report(clips: clips).firedSummary == "flags 2, ports 2")
+        #expect(Report(clips: clips).worstRulesMicroseconds == 80)
+        #expect(Report(clips: []).firedSummary == "none")
+    }
 }
 
 @Suite struct TestSetTests {

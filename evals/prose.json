@@ -1,0 +1,132 @@
+{
+  "name": "prose",
+  "voices": [
+    "Samantha",
+    "Daniel",
+    "Karen"
+  ],
+  "prompts": [
+    {
+      "id": "salt",
+      "say": "Add a dash of salt and stir it for two minutes.",
+      "expected": "Add a dash of salt and stir it for two minutes.",
+      "codeWords": [
+        "dash of salt"
+      ]
+    },
+    {
+      "id": "five-minutes",
+      "say": "I'll be there in five minutes, save me a seat.",
+      "expected": "I'll be there in five minutes, save me a seat.",
+      "codeWords": [
+        "in five minutes"
+      ]
+    },
+    {
+      "id": "minus-two",
+      "say": "It's minus two degrees outside, so bring a coat.",
+      "expected": "It's minus two degrees outside, so bring a coat.",
+      "codeWords": [
+        "minus two degrees"
+      ]
+    },
+    {
+      "id": "underscore-verb",
+      "say": "I want to underscore how much the team helped this year.",
+      "expected": "I want to underscore how much the team helped this year.",
+      "codeWords": [
+        "underscore how much"
+      ]
+    },
+    {
+      "id": "local-host",
+      "say": "Our local host will meet us at the station.",
+      "expected": "Our local host will meet us at the station.",
+      "codeWords": [
+        "local host"
+      ]
+    },
+    {
+      "id": "mad-dash",
+      "say": "She made a mad dash to the airport and just caught the flight.",
+      "expected": "She made a mad dash to the airport and just caught the flight.",
+      "codeWords": [
+        "dash to the airport"
+      ]
+    },
+    {
+      "id": "in-line",
+      "say": "We waited in line for twenty minutes at the bakery.",
+      "expected": "We waited in line for twenty minutes at the bakery.",
+      "codeWords": [
+        "line for twenty minutes"
+      ]
+    },
+    {
+      "id": "ship-port",
+      "say": "The ship left port at eight in the morning.",
+      "expected": "The ship left port at eight in the morning.",
+      "codeWords": [
+        "port at eight"
+      ]
+    },
+    {
+      "id": "version-two",
+      "say": "Version two of the plan is much better than the first one.",
+      "expected": "Version two of the plan is much better than the first one.",
+      "codeWords": [
+        "Version two"
+      ]
+    },
+    {
+      "id": "at-least",
+      "say": "Look on the bright side, at least nobody got hurt.",
+      "expected": "Look on the bright side, at least nobody got hurt.",
+      "codeWords": [
+        "at least"
+      ]
+    },
+    {
+      "id": "dash-i",
+      "say": "I had to dash, I think I left the oven on.",
+      "expected": "I had to dash, I think I left the oven on.",
+      "codeWords": [
+        "dash",
+        "I think"
+      ]
+    },
+    {
+      "id": "perfect-ten",
+      "say": "He scored a perfect ten and the crowd went wild.",
+      "expected": "He scored a perfect ten and the crowd went wild.",
+      "codeWords": [
+        "perfect ten"
+      ]
+    },
+    {
+      "id": "four-oh-five",
+      "say": "Call me at four oh five if the meeting runs late.",
+      "expected": "Call me at four oh five if the meeting runs late.",
+      "codeWords": [
+        "four",
+        "five"
+      ]
+    },
+    {
+      "id": "five-hundred",
+      "say": "There were five hundred errors in the report, mostly typos.",
+      "expected": "There were five hundred errors in the report, mostly typos.",
+      "codeWords": [
+        "five hundred errors"
+      ]
+    },
+    {
+      "id": "dot-the-i",
+      "say": "Dot the i's and cross the t's before you send it.",
+      "expected": "Dot the i's and cross the t's before you send it.",
+      "codeWords": [
+        "Dot the"
+      ]
+    }
+  ]
+}

@@ -98,6 +98,9 @@ final class AppModel {
     /// What was in front when the key went down, with its project's words,
     /// looked up while the user talks.
     private var context: Task<Context, Never>?
+    /// What kind of place was in front, known at once: if the project's words
+    /// aren't ready in time, rules still run in a terminal.
+    private var place = Place.prose
     /// How long key release → paste may wait for the project's words.
     private static let longestContextWait: Duration = .milliseconds(100)
 
@@ -360,6 +363,7 @@ final class AppModel {
     /// scan nor the word checker's setup lands between key release and paste.
     private func lookUpContext() {
         let front = FrontApp.current()
+        place = Place(front)
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
@@ -416,7 +420,7 @@ final class AppModel {
         do {
             // Usually ready long before the key comes up. After a quick tap it
             // may not be: paste on time without the project's words.
-            var context = Context()
+            var context = Context(place: place)
             if let lookup = self.context {
                 let waited = ContinuousClock.now
                 if let ready = await Context.ready(lookup, within: Self.longestContextWait) {

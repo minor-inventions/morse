@@ -1,31 +1,34 @@
 import Foundation
 
+extension TextRules {
+    /// Morse's rules, in the order they run.
+    public static let standard = TextRules([
+        TextRule(id: "ports", edits: CodeRules.ports),
+        TextRule(id: "underscores", edits: CodeRules.underscores),
+        TextRule(id: "dot-files", edits: CodeRules.dotFiles),
+        TextRule(id: "attributes", edits: CodeRules.attributes),
+    ])
+}
+
 /// Code that follows a pattern rather than a list: a port after localhost,
 /// words joined by a said "underscore", a dot file, an attribute. Runs after
-/// the word lists, on what the speech model wrote.
+/// the word lists, on what the speech model wrote, in code places only.
 ///
 /// Each rule needs something that never happens in plain English ("the at",
 /// "underscore" between two names), so ordinary sentences come through as said.
-public enum CodePatterns {
-    public static func apply(_ text: String) -> String {
-        var text = ports(text)
-        text = underscores(text)
-        text = dotFiles(text)
-        return attributes(text)
-    }
-
+enum CodeRules {
     /// "local host3000", "localhost 8080", "localhost colon 5173" → localhost:3000.
-    static func ports(_ text: String) -> String {
-        replace(#"(?i)\blocal ?host(?::| colon | ?)(\d{2,5})\b"#, in: text) { "localhost:\($0[1])" }
+    static func ports(_ text: String) -> [Edit] {
+        TextRules.edits(#"(?i)\blocal ?host(?::| colon | ?)(\d{2,5})\b"#, in: text) { "localhost:\($0[1])" }
     }
 
     /// "test underscore pipeline" → test_pipeline, "a p. i. underscore key" → API_KEY.
     /// Capitals when the first part is spelled letters or an acronym, else lowercase.
-    static func underscores(_ text: String) -> String {
+    static func underscores(_ text: String) -> [Edit] {
         let letters = #"(?:\b[A-Za-z]\.? ){2,}"#  // "a p. i. " or "A P I "
         let word = #"\b[A-Za-z][A-Za-z0-9]*"#
         let pattern = "(\(letters)|\(word)\\s)(?:underscore\\s+\(word)(?:\\s|$|(?=[.,;:!?])))+"
-        return replace(pattern, in: text) { match in
+        return TextRules.edits(pattern, in: text) { match in
             var parts = match[0].components(separatedBy: "underscore").map {
                 $0.trimmingCharacters(in: .whitespaces)
             }
@@ -54,16 +57,16 @@ public enum CodePatterns {
 
     /// "the.env" → "the .env": the model glues a said "dot" onto the word before,
     /// which is right for "AppModel.swift" but not for a dot file after "the".
-    static func dotFiles(_ text: String) -> String {
+    static func dotFiles(_ text: String) -> [Edit] {
         let before = "the|a|an|in|to|into|this|that|your|my|our|of|from|and|or|with|its"
         let files = "env|gitignore|zshrc|bashrc|npmrc|nvmrc|dockerignore|prettierrc|eslintrc|editorconfig|github"
-        return replace("(?i)\\b(\(before))\\.(\(files))\\b", in: text) { "\($0[1]) .\($0[2])" }
+        return TextRules.edits("(?i)\\b(\(before))\\.(\(files))\\b", in: text) { "\($0[1]) .\($0[2])" }
     }
 
     /// "the at state wrapper" → "the @State wrapper". After "the", "a" or "an",
     /// "at" can't be the preposition, so it's an attribute or decorator.
-    static func attributes(_ text: String) -> String {
-        replace(#"\b([Tt]he|[Aa]n?) at ([a-z][a-z]+)\b"#, in: text) { match in
+    static func attributes(_ text: String) -> [Edit] {
+        TextRules.edits(#"\b([Tt]he|[Aa]n?) at ([a-z][a-z]+)\b"#, in: text) { match in
             let name = match[2]
             if notAttributes.contains(name) { return nil }
             let written = lowercaseAttributes.contains(name) ? name : name.prefix(1).uppercased() + name.dropFirst()
@@ -81,26 +84,4 @@ public enum CodePatterns {
         "unknown", "main", "discardableresult", "property", "staticmethod", "classmethod", "dataclass",
         "abstractmethod", "override", "cache", "wraps", "contextmanager", "pytest",
     ]
-
-    /// Replaces each match with what `transform` returns, or leaves it if nil.
-    /// `transform` gets the whole match, then each group ("" if it didn't take part).
-    private static func replace(_ pattern: String, in text: String, _ transform: ([String]) -> String?)
-        -> String
-    {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
-        let source = text as NSString
-        var out = ""
-        var copied = 0
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)) {
-            let groups = (0..<match.numberOfRanges).map { index in
-                let range = match.range(at: index)
-                return range.location == NSNotFound ? "" : source.substring(with: range)
-            }
-            guard let replacement = transform(groups) else { continue }
-            out += source.substring(with: NSRange(location: copied, length: match.range.location - copied))
-            out += replacement
-            copied = match.range.location + match.range.length
-        }
-        return out + source.substring(from: copied)
-    }
 }
