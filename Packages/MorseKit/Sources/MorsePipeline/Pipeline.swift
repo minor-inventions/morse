@@ -114,7 +114,9 @@ public enum CleanupReport: Sendable, Equatable {
 /// tests and in `just eval`.
 public struct Pipeline: Sendable {
     public let speech: any SpeechToText
-    /// Read on every run, so edits to the word file apply to the next dictation.
+    /// Words shipped with Morse. The project's and the user's words win over these.
+    public let starter: WordList
+    /// The user's words. Read on every run, so edits to the word file apply to the next dictation.
     public let words: any WordSource
     /// Nil when the user hasn't added a key: `.clean` then pastes the plain text.
     public let cleanup: (any Cleanup)?
@@ -122,19 +124,22 @@ public struct Pipeline: Sendable {
     public let cleanupTimeout: Duration
 
     public init(
-        speech: any SpeechToText, words: any WordSource = WordList.empty, cleanup: (any Cleanup)? = nil,
-        cleanupTimeout: Duration = .seconds(4)
+        speech: any SpeechToText, starter: WordList = .empty, words: any WordSource = WordList.empty,
+        cleanup: (any Cleanup)? = nil, cleanupTimeout: Duration = .seconds(4)
     ) {
         self.speech = speech
+        self.starter = starter
         self.words = words
         self.cleanup = cleanup
         self.cleanupTimeout = cleanupTimeout
     }
 
-    /// The words a run with `context` will use: the context's, then the
-    /// pipeline's own sources on top, so the user's words win clashes.
+    /// The words a run with `context` will use: the starter list, the context's
+    /// on top, then the user's, so the user's words win clashes. The order is
+    /// also the word checker's priority: it keeps the last terms when there are
+    /// too many, so a long starter list gives way to the project's and the user's.
     public func words(for context: Context) -> WordList {
-        context.words.adding(words.load())
+        starter.adding(context.words).adding(words.load())
     }
 
     /// Gets the speech model ready for `context`'s words while the user is
@@ -157,9 +162,10 @@ public struct Pipeline: Sendable {
         let list = words(for: context)
         // Two steps: the model listens for the listed words, so it hears
         // "parakeet" rather than "parapet"; then the list writes them the
-        // user's way ("app model dot swift" → AppModel.swift).
+        // user's way ("app model dot swift" → AppModel.swift). Patterns no list
+        // can hold come last: "local host3000" → localhost:3000.
         let heard = try await speech.transcribe(samples, words: list)
-        let text = list.spell(heard)
+        let text = CodePatterns.apply(list.spell(heard))
         let took = started.duration(to: .now)
         guard !text.isEmpty else { return Dictation(outcome: .skip(.noWords), took: took) }
         guard mode == .clean else { return Dictation(outcome: .paste(text), took: took) }

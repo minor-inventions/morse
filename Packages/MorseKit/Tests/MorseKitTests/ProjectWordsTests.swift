@@ -460,6 +460,27 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         #expect(result.outcome == .paste("rename app_model"))
     }
 
+    @Test("The project's words win over the starter list, and the user's win over both")
+    func layers() async throws {
+        let starter = WordList(entries: [.init(said: "app model", written: "app model")])
+        let project = WordList(entries: [.init(said: "app model", written: "AppModel")])
+        let pipeline = Pipeline(speech: Heard(text: "rename app model"), starter: starter)
+        let result = try await pipeline.run(speech, context: Context(words: project), mode: .dictate)
+        #expect(result.outcome == .paste("rename AppModel"))
+    }
+
+    @Test("A long starter list never pushes the user's or the project's words out of the word checker")
+    func starterGoesFirst() {
+        func plain(_ prefix: String, _ count: Int) -> WordList {
+            WordList(entries: (0..<count).map { .init(said: "\(prefix) term\($0)", written: "\(prefix)\($0)") })
+        }
+        let pipeline = Pipeline(speech: Heard(text: ""), starter: plain("starter", 300), words: plain("mine", 10))
+        let terms = ParakeetSpeech.boostTerms(for: pipeline.words(for: Context(words: plain("project", 90))))
+        #expect(terms.count == 100)
+        #expect(terms.filter { $0.hasPrefix("mine") }.count == 10)
+        #expect(terms.filter { $0.hasPrefix("project") }.count == 90)
+    }
+
     @Test("No project, dictation as before")
     func noProject() async throws {
         let result = try await Pipeline(speech: Heard(text: "open app model dot swift"))
