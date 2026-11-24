@@ -69,8 +69,9 @@ End of a session: `retro`, and `handoff` if work is unfinished. Details in each 
   Check `Audio.loudness` first.
 - **New engines go behind the protocol** (`SpeechToText`, `Cleanup`). The app never imports a
   vendor SDK directly.
-- **Minimal UI.** The menu bar mark (`·–` idle, `●` listening, `…` working, `·!` problem) and
-  one small popover. No onboarding wizards, badges or toggles nobody asked for.
+- **Minimal UI.** The menu bar mark (`·–` idle, `●` listening, `…` working, `·!` problem),
+  the pill at the bottom of the screen (`docs/adr/0004-bottom-pill.md`), and one small
+  popover. No onboarding wizards, badges or toggles nobody asked for.
 - **Signing.** Builds are signed with Savi's Apple Development identity (team `7V37E9XS66`)
   so macOS keeps Microphone and Accessibility grants. If grants vanish, check signing first.
 - **Swift 6 strict concurrency.** No `@unchecked Sendable` without a comment saying why it's
