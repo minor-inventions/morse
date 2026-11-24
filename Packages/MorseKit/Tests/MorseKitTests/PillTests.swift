@@ -126,6 +126,10 @@ struct ProblemTests {
                 Problem.pasteNotAllowed, "Copied, not pasted. Morse needs Accessibility to paste.", "Allow…",
                 Problem.Fix.systemSettings("Privacy_Accessibility")
             ),
+            (
+                .keyNeedsAccessibility("Left ⌥"), "Allow Accessibility so Left ⌥ reaches Morse.", "Allow…",
+                .systemSettings("Privacy_Accessibility")
+            ),
             (.noSound, "No sound from the microphone.", "Open Settings", .systemSettings("Privacy_Microphone")),
             (
                 .micNotAllowed, "Morse isn't allowed to use the microphone.", "Open Settings",
