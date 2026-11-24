@@ -1,0 +1,72 @@
+import CoreGraphics
+import MorseCore
+import Testing
+
+@Suite("The pill at the bottom of the screen")
+struct PillTests {
+    @Test(
+        "Shows what Morse is doing",
+        arguments: [
+            (Pill.Phase.idle, false, Pill.idle),
+            (.loading, false, .idle),
+            (.listening, false, .listening),
+            (.listening, true, .handsFree),
+            (.working, false, .working),
+            (.working, true, .working),
+            (.problem, false, .idle),
+        ])
+    func state(phase: Pill.Phase, handsFree: Bool, expected: Pill) {
+        #expect(Pill(phase, handsFree: handsFree) == expected)
+    }
+
+    // A 1440×900 screen with a 24 pt menu bar.
+    let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let size = CGSize(width: 120, height: 30)
+
+    @Test("Sits just above the Dock, centered")
+    func aboveDock() {
+        let visible = CGRect(x: 0, y: 70, width: 1440, height: 806)  // Dock 70 pt tall
+        let frame = Pill.frame(size: size, screen: screen, visible: visible)
+        #expect(frame == CGRect(x: 660, y: 80, width: 120, height: 30))
+    }
+
+    @Test("Sits near the bottom edge when the Dock is hidden or the app is full screen")
+    func noDock() {
+        let frame = Pill.frame(size: size, screen: screen, visible: screen)
+        #expect(frame == CGRect(x: 660, y: 12, width: 120, height: 30))
+    }
+
+    @Test("Stays clear of a Dock on the left, centered in the space that's left")
+    func dockOnLeft() {
+        let visible = CGRect(x: 80, y: 0, width: 1360, height: 876)
+        let frame = Pill.frame(size: size, screen: screen, visible: visible)
+        #expect(frame == CGRect(x: 700, y: 12, width: 120, height: 30))
+    }
+
+    @Test("Works on a second display placed to the right")
+    func secondDisplay() {
+        let second = CGRect(x: 1440, y: 0, width: 1920, height: 1080)
+        let visible = CGRect(x: 1440, y: 0, width: 1920, height: 1055)
+        let frame = Pill.frame(size: size, screen: second, visible: visible)
+        #expect(frame == CGRect(x: 2340, y: 12, width: 120, height: 30))
+    }
+
+    @Test(
+        "Voice level: silence is flat, a loud voice is full",
+        arguments: [
+            (Float(0), 0.0),
+            (Audio.silence, 0.0),
+            (Float(0.1), 1.0),
+            (Float(0.5), 1.0),
+        ])
+    func level(loudness: Float, expected: Double) {
+        #expect(Pill.level(loudness) == expected)
+    }
+
+    @Test("Voice level rises with loudness")
+    func levelRises() {
+        let soft = Pill.level(0.01)
+        let normal = Pill.level(0.03)
+        #expect(soft > 0 && soft < normal && normal < 1)
+    }
+}

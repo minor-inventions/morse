@@ -1,4 +1,5 @@
 import AVFoundation
+import AppKit
 import MorseAudio
 import MorseContext
 import MorseCore
@@ -16,7 +17,9 @@ import Observation
 final class AppModel {
     enum Phase { case loading, idle, listening, working, problem }
 
-    private(set) var phase = Phase.loading
+    private(set) var phase = Phase.loading {
+        didSet { showPill() }
+    }
     private(set) var status = "Getting ready…"
     private(set) var lastText: String?
 
@@ -47,6 +50,10 @@ final class AppModel {
     /// user's chosen model before it's pasted.
     let cleanup = CleanupSettings()
     let keyMonitor = KeyMonitor()
+    /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
+    private let pill = PillPanel()
+    /// Feeds the pill's voice level while listening.
+    private var levels: Task<Void, Never>?
     private var trigger: Trigger
     private var timer: Task<Void, Never>?
     private let recorder = Recorder()
@@ -140,9 +147,46 @@ final class AppModel {
         schedule()
     }
 
+    /// Shows the phase in the pill, and reads the voice level 20 times a second while
+    /// listening (from audio already being recorded; nothing is kept).
+    private func showPill() {
+        let shown: Pill.Phase =
+            switch phase {
+            case .loading: .loading
+            case .idle: .idle
+            case .listening: .listening
+            case .working: .working
+            case .problem: .problem
+            }
+        pill.show(Pill(shown, handsFree: trigger.isHandsFree))
+        if phase == .listening, levels == nil {
+            let recorder = recorder
+            levels = Task { [weak self] in
+                while !Task.isCancelled {
+                    guard let self else { return }
+                    pill.level(Pill.level(recorder.loudness(lastSeconds: 0.05)))
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            }
+        } else if phase != .listening {
+            levels?.cancel()
+            levels = nil
+        }
+    }
+
     #if DEBUG
         /// For `MORSE_SNAPSHOTS`: act as if a key was pressed.
         func simulate(_ event: Trigger.Event) { handle(event) }
+
+        /// For `MORSE_SNAPSHOTS`: show a pill state with a made-up level, and the panel to capture.
+        func snapshotPill(_ shown: Pill, level: Double) -> NSWindow {
+            pill.show(shown)
+            for step in 0..<7 { pill.level(level * [0.3, 0.7, 1, 0.75, 0.45, 0.8, 0.4][step]) }
+            return pill.window
+        }
+
+        /// For `MORSE_SNAPSHOTS`: back to showing what Morse is really doing.
+        func snapshotPillDone() { showPill() }
     #endif
 
     /// Wakes the trigger at its deadline, and once a second while hands-free

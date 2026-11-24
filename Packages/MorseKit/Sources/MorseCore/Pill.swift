@@ -1,0 +1,49 @@
+import CoreGraphics
+import Foundation
+
+/// The pill at the bottom center of the screen: what it shows and where it sits.
+/// Plain values, so the app's panel only draws what this decides.
+public enum Pill: Equatable, Sendable {
+    /// A faint line. Clicks pass through it.
+    case idle
+    /// The key is held: the live voice level.
+    case listening
+    /// Tapped on: the live voice level until it's tapped off.
+    case handsFree
+    /// Between letting go and the paste.
+    case working
+
+    /// What the app is doing, in the app's own terms.
+    public enum Phase: Sendable { case loading, idle, listening, working, problem }
+
+    public init(_ phase: Phase, handsFree: Bool) {
+        switch phase {
+        case .listening: self = handsFree ? .handsFree : .listening
+        case .working: self = .working
+        case .loading, .idle, .problem: self = .idle
+        }
+    }
+
+    /// Gap between the pill and the Dock, or the bottom edge when there's no Dock below.
+    public static let aboveDock: CGFloat = 10
+    public static let aboveEdge: CGFloat = 12
+
+    /// Where a pill of `size` sits on a screen: centered in the space apps get, just
+    /// above the Dock, or near the bottom edge when the Dock is hidden, on the side, or
+    /// an app is full screen. AppKit coordinates (y grows upward).
+    public static func frame(size: CGSize, screen: CGRect, visible: CGRect) -> CGRect {
+        let dockBelow = visible.minY > screen.minY
+        let y = dockBelow ? visible.minY + aboveDock : screen.minY + aboveEdge
+        let x = (visible.midX - size.width / 2).rounded()
+        return CGRect(x: x, y: y, width: size.width, height: size.height)
+    }
+
+    /// Loudness (RMS) as 0...1 for the level bars, on a log scale so a soft voice
+    /// still moves them: silence is 0, a loud voice (0.1 and up) is 1.
+    public static func level(_ loudness: Float) -> Double {
+        guard loudness > Audio.silence else { return 0 }
+        let low = log10(Double(Audio.silence))
+        let high = log10(0.1)
+        return min(1, max(0, (log10(Double(loudness)) - low) / (high - low)))
+    }
+}

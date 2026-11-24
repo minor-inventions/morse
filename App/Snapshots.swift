@@ -60,6 +60,13 @@
             save(window, to: folder.appendingPathComponent("settings-shortcuts-two-keys.png"))
             model.keys = keys
 
+            for (name, shown) in [("idle", Pill.idle), ("listening", .listening), ("working", .working)] {
+                let panel = model.snapshotPill(shown, level: 0.9)
+                try? await Task.sleep(for: .milliseconds(400))
+                save(panel, to: folder.appendingPathComponent("pill-\(name).png"))
+            }
+            model.snapshotPillDone()
+
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LISTEN"] != nil {
                 window.close()
                 await shootHandsFree(into: folder)
