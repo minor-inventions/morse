@@ -27,13 +27,13 @@ public actor ParakeetSpeech: SpeechToText {
     }
 
     /// Downloads the model on first use (about 400 MB, plus 100 MB for the
-    /// word checker), then loads it. `progress` gets 0...1 while downloading.
+    /// word checker), then loads it. `progress` gets each step, 0...1 for the whole load.
     /// `boosting: false` skips the word checker; word lists are then only
     /// applied as text replacements.
     public static func load(
         _ model: SpeechModel = .standard,
         boosting: Bool = true,
-        progress: @escaping @Sendable (Double) -> Void = { _ in }
+        progress: @escaping @Sendable (LoadStep) -> Void = { _ in }
     ) async throws -> ParakeetSpeech {
         guard let version = version(of: model) else { throw Unsupported(model: model.name) }
         // FluidAudio's debug and info lines can include what was said (the word
@@ -42,7 +42,7 @@ public actor ParakeetSpeech: SpeechToText {
         let share = boosting ? 0.8 : 1
         let models = try await AsrModels.downloadAndLoad(
             version: version,
-            progressHandler: { progress($0.fractionCompleted * share) })
+            progressHandler: { progress(step($0, from: 0, width: share)) })
         let manager = AsrManager(config: .default)
         try await manager.loadModels(models)
         let layers = await manager.decoderLayerCount
@@ -52,7 +52,7 @@ public actor ParakeetSpeech: SpeechToText {
             do {
                 ctcModels = try await CtcModels.downloadAndLoad(
                     variant: .ctc110m,
-                    progressHandler: { progress(share + $0.fractionCompleted * (1 - share)) })
+                    progressHandler: { progress(step($0, from: share, width: 1 - share)) })
             } catch {
                 // Dictation still works without it; word lists apply as text only.
                 log.error(
@@ -64,9 +64,21 @@ public actor ParakeetSpeech: SpeechToText {
 
     /// For `SpeechModels`: loads a model, reporting progress on the main actor.
     public static func loader(
-        _ model: SpeechModel, progress: @escaping @MainActor @Sendable (Double) -> Void
+        _ model: SpeechModel, progress: @escaping @MainActor @Sendable (LoadStep) -> Void
     ) async throws -> any SpeechToText {
-        try await load(model) { fraction in Task { @MainActor in progress(fraction) } }
+        try await load(model) { step in Task { @MainActor in progress(step) } }
+    }
+
+    /// One of FluidAudio's progress reports, as a share of the whole load. A model
+    /// already on the Mac reports "downloading" with no files: that isn't a download.
+    static func step(_ progress: DownloadProgress, from start: Double, width: Double) -> LoadStep {
+        let downloading =
+            switch progress.phase {
+            case .listing: true
+            case .downloading(_, let total): total > 0
+            case .compiling: false
+            }
+        return LoadStep(fraction: start + progress.fractionCompleted * width, downloading: downloading)
     }
 
     static func supports(_ model: SpeechModel) -> Bool { version(of: model) != nil }

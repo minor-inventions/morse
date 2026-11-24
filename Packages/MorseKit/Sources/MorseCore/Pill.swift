@@ -17,18 +17,37 @@ public enum Pill: Equatable, Sendable {
     case locked(String?)
     /// What went wrong, with its one fix. Stays until dismissed, fixed, or the next dictation.
     case problem(Problem)
+    /// First run: the speech model is downloading, or being made ready after it.
+    case download(Download)
+
+    public enum Download: Equatable, Sendable {
+        /// 0...1 of the whole first-time setup.
+        case downloading(Double)
+        case preparing
+
+        public var message: String {
+            switch self {
+            case .downloading(let fraction): "Downloading the speech model · \(Int(fraction * 100))%"
+            case .preparing: "Preparing the speech model"
+            }
+        }
+    }
 
     /// What the app is doing, in the app's own terms.
     public enum Phase: Sendable { case loading, idle, listening, working, problem }
 
     /// `blockedBy` is set while keys are blocked: the front app's name, or "" if unknown.
-    public init(_ phase: Phase, handsFree: Bool, problem: Problem? = nil, blockedBy: String? = nil) {
+    /// `download` is set while the speech model downloads for the first time.
+    public init(
+        _ phase: Phase, handsFree: Bool, problem: Problem? = nil, download: Download? = nil, blockedBy: String? = nil
+    ) {
         let idle = blockedBy.map { Pill.locked($0.isEmpty ? nil : $0) } ?? .idle
         switch phase {
         case .listening: self = handsFree ? .handsFree : .listening
         case .working: self = .working
         case .problem: self = problem.map(Pill.problem) ?? idle
-        case .loading, .idle: self = idle
+        case .loading: self = download.map(Pill.download) ?? idle
+        case .idle: self = idle
         }
     }
 
@@ -64,7 +83,7 @@ public enum Pill: Equatable, Sendable {
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
         case .handsFree, .problem: break
-        case .listening, .working: return nil
+        case .listening, .working, .download: return nil
         }
         return CGRect(
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)

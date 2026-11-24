@@ -10,14 +10,40 @@ import Observation
 @MainActor
 @Observable
 public final class SpeechModels {
-    /// Downloads (if needed) and loads a model. Progress is 0...1.
+    /// Downloads (if needed) and loads a model, reporting each step.
     public typealias Loader =
-        @Sendable (SpeechModel, _ progress: @escaping @MainActor @Sendable (Double) -> Void) async throws ->
+        @Sendable (SpeechModel, _ progress: @escaping @MainActor @Sendable (LoadStep) -> Void) async throws ->
         any SpeechToText
 
     public struct Loading: Equatable, Sendable {
         public var model: SpeechModel
+        /// 0...1, for the whole load: download (if any) and getting the model ready.
         public var progress: Double
+        public var stage: Stage = .opening
+
+        public enum Stage: Equatable, Sendable {
+            /// Loading from files already on the Mac: a few seconds, nothing to show.
+            case opening
+            /// Files are arriving.
+            case downloading
+            /// Downloaded; macOS is getting the model ready to run.
+            case preparing
+        }
+
+        public init(model: SpeechModel, progress: Double, stage: Stage = .opening) {
+            self.model = model
+            self.progress = progress
+            self.stage = stage
+        }
+
+        mutating func update(_ step: LoadStep) {
+            progress = step.fraction
+            if step.downloading {
+                stage = .downloading
+            } else if stage == .downloading {
+                stage = .preparing
+            }
+        }
     }
 
     /// Preferences key for the chosen model's id.
@@ -74,9 +100,14 @@ public final class SpeechModels {
         loading = Loading(model: model, progress: 0)
         let loader = loader
         let task = Task { [weak self] in
-            try await loader(model) { [weak self] fraction in
-                guard let self, self.generation == mine else { return }
-                self.loading?.progress = fraction
+            try await loader(model) { [weak self] step in
+                guard let self, self.generation == mine, var loading = self.loading else { return }
+                loading.update(step)
+                if loading.stage != self.loading?.stage {
+                    self.log.info(
+                        "\(model.id, privacy: .public): \(String(describing: loading.stage), privacy: .public)")
+                }
+                self.loading = loading
             }
         }
         self.task = task

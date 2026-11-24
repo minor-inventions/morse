@@ -99,6 +99,7 @@ final class AppModel {
         pill.onFix = { [weak self] in self?.fixProblem() }
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
         watchSecureInput()
+        watchDownload()
     }
 
     /// What to do, in a few words, for the popover.
@@ -176,7 +177,10 @@ final class AppModel {
             case .problem: .problem
             }
         pill.key = (keys.active[.tap] ?? keys.active[.main])?.label ?? ""
-        pill.show(Pill(shown, handsFree: trigger.isHandsFree, problem: currentProblem, blockedBy: blockedBy))
+        pill.show(
+            Pill(
+                shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download,
+                blockedBy: blockedBy))
         if phase == .listening, levels == nil {
             let recorder = recorder
             levels = Task { [weak self] in
@@ -189,6 +193,27 @@ final class AppModel {
         } else if phase != .listening {
             levels?.cancel()
             levels = nil
+        }
+    }
+
+    /// The first-time download, for the pill: nil when the model is already on the Mac.
+    private var download: Pill.Download? {
+        switch speechModels.loading?.stage {
+        case .downloading: .downloading(speechModels.loading?.progress ?? 0)
+        case .preparing: .preparing
+        case .opening, nil: nil
+        }
+    }
+
+    /// Shows download progress in the pill as it changes.
+    private func watchDownload() {
+        withObservationTracking {
+            _ = speechModels.loading
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.showPill()
+                self?.watchDownload()
+            }
         }
     }
 

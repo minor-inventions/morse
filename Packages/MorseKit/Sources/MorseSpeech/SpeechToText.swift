@@ -23,3 +23,17 @@ extension SpeechToText {
 
     public func prepare(words: WordList) async {}
 }
+
+/// One progress report while a model loads.
+public struct LoadStep: Equatable, Sendable {
+    /// 0...1 for the whole load.
+    public var fraction: Double
+    /// Whether files are being downloaded right now (as opposed to read from the Mac
+    /// or made ready to run).
+    public var downloading: Bool
+
+    public init(fraction: Double, downloading: Bool) {
+        self.fraction = fraction
+        self.downloading = downloading
+    }
+}

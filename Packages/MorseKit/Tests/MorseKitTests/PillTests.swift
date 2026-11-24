@@ -186,3 +186,37 @@ struct PillLockTests {
         #expect(area == CGRect(x: 210, y: 8, width: 100, height: 30))
     }
 }
+
+@Suite("First run: the speech model downloading")
+struct PillDownloadTests {
+    @Test("While loading, a download shows its progress, then preparing")
+    func shows() {
+        #expect(Pill(.loading, handsFree: false, download: .downloading(0.42)) == .download(.downloading(0.42)))
+        #expect(Pill(.loading, handsFree: false, download: .preparing) == .download(.preparing))
+        #expect(Pill(.loading, handsFree: false) == .idle)
+    }
+
+    @Test("Only while loading: a model downloading in the background after a switch doesn't show")
+    func onlyWhileLoading() {
+        #expect(Pill(.idle, handsFree: false, download: .downloading(0.5)) == .idle)
+        #expect(Pill(.listening, handsFree: false, download: .downloading(0.5)) == .listening)
+    }
+
+    @Test("Shows over the lock: the key doesn't do anything yet anyway")
+    func overLock() {
+        #expect(Pill(.loading, handsFree: false, download: .preparing, blockedBy: "Terminal") == .download(.preparing))
+    }
+
+    @Test("Says how far along it is in words")
+    func message() {
+        #expect(Pill.Download.downloading(0.42).message == "Downloading the speech model · 42%")
+        #expect(Pill.Download.downloading(0.999).message == "Downloading the speech model · 99%")
+        #expect(Pill.Download.preparing.message == "Preparing the speech model")
+    }
+
+    @Test("Clicks pass through it")
+    func clicks() {
+        let panel = CGRect(x: 0, y: 0, width: 520, height: 56)
+        #expect(Pill.clickArea(.download(.preparing), panel: panel, drawn: CGSize(width: 200, height: 30)) == nil)
+    }
+}

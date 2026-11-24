@@ -63,6 +63,7 @@
             for (name, shown) in [
                 ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
                 ("locked", .locked("Ghostty")),
+                ("downloading", .download(.downloading(0.42))), ("preparing", .download(.preparing)),
                 ("problem-paste", .problem(.pasteNotAllowed)), ("problem-mic", .problem(.noSound)),
                 ("problem-mic-start", .problem(.micWontStart)), ("problem-model", .problem(.modelFailed)),
                 ("problem-transcribe", .problem(.transcribeFailed)),
