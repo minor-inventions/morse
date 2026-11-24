@@ -66,9 +66,16 @@ public struct WordList: Hashable, Sendable {
     /// whole words, ignoring case, and allows for how the speech model writes
     /// spoken spelling: "y m. l." for "y m l", "model. swift" for "model dot swift".
     public func spell(_ text: String) -> String {
-        guard !entries.isEmpty else { return text }
+        revise(text).text
+    }
+
+    /// `spell`, with a change (source `words`) for each span a list entry
+    /// wrote. Rules never edit inside those spans, so the user's words win.
+    public func revise(_ text: String) -> Revision {
+        guard !entries.isEmpty else { return Revision(text) }
         let words = Self.words(in: text)
-        guard !words.isEmpty else { return text }
+        guard !words.isEmpty else { return Revision(text) }
+        var spans: [Range<Int>] = []
         // Longest first, so "app model dot swift" wins over "app model".
         let sorted = entries.map { (entry: $0, said: $0.said.split(separator: " ").map(String.init)) }
             .sorted { ($0.entry.said.count, $1.entry.said) > ($1.entry.said.count, $0.entry.said) }
@@ -85,7 +92,10 @@ public struct WordList: Hashable, Sendable {
                 index += 1
                 continue
             }
-            out += text[copied..<match.start] + entry.written
+            out += text[copied..<match.start]
+            let start = out.utf16.count
+            out += entry.written
+            spans.append(start..<out.utf16.count)
             copied = match.end
             index = match.next
             // "agents. m. d. first": the dot after a spelled last letter is
@@ -97,7 +107,7 @@ public struct WordList: Hashable, Sendable {
                 }
             }
         }
-        return out + text[copied...]
+        return Revision(out + text[copied...], changes: spans.map { Change(source: TextRules.words, range: $0) })
     }
 
     private struct Word {

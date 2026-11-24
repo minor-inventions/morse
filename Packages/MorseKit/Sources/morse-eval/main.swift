@@ -8,10 +8,13 @@ import MorseSpeech
 // `just eval`: runs a test set through the same pipeline the app uses and prints
 // how many prompts got every code word right, word accuracy, and speed.
 //
-//   morse-eval --set evals/synthetic.json [--all] [--words <file>] [--project <folder>] [--no-words] [--no-boost] [--mine]
+//   morse-eval --set evals/synthetic.json [--all] [--place <place>] [--words <file>] [--project <folder>]
+//              [--no-words] [--no-boost] [--mine]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
 // --all       print every prompt, not just the misses.
+// --place     where the text goes, which decides the rules that run: terminal,
+//             editor, chat or prose. Default: the set's own place, else terminal.
 // --words     a word list to use on top of Morse's starter list (never your own
 //             words.txt, so results don't depend on whose Mac it runs on).
 // --project   words from a project folder's names, as when Claude Code works there
@@ -58,10 +61,18 @@ func main() async throws {
     var words = WordList.empty
     var boosting = true
     var project: WordList?
+    var place: Place?
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPath = arguments.popFirst().map { resolve($0).path }
         case "--all": showAll = true
+        case "--place":
+            let name = arguments.popFirst() ?? ""
+            guard let chosen = Place(rawValue: name) else {
+                let names = Place.allCases.map(\.rawValue).joined(separator: ", ")
+                throw Failure(description: "--place needs one of: \(names)")
+            }
+            place = chosen
         case "--words":
             guard let path = arguments.popFirst() else { throw Failure(description: "--words needs a file") }
             let url = resolve(path)
@@ -96,7 +107,7 @@ func main() async throws {
         default:
             throw Failure(
                 description:
-                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --words <file>, --project <folder>, --no-words, --no-boost."
+                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --place <place>, --words <file>, --project <folder>, --no-words, --no-boost."
             )
         }
     }
@@ -118,11 +129,12 @@ func main() async throws {
     let speech = try await ParakeetSpeech.load(boosting: boosting)
     let pipeline = Pipeline(speech: speech, starter: starter, words: words)
     // Project words come in through the context, as in the app.
-    let context = Context(words: project ?? .empty)
+    let runPlace = place ?? set.place.flatMap(Place.init(rawValue:)) ?? .terminal
+    let context = Context(place: runPlace, words: project ?? .empty)
     let listed = pipeline.words(for: context)
     let checked =
         boosting ? "word checker on, listening for \(ParakeetSpeech.boostTerms(for: listed).count)" : "word checker off"
-    print("Model: \(speech.name), \(listed.entries.count) listed words, \(checked)\n")
+    print("Model: \(speech.name), \(listed.entries.count) listed words, \(checked), place: \(runPlace.rawValue)\n")
     let warmup = ContinuousClock.now
     _ = try await pipeline.run(clips[0], context: context, mode: .dictate)  // warms up the Neural Engine
     print("First run, with the word checker set up for this list: \(warmup.duration(to: .now).milliseconds) ms\n")
@@ -139,7 +151,11 @@ func main() async throws {
             id: prompt.id, heard: heard,
             missing: Score.missingCodeWords(in: heard, codeWords: prompt.codeWords),
             errors: Score.wordErrors(heard: heard, expected: prompt.expected),
-            milliseconds: dictation.took?.milliseconds)
+            milliseconds: dictation.took?.milliseconds,
+            fired: dictation.changes.filter { $0.source != TextRules.words }.reduce(into: [:]) {
+                $0[$1.source, default: 0] += 1
+            },
+            rulesMicroseconds: Int(dictation.rulesTook / .microseconds(1)))
         results.append(result)
 
         if showAll || !result.missing.isEmpty {
@@ -148,6 +164,11 @@ func main() async throws {
             print("    expected: \(prompt.expected)")
             print("    heard:    \(heard)")
             if !result.missing.isEmpty { print("    missed:   \(result.missing.joined(separator: ", "))") }
+            if !result.fired.isEmpty {
+                print(
+                    "    rules:    \(result.fired.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))"
+                )
+            }
         }
     }
 

@@ -16,7 +16,7 @@ acts as CTO: builds, and gives honest product advice, including "no".
 | `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed |
 | `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
 | `just test-cleanup` | Cleanup against a real provider, with timings. Needs a key (env var or Settings); costs a fraction of a cent |
-| `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt; `--words <file>` adds a word list, `--project <folder>` adds a project's names, `--no-boost` skips the word checker. `--set evals/holdout.json` scores the held-out set (20 prompts no word list was written against) |
+| `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt; `--words <file>` adds a word list, `--project <folder>` adds a project's names, `--no-boost` skips the word checker. `--set evals/holdout.json` scores the held-out set (20 prompts no word list was written against); `--set evals/prose.json` checks everyday sentences come through unchanged. `--place terminal|editor|chat|prose` sets where the text goes (default: the set's, else terminal). Also prints how often each rule fired |
 | `just run` | Build and (re)launch the app |
 | `just logs` | Stream the app's logs |
 | `just format` | Fix formatting |
@@ -29,7 +29,7 @@ Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --
 |---|---|
 | `App/` | The thin app: menu bar mark, status popover, hotkey, recording and pasting (`AppModel.swift`) |
 | `Packages/MorseKit/` | All logic, as Swift package targets, each testable without the app |
-| ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, word lists, logging |
+| ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, word lists, text rules (`docs/adr/0005-text-stages.md`), logging |
 | ↳ `MorseAudio` | Mic capture, converted to 16 kHz mono as it arrives |
 | ↳ `MorseSpeech` | `SpeechToText` protocol and its engines (Parakeet via FluidAudio today) |
 | ↳ `MorseContext` | What the user is looking at: front app, and the names in the project Claude Code runs in a terminal; selection, focused field, screen later |

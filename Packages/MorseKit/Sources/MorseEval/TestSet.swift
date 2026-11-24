@@ -7,11 +7,15 @@ public struct TestSet: Codable, Sendable {
     /// macOS `say` voices. Prompts take turns: prompt 0 gets the first voice, and so on.
     public var voices: [String]
     public var prompts: [Prompt]
+    /// Where the prompts are said: "terminal", "editor", "chat" or "prose".
+    /// Missing means terminal, since most sets are about code.
+    public var place: String?
 
-    public init(name: String, voices: [String], prompts: [Prompt]) {
+    public init(name: String, voices: [String], prompts: [Prompt], place: String? = nil) {
         self.name = name
         self.voices = voices
         self.prompts = prompts
+        self.place = place
     }
 
     public static func load(_ url: URL) throws -> TestSet {
