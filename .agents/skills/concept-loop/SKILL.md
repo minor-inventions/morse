@@ -6,8 +6,9 @@ argument-hint: "[surface or feature, or a .context/concept-loop/ folder to resum
 
 # Concept loop
 
-For UI work where the open question is *how it works*, not *how it looks*. If the interaction
-is already agreed and only the details are open, skip this and build it with `tdd`, then
+For UI work where the open question is *how it works*, and then *how it looks*. If the
+interaction is already agreed and only the look is open, start at phase 7 (Look). If only
+the details are open, skip this and build it with `tdd`, then
 check it with `emil-design-eng` and `review-animations`. If whether to build it at all is
 open, that's `grill-me` first.
 
@@ -15,7 +16,7 @@ The loop sits in front of our normal flow and hands off to it:
 
 ```
 concept-loop  →  to-spec  →  to-tickets  →  tdd  →  code-review  →  pr
-(jobs … pick … milestones)   (issue)       (slices)
+(jobs … pick … look … milestones)   (issue)       (slices)
 ```
 
 **Start with the scope in one line**: the surfaces in play, what's out, and which open PRs
@@ -37,7 +38,7 @@ someone else's open work; say so and narrow the scope.
 
 ## Human stops
 
-Five phases end on Savi's go: **Jobs, Reference frame, Pick, Milestones, Spec**. Each stop
+Six phases end on Savi's go: **Jobs, Reference frame, Pick, Look, Milestones, Spec**. Each stop
 is one short message: the board link, what's on it, and at most two questions. Savi isn't
 an engineer; ask about what the user sees and does, never about types or files. Ground,
 Diverge and Compare don't stop; they show their result at the next stop.
@@ -124,7 +125,24 @@ why, why not each other model, when to revisit, and what's still open.
 
 Stop: Savi's pick, in his words.
 
-## 7. Milestones
+## 7. Look
+
+Frames until now are wireframes in the reference frame's plain look, so the pick is about
+how it works. This phase decides how it looks, with
+[references/taste.md](references/taste.md), so it doesn't come out as the average of
+every AI-made screen:
+
+1. Savi names one primary reference app; write down the traits taken from it, and at
+   most one or two details borrowed from others.
+2. Write the token plan (`tokens.md`): colors by job, two type voices, shape and space,
+   the one human mark.
+3. Draw the picked model's key screens with only those values.
+4. Critique: a subagent that didn't draw them checks the screenshots against the defaults
+   list and the token plan. Fix until it comes back clean.
+
+Stop: Savi says the look is Morse's, or what's off.
+
+## 8. Milestones
 
 Cut the pick into milestones from [references/milestones.md](references/milestones.md).
 V0 is the smallest version that works end to end in the real app; every later one leaves
@@ -134,9 +152,9 @@ timing, a count from `just eval`).
 
 Stop: Savi agrees with the order and the cut.
 
-## 8. Spec
+## 9. Spec
 
-Draw the picked direction at 2x on the board with every state: idle, listening (hold and
+Draw the picked direction at 2x, in the agreed look, on the board with every state: idle, listening (hold and
 hands-free), working, pasted, each error, first run, empty, long text. Then write the spec
 with `to-spec`, adding to its usual sections:
 
@@ -159,6 +177,9 @@ normal flow. When a ticket is built, its PR shows the real app beside the board 
   options stop looking like one product. Pin every string, number and key.
 - **Web habits on a Mac.** Hover-only controls, custom toggles, cards with shadows, a
   colored brand header, toasts. Morse should look like it came with the Mac.
+- **The average look.** Inter, a centered column, bordered cards, uppercase labels, green
+  checks, letter avatars, "Good morning". Each is fine alone; together they read as
+  AI-made. The defaults list in [references/taste.md](references/taste.md) catches them.
 - **Explaining instead of designing.** If a frame needs a caption, hint or badge to make
   sense, the design is wrong. Savi's rule: no captions, no counts, no hint badges.
 - **Defaults that choose for the user.** Savi picks models and vendors himself, and so do

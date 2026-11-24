@@ -18,7 +18,7 @@ the `.claude/skills` symlink.
 | [retro](retro/SKILL.md) | Turn a session's mistakes into checks so they don't happen again |
 | [handoff](handoff/SKILL.md) | Leave a note so a fresh session can pick up the work |
 | [run-morse](run-morse/SKILL.md) | Build, launch, read logs, take screenshots, fix permission problems |
-| [concept-loop](concept-loop/SKILL.md) | Design a surface whose shape is open: jobs, ground, 4 to 6 interaction models, compare, Savi picks, milestones, spec |
+| [concept-loop](concept-loop/SKILL.md) | Design a surface whose shape is open: jobs, ground, 4 to 6 interaction models, compare, Savi picks, the look (one reference, a token plan, a check against AI-made defaults), milestones, spec |
 | [emil-design-eng](emil-design-eng/SKILL.md) | UI polish and the small details that make an interface feel right |
 | [animate](animate/SKILL.md) | Build one animation, deciding first whether it should move at all |
 | [review-animations](review-animations/SKILL.md) | Review motion against a strict bar before it ships |
