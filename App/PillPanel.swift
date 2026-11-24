@@ -46,8 +46,10 @@ final class PillPanel {
         // Follow the screen you're working on, and the Dock as it moves or hides.
         let center = NotificationCenter.default
         let workspace = NSWorkspace.shared.notificationCenter
+        // Delivered on the main queue, so the panel moves before the next frame.
+        // The panel lives as long as the app, so the observers are never removed.
         let replace: @Sendable (Notification) -> Void = { [weak self] _ in
-            Task { @MainActor in self?.place() }
+            MainActor.assumeIsolated { self?.place() }
         }
         observers = [
             center.addObserver(

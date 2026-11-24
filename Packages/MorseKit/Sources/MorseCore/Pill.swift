@@ -6,9 +6,9 @@ import Foundation
 public enum Pill: Equatable, Sendable {
     /// A faint line. Clicks pass through it.
     case idle
-    /// The key is held: red dot and live level.
+    /// The key is held: the live voice level.
     case listening
-    /// Tapped on: red dot and live level until it's tapped off.
+    /// Tapped on: the live voice level until it's tapped off.
     case handsFree
     /// Between letting go and the paste.
     case working

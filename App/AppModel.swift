@@ -156,7 +156,8 @@ final class AppModel {
             let recorder = recorder
             levels = Task { [weak self] in
                 while !Task.isCancelled {
-                    self?.pill.level(Pill.level(recorder.loudness(lastSeconds: 0.05)))
+                    guard let self else { return }
+                    pill.level(Pill.level(recorder.loudness(lastSeconds: 0.05)))
                     try? await Task.sleep(for: .milliseconds(50))
                 }
             }
@@ -176,6 +177,9 @@ final class AppModel {
             for step in 0..<7 { pill.level(level * [0.3, 0.7, 1, 0.75, 0.45, 0.8, 0.4][step]) }
             return pill.window
         }
+
+        /// For `MORSE_SNAPSHOTS`: back to showing what Morse is really doing.
+        func snapshotPillDone() { showPill() }
     #endif
 
     /// Wakes the trigger at its deadline, and once a second while hands-free

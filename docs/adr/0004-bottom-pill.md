@@ -15,9 +15,9 @@ just above the Dock, or near the bottom edge when the Dock is hidden or on the s
 app is full screen. It's always there:
 
 - idle: a faint short line; with the pointer over it, it grows and shows the key, and a
-  click starts hands-free listening;
+  click starts hands-free listening (#27);
 - listening: the live voice level, nothing else; hands-free adds a timer and a finish
-  button;
+  button (#27);
 - working: three dots until the paste.
 
 It's a borderless panel that floats over every app and Space and never becomes key, so
