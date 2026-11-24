@@ -82,19 +82,75 @@ struct PillClockTests {
 
 @Suite("Where the pill takes clicks")
 struct PillClickAreaTests {
+    let drawn = CGSize(width: 90, height: 30)
+
     @Test(
-        "Only the idle line and hands-free take clicks",
+        "Only states with something to click take clicks",
         arguments: [
-            (Pill.idle, true), (.handsFree, true), (.listening, false), (.working, false),
+            (Pill.idle, true), (.handsFree, true), (.problem(.noSound), true), (.listening, false), (.working, false),
         ])
     func clickable(pill: Pill, takesClicks: Bool) {
-        #expect((Pill.clickArea(pill, panel: CGRect(x: 0, y: 0, width: 240, height: 56)) != nil) == takesClicks)
+        let area = Pill.clickArea(pill, panel: CGRect(x: 0, y: 0, width: 520, height: 56), drawn: drawn)
+        #expect((area != nil) == takesClicks)
     }
 
-    @Test("The area sits on the drawn pill, bottom-centered, not the whole panel")
-    func idleArea() {
-        let panel = CGRect(x: 600, y: 72, width: 240, height: 56)
-        let area = Pill.clickArea(.idle, panel: panel)
-        #expect(area == CGRect(x: 670, y: 80, width: 100, height: 30))
+    @Test("The area is the drawn pill, bottom-centered, not the whole panel")
+    func drawnArea() {
+        let panel = CGRect(x: 600, y: 72, width: 520, height: 56)
+        let area = Pill.clickArea(.handsFree, panel: panel, drawn: drawn)
+        #expect(area == CGRect(x: 815, y: 80, width: 90, height: 30))
+    }
+
+    @Test("The faint idle line is easy to hit: at least 100 by 30")
+    func idleMinimum() {
+        let panel = CGRect(x: 0, y: 0, width: 520, height: 56)
+        let area = Pill.clickArea(.idle, panel: panel, drawn: CGSize(width: 40, height: 8))
+        #expect(area == CGRect(x: 210, y: 8, width: 100, height: 30))
+    }
+}
+
+@Suite("Problems in the pill")
+struct ProblemTests {
+    @Test("A problem shows instead of the idle line, and only while Morse is stuck on it")
+    func shows() {
+        #expect(Pill(.problem, handsFree: false, problem: .noSound) == .problem(.noSound))
+        #expect(Pill(.problem, handsFree: false, problem: nil) == .idle)
+        #expect(Pill(.idle, handsFree: false, problem: .noSound) == .idle)
+        #expect(Pill(.listening, handsFree: false, problem: .noSound) == .listening)
+    }
+
+    @Test(
+        "Each problem says what happened and offers its one fix",
+        arguments: [
+            (
+                Problem.pasteNotAllowed, "Copied, not pasted. Morse needs Accessibility to paste.", "Allow…",
+                Problem.Fix.systemSettings("Privacy_Accessibility")
+            ),
+            (.noSound, "No sound from the microphone.", "Open Settings", .systemSettings("Privacy_Microphone")),
+            (.modelFailed, "Couldn't load the speech model.", "Settings…", .morseSettings("speech")),
+            (.cleanup("Your key was refused."), "Your key was refused.", "Settings…", .morseSettings("cleanup")),
+        ])
+    func fix(problem: Problem, message: String, button: String, fix: Problem.Fix) {
+        #expect(problem.message == message)
+        #expect(problem.fix?.label == button)
+        #expect(problem.fix?.action == fix)
+    }
+
+    @Test(
+        "Some problems have nothing to fix",
+        arguments: [
+            (Problem.micWontStart, "Couldn't start the microphone."), (.transcribeFailed, "Couldn't transcribe that."),
+        ])
+    func noFix(problem: Problem, message: String) {
+        #expect(problem.fix == nil)
+        #expect(problem.message == message)
+    }
+
+    @Test("System Settings pages open by their standard address")
+    func settingsURL() {
+        #expect(
+            Problem.Fix.systemSettings("Privacy_Accessibility").url?.absoluteString
+                == "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        #expect(Problem.Fix.morseSettings("speech").url == nil)
     }
 }

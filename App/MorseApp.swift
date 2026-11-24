@@ -8,7 +8,7 @@ struct MorseApp: App {
         MenuBarExtra {
             StatusView(model: model)
         } label: {
-            Text(model.mark).snapshots(model)
+            Text(model.mark).snapshots(model).modifier(OpensSettings(model: model))
         }
         .menuBarExtraStyle(.window)
 

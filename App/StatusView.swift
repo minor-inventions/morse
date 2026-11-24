@@ -10,6 +10,9 @@ struct StatusView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.status)
                 .fixedSize(horizontal: false, vertical: true)
+            if let fix = model.currentProblem?.fix {
+                Button(fix.label) { model.fixProblem() }
+            }
             if let last = model.lastText {
                 FixWords(text: last, model: model)
                     .id(last)
