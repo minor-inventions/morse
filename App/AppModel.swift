@@ -120,16 +120,15 @@ final class AppModel {
         keyMonitor.catchEscape(false)
         trigger = Trigger(keys.layout)
         keyMonitor.use(keys)
+        // A lone modifier is only heard with Accessibility. macOS shows nothing if it's allowed.
+        if keys.needsAccessibility { _ = Inserter.isAllowed(prompt: true) }
         if phase == .idle { status = "Ready. \(howTo)" }
         showPill()  // The hint names the key.
     }
 
     private func prepare() async {
-        // Ask for both permissions up front: Morse is useless without them.
-        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
-            _ = await AVCaptureDevice.requestAccess(for: .audio)
-        }
-        _ = Inserter.isAllowed(prompt: true)
+        // Nothing is asked for here: the microphone on the first dictation, Accessibility
+        // on the first paste (or when a lone-modifier key is set).
         // So there's a word list to open and edit. Read on every dictation.
         try? WordFile.standard.createIfMissing()
 
@@ -195,6 +194,17 @@ final class AppModel {
             levels?.cancel()
             levels = nil
         }
+    }
+
+    /// Preferences key: macOS's own Accessibility dialog has been shown for pasting.
+    static let askedForAccessibilityKey = "askedForAccessibility"
+
+    /// The first paste without Accessibility shows macOS's dialog, once ever. After
+    /// that the pill's Allow… opens the page, without a dialog on every dictation.
+    private func askForAccessibilityOnce() {
+        guard !UserDefaults.standard.bool(forKey: Self.askedForAccessibilityKey) else { return }
+        UserDefaults.standard.set(true, forKey: Self.askedForAccessibilityKey)
+        _ = Inserter.isAllowed(prompt: true)
     }
 
     /// Preferences key: set once the first dictation lands, and the first-run hint goes.
@@ -272,6 +282,7 @@ final class AppModel {
             return trigger.reset()
         }
         guard phase == .idle || phase == .problem else { return trigger.reset() }
+        guard micAllowed() else { return trigger.reset() }
         phase = .listening
         lookUpContext()
         take += 1
@@ -284,6 +295,26 @@ final class AppModel {
                 let message = error.localizedDescription
                 Task { @MainActor in self?.micFailed(message, take: take) }
             }
+        }
+    }
+
+    /// Whether the mic may record. The first time, macOS asks: that press doesn't
+    /// record, and the pill says to try again once it's allowed.
+    private func micAllowed() -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            return true
+        case .notDetermined:
+            fail(.askedForMic)
+            Task { [weak self] in
+                let allowed = await AVCaptureDevice.requestAccess(for: .audio)
+                guard let self, currentProblem == .askedForMic else { return }
+                if allowed { dismissProblem() } else { fail(.micNotAllowed) }
+            }
+            return false
+        default:
+            fail(.micNotAllowed)
+            return false
         }
     }
 
@@ -416,6 +447,7 @@ final class AppModel {
             }
         } else {
             Inserter.copy(text)
+            askForAccessibilityOnce()
             fail(.pasteNotAllowed)
         }
         log.info(

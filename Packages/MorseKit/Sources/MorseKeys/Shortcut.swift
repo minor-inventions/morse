@@ -115,6 +115,10 @@ public struct KeyBindings: Codable, Equatable, Sendable {
         return keys
     }
 
+    /// A lone modifier is heard through event monitors, which need Accessibility.
+    /// Combinations are system hotkeys and need nothing.
+    public var needsAccessibility: Bool { active.values.contains(where: \.isLone) }
+
     public var usesFunctionKey: Bool { active.values.contains(.modifier(.function)) }
 
     public static func load(from defaults: UserDefaults, key: String, default fallback: KeyBindings) -> KeyBindings {

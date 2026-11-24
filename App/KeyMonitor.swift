@@ -16,8 +16,8 @@ extension KeyboardShortcuts.Name {
 ///
 /// Combinations (⌥Space) are system hotkeys: macOS hands them to Morse and
 /// the app in front never sees them. A lone modifier can't be a hotkey, so it's
-/// watched with event monitors, which Accessibility (already granted, for
-/// pasting) allows. Monitors only watch: right ⌥ still reaches the front app.
+/// watched with event monitors, which need Accessibility (asked for when a
+/// lone key is set). Monitors only watch: right ⌥ still reaches the front app.
 @MainActor
 final class KeyMonitor {
     var onEvent: (Trigger.Event) -> Void = { _ in }

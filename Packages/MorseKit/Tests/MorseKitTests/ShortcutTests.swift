@@ -124,6 +124,18 @@ import Testing
         #expect(keys.active == [.main: .modifier(.function)])
     }
 
+    @Test("Only a lone modifier needs Accessibility to be heard; combinations are system hotkeys")
+    func needsAccessibility() {
+        #expect(!KeyBindings.dictate.needsAccessibility)
+        #expect(KeyBindings(one: .modifier(.rightOption)).needsAccessibility)
+        #expect(
+            KeyBindings(one: .optionSpace, separate: true, hold: .optionSpace, tap: .modifier(.rightOption))
+                .needsAccessibility)
+        // Not the one key while two are in use.
+        #expect(
+            !KeyBindings(one: .modifier(.rightOption), separate: true, hold: .optionSpace, tap: nil).needsAccessibility)
+    }
+
     @Test("A missing key just isn't active")
     func missing() {
         let keys = KeyBindings(one: .optionSpace, separate: true, hold: nil, tap: .modifier(.rightOption))

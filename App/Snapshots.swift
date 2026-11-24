@@ -66,6 +66,7 @@
                 ("downloading", .download(.downloading(0.42))), ("preparing", .download(.preparing)),
                 ("hint", .hint("⌥Space")),
                 ("problem-paste", .problem(.pasteNotAllowed)), ("problem-mic", .problem(.noSound)),
+                ("problem-ask-mic", .problem(.askedForMic)), ("problem-mic-off", .problem(.micNotAllowed)),
                 ("problem-mic-start", .problem(.micWontStart)), ("problem-model", .problem(.modelFailed)),
                 ("problem-transcribe", .problem(.transcribeFailed)),
                 (

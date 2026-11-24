@@ -7,6 +7,10 @@ public enum Problem: Equatable, Sendable {
     case pasteNotAllowed
     /// The microphone gave only silence: usually it's blocked in System Settings.
     case noSound
+    /// macOS is asking for the microphone for the first time; that press didn't record.
+    case askedForMic
+    /// The microphone was turned off for Morse in System Settings.
+    case micNotAllowed
     case micWontStart
     case modelFailed
     case transcribeFailed
@@ -31,6 +35,8 @@ public enum Problem: Equatable, Sendable {
         switch self {
         case .pasteNotAllowed: "Copied, not pasted. Morse needs Accessibility to paste."
         case .noSound: "No sound from the microphone."
+        case .askedForMic: "Allow the microphone, then try again."
+        case .micNotAllowed: "Morse isn't allowed to use the microphone."
         case .micWontStart: "Couldn't start the microphone."
         case .modelFailed: "Couldn't load the speech model."
         case .transcribeFailed: "Couldn't transcribe that."
@@ -42,10 +48,10 @@ public enum Problem: Equatable, Sendable {
     public var fix: (label: String, action: Fix)? {
         switch self {
         case .pasteNotAllowed: ("Allow…", .systemSettings("Privacy_Accessibility"))
-        case .noSound: ("Open Settings", .systemSettings("Privacy_Microphone"))
+        case .noSound, .micNotAllowed: ("Open Settings", .systemSettings("Privacy_Microphone"))
         case .modelFailed: ("Settings…", .morseSettings("speech"))
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
-        case .micWontStart, .transcribeFailed: nil
+        case .askedForMic, .micWontStart, .transcribeFailed: nil
         }
     }
 }
