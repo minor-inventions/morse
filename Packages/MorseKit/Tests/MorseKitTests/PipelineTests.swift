@@ -111,6 +111,23 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         #expect(after.outcome == .paste("FluidAudio downloads it"))
     }
 
+    @Test("A word added or removed in Settings changes the next dictation")
+    func settingsEditsApply() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("morse-tests-\(UUID().uuidString)/words.txt")
+        let file = WordFile(url: url)
+        try file.createIfMissing()
+        let pipeline = Pipeline(speech: FakeSpeech(reply: "fluid audio downloads it"), words: file)
+
+        try file.update { try $0.set(WordList.Entry(said: "fluid audio", written: "FluidAudio")) }
+        let added = try await pipeline.run(speech, context: Context(), mode: .dictate)
+        #expect(added.outcome == .paste("FluidAudio downloads it"))
+
+        try file.update { $0.remove(said: "fluid audio") }
+        let removed = try await pipeline.run(speech, context: Context(), mode: .dictate)
+        #expect(removed.outcome == .paste("fluid audio downloads it"))
+    }
+
     @Test("A model failure reaches the caller")
     func modelFails() async {
         await #expect(throws: Broken.self) {

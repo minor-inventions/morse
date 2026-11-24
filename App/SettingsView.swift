@@ -42,10 +42,7 @@ struct SettingsView: View {
                 switch section {
                 case .shortcuts: ShortcutsSettings(model: model)
                 case .speech: SpeechModelSettings(models: model.speechModels)
-                case .words:
-                    ContentUnavailableView(
-                        "Words", systemImage: Section.words.symbol,
-                        description: Text("Coming soon: teach Morse names and terms it gets wrong."))
+                case .words: WordsSettings()
                 case .cleanup: CleanupSettingsView(settings: model.cleanup)
                 }
             }
