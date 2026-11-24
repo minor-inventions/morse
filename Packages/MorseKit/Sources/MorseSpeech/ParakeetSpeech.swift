@@ -42,7 +42,7 @@ public actor ParakeetSpeech: SpeechToText {
         let share = boosting ? 0.8 : 1
         let models = try await AsrModels.downloadAndLoad(
             version: version,
-            progressHandler: { progress(step($0, from: 0, width: share)) })
+            progressHandler: { progress(step($0, from: 0, width: share, last: !boosting)) })
         let manager = AsrManager(config: .default)
         try await manager.loadModels(models)
         let layers = await manager.decoderLayerCount
@@ -52,7 +52,7 @@ public actor ParakeetSpeech: SpeechToText {
             do {
                 ctcModels = try await CtcModels.downloadAndLoad(
                     variant: .ctc110m,
-                    progressHandler: { progress(step($0, from: share, width: 1 - share)) })
+                    progressHandler: { progress(step($0, from: share, width: 1 - share, last: true)) })
             } catch {
                 // Dictation still works without it; word lists apply as text only.
                 log.error(
@@ -71,14 +71,14 @@ public actor ParakeetSpeech: SpeechToText {
 
     /// One of FluidAudio's progress reports, as a share of the whole load. A model
     /// already on the Mac reports "downloading" with no files: that isn't a download.
-    static func step(_ progress: DownloadProgress, from start: Double, width: Double) -> LoadStep {
+    static func step(_ progress: DownloadProgress, from start: Double, width: Double, last: Bool) -> LoadStep {
         let downloading =
             switch progress.phase {
             case .listing: true
             case .downloading(_, let total): total > 0
             case .compiling: false
             }
-        return LoadStep(fraction: start + progress.fractionCompleted * width, downloading: downloading)
+        return LoadStep(fraction: start + progress.fractionCompleted * width, downloading: downloading, last: last)
     }
 
     static func supports(_ model: SpeechModel) -> Bool { version(of: model) != nil }

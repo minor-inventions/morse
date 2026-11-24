@@ -51,7 +51,9 @@ public enum Pill: Equatable, Sendable {
         case .working: self = .working
         case .problem: self = problem.map(Pill.problem) ?? idle
         case .loading: self = download.map(Pill.download) ?? idle
-        case .idle: self = blockedBy == nil ? hint.map(Pill.hint) ?? .idle : idle
+        case .idle:
+            // The lock beats the hint: the key it names wouldn't work.
+            if blockedBy == nil, let hint { self = .hint(hint) } else { self = idle }
         }
     }
 

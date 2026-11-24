@@ -211,7 +211,8 @@ final class AppModel {
     static let hasDictatedKey = "hasDictated"
     private var hasDictated = UserDefaults.standard.bool(forKey: AppModel.hasDictatedKey)
 
-    /// The key to hold, for the first-run hint; nil once the first dictation lands.
+    /// The key to hold, for the first-run hint ("Hold ⌥Space and talk"); nil once the
+    /// first dictation lands. The hold key, where hovering the line names the tap key.
     private var hint: String? {
         guard !hasDictated else { return nil }
         return (keys.active[.hold] ?? keys.active[.main])?.label
@@ -436,7 +437,6 @@ final class AppModel {
             )
         case nil: break
         }
-        dictated()
         if Inserter.isAllowed(prompt: false) {
             await Inserter.paste(text)
             if let problem {
@@ -450,6 +450,7 @@ final class AppModel {
             askForAccessibilityOnce()
             fail(.pasteNotAllowed)
         }
+        dictated()  // After the paste, so it adds nothing before it.
         log.info(
             "transcribed \(seconds, format: .fixed(precision: 1))s in \(took.milliseconds) ms; key release to paste \(self.released.duration(to: .now).milliseconds) ms"
         )

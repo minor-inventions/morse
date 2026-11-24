@@ -36,11 +36,14 @@ public final class SpeechModels {
             self.stage = stage
         }
 
+        /// Steps can arrive out of order: progress only moves forward, and an older
+        /// step never undoes a newer one.
         mutating func update(_ step: LoadStep) {
+            guard step.fraction >= progress else { return }
             progress = step.fraction
             if step.downloading {
                 stage = .downloading
-            } else if stage == .downloading {
+            } else if stage == .downloading && step.last {
                 stage = .preparing
             }
         }
