@@ -1,3 +1,4 @@
+@preconcurrency import FluidAudio
 import Foundation
 import Testing
 
@@ -75,7 +76,7 @@ import Testing
 
         #expect(models.chosen == .verbatim)
         #expect(models.engine?.name == "Parakeet Clean")
-        #expect(models.loading == .init(model: .verbatim, progress: 0.5))
+        #expect(models.loading == .init(model: .verbatim, progress: 0.5, stage: .downloading))
 
         await loader.release(.verbatim)
         await switching.value
@@ -158,14 +159,84 @@ import Testing
     }
 }
 
+@MainActor
+@Suite struct LoadingStageTests {
+    let defaults = UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)")!
+    let loader = FakeLoader()
+
+    /// Starts loading Clean with `steps` reported, and returns what `loading` says
+    /// once they're all in.
+    func stage(after steps: [LoadStep]) async -> SpeechModels.Loading? {
+        await loader.report(steps)
+        await loader.hold(.clean)
+        let models = SpeechModels(defaults: defaults, loader: loader.load)
+        let start = Task { await models.start() }
+        await loader.waitUntilStarted(.clean)
+        let seen = models.loading
+        await loader.release(.clean)
+        await start.value
+        return seen
+    }
+
+    @Test("A model already on the Mac never counts as downloading")
+    func cached() async {
+        let seen = await stage(after: [
+            .init(fraction: 0.5, downloading: false), .init(fraction: 0.75, downloading: false),
+        ])
+        #expect(seen == .init(model: .clean, progress: 0.75, stage: .opening))
+    }
+
+    @Test("While files arrive it's downloading")
+    func downloading() async {
+        let seen = await stage(after: [.init(fraction: 0, downloading: true), .init(fraction: 0.3, downloading: true)])
+        #expect(seen == .init(model: .clean, progress: 0.3, stage: .downloading))
+    }
+
+    @Test("After a download, getting the model ready is preparing")
+    func preparingAfterDownload() async {
+        let seen = await stage(after: [
+            .init(fraction: 0.4, downloading: true), .init(fraction: 0.8, downloading: false),
+        ])
+        #expect(seen == .init(model: .clean, progress: 0.8, stage: .preparing))
+    }
+
+    @Test("Getting the speech model ready before the word checker downloads still counts as downloading")
+    func betweenDownloads() async {
+        let seen = await stage(after: [
+            .init(fraction: 0.4, downloading: true, last: false), .init(fraction: 0.7, downloading: false, last: false),
+        ])
+        #expect(seen?.stage == .downloading)
+    }
+
+    @Test("Downloading, then preparing, never back: the word checker downloads before the end")
+    func bothDownloads() async {
+        let seen = await stage(after: [
+            .init(fraction: 0.4, downloading: true, last: false), .init(fraction: 0.7, downloading: false, last: false),
+            .init(fraction: 0.85, downloading: true), .init(fraction: 0.95, downloading: false),
+        ])
+        #expect(seen == .init(model: .clean, progress: 0.95, stage: .preparing))
+    }
+
+    @Test("A step that arrives late doesn't move progress back or undo preparing")
+    func outOfOrder() async {
+        let seen = await stage(after: [
+            .init(fraction: 0.4, downloading: true), .init(fraction: 0.8, downloading: false),
+            .init(fraction: 0.39, downloading: true),
+        ])
+        #expect(seen == .init(model: .clean, progress: 0.8, stage: .preparing))
+    }
+}
+
 struct FakeEngine: SpeechToText {
     let name: String
     func transcribe(_ samples: [Float]) async throws -> String { name }
 }
 
-/// Stands in for the model download: reports half-way progress, can be held
-/// at that point until the test releases it, or made to fail.
+/// Stands in for the model download: reports half-way progress (or `steps`), can
+/// be held at that point until the test releases it, or made to fail.
 actor FakeLoader {
+    private var steps = [LoadStep(fraction: 0.5, downloading: true)]
+    func report(_ steps: [LoadStep]) { self.steps = steps }
     struct Failed: Error {}
     private var held: [String: CheckedContinuation<Void, Never>] = [:]
     private var holding: Set<String> = []
@@ -187,9 +258,9 @@ actor FakeLoader {
     }
 
     nonisolated func load(
-        _ model: SpeechModel, progress: @escaping @MainActor @Sendable (Double) -> Void
+        _ model: SpeechModel, progress: @escaping @MainActor @Sendable (LoadStep) -> Void
     ) async throws -> any SpeechToText {
-        await progress(0.5)
+        for step in await steps { await progress(step) }
         try await run(model)
         return FakeEngine(name: model.name)
     }

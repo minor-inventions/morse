@@ -359,11 +359,16 @@ struct ModelProgress: View {
     let loading: SpeechModels.Loading
 
     var body: some View {
-        if loading.progress > 0 && loading.progress < 1 {
-            ProgressView(value: loading.progress) {
+        switch loading.stage {
+        case .downloading:
+            ProgressView(value: min(1, loading.progress)) {
                 Text("Downloading \(loading.model.name): \(Int(loading.progress * 100))%")
             }
-        } else {
+        case .preparing:
+            ProgressView(value: min(1, loading.progress)) {
+                Text("Preparing \(loading.model.name)…")
+            }
+        case .opening:
             ProgressView {
                 Text("Loading \(loading.model.name)…")
             }

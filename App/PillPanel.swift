@@ -225,8 +225,15 @@ struct PillView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Size changes are quick and quiet; they happen on every dictation.
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.pill)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: shape)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.hovering)
+    }
+
+    /// What changes the pill's shape. Download progress ticks many times a second,
+    /// so it doesn't animate.
+    private var shape: Pill {
+        if case .download(.downloading) = model.pill { return .download(.downloading(0)) }
+        return model.pill
     }
 
     @ViewBuilder private var pill: some View {
@@ -344,6 +351,25 @@ struct PillView: View {
             .frame(maxWidth: 500)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(problem.message)
+        case .download(let download):
+            HStack(spacing: 8) {
+                Text(download.message)
+                    .font(.system(size: 12).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.85))
+                if case .downloading(let fraction) = download {
+                    Capsule()
+                        .fill(.white.opacity(0.2))
+                        .frame(width: 48, height: 3)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(.white).frame(width: 48 * min(1, max(0, fraction)), height: 3)
+                        }
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 30)
+            .background(HUD())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(download.message)
         case .working:
             HStack(spacing: 4) {
                 ForEach([1.0, 0.6, 0.3], id: \.self) { opacity in
