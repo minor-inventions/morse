@@ -23,19 +23,22 @@ public enum Audio {
         return (sum / Float(samples.count)).squareRoot()
     }
 
-    /// Cuts quiet seconds off the end, keeping one, so a hands-free clip that
-    /// stopped after two minutes of silence reaches the model as just the
-    /// talking. A clip that's quiet all the way through is returned as is, for
-    /// the pipeline to judge (a blocked mic, or nobody talking).
+    /// Cuts the quiet off the end, keeping a second after the last sound, so a
+    /// hands-free clip that stopped after two minutes of silence reaches the
+    /// model as just the talking. "Quiet" is judged against the clip's own
+    /// loudest moment, 100 ms at a time: on a quiet mic, soft last words are
+    /// still far louder than the room, and are kept. A clip that's quiet all
+    /// the way through is returned as is, for the pipeline to judge (a blocked
+    /// mic, or nobody talking).
     public static func trimmingQuietEnd(_ samples: [Float]) -> [Float] {
-        var end = samples.count
-        while end > 0 {
-            let start = max(0, end - sampleRate)
-            if loudness(Array(samples[start..<end])) >= quiet { break }
-            end = start
+        let frame = sampleRate / 10
+        let levels = stride(from: 0, to: samples.count, by: frame).map { start in
+            loudness(Array(samples[start..<min(samples.count, start + frame)]))
         }
-        guard end > 0 else { return samples }
-        return Array(samples[..<min(samples.count, end + sampleRate)])
+        guard let loudest = levels.max(), loudest >= silence else { return samples }
+        let sound = min(quiet, max(silence, loudest * 0.05))
+        guard let last = levels.lastIndex(where: { $0 >= sound }) else { return samples }
+        return Array(samples[..<min(samples.count, (last + 1) * frame + sampleRate)])
     }
 
     /// Pads with silence up to `seconds`. Models do badly on very short clips.

@@ -17,9 +17,20 @@ public enum Inserter {
         AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": prompt] as CFDictionary)
     }
 
-    public static func paste(_ text: String) async {
+    /// How long the app in front gets to read the clipboard before the old one is put back.
+    public static let restoreAfter: Duration = .milliseconds(500)
+
+    /// The user's own clipboard, while a paste's restore is pending.
+    private static var pending: (saved: [[NSPasteboard.PasteboardType: Data]], restore: Task<Void, Never>)?
+
+    /// Copies `text` and presses ⌘V, then returns: the text is on its way.
+    /// The old clipboard is put back `restoreAfter` later, unless the user copied
+    /// something new in the meantime. A paste during that wait keeps the
+    /// user's clipboard to restore, not the previous dictation.
+    public static func paste(_ text: String) {
         let board = NSPasteboard.general
-        let saved = snapshot(board)
+        let saved = pending?.saved ?? snapshot(board)
+        pending?.restore.cancel()
         board.clearContents()
         board.declareTypes([.string, transient], owner: nil)
         board.setString(text, forType: .string)
@@ -28,10 +39,13 @@ public enum Inserter {
 
         pressCommandV()
 
-        // Give the app time to read the clipboard, then put the old one back,
-        // unless the user copied something new in the meantime.
-        try? await Task.sleep(for: .milliseconds(500))
-        if board.changeCount == ours { restore(saved, to: board) }
+        let later = Task { @MainActor in
+            try? await Task.sleep(for: restoreAfter)
+            guard !Task.isCancelled else { return }
+            pending = nil
+            if board.changeCount == ours { restore(saved, to: board) }
+        }
+        pending = (saved, later)
     }
 
     /// For when Accessibility isn't allowed: the text is still one ⌘V away.
