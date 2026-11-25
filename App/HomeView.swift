@@ -44,7 +44,7 @@ struct HomeView: View {
                     "Nothing yet. Hold \(Text(key).fontWeight(.semibold).foregroundStyle(Look.ink)) in any app and talk. What you say shows up here too."
                 )
             } else {
-                Text("Nothing yet. Set a dictation key under Shortcuts, then talk in any app.")
+                Text("Nothing yet. Set a dictation key under Keys, then talk in any app.")
             }
         }
         .font(Look.reading)

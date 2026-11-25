@@ -35,6 +35,8 @@ enum Look {
 
     /// Space between rows, clearly larger than within a row.
     static let rowGap: CGFloat = 12
+    /// A settings form's extra side margin, so its groups line up with the heading's 48.
+    static let formInset: CGFloat = 28
     /// The page top, above the heading.
     static let pageTop: CGFloat = 96
 
