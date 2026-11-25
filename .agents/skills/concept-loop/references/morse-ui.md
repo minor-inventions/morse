@@ -5,16 +5,20 @@ a choice. Change a rule only with Savi, in this file.
 
 ## Look
 
-- **Native first.** SwiftUI system controls, the system font (SF Pro), SF Symbols, system
-  semantic colors (`labelColor`, `secondaryLabelColor`, `separatorColor`, the user's accent
-  color), system materials for anything that floats. Light and dark both, from the same
-  colors. No brand colors, no custom toggles, no gradients, no cards with drop shadows.
-- **Type**: macOS text styles. Body 13 pt, callout 12 pt, footnote/caption 10–11 pt,
-  headline 13 pt semibold, title3 15 pt. Nothing under 10 pt.
+- **Native chrome, Morse's content.** The window, title bar, sidebar, controls, menus,
+  SF Symbols and system materials are the system's own, so Morse behaves like a Mac app.
+  The brand lives in content: one display line per screen, warm tinted neutrals, one accent
+  with one job, the dot-dash mark. The values are in the round's `tokens.md`
+  (`references/taste.md`). No gradients, no glows, no cards with drop shadows, no custom
+  toggles.
+- **Type**: SF Pro for everything functional, in macOS text styles: body 13 pt, callout
+  12 pt, footnote/caption 10–11 pt, headline 13 pt semibold, title3 15 pt. Nothing under
+  10 pt. A display face only where the token plan names it.
 - **Sizes today**: popover 320 pt wide, 16 pt padding. Settings 720×440 by default, at least
   560×340, sidebar plus grouped `Form`.
-- **The mark**: `·–` idle, `●` listening, `…` working, `·!` problem. Monochrome, in the menu
-  bar's own color. It's Morse code for the name; keep the idea even if the glyphs change.
+- **The mark**: `·–` idle, `●` listening, `…` working, `·!` problem. In the menu bar it's
+  monochrome, in the menu bar's own color. It's Morse code for the name; keep the idea even
+  if the glyphs change.
 
 ## Words
 
