@@ -280,6 +280,51 @@ final class AppModel {
     static let hasDictatedKey = "hasDictated"
     private var hasDictated = AppDefaults.shared.bool(forKey: AppModel.hasDictatedKey)
 
+    /// Preferences key: the setup screen has opened once, so it never opens by itself again.
+    static let setupShownKey = "setupShown"
+    /// The Morse window shows the setup screen in place of Home and the settings.
+    var setupOpen = false
+
+    /// At launch: someone who has never dictated, and never seen setup, gets it once.
+    func startSetupAtLaunch() -> Bool {
+        guard !AppDefaults.snapshotting else { return false }
+        let shown = AppDefaults.shared.bool(forKey: Self.setupShownKey)
+        guard Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) else { return false }
+        AppDefaults.shared.set(true, forKey: Self.setupShownKey)
+        setupOpen = true
+        log.notice("first launch: showing setup")
+        return true
+    }
+
+    /// The microphone as the setup screen shows it.
+    var micAccess: Setup.Mic {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: .allowed
+        case .notDetermined: .notAsked
+        default: .denied
+        }
+    }
+
+    /// Setup's Allow: macOS's microphone dialog, only from this button.
+    func askForMic() async {
+        _ = await AVCaptureDevice.requestAccess(for: .audio)
+    }
+
+    /// Setup's Open System Settings. The first time, macOS's own dialog: it also puts
+    /// Morse in the Accessibility list, so there's a switch to turn on. After that, the page.
+    func openAccessibility() {
+        if !AppDefaults.shared.bool(forKey: Self.askedForAccessibilityKey) {
+            AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
+            if !Inserter.isAllowed(prompt: true) { return }
+        }
+        NSWorkspace.shared.open(Problem.Fix.systemSettings("Privacy_Accessibility").url!)
+    }
+
+    /// The microphone page, when it was turned off.
+    func openMicSettings() {
+        NSWorkspace.shared.open(Problem.Fix.systemSettings("Privacy_Microphone").url!)
+    }
+
     /// The key to hold, as Home's empty line names it: "⌥Space".
     var holdKey: String? { (keys.active[.hold] ?? keys.active[.main])?.label }
 
@@ -565,6 +610,9 @@ final class AppModel {
         func showForSnapshot(_ text: String?) { lastText = text }
         /// Snapshots only: dictations to show on Home, and which row is selected.
         @ObservationIgnored var snapshotHomeSelection: Int?
+        /// Snapshots only: the setup screen's state, and what's on its try-it page.
+        var snapshotSetup: Setup?
+        var snapshotTried: String?
         func showForSnapshot(recent: RecentDictations) { self.recent = recent }
     #endif
 

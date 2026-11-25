@@ -63,6 +63,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             model.keys = keys
 
             await shootHome(window, into: folder)
+            await shootSetup(window, into: folder)
 
             for (name, shown) in [
                 ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
@@ -149,6 +150,33 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                     AppDefaults.shared.set(SettingsView.Section.home.rawValue, forKey: "settingsSection")
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("home-\(state)\(name).png"))
+                }
+            }
+        }
+
+        /// The first-launch setup screen: nothing allowed, the microphone allowed, and
+        /// done, in light and dark. Made-up states: nothing is asked of macOS.
+        private func shootSetup(_ window: NSWindow, into folder: URL) async {
+            defer {
+                model.setupOpen = false
+                model.snapshotSetup = nil
+                model.snapshotTried = nil
+                NSApp.appearance = nil
+            }
+            let states: [(String, Setup, String?)] = [
+                ("new", Setup(mic: .notAsked, accessibility: false, landed: false), nil),
+                ("mic", Setup(mic: .allowed, accessibility: false, landed: false), nil),
+                ("mic-off", Setup(mic: .denied, accessibility: false, landed: false), nil),
+                ("done", Setup(mic: .allowed, accessibility: true, landed: true), "Hello, this is my first dictation."),
+            ]
+            for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
+                NSApp.appearance = appearance
+                for (state, setup, tried) in states {
+                    model.snapshotSetup = setup
+                    model.snapshotTried = tried
+                    model.setupOpen = true
+                    try? await Task.sleep(for: .milliseconds(600))
+                    save(window, to: folder.appendingPathComponent("setup-\(state)\(name).png"))
                 }
             }
         }

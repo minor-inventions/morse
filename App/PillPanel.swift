@@ -431,6 +431,10 @@ struct OpensSettings: ViewModifier {
     @Environment(\.openWindow) private var openWindow
 
     func body(content: Content) -> some View {
-        content.task { model.openSettings = { SettingsWindow.open(with: openWindow) } }
+        content.task {
+            model.openSettings = { SettingsWindow.open(with: openWindow) }
+            // The first launch ever: the window opens on the setup screen, once.
+            if model.startSetupAtLaunch() { SettingsWindow.open(with: openWindow) }
+        }
     }
 }
