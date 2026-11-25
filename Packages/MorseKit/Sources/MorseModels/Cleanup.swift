@@ -22,8 +22,8 @@ public enum CleanupError: Error, Sendable, Equatable {
     case badKey
     /// The provider doesn't know the model, or the address is wrong (404).
     case badModel
-    /// OpenRouter has no zero-retention provider for the model (or doesn't
-    /// know it). Morse never drops the flag to make it work.
+    /// OpenRouter has no zero-retention provider for the model. Morse never
+    /// drops the flag to make it work.
     case noZeroRetention
     /// Too many requests, or the account is out of credit (429).
     case busy
@@ -65,7 +65,7 @@ public enum CleanupError: Error, Sendable, Equatable {
         case .badKey: "\(provider) didn't accept your key. Check it in Settings."
         case .badModel: "\(provider) couldn't find that model. Check the model and address in Settings."
         case .noZeroRetention:
-            "\(provider) has no zero-retention provider for that model, or doesn't know it. Pick another model in Settings."
+            "\(provider) has no zero-retention provider for that model. Pick another model in Settings."
         case .busy: "\(provider) is busy, or your account is out of credit."
         case .offline: "you're offline."
         case .unreachable: "couldn't reach \(provider). Check the address in Settings."

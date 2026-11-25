@@ -6,7 +6,8 @@ import Testing
 
 /// Sends a few made-up prompts to a real provider and prints how long each
 /// took. Costs a fraction of a cent, so it only runs with MORSE_LIVE_CLEANUP=1:
-/// `just test-cleanup`. The key comes from ANTHROPIC_API_KEY or OPENAI_API_KEY,
+/// `just test-cleanup`. The key comes from ANTHROPIC_API_KEY, OPENAI_API_KEY or
+/// MORSE_<PRESET>_KEY,
 /// or else from the key saved in Morse's Settings (macOS asks to allow that once).
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_LIVE_CLEANUP"] == "1"), .serialized)
 struct LiveCleanupTests {
@@ -25,7 +26,20 @@ struct LiveCleanupTests {
         let apiKey = try #require(
             key(env: "OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
         try await run(
-            OpenAICompatibleCleanup(baseURL: OpenAICompatibleCleanup.openAI, model: "gpt-6-luna", key: apiKey))
+            OpenAICompatibleCleanup(
+                provider: .openAI, baseURL: OpenAICompatibleCleanup.openAI, model: "gpt-6-luna", key: apiKey))
+    }
+
+    /// The other cloud presets, each with its first suggested model (OpenRouter:
+    /// gpt-oss 20B, with zero retention on). Runs only for keys saved in Settings.
+    @Test(arguments: [CleanupProvider.openRouter, .gemini, .groq])
+    func preset(_ provider: CleanupProvider) async throws {
+        let address = try #require(provider.address)
+        let apiKey = try #require(
+            key(env: "MORSE_\(provider.id.uppercased())_KEY", account: "openai-compatible:\(address.host()!)"),
+            "no \(provider.name) key")
+        let model = provider.models.first?.id ?? "openai/gpt-oss-20b"
+        try await run(OpenAICompatibleCleanup(provider: provider, baseURL: address, model: model, key: apiKey))
     }
 
     private func run(_ cleanup: any Cleanup) async throws {

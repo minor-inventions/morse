@@ -144,14 +144,32 @@ private let openAIReply = """
 
     @Test(
         "OpenRouter with no zero-retention provider says so, and needs Settings",
-        arguments: [404, 503])
-    func openRouterNoZDR(status: Int) async {
-        let cleanup = OpenAICompatibleCleanup(
-            provider: .openRouter, baseURL: CleanupProvider.openRouter.address!, model: "x", key: "sk",
-            http: FakeHTTP(status: status, body: #"{"error":{"code":\#(status),"message":"no"}}"#))
+        arguments: [
+            (404, "No endpoints found matching your data policy (Zero data retention)"),
+            (503, "There is no available model provider that meets your routing requirements"),
+        ])
+    func openRouterNoZDR(status: Int, message: String) async {
+        let cleanup = openRouter(status: status, message: message)
         await #expect(throws: CleanupError.noZeroRetention) { try await cleanup.clean("hello") }
         #expect(CleanupError.noZeroRetention.needsAttention)
         #expect(CleanupError.noZeroRetention.message(provider: "OpenRouter").contains("zero-retention"))
+    }
+
+    @Test(
+        "An OpenRouter outage or unknown model isn't blamed on zero retention",
+        arguments: [
+            (503, "Service temporarily unavailable", CleanupError.server(503)),
+            (404, "Model openai/gpt-oops does not exist", CleanupError.badModel),
+        ])
+    func openRouterOtherFailures(status: Int, message: String, expected: CleanupError) async {
+        await #expect(throws: expected) { try await openRouter(status: status, message: message).clean("hello") }
+    }
+
+    private func openRouter(status: Int, message: String) -> OpenAICompatibleCleanup {
+        let body = #"{"error":{"code":\#(status),"message":"\#(message)"}}"#
+        return OpenAICompatibleCleanup(
+            provider: .openRouter, baseURL: CleanupProvider.openRouter.address!, model: "x", key: "sk",
+            http: FakeHTTP(status: status, body: body))
     }
 
     @Test(

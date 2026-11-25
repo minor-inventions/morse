@@ -20,8 +20,8 @@ each a data entry in `CleanupProvider.all`:
 | OpenRouter | `https://openrouter.ai/api/v1` | Yes | `provider.zdr: true` on every request |
 | Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | Yes | Settings says free-tier keys are used to improve Google's products and paid keys aren't |
 | Groq | `https://api.groq.com/openai/v1` | Yes | Retention not checked yet |
-| Ollama | `http://localhost:11434/v1`, editable | No | Stays on this Mac |
-| LM Studio | `http://localhost:1234/v1`, editable | No | Stays on this Mac |
+| Ollama | `http://localhost:11434/v1`, editable | No | Stays on this Mac at that address |
+| LM Studio | `http://localhost:1234/v1`, editable | No | Stays on this Mac at that address |
 | Other | Typed by the user | Unless on this Mac | Whatever that server does |
 
 What ADR 0003 said still holds: off until the user turns cleanup on, nothing picked out of
@@ -34,16 +34,21 @@ Two additions:
 - **Cloud addresses are fixed.** Only local runners and "Other" have an address field, so
   picking Groq can't send a Groq key somewhere else.
 - **Privacy flags are on in code, not settings.** OpenRouter gets `provider.zdr: true` on
-  every request. If no zero-retention provider serves the model, OpenRouter refuses (404 or
-  503) and Morse pastes the plain text and says "OpenRouter has no zero-retention provider for
-  that model". It never retries without the flag. One caveat from OpenRouter's docs: with the
-  flag, a self-serve account can still be routed to providers that keep data briefly for
-  safety checks, unless the account is set to "ZDR only" on openrouter.ai.
+  every request. If no zero-retention provider serves the model, OpenRouter turns the request
+  down; Morse pastes the plain text and says "OpenRouter has no zero-retention provider for
+  that model". It never retries without the flag. OpenRouter's docs don't give the exact
+  reply, so Morse goes by the error message on a 404 or 503 (an outage or a mistyped model is
+  reported as that instead); check it against a real refusal when convenient. One caveat,
+  from OpenRouter's ZDR page (read 2026-11-25): with the flag, a self-serve account can still
+  be routed to providers that keep data briefly for safety checks, unless the account is set
+  to "ZDR only" on openrouter.ai.
 
-Each suggested model is sent the lowest thinking setting it takes (Anthropic: effort low and
-thinking off where allowed; OpenAI: `reasoning_effort: none`; Gemini 3.x: `minimal`, since it
-can't be turned off; Groq's gpt-oss: `low`). Models the user types get no such setting,
-because a server may refuse one it doesn't know.
+Each suggested model is sent the lowest thinking setting it should take (Anthropic: effort low,
+plus thinking off for Haiku and `between_tools` for Sonnet; OpenAI: `reasoning_effort: none`;
+Gemini 3.x: `minimal`, the lowest Google's docs list, since it can't be turned off; Groq's
+gpt-oss: `low`). Only Gemini's is confirmed from the vendor's docs so far; the others need a
+`just test-cleanup` run with a key, Haiku's `thinking: disabled` first. Models the user types
+get no such setting, because a server may refuse one it doesn't know.
 
 **Consequences.** Adding a provider that speaks either API is one entry plus a row in this
 table. Audio to a cloud speech model, text to a cloud voice, and anything sent besides the

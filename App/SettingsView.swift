@@ -368,14 +368,14 @@ struct CleanupSettingsView: View {
     /// any model name, with the listed ones a click away.
     @ViewBuilder private func modelChoice(_ provider: CleanupProvider) -> some View {
         if provider.api == .anthropicMessages {
-            Picker("Model", selection: $settings.model) {
+            Picker("Model", selection: pickedModel) {
                 ForEach(provider.models) { model in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.name)
                         Text(model.purpose).font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 2)
-                    .tag(model.id)
+                    .tag(Optional(model.id))
                 }
             }
             .pickerStyle(.radioGroup)
@@ -392,6 +392,11 @@ struct CleanupSettingsView: View {
                 }
             }
         }
+    }
+
+    /// The listed model, or nil (no row selected) until one is picked.
+    private var pickedModel: Binding<String?> {
+        Binding(get: { settings.model.isEmpty ? nil : settings.model }, set: { settings.model = $0 ?? "" })
     }
 
     private func clearKeyField() {

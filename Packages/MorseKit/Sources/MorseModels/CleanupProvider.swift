@@ -11,7 +11,9 @@ public struct CleanupProvider: Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String
     public let api: API
-    /// Where requests go. For an editable address, what the field starts with.
+    /// Where requests go (shown, and used for the Keychain item of
+    /// OpenAI-style servers). For an editable address, what the field starts
+    /// with. Anthropic's adapter has its endpoint built in.
     public let address: URL?
     /// Local runners and "Other" let the user change the address; cloud
     /// presets don't, so a key for one can't be sent somewhere else.
@@ -48,12 +50,14 @@ public struct CleanupProvider: Identifiable, Hashable, Sendable {
     public static let ollama = CleanupProvider(
         id: "ollama", name: "Ollama (this Mac)", address: URL(string: "http://localhost:11434/v1"),
         editableAddress: true,
-        note: "Runs on this Mac, so your words don't leave it. Ollama must be running, with a model you've pulled.",
+        note:
+            "At its usual address it runs on this Mac, so your words don't leave it. Ollama must be running, with a model you've pulled.",
         modelPrompt: "A model you've pulled")
     public static let lmStudio = CleanupProvider(
         id: "lmstudio", name: "LM Studio (this Mac)", address: URL(string: "http://localhost:1234/v1"),
         editableAddress: true,
-        note: "Runs on this Mac, so your words don't leave it. Start LM Studio's server and load a model.",
+        note:
+            "At its usual address it runs on this Mac, so your words don't leave it. Start LM Studio's server and load a model.",
         modelPrompt: "The model's name in LM Studio")
     /// Any other server that speaks OpenAI's API. Saved as "openAICompatible"
     /// because that's what it was called before the presets.

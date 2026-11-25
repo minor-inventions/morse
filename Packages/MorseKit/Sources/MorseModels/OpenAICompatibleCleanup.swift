@@ -40,20 +40,24 @@ public struct OpenAICompatibleCleanup: Cleanup {
         var headers: [String: String] = [:]
         if let key, !key.isEmpty { headers["Authorization"] = "Bearer \(key)" }
 
-        let reply: [String: Any]
-        do {
-            reply = try await http.postJSON(endpoint, headers: headers, body: body)
-        } catch CleanupError.badModel where provider.zeroRetention {
-            throw CleanupError.noZeroRetention
-        } catch CleanupError.server(503) where provider.zeroRetention {
-            // OpenRouter: "no available model provider that meets your routing requirements".
-            throw CleanupError.noZeroRetention
+        let reply = try await http.postJSON(endpoint, headers: headers, body: body) { status, message in
+            provider.zeroRetention ? Self.zeroRetentionRefusal(status: status, message: message) : nil
         }
         let choice = (reply["choices"] as? [[String: Any]])?.first
         if choice?["finish_reason"] as? String == "length" { throw CleanupError.unusable }
         let message = choice?["message"] as? [String: Any]
         if message?["refusal"] is String { throw CleanupError.refused }
         return message?["content"] as? String ?? ""
+    }
+
+    /// OpenRouter turning a request down because no provider serves the model
+    /// under zero data retention. Its docs don't give the exact reply, so this
+    /// goes by the message; a plain outage or an unknown model stays what it is.
+    static func zeroRetentionRefusal(status: Int, message: String) -> CleanupError? {
+        guard status == 404 || status == 503 else { return nil }
+        let message = message.lowercased()
+        let clues = ["zdr", "data retention", "data policy", "routing requirements", "no endpoints"]
+        return clues.contains(where: message.contains) ? .noZeroRetention : nil
     }
 
     /// `<base>/chat/completions`, with or without a trailing slash on the base.
