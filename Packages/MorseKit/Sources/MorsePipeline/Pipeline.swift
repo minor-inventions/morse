@@ -23,12 +23,16 @@ extension Mode {
 /// What the user was looking at when they pressed the key. Read on keypress only.
 public struct Context: Sendable, Equatable {
     public var frontApp: FrontApp?
+    /// What kind of place the text goes to, which decides the rules that run.
+    /// From `frontApp` unless set: evals and tests set it directly.
+    public var place: Place
     /// Words from what's in front, like the names in the project Claude Code
     /// is working on. The pipeline's own word sources win where both say the same thing.
     public var words: WordList
 
-    public init(frontApp: FrontApp? = nil, words: WordList = .empty) {
+    public init(frontApp: FrontApp? = nil, place: Place? = nil, words: WordList = .empty) {
         self.frontApp = frontApp
+        self.place = place ?? Place(frontApp)
         self.words = words
     }
 }
@@ -37,7 +41,7 @@ extension Context {
     /// What's in front, with the names in its project when it's a terminal
     /// running Claude Code. Takes up to a project scan, so it's started on key down.
     public static func lookUp(_ front: FrontApp?, with lookup: ProjectLookup) async -> Context {
-        var context = Context(frontApp: front)
+        var context = Context(frontApp: front)  // its place, from the bundle ID
         if let front, ClaudeCodeFinder.isTerminal(front), let found = await lookup.lookUp(front) {
             context.words = found.words
         }
@@ -99,6 +103,11 @@ public struct Dictation: Sendable, Equatable {
     public let took: Duration?
     /// How cleanup went, in `.clean` mode once there were words to clean.
     public var cleanup: CleanupReport? = nil
+    /// What the spelling and rules stages changed, as sources and spans: no
+    /// words. Spans are in the text before cleanup.
+    public var changes: [Change] = []
+    /// Time in the rules stage.
+    public var rulesTook: Duration = .zero
 }
 
 public enum CleanupReport: Sendable, Equatable {
@@ -122,16 +131,19 @@ public struct Pipeline: Sendable {
     public let cleanup: (any Cleanup)?
     /// How long to wait for the cleanup model before pasting the plain text.
     public let cleanupTimeout: Duration
+    /// Fixes no word list can hold, run after spelling in code places.
+    public let rules: TextRules
 
     public init(
         speech: any SpeechToText, starter: WordList = .empty, words: any WordSource = WordList.empty,
-        cleanup: (any Cleanup)? = nil, cleanupTimeout: Duration = .seconds(4)
+        cleanup: (any Cleanup)? = nil, cleanupTimeout: Duration = .seconds(4), rules: TextRules = .standard
     ) {
         self.speech = speech
         self.starter = starter
         self.words = words
         self.cleanup = cleanup
         self.cleanupTimeout = cleanupTimeout
+        self.rules = rules
     }
 
     /// The words a run with `context` will use: the starter list, the context's
@@ -148,8 +160,10 @@ public struct Pipeline: Sendable {
         await speech.prepare(words: words(for: context))
     }
 
-    /// `samples` are 16 kHz mono. Throws if the speech model fails.
-    public func run(_ samples: [Float], context: Context, mode: Mode) async throws -> Dictation {
+    /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
+    /// gets a span for each stage.
+    public func run(_ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil) async throws -> Dictation {
+        let trace = trace ?? Trace()
         // Too short to tell a blocked mic from a quick press.
         guard samples.count >= Audio.shortest else { return Dictation(outcome: .skip(.silence), took: nil) }
         let level = Audio.loudness(samples)
@@ -160,18 +174,26 @@ public struct Pipeline: Sendable {
 
         let started = ContinuousClock.now
         let list = words(for: context)
-        // Two steps: the model listens for the listed words, so it hears
-        // "parakeet" rather than "parapet"; then the list writes them the
-        // user's way ("app model dot swift" → AppModel.swift). Patterns no list
-        // can hold come last: "local host3000" → localhost:3000.
-        let heard = try await speech.transcribe(samples, words: list)
-        let text = CodePatterns.apply(list.spell(heard))
+        // The model listens for the listed words, so it hears "parakeet"
+        // rather than "parapet". Then the text stages (docs/adr/0005-text-stages.md):
+        // the list writes them the user's way ("app model dot swift" →
+        // AppModel.swift), then rules fix what no list can hold, in code
+        // places only ("local host3000" → localhost:3000), then cleanup.
+        let heard = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
+        let spelled = trace.measure("spelling") { list.revise(heard) }
+        let rulesStarted = ContinuousClock.now
+        let revision = trace.measure("rules") { rules.apply(to: spelled, in: context.place) }
+        let rulesTook = rulesStarted.duration(to: .now)
+        let text = revision.text
         let took = started.duration(to: .now)
-        guard !text.isEmpty else { return Dictation(outcome: .skip(.noWords), took: took) }
-        guard mode == .clean else { return Dictation(outcome: .paste(text), took: took) }
+        func done(_ outcome: Outcome, cleanup: CleanupReport? = nil) -> Dictation {
+            Dictation(outcome: outcome, took: took, cleanup: cleanup, changes: revision.changes, rulesTook: rulesTook)
+        }
+        guard !text.isEmpty else { return done(.skip(.noWords)) }
+        guard mode == .clean else { return done(.paste(text)) }
 
-        let (pasted, report) = await clean(text)
-        return Dictation(outcome: .paste(pasted), took: took, cleanup: report)
+        let (pasted, report) = await trace.measure("cleanup") { await clean(text) }
+        return done(.paste(pasted), cleanup: report)
     }
 
     /// Cleans `text` up, or returns it as it was with the reason. Never throws:

@@ -46,6 +46,17 @@ import Testing
         #expect(Audio.loudness(trimmed) > Audio.silence)
     }
 
+    @Test("Soft last words on a quiet mic stay: they're quiet, but far louder than the room")
+    func keepsSoftEnding() {
+        // "Add" said firmly, then "a dash of salt" trailing off, for 2.5 s, then the tap to stop.
+        let clip =
+            tone(2, level: 0.02) + tone(1, level: 0.004) + tone(1, level: 0.004)
+            + Array(tone(1, level: 0.004).prefix(second / 2)) + tone(3, level: 0.0003)
+        let trimmed = Audio.trimmingQuietEnd(clip)
+        #expect(trimmed.count >= Int(4.5 * Double(second)))
+        #expect(trimmed.count <= Int(5.6 * Double(second)))
+    }
+
     @Test("Quiet in the middle stays")
     func keepsQuietMiddle() {
         let clip = tone(2, level: 0.05) + tone(5, level: 0.0005) + tone(2, level: 0.05)

@@ -83,7 +83,12 @@ final class AppModel {
     private let audio = DispatchQueue(label: "fyi.savi.morse.audio")
     /// Counts mic starts, so a late failure from an earlier one is ignored.
     private var take = 0
-    private var released = ContinuousClock.now
+    /// Times key release → paste for the dictation being finished.
+    private var trace = Trace()
+    #if DEBUG || LIVE_TEST
+        /// `just live-test` only: a recording to play in place of the mic on the next listen.
+        private var liveTestFeed: (url: URL, gain: Float)?
+    #endif
     /// Built from the current choices at transcribe time, so a model switch or
     /// the Cleanup switch applies to the next dictation. The cleanup key is
     /// read from the Keychain only when cleanup is on.
@@ -98,6 +103,9 @@ final class AppModel {
     /// What was in front when the key went down, with its project's words,
     /// looked up while the user talks.
     private var context: Task<Context, Never>?
+    /// What kind of place was in front, known at once: if the project's words
+    /// aren't ready in time, rules still run in a terminal.
+    private var place = Place.prose
     /// How long key release → paste may wait for the project's words.
     private static let longestContextWait: Duration = .milliseconds(100)
 
@@ -112,7 +120,30 @@ final class AppModel {
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
         watchSecureInput()
         watchDownload()
+        #if DEBUG || LIVE_TEST
+            watchLiveTest()
+        #endif
     }
+
+    #if DEBUG || LIVE_TEST
+        /// `just live-test` launches Morse with MORSE_LIVE_TEST=1 and, before each
+        /// dictation, names a recording to play in place of the mic ("path|gain"), so
+        /// everything from `Recorder.stop()` to the paste runs without anyone talking.
+        /// Debug builds (and `just live-test-release`'s) only, and only when launched that way.
+        private func watchLiveTest() {
+            guard ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1" else { return }
+            log.notice("live test: recordings may stand in for the mic")
+            DistributedNotificationCenter.default().addObserver(
+                forName: .init("fyi.savi.morse.live-test.feed"), object: nil, queue: .main
+            ) { [weak self] note in
+                guard let parts = (note.object as? String)?.split(separator: "|"), let path = parts.first else {
+                    return
+                }
+                let gain = parts.count > 1 ? Float(parts[1]) ?? 1 : 1
+                MainActor.assumeIsolated { self?.liveTestFeed = (URL(fileURLWithPath: String(path)), gain) }
+            }
+        }
+    #endif
 
     /// What to do, in a few words, for the popover.
     var howTo: String {
@@ -323,9 +354,17 @@ final class AppModel {
         take += 1
         let take = take
         let recorder = recorder
+        var source: (any AudioSource)?
+        #if DEBUG || LIVE_TEST
+            if let feed = liveTestFeed {
+                liveTestFeed = nil
+                source = try? PlayedAudio(contentsOf: feed.url, gain: feed.gain)
+            }
+        #endif
+        let played = source
         audio.async { [weak self] in
             do {
-                try recorder.start()
+                try recorder.start(from: played)
             } catch {
                 let message = error.localizedDescription
                 Task { @MainActor in self?.micFailed(message, take: take) }
@@ -360,6 +399,7 @@ final class AppModel {
     /// scan nor the word checker's setup lands between key release and paste.
     private func lookUpContext() {
         let front = FrontApp.current()
+        place = Place(front)
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
@@ -400,34 +440,38 @@ final class AppModel {
     /// the two minutes that stopped it) is cut first: silence never reaches a model.
     private func finish(trimQuiet: Bool) {
         guard phase == .listening else { return }
-        released = .now
+        let trace = Trace()
+        self.trace = trace
         phase = .working
         let recorder = recorder
         audio.async { [weak self] in
-            let heard = recorder.stop()
-            let samples = trimQuiet ? Audio.trimmingQuietEnd(heard) : heard
-            Task { @MainActor in await self?.transcribe(samples) }
+            let heard = recorder.stop(trace: trace)
+            let samples = trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
+            let hop = ContinuousClock.now
+            Task { @MainActor in
+                trace.add("to main", from: hop)
+                await self?.transcribe(samples, cut: heard.count - samples.count)
+            }
         }
     }
 
-    private func transcribe(_ samples: [Float]) async {
+    /// `cut`: samples trimmed off the end as quiet, for the log.
+    private func transcribe(_ samples: [Float], cut: Int) async {
+        let trace = trace
         // Not working any more if the mic failed to start: keep that message.
         guard phase == .working, let pipeline = pipeline() else { return }
         do {
             // Usually ready long before the key comes up. After a quick tap it
             // may not be: paste on time without the project's words.
-            var context = Context()
+            var context = Context(place: place)
             if let lookup = self.context {
-                let waited = ContinuousClock.now
-                if let ready = await Context.ready(lookup, within: Self.longestContextWait) {
-                    context = ready
-                } else {
-                    log.info("project words weren't ready; pasted without them")
+                let ready = await trace.measure("context") {
+                    await Context.ready(lookup, within: Self.longestContextWait)
                 }
-                let wait = waited.duration(to: .now).milliseconds
-                if wait > 0 { log.info("waited \(wait, privacy: .public) ms for project words") }
+                if let ready { context = ready } else { log.info("project words weren't ready; pasted without them") }
             }
-            let result = try await pipeline.run(samples, context: context, mode: Mode(cleanup))
+            if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
+            let result = try await pipeline.run(samples, context: context, mode: Mode(cleanup), trace: trace)
             switch result.outcome {
             case .skip(.micBlocked):
                 fail(.noSound)
@@ -474,7 +518,8 @@ final class AppModel {
         case nil: break
         }
         if Inserter.isAllowed(prompt: false) {
-            await Inserter.paste(text)
+            trace.measure("paste") { Inserter.paste(text) }
+            trace.finish()
             if let problem {
                 fail(.cleanup(problem))
             } else {
@@ -487,9 +532,9 @@ final class AppModel {
             fail(.pasteNotAllowed)
         }
         dictated()  // After the paste, so it adds nothing before it.
+        // Names and milliseconds only. "release→paste" ends when ⌘V is sent.
         log.info(
-            "transcribed \(seconds, format: .fixed(precision: 1))s in \(took.milliseconds) ms; key release to paste \(self.released.duration(to: .now).milliseconds) ms"
-        )
+            "\(seconds, format: .fixed(precision: 1))s of speech; \(self.trace.summary, privacy: .public)")
     }
 
     /// Click-to-fix in the popover: next time `heard` is said, write `written`.

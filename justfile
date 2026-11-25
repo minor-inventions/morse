@@ -23,6 +23,31 @@ run: build
     for _ in $(seq 1 50); do pgrep -x Morse >/dev/null || break; sleep 0.1; done
     open "{{app}}"
 
+# Live test without a voice: Morse plays `say` recordings in place of the mic while
+# this presses Left ⌥ and reads what lands in TextEdit. Prints endings kept and key
+# release → paste. Restarts Morse in test mode (quit it after). `--runs N`,
+# `--mode hold|tap|both`, `--quiet` (also at 8% volume, like a mic far away).
+live-test *args: build
+    swift scripts/live-test.swift "{{app}}" {{args}}
+
+# The live test against an optimized build, like the one `just install` puts in
+# Applications (with the test hook, which installed builds don't have).
+live-test-release *args: gen
+    xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
+        -derivedDataPath .build/xcode-live -quiet build SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
+    swift scripts/live-test.swift ".build/xcode-live/Build/Products/Release/Morse.app" {{args}}
+
+# Build an optimized (Release) Morse and put it in /Applications, replacing the one there.
+# Debug builds transcribe 2-4x slower: what you use every day should come from here.
+install: gen
+    xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
+        -derivedDataPath .build/xcode-release -quiet build
+    pkill -x Morse || true
+    for _ in $(seq 1 50); do pgrep -x Morse >/dev/null || break; sleep 0.1; done
+    rm -rf /Applications/Morse.app
+    cp -R .build/xcode-release/Build/Products/Release/Morse.app /Applications/
+    open /Applications/Morse.app
+
 # Unit tests for MorseKit
 test:
     cd Packages/MorseKit && swift test

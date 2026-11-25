@@ -1,9 +1,10 @@
+import SwiftUI  // both halves need View; Release builds only have the #else one
+
 #if DEBUG
     import AppKit
     import MorseCore
     import MorseKeys
     import MorseSpeech
-    import SwiftUI
     import os
 
     /// Debug builds only: `MORSE_SNAPSHOTS=<folder>` opens the popover and each

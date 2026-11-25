@@ -14,52 +14,132 @@ public enum RecorderError: LocalizedError {
     }
 }
 
-/// Records from the default microphone, converted to 16 kHz mono as it
-/// arrives. The mic is open only between `start()` and `stop()`.
+/// Records from the default microphone (or another `AudioSource`), converted
+/// to 16 kHz mono as it arrives. The mic is open only between `start()` and `stop()`.
 public final class Recorder: @unchecked Sendable {
-    private let engine = AVAudioEngine()
-    private let buffer = OSAllocatedUnfairLock(initialState: [Float]())
+    // @unchecked: `source` and `running` are only touched under `lock`; what the
+    // source's thread writes (`take`) is behind its own lock.
     private let lock = NSLock()
+    private var source: (any AudioSource)?
     private var running = false
+    private let take = OSAllocatedUnfairLock(initialState: Take())
+    private let makeMic: () -> any AudioSource
+    /// Made on the first start and kept: tearing down an audio engine takes
+    /// about 200 ms, which would land between key release and paste.
+    private var mic: (any AudioSource)?
     private let log = Log.make("audio")
 
-    public init() {}
+    /// The longest `stop()` waits for audio heard before it but not yet
+    /// handed over: the mic delivers it in chunks of about 100 ms.
+    public static let longestTailWait: Duration = .milliseconds(150)
 
-    public func start() throws {
+    private struct Take {
+        var samples: [Float] = []
+        var resampler: Resampler?
+        /// Host time just after the last audio delivered.
+        var heardUntil: UInt64 = 0
+    }
+
+    public init(mic: @escaping () -> any AudioSource = { Microphone() }) {
+        self.makeMic = mic
+    }
+
+    /// Starts recording from the mic, or from `source` in its place (tests,
+    /// and the live test's recorded sentences).
+    public func start(from given: (any AudioSource)? = nil) throws {
         lock.lock()
         defer { lock.unlock() }
         guard !running else { return }
-        buffer.withLock { $0.removeAll(keepingCapacity: true) }
-
-        let input = engine.inputNode
-        let inFormat = input.outputFormat(forBus: 0)
-        guard inFormat.sampleRate > 0, inFormat.channelCount > 0 else { throw RecorderError.noMicrophone }
-        guard
-            let outFormat = AVAudioFormat(
-                commonFormat: .pcmFormatFloat32, sampleRate: Double(Audio.sampleRate),
-                channels: 1, interleaved: false),
-            let converter = AVAudioConverter(from: inFormat, to: outFormat)
-        else { throw RecorderError.unsupportedFormat }
-
-        let buffer = self.buffer
-        let ratio = outFormat.sampleRate / inFormat.sampleRate
-        input.installTap(onBus: 0, bufferSize: 1024, format: inFormat) { chunk, _ in
-            let capacity = AVAudioFrameCount(Double(chunk.frameLength) * ratio) + 32
-            guard let out = AVAudioPCMBuffer(pcmFormat: outFormat, frameCapacity: capacity) else { return }
-            nonisolated(unsafe) var consumed = false
-            var error: NSError?
-            converter.convert(to: out, error: &error) { _, status in
-                if consumed {
-                    status.pointee = .noDataNow
-                    return nil
-                }
-                consumed = true
-                status.pointee = .haveData
-                return chunk
+        let source: any AudioSource
+        if let given {
+            source = given
+        } else {
+            let mic = self.mic ?? makeMic()
+            self.mic = mic
+            source = mic
+        }
+        take.withLock { $0 = Take() }
+        let take = self.take
+        let format = try source.start { chunk, endTime in
+            // The source hands each chunk over once and never touches it again.
+            nonisolated(unsafe) let chunk = chunk
+            take.withLock { take in
+                guard let resampler = take.resampler else { return }
+                take.samples.append(contentsOf: resampler.convert(chunk))
+                take.heardUntil = max(take.heardUntil, endTime)
             }
-            guard error == nil, let data = out.floatChannelData else { return }
-            let samples = Array(UnsafeBufferPointer(start: data[0], count: Int(out.frameLength)))
-            buffer.withLock { $0.append(contentsOf: samples) }
+        }
+        guard let resampler = Resampler(from: format) else {
+            source.stop()
+            throw RecorderError.unsupportedFormat
+        }
+        // Set after start, under the lock: chunks before this are dropped (none come that fast).
+        take.withLock { $0.resampler = resampler }
+        self.source = source
+        running = true
+        log.debug("recording at \(format.sampleRate) Hz, \(format.channelCount) ch")
+    }
+
+    /// How loud the last `seconds` were. Hands-free listening uses it to stop
+    /// on its own after a long silence.
+    public func loudness(lastSeconds seconds: Double = 1) -> Float {
+        let count = Int(Double(Audio.sampleRate) * seconds)
+        return take.withLock { Audio.loudness(Array($0.samples.suffix(count))) }
+    }
+
+    /// Stops recording and returns everything heard since `start()`, up to now.
+    /// Audio is handed over in chunks, so the last words said before this call
+    /// may still be on their way: it waits for them (`longestTailWait` at most),
+    /// then flushes the converter, so the end of what was said is never dropped.
+    /// `trace` gets the wait as "tail" and closing the mic as "close".
+    public func stop(trace: Trace? = nil) -> [Float] {
+        let trace = trace ?? Trace()
+        lock.lock()
+        defer { lock.unlock() }
+        guard running, let source else { return [] }
+        let stoppedAt = mach_absolute_time()
+        let deadline = ContinuousClock.now + Self.longestTailWait
+        trace.measure("tail") {
+            while take.withLock({ $0.heardUntil }) < stoppedAt && ContinuousClock.now < deadline {
+                usleep(2_000)
+            }
+        }
+        trace.measure("close") { source.stop() }
+        self.source = nil
+        running = false
+        return take.withLock { take in
+            let tail = take.resampler?.flush() ?? []
+            defer { take = Take() }
+            return take.samples + tail
+        }
+    }
+}
+
+/// Where recorded audio comes from: the mic, or a file played in real time.
+public protocol AudioSource: AnyObject, Sendable {
+    /// Starts handing over audio. `deliver` gets each chunk with the host time
+    /// (`mach_absolute_time`) just after its last frame. Returns the chunks' format.
+    func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat
+    /// Stops; nothing is delivered after it returns.
+    func stop()
+}
+
+/// The default microphone, through AVAudioEngine.
+public final class Microphone: AudioSource, @unchecked Sendable {
+    // @unchecked: AVAudioEngine isn't Sendable; Recorder calls start and stop
+    // one at a time, under its lock.
+    private let engine = AVAudioEngine()
+
+    public init() {}
+
+    public func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw RecorderError.noMicrophone }
+        let rate = format.sampleRate
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { chunk, when in
+            let start = when.isHostTimeValid ? when.hostTime : mach_absolute_time()
+            deliver(chunk, start + AVAudioTime.hostTime(forSeconds: Double(chunk.frameLength) / rate))
         }
         engine.prepare()
         do {
@@ -68,28 +148,70 @@ public final class Recorder: @unchecked Sendable {
             input.removeTap(onBus: 0)
             throw error
         }
-        running = true
-        log.debug("recording at \(inFormat.sampleRate) Hz, \(inFormat.channelCount) ch")
+        return format
     }
 
-    /// How loud the last `seconds` were. Hands-free listening uses it to stop
-    /// on its own after a long silence.
-    public func loudness(lastSeconds seconds: Double = 1) -> Float {
-        let count = Int(Double(Audio.sampleRate) * seconds)
-        return buffer.withLock { Audio.loudness(Array($0.suffix(count))) }
-    }
-
-    /// Stops recording and returns everything heard since `start()`.
-    public func stop() -> [Float] {
-        lock.lock()
-        defer { lock.unlock() }
-        guard running else { return [] }
+    public func stop() {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        running = false
-        return buffer.withLock { samples in
-            defer { samples.removeAll() }
-            return samples
+    }
+}
+
+/// Converts chunks in any format to 16 kHz mono as they arrive.
+final class Resampler: @unchecked Sendable {
+    // @unchecked: AVAudioConverter isn't Sendable. Recorder only uses it under
+    // its take's lock, so one thread at a time.
+    private let converter: AVAudioConverter
+    private let output: AVAudioFormat
+    private let ratio: Double
+
+    init?(from input: AVAudioFormat) {
+        guard
+            let output = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32, sampleRate: Double(Audio.sampleRate), channels: 1,
+                interleaved: false),
+            let converter = AVAudioConverter(from: input, to: output)
+        else { return nil }
+        self.converter = converter
+        self.output = output
+        self.ratio = output.sampleRate / input.sampleRate
+    }
+
+    func convert(_ chunk: AVAudioPCMBuffer) -> [Float] {
+        // The converter calls this synchronously, inside `run`, so neither
+        // escapes this call (some SDKs mark the block @Sendable).
+        nonisolated(unsafe) var given = false
+        nonisolated(unsafe) let chunk = chunk
+        return run(capacity: Double(chunk.frameLength) * ratio) { _, status in
+            if given {
+                status.pointee = .noDataNow
+                return nil
+            }
+            given = true
+            status.pointee = .haveData
+            return chunk
         }
+    }
+
+    /// What the converter still holds: the last few ms of the take.
+    func flush() -> [Float] {
+        var all: [Float] = []
+        while true {
+            let more = run(capacity: 0) { _, status in
+                status.pointee = .endOfStream
+                return nil
+            }
+            if more.isEmpty { return all }
+            all += more
+        }
+    }
+
+    private func run(capacity: Double, _ input: @escaping AVAudioConverterInputBlock) -> [Float] {
+        guard let out = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: AVAudioFrameCount(capacity) + 64)
+        else { return [] }
+        var error: NSError?
+        _ = converter.convert(to: out, error: &error, withInputFrom: input)
+        guard error == nil, let data = out.floatChannelData else { return [] }
+        return Array(UnsafeBufferPointer(start: data[0], count: Int(out.frameLength)))
     }
 }
