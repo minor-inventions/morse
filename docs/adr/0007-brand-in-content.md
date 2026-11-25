@@ -1,4 +1,4 @@
-# 5. Native chrome, Morse's own look in the content
+# 7. Native chrome, Morse's own look in the content
 
 Date: 2026-11-24. Status: accepted.
 
