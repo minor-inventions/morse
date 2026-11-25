@@ -1,0 +1,33 @@
+import MorseCore
+import Testing
+
+@Suite("First launch: the setup screen")
+struct SetupTests {
+    @Test(
+        "Each line is done once its permission is allowed",
+        arguments: [Setup.Mic.notAsked, .allowed, .denied], [false, true])
+    func lines(mic: Setup.Mic, accessibility: Bool) {
+        let setup = Setup(mic: mic, accessibility: accessibility, landed: false)
+        #expect(setup.micDone == (mic == .allowed))
+        #expect(setup.accessibilityDone == accessibility)
+    }
+
+    @Test(
+        "\"That's it.\" and Done only once both are allowed and words landed",
+        arguments: [Setup.Mic.notAsked, .allowed, .denied], [false, true])
+    func finished(mic: Setup.Mic, accessibility: Bool) {
+        for landed in [false, true] {
+            let setup = Setup(mic: mic, accessibility: accessibility, landed: landed)
+            let done = mic == .allowed && accessibility && landed
+            #expect(setup.finished == done)
+            #expect(setup.heading == (done ? "That’s it." : "Two things, then talk."))
+        }
+    }
+
+    @Test(
+        "Opens at launch only for someone new, and only once",
+        arguments: [(false, false, true), (true, false, false), (false, true, false), (true, true, false)])
+    func opensAtLaunch(hasDictated: Bool, shown: Bool, opens: Bool) {
+        #expect(Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) == opens)
+    }
+}

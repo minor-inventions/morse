@@ -34,6 +34,18 @@ struct SettingsView: View {
     @AppStorage("settingsSection", store: AppDefaults.shared) private var section = Section.home
 
     var body: some View {
+        Group {
+            if model.setupOpen {
+                SetupView(model: model)
+            } else {
+                settings
+            }
+        }
+        .frame(minWidth: 560, minHeight: 340)
+        .background(WindowFrameAutosave(name: "MorseSettings"))
+    }
+
+    private var settings: some View {
         NavigationSplitView {
             List(Section.allCases, selection: Binding($section)) { section in
                 Label(section.title, systemImage: section.symbol)
@@ -55,8 +67,6 @@ struct SettingsView: View {
             // Home has its own heading in the page.
             .toolbar(removing: section == .home ? .title : nil)
         }
-        .frame(minWidth: 560, minHeight: 340)
-        .background(WindowFrameAutosave(name: "MorseSettings"))
     }
 }
 
@@ -125,6 +135,8 @@ struct ShortcutsSettings: View {
 struct ShortcutField: View {
     @Binding var shortcut: Shortcut?
     let monitor: KeyMonitor
+    /// Settings lines the fields up; the setup screen's narrow page doesn't.
+    var minWidth: CGFloat? = 180
     @State private var recording = false
     @State private var events: Any?
     @State private var modifiers = ModifierKey.allCases.map(LoneKey.init)
@@ -134,7 +146,7 @@ struct ShortcutField: View {
             recording ? stop() : start()
         } label: {
             Text(recording ? "Press a shortcut or a modifier…" : shortcut?.label ?? "Click to set")
-                .frame(minWidth: 180)
+                .frame(minWidth: minWidth)
         }
         .onDisappear(perform: stop)
         // Switching to another app mid-recording would leave dictation paused.

@@ -15,6 +15,13 @@ enum Look {
     static let quiet = color(light: 0x6B655A, dark: 0xA29C8F)
     /// The one action that moves you forward on a screen. Nothing else.
     static let accent = color(light: 0x2D4A8A, dark: 0x4A65A3)
+    /// Hairline edges: the try-it page.
+    static let rule = Color(
+        nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(srgbRed: 236 / 255, green: 232 / 255, blue: 223 / 255, alpha: 0.14)
+                : NSColor(srgbRed: 35 / 255, green: 33 / 255, blue: 29 / 255, alpha: 0.12)
+        })
 
     /// The one heading per screen. Everything else is the Mac's own font, so Bold
     /// Text and larger text sizes keep working.
