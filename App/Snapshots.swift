@@ -62,6 +62,8 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             save(window, to: folder.appendingPathComponent("settings-shortcuts-two-keys.png"))
             model.keys = keys
 
+            await shootHome(window, into: folder)
+
             for (name, shown) in [
                 ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
                 ("locked", .locked("Ghostty")),
@@ -112,6 +114,43 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 await shootPopover(folder.appendingPathComponent("popover-downloading.png"))
             }
             log.notice("snapshots done")
+        }
+
+        /// Home, empty and with three made-up dictations (the first row selected),
+        /// in light and dark. The real list is put back after.
+        private func shootHome(_ window: NSWindow, into folder: URL) async {
+            let real = model.recent
+            defer {
+                model.showForSnapshot(recent: real)
+                model.snapshotHomeSelection = nil
+                NSApp.appearance = nil
+            }
+            AppDefaults.shared.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
+            var made = RecentDictations()
+            let today = Calendar.current.startOfDay(for: .now)
+            for (minute, app, text) in [
+                (552, "Mail", "Thanks Sam, that works for me."),
+                (
+                    571, "Ghostty",
+                    "Make the use effect in StatusView depend on lastText, and only re-render the popover when the transcript actually changes. Keep the copy button where it is, and check that hands-free still finishes on a second tap."
+                ),
+                (578, "Slack", "Can we move Thursday’s call to 3 pm? I’ll send the deck tonight."),
+            ] {
+                made.add(text, app: app, at: today.addingTimeInterval(Double(minute * 60)))
+            }
+            for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
+                NSApp.appearance = appearance
+                for (state, recent) in [("empty", RecentDictations()), ("said", made)] {
+                    model.showForSnapshot(recent: recent)
+                    model.snapshotHomeSelection = recent.entries.isEmpty ? nil : 0
+                    // Away and back, so Home starts fresh with the selection.
+                    AppDefaults.shared.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
+                    try? await Task.sleep(for: .milliseconds(300))
+                    AppDefaults.shared.set(SettingsView.Section.home.rawValue, forKey: "settingsSection")
+                    try? await Task.sleep(for: .milliseconds(600))
+                    save(window, to: folder.appendingPathComponent("home-\(state)\(name).png"))
+                }
+            }
         }
 
         /// Taps the key as a person would (press, let go 0.1s later), shows the

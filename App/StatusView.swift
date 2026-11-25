@@ -26,7 +26,7 @@ struct StatusView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Button("Settings…") { SettingsWindow.open(with: openWindow) }
+            Button("Open Morse") { SettingsWindow.open(with: openWindow, at: .home) }
                 .keyboardShortcut(",")
             Button("Quit Morse") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")

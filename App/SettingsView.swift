@@ -3,14 +3,15 @@ import MorseModels
 import MorseSpeech
 import SwiftUI
 
-/// Morse's Settings window: a sidebar of sections, like System Settings.
+/// The Morse window: Home (what you said), then the settings, in a sidebar like System Settings.
 struct SettingsView: View {
     enum Section: String, CaseIterable, Identifiable {
-        case shortcuts, speech, words, cleanup
+        case home, shortcuts, speech, words, cleanup
         var id: Self { self }
 
         var title: String {
             switch self {
+            case .home: "Home"
             case .shortcuts: "Shortcuts"
             case .speech: "Speech"
             case .words: "Words"
@@ -20,6 +21,7 @@ struct SettingsView: View {
 
         var symbol: String {
             switch self {
+            case .home: "house"
             case .shortcuts: "keyboard"
             case .speech: "waveform"
             case .words: "character.book.closed"
@@ -29,7 +31,7 @@ struct SettingsView: View {
     }
 
     let model: AppModel
-    @AppStorage("settingsSection", store: AppDefaults.shared) private var section = Section.shortcuts
+    @AppStorage("settingsSection", store: AppDefaults.shared) private var section = Section.home
 
     var body: some View {
         NavigationSplitView {
@@ -37,9 +39,12 @@ struct SettingsView: View {
                 Label(section.title, systemImage: section.symbol)
             }
             .toolbar(removing: .sidebarToggle)
+            .scrollContentBackground(.hidden)
+            .background(Look.paper2)
         } detail: {
             Group {
                 switch section {
+                case .home: HomeView(model: model)
                 case .shortcuts: ShortcutsSettings(model: model)
                 case .speech: SpeechModelSettings(models: model.speechModels)
                 case .words: WordsSettings()
@@ -47,6 +52,8 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle(section.title)
+            // Home has its own heading in the page.
+            .toolbar(removing: section == .home ? .title : nil)
         }
         .frame(minWidth: 560, minHeight: 340)
         .background(WindowFrameAutosave(name: "MorseSettings"))
@@ -387,7 +394,9 @@ struct ModelProgress: View {
 enum SettingsWindow {
     static let id = "settings"
 
-    static func open(with openWindow: OpenWindowAction) {
+    /// Opens the window on `section`, or where it was last left.
+    static func open(with openWindow: OpenWindowAction, at section: SettingsView.Section? = nil) {
+        if let section { AppDefaults.shared.set(section.rawValue, forKey: "settingsSection") }
         NSApplication.shared.activate()
         openWindow(id: id)
         Task {
