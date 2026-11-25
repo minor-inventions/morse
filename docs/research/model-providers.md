@@ -6,27 +6,31 @@ Research date: 2026-11-25. Every web page cited here was read on that date unles
 
 If the user picks a provider per job, most of the work comes down to how few "shapes" of API Morse has to speak. **Language models are mostly solved already.** The two adapters Morse has today (OpenAI-style chat and Anthropic Messages) reach nearly every cloud provider and every local runner. **Speech to text and text to speech are different.** Batch audio has one common shape (OpenAI's `/audio/transcriptions` and `/audio/speech`). Streaming, which is what makes cloud speech fast enough, has no common shape: each vendor needs its own small adapter. Local options send nothing and need no key, so they fit Morse's privacy promise best. The cloud options mostly keep your data up to 30 days, and zero retention is usually sold only to big customers.
 
-### Launch list, per capability (for you to decide)
+### What we're doing (decided 2026-11-25)
 
-| Capability | Cloud | Local |
-|---|---|---|
-| Speech to text | Deepgram, AssemblyAI, ElevenLabs, OpenAI (streaming); one batch adapter covering OpenAI `gpt-transcribe` and Groq Whisper | Parakeet family via FluidAudio (today), Apple SpeechAnalyzer |
-| Text to speech (when the assistant stage starts) | OpenAI-compatible `/audio/speech`, ElevenLabs, Cartesia | Kokoro / PocketTTS via FluidAudio, Apple system voices (unverified) |
-| Language models | Anthropic, OpenAI, Google Gemini, OpenRouter, Groq, Cerebras | Ollama, LM Studio, llama.cpp server (presets on the existing adapter), Apple Foundation Models |
+Savi asked for the best product and left the calls to the CTO. These are the calls. The tables below still show every option, so any of this can be revisited with the evidence in front of you.
 
-None of these is a default. The user picks.
+| Capability | At launch | Next, once measured | Not doing |
+|---|---|---|---|
+| Speech to text | Local only: the Parakeet family through FluidAudio | Parakeet Ultra and Nemotron Streaming through `just eval`; one streaming cloud vendor (Deepgram or AssemblyAI) only if it beats Parakeet on code words | Batch cloud STT, Apple SpeechAnalyzer as an engine |
+| Text to speech | Nothing yet: Morse doesn't speak until the assistant stage | Local Kokoro or PocketTTS through FluidAudio first; then ElevenLabs over WebSocket and one OpenAI-style `/audio/speech` adapter | Cartesia, Inworld and others until a user asks |
+| Language models | Anthropic, plus OpenAI-compatible presets for OpenAI, OpenRouter, Gemini, Groq, Ollama and LM Studio | Apple Foundation Models for cleanup, if it passes `just eval --set evals/prose.json` and the latency trace | A Responses adapter until the assistant needs it |
 
-### Decisions for Savi
+Out of the box, nothing in the cloud is picked: no cloud provider gets your words until you choose one and add a key. That stays, for privacy reasons, not as a hedge.
 
-1. **Is cloud speech to text worth shipping at all?** Local Parakeet already runs a 10-second clip in about 65 ms. Cloud only wins on accuracy and on languages, not speed.
-2. **Batch or streaming for cloud speech to text?** Batch is one adapter and the smaller privacy change. Streaming is the only way cloud gets near the 300 ms target, but it sends audio while you're still holding the key, and needs one adapter per vendor.
-3. **Which streaming vendors, if any.** Four look strongest: Deepgram, AssemblyAI, ElevenLabs, OpenAI.
-4. **Should Morse switch on privacy flags in code for every user?** Two are available: Deepgram's "don't use my audio for training" flag, and OpenRouter's zero-retention flag. The OpenRouter one also narrows which models work.
-5. **Gemini free keys.** Google uses free-tier traffic to improve its products. Decide the wording Morse shows.
-6. **Text to speech cloud set.** Three or four providers. Inworld is fast and cheap, but it's a smaller vendor in a market where three TTS companies shut down in 16 months.
-7. **Apple Foundation Models for cleanup.** It's the only option with nothing to install and no key. It needs its own adapter, and Apple changes the model with each macOS update.
-8. **One ADR per capability, or one per vendor.** ADR 0003 says each new kind of network call needs an ADR. Grouping by capability keeps the paperwork sane.
-9. **PLAN.md's table has a "Local default" column.** That clashes with the "nothing is a default" rule. Reword it or keep it.
+### The calls, and why
+
+1. **No cloud speech to text at launch.** Parakeet turns a 10-second clip into text in about 65 ms on the Mac. Any cloud provider adds a network round trip, a bill and your voice leaving the Mac. Cloud only wins on accuracy and languages, and nobody has measured it on technical words. So it has to earn its place in `just eval` first.
+2. **If cloud STT comes, it's streaming, not batch.** Batch uploads the whole clip after release. That can't beat a local model that's already done. Streaming sends audio while the key is held, so only "finish" crosses the network on release.
+3. **Deepgram and AssemblyAI are the first two to test.** Deepgram has a per-request flag that keeps your audio out of training. AssemblyAI keeps nothing from streaming once the account opts out, and takes 100 keyterms included in the price. ElevenLabs and OpenAI are next if neither wins.
+4. **Privacy flags are on in code, for everyone.** Deepgram's `mip_opt_out=true` on every request, and OpenRouter's `provider.zdr: true` on every request. If a model isn't served under zero retention, Morse says so instead of quietly dropping the flag.
+5. **Gemini goes in, with one honest line.** It's an OpenAI-compatible preset, so it costs almost nothing to add. The line under it says free-tier keys are used by Google to improve its products, and paid keys aren't.
+6. **Voices start local.** Kokoro and PocketTTS run through FluidAudio, which Morse already ships, and send nothing. ElevenLabs is the cloud pick for quality and speed. Three TTS companies shut down in 16 months, so the `TextToSpeech` protocol keeps any vendor one file away from removal.
+7. **Apple's on-device model is the cleanup experiment to run next.** It's the only cleanup that needs no key and no install. It ships only if it passes the prose evals and stays under a second. Apple changes it with each macOS update, so the evals rerun on every release.
+8. **One ADR per capability, not per vendor.** "Audio to a cloud STT" is one decision whether it's Deepgram or AssemblyAI. A new vendor inside an approved capability needs a line in that ADR, not a new one.
+9. **PLAN.md's "Local default" column becomes "Local (no key)".** Changed in this PR.
+
+Before more cleanup presets ship: check that Claude Haiku 5.5 accepts the `thinking: disabled` that Morse sends (`just test-cleanup`). The research couldn't confirm it.
 
 ---
 
@@ -61,7 +65,7 @@ Sources: [AA STT](https://artificialanalysis.ai/speech-to-text), [Deepgram prici
 - AssemblyAI bills for the time the connection is open. Open it at key-down, close it at release.
 - For code words, the useful feature is a keyterm list Morse can fill from its word lists and project names. AssemblyAI lets Morse change the list mid-stream, which fits project names arriving while you talk.
 
-**Launch**
+**Launch candidates** (the research shortlist; what we decided is in the summary)
 - Deepgram streaming: cheapest of the fast ones, has a privacy switch Morse can set in code, keyterms.
 - AssemblyAI streaming: 100 keyterms changeable mid-stream; keeps nothing if training is opted out.
 - ElevenLabs Scribe v3 Live: most accurate on the public benchmark; same key as its TTS.
@@ -95,7 +99,7 @@ Sources: [AA STT](https://artificialanalysis.ai/speech-to-text), [Deepgram prici
 
 Sources: [FluidAudio](https://github.com/FluidInference/FluidAudio), [FluidAudio benchmarks](https://github.com/FluidInference/FluidAudio/blob/main/Documentation/Benchmarks.md) (rows undated), [argmax-oss-swift](https://github.com/argmaxinc/WhisperKit), [Argmax blog, June 2025](https://www.argmaxinc.com/blog/apple-and-argmax), [Apple AnalysisContext](https://developer.apple.com/tutorials/data/documentation/speech/analysiscontext.md), [Apple forums 811083](https://developer.apple.com/forums/thread/811083), [Spokenly model comparison](https://spokenly.app/docs/model-comparison), [Apidog Open ASR summary, 2026-11-17](https://apidog.com/blog/best-open-source-speech-to-text-models/).
 
-**Launch**
+**Launch candidates** (the research shortlist; what we decided is in the summary)
 - Parakeet family via FluidAudio: already shipped, fastest, has the vocabulary boost. Adding Ultra is a new data entry, after `just eval`.
 - Apple SpeechAnalyzer (`DictationTranscriber`): nothing to download, works in more languages; accuracy on code words unknown.
 
@@ -138,7 +142,7 @@ Sources: [AA TTS leaderboard](https://artificialanalysis.ai/text-to-speech/leade
 - Cost is small. A heavy user hearing 30 minutes of answers a day spends about $7–35 a month.
 - The bigger choice is whether the provider can take text while the language model is still writing. ElevenLabs, Cartesia, Inworld and Deepgram can. OpenAI and Mistral need each sentence complete, so Morse would split answers by sentence.
 
-**Launch**
+**Launch candidates** (the research shortlist; what we decided is in the summary)
 - OpenAI-style `/audio/speech`: simplest; one adapter also covers Groq (Orpheus), OpenRouter and local speech servers.
 - ElevenLabs v4 Turbo: best-rated voice, fast, takes text as it streams.
 - Cartesia Sonic 3.6: near the top, fast, can be cut off cleanly.
@@ -165,7 +169,7 @@ Sources: [AA TTS leaderboard](https://artificialanalysis.ai/text-to-speech/leade
 
 Sources: [FluidAudio](https://github.com/FluidInference/FluidAudio), [FluidAudio Kokoro CoreML card](https://huggingface.co/FluidInference/kokoro-82m-coreml), [Kyutai Pocket TTS](https://huggingface.co/kyutai/pocket-tts), [AA TTS leaderboard](https://artificialanalysis.ai/text-to-speech/leaderboard).
 
-**Launch**
+**Launch candidates** (the research shortlist; what we decided is in the summary)
 - Kokoro and PocketTTS via FluidAudio: no network, no key, already a dependency.
 - Apple system voices: zero download; check quality first (unverified).
 
@@ -203,7 +207,7 @@ For the assistant stage the needs grow: tools, images, computer use, longer answ
 
 Sources: [Anthropic models](https://platform.claude.com/docs/en/about-claude/models/overview), [Anthropic data retention](https://platform.claude.com/docs/en/build-with-claude/api-and-data-retention), [Claude support on covered models](https://support.claude.com/articles/15425996-data-retention-practices-for-mythos-class-models), [OpenAI models](https://developers.openai.com/api/docs/models), [OpenAI your data](https://developers.openai.com/api/docs/guides/your-data), [Gemini pricing](https://aistudio.google.com/docs/pricing), [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai), [OpenRouter ZDR](https://openrouter.ai/docs/features/zdr), [Groq models](https://console.groq.com/docs/models), [Cerebras models](https://inference-docs.cerebras.ai/models/overview), [xAI models](https://docs.x.ai/docs/models), [DeepSeek Anthropic API](https://api-docs.deepseek.com/guides/anthropic_api), [AA leaderboards](https://artificialanalysis.ai/leaderboards/models).
 
-**Launch**
+**Launch candidates** (the research shortlist; what we decided is in the summary)
 - Anthropic: already built; native adapter; full assistant features.
 - OpenAI: already built; most common key.
 - Google Gemini: the biggest group of key-holders not yet served, as a preset on the OpenAI-style adapter. Needs the free-tier warning, and has a latency risk because thinking stays on.
@@ -233,7 +237,7 @@ Sources: [Anthropic models](https://platform.claude.com/docs/en/about-claude/mod
 
 Sources: [Ollama Anthropic compatibility](https://docs.ollama.com/api/anthropic-compatibility), [Ollama MLX news, Mar 2026](https://ai-beat.github.io/news/2026/03/ollama-mlx-apple-silicon/), [LM Studio Anthropic compat](https://lmstudio.ai/docs/developer/anthropic-compat), [llama.cpp Messages API, 2026-01-19](https://huggingface.co/blog/ggml-org/anthropic-messages-api-in-llamacpp), [Apple Foundation Models 2025](https://machinelearning.apple.com/research/apple-foundation-models-2025-updates), [Apple forums 833642](https://developer.apple.com/forums/thread/833642), [WWDC26 session 241](https://developer.apple.com/videos/play/wwdc2026/241/), [Qwen3.5 small](https://huggingface.co/Qwen/Qwen3.5-2B), [Gemma 4](https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/).
 
-**Launch**
+**Launch candidates** (the research shortlist; what we decided is in the summary)
 - Ollama, LM Studio, llama.cpp server: three base-URL presets on the adapter Morse already has.
 - Apple Foundation Models: nothing to install, no key; needs its own small adapter and an eval run.
 
