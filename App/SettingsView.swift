@@ -89,12 +89,15 @@ private struct SettingsPage<Content: View>: View {
                 .tracking(Look.displayTracking)
                 .foregroundStyle(Look.ink)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, 48)
+                .padding(.horizontal, Look.pageInset)
                 .padding(.top, Look.pageTop)
+            // A grouped form centers itself in whatever width it gets: give it only the
+            // page's width, from the left edge, so it can't drift right.
             content
                 .scrollContentBackground(.hidden)
-                .contentMargins(.horizontal, Look.formInset, for: .scrollContent)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .contentMargins(.horizontal, Look.pageInset - Look.formMargin, for: .scrollContent)
+                .frame(maxWidth: Look.pageWidth + 2 * Look.pageInset, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Look.paper)
@@ -463,6 +466,8 @@ private struct WindowFrameAutosave: NSViewRepresentable {
 
     func updateNSView(_ view: NSView, context: Context) {
         DispatchQueue.main.async {
+            // A snapshot run resizes the window: keep that out of the user's saved frame.
+            guard !AppDefaults.snapshotting else { return }
             guard let window = view.window, window.frameAutosaveName != name else { return }
             window.setFrameAutosaveName(name)
         }

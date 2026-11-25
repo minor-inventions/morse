@@ -25,13 +25,13 @@ struct SetupView: View {
     var body: some View {
         // Uneven columns, 7 to 5: the permissions lead, the try-it page sits beside them.
         GeometryReader { space in
-            let columns = space.size.width - 48 - 48 - 32
+            let columns = min(space.size.width - 2 * Look.pageInset, Look.setupWidth) - 32
             HStack(alignment: .top, spacing: 32) {
                 permissions.frame(width: columns * 7 / 12, alignment: .leading)
                 tryIt.frame(width: columns * 5 / 12)
             }
-            .padding(.horizontal, 48)
-            .padding(.bottom, 48)
+            .padding(.horizontal, Look.pageInset)
+            .padding(.bottom, Look.pageInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .background(Look.paper)
@@ -56,7 +56,7 @@ struct SetupView: View {
                 .fill(Look.ink)
                 .frame(width: 64, height: 22)
                 .accessibilityLabel("Morse")
-                .padding(.top, 20)
+                .padding(.top, Look.pageTop)
             Text(setup.heading)
                 .font(Look.display)
                 .tracking(Look.displayTracking)
@@ -126,7 +126,8 @@ struct SetupView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Look.paper2, in: .rect(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Look.rule, lineWidth: 0.5))
-        .padding(.top, Look.pageTop - 52)
+        // Level with the heading's cap height, under the mark.
+        .padding(.top, Look.pageTop + 24)
     }
 
     private func triedText() -> Binding<String> {

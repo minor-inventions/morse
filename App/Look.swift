@@ -35,10 +35,16 @@ enum Look {
 
     /// Space between rows, clearly larger than within a row.
     static let rowGap: CGFloat = 12
-    /// A settings form's extra side margin, so its groups line up with the heading's 48.
-    static let formInset: CGFloat = 28
-    /// The page top, above the heading.
-    static let pageTop: CGFloat = 96
+    /// Every page's left edge: the heading, the groups and the rows all start here.
+    static let pageInset: CGFloat = 32
+    /// The page top, between the title bar and the heading, as in the Mac's own settings.
+    static let pageTop: CGFloat = 24
+    /// The widest a page's content gets. Extra window width stays empty, on the right.
+    static let pageWidth: CGFloat = 640
+    /// The side margin a grouped form adds by itself, taken off so its groups start at `pageInset`.
+    static let formMargin: CGFloat = 20
+    /// Setup's two columns together: wider than a page, since it has two.
+    static let setupWidth: CGFloat = 960
 
     private static func color(light: Int, dark: Int) -> Color {
         Color(
