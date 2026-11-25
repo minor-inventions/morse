@@ -33,6 +33,10 @@ final class AppModel {
     @ObservationIgnored var openSettings: () -> Void = {}
     private(set) var status = "Getting ready…"
     private(set) var lastText: String?
+    /// Home in the Morse window: what you said since Morse started. Memory only.
+    private(set) var recent = RecentDictations()
+    /// The app in front when the key went down: where the text is going.
+    private var frontName = ""
 
     /// The menu bar mark: idle, listening, working, or something's wrong.
     var mark: String {
@@ -276,11 +280,14 @@ final class AppModel {
     static let hasDictatedKey = "hasDictated"
     private var hasDictated = AppDefaults.shared.bool(forKey: AppModel.hasDictatedKey)
 
+    /// The key to hold, as Home's empty line names it: "⌥Space".
+    var holdKey: String? { (keys.active[.hold] ?? keys.active[.main])?.label }
+
     /// The key to hold, for the first-run hint ("Hold ⌥Space and talk"); nil once the
     /// first dictation lands. The hold key, where hovering the line names the tap key.
     private var hint: String? {
         guard !hasDictated else { return nil }
-        return (keys.active[.hold] ?? keys.active[.main])?.label
+        return holdKey
     }
 
     /// The first dictation landed (pasted or copied): the hint goes for good.
@@ -400,6 +407,7 @@ final class AppModel {
     private func lookUpContext() {
         let front = FrontApp.current()
         place = Place(front)
+        frontName = front?.name ?? ""
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
@@ -532,6 +540,7 @@ final class AppModel {
             fail(.pasteNotAllowed)
         }
         dictated()  // After the paste, so it adds nothing before it.
+        recent.add(text, app: frontName)
         // Names and milliseconds only. "release→paste" ends when ⌘V is sent.
         log.info(
             "\(seconds, format: .fixed(precision: 1))s of speech; \(self.trace.summary, privacy: .public)")
@@ -554,6 +563,9 @@ final class AppModel {
         /// Snapshots only: a dictation to show, and words already picked to fix.
         @ObservationIgnored var snapshotPick: (from: Int, to: Int, typed: String)?
         func showForSnapshot(_ text: String?) { lastText = text }
+        /// Snapshots only: dictations to show on Home, and which row is selected.
+        @ObservationIgnored var snapshotHomeSelection: Int?
+        func showForSnapshot(recent: RecentDictations) { self.recent = recent }
     #endif
 
     /// Something stopped a dictation: say so in the pill and the popover. `detail`
