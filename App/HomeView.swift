@@ -25,7 +25,8 @@ struct HomeView: View {
                     rows
                 }
             }
-            .padding(.horizontal, 48)
+            .frame(maxWidth: Look.pageWidth, alignment: .leading)
+            .padding(.horizontal, Look.pageInset)
             .padding(.top, Look.pageTop)
             .padding(.bottom, 32)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -44,7 +45,7 @@ struct HomeView: View {
                     "Nothing yet. Hold \(Text(key).fontWeight(.semibold).foregroundStyle(Look.ink)) in any app and talk. What you say shows up here too."
                 )
             } else {
-                Text("Nothing yet. Set a dictation key under Shortcuts, then talk in any app.")
+                Text("Nothing yet. Set a dictation key under Keys, then talk in any app.")
             }
         }
         .font(Look.reading)
@@ -110,7 +111,7 @@ private struct Row: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Look.quiet)
             }
-            .frame(maxWidth: 470, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
             Button("Copy", action: copy)
                 .opacity(selected ? 1 : 0)

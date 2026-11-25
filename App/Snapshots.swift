@@ -43,14 +43,25 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             SettingsWindow.open(with: openWindow)
             try? await Task.sleep(for: .seconds(1))
             guard let window = SettingsWindow.window else { return log.error("no settings window") }
+            // `MORSE_SNAPSHOT_SIZE=min` or `=1400x900`: the window's content at that size.
+            if let size = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SIZE"] {
+                let parts = size.split(separator: "x").compactMap { Double($0) }
+                window.setContentSize(
+                    parts.count == 2 ? NSSize(width: parts[0], height: parts[1]) : window.contentMinSize)
+                try? await Task.sleep(for: .milliseconds(600))
+            }
             log.notice(
                 "settings: app active \(NSApp.isActive), window key \(window.isKeyWindow), in front of every app \(frontmost(window)), resizable \(window.styleMask.contains(.resizable)), frame \(NSStringFromRect(window.frame), privacy: .public), min \(NSStringFromSize(window.minSize), privacy: .public), max \(NSStringFromSize(window.maxSize), privacy: .public)"
             )
-            for section in SettingsView.Section.allCases {
-                AppDefaults.shared.set(section.rawValue, forKey: "settingsSection")
-                try? await Task.sleep(for: .milliseconds(600))
-                save(window, to: folder.appendingPathComponent("settings-\(section.rawValue).png"))
+            for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
+                NSApp.appearance = appearance
+                for section in SettingsView.Section.allCases {
+                    AppDefaults.shared.set(section.rawValue, forKey: "settingsSection")
+                    try? await Task.sleep(for: .milliseconds(600))
+                    save(window, to: folder.appendingPathComponent("settings-\(section.rawValue)\(name).png"))
+                }
             }
+            NSApp.appearance = nil
 
             AppDefaults.shared.set(SettingsView.Section.shortcuts.rawValue, forKey: "settingsSection")
             model.keys = KeyBindings(one: .modifier(.rightOption))

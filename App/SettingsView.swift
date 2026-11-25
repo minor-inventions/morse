@@ -6,13 +6,14 @@ import SwiftUI
 /// The Morse window: Home (what you said), then the settings, in a sidebar like System Settings.
 struct SettingsView: View {
     enum Section: String, CaseIterable, Identifiable {
+        // "shortcuts" is the saved name of the Keys page: kept, so the window reopens there.
         case home, shortcuts, speech, words, cleanup
         var id: Self { self }
 
         var title: String {
             switch self {
             case .home: "Home"
-            case .shortcuts: "Shortcuts"
+            case .shortcuts: "Keys"
             case .speech: "Speech"
             case .words: "Words"
             case .cleanup: "Cleanup"
@@ -57,16 +58,49 @@ struct SettingsView: View {
             Group {
                 switch section {
                 case .home: HomeView(model: model)
-                case .shortcuts: ShortcutsSettings(model: model)
-                case .speech: SpeechModelSettings(models: model.speechModels)
-                case .words: WordsSettings()
-                case .cleanup: CleanupSettingsView(settings: model.cleanup)
+                case .shortcuts: SettingsPage(section.title) { ShortcutsSettings(model: model) }
+                case .speech: SettingsPage(section.title) { SpeechModelSettings(models: model.speechModels) }
+                case .words: SettingsPage(section.title) { WordsSettings() }
+                case .cleanup: SettingsPage(section.title) { CleanupSettingsView(settings: model.cleanup) }
                 }
             }
             .navigationTitle(section.title)
-            // Home has its own heading in the page.
-            .toolbar(removing: section == .home ? .title : nil)
+            // Every page has its own heading.
+            .toolbar(removing: .title)
         }
+    }
+}
+
+/// A settings page in Morse's look: its heading where Home's is, then the page's
+/// own form on the window's paper. The controls stay the Mac's own.
+private struct SettingsPage<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(Look.display)
+                .tracking(Look.displayTracking)
+                .foregroundStyle(Look.ink)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, Look.pageInset)
+                .padding(.top, Look.pageTop)
+            // A grouped form centers itself in whatever width it gets: give it only the
+            // page's width, from the left edge, so it can't drift right.
+            content
+                .scrollContentBackground(.hidden)
+                .contentMargins(.horizontal, Look.pageInset - Look.formMargin, for: .scrollContent)
+                .frame(maxWidth: Look.pageWidth + 2 * Look.pageInset, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Look.paper)
     }
 }
 
@@ -432,6 +466,8 @@ private struct WindowFrameAutosave: NSViewRepresentable {
 
     func updateNSView(_ view: NSView, context: Context) {
         DispatchQueue.main.async {
+            // A snapshot run resizes the window: keep that out of the user's saved frame.
+            guard !AppDefaults.snapshotting else { return }
             guard let window = view.window, window.frameAutosaveName != name else { return }
             window.setFrameAutosaveName(name)
         }
