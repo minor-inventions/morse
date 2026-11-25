@@ -556,7 +556,7 @@ final class AppModel {
         case .cleaned(let cleanTook):
             summary += ", \(cleanTook.milliseconds) ms to clean up with \(model ?? "your model")"
             log.info(
-                "cleaned up by \(self.cleanup.provider?.rawValue ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms"
+                "cleaned up by \(self.cleanup.provider?.id ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms"
             )
         case .failed(let error):
             // The plain text is pasted either way; say why it wasn't cleaned up.
@@ -566,7 +566,7 @@ final class AppModel {
                 summary = error.message(provider: cleanup.destination)
             }
             log.error(
-                "cleanup by \(self.cleanup.provider?.rawValue ?? "none", privacy: .public) failed: \(String(describing: error), privacy: .public)"
+                "cleanup by \(self.cleanup.provider?.id ?? "none", privacy: .public) failed: \(String(describing: error), privacy: .public)"
             )
         case nil: break
         }

@@ -31,7 +31,7 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
         let (settings, _, _) = fresh()
         #expect(settings.enabled == false)
         settings.provider = .anthropic
-        settings.anthropicModel = "claude-haiku-5-5"
+        settings.model = "claude-haiku-5-5"
         try settings.setKey("sk-ant-123")
         #expect(settings.forDictation == nil)
     }
@@ -41,7 +41,7 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
         let (settings, _, _) = fresh()
         settings.enabled = true
         settings.provider = .anthropic
-        settings.anthropicModel = "claude-haiku-5-5"
+        settings.model = "claude-haiku-5-5"
         try settings.setKey("sk-ant-123")
         #expect(settings.forDictation is AnthropicCleanup)
     }
@@ -64,9 +64,8 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
     func nothingPicked() {
         let (settings, _, _) = fresh()
         #expect(settings.provider == nil)
-        #expect(settings.anthropicModel == nil)
-        #expect(settings.openAIModel == "")
-        #expect(settings.baseURL == "")
+        #expect(settings.model == "")
+        #expect(settings.address == "")
         #expect(reason(settings) == .noKey)
     }
 
@@ -75,7 +74,7 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
         let (settings, _, _) = fresh()
         settings.provider = .anthropic
         #expect(reason(settings) == .noModel)
-        settings.anthropicModel = "claude-sonnet-5-5"
+        settings.model = "claude-sonnet-5-5"
         #expect(reason(settings) == .noKey)
         try settings.setKey(" sk-ant-123 \n")
         let cleanup = try #require(settings.makeCleanup() as? AnthropicCleanup)
@@ -86,13 +85,13 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
     @Test("Ollama on this Mac needs no key; OpenAI does")
     func keyOnlyWhereNeeded() throws {
         let (settings, _, _) = fresh()
-        settings.provider = .openAICompatible
-        settings.baseURL = "https://api.openai.com/v1"
-        settings.openAIModel = "gpt-6-luna"
+        settings.provider = .other
+        settings.address = "https://api.openai.com/v1"
+        settings.model = "gpt-6-luna"
         #expect(reason(settings) == .noKey)
 
-        settings.baseURL = "http://localhost:11434/v1"
-        settings.openAIModel = "llama3.2"
+        settings.address = "http://localhost:11434/v1"
+        settings.model = "llama3.2"
         let cleanup = try #require(settings.makeCleanup() as? OpenAICompatibleCleanup)
         #expect(cleanup.model == "llama3.2")
         #expect(cleanup.baseURL.absoluteString == "http://localhost:11434/v1")
@@ -107,9 +106,9 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
     )
     func httpOnlyLocally(address: String) throws {
         let (settings, _, _) = fresh()
-        settings.provider = .openAICompatible
-        settings.openAIModel = "llama3.2"
-        settings.baseURL = address
+        settings.provider = .other
+        settings.model = "llama3.2"
+        settings.address = address
         try settings.setKey("sk-123")
         #expect(reason(settings) == .badAddress)
     }
@@ -117,9 +116,9 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
     @Test("Another Mac on the network isn't \"this Mac\", so it needs a key")
     func dotLocalIsNotThisMac() {
         let (settings, _, _) = fresh()
-        settings.provider = .openAICompatible
-        settings.baseURL = "https://studio.local/v1"
-        settings.openAIModel = "llama3.2"
+        settings.provider = .other
+        settings.address = "https://studio.local/v1"
+        settings.model = "llama3.2"
         #expect(settings.needsKey)
         #expect(settings.destination == "studio.local")
     }
@@ -127,17 +126,17 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
     @Test("A key saved for one server is never sent to another")
     func keyPerServer() throws {
         let (settings, _, _) = fresh()
-        settings.provider = .openAICompatible
-        settings.openAIModel = "gpt-6-luna"
-        settings.baseURL = "https://api.openai.com/v1"
+        settings.provider = .other
+        settings.model = "gpt-6-luna"
+        settings.address = "https://api.openai.com/v1"
         try settings.setKey("sk-openai")
         #expect(settings.hasKey)
 
-        settings.baseURL = "https://openrouter.ai/api/v1"
+        settings.address = "https://openrouter.ai/api/v1"
         #expect(!settings.hasKey)
         #expect(reason(settings) == .noKey)
 
-        settings.baseURL = "http://localhost:11434/v1"
+        settings.address = "http://localhost:11434/v1"
         let local = try #require(settings.makeCleanup() as? OpenAICompatibleCleanup)
         #expect(local.key == nil)
     }
@@ -146,12 +145,12 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
     func persistence() throws {
         let (settings, defaults, keys) = fresh()
         settings.provider = .anthropic
-        settings.anthropicModel = "claude-haiku-5-5"
+        settings.model = "claude-haiku-5-5"
         try settings.setKey("sk-secret-value")
 
         let again = CleanupSettings(defaults: defaults, keys: keys)
         #expect(again.provider == .anthropic)
-        #expect(again.anthropicModel == "claude-haiku-5-5")
+        #expect(again.model == "claude-haiku-5-5")
         #expect(again.hasKey)
         let saved = defaults.dictionaryRepresentation().values.map { "\($0)" }.joined()
         #expect(!saved.contains("sk-secret-value"))
@@ -161,7 +160,7 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
     func blankKeepsKey(typed: String) throws {
         let (settings, _, keys) = fresh()
         settings.provider = .anthropic
-        settings.anthropicModel = "claude-haiku-5-5"
+        settings.model = "claude-haiku-5-5"
         try settings.setKey("sk-ant-123")
         try settings.setKey(typed)
         #expect(settings.hasKey)
@@ -172,11 +171,147 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
     func removeKey() throws {
         let (settings, _, _) = fresh()
         settings.provider = .anthropic
-        settings.anthropicModel = "claude-haiku-5-5"
+        settings.model = "claude-haiku-5-5"
         try settings.setKey("sk-ant-123")
         try settings.removeKey()
         #expect(!settings.hasKey)
         #expect(reason(settings) == .noKey)
+    }
+}
+
+@MainActor
+@Suite struct CleanupPresetTests {
+    private func fresh(_ seed: [String: Any] = [:]) -> (CleanupSettings, UserDefaults, FakeKeys) {
+        let suite = "morse-cleanup-presets-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        for (key, value) in seed { defaults.set(value, forKey: key) }
+        let keys = FakeKeys()
+        return (CleanupSettings(defaults: defaults, keys: keys), defaults, keys)
+    }
+
+    @Test("The launch set: Anthropic, OpenAI, OpenRouter, Gemini, Groq, Ollama, LM Studio, and any other server")
+    func launchSet() {
+        #expect(
+            CleanupProvider.all.map(\.id) == [
+                "anthropic", "openai", "openrouter", "gemini", "groq", "ollama", "lmstudio", "openAICompatible",
+            ])
+        #expect(Set(CleanupProvider.all.map(\.id)).count == CleanupProvider.all.count)
+    }
+
+    @Test("Cloud presets use https at a fixed address; local runners use this Mac and can change it")
+    func addresses() {
+        for preset in CleanupProvider.all where preset != .other {
+            let address = try! #require(preset.address)
+            if preset == .ollama || preset == .lmStudio {
+                #expect(CleanupSettings.isThisMac(address))
+                #expect(preset.editableAddress)
+            } else {
+                #expect(address.scheme == "https")
+                #expect(!preset.editableAddress)
+            }
+        }
+    }
+
+    @Test("Nothing is picked out of the box, whatever presets exist")
+    func nothingPreselected() {
+        let (settings, _, _) = fresh()
+        #expect(settings.provider == nil)
+        #expect(settings.forDictation == nil)
+        settings.enabled = true
+        #expect((settings.forDictation as? Unavailable)?.reason == .noKey)
+    }
+
+    @Test(
+        "A cloud preset needs a model and a key before anything is sent",
+        arguments: [CleanupProvider.openAI, .openRouter, .gemini, .groq])
+    func cloudNeedsKey(preset: CleanupProvider) throws {
+        let (settings, _, keys) = fresh()
+        settings.provider = preset
+        #expect(settings.needsKey)
+        #expect((settings.makeCleanup() as? Unavailable)?.reason == .noModel)
+        settings.model = "some-model"
+        #expect((settings.makeCleanup() as? Unavailable)?.reason == .noKey)
+        try settings.setKey("sk-123")
+        let cleanup = try #require(settings.makeCleanup() as? OpenAICompatibleCleanup)
+        #expect(cleanup.provider == preset)
+        #expect(cleanup.baseURL == preset.address)
+        #expect(settings.destination == preset.name)
+        #expect(keys.keys["openai-compatible:\(preset.address!.host()!)"] == "sk-123")
+    }
+
+    @Test("Cloud addresses can't be changed, so a key can't be sent elsewhere")
+    func cloudAddressFixed() {
+        let (settings, _, _) = fresh()
+        settings.provider = .groq
+        settings.address = "https://evil.example/v1"
+        #expect(settings.address == "https://api.groq.com/openai/v1")
+    }
+
+    @Test(
+        "Ollama and LM Studio need no key, and their address can be changed",
+        arguments: [
+            CleanupProvider.ollama, .lmStudio,
+        ])
+    func localRunners(preset: CleanupProvider) throws {
+        let (settings, _, _) = fresh()
+        settings.provider = preset
+        settings.model = "qwen"
+        #expect(!settings.needsKey)
+        let cleanup = try #require(settings.makeCleanup() as? OpenAICompatibleCleanup)
+        #expect(cleanup.key == nil)
+        #expect(settings.destination == "the server on this Mac")
+
+        settings.address = "http://127.0.0.1:9999/v1"
+        #expect(try #require(settings.makeCleanup() as? OpenAICompatibleCleanup).baseURL.port == 9999)
+        settings.address = "http://studio.local:11434/v1"
+        #expect((settings.makeCleanup() as? Unavailable)?.reason == .badAddress)
+    }
+
+    @Test("Each provider keeps its own model")
+    func modelPerProvider() {
+        let (settings, _, _) = fresh()
+        settings.provider = .openAI
+        settings.model = "gpt-6-luna"
+        settings.provider = .groq
+        #expect(settings.model == "")
+        settings.model = "openai/gpt-oss-20b"
+        settings.provider = .openAI
+        #expect(settings.model == "gpt-6-luna")
+    }
+
+    @Test("Only Gemini carries the free-tier line; only OpenRouter asks for zero retention")
+    func notes() {
+        #expect(CleanupProvider.gemini.note?.contains("free-tier") == true)
+        #expect(CleanupProvider.gemini.note?.contains("paid key") == true)
+        #expect(CleanupProvider.all.filter(\.zeroRetention) == [.openRouter])
+        #expect(CleanupProvider.openRouter.note?.contains("zero data retention") == true)
+    }
+
+    @Test(
+        "Settings from before the presets carry over, and keys still match",
+        arguments: [
+            ("https://api.openai.com/v1", "openai"), ("https://openrouter.ai/api/v1", "openrouter"),
+            ("http://localhost:11434/v1", "ollama"), ("http://localhost:1234/v1", "lmstudio"),
+            ("https://my.server.dev/v1", "openAICompatible"),
+        ])
+    func migration(address: String, expected: String) throws {
+        let (settings, defaults, keys) = fresh([
+            "cleanupProvider": "openAICompatible", "cleanupBaseURL": address, "cleanupOpenAIModel": "m-1",
+            "cleanupAnthropicModel": "claude-haiku-5-5",
+        ])
+        #expect(settings.provider?.id == expected)
+        #expect(settings.model == "m-1")
+        #expect(URL(string: settings.address)?.host() == URL(string: address)?.host())
+        #expect(defaults.string(forKey: "cleanupBaseURL") == nil)
+
+        let host = URL(string: address)!.host()!
+        keys.keys["openai-compatible:\(host)"] = "sk-old"
+        #expect(settings.hasKey || !settings.needsKey)
+
+        settings.provider = .anthropic
+        #expect(settings.model == "claude-haiku-5-5")
+        #expect(CleanupSettings(defaults: defaults, keys: keys).provider == .anthropic)
     }
 }
 

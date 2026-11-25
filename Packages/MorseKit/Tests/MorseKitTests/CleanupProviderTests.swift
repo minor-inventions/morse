@@ -96,7 +96,8 @@ private let openAIReply = """
     func request() async throws {
         let http = FakeHTTP(body: openAIReply)
         let cleanup = OpenAICompatibleCleanup(
-            baseURL: URL(string: "https://api.openai.com/v1/")!, model: "gpt-6-luna", key: "sk-test", http: http)
+            provider: .openAI, baseURL: URL(string: "https://api.openai.com/v1/")!, model: "gpt-6-luna", key: "sk-test",
+            http: http)
         #expect(try await cleanup.clean("so um we should ship it today") == "I think we should ship it today.")
 
         let request = try #require(http.sent)
@@ -128,5 +129,64 @@ private let openAIReply = """
             baseURL: URL(string: "https://openrouter.ai/api/v1")!, model: "x", key: "bad",
             http: FakeHTTP(status: 401, body: "{}"))
         await #expect(throws: CleanupError.badKey) { try await cleanup.clean("hello") }
+    }
+
+    @Test("OpenRouter: zero data retention on every request")
+    func openRouterZDR() async throws {
+        let http = FakeHTTP(body: openAIReply)
+        let cleanup = OpenAICompatibleCleanup(
+            provider: .openRouter, baseURL: CleanupProvider.openRouter.address!, model: "openai/gpt-oss-20b",
+            key: "sk-or", http: http)
+        _ = try await cleanup.clean("hello")
+        #expect(http.sent?.url?.absoluteString == "https://openrouter.ai/api/v1/chat/completions")
+        #expect((http.json["provider"] as? [String: Any])?["zdr"] as? Bool == true)
+    }
+
+    @Test(
+        "OpenRouter with no zero-retention provider says so, and needs Settings",
+        arguments: [404, 503])
+    func openRouterNoZDR(status: Int) async {
+        let cleanup = OpenAICompatibleCleanup(
+            provider: .openRouter, baseURL: CleanupProvider.openRouter.address!, model: "x", key: "sk",
+            http: FakeHTTP(status: status, body: #"{"error":{"code":\#(status),"message":"no"}}"#))
+        await #expect(throws: CleanupError.noZeroRetention) { try await cleanup.clean("hello") }
+        #expect(CleanupError.noZeroRetention.needsAttention)
+        #expect(CleanupError.noZeroRetention.message(provider: "OpenRouter").contains("zero-retention"))
+    }
+
+    @Test(
+        "Other providers never get the OpenRouter flag", arguments: [CleanupProvider.openAI, .gemini, .groq, .ollama])
+    func noFlagElsewhere(preset: CleanupProvider) async throws {
+        let http = FakeHTTP(body: openAIReply)
+        let cleanup = OpenAICompatibleCleanup(
+            provider: preset, baseURL: preset.address!, model: "m", key: "k", http: http)
+        _ = try await cleanup.clean("hello")
+        #expect(http.json["provider"] == nil)
+        #expect(http.json["reasoning_effort"] == nil)
+    }
+
+    @Test(
+        "Listed models get their lowest thinking setting",
+        arguments: [
+            (CleanupProvider.gemini, CleanupModel.geminiFlashLite.id, "minimal"),
+            (CleanupProvider.groq, CleanupModel.gptOSS20B.id, "low"),
+            (CleanupProvider.openAI, CleanupModel.gptLuna.id, "none"),
+        ])
+    func lowestThinking(preset: CleanupProvider, model: String, effort: String) async throws {
+        let http = FakeHTTP(body: openAIReply)
+        let cleanup = OpenAICompatibleCleanup(
+            provider: preset, baseURL: preset.address!, model: model, key: "k", http: http)
+        _ = try await cleanup.clean("hello")
+        #expect(http.json["reasoning_effort"] as? String == effort)
+        #expect(cleanup.name == preset.model(model)?.name)
+    }
+
+    @Test("Gemini's address ends where Chat Completions goes")
+    func geminiEndpoint() {
+        let cleanup = OpenAICompatibleCleanup(
+            provider: .gemini, baseURL: CleanupProvider.gemini.address!, model: "m", key: "k")
+        #expect(
+            cleanup.endpoint.absoluteString
+                == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
     }
 }

@@ -298,7 +298,7 @@ struct CleanupSettingsView: View {
         // Closing the window or switching section saves a typed key too.
         .onDisappear { save(key) }
         .onChange(of: settings.provider) { clearKeyField() }
-        .onChange(of: settings.baseURL) { clearKeyField() }
+        .onChange(of: settings.address) { clearKeyField() }
     }
 
     /// Provider, model and key: used only while the switch is on.
@@ -306,30 +306,19 @@ struct CleanupSettingsView: View {
         SwiftUI.Section {
             Picker("Provider", selection: $settings.provider) {
                 Text("None").tag(CleanupProvider?.none)
-                ForEach(CleanupProvider.allCases) { Text($0.name).tag(Optional($0)) }
+                ForEach(CleanupProvider.all) { Text($0.name).tag(Optional($0)) }
             }
-            switch settings.provider {
-            case .anthropic:
-                Picker("Model", selection: $settings.anthropicModel) {
-                    ForEach(CleanupModel.suggested(for: .anthropic)) { model in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(model.name)
-                            Text(model.purpose).font(.caption).foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 2)
-                        .tag(Optional(model.id))
-                    }
+            if let provider = settings.provider {
+                if let note = provider.note {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .pickerStyle(.radioGroup)
-            case .openAICompatible:
-                TextField("Server", text: $settings.baseURL, prompt: Text("https://…/v1"))
-                TextField("Model", text: $settings.openAIModel, prompt: Text("Model name"))
-                Text(serverHelp)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-            case nil:
-                EmptyView()
+                if provider.editableAddress {
+                    TextField("Server", text: $settings.address, prompt: Text("https://…/v1"))
+                }
+                modelChoice(provider)
             }
         }
 
@@ -375,10 +364,34 @@ struct CleanupSettingsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var serverHelp: String {
-        let openAI = CleanupModel.suggested(for: .openAICompatible).map(\.id).joined(separator: ", ")
-        return
-            "OpenAI: https://api.openai.com/v1 (models: \(openAI)). OpenRouter: https://openrouter.ai/api/v1. Ollama on this Mac: http://localhost:11434/v1 with a model you've pulled. Addresses other than this Mac must start with https."
+    /// Anthropic's listed models as a list to pick from; everyone else takes
+    /// any model name, with the listed ones a click away.
+    @ViewBuilder private func modelChoice(_ provider: CleanupProvider) -> some View {
+        if provider.api == .anthropicMessages {
+            Picker("Model", selection: $settings.model) {
+                ForEach(provider.models) { model in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model.name)
+                        Text(model.purpose).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                    .tag(model.id)
+                }
+            }
+            .pickerStyle(.radioGroup)
+        } else {
+            HStack {
+                TextField("Model", text: $settings.model, prompt: Text(provider.modelPrompt))
+                if !provider.models.isEmpty {
+                    Menu("Suggested") {
+                        ForEach(provider.models) { model in
+                            Button("\(model.name): \(model.purpose)") { settings.model = model.id }
+                        }
+                    }
+                    .fixedSize()
+                }
+            }
+        }
     }
 
     private func clearKeyField() {
