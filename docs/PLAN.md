@@ -69,7 +69,7 @@ There's an official MCP SDK for Swift.
 
 Every thinking part is a slot behind one small interface, picked by the user per job.
 
-| Slot | Local default | Cloud options (user's own key) |
+| Slot | Local (no key) | Cloud options (user's own key) |
 |---|---|---|
 | Speech to text | Parakeet (FluidAudio), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
 | Language model, per job: cleanup, answers, agent | A local model through Ollama or MLX | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
