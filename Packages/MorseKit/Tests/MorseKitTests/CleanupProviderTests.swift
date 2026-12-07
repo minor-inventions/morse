@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import MorseModels
@@ -206,5 +207,120 @@ private let openAIReply = """
         #expect(
             cleanup.endpoint.absoluteString
                 == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+    }
+}
+
+/// Counts calls from any thread.
+private final class Calls: Sendable {
+    private let count = Mutex(0)
+    func add() { count.withLock { $0 += 1 } }
+    var value: Int { count.withLock { $0 } }
+}
+
+/// Replies as providers stream them: server-sent events, one per line.
+@Suite struct StreamedCleanupTests {
+    static let openAIStream = """
+        data: {"choices":[{"delta":{"role":"assistant","content":""}}]}
+
+        data: {"choices":[{"delta":{"content":"I think we should"}}]}
+
+        : keep-alive comment, as OpenRouter sends
+
+        data: {"choices":[{"delta":{"content":" ship it today."}}]}
+
+        data: {"choices":[{"delta":{},"finish_reason":"stop"}]}
+
+        data: [DONE]
+        """
+    static let anthropicStream = """
+        event: message_start
+        data: {"type":"message_start","message":{"content":[],"stop_reason":null}}
+
+        event: ping
+        data: {"type":"ping"}
+
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"I think we should"}}
+
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" ship it today."}}
+
+        event: message_delta
+        data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}
+
+        event: message_stop
+        data: {"type":"message_stop"}
+        """
+
+    @Test("OpenAI-style: asks for a stream, joins the pieces, and says once when writing starts")
+    func openAI() async throws {
+        let http = FakeHTTP(body: Self.openAIStream)
+        let cleanup = OpenAICompatibleCleanup(
+            provider: .openAI, baseURL: CleanupProvider.openAI.address!, model: "gpt-6-luna", key: "k", http: http)
+        let calls = Calls()
+        let cleaned = try await cleanup.clean("so um we should ship it today") { calls.add() }
+        #expect(cleaned == "I think we should ship it today.")
+        #expect(calls.value == 1)
+        #expect(http.json["stream"] as? Bool == true)
+    }
+
+    @Test("Anthropic: asks for a stream, joins the text deltas, and says once when writing starts")
+    func anthropic() async throws {
+        let http = FakeHTTP(body: Self.anthropicStream)
+        let cleanup = AnthropicCleanup(model: .claudeHaiku, key: "k", http: http)
+        let calls = Calls()
+        let cleaned = try await cleanup.clean("so um we should ship it today") { calls.add() }
+        #expect(cleaned == "I think we should ship it today.")
+        #expect(calls.value == 1)
+        #expect(http.json["stream"] as? Bool == true)
+    }
+
+    @Test("A server that ignores `stream` and replies all at once still works")
+    func wholeReply() async throws {
+        let calls = Calls()
+        let cleanup = OpenAICompatibleCleanup(
+            baseURL: URL(string: "http://localhost:11434/v1")!, model: "llama3.2", key: nil,
+            http: FakeHTTP(body: openAIReply))
+        #expect(try await cleanup.clean("hello") { calls.add() } == "I think we should ship it today.")
+        #expect(calls.value == 1)
+    }
+
+    @Test(
+        "Streamed endings that mean the reply can't be used",
+        arguments: [
+            (#"data: {"choices":[{"delta":{"content":"partial"},"finish_reason":"length"}]}"#, CleanupError.unusable),
+            (#"data: {"choices":[{"delta":{"refusal":"I can't help with that."}}]}"#, .refused),
+            (#"data: {"error":{"message":"upstream failed"}}"#, .unusable),
+        ])
+    func openAIEndings(line: String, expected: CleanupError) async {
+        let cleanup = OpenAICompatibleCleanup(
+            provider: .openAI, baseURL: CleanupProvider.openAI.address!, model: "m", key: "k",
+            http: FakeHTTP(body: line))
+        await #expect(throws: expected) { try await cleanup.clean("hello") }
+    }
+
+    @Test(
+        "Anthropic's streamed stops and errors",
+        arguments: [
+            (#"data: {"type":"message_delta","delta":{"stop_reason":"refusal"}}"#, CleanupError.refused),
+            (#"data: {"type":"message_delta","delta":{"stop_reason":"max_tokens"}}"#, .unusable),
+            (#"data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#, .busy),
+        ])
+    func anthropicEndings(line: String, expected: CleanupError) async {
+        let cleanup = AnthropicCleanup(model: .claudeHaiku, key: "k", http: FakeHTTP(body: line))
+        await #expect(throws: expected) { try await cleanup.clean("hello") }
+    }
+
+    @Test("Backups go to cloud providers, never to a model on this Mac")
+    func backupsOnlyToTheCloud() {
+        #expect(AnthropicCleanup(model: .claudeHaiku, key: "k").allowsBackup)
+        #expect(
+            OpenAICompatibleCleanup(
+                provider: .openAI, baseURL: CleanupProvider.openAI.address!, model: "m", key: "k"
+            ).allowsBackup)
+        #expect(
+            !OpenAICompatibleCleanup(provider: .ollama, baseURL: CleanupProvider.ollama.address!, model: "m", key: nil)
+                .allowsBackup)
+        #expect(!Unavailable(.noKey).allowsBackup)
     }
 }

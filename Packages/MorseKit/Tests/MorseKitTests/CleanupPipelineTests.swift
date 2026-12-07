@@ -25,9 +25,10 @@ private actor FakeCleanup: Cleanup {
         self.delay = delay
     }
 
-    func clean(_ text: String) async throws -> String {
+    func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
         sent.append(text)
         try await Task.sleep(for: delay)
+        firstText()
         return try reply.get()
     }
 }

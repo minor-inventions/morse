@@ -185,7 +185,7 @@ public final class CleanupSettings {
     }
 
     /// Loopback only. A `.local` name or a LAN address is another machine.
-    static func isThisMac(_ url: URL?) -> Bool {
+    nonisolated static func isThisMac(_ url: URL?) -> Bool {
         guard let host = url?.host()?.lowercased() else { return false }
         return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]"
     }

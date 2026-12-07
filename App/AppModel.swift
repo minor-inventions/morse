@@ -553,10 +553,13 @@ final class AppModel {
         var summary = String(format: "%.1fs of speech, %d ms to transcribe", seconds, took.milliseconds)
         var problem: String?
         switch report {
-        case .cleaned(let cleanTook):
+        case .cleaned(let cleanTook, let run):
             summary += ", \(cleanTook.milliseconds) ms to clean up with \(model ?? "your model")"
+            // Times and names only: when the model started writing, and
+            // whether a backup request went out (docs/adr/0009-fast-cleanup.md).
+            let firstText = run.firstText.map { "\($0.milliseconds)" } ?? "-"
             log.info(
-                "cleaned up by \(self.cleanup.provider?.id ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms"
+                "cleaned up by \(self.cleanup.provider?.id ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms, first text \(firstText, privacy: .public) ms, backup \(String(describing: run.backup), privacy: .public)"
             )
         case .failed(let error):
             // The plain text is pasted either way; say why it wasn't cleaned up.

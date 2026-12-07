@@ -9,6 +9,7 @@ public struct AnthropicCleanup: Cleanup {
     private let http: any HTTP
 
     public var name: String { model.name }
+    public var allowsBackup: Bool { true }
 
     public init(model: CleanupModel, key: String, http: any HTTP = URLSession.shared) {
         self.model = model
@@ -16,24 +17,55 @@ public struct AnthropicCleanup: Cleanup {
         self.http = http
     }
 
-    public func clean(_ text: String) async throws -> String {
+    public func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
         var body: [String: Any] = [
             "model": model.id,
             "max_tokens": 4096,
             "system": CleanupPrompt.system,
             "messages": [["role": "user", "content": CleanupPrompt.message(text)]],
+            // Streamed, so Morse knows when the model starts writing (docs/adr/0009-fast-cleanup.md).
+            "stream": true,
         ]
         if let effort = model.effort { body["output_config"] = ["effort": effort] }
         if let thinking = model.thinking { body["thinking"] = ["type": thinking] }
 
-        let reply = try await http.postJSON(
-            Self.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"], body: body)
-        switch reply["stop_reason"] as? String {
+        return try await http.postStreaming(
+            Self.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"], body: body,
+            event: Self.event, whole: Self.whole, firstText: firstText)
+    }
+
+    /// One server-sent event: text deltas, how the message stopped, or an error.
+    static func event(_ json: [String: Any]) throws -> StreamEvent? {
+        switch json["type"] as? String {
+        case "content_block_delta":
+            let delta = json["delta"] as? [String: Any]
+            guard delta?["type"] as? String == "text_delta" else { return nil }
+            return (delta?["text"] as? String).map(StreamEvent.text)
+        case "message_delta":
+            try stop((json["delta"] as? [String: Any])?["stop_reason"] as? String)
+            return nil
+        case "message_stop":
+            return .done
+        case "error":
+            let kind = (json["error"] as? [String: Any])?["type"] as? String
+            throw kind == "overloaded_error" || kind == "rate_limit_error" ? CleanupError.busy : .unusable
+        default:
+            return nil
+        }
+    }
+
+    /// A reply sent all at once.
+    static func whole(_ reply: [String: Any]) throws -> String {
+        try stop(reply["stop_reason"] as? String)
+        let blocks = reply["content"] as? [[String: Any]] ?? []
+        return blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }.joined()
+    }
+
+    private static func stop(_ reason: String?) throws {
+        switch reason {
         case "refusal": throw CleanupError.refused
         case "max_tokens": throw CleanupError.unusable
         default: break
         }
-        let blocks = reply["content"] as? [[String: Any]] ?? []
-        return blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }.joined()
     }
 }
