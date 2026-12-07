@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 import Sparkle
 
 /// Morse updating itself, through Sparkle. The only file that imports it.
@@ -12,7 +13,10 @@ final class Updates {
 
     init(bundle: Bundle = .main) {
         controller =
-            Self.isConfigured(bundle)
+            UpdateFeed(
+                url: bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String,
+                publicKey: bundle.object(forInfoDictionaryKey: "SUPublicEDKey") as? String
+            ).isConfigured
             ? SPUStandardUpdaterController(
                 startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil) : nil
     }
@@ -23,11 +27,5 @@ final class Updates {
     /// Asks the feed now and shows what it found, even "You're up to date".
     func checkNow() {
         controller?.checkForUpdates(nil)
-    }
-
-    nonisolated static func isConfigured(_ bundle: Bundle) -> Bool {
-        let feed = bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String ?? ""
-        let key = bundle.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
-        return feed.hasPrefix("https://") && !key.isEmpty && !key.hasPrefix("REPLACE_")
     }
 }

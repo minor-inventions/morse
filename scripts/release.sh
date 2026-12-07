@@ -39,7 +39,7 @@ public_key=$(sed -n 's/^ *MORSE_UPDATE_PUBLIC_KEY: *"\(.*\)"$/\1/p' project.yml)
 # ── Preflight: find every missing piece before spending ten minutes building ──────────
 step "Checking what a release needs"
 problems=()
-for tool in xcodegen xcodebuild hdiutil ditto codesign plutil; do
+for tool in xcodegen xcodebuild xcrun hdiutil ditto codesign plutil openssl; do
     command -v "$tool" >/dev/null || problems+=("$tool is not installed")
 done
 if [ -n "$(git status --porcelain)" ]; then
@@ -70,6 +70,17 @@ else
     fi
     if [ -z "$public_key" ] || [[ "$public_key" == REPLACE_* ]]; then
         problems+=("MORSE_UPDATE_PUBLIC_KEY in project.yml is still a placeholder. Run Sparkle's generate_keys and paste the public key there (docs/RELEASING.md, step 3).")
+    fi
+fi
+# The update key in the Keychain must be the one the app will trust. Sparkle's tools come
+# with the package, so fetch it first (seconds once cached). May ask for Keychain access.
+if ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
+    xcodegen generate --quiet
+    xcodebuild -project Morse.xcodeproj -resolvePackageDependencies -derivedDataPath "$derived" -quiet >/dev/null 2>&1 || true
+    if [ ! -x "$sparkle_bin/generate_keys" ]; then
+        problems+=("Couldn't fetch Sparkle's tools into $sparkle_bin")
+    elif [ "$("$sparkle_bin/generate_keys" -p 2>/dev/null)" != "$public_key" ]; then
+        problems+=("The Sparkle key in your Keychain is missing or doesn't match MORSE_UPDATE_PUBLIC_KEY in project.yml (docs/RELEASING.md, step 3).")
     fi
 fi
 if [ ${#problems[@]} -gt 0 ]; then
@@ -108,10 +119,6 @@ xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
     DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="$identity" CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 
 [ -x "$sparkle_bin/sign_update" ] || fail "Sparkle's tools are missing from $sparkle_bin"
-# The update key in the Keychain must be the one the app will trust (may ask for Keychain access).
-if ! $dry_run && [ "$("$sparkle_bin/generate_keys" -p 2>/dev/null)" != "$public_key" ]; then
-    fail "The Sparkle key in your Keychain doesn't match MORSE_UPDATE_PUBLIC_KEY in project.yml (docs/RELEASING.md, step 3)"
-fi
 
 step "Signing"
 app="$work/Morse.app"
@@ -154,7 +161,7 @@ done < <(find "$app" \( -name "*.app" -o -name "*.xpc" -o -name "*.framework" -o
 
 # Entitlements: only the microphone. Accessibility needs none: it's a grant in Privacy &
 # Security, tied to this signature. get-task-allow (debugging) would fail notarization.
-codesign -d --entitlements "$work/entitlements.plist" --xml "$app" 2>/dev/null
+codesign -d --entitlements "$work/entitlements.plist" --xml "$app" 2>/dev/null || fail "Couldn't read the app's entitlements"
 keys=$(/usr/bin/python3 -I -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1],"rb")); print(" ".join(sorted(k for k,v in d.items() if v)))' "$work/entitlements.plist")
 [ "$keys" = "$ENTITLEMENTS_ALLOWED" ] || fail "Entitlements are '$keys', expected only '$ENTITLEMENTS_ALLOWED'"
 echo "  Signed by team $TEAM_ID, hardened runtime everywhere, entitlements: $keys"
@@ -201,7 +208,7 @@ fi
 step "Signing the update and writing the appcast"
 # After stapling: stapling changes the DMG, and the signature covers its final bytes.
 enclosure_sig=$("$sparkle_bin/sign_update" ${key_args[@]+"${key_args[@]}"} "$dmg")  # sparkle:edSignature="…" length="…"
-min_macos=$(plutil -extract LSMinimumSystemVersion raw "$info")
+min_macos=$(plutil -extract LSMinimumSystemVersion raw "$info") || fail "Info.plist has no LSMinimumSystemVersion"
 cat >"$out/appcast.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
