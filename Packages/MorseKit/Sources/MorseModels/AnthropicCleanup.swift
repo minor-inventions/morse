@@ -39,13 +39,16 @@ public struct AnthropicCleanup: Cleanup {
         switch json["type"] as? String {
         case "content_block_delta":
             let delta = json["delta"] as? [String: Any]
-            guard delta?["type"] as? String == "text_delta" else { return nil }
-            return (delta?["text"] as? String).map(StreamEvent.text)
+            switch delta?["type"] as? String {
+            case "text_delta": return StreamEvent(text: delta?["text"] as? String ?? "")
+            case "thinking_delta": return StreamEvent(thinking: true)
+            default: return nil
+            }
         case "message_delta":
             try stop((json["delta"] as? [String: Any])?["stop_reason"] as? String)
             return nil
         case "message_stop":
-            return .done
+            return StreamEvent(ended: true)
         case "error":
             let kind = (json["error"] as? [String: Any])?["type"] as? String
             throw kind == "overloaded_error" || kind == "rate_limit_error" ? CleanupError.busy : .unusable

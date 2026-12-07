@@ -537,7 +537,7 @@ final class AppModel {
             case .paste(let text):
                 await paste(
                     text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero,
-                    cleanup: result.cleanup, by: pipeline.cleanup?.name)
+                    cleanup: result.cleanup, by: pipeline.cleanup?.name, backupSent: result.cleanupBackupSent)
             }
         } catch {
             fail(.transcribeFailed, detail: error.localizedDescription)
@@ -545,7 +545,8 @@ final class AppModel {
     }
 
     private func paste(
-        _ text: String, seconds: Double, took: Duration, cleanup report: CleanupReport?, by model: String?
+        _ text: String, seconds: Double, took: Duration, cleanup report: CleanupReport?, by model: String?,
+        backupSent: Bool
     )
         async
     {
@@ -569,7 +570,7 @@ final class AppModel {
                 summary = error.message(provider: cleanup.destination)
             }
             log.error(
-                "cleanup by \(self.cleanup.provider?.id ?? "none", privacy: .public) failed: \(String(describing: error), privacy: .public)"
+                "cleanup by \(self.cleanup.provider?.id ?? "none", privacy: .public) failed: \(String(describing: error), privacy: .public), backup \(backupSent ? "sent" : "not sent", privacy: .public)"
             )
         case nil: break
         }

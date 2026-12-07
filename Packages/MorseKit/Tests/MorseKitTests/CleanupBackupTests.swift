@@ -103,11 +103,11 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
         #expect(run.backup == .won)
     }
 
-    @Test("When both fail, the first request's reason is given")
+    @Test("When both fail, the first request's reason is given, even if the backup failed sooner")
     func bothFail() async {
         let model = Scripted([
-            .init(writes: nil, ends: ms(150), result: .failure(.busy)),
-            .init(writes: nil, ends: ms(100), result: .failure(.server(503))),
+            .init(writes: nil, ends: ms(300), result: .failure(.busy)),
+            .init(writes: nil, ends: ms(20), result: .failure(.server(503))),
         ])
         await #expect(throws: CleanupError.busy) { try await model.clean("said", backupAfter: ms(80)) }
     }
@@ -169,5 +169,6 @@ private struct Heard: SpeechToText {
         #expect(result.outcome == .paste("so um we should ship it"))
         #expect(result.cleanup == .failed(.timeout))
         #expect(model.requests == 2)
+        #expect(result.cleanupBackupSent)
     }
 }

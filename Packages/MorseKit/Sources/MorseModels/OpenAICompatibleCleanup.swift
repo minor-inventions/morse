@@ -12,7 +12,13 @@ public struct OpenAICompatibleCleanup: Cleanup {
     private let http: any HTTP
 
     public var name: String { provider.model(model)?.name ?? model }
-    public var allowsBackup: Bool { !CleanupSettings.isThisMac(baseURL) }
+    /// Not for a local runner, on this Mac or another one, where a second
+    /// request only queues behind the first. Not for a model that always
+    /// thinks without showing it (Gemini), which would get a backup nearly every time.
+    public var allowsBackup: Bool {
+        provider != .ollama && provider != .lmStudio && !CleanupSettings.isThisMac(baseURL)
+            && provider.model(model)?.hiddenThinking != true
+    }
 
     /// `key` can be nil for a server that doesn't need one, like Ollama.
     public init(
@@ -54,16 +60,19 @@ public struct OpenAICompatibleCleanup: Cleanup {
     /// One streamed chunk: `choices[0].delta.content`, and how it ended.
     static func event(_ json: [String: Any]) throws -> StreamEvent? {
         // An error part-way through: the reply so far can't be trusted.
-        if json["error"] != nil { throw CleanupError.unusable }
+        if json["error"] is [String: Any] { throw CleanupError.unusable }
         let choice = (json["choices"] as? [[String: Any]])?.first
         let delta = choice?["delta"] as? [String: Any]
         if let refusal = delta?["refusal"] as? String, !refusal.isEmpty { throw CleanupError.refused }
-        switch choice?["finish_reason"] as? String {
+        let finish = choice?["finish_reason"] as? String
+        switch finish {
         case "length": throw CleanupError.unusable
         case "content_filter": throw CleanupError.refused
         default: break
         }
-        return (delta?["content"] as? String).map(StreamEvent.text)
+        // Groq, OpenRouter and Ollama stream a thinking model's reasoning under one of these.
+        let reasoning = ["reasoning", "reasoning_content"].contains { (delta?[$0] as? String)?.isEmpty == false }
+        return StreamEvent(text: delta?["content"] as? String ?? "", thinking: reasoning, ended: finish != nil)
     }
 
     /// A reply sent all at once, by a server that ignored `stream`.

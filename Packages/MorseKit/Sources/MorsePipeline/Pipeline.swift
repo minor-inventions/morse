@@ -70,6 +70,13 @@ extension Context {
     }
 }
 
+/// Set once, from any thread.
+private final class Flag: Sendable {
+    private let value = Mutex(false)
+    func set() { value.withLock { $0 = true } }
+    var isSet: Bool { value.withLock { $0 } }
+}
+
 /// True for the first caller only, from any thread.
 private final class Once: Sendable {
     private let claimed = Mutex(false)
@@ -108,6 +115,8 @@ public struct Dictation: Sendable, Equatable {
     public var changes: [Change] = []
     /// Time in the rules stage.
     public var rulesTook: Duration = .zero
+    /// Whether cleanup sent a backup request, also when it then failed.
+    public var cleanupBackupSent = false
 }
 
 public enum CleanupReport: Sendable, Equatable {
@@ -203,19 +212,22 @@ public struct Pipeline: Sendable {
         guard !text.isEmpty else { return done(.skip(.noWords)) }
         guard mode == .clean else { return done(.paste(text)) }
 
-        let (pasted, report) = await trace.measure("cleanup") { await clean(text) }
-        return done(.paste(pasted), cleanup: report)
+        let backup = Flag()
+        let (pasted, report) = await trace.measure("cleanup") { await clean(text, backupSent: backup.set) }
+        var dictation = done(.paste(pasted), cleanup: report)
+        dictation.cleanupBackupSent = backup.isSet
+        return dictation
     }
 
     /// Cleans `text` up, or returns it as it was with the reason. Never throws:
     /// whatever goes wrong, what the user said still gets pasted.
-    private func clean(_ text: String) async -> (String, CleanupReport) {
+    private func clean(_ text: String, backupSent: @escaping @Sendable () -> Void) async -> (String, CleanupReport) {
         guard let cleanup else { return (text, .failed(.noKey)) }
         let started = ContinuousClock.now
         do {
             let backupAfter = cleanup.allowsBackup ? cleanupBackupAfter : nil
             let (reply, run) = try await withTimeout(cleanupTimeout) {
-                try await cleanup.clean(text, backupAfter: backupAfter)
+                try await cleanup.clean(text, backupAfter: backupAfter, backupSent: backupSent)
             }
             let cleaned = Self.trimmed(reply)
             guard !cleaned.isEmpty, !Self.adds(cleaned, to: text) else { return (text, .failed(.unusable)) }

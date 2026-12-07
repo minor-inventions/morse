@@ -16,6 +16,9 @@ public struct CleanupModel: Identifiable, Hashable, Sendable {
     /// Chat Completions: `reasoning_effort`, the lowest the model accepts.
     /// Only sent for a listed model, since other servers may refuse it.
     let reasoningEffort: String?
+    /// Thinks before every reply and doesn't stream the thinking, so how long
+    /// it takes to start says nothing about a stuck request: no backups.
+    let hiddenThinking: Bool
 
     public static let claudeHaiku = CleanupModel(
         id: "claude-haiku-5-5", name: "Claude Haiku 5.5", purpose: "Fastest, lowest cost.", effort: "low",
@@ -33,13 +36,14 @@ public struct CleanupModel: Identifiable, Hashable, Sendable {
     /// Gemini 3 can't stop thinking; "minimal" is as low as it goes.
     public static let geminiFlashLite = CleanupModel(
         id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite",
-        purpose: "Fastest, lowest cost. Always thinks a little, so slower than most.", reasoningEffort: "minimal")
+        purpose: "Fastest, lowest cost. Always thinks a little, so slower than most.", reasoningEffort: "minimal",
+        hiddenThinking: true)
     public static let gptOSS20B = CleanupModel(
         id: "openai/gpt-oss-20b", name: "gpt-oss 20B", purpose: "Very fast, lowest cost.", reasoningEffort: "low")
 
     init(
         id: String, name: String, purpose: String, effort: String? = nil, thinking: String? = nil,
-        reasoningEffort: String? = nil
+        reasoningEffort: String? = nil, hiddenThinking: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -47,5 +51,6 @@ public struct CleanupModel: Identifiable, Hashable, Sendable {
         self.effort = effort
         self.thinking = thinking
         self.reasoningEffort = reasoningEffort
+        self.hiddenThinking = hiddenThinking
     }
 }

@@ -275,6 +275,19 @@ private final class Calls: Sendable {
         #expect(http.json["stream"] as? Bool == true)
     }
 
+    @Test("A stream that stops before the model says it's done is never used: half a reply would lose words")
+    func cutOff() async {
+        let openAI = OpenAICompatibleCleanup(
+            provider: .openAI, baseURL: CleanupProvider.openAI.address!, model: "m", key: "k",
+            http: FakeHTTP(body: #"data: {"choices":[{"delta":{"content":"I think we"}}]}"#))
+        await #expect(throws: CleanupError.unusable) { try await openAI.clean("so um I think we should ship it") }
+        let anthropic = AnthropicCleanup(
+            model: .claudeHaiku, key: "k",
+            http: FakeHTTP(
+                body: #"data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"I think we"}}"#))
+        await #expect(throws: CleanupError.unusable) { try await anthropic.clean("so um I think we should ship it") }
+    }
+
     @Test("A server that ignores `stream` and replies all at once still works")
     func wholeReply() async throws {
         let calls = Calls()
@@ -321,6 +334,53 @@ private final class Calls: Sendable {
         #expect(
             !OpenAICompatibleCleanup(provider: .ollama, baseURL: CleanupProvider.ollama.address!, model: "m", key: nil)
                 .allowsBackup)
+        // A local runner on another machine still runs one request at a time.
+        #expect(
+            !OpenAICompatibleCleanup(
+                provider: .lmStudio, baseURL: URL(string: "http://studio.local:1234/v1")!, model: "m", key: nil
+            ).allowsBackup)
+        #expect(
+            !OpenAICompatibleCleanup(
+                provider: .other, baseURL: URL(string: "http://127.0.0.1:8080/v1")!, model: "m", key: nil
+            ).allowsBackup)
+        // Gemini thinks before every reply without streaming it.
+        #expect(
+            !OpenAICompatibleCleanup(
+                provider: .gemini, baseURL: CleanupProvider.gemini.address!, model: CleanupModel.geminiFlashLite.id,
+                key: "k"
+            ).allowsBackup)
         #expect(!Unavailable(.noKey).allowsBackup)
+    }
+
+    @Test("Streamed thinking counts as having started, so a thinking model isn't sent a backup for it")
+    func thinkingCountsAsStarted() async throws {
+        let openAI = """
+            data: {"choices":[{"delta":{"reasoning":"The user wants"}}]}
+            data: {"choices":[{"delta":{"content":"Ship it."},"finish_reason":"stop"}]}
+            """
+        let anthropic = """
+            data: {"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"Clean"}}
+            data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Ship it."}}
+            data: {"type":"message_stop"}
+            """
+        for cleanup in [
+            OpenAICompatibleCleanup(
+                provider: .groq, baseURL: CleanupProvider.groq.address!, model: "m", key: "k",
+                http: FakeHTTP(body: openAI)) as any Cleanup,
+            AnthropicCleanup(model: .claudeSonnet, key: "k", http: FakeHTTP(body: anthropic)),
+        ] {
+            let calls = Calls()
+            #expect(try await cleanup.clean("ship it") { calls.add() } == "Ship it.")
+            #expect(calls.value == 1)
+        }
+    }
+
+    @Test("An `error: null` field in a chunk isn't an error")
+    func nullError() async throws {
+        let body = #"data: {"error":null,"choices":[{"delta":{"content":"Ship it."},"finish_reason":"stop"}]}"#
+        let cleanup = OpenAICompatibleCleanup(
+            provider: .openRouter, baseURL: CleanupProvider.openRouter.address!, model: "m", key: "k",
+            http: FakeHTTP(body: body))
+        #expect(try await cleanup.clean("ship it") == "Ship it.")
     }
 }

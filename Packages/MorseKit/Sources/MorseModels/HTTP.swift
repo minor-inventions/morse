@@ -49,12 +49,16 @@ extension URLSession: HTTP {
     }
 }
 
-/// What a streamed reply tells the adapter, one server-sent event at a time.
-enum StreamEvent {
-    /// More of the reply's text. Empty pieces are never passed on.
-    case text(String)
-    /// The reply is over, and nothing about how it ended is a problem.
-    case done
+/// What one server-sent event of a streamed reply holds.
+struct StreamEvent {
+    /// More of the reply's text, maybe empty.
+    var text = ""
+    /// The model is thinking out loud (reasoning or thinking deltas), which
+    /// counts as having started: it isn't stuck in the queue.
+    var thinking = false
+    /// The model said it has finished, and nothing about how is a problem.
+    /// A stream that stops without this was cut off: its text is never used.
+    var ended = false
 }
 
 extension HTTP {
@@ -86,7 +90,8 @@ extension HTTP {
     /// reply's text. `event` reads each server-sent event's JSON; `whole`
     /// reads the reply instead when the server sent it all at once (some
     /// OpenAI-compatible servers ignore `stream`). `firstText` is called once,
-    /// when the first piece of text arrives: the provider has started writing.
+    /// when the first piece of text or thinking arrives: the provider has
+    /// started writing.
     func postStreaming(
         _ url: URL, headers: [String: String], body: [String: Any],
         refine: (_ status: Int, _ message: String) -> CleanupError? = { _, _ in nil },
@@ -104,6 +109,7 @@ extension HTTP {
                 throw CleanupError.server(response.statusCode)
             }
             var text = ""
+            var started = false
             var streamed = false
             var other = Data()
             for try await line in lines {
@@ -115,18 +121,21 @@ extension HTTP {
                 }
                 streamed = true
                 let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-                if payload == "[DONE]" { break }
-                guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any]
+                if payload == "[DONE]" { return text }
+                guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any],
+                    let event = try event(json)
                 else { continue }
-                switch try event(json) {
-                case .text(let piece) where !piece.isEmpty:
-                    if text.isEmpty { firstText() }
-                    text += piece
-                case .done: return text
-                default: break
+                if !started, event.thinking || !event.text.isEmpty {
+                    started = true
+                    firstText()
                 }
+                text += event.text
+                if event.ended { return text }
             }
-            if streamed { return text }
+            // Stopped early: cancelled (a backup won, or time ran out) or the
+            // connection dropped. Half a reply would lose what the user said.
+            try Task.checkCancellation()
+            if streamed { throw CleanupError.unusable }
             guard let json = try? JSONSerialization.jsonObject(with: other) as? [String: Any] else {
                 throw CleanupError.unusable
             }

@@ -30,47 +30,54 @@ extension Cleanup {
     /// Providers mostly start writing in about half a second, but now and
     /// then a request sits in their queue for two or three; a second request
     /// rarely sits as long. Nil `backupAfter` sends one request only.
-    public func clean(_ text: String, backupAfter: Duration?) async throws -> (String, CleanupRun) {
+    /// `backupSent` is called when the backup goes out, so a cleanup that
+    /// then fails or times out can still say it tried.
+    public func clean(
+        _ text: String, backupAfter: Duration?, backupSent: @escaping @Sendable () -> Void = {}
+    ) async throws -> (String, CleanupRun) {
         let started = ContinuousClock.now
         let race = Race()
         guard let backupAfter else {
-            let reply = try await clean(text) { race.wrote(0) }
-            return (reply, race.run(winner: 0, from: started))
+            let reply = try await clean(text) { race.wrote(.first) }
+            return (reply, race.run(winner: .first, from: started))
         }
         return try await withThrowingTaskGroup(of: Finish.self) { group in
             group.addTask {
-                let result = await Self.result { try await clean(text) { race.wrote(0) } }
+                let result = await Self.result { try await clean(text) { race.wrote(.first) } }
                 race.firstFinished()
                 return .first(result)
             }
             group.addTask {
                 try? await Task.sleep(for: backupAfter)
                 guard !Task.isCancelled, race.startBackup() else { return .noBackup }
-                return .backup(await Self.result { try await clean(text) { race.wrote(1) } })
+                backupSent()
+                return .backup(await Self.result { try await clean(text) { race.wrote(.backup) } })
             }
-            var failure: CleanupError?
+            var firstFailure: CleanupError?
+            var backupFailure: CleanupError?
             while let finish = try await group.next() {
                 switch finish {
                 case .noBackup:
                     continue
                 case .first(.success(let reply)):
                     group.cancelAll()
-                    return (reply, race.run(winner: 0, from: started))
+                    return (reply, race.run(winner: .first, from: started))
                 case .backup(.success(let reply)):
                     group.cancelAll()
-                    return (reply, race.run(winner: 1, from: started))
+                    return (reply, race.run(winner: .backup, from: started))
                 case .first(.failure(let error)):
                     // A wrong key or model fails fast: no point sending it again.
                     guard race.backupSent else {
                         group.cancelAll()
                         throw error
                     }
-                    failure = failure ?? error
+                    firstFailure = error
                 case .backup(.failure(let error)):
-                    failure = failure ?? error
+                    backupFailure = error
                 }
             }
-            throw failure ?? CleanupError.unusable
+            // Both failed: the first request's reason, as without a backup.
+            throw firstFailure ?? backupFailure ?? CleanupError.unusable
         }
     }
 
@@ -91,16 +98,18 @@ private enum Finish: Sendable {
     case noBackup
 }
 
+private enum Request { case first, backup }
+
 /// What the two requests have done so far. Their tasks update it from any thread.
 private final class Race: Sendable {
     private struct State {
-        var wrote: [Int: ContinuousClock.Instant] = [:]
+        var wrote: [Request: ContinuousClock.Instant] = [:]
         var firstFinished = false
         var backupSent = false
     }
     private let state = Mutex(State())
 
-    func wrote(_ request: Int) {
+    func wrote(_ request: Request) {
         let now = ContinuousClock.now
         state.withLock { if $0.wrote[request] == nil { $0.wrote[request] = now } }
     }
@@ -113,7 +122,7 @@ private final class Race: Sendable {
     /// is either answered by the backup or reported, never neither.
     func startBackup() -> Bool {
         state.withLock { state in
-            guard state.wrote[0] == nil, !state.firstFinished else { return false }
+            guard state.wrote[.first] == nil, !state.firstFinished else { return false }
             state.backupSent = true
             return true
         }
@@ -121,11 +130,11 @@ private final class Race: Sendable {
 
     var backupSent: Bool { state.withLock { $0.backupSent } }
 
-    func run(winner: Int, from started: ContinuousClock.Instant) -> CleanupRun {
+    func run(winner: Request, from started: ContinuousClock.Instant) -> CleanupRun {
         state.withLock { state in
             CleanupRun(
                 firstText: state.wrote[winner].map { started.duration(to: $0) },
-                backup: !state.backupSent ? .notSent : winner == 1 ? .won : .lost)
+                backup: !state.backupSent ? .notSent : winner == .backup ? .won : .lost)
         }
     }
 }

@@ -45,9 +45,13 @@ protocol. The stage gets these steps, in the order we build them:
    nothing has arrived after 1 s, the same request goes out once more, on the same
    connection. Whichever finishes first is used, and the other is cancelled. A request that
    fails before the second is due (wrong key, unknown model) is reported, not repeated. No
-   backup goes to a model on this Mac (Ollama, LM Studio): it would only queue behind the
-   first. The 4 s limit still holds over both. The log line adds the time to first text and
-   whether a backup went out, as names and milliseconds. Streaming changes nothing the user
+   backup goes to a local runner (Ollama, LM Studio, on this Mac or another) or anything
+   at a this-Mac address, where it would only queue behind the first; nor to a model that
+   thinks before every reply without streaming the thinking (Gemini 3.5 Flash-Lite), which
+   would get one nearly every time. Streamed thinking counts as having started. The 4 s limit still holds over both. The log line adds the time to first text and
+   whether a backup went out, also when cleanup then failed, as names and milliseconds.
+   A stream that stops before the model says it's done is never used, since half a reply
+   would lose words; the plain text is pasted instead. Streaming changes nothing the user
    sees: the text is still pasted once, when the reply is complete and has passed the
    "adds nothing" check.
 
