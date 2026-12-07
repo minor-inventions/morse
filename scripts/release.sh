@@ -98,15 +98,14 @@ if $dry_run; then
     key_args=(--ed-key-file "$work/dry.key")
 fi
 
-# ── Build and sign ────────────────────────────────────────────────────────────────────
+# ── Build ────────────────────────────────────────────────────────────────────────────
 step "Building Release"
 xcodegen generate --quiet
 xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
     -derivedDataPath "$derived" -archivePath "$work/Morse.xcarchive" -quiet archive \
     MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" \
     MORSE_UPDATE_FEED="$FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
-    DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="$identity" OTHER_CODE_SIGN_FLAGS="--timestamp" \
-    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
+    DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="$identity" CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 
 [ -x "$sparkle_bin/sign_update" ] || fail "Sparkle's tools are missing from $sparkle_bin"
 # The update key in the Keychain must be the one the app will trust (may ask for Keychain access).
@@ -114,26 +113,21 @@ if ! $dry_run && [ "$("$sparkle_bin/generate_keys" -p 2>/dev/null)" != "$public_
     fail "The Sparkle key in your Keychain doesn't match MORSE_UPDATE_PUBLIC_KEY in project.yml (docs/RELEASING.md, step 3)"
 fi
 
-app="$work/export/Morse.app"
-if $dry_run; then
-    mkdir -p "$work/export"
-    ditto "$work/Morse.xcarchive/Products/Applications/Morse.app" "$app"
-else
-    step "Signing with Developer ID"
-    cat >"$work/ExportOptions.plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-    <key>method</key><string>developer-id</string>
-    <key>signingStyle</key><string>manual</string>
-    <key>signingCertificate</key><string>Developer ID Application</string>
-    <key>teamID</key><string>$TEAM_ID</string>
-    <key>destination</key><string>export</string>
-</dict></plist>
-EOF
-    xcodebuild -exportArchive -archivePath "$work/Morse.xcarchive" \
-        -exportOptionsPlist "$work/ExportOptions.plist" -exportPath "$work/export" -quiet
-fi
+step "Signing"
+app="$work/Morse.app"
+ditto "$work/Morse.xcarchive/Products/Applications/Morse.app" "$app"
+# Xcode signs Morse but leaves Sparkle's helpers with Sparkle's own signature. Sign every
+# piece inside-out with our identity and the hardened runtime, as Sparkle's docs say for a
+# non-sandboxed app, then Morse itself last with its entitlements.
+sign_flags=(--force --sign "$identity" --options runtime)
+$dry_run || sign_flags+=(--timestamp)
+sparkle="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
+codesign "${sign_flags[@]}" "$sparkle/XPCServices/Installer.xpc"
+codesign "${sign_flags[@]}" --preserve-metadata=entitlements "$sparkle/XPCServices/Downloader.xpc"
+codesign "${sign_flags[@]}" "$sparkle/Autoupdate"
+codesign "${sign_flags[@]}" "$sparkle/Updater.app"
+codesign "${sign_flags[@]}" "$app/Contents/Frameworks/Sparkle.framework"
+codesign "${sign_flags[@]}" --entitlements App/Morse.entitlements "$app"
 
 # ── Check the signature before Apple does ─────────────────────────────────────────────
 step "Checking the app's signature"
