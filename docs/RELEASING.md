@@ -6,7 +6,7 @@ signed by Morse's own key. It uploads nothing. Publishing is the two commands it
 end.
 
 Copies installed from that DMG check for updates about once a day and offer the next release
-(what a check sends: `docs/adr/0008-update-checks.md`). Builds from `just run` and
+(what a check sends: `docs/adr/0010-update-checks.md`). Builds from `just run` and
 `just install` never check.
 
 ## One-time setup (Savi)

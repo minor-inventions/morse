@@ -1,4 +1,4 @@
-# 8. Morse checks for updates once a day
+# 10. Morse checks for updates once a day
 
 Date: 2026-12-07. Status: accepted.
 

@@ -1,6 +1,6 @@
 /// Where a build looks for updates, from its Info.plist (`SUFeedURL`, `SUPublicEDKey`).
 /// Only `just release` fills both in; everyday builds leave the feed empty and never check.
-/// What a check sends: docs/adr/0008-update-checks.md.
+/// What a check sends: docs/adr/0010-update-checks.md.
 public struct UpdateFeed: Sendable, Equatable {
     public let url: String?
     public let publicKey: String?
