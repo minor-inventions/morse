@@ -12,7 +12,7 @@ acts as CTO: builds, and gives honest product advice, including "no".
 
 | Command | What |
 |---|---|
-| `just check` | Format lint, unit tests, app build. **Must pass before every commit** |
+| `just check` | Format lint, unit tests, app build. **Must pass before every commit.** GitHub Actions is off for this repo, so this is the only check: run it locally and say so in the PR |
 | `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed |
 | `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
 | `just test-cleanup` | Cleanup against a real provider, with timings. Needs a key (env var or Settings); costs a fraction of a cent |
