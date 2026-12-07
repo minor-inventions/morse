@@ -61,7 +61,7 @@ if $dry_run; then
 else
     identity_line=$(security find-identity -v -p codesigning | grep "Developer ID Application: .*($TEAM_ID)" | head -1 || true)
     if [ -z "$identity_line" ]; then
-        problems+=("No 'Developer ID Application' certificate for team $TEAM_ID in the Keychain. Create one at developer.apple.com → Certificates (docs/RELEASING.md, step 1).")
+        problems+=("No 'Developer ID Application' certificate for team $TEAM_ID in the Keychain. Make one in Xcode → Settings → Accounts → Manage Certificates (docs/RELEASING.md, step 1).")
     else
         identity=$(echo "$identity_line" | awk '{print $2}')  # the SHA-1, unambiguous
     fi
