@@ -34,8 +34,9 @@ same GitHub release.
 Trust: the feed and the DMG are each signed with an EdDSA key whose private half lives only in
 Savi's Keychain. Morse carries the public half and refuses a feed or DMG that doesn't verify
 (`SURequireSignedFeed`, `SUVerifyUpdateBeforeExtraction`), so someone who took over the GitHub
-repo still couldn't push an update. The new app must also be signed with the same Developer ID
-team, which is what keeps the Microphone and Accessibility grants across updates.
+repo still couldn't push an update. `just release` signs every build with the same Developer ID
+team and bundle id, and refuses to finish otherwise; macOS ties the Microphone and
+Accessibility grants to those, so they survive updates.
 
 Where it lives: a separate public repo, `saviii/morse-releases`, holding only releases. The
 code repo is private until week 4, so testers couldn't reach its Releases, and the feed address
