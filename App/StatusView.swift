@@ -4,6 +4,7 @@ import SwiftUI
 /// What you see when you click the mark in the menu bar.
 struct StatusView: View {
     let model: AppModel
+    let updates: Updates
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -28,6 +29,9 @@ struct StatusView: View {
             Divider()
             Button("Open Morse") { SettingsWindow.open(with: openWindow, at: .home) }
                 .keyboardShortcut(",")
+            if updates.isAvailable {
+                Button("Check for Updates…") { updates.checkNow() }
+            }
             Button("Quit Morse") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
         }

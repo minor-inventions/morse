@@ -3,10 +3,11 @@ import SwiftUI
 @main
 struct MorseApp: App {
     @State private var model = AppModel()
+    @State private var updates = Updates()
 
     var body: some Scene {
         MenuBarExtra {
-            StatusView(model: model)
+            StatusView(model: model, updates: updates)
         } label: {
             Text(model.mark).snapshots(model).modifier(OpensSettings(model: model))
         }

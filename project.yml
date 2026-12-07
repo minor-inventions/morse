@@ -15,12 +15,20 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
+    # Auto-update (docs/adr/0008-update-checks.md). The feed is empty in everyday builds,
+    # so they never check; `just release` sets it. The public key is Sparkle's EdDSA key:
+    # public by design, its private half lives only in Savi's Keychain.
+    MORSE_UPDATE_FEED: ""
+    MORSE_UPDATE_PUBLIC_KEY: "REPLACE_WITH_SPARKLE_PUBLIC_KEY"
 packages:
   MorseKit:
     path: Packages/MorseKit
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     from: "2.0.0"
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.10.1"
 targets:
   Morse:
     type: application
@@ -30,16 +38,29 @@ targets:
       - package: MorseKit
         product: MorseKit
       - package: KeyboardShortcuts
+      - package: Sparkle
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Morse
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: Morse listens only while you hold its key or have tapped it on, and turns your speech into text on this Mac.
         # Plain http only to servers on this Mac (Ollama at http://localhost:11434). Everything else stays https.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Sparkle (docs/adr/0008-update-checks.md): once a day, nothing about the Mac or
+        # the user sent, the feed and the download both checked against the EdDSA key.
+        SUFeedURL: $(MORSE_UPDATE_FEED)
+        SUPublicEDKey: $(MORSE_UPDATE_PUBLIC_KEY)
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
+        SUAutomaticallyUpdate: false
+        SUEnableSystemProfiling: false
+        SURequireSignedFeed: true
+        SUVerifyUpdateBeforeExtraction: true
     entitlements:
       path: App/Morse.entitlements
       properties:
