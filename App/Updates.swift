@@ -11,8 +11,10 @@ final class Updates {
     private let controller: SPUStandardUpdaterController?
 
     init(bundle: Bundle = .main) {
-        controller = Self.isConfigured(bundle) ? SPUStandardUpdaterController(
-            startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil) : nil
+        controller =
+            Self.isConfigured(bundle)
+            ? SPUStandardUpdaterController(
+                startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil) : nil
     }
 
     /// Whether this build can update itself: it has a feed and a public key to check against.
