@@ -250,9 +250,9 @@ for (name, background, foreground) in [("light", paper, ink), ("dark", darkPaper
         }, "docs/brand/wordmark-\(name).png")
 }
 // Installer window (scripts/release.sh lays it out): the mark at the top, Morse on the left,
-// Applications on the right, and the dash as an arrow between them. Finder writes the
-// names under the icons in black in Light mode and white in Dark, over any background, so
-// the background is a mid blue that both can be read on (about 4.4:1 each).
+// Applications on the right, and the dash as an arrow between them. Finder picks the
+// colour of the names under the icons itself (black here, even in Dark mode), so the
+// background is a mid blue that black or white can be read on (about 4.4:1 each).
 let dmg = (width: 560.0, height: 360.0, iconY: 200.0, appX: 150.0, applicationsX: 410.0)
 let dmgBlue = 0x5A72A8
 for scale in [1.0, 2.0] {
