@@ -32,7 +32,7 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | `just snapshots <folder>` | Debug build, then the popover, every Settings section and every pill state saved as PNGs, for PR evidence. `MORSE_SNAPSHOT_LISTEN=1` etc. after the folder (`App/Snapshots.swift`). Quits Morse when done |
 | `just install` | Release build into /Applications. What you dictate with daily should come from here: Debug transcribes 2–4× slower |
 | `just release <version>` | Signed, notarized DMG and update feed for testers, in `.build/release/`. Uploads nothing. Needs Savi's certificate and keys; `--dry-run` works without. Steps: `docs/RELEASING.md` |
-| `just live-test` | No voice needed: Morse plays `say` recordings in place of the mic while a script holds Left ⌥ and reads TextEdit. Endings kept and release → paste, median and worst. `--quiet`, `--mode hold\|tap`, `--speakers` (real mic, quiet room), `--app <name>` (the focused field there; `--open scripts/qa/field.html` etc.), `--say <sentence>`; also checks ⌥⇧V, the clipboard restore and the place Morse picked (`docs/qa/compat-matrix.md`). `just live-test-release` for an optimized build. `--cleanup` adds a cleanup-path group, `--idle N` measures idle CPU and energy, `--json <file>` writes numbers (with cold start and memory) for `just scoreboard`. Takes over the keyboard: only when the Mac is free |
+| `just live-test` | No voice needed: Morse plays `say` recordings in place of the mic while a script holds Left ⌥ and reads TextEdit. Endings kept and release → paste, median and worst. `--quiet`, `--mode hold\|tap`, `--speakers` (real mic, quiet room), `--app <name>` (the focused field there; `--open scripts/qa/field.html` etc.), `--say <sentence>`; also checks ⌥⇧V, what the clipboard holds after and the place Morse picked (`docs/qa/compat-matrix.md`). `just live-test-release` for an optimized build. `--cleanup` adds a cleanup-path group, `--idle N` measures idle CPU and energy, `--json <file>` writes numbers (with cold start and memory) for `just scoreboard`. Takes over the keyboard: only when the Mac is free |
 | `just speech-bench` | Research tool in `Tools/speech-bench`: the eval clips through Parakeet, other local models and Deepgram, release → text p50/p90, accuracy, peak memory. `--providers`, `--runs`, `--json`. Deepgram needs a key in the Keychain; `py:` models need a venv. Setup: `docs/research/speech-providers.md` |
 | `just brand` | Redraw the mark (menu bar images, app icon, `docs/brand`) from `scripts/brand.swift` |
 | `just logs` | Stream the app's logs |
@@ -62,7 +62,7 @@ Prefer running one suite while iterating: `just test --filter <Name>`.
 | ↳ `MorseAudio` | Mic capture, converted to 16 kHz mono as it arrives |
 | ↳ `MorseSpeech` | `SpeechToText` protocol and its engines (Parakeet via FluidAudio today) |
 | ↳ `MorseContext` | What the user is looking at: front app, and the names in the project Claude Code runs in a terminal; selection, focused field, screen later |
-| ↳ `MorseInsert` | Paste into the front app, clipboard restore, Accessibility check |
+| ↳ `MorseInsert` | Paste into the front app (the dictation stays on the clipboard; after a password, the old clipboard goes back), Accessibility check |
 | ↳ `MorseKeys` | Shortcuts, and hold-or-tap: key presses in, listen / finish / discard out |
 | ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |

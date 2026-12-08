@@ -53,7 +53,10 @@ if you turn it on. Morse listens only while you hold the key or have tapped it o
 voice is never kept. Home lists what you said in the last 7 days (up to 500 dictations), in
 a file on this Mac; switch it off or clear it there. Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
-What it pastes is marked so clipboard managers like Raycast, Maccy and Paste don't keep it.
+What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
+like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
+Universal Clipboard. A dictation into a password field doesn't stay: your clipboard from
+before goes back.
 It goes online for three things: downloading speech
 models (from a fixed version on Hugging Face, checked against hashes built into Morse,
 [ADR 0014](docs/adr/0014-pinned-model-downloads.md)), cleanup if you turn it on (text only, to the provider you picked), and a daily update
@@ -113,7 +116,7 @@ key up    → too quiet? stop here: silence never reaches a model
           → spelling: starter words, project names, your words, your fixes
           → text rules like localhost:3000 (terminals, editors, AI chats only)
           → cleanup by your model, if it's on
-          → paste with ⌘V, then put your clipboard back (MorseInsert)
+          → paste with ⌘V; the text stays on the clipboard (MorseInsert)
 ```
 
 `MorsePipeline` runs everything from the audio to the text, and both the app and `just eval`

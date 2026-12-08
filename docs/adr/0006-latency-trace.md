@@ -19,8 +19,8 @@ slower than in the Release builds `just eval` uses, and nothing pointed that out
   `latency`, so Instruments (Logging → os_signpost) shows them on a timeline.
 - one info log line per dictation, names and milliseconds only, never text:
   `3.7s of speech; release→paste 266 ms | stop 59, to main 0, context 0, gap 15, transcribe 187, …`
-- **release→paste ends when ⌘V is sent.** The clipboard is restored in the background
-  afterwards and isn't part of it.
+- **release→paste ends when ⌘V is sent.** Anything done to the clipboard afterwards
+  (putting it back after a password paste) happens in the background and isn't part of it.
 
 `just live-test` (and `just live-test-release` for an optimized build) checks it from
 outside: Morse plays `say` recordings in place of the mic while a script presses the key,

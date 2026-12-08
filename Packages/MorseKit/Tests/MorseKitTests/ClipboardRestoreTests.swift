@@ -3,8 +3,9 @@ import Testing
 
 @testable import MorseInsert
 
-/// When the user's clipboard goes back after a paste (docs/security/threat-model.md).
-@Suite("Putting the clipboard back")
+/// After a password paste, the clipboard from before goes back; an ordinary dictation
+/// stays (docs/security/threat-model.md, section 2).
+@Suite("The clipboard after a password paste")
 struct ClipboardRestoreTests {
     private func decide(
         at ms: Int, read: Int? = nil, concealed: Bool = false, changed: Bool = false
@@ -20,28 +21,30 @@ struct ClipboardRestoreTests {
         #expect(decide(at: 500, read: 30) == .restore)
     }
 
-    @Test("A late read: the dictation stays until 250 ms after the app read it")
+    @Test("A late read: the password stays until 250 ms after the app read it")
     func lateRead() {
         #expect(decide(at: 1_200, read: 1_100) == .wait(.milliseconds(150)))
         #expect(decide(at: 1_350, read: 1_100) == .restore)
     }
 
-    @Test("Not read yet: the old clipboard stays away, up to 3 seconds")
+    @Test("Not read yet: the old clipboard stays away, up to 3 seconds, then the password comes off anyway")
     func notReadYet() {
         #expect(decide(at: 600) == .wait(.milliseconds(2_400)))
         #expect(decide(at: 2_900) == .wait(.milliseconds(100)))
         #expect(decide(at: 3_000) == .restore)
     }
 
-    @Test("A password from before is never put back, read or not")
-    func passwordNeverBack() {
-        #expect(decide(at: 100, concealed: true) == .keep)
-        #expect(decide(at: 5_000, read: 30, concealed: true) == .keep)
+    @Test("When the clipboard before was a password too, it's cleared instead, on the same timing")
+    func passwordBeforeIsCleared() {
+        #expect(decide(at: 100, read: 30, concealed: true) == .wait(.milliseconds(400)))
+        #expect(decide(at: 500, read: 30, concealed: true) == .clear)
+        #expect(decide(at: 3_000, concealed: true) == .clear)
     }
 
     @Test("Something copied since wins over the old clipboard")
     func newCopyWins() {
-        #expect(decide(at: 700, read: 30, changed: true) == .keep)
+        #expect(decide(at: 700, read: 30, changed: true) == .leave)
+        #expect(decide(at: 100, changed: true) == .leave)
     }
 
     @Test("A saved clipboard is a password when any item is marked concealed")

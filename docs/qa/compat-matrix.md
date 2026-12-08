@@ -17,7 +17,8 @@ test Mac.
   turn the code rules on ("localhost five thousand" → `localhost:5000`); prose leaves
   them off and cleanup asks for finished sentences. Morse logs it on every key press:
   `front: <bundle ID> as <place>, password field <bool>, secure input <bool>`.
-- **Paste**: the text landed in the field, and the clipboard was put back 500 ms later.
+- **Paste**: the text landed in the field, and the dictation is on the clipboard after, so
+  ⌘V pastes it again. In a password field, the clipboard from before is back instead.
 - **⌥⇧V**: the paste-last key put the last dictation in again.
 - **Password field**: Morse saw the field as a password (AX subrole or secure input), so
   the dictation stays out of the list and history.
@@ -103,8 +104,8 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
    listens, and whether the log says `secure input true`. Don't say a real password.
 5. **Xcode**, in a scratch file: dictate a sentence with "localhost three thousand". It
    lands as `localhost:3000`.
-6. **Messages**, a conversation with yourself: dictate, check it isn't sent and the clipboard
-   is what you had before.
+6. **Messages**, a conversation with yourself: dictate, check it isn't sent, then ⌘V in
+   Notes pastes the dictation again.
 7. **Mail**, a new message body: dictate a sentence.
 8. **Claude desktop** and **ChatGPT**: dictate "run it on localhost three thousand". Claude
    should give `localhost:3000`; ChatGPT gives words until #81 is fixed.
@@ -144,6 +145,7 @@ just live-test --runs 2 --mode hold --app "Google Chrome" --open scripts/qa/pass
 
 `--app` dictates into whatever field has focus in that app, so for Notes, Slack or Mail
 click into a scratch note or draft first. Each run ends with the ⌥⇧V check (by Morse's log, since
-in a password field the key can type into the field itself), the clipboard check and the
+in a password field the key can type into the field itself), the clipboard check (the dictation left on the clipboard, or for a password field the
+clipboard from before put back) and the
 `front:` lines Morse logged. `just test --filter CompatTests` runs the
 bundle ID table.

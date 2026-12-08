@@ -233,7 +233,8 @@ struct Result {
     let group: String
     let kept: Bool
     let ms: Int?
-    let restored: Bool
+    /// The clipboard after: the dictation, or for a password field, what was there before.
+    let clipboardRight: Bool
 }
 let clipboardMark = "morse live test: the clipboard before dictating"
 var results: [Result] = []
@@ -253,7 +254,7 @@ for (group, mode, gain, groupClips) in plan {
     for run in 0..<runs {
         let clip = groupClips[run % groupClips.count]
         clearPage()
-        // Something of "the user's" on the clipboard: Morse should put it back.
+        // Something of "the user's" on the clipboard: a dictation replaces it; a password, never.
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(clipboardMark, forType: .string)
         feed(clip, gain: gain)
@@ -297,10 +298,16 @@ for (group, mode, gain, groupClips) in plan {
         let endings = allSentences[clip.sentence].ending.split(separator: "|")
         // A password field hides what landed: anything at all counts.
         let kept = isSecure ? !landed.isEmpty : endings.contains { landed.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines)).hasSuffix($0) }
-        sleep(ms: 700)  // past Morse's clipboard restore
-        let restored = NSPasteboard.general.string(forType: .string) == clipboardMark
-        results.append(Result(group: group, kept: kept, ms: ms, restored: restored))
-        print("\(kept ? "✓" : "✗") \(ms.map { "\($0) ms" } ?? "nothing pasted")\(restored ? "" : ", clipboard not restored")  \(landed)")
+        sleep(ms: isSecure ? 1200 : 300)  // past putting the clipboard back after a password
+        let clipboard = NSPasteboard.general.string(forType: .string) ?? ""
+        let clipboardRight =
+            isSecure
+            ? clipboard == clipboardMark
+            : !clipboard.isEmpty && clipboard != clipboardMark
+                && landed.contains(clipboard.trimmingCharacters(in: .whitespacesAndNewlines))
+        results.append(Result(group: group, kept: kept, ms: ms, clipboardRight: clipboardRight))
+        let clipboardNote = isSecure ? ", clipboard not put back" : ", dictation not left on the clipboard"
+        print("\(kept ? "✓" : "✗") \(ms.map { "\($0) ms" } ?? "nothing pasted")\(clipboardRight ? "" : clipboardNote)  \(landed)")
     }
 }
 let peakFootprint = megabytes(peak.value)
@@ -366,8 +373,10 @@ case (true, let ms?): print("paste-last (⌥⇧V): pasted again in \(ms) ms")
 case (true, nil): print("paste-last (⌥⇧V): Morse pasted, but nothing showed up in the field")
 case (false, _): print("paste-last (⌥⇧V): Morse didn't paste again\(again == nil ? "" : " (the key reached the field itself)")")
 }
-let unrestored = results.filter { !$0.restored }.count
-print(unrestored == 0 ? "clipboard put back after every paste" : "clipboard not put back after \(unrestored) of \(results.count) pastes")
+let clipboardWrong = results.filter { !$0.clipboardRight }.count
+let clipboardExpected = isSecure ? "clipboard put back" : "dictation left on the clipboard"
+let clipboardCount = clipboardWrong == 0 ? "every paste" : "only \(results.count - clipboardWrong) of \(results.count) pastes"
+print("\(clipboardExpected) after \(clipboardCount)")
 
 // Where Morse sorted the app, and whether it saw a password field: kinds and flags, never text.
 let sorted = Set(morseLog(containing: "front: ", since: runsStarted))

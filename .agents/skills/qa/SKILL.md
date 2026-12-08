@@ -26,7 +26,7 @@ script stops by itself if the target app loses the front.
    scratch note with the cursor in it; delete it after. For every run, record:
    - ✓ and the milliseconds, or what went wrong;
    - `paste-last (⌥⇧V)` line;
-   - `clipboard put back`;
+   - `dictation left on the clipboard` (or `clipboard put back` on the password page);
    - the `Morse saw front: …` line: the place, and `password field true` on the password
      page.
 3. `just live-test-release --runs 4` for speed numbers like an installed Morse's.

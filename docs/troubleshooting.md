@@ -43,8 +43,10 @@ was given to.
 
 ## The text didn't paste
 
-- **It landed in the wrong window.** Click where it should go and press ⌥⇧V: the last
-  dictation pastes again.
+- **It landed in the wrong window.** Click where it should go and press ⌘V or ⌥⇧V: the
+  last dictation pastes again. It stays on the clipboard after every paste (but not after
+  one into a password field, which puts your clipboard back), so copy what you need again
+  after dictating.
 - **Nothing appeared, no `!`.** The app in front may not have had a text field selected.
   Click into the field and press ⌥⇧V.
 - **"Copied, not pasted."** Accessibility is off. See Permissions above.
