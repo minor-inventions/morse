@@ -85,7 +85,18 @@ Every copy of Morse has this address built in, so don't rename or delete it.
 2. Pick the version. `0.3.0` for the first tester build, then `0.3.1` for fixes, `0.4.0` for
    a new feature. The build number is the count of commits on `main`, set for you; Sparkle
    compares that number, so never release from an older commit than the last release.
-3. Build it (about ten minutes, most of it waiting on Apple twice):
+3. Score it. With nobody using the Mac for about six minutes (the live part presses keys
+   and types into TextEdit):
+
+   ```bash
+   just scoreboard --live --cleanup --version 0.3.5
+   ```
+
+   It prints the release's speed and accuracy rows and fails, saying which number and by
+   how much, if any is over its budget in `docs/quality/budgets.json`. Don't build a
+   release that fails without deciding to on purpose. Add the rows to
+   `docs/quality/scoreboard.md` in a small PR, and pull `main` again once it's merged.
+4. Build it (about ten minutes, most of it waiting on Apple twice):
 
    ```bash
    just release 0.3.0
@@ -104,9 +115,9 @@ Every copy of Morse has this address built in, so don't rename or delete it.
    ```
 
    The same file becomes the GitHub release's notes in the publish command it prints.
-4. Try the DMG yourself: open it, drag Morse to Applications, open it. No Gatekeeper warning
+5. Try the DMG yourself: open it, drag Morse to Applications, open it. No Gatekeeper warning
    should appear.
-5. Publish with the two commands it printed: a git tag on `saviii/morse`, and a GitHub release
+6. Publish with the two commands it printed: a git tag on `saviii/morse`, and a GitHub release
    on `saviii/morse-releases` with `Morse.dmg` and `appcast.xml`. Copies already out there see
    it within a day, or right away with "Check for Updates…".
 

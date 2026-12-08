@@ -1,0 +1,22 @@
+{
+  "skipP95Ms": { "max": 300, "why": "Spec target (#3, #12): text pasted within 0.3 s of letting go." },
+  "skipEndingsLost": { "max": 0, "why": "A dictation that loses its last words is a bug, not a slowdown." },
+  "cleanupPathP95Ms": { "max": 1500, "why": "Spec target (#3, #12): cleaned text within 1.5 s." },
+  "coldStartMs": { "max": 5000, "why": "Launch to ready to dictate, model files already on the Mac." },
+  "modelOpenMs": { "max": 1000, "why": "Opening Parakeet from disk took about 300 ms at 0.3.4." },
+  "transcribeP95Ms": { "max": 150, "why": "Parakeet's own time per clip; 0.3.4 was about 110 ms." },
+  "idleMemoryMB": { "max": 150, "why": "Activity Monitor's Memory for Morse doing nothing." },
+  "dictatingMemoryMB": { "max": 400, "why": "The most Morse used during the live test's dictations." },
+  "idleCPUPercent": { "max": 0.5, "why": "A menu-bar app has to sit near zero." },
+  "idleMilliwatts": { "max": 5, "why": "Energy while idle; a menu-bar app should be invisible on battery." },
+  "idleWakeupsPerSecond": { "max": 5, "why": "Each wakeup stops the CPU sleeping; Apple flags apps that wake often." },
+  "syntheticWERPercent": { "max": 27.5, "why": "0.3.4 plus one point. Lower is better." },
+  "holdoutWERPercent": { "max": 29.5, "why": "0.3.4 plus one point, on prompts no word list was written for." },
+  "syntheticCodeWordsWrong": { "max": 20, "why": "Prompts with a code word wrong: no more than 0.3.4's 20 of 30." },
+  "holdoutCodeWordsWrong": { "max": 17, "why": "No more than 0.3.4's 17 of 20." },
+  "proseWERPercent": { "max": 4.8, "why": "Everyday sentences come through unchanged: 0.3.4 plus one point." },
+  "gateMissed": { "max": 1, "why": "Messy dictations the cleanup gate let through as they were." },
+  "cleanupGainPoints": { "min": 0, "why": "Cleanup must leave text closer to what was meant, never further." },
+  "guardRejectPercent": { "max": 15, "why": "Replies the meaning guard throws out are cleanups the user paid for and didn't get." },
+  "cleanupFailed": { "max": 1, "why": "Timeouts and provider errors on the cleanup set." }
+}
