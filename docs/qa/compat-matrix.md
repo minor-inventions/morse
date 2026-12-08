@@ -16,10 +16,10 @@ test Mac.
 - **Sorted as**: the place Morse picks from the app's bundle ID. Terminal, editor and chat
   turn the code rules on ("localhost five thousand" → `localhost:5000`); prose leaves
   them off and cleanup asks for finished sentences. Morse logs it on every key press:
-  `front: <bundle ID> as <place>, password field <bool>, secure input <bool>`.
+  `front: <bundle ID> as <place>, password field <bool>, secure input <bool>, held by this app <bool>`.
 - **Paste**: the text landed in the field, and the dictation is on the clipboard after, so
   ⌘V pastes it again. In a password field, the clipboard from before is back instead.
-- **Password field**: Morse saw the field as a password (AX subrole or secure input), so
+- **Password field**: Morse saw the field as a password (AX subrole, or secure input held by that app), so
   the dictation stays out of the list and history.
 
 ## Matrix

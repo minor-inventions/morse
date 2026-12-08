@@ -1,5 +1,5 @@
 import AppKit
-import Carbon
+import MorseContext
 import MorseCore
 import MorseInsert
 import MorseModels
@@ -15,7 +15,7 @@ extension AppModel {
     {
         // A password, or anything said under secure input: marked concealed on the
         // clipboard and never left there, and not kept in the list or history.
-        let secure = secureInput || IsSecureEventInputEnabled()
+        let secure = secureInput || SecureInput.isSecret(front: frontApp)
         let secret = secure || passwordField
         // What the popover says after: nothing new, unless cleanup was skipped. The
         // timings are in the log line below.

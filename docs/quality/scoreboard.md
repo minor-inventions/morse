@@ -40,9 +40,11 @@ are a file split, a key binding fix and one log line.
 ## Running it
 
 `just scoreboard --live --cleanup --version <version>` needs the Mac to itself for about
-six minutes, cleanup on in Settings, and no password field focused in any app: while macOS
-secure input is on, Morse sends nothing to cleanup, so the live test stops before it starts
-and names the app holding it.
+six minutes, cleanup on in Settings, and no password field focused in any app. Up to 0.3.5,
+Morse sent nothing to cleanup while macOS secure input was on anywhere; since ADR 0016 it
+skips cleanup only when the app it pastes into holds it, or when it can't tell who does. To
+keep the cleanup path honest, the live test still stops before it starts if secure input
+is on, and names the app holding it.
 
 The cleanup key is read the way the app reads it. `just eval --cleanup` takes
 `MORSE_CLEANUP_KEY` from the environment, or else the Keychain. The live test's build reads
