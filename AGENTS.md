@@ -12,16 +12,18 @@ acts as CTO: builds, and gives honest product advice, including "no".
 
 | Command | What |
 |---|---|
-| `just check` | Format lint, unit tests, app build. **Must pass before every commit.** GitHub Actions is off for this repo, so this is the only check: run it locally and say so in the PR |
+| `just check` | Format lint, no audio files in git, unit tests, app build. **Must pass before every commit.** GitHub Actions is off for this repo, so this is the only check: run it locally and say so in the PR |
 | `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed |
 | `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
 | `just test-cleanup` | Cleanup against a real provider, with timings. Needs a key (env var or Settings); costs a fraction of a cent |
 | `just cleanup-timing` | Where cleanup's time goes against OpenAI (`models`, `spread`, `idle`, `beforeAfter`). Needs a key; fractions of a cent |
-| `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt; `--words <file>` adds a word list, `--project <folder>` adds a project's names, `--no-boost` skips the word checker. `--set evals/holdout.json` scores the held-out set (20 prompts no word list was written against); `--set evals/prose.json` checks everyday sentences come through unchanged, with rules on as in a terminal. `--place terminal|editor|chat|prose` sets where the text goes (default: the set's, else terminal). Also prints how often each rule fired |
-| `just run` | Build and (re)launch the app |
+| `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt; `--words <file>` adds a word list, `--project <folder>` adds a project's names, `--no-boost` skips the word checker. `--set evals/holdout.json` scores the held-out set (20 prompts no word list was written against); `--set evals/prose.json` checks everyday sentences come through unchanged, with rules on as in a terminal. `--set evals/cleanup.json` scores the cleanup gate: which dictations skip the model, and any messy one it let through. `--place terminal|editor|chat|prose` sets where the text goes (default: the set's, else terminal). Also prints how often each rule fired |
+| `just record-evals` | Record your own voice reading the test prompts, for `just eval --mine`. Clips stay in Application Support. `--redo <id>` records one again |
+| `just run` | Build and (re)launch the app. `just build` builds only; `just gen` only regenerates `Morse.xcodeproj` |
 | `just install` | Release build into /Applications. What you dictate with daily should come from here: Debug transcribes 2–4× slower |
 | `just release <version>` | Signed, notarized DMG and update feed for testers, in `.build/release/`. Uploads nothing. Needs Savi's certificate and keys; `--dry-run` works without. Steps: `docs/RELEASING.md` |
 | `just live-test` | No voice needed: Morse plays `say` recordings in place of the mic while a script holds Left ⌥ and reads TextEdit. Endings kept and release → paste, median and worst. `--quiet`, `--mode hold\|tap`, `--speakers` (real mic, quiet room). `just live-test-release` for an optimized build. Takes over the keyboard: only when the Mac is free |
+| `just brand` | Redraw the mark (menu bar images, app icon, `docs/brand`) from `scripts/brand.swift` |
 | `just logs` | Stream the app's logs |
 | `just format` | Fix formatting |
 
@@ -41,11 +43,12 @@ Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --
 | ↳ `MorseKeys` | Shortcuts, and hold-or-tap: key presses in, listen / finish / discard out |
 | ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
-| ↳ `MorseEval`, `morse-eval` | Scoring and the `just eval` runner |
+| ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
+| `scripts/` | `release.sh` (`just release`), `live-test.swift`, `brand.swift` |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
 | `project.yml` | XcodeGen spec. `just gen` makes `Morse.xcodeproj`, which is not committed. **Never edit the .xcodeproj** |
 | `.agents/skills/` | Dev workflow skills (`.claude/skills` links here). Index: `.agents/skills/README.md` |
-| `docs/` | `PLAN.md`, decisions in `docs/adr/` |
+| `docs/` | Plan, releasing, decisions (`docs/adr/`), research. Map of every doc: `docs/README.md` |
 | `SCOPE.md`, `.out-of-scope/` | What we're building now, and ideas we've said no to (with why) |
 
 Planned targets (`MorseAgent`, `MorseVoice`, `MorseOverlay`, `MorseServer`) get
@@ -58,6 +61,22 @@ ticket with `tdd` on its own branch → `code-review` → `pr`. Bugs: `diagnosin
 UI whose shape is still open: `concept-loop` first (Savi picks from drawn options), then
 `to-spec`. Motion goes through `review-animations`.
 End of a session: `retro`, and `handoff` if work is unfinished. Details in each skill.
+
+## Keeping docs current
+
+Every PR fixes the docs it makes wrong, in the same PR. Not in a follow-up.
+
+| If the PR changes | Update |
+|---|---|
+| Anything a user or contributor would notice: a feature, a setting, a permission, a network call, a `just` recipe, setup steps | `README.md`, and the Commands or Layout table here |
+| A decision: a new network call, a new engine, a rule for how something works | A new or updated ADR in `docs/adr/`, with its status, and its row in `docs/README.md` |
+| Roadmap status: something in `docs/PLAN.md` or `SCOPE.md` shipped, moved or was dropped | The status section of `docs/PLAN.md`, and `SCOPE.md` if scope moved |
+| The release steps or `scripts/release.sh` | `docs/RELEASING.md` |
+| The doc set: a doc added, moved or removed | `docs/README.md` |
+
+The PR description lists the docs it touched, or says "no docs affected". Write only what's
+true in the repo at that commit: no planned features as if shipped, no numbers that weren't
+measured.
 
 ## Rules
 

@@ -571,7 +571,8 @@ final class AppModel {
             case .paste(let text):
                 await paste(
                     text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero,
-                    cleanup: result.cleanup, by: pipeline.cleanup?.name, backupSent: result.cleanupBackupSent)
+                    cleanup: result.cleanup, by: pipeline.cleanup?.name, backupSent: result.cleanupBackupSent,
+                    signals: result.cleanupSignals)
             }
         } catch {
             fail(.transcribeFailed, detail: error.localizedDescription)
@@ -580,7 +581,7 @@ final class AppModel {
 
     private func paste(
         _ text: String, seconds: Double, took: Duration, cleanup report: CleanupReport?, by model: String?,
-        backupSent: Bool
+        backupSent: Bool, signals: Set<CleanupGate.Signal>
     )
         async
     {
@@ -594,9 +595,14 @@ final class AppModel {
             // Times and names only: when the model started writing, and
             // whether a backup request went out (docs/adr/0009-fast-cleanup.md).
             let firstText = run.firstText.map { "\($0.milliseconds)" } ?? "-"
+            let why = signals.sorted().map(\.rawValue).joined(separator: ", ")
             log.info(
-                "cleaned up by \(self.cleanup.provider?.id ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms, first text \(firstText, privacy: .public) ms, backup \(String(describing: run.backup), privacy: .public)"
+                "cleaned up by \(self.cleanup.provider?.id ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms, first text \(firstText, privacy: .public) ms, backup \(String(describing: run.backup), privacy: .public), sent for \(why, privacy: .public)"
             )
+        case .notNeeded:
+            summary += ", nothing to clean up"
+            // The gate's decision, as a name: the text itself is never logged.
+            log.info("cleanup skipped: nothing to clean, nothing sent")
         case .failed(let error):
             // The plain text is pasted either way; say why it wasn't cleaned up.
             if error.needsAttention {

@@ -117,12 +117,18 @@ public struct Dictation: Sendable, Equatable {
     public var rulesTook: Duration = .zero
     /// Whether cleanup sent a backup request, also when it then failed.
     public var cleanupBackupSent = false
+    /// Why the text went to the cleanup model: names, never words. Empty
+    /// when cleanup was skipped or not asked for.
+    public var cleanupSignals: Set<CleanupGate.Signal> = []
 }
 
 public enum CleanupReport: Sendable, Equatable {
     /// The cleaned text is what's pasted. `took` is the time in the cleanup
     /// model; `run` says when it started writing and whether a backup went out.
     case cleaned(took: Duration, run: CleanupRun)
+    /// Nothing to clean (no fillers, repeats or corrections): the text is
+    /// pasted as it is, and nothing is sent (docs/adr/0009-fast-cleanup.md).
+    case notNeeded
     /// The plain transcript is pasted instead, and this is why.
     case failed(CleanupError)
 }
@@ -146,11 +152,15 @@ public struct Pipeline: Sendable {
     public let cleanupBackupAfter: Duration?
     /// Fixes no word list can hold, run after spelling in code places.
     public let rules: TextRules
+    /// Paste text with nothing to clean without asking the model
+    /// (`CleanupGate`). Off sends every dictation, as before step 2.
+    public let skipsCleanText: Bool
 
     public init(
         speech: any SpeechToText, starter: WordList = .empty, words: any WordSource = WordList.empty,
         cleanup: (any Cleanup)? = nil, cleanupTimeout: Duration = .seconds(4),
-        cleanupBackupAfter: Duration? = Self.backupAfter, rules: TextRules = .standard
+        cleanupBackupAfter: Duration? = Self.backupAfter, rules: TextRules = .standard,
+        skipsCleanText: Bool = true
     ) {
         self.speech = speech
         self.starter = starter
@@ -159,6 +169,7 @@ public struct Pipeline: Sendable {
         self.cleanupTimeout = cleanupTimeout
         self.cleanupBackupAfter = cleanupBackupAfter
         self.rules = rules
+        self.skipsCleanText = skipsCleanText
     }
 
     /// OpenAI's first text came within 1 s in 40 of 40 back-to-back requests
@@ -216,11 +227,19 @@ public struct Pipeline: Sendable {
         guard !text.isEmpty else { return done(.skip(.noWords)) }
         guard mode == .clean else { return done(.paste(text)) }
 
-        if cleanup != nil { cleaningStarted() }
+        guard cleanup != nil else { return done(.paste(text), cleanup: .failed(.noKey)) }
+        let signals = trace.measure("gate") { CleanupGate.signals(in: text) }
+        if signals.isEmpty, skipsCleanText {
+            let sentence = [.prose, .aiChat].contains(context.place) ? CleanupGate.finished(text) : text
+            return done(.paste(sentence), cleanup: .notNeeded)
+        }
+        cleaningStarted()
+
         let backup = Flag()
         let (pasted, report) = await trace.measure("cleanup") { await clean(text, backupSent: backup.set) }
         var dictation = done(.paste(pasted), cleanup: report)
         dictation.cleanupBackupSent = backup.isSet
+        dictation.cleanupSignals = signals
         return dictation
     }
 

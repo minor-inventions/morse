@@ -35,8 +35,12 @@ Two to four plain sentences about what someone using Morse will notice. No class
 ## Proof
 - **Before:** screenshot, recording, or what happened
 - **After:** screenshot, recording, or what happens now
-- Tests: "`just check` passes; new test: <behavior in plain words>"
+- Tests: "`just check` passes locally (GitHub Actions is off); new test: <behavior in plain words>"
 - Speed (if it could matter): key release to paste, before → after
+
+## Docs
+Which docs this PR updated (README, an ADR, `docs/PLAN.md`, `docs/README.md`, …), or
+"No docs affected". AGENTS.md, "Keeping docs current", says what goes where.
 
 ## Risk
 **Easy to undo** (or **Hard to undo**): one line on why.
@@ -60,4 +64,4 @@ Closes #<ticket>
 ## After opening
 
 Give Savi the PR link and the one-line risk call. Merge only when he approves. Use
-`gh pr merge <N> --repo saviii/morse --squash --delete-branch`, then confirm CI on `main`.
+`gh pr merge <N> --repo saviii/morse --squash --delete-branch`, then run `just check` on `main`.

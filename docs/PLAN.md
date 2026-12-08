@@ -4,6 +4,31 @@
 mattpocock/skills line by line, plus research on the dictation and assistant market. Decisions
 marked **needs Savi** wait for a yes.*
 
+## Status, 2026-12-07
+
+The rest of this file is the plan as written on 2026-11-23. This section says where it
+stands; update it in the PR that changes it.
+
+- **Swift and MIT:** decided (ADR 0001, 0002), so the two **needs Savi** marks below are
+  settled.
+- **Week 1, the Swift rebuild:** shipped (#2). `just check` runs locally; GitHub Actions is
+  off for this repo, so there is no CI.
+- **Week 2, talk to AI tools:** shipped. Morse knows the front app and sorts it into terminal,
+  code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
+  the terminal in front (#24), not yet in code editors. Word list and fixes (#20, #21, #22),
+  optional cleanup with a provider picker (#20, #52, #55), speech model picker (#15), evals
+  (#14).
+- **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
+  #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
+  whether ten testers have it.
+- **Week 4, launch:** not started. The repo is still private.
+- **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
+  0009, step 2), and research on speech providers and local models.
+- **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models
+  are Swift data for now: `SpeechModel` and `CleanupProvider.all`), per-package `AGENTS.md`
+  files (there's one `MorseKit` package with a target per area), `skills/`, issue forms, and
+  the `MorseAgent`, `MorseVoice`, `MorseOverlay` and `MorseServer` targets.
+
 ## What the research says
 
 **The market.** Dictation is crowded and well funded. Wispr Flow raised $280M at a $2B
@@ -138,7 +163,7 @@ Also: **diagnosing-bugs** (reproduce first, then fix), **run-morse** (build, lau
 sessions). Most of these come from mattpocock/skills (MIT) and get adapted to Morse.
 
 Guardrails: a Claude Code hook blocks force-push and other destructive git commands, and
-`just check` must pass before every commit and in CI.
+`just check` must pass before every commit (run locally; GitHub Actions is off).
 
 ## License: MIT (needs Savi)
 

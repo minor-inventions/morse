@@ -42,4 +42,6 @@ public struct Prompt: Codable, Sendable {
     public var expected: String
     /// Words that must come out spelled exactly like this.
     public var codeWords: [String]
+    /// For cleanup sets: "skip" if the text needs no cleanup, "clean" if it does.
+    public var cleanup: String?
 }

@@ -1,6 +1,6 @@
 # 9. Fast cleanup: a latency budget, and how the stage meets it
 
-Date: 2026-12-07. Status: accepted for step 1; later steps proposed. Extends ADR 0003 and
+Date: 2026-12-07. Status: steps 1 and 2 built; later steps proposed. Extends ADR 0003 and
 0008 (what cleanup may send) and ADR 0005 (cleanup is stage 3). Measurements are in
 `docs/research/cleanup-latency.md`.
 
@@ -55,15 +55,61 @@ protocol. The stage gets these steps, in the order we build them:
    sees: the text is still pasted once, when the reply is complete and has passed the
    "adds nothing" check.
 
-2. **Skip cleanup when there's nothing to clean.** A local check, in the rules stage's
-   style (a pure function with tests for what it must catch and what it must leave alone),
-   looks for fillers ("um", "uh", "you know"), words said twice, self-corrections ("no,
-   the third", "I mean", "scratch that") and length. If none are there, the text is pasted
-   as it is: Parakeet already writes punctuation and capitals. This is the only step that
-   reaches 300 ms on the cloud, and it also saves the user money. It needs an eval set
-   first: about 40 prompts of messy speech with their expected cleanup, plus the existing
-   clean sets, so `just eval` can show how often cleanup is skipped and that nothing it
-   skipped needed it.
+2. **Skip cleanup when there's nothing to clean** (built, PR #59). `CleanupGate` in
+   MorseCore is a pure function: no model, no network, under 0.3 ms. It runs on the text
+   after the rules stage and sends it to the model when it finds any of these, by name:
+   - **filler**: "um", "uh", "hmm", "you know", "like," "basically", a cut-off word, or a
+     comma after a word a sentence can't pause on ("we should, ship it"), which is where
+     the speech model dropped a filler and left its comma;
+   - **repeated**: a word or two said twice ("the the", "I think I think");
+   - **correction**: "scratch that", "never mind", "or rather", "I mean", "no", "wait",
+     "sorry" and "actually" where they take something back, and a short clause begun again
+     ("I was going to, we should…");
+   - **casual**: "gonna", "wanna", "kinda" and the like, which cleanup writes out;
+   - **long**: 40 words or more, where a point made twice or a false start is likely and
+     word checks can't see it.
+
+   When unsure it sends: a messy dictation pasted raw is worse than a call that changes
+   nothing. The speech model often leaves out the commas around a correction ("five
+   seconds actually ten seconds"), so the checks don't rely on them; they rule out the
+   everyday uses instead ("is actually cheaper", "wait for the build", "I'm sorry for").
+   Text with none of these is pasted as heard, with nothing sent. In prose and chat
+   apps it first gets the two things cleanup did that it still needs: a capital first letter
+   and an ending (a question mark after "what", "how", "can" and the like), since Parakeet
+   often writes "the build is green" for a whole sentence.
+   Code places get nothing changed, so `git status` stays as it is.
+
+   The log says which way it went, by name only: "cleanup skipped: nothing to clean,
+   nothing sent", or the signals on the "cleaned up by" line ("sent for filler,
+   correction"). The popover adds "nothing to clean up". No "Always clean up" switch: the
+   Cleanup page has one switch by design (the minimal-UI rule in AGENTS.md), and nobody
+   has asked to send clean text. `Pipeline(skipsCleanText: false)` keeps the old behaviour
+   for tests. One side effect: a key that stops working shows up on the next dictation
+   that's sent, not on clean ones, since those never reach the provider.
+
+   Measured with `evals/cleanup.json`: 20 clean dictations and 20 messy ones (fillers,
+   repeats, corrections, false starts, a ramble), spoken by `say`, through Parakeet, then
+   the gate (`just eval --set evals/cleanup.json`):
+   - It skipped **19 of 20 clean** ones. The one sent is the 46-word one, for length.
+   - It skipped **7 of 20 messy** ones, and **6 of those 7 needed nothing**: Parakeet had
+     already dropped the "um", "hmm", "like" or doubled word, and wrote exactly the
+     expected text. The one real miss: Parakeet heard "so yeah, it's ready" as "So you,
+     it's ready", a mishearing no word check can see.
+   - On the written text of every set (what Parakeet would write if it kept every word), it
+     sends all 20 messy prompts and skips 64 of the 65 clean ones in the synthetic, holdout
+     and prose sets ("I had to dash, I think…" reads as a false start and is sent).
+   - A skipped dictation's text is ready a median 61–77 ms after release (worst 115–171
+     ms, over three runs) in the eval, the same as with cleanup off, so release → paste is
+     the ~230–265 ms of cleanup off (PR #47) plus the gate's 0.3 ms.
+   - Live (`just live-test-release`, optimized build, cleanup on): the 8 dictations the gate
+     skipped reached TextEdit a median 186 ms after key release, worst 238 ms (Morse's own
+     trace: median ~175, worst 226). The run also showed a false send: Parakeet writes
+     "port eighty eighty", which read as a word said twice; spoken numbers no longer count
+     as repeats.
+
+   `say` doesn't hesitate like a person, so these are a floor for how messy real speech
+   is. Savi's hand test is the check on a real voice; the log's signal names show what the
+   gate saw without logging the words.
 
 3. **A budget per place, with the plain text as the fallback.** Replace the fixed 4 s with
    a deadline that grows with what was said (roughly 1.2 s plus 6 ms per word, at most
@@ -110,11 +156,14 @@ to the chosen provider **twice**, when the first request hasn't started writing 
 Both go to the same provider and address, with the same key and the same content; the
 second is cancelled or discarded as soon as one reply is complete. Nothing else is sent,
 and nothing goes anywhere new. On OpenAI a backup costs about a thousandth of a cent.
+Step 2 sends less than before: a dictation the gate finds nothing to clean in never leaves
+the Mac, even with cleanup on.
 
 **Consequences.** Measured on GPT-6 Luna, 30 requests each way: cleanup's median went from
 960 to 832 ms and p90 from 1535 to 1257 ms, because a streamed reply arrives sooner than one
 sent whole. The backup didn't fire in that run, since nothing stalled; it is there for the
 ~3% of requests that wait over 1.3 s to start, which is what made Savi's dictations take
-3 s. Steps 2 and 4 are what bring the median down to the targets, and step 2 needs an eval
-set of messy speech before it can ship. Every step reports names and milliseconds only,
+3 s. Step 2 brings dictations with nothing to clean down to the speed of cleanup off: in
+the eval set, 19 of 20 clean dictations skip the model, and the messy ones it skips were
+already heard clean, bar one mishearing. Step 4 is what brings long dictations down. Every step reports names and milliseconds only,
 never text.

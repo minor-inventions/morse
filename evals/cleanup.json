@@ -1,0 +1,291 @@
+{
+  "name": "cleanup",
+  "voices": [
+    "Samantha",
+    "Daniel",
+    "Karen"
+  ],
+  "place": "prose",
+  "prompts": [
+    {
+      "id": "meeting-moved",
+      "say": "The design review moved to Thursday at two, so please update the invite.",
+      "expected": "The design review moved to Thursday at two, so please update the invite.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "like-to",
+      "say": "I'd like to see the numbers before we decide anything.",
+      "expected": "I'd like to see the numbers before we decide anything.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "as-you-know",
+      "say": "As you know, the office is closed on Monday for the holiday.",
+      "expected": "As you know, the office is closed on Monday for the holiday.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "no-time",
+      "say": "There's no time to rewrite it, so let's ship what we have.",
+      "expected": "There's no time to rewrite it, so let's ship what we have.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "wait-for",
+      "say": "Wait for the build to finish, then run the tests again.",
+      "expected": "Wait for the build to finish, then run the tests again.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "looks-like",
+      "say": "It looks like the cache is stale after every deploy.",
+      "expected": "It looks like the cache is stale after every deploy.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "actually-start",
+      "say": "Actually, the second option is cheaper and just as fast.",
+      "expected": "Actually, the second option is cheaper and just as fast.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "sorry-late",
+      "say": "Sorry I'm late, the train was stuck outside the station.",
+      "expected": "Sorry I'm late, the train was stuck outside the station.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "had-had",
+      "say": "She had had enough of the old laptop, so she bought a new one.",
+      "expected": "She had had enough of the old laptop, so she bought a new one.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "grocery",
+      "say": "Pick up eggs, milk and a loaf of bread on the way home.",
+      "expected": "Pick up eggs, milk and a loaf of bread on the way home.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "bug-report",
+      "say": "The app crashes when you open settings without a network connection.",
+      "expected": "The app crashes when you open settings without a network connection.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "thanks",
+      "say": "Thanks for the quick reply, that answers my question.",
+      "expected": "Thanks for the quick reply, that answers my question.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "refactor",
+      "say": "Move the parsing code into its own file and add a test for empty input.",
+      "expected": "Move the parsing code into its own file and add a test for empty input.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "weekend",
+      "say": "We're driving up to the lake on Saturday and back Sunday night.",
+      "expected": "We're driving up to the lake on Saturday and back Sunday night.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "let-you-know",
+      "say": "I'll check with the team and let you know by Friday.",
+      "expected": "I'll check with the team and let you know by Friday.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "i-mean-it",
+      "say": "Keep the old endpoint running for a month, and I mean it.",
+      "expected": "Keep the old endpoint running for a month, and I mean it.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "know-how",
+      "say": "Do you know how long the migration will take?",
+      "expected": "Do you know how long the migration will take?",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "short-yes",
+      "say": "Sounds good to me.",
+      "expected": "Sounds good to me.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "dentist",
+      "say": "Remind me to call the dentist tomorrow morning.",
+      "expected": "Remind me to call the dentist tomorrow morning.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "long-clean",
+      "say": "The quarterly report is attached. Revenue grew eight percent, mostly from the new plan, and churn stayed flat. Support tickets went down after the onboarding changes. Next quarter we want to focus on the mobile app and on cutting load times in half.",
+      "expected": "The quarterly report is attached. Revenue grew eight percent, mostly from the new plan, and churn stayed flat. Support tickets went down after the onboarding changes. Next quarter we want to focus on the mobile app and on cutting load times in half.",
+      "codeWords": [],
+      "cleanup": "skip"
+    },
+    {
+      "id": "um-ship",
+      "say": "Um, I think we should, uh, ship the update on Friday.",
+      "expected": "I think we should ship the update on Friday.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "tuesday-no",
+      "say": "Let's meet on Tuesday, no, Wednesday at ten.",
+      "expected": "Let's meet on Wednesday at ten.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "the-the",
+      "say": "Can you send me the the slides from yesterday?",
+      "expected": "Can you send me the slides from yesterday?",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "you-know",
+      "say": "The new layout is, you know, a lot easier to read.",
+      "expected": "The new layout is a lot easier to read.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "like-filler",
+      "say": "So it was, like, really slow when we tested it.",
+      "expected": "So it was really slow when we tested it.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "scratch-that",
+      "say": "Book the flight for Monday. Scratch that, book it for Tuesday.",
+      "expected": "Book the flight for Tuesday.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "i-think-twice",
+      "say": "I think I think the second design works better.",
+      "expected": "I think the second design works better.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "false-start",
+      "say": "I was going to, we should just rewrite the parser.",
+      "expected": "We should just rewrite the parser.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "i-mean",
+      "say": "Send it to Sarah, I mean Priya, she owns that page.",
+      "expected": "Send it to Priya, she owns that page.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "uh-numbers",
+      "say": "The total is, uh, four hundred and, um, twenty dollars.",
+      "expected": "The total is four hundred and twenty dollars.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "actually-correction",
+      "say": "Set the timeout to five seconds, actually ten seconds.",
+      "expected": "Set the timeout to ten seconds.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "sorry-correction",
+      "say": "Open the red folder, sorry, the blue folder.",
+      "expected": "Open the blue folder.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "or-rather",
+      "say": "We'll launch in March, or rather early April.",
+      "expected": "We'll launch in early April.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "wait",
+      "say": "Call me at six, wait, make it seven.",
+      "expected": "Call me at seven.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "we-we",
+      "say": "We we need to fix the login bug first.",
+      "expected": "We need to fix the login bug first.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "so-yeah",
+      "say": "The tests pass and the build is green, so yeah, it's ready.",
+      "expected": "The tests pass and the build is green, so it's ready.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "never-mind",
+      "say": "Can you check the logs, never mind, I found it.",
+      "expected": "I found it.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "basically",
+      "say": "The fix is, basically, to retry the request once.",
+      "expected": "The fix is to retry the request once.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "ramble",
+      "say": "Okay so the thing with the onboarding is that people sign up and then they don't really know what to do next and so they kind of leave and we see that in the numbers where most people drop off after the first screen and I think if we just showed them one example it would help a lot.",
+      "expected": "The thing with onboarding is that people sign up and don't know what to do next, so they leave. We see that in the numbers: most people drop off after the first screen. I think showing them one example would help a lot.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "hmm",
+      "say": "Hmm, let's try the smaller model first and compare.",
+      "expected": "Let's try the smaller model first and compare.",
+      "codeWords": [],
+      "cleanup": "clean"
+    }
+  ]
+}
