@@ -1,3 +1,11 @@
+---
+status: accepted
+date: 2026-11-24
+deciders: [Savi]
+area: [text, pipeline]
+code: [Packages/MorseKit/Sources/MorsePipeline/, Packages/MorseKit/Sources/MorseCore/Revision.swift, Packages/MorseKit/Sources/MorseCore/TextRules.swift, Packages/MorseKit/Sources/MorseCore/CodeRules.swift, Packages/MorseKit/Sources/MorseCore/SpokenRules.swift, Packages/MorseKit/Sources/MorseContext/Places.swift]
+---
+
 # 5. The text half of the pipeline is a short list of fixed stages
 
 Date: 2026-11-24. Status: accepted.

@@ -1,3 +1,13 @@
+---
+status: accepted
+date: 2026-12-07
+deciders: [Savi]
+area: [privacy, storage]
+related: [0003, 0008]
+note: replaces the rule "never log or store what the user said"
+code: [Packages/MorseKit/Sources/MorseInsert/ClipboardRestore.swift, Packages/MorseKit/Sources/MorseCore/HistoryFile.swift, Packages/MorseKit/Sources/MorseCore/RecentDictations.swift, App/AppModel/AppModel+History.swift]
+---
+
 # 13. Local history, and where the privacy line now sits
 
 Date: 2026-12-07. Status: accepted. Replaces the rule "never log or store what the user

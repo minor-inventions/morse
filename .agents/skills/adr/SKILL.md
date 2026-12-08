@@ -1,82 +1,72 @@
 ---
 name: adr
-description: Write or update an architecture decision record in docs/adr/ for Morse - next number, the house template, the docs/README.md row, and whether an existing ADR should get a line instead. Use when a change adds a network call, an engine, a privacy rule or any rule for how something works, when just network-guard asks for an ADR, or when someone says "write an ADR" or "record this decision". For a new cleanup provider or speech engine, use add-cleanup-provider or add-speech-engine instead; they cover the ADR line.
+description: Write or update an architecture decision record in docs/adr/ for Morse - whether one is needed, the number (scripts/adr-new.sh), the frontmatter, superseding an old one, and the generated index. Use when a change adds a network call, a dependency, a permission, an engine, a privacy or storage rule or any rule for how something works, when just network-guard asks for an ADR, when adr-check says to read one, or when someone says "write an ADR" or "record this decision". For a new cleanup provider or speech engine, use add-cleanup-provider or add-speech-engine instead; they cover the ADR line.
 ---
 
 # Write an ADR
 
-Decisions live in `docs/adr/`, one per file, indexed in `docs/README.md`. AGENTS.md's docs
-table says when one is needed: a new network call, a new engine, a rule for how something
-works.
+The rules are in `docs/adr/README.md`: when one is required, statuses, who decides,
+numbering. Read its "When an ADR is required" list first. This skill is the steps.
 
-## New ADR, or a line in an old one?
+## 1. Read what's there
 
-Extend an existing ADR when the decision fits inside it. Two already say so:
+Find the ADRs for the area you're changing: the index in `docs/adr/README.md`,
+`grep -l 'area:.*<area>' docs/adr/*.md`, and the `read ADR …` notes `scripts/adr-check.sh`
+prints for files your branch touches. Read the accepted ones in full. If your change
+contradicts one, you're writing a new ADR that supersedes it, and the decider has to agree
+before you build.
 
-- A new cleanup provider under ADR 0008's rules: a row in 0008's table (`add-cleanup-provider`).
-- A new speech vendor under ADR 0012: a line in 0012 (`add-speech-engine`).
+## 2. New ADR, or a line in an old one?
 
-Also extend rather than add when you're moving a proposed step to built (0009 did this
-twice). Write a new ADR when it's a new kind of thing: a new kind of network call (0010
-update checks), a new privacy line (0013), a new UI rule (0011). If a new ADR overrides an
-old one, say "Replaces …" or "Extends ADR N" in its status line and update the old one's
-status and its row in `docs/README.md`.
+A line in an old one only where the ADR says it grows:
 
-`just network-guard` fails when a diff adds a URL literal or network API in `App/` or
-`Packages/` and nothing under `docs/adr/` changed. Don't touch an ADR just to quiet it: a
-URL that's never fetched gets `// network-ok: <why>` instead.
+- a cleanup provider under ADR 0008's rules: a row in its table (`add-cleanup-provider`);
+- a speech vendor under ADR 0012: a line there (`add-speech-engine`);
+- a proposed step now built: mark it built, as 0009 did.
 
-## Number and file name
+Anything else that changes what an accepted ADR decided is a new ADR. Accepted bodies
+aren't rewritten (README, "Lifecycle").
+
+## 3. Start the file
 
 ```bash
-ls docs/adr | tail -1
+scripts/adr-new.sh "Morse checks for updates once a day"
 ```
 
-Next number, four digits, short kebab title: `docs/adr/0014-<what>.md`. Other open
-branches may have taken the same number; check `gh pr list --state open --json files` for
-a new `docs/adr/` file and take the one after.
+It picks a number no other worktree or open PR has and writes `docs/adr/NNNN-<slug>.md` from
+`docs/adr/template.md`. Never number one by hand.
 
-## Template
+## 4. Fill it in
 
-Match 0010–0013: no headings, bold run-in labels, short.
+- **Frontmatter.** `status: proposed`. `deciders:` is `[Savi]` for product, provider and
+  privacy calls, `[coordinator]` for engineering ones, or both. `area:` from the README's
+  list. `code:` lists the files or folders the decision governs, so `adr-check` can point
+  the next session at it. `extends:` / `related:` for ADRs it builds on.
+- **Body.** The heading is the decision as a sentence. Then **Context** (what forced it,
+  measured numbers), **Decision** (for a network call: what's sent, to whom, when, what's
+  off by default, what's logged, what the user controls) and **Consequences** (what it
+  costs, what would make us revisit it). Short. Only what's true at this commit; unbuilt
+  parts are proposed. Run it through `write-like-a-person`.
+- **Superseding.** New ADR: `supersedes: [NNNN]`. Old ADR: `status: superseded` and
+  `superseded-by: [MMMM]`, body untouched.
 
-```markdown
-# 14. <The decision as a plain sentence>
+## 5. Status
 
-Date: YYYY-MM-DD. Status: proposed | accepted | <part> built, <rest> proposed. Extends or
-replaces ADR N if it does. Evidence: `docs/research/...` if there is any.
+Leave it `proposed` until the decider agrees: Savi in chat, a spec issue or a `grill-me`
+answer; the coordinator for engineering calls. Then `accepted`, and the PR says who agreed.
+A proposed ADR can merge as proposed.
 
-**Context.** What forced a decision, with numbers if measured. What was tried.
+## 6. Index and checks
 
-**Decision.** What we do. For a network call: what is sent, to whom, when, what's off by
-default, what's logged (never the user's words), what the user controls.
-
-**Consequences.** What gets easier, what it costs, what it rules out, and what would make
-us revisit it.
+```bash
+scripts/adr-check.sh --fix   # rewrites the index table in docs/adr/README.md
+just check
 ```
 
-Optional sections other ADRs used: **Not doing.**, **Network.**, **Targets.** Write only
-what's true at this commit: measured numbers, shipped behaviour. Things not built are
-"proposed". Run it through `write-like-a-person`.
-
-Status is `proposed` unless Savi has agreed to it in this work (a spec issue, a `grill-me`
-answer, or his reply in chat); then `accepted`. He approves every PR, so a proposed ADR
-gets accepted on merge only if the PR says so.
-
-## Index row
-
-Add a row to the "Decisions (ADRs)" table in `docs/README.md`:
-
-```markdown
-| [0014](adr/0014-<what>.md) | <the decision, one line> | Proposed |
-```
-
-and update the status cell of any ADR this one extends or replaces.
+If `adr-check` says your number is already on main, `scripts/adr-new.sh --renumber <n>`.
 
 ## Also update
 
-- AGENTS.md Rules if the ADR changes a rule there (e.g. 0013 changed the privacy line).
+- AGENTS.md if the ADR changes a rule there (0013 changed the privacy line).
 - README.md if users would notice (a network call belongs in its privacy paragraph).
-- The PR description lists the ADR under docs touched.
-
-Check: `just network-guard`, then `just check`.
+- The PR description lists the ADR under docs touched, and its status.

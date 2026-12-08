@@ -76,6 +76,9 @@ tests_summary() {
     fi
 }
 
+# The ADR check's own lines: its count, and which ADRs cover the files this branch changes.
+adr_summary() { strip <"$1" | grep -v '^(This ran'; }
+
 lint_filter='warning|error'
 test_filter='^✘|: error:|^error:|fatal error|Fatal error'
 build_filter='error:|warning:|BUILD FAILED'
@@ -84,6 +87,7 @@ run lint ok "$lint_filter" \
     swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
 run no-audio ok "" just no-audio
 run network-guard ok "" scripts/from-main.sh scripts/network-guard.sh
+run adrs adr_summary "" scripts/from-main.sh scripts/adr-check.sh
 run guards ok "" scripts/from-main.sh scripts/guards.sh
 run file-size ok "" scripts/from-main.sh scripts/file-size-ratchet.sh
 run package-resolved ok "" scripts/resolved-guard.sh

@@ -1,3 +1,12 @@
+---
+status: proposed
+date: 2026-12-07
+deciders: [Savi]
+area: [speech, network, dependencies]
+related: [0003]
+code: [Packages/MorseKit/Sources/MorseSpeech/]
+---
+
 # 12. Speech in and speech out are plug-ins; cloud ones connect straight from the Mac
 
 Date: 2026-12-07. Status: **proposed**. Evidence: `docs/research/speech-providers.md`.

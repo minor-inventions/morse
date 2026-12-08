@@ -1,3 +1,11 @@
+---
+status: accepted
+date: 2026-11-23
+deciders: [Savi]
+area: [license]
+code: [LICENSE]
+---
+
 # 2. MIT license
 
 Date: 2026-11-23. Status: accepted.

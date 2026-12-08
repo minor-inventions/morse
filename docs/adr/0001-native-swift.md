@@ -1,3 +1,11 @@
+---
+status: accepted
+date: 2026-11-23
+deciders: [Savi]
+area: [platform, dependencies]
+code: [project.yml, Packages/MorseKit/Package.swift]
+---
+
 # 1. Native Swift, not Tauri/Rust
 
 Date: 2026-11-23. Status: accepted.

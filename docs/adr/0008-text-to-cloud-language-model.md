@@ -1,3 +1,12 @@
+---
+status: accepted
+date: 2026-11-25
+deciders: [Savi]
+area: [network, privacy, cleanup]
+extends: [0003]
+code: [Packages/MorseKit/Sources/MorseModels/CleanupProvider.swift, Packages/MorseKit/Sources/MorseModels/]
+---
+
 # 8. Text to a cloud language model
 
 Date: 2026-11-25. Status: accepted. Extends ADR 0003; the research is in

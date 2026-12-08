@@ -1,3 +1,11 @@
+---
+status: accepted
+date: 2026-11-24
+deciders: [Savi]
+area: [ui, brand]
+code: [App/Look.swift, App/HomeView.swift, App/SetupView.swift]
+---
+
 # 7. Native chrome, Morse's own look in the content
 
 Date: 2026-11-24. Status: accepted.

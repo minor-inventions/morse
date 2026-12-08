@@ -1,3 +1,11 @@
+---
+status: accepted
+date: 2026-11-24
+deciders: [Savi]
+area: [performance]
+code: [Packages/MorseKit/Sources/MorseCore/Trace.swift, docs/quality/]
+---
+
 # 6. How Morse measures latency
 
 Date: 2026-11-24. Status: accepted.

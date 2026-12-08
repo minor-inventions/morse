@@ -1,3 +1,12 @@
+---
+status: accepted
+date: 2026-12-07
+deciders: [Savi]
+area: [ui, brand]
+related: [0004, 0007]
+code: [App/Mark.swift, App/Look.swift, App/AppIcon.icon, App/Assets.xcassets, scripts/brand.swift, docs/brand/]
+---
+
 # 11. One dot and one dash: Morse's mark, icon and menu bar states
 
 Date: 2026-12-07. Status: accepted.

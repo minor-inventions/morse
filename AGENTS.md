@@ -13,7 +13,7 @@ acts as CTO: builds, and gives honest product advice, including "no".
 | Command | What |
 |---|---|
 | `just setup` | Once per clone: turns on the pre-push hook (`.githooks/pre-push`), so every `git push` runs `just check` and is refused if it fails (a push that only deletes branches skips it). Covers every worktree. GitHub Actions is off, so this hook is the CI |
-| `just check` | Format lint, no audio files in git, the network guard, the guards, `Package.resolved` unchanged unless dependencies changed, the guardrail hook's tests, unit tests, app build, no compiler warnings in our code. One line per stage; a failing stage shows what failed and where its log is (`.build/check/`). `--verbose` prints everything. **Must pass before every push**; the hook runs it, and the PR says it passed |
+| `just check` | Format lint, no audio files in git, the network guard, the guards, the ADR check, `Package.resolved` unchanged unless dependencies changed, the guardrail hook's tests, unit tests, app build, no compiler warnings in our code. One line per stage; a failing stage shows what failed and where its log is (`.build/check/`). `--verbose` prints everything. **Must pass before every push**; the hook runs it, and the PR says it passed |
 | `just network-guard` | Fails if the diff against `origin/main` adds a URL literal or network API (`URLSession`, `URLRequest`, `NWConnection`…) in `App/` or `Packages/` without touching `docs/adr/`. Tests and fixtures are skipped; a line that never fetches can end in `// network-ok: <why>`. Part of `just check` |
 | `scripts/file-size-ratchet.sh` | Fails if a Swift file grows past 400 lines, or past its own limit in `scripts/file-size-limits.txt`. Limits only go down: after shrinking a file, `--update` lowers them. Part of `just check` |
 | `just guards` | The rules below marked "checked by `just guards`". Part of `just check`. A line that must break one on purpose ends in `// guard-ok: <why>` |
@@ -67,7 +67,7 @@ Prefer running one suite while iterating: `just test --filter <Name>`.
 | ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
-| `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `from-main.sh`), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pin-models.py` (re-pins the speech models, ADR 0014) |
+| `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pin-models.py` (re-pins the speech models, ADR 0014) |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
 | `Tools/speech-bench/` | Throwaway measuring tool, its own Swift package; the app doesn't link it |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
@@ -96,7 +96,7 @@ Every PR fixes the docs it makes wrong, in the same PR. Not in a follow-up.
 | If the PR changes | Update |
 |---|---|
 | Anything a user or contributor would notice: a feature, a setting, a permission, a network call, a `just` recipe, setup steps | `README.md`, and the Commands or Layout table here |
-| A decision: a new network call, a new engine, a rule for how something works | A new or updated ADR in `docs/adr/`, with its status, and its row in `docs/README.md` |
+| A decision (the list in `docs/adr/README.md`) | A new ADR (`adr` skill), or a superseding one; `scripts/adr-check.sh --fix` rewrites the index |
 | Roadmap status: something in `docs/PLAN.md` or `SCOPE.md` shipped, moved or was dropped | The status section of `docs/PLAN.md`, and `SCOPE.md` if scope moved |
 | The release steps or `scripts/release.sh` | `docs/RELEASING.md` |
 | The doc set: a doc added, moved or removed | `docs/README.md` |
@@ -107,6 +107,10 @@ measured.
 
 ## Rules
 
+- **Decisions.** Accepted ADRs in `docs/adr/` are binding. Before changing an area, read its
+  ADRs (`just check` names them for the files you touch); if your change contradicts one,
+  stop and propose a superseding ADR. Data leaving the Mac, storage, a dependency, a
+  permission, an engine, a module boundary or release mechanics needs one: `docs/adr/README.md`.
 - **Privacy.** The mic and screen are used only while the user has asked: holding the key,
   or tapped on until tapped off (● shows the whole time). What the user says stays on their
   Mac: history is kept locally (`docs/adr/0013-local-history.md`) and dictated text never

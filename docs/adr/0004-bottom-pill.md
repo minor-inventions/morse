@@ -1,3 +1,11 @@
+---
+status: accepted
+date: 2026-11-24
+deciders: [Savi]
+area: [ui]
+code: [App/PillPanel.swift, App/AppModel/AppModel+Pill.swift, Packages/MorseKit/Sources/MorseCore/Pill.swift]
+---
+
 # 4. A pill at the bottom of the screen, always there
 
 Date: 2026-11-24. Status: accepted.
