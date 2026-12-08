@@ -23,6 +23,7 @@ that adds a doc.
 | [RELEASING.md](RELEASING.md) | One-time signing setup, and the steps to cut a release | Before running `just release` |
 | [adr/](adr/) | Decisions, one per file (index below) | Before changing anything a decision covers |
 | [research/cleanup-latency.md](research/cleanup-latency.md) | Where cleanup's time goes, measured against OpenAI | Before working on cleanup speed |
+| [research/hex-comparison.md](research/hex-comparison.md) | Hex, the closest open-source dictation app, compared with Morse, and what's worth taking from it | Before borrowing from Hex, or planning paste, cleanup or word-list work |
 | [research/model-providers.md](research/model-providers.md) | Which speech, language and voice providers Morse could support, by API shape | Before adding a provider |
 | [brand/](brand/) | The mark as SVG and the wordmark as PNG, drawn by `just brand` | When you need the logo |
 
