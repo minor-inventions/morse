@@ -68,7 +68,7 @@ struct SetupView: View {
                     name: "Microphone",
                     sentence: setup.mic == .denied
                         ? "Morse is turned off in System Settings. Turn it on, and it listens only when you hold or tap the key."
-                        : "Morse listens only when you hold or tap the key. Nothing is kept.",
+                        : "Morse listens only when you hold or tap the key. Your voice is never kept.",
                     done: setup.micDone
                 ) {
                     if setup.mic == .denied {

@@ -48,10 +48,13 @@ Mac, or any server that speaks OpenAI's API. If the model is slow, Morse pastes 
 without it. It also pastes your text as heard if the model changed a number or dropped or
 added a "not" ([ADR 0005](docs/adr/0005-text-stages.md)).
 
-**Privacy.** Your voice never leaves the Mac, and Morse listens only while you hold the key
-or have tapped it on. Morse doesn't store or log what you said (Home lists your dictations
-since Morse started, in memory only). What it pastes is marked so clipboard managers like
-Raycast, Maccy and Paste don't keep it. It goes online for three things: downloading speech
+**Privacy.** What you say stays on your Mac. The only thing that leaves is the cleanup call,
+if you turn it on. Morse listens only while you hold the key or have tapped it on, and your
+voice is never kept. Home lists what you said in the last 7 days (up to 500 dictations), in
+a file on this Mac; switch it off or clear it there. Nothing typed into a password field is
+kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
+What it pastes is marked so clipboard managers like Raycast, Maccy and Paste don't keep it.
+It goes online for three things: downloading speech
 models, cleanup if you turn it on (text only, to the provider you picked), and a daily update
 check. No account, no subscription. The decisions behind each network call are in
 [docs/adr](docs/adr/).
