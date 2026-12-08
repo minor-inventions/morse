@@ -39,10 +39,16 @@ public actor ParakeetSpeech: SpeechToText {
         // FluidAudio's debug and info lines can include what was said (the word
         // checker logs each word it swaps). Morse never logs transcripts.
         AppLogger.minimumLevel = .warning
+        pinDownloads()
         let share = boosting ? 0.8 : 1
-        let models = try await AsrModels.downloadAndLoad(
-            version: version,
-            progressHandler: { progress(step($0, from: 0, width: share, last: !boosting)) })
+        let report: ProgressHandler = { progress(step($0, from: 0, width: share, last: !boosting)) }
+        // Downloaded (if needed) from the pinned commit, checked against Morse's hashes,
+        // and only then loaded.
+        let pinned = pinnedModel(for: version)
+        pinned.adopt(folder(of: pinned, near: AsrModels.defaultCacheDirectory(for: version)))
+        let directory = try await AsrModels.download(version: version, progressHandler: report)
+        try pinned.verify(folder(of: pinned, near: directory), model: model.name)
+        let models = try await AsrModels.load(from: directory, version: version, progressHandler: report)
         let manager = AsrManager(config: .default)
         try await manager.loadModels(models)
         let layers = await manager.decoderLayerCount
@@ -50,9 +56,12 @@ public actor ParakeetSpeech: SpeechToText {
         var ctcModels: CtcModels?
         if boosting {
             do {
-                ctcModels = try await CtcModels.downloadAndLoad(
-                    variant: .ctc110m,
-                    progressHandler: { progress(step($0, from: share, width: 1 - share, last: true)) })
+                let report: ProgressHandler = { progress(step($0, from: share, width: 1 - share, last: true)) }
+                let pinned = PinnedModel.wordChecker
+                pinned.adopt(folder(of: pinned, near: CtcModels.defaultCacheDirectory(for: .ctc110m)))
+                let directory = try await CtcModels.download(variant: .ctc110m, progressHandler: report)
+                try pinned.verify(folder(of: pinned, near: directory), model: "the word checker")
+                ctcModels = try await CtcModels.load(from: directory, variant: .ctc110m, progressHandler: report)
             } catch {
                 // Dictation still works without it; word lists apply as text only.
                 log.error(
@@ -60,6 +69,69 @@ public actor ParakeetSpeech: SpeechToText {
             }
         }
         return ParakeetSpeech(name: model.name, manager: manager, decoderLayers: layers, ctcModels: ctcModels)
+    }
+
+    /// Every model download comes from Hugging Face itself (not a mirror named in the
+    /// environment) at the commit Morse pinned, never `main` (`PinnedModel`).
+    static func pinDownloads() {
+        ModelRegistry.baseURL = huggingFace
+        ModelRegistry.revisionOverrides = PinnedModel.revisions
+    }
+
+    /// Where models download from, set in code so `REGISTRY_URL` in the environment
+    /// can't move it (docs/security/threat-model.md, section 5).
+    static let huggingFace = "https://huggingface.co"
+
+    static func pinnedModel(for version: AsrModelVersion) -> PinnedModel {
+        switch version {
+        case .bark3: .verbatim
+        case .ultra: .multilingual
+        default: .clean
+        }
+    }
+
+    /// For tests, which don't link FluidAudio: each choice's pinned model, and the
+    /// repository and folder FluidAudio uses for it. They must agree.
+    static func pinning(_ model: SpeechModel) -> (pinned: PinnedModel, repo: String, folder: String)? {
+        guard let version = version(of: model) else { return nil }
+        let repo: Repo =
+            switch version {
+            case .bark3: .bark3
+            case .ultra: .parakeetUltra
+            default: .bark3Clean
+            }
+        // The folder as FluidAudio itself works it out for this version.
+        return (
+            pinnedModel(for: version), repo.remotePath,
+            AsrModels.defaultCacheDirectory(for: version).lastPathComponent
+        )
+    }
+
+    /// For tests: the word checker's pinned model, repository and folder, as above.
+    static var wordCheckerPinning: (pinned: PinnedModel, repo: String, folder: String) {
+        (
+            .wordChecker, Repo.parakeetCtc110m.remotePath,
+            CtcModels.defaultCacheDirectory(for: .ctc110m).lastPathComponent
+        )
+    }
+
+    /// For `MORSE_LIVE_MODELS=1` tests: downloads the word checker into `parent` from
+    /// the pinned commit, and returns the files that don't match Morse's hashes.
+    static func downloadWordChecker(into parent: URL) async throws -> [String] {
+        pinDownloads()
+        let folder = parent.appendingPathComponent(PinnedModel.wordChecker.folder, isDirectory: true)
+        let directory = try await CtcModels.download(to: folder, variant: .ctc110m)
+        return PinnedModel.wordChecker.mismatches(in: self.folder(of: .wordChecker, near: directory))
+    }
+
+    /// For tests: where FluidAudio will download from, and at which commits.
+    static var registry: (base: String, revisions: [String: String]) {
+        (ModelRegistry.baseURL, ModelRegistry.revisionOverrides)
+    }
+
+    /// A pinned model's folder, next to the folder FluidAudio named (as FluidAudio finds it).
+    static func folder(of pinned: PinnedModel, near directory: URL) -> URL {
+        directory.deletingLastPathComponent().appendingPathComponent(pinned.folder, isDirectory: true)
     }
 
     /// For `SpeechModels`: loads a model, reporting progress on the main actor.

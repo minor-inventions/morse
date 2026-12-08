@@ -31,31 +31,47 @@ public enum Inserter {
         AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": prompt] as CFDictionary)
     }
 
-    /// How long the app in front gets to read the clipboard before the old one is put back.
-    public static let restoreAfter: Duration = .milliseconds(500)
-
-    /// The user's own clipboard, while a paste's restore is pending.
+    /// The user's own clipboard, while a paste's restore is pending, and the dictation
+    /// promised on the clipboard, held until the next paste so macOS can always ask for it.
     private static var pending: (saved: [[NSPasteboard.PasteboardType: Data]], restore: Task<Void, Never>)?
+    private static var promised: PromisedText?
 
     /// Copies `text` and presses ⌘V, then returns: the text is on its way.
-    /// The old clipboard is put back `restoreAfter` later, unless the user copied
-    /// something new in the meantime. A paste during that wait keeps the
-    /// user's clipboard to restore, not the previous dictation.
+    /// The old clipboard goes back once the app in front has read the text
+    /// (`ClipboardRestore`), unless the user copied something new in the meantime or the
+    /// old clipboard is a password. A paste during that wait keeps the user's clipboard to
+    /// restore, not the previous dictation.
     /// `concealed`: the text is going into a password field, or macOS has secure input on.
     public static func paste(_ text: String, concealed: Bool = false) {
         let board = NSPasteboard.general
         let saved = pending?.saved ?? snapshot(board)
         pending?.restore.cancel()
-        put(text, on: board, concealed: concealed)
+        let promise = PromisedText(text)
+        promised = promise
+        offer(promise, on: board, concealed: concealed)
         let ours = board.changeCount
 
         pressCommandV()
 
+        let pasted = ContinuousClock.now
+        let savedConcealed = ClipboardRestore.isConcealed(saved)
         let later = Task { @MainActor in
-            try? await Task.sleep(for: restoreAfter)
-            guard !Task.isCancelled else { return }
-            pending = nil
-            if board.changeCount == ours { restore(saved, to: board) }
+            while !Task.isCancelled {
+                let decision = ClipboardRestore.decide(
+                    sincePaste: pasted.duration(to: .now), firstRead: promise.firstRead,
+                    savedConcealed: savedConcealed, changed: board.changeCount != ours)
+                switch decision {
+                case .wait(let time):
+                    // Checked often, so a read is acted on soon after it happens.
+                    try? await Task.sleep(for: min(time, .milliseconds(50)))
+                case .restore:
+                    pending = nil
+                    return restore(saved, to: board)
+                case .keep:
+                    pending = nil
+                    return
+                }
+            }
         }
         pending = (saved, later)
     }
@@ -78,6 +94,16 @@ public enum Inserter {
         board.declareTypes([.string] + markers, owner: nil)
         board.setString(text, forType: .string)
         for marker in markers { board.setData(Data(), forType: marker) }
+    }
+
+    /// Like `put`, but the text is handed over only when an app asks for it, so
+    /// `promise` knows when the paste was read.
+    static func offer(_ promise: PromisedText, on board: NSPasteboard, concealed: Bool) {
+        let item = NSPasteboardItem()
+        item.setDataProvider(promise, forTypes: [.string])
+        for marker in markers(concealed: concealed) { item.setData(Data(), forType: marker) }
+        board.prepareForNewContents(with: contentsOptions)
+        board.writeObjects([item])
     }
 
     private static func pressCommandV() {

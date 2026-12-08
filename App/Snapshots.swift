@@ -86,6 +86,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 ("problem-key", .problem(.keyNeedsAccessibility("Left ⌥"))), ("problem-mic", .problem(.noSound)),
                 ("problem-ask-mic", .problem(.askedForMic)), ("problem-mic-off", .problem(.micNotAllowed)),
                 ("problem-mic-start", .problem(.micWontStart)), ("problem-model", .problem(.modelFailed)),
+                ("problem-model-check", .problem(.modelDidntMatch)),
                 ("problem-transcribe", .problem(.transcribeFailed)),
                 (
                     "problem-cleanup",

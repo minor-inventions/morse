@@ -55,7 +55,8 @@ a file on this Mac; switch it off or clear it there. Nothing typed into a passwo
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
 What it pastes is marked so clipboard managers like Raycast, Maccy and Paste don't keep it.
 It goes online for three things: downloading speech
-models, cleanup if you turn it on (text only, to the provider you picked), and a daily update
+models (from a fixed version on Hugging Face, checked against hashes built into Morse,
+[ADR 0014](docs/adr/0014-pinned-model-downloads.md)), cleanup if you turn it on (text only, to the provider you picked), and a daily update
 check. No account, no subscription. The decisions behind each network call are in
 [docs/adr](docs/adr/).
 

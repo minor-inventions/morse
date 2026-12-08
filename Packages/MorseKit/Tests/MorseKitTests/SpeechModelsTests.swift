@@ -158,6 +158,24 @@ import Testing
         await models.choose(.verbatim)
         #expect(models.failure == nil)
     }
+
+    @Test("A download that didn't match Morse's hashes is told apart, and says so plainly")
+    func downloadDidntMatch() async {
+        let models = makeModels()
+        await models.start()
+        await loader.fail(.verbatim)
+        await models.choose(.verbatim)
+        #expect(!models.failedCheck)
+
+        await loader.failCheck(.multilingual)
+        await models.choose(.multilingual)
+        #expect(models.failedCheck)
+        #expect(models.engine?.name == "Parakeet Clean")
+        #expect(
+            models.failure
+                == "Couldn't load Parakeet Multilingual: The Parakeet Multilingual download didn't match the copy Morse expects, so it wasn't used."
+        )
+    }
 }
 
 @MainActor
@@ -242,11 +260,13 @@ actor FakeLoader {
     private var held: [String: CheckedContinuation<Void, Never>] = [:]
     private var holding: Set<String> = []
     private var failing: Set<String> = []
+    private var mismatched: Set<String> = []
     private var started: Set<String> = []
     private var startWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
 
     func hold(_ model: SpeechModel) { holding.insert(model.id) }
     func fail(_ model: SpeechModel) { failing.insert(model.id) }
+    func failCheck(_ model: SpeechModel) { mismatched.insert(model.id) }
 
     func release(_ model: SpeechModel) {
         holding.remove(model.id)
@@ -268,6 +288,7 @@ actor FakeLoader {
 
     private func run(_ model: SpeechModel) async throws {
         if failing.contains(model.id) { throw Failed() }
+        if mismatched.contains(model.id) { throw ModelDidntMatch(model: model.name, files: ["vocab.json"]) }
         if holding.contains(model.id) {
             await withCheckedContinuation { continuation in
                 held[model.id] = continuation

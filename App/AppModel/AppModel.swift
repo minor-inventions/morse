@@ -201,7 +201,7 @@ final class AppModel {
             status = "Ready. \(howTo)"
             checkKeyAccess()
         } else {
-            fail(.modelFailed, detail: speechModels.failure)
+            fail(speechModels.failedCheck ? .modelDidntMatch : .modelFailed, detail: speechModels.failure)
         }
     }
 
