@@ -19,7 +19,7 @@ settings:
     # so they never check; `just release` sets it. The public key is Sparkle's EdDSA key:
     # public by design, its private half lives only in Savi's Keychain.
     MORSE_UPDATE_FEED: ""
-    MORSE_UPDATE_PUBLIC_KEY: "REPLACE_WITH_SPARKLE_PUBLIC_KEY"
+    MORSE_UPDATE_PUBLIC_KEY: "Ue6Ewa4UVUKFe2NcYiMWSqiEPwxnf2bXk1uHdY+yBVk="
 packages:
   MorseKit:
     path: Packages/MorseKit
