@@ -28,6 +28,11 @@ and reports endings kept and key release → text visible in TextEdit, median an
 The hook that lets a recording stand in for the mic exists only in Debug and live-test
 builds, and only when Morse is launched with `MORSE_LIVE_TEST=1`.
 
+Added 2026-12-08: once the speech model is open, Morse logs `ready to dictate: N ms after
+launch, model opened in M ms` (from the kernel's process start time). `just live-test --json`
+reads it as cold start, and `just scoreboard` keeps release → paste p95, cold start, memory
+and idle energy per release in `docs/quality/scoreboard.md`.
+
 **Consequences.** A latency claim in a PR comes with the trace line or live-test numbers.
 The log line's format changed; anything reading "key release to paste" should read
 "release→paste". The everyday app should come from `just install` (Release), not a

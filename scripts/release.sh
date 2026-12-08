@@ -87,7 +87,8 @@ fi
 # with the package, so fetch it first (seconds once cached). May ask for Keychain access.
 if ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
     xcodegen generate --quiet
-    xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -derivedDataPath "$derived" -quiet >/dev/null 2>&1 || true
+    xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -derivedDataPath "$derived" \
+        -onlyUsePackageVersionsFromResolvedFile -quiet >/dev/null 2>&1 || true
     if [ ! -x "$sparkle_bin/generate_keys" ]; then
         problems+=("Couldn't fetch Sparkle's tools into $sparkle_bin")
     elif [ "$("$sparkle_bin/generate_keys" -p 2>/dev/null)" != "$public_key" ]; then
@@ -131,8 +132,11 @@ step "Building Release"
 # would also hit the packages' resource bundles, which Xcode signs automatically and
 # refuses to give a manual identity. "Signing" below re-signs every piece with $identity.
 xcodegen generate --quiet
+# Exactly the reviewed pins in Package.resolved: a release never picks up a newer Sparkle,
+# KeyboardShortcuts or FluidAudio on its own (docs/security/threat-model.md, section 9).
 xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
     -derivedDataPath "$derived" -archivePath "$work/Morse.xcarchive" -quiet archive \
+    -onlyUsePackageVersionsFromResolvedFile \
     MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" \
     MORSE_UPDATE_FEED="$FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
     CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO

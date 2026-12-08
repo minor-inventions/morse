@@ -22,6 +22,31 @@ extension HTTP {
     }
 }
 
+extension URLSession {
+    /// What cleanup requests go through. Nothing kept: no disk cache, no cookies sent or
+    /// stored. No redirects: a provider (or a typed "Other" server) that answers with one
+    /// gets the 3xx back as an error, so the text and the key never follow it to a host
+    /// the user didn't pick (docs/security/threat-model.md).
+    public static let cleanup: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        return URLSession(configuration: configuration, delegate: RefuseRedirects(), delegateQueue: nil)
+    }()
+}
+
+/// Answers every redirect with "don't follow it".
+final class RefuseRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
+        nil
+    }
+}
+
 extension URLSession: HTTP {
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let (data, response) = try await data(for: request)

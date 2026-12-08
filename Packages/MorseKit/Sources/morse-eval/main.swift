@@ -2,6 +2,7 @@ import Foundation
 import MorseContext
 import MorseCore
 import MorseEval
+import MorseModels
 import MorsePipeline
 import MorseSpeech
 
@@ -9,7 +10,7 @@ import MorseSpeech
 // how many prompts got every code word right, word accuracy, and speed.
 //
 //   morse-eval --set evals/synthetic.json [--all] [--place <place>] [--words <file>] [--project <folder>]
-//              [--no-words] [--no-boost] [--mine]
+//              [--no-words] [--no-boost] [--mine] [--json <file>] [--cleanup]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
 // --all       print every prompt, not just the misses.
@@ -22,6 +23,10 @@ import MorseSpeech
 // --no-words  no word list at all, not even the starter list.
 // --no-boost  apply word lists as text replacements only, without the word checker.
 // --mine      your own recordings from `just record-evals` instead (Application Support).
+// --json      also write the summary as JSON, for `just scoreboard`.
+// --cleanup   also send each prompt through the cleanup model picked in Morse's Settings
+//             (a fraction of a cent), and score the replies and the meaning guard. The key
+//             is MORSE_CLEANUP_KEY, else the one saved in Settings (macOS asks once).
 
 struct Failure: Error, CustomStringConvertible {
     let description: String
@@ -62,6 +67,8 @@ func main() async throws {
     var boosting = true
     var project: WordList?
     var place: Place?
+    var jsonPath: String?
+    var cleaning = false
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPath = arguments.popFirst().map { resolve($0).path }
@@ -98,6 +105,10 @@ func main() async throws {
             project = list
         case "--no-words": (starter, words) = (.empty, .empty)
         case "--no-boost": boosting = false
+        case "--json":
+            guard let path = arguments.popFirst() else { throw Failure(description: "--json needs a file") }
+            jsonPath = resolve(path).path
+        case "--cleanup": cleaning = true
         case "--mine":
             let mine = Recordings.standard
             guard mine.exists else {
@@ -107,7 +118,7 @@ func main() async throws {
         default:
             throw Failure(
                 description:
-                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --place <place>, --words <file>, --project <folder>, --no-words, --no-boost."
+                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --place <place>, --words <file>, --project <folder>, --no-words, --no-boost, --json <file>, --cleanup."
             )
         }
     }
@@ -126,21 +137,27 @@ func main() async throws {
     }
 
     print("Loading the speech model…")
+    let loadStarted = ContinuousClock.now
     let speech = try await ParakeetSpeech.load(boosting: boosting)
-    let pipeline = Pipeline(speech: speech, starter: starter, words: words)
+    let loadMilliseconds = loadStarted.duration(to: .now).milliseconds
+    let cleanup = cleaning ? try await savedCleanup() : nil
+    let pipeline = Pipeline(speech: speech, starter: starter, words: words, cleanup: cleanup?.engine)
     // Project words come in through the context, as in the app.
     let runPlace = place ?? set.place.flatMap(Place.init(rawValue:)) ?? .terminal
     let context = Context(place: runPlace, words: project ?? .empty)
     let listed = pipeline.words(for: context)
     let checked =
         boosting ? "word checker on, listening for \(ParakeetSpeech.boostTerms(for: listed).count)" : "word checker off"
-    print("Model: \(speech.name), \(listed.entries.count) listed words, \(checked), place: \(runPlace.rawValue)\n")
+    print(
+        "Model: \(speech.name), loaded in \(loadMilliseconds) ms, \(listed.entries.count) listed words, \(checked), place: \(runPlace.rawValue)\n"
+    )
     let warmup = ContinuousClock.now
     _ = try await pipeline.run(clips[0], context: context, mode: .dictate)  // warms up the Neural Engine
     print("First run, with the word checker set up for this list: \(warmup.duration(to: .now).milliseconds) ms\n")
 
     var results: [ClipResult] = []
     var gate: [GateResult] = []
+    var cleaned: [CleanupResult] = []
     for (prompt, samples) in zip(set.prompts, clips) {
         let dictation = try await pipeline.run(samples, context: context, mode: .dictate)
         let heard: String
@@ -166,6 +183,12 @@ func main() async throws {
                     gateMicroseconds: Int(gateStarted.duration(to: .now) / .microseconds(1))))
         }
 
+        if cleanup != nil {
+            let result = try await clean(samples, heard: heard, prompt: prompt, pipeline: pipeline, context: context)
+            cleaned.append(result)
+            if showAll { print("    cleanup \(prompt.id): \(result.outcome.rawValue)") }
+        }
+
         if showAll || !result.missing.isEmpty {
             let mark = result.missing.isEmpty ? "✓" : "✗"
             print("\(mark) \(prompt.id) (\(result.milliseconds.map { "\($0) ms" } ?? "never reached the model"))")
@@ -186,8 +209,66 @@ func main() async throws {
         }
     }
 
-    print("\n" + Report(clips: results).summary)
+    let report = Report(clips: results)
+    print("\n" + report.summary)
     if !gate.isEmpty { print("\n" + GateResult.summary(gate)) }
+    let cleanupSummary = cleanup.map { CleanupSummary(model: $0.name, results: cleaned) }
+    if let cleanupSummary { print("\n" + cleanupSummary.text) }
+    if let jsonPath {
+        let missed = gate.isEmpty ? nil : gate.filter { $0.needsCleanup && $0.skipped && !$0.heardRight }.count
+        try EvalSummary(
+            set: set.name, model: speech.name, report: report, modelLoadMilliseconds: loadMilliseconds,
+            gateMissed: missed, cleanup: cleanupSummary
+        ).write(to: URL(fileURLWithPath: jsonPath))
+    }
+}
+
+/// The cleanup model picked in Morse's Settings, with its key.
+func savedCleanup() async throws -> (engine: any Cleanup, name: String) {
+    try await MainActor.run {
+        guard let defaults = UserDefaults(suiteName: "fyi.savi.morse") else {
+            throw Failure(description: "Can't read Morse's settings.")
+        }
+        let settings = CleanupSettings(defaults: defaults, keys: EnvironmentKey())
+        guard let provider = settings.provider else {
+            throw Failure(description: "--cleanup needs a cleanup model picked in Morse's Settings.")
+        }
+        let engine = settings.makeCleanup()
+        if engine is Unavailable { throw Failure(description: "--cleanup: \(provider.name) has no key or model set.") }
+        return (engine, "\(provider.name) \(settings.model)")
+    }
+}
+
+/// MORSE_CLEANUP_KEY if set, else the Keychain, read only.
+struct EnvironmentKey: KeyStore {
+    let keychain = Keychain()
+    let override = ProcessInfo.processInfo.environment["MORSE_CLEANUP_KEY"].flatMap { $0.isEmpty ? nil : $0 }
+    func key(for account: String) -> String? { override ?? keychain.key(for: account) }
+    func contains(_ account: String) -> Bool { override != nil || keychain.contains(account) }
+    func setKey(_ key: String?, for account: String) throws {}
+}
+
+/// The same clip again, cleaned up as in the app, scored against the prompt's expected text.
+func clean(_ samples: [Float], heard: String, prompt: Prompt, pipeline: Pipeline, context: Context) async throws
+    -> CleanupResult
+{
+    let dictation = try await pipeline.run(samples, context: context, mode: .clean)
+    var pasted = heard
+    if case .paste(let text) = dictation.outcome { pasted = text }
+    let outcome: CleanupOutcome
+    var milliseconds: Int?
+    switch dictation.cleanup {
+    case .cleaned(let took, _):
+        outcome = .cleaned
+        milliseconds = took.milliseconds
+    case .notNeeded, nil: outcome = .skipped
+    case .failed(.changedMeaning): outcome = .changedMeaning
+    case .failed(.unusable): outcome = .unusable
+    case .failed: outcome = .failed
+    }
+    return CleanupResult(
+        id: prompt.id, outcome: outcome, before: Score.wordErrors(heard: heard, expected: prompt.expected),
+        after: Score.wordErrors(heard: pasted, expected: prompt.expected), milliseconds: milliseconds)
 }
 
 /// What the cleanup gate decided for one labelled prompt, on what the speech model heard.

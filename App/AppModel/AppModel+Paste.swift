@@ -13,7 +13,11 @@ extension AppModel {
     )
         async
     {
-        lastText = text
+        // A password, or anything said under secure input: marked concealed on the
+        // clipboard, and not kept for the paste-last key, the list or history.
+        let secure = secureInput || IsSecureEventInputEnabled()
+        let secret = secure || passwordField
+        lastText = secret ? nil : text
         // What the popover says after: nothing new, unless cleanup was skipped. The
         // timings are in the log line below.
         var summary = "Ready. \(howTo)"
@@ -44,7 +48,7 @@ extension AppModel {
         case nil: break
         }
         if Inserter.isAllowed(prompt: false) {
-            trace.measure("paste") { Inserter.paste(text) }
+            trace.measure("paste") { Inserter.paste(text, concealed: secret) }
             trace.finish()
             if let problem {
                 fail(.cleanup(problem))
@@ -53,12 +57,11 @@ extension AppModel {
                 status = summary
             }
         } else {
-            Inserter.copy(text)
+            Inserter.copy(text, concealed: secret)
             askForAccessibilityOnce()
             fail(.pasteNotAllowed)
         }
         dictated()  // After the paste, so it adds nothing before it.
-        let secure = secureInput || IsSecureEventInputEnabled()
         if HistoryRule.mayList(secureInput: secure, passwordField: passwordField) {
             recent.add(text, app: frontName, bundleID: frontBundleID)
         }

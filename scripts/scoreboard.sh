@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# scoreboard.sh [--live] [--cleanup] [--version X] [--out DIR]
+#
+# `just scoreboard`: the numbers for the next row of docs/quality/scoreboard.md, checked
+# against the budgets in docs/quality/budgets.json. Exits 1, loudly, if any is over.
+#
+#   (always)   the four eval sets through the real pipeline: word error rate, code words,
+#              everyday sentences, the cleanup gate, model open time. No voice, no keyboard.
+#   --cleanup  also sends the cleanup set's prompts to the cleanup model picked in Settings
+#              (a fraction of a cent): reply quality and how often the meaning guard throws
+#              a reply out. Key: MORSE_CLEANUP_KEY, else the Keychain (macOS asks once).
+#   --live     also `just live-test-release`: release → paste on the skip and cleanup paths,
+#              cold start, memory, idle CPU and energy. Takes over the keyboard for about
+#              six minutes: only when the Mac is free. Then puts /Applications/Morse.app back.
+#   --version  the version the row is for (default: the last tag, plus "+" if HEAD isn't it).
+#   --out      where the raw JSON and logs go (default: .build/scoreboard/<time>).
+#
+# A release row needs --live --cleanup; without them those columns read "not run".
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+live=0
+cleanup=0
+version=""
+out=".build/scoreboard/$(date +%Y%m%d-%H%M%S)"
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --live) live=1 ;;
+        --cleanup) cleanup=1 ;;
+        --version) version="${2:?--version needs a value}"; shift ;;
+        --out) out="${2:?--out needs a folder}"; shift ;;
+        *) echo "scoreboard: unknown option $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+if [[ -z "$version" ]]; then
+    tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "untagged")
+    version="${tag#v}"
+    [[ "$(git rev-list -n1 "$tag" 2>/dev/null)" == "$(git rev-parse HEAD)" ]] || version="$version+"
+fi
+mkdir -p "$out"
+echo "Scoreboard for $version at $(git rev-parse --short HEAD); raw results in $out"
+
+step() {  # step <name> <command...>: runs quietly into $out/<name>.log, says how it went
+    local name=$1
+    shift
+    printf '  %-10s ' "$name"
+    if "$@" >"$out/$name.log" 2>&1; then
+        echo "done"
+    else
+        echo "FAILED (log: $out/$name.log)"
+        tail -20 "$out/$name.log"
+        exit 1
+    fi
+}
+
+for set in synthetic holdout prose cleanup; do
+    extra=()
+    [[ "$set" == cleanup && $cleanup == 1 ]] && extra=(--cleanup)
+    step "$set" just eval --set "evals/$set.json" --json "$PWD/$out/$set.json" ${extra[@]+"${extra[@]}"}
+done
+
+if [[ $live == 1 ]]; then
+    installed_running=0
+    pgrep -qf '^/Applications/Morse.app/' && installed_running=1
+    step live just live-test-release --mode hold --runs 20 --cleanup --idle 60 --json "$PWD/$out/live.json"
+    # live-test quits Morse and leaves its test build running. If the installed app was
+    # running before, put it back, under the same lock the recipes use.
+    if [[ $installed_running == 1 ]]; then
+        scripts/app-lock.sh bash -c 'pkill -x Morse || true; sleep 1; open /Applications/Morse.app'
+    fi
+fi
+
+echo
+swift scripts/scoreboard.swift "$out" "$version" "$(git rev-parse --short HEAD)" docs/quality/budgets.json

@@ -29,10 +29,15 @@ the box, one request per dictation after the key is let go, https or plain http 
 only, keys in the Keychain (one per server, so a key never goes to another address), and
 logs hold the provider, model and timing, never the text.
 
-Two additions:
+Three additions:
 
 - **Cloud addresses are fixed.** Only local runners and "Other" have an address field, so
   picking Groq can't send a Groq key somewhere else.
+- **No redirects, nothing kept** (added 2026-12-08). Cleanup requests go through their own
+  ephemeral connection that refuses redirects and stores no cache or cookies
+  (`URLSession.cleanup`), so the text and the key never follow a redirect to a host the
+  user didn't pick. A reply that adds a line break or a control or invisible character is
+  thrown away like one that adds words (`docs/security/threat-model.md`).
 - **Privacy flags are on in code, not settings.** OpenRouter gets `provider.zdr: true` on
   every request. If no zero-retention provider serves the model, OpenRouter turns the request
   down; Morse pastes the plain text and says "OpenRouter has no zero-retention provider for

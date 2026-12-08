@@ -11,7 +11,7 @@ public struct AnthropicCleanup: Cleanup {
     public var name: String { model.name }
     public var allowsBackup: Bool { true }
 
-    public init(model: CleanupModel, key: String, http: any HTTP = URLSession.shared) {
+    public init(model: CleanupModel, key: String, http: any HTTP = URLSession.cleanup) {
         self.model = model
         self.key = key
         self.http = http
