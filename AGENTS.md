@@ -64,6 +64,8 @@ ticket with `tdd` on its own branch → `code-review` → `pr`. Bugs: `diagnosin
 UI whose shape is still open: `concept-loop` first (Savi picks from drawn options), then
 `to-spec`. Motion goes through `review-animations`.
 End of a session: `retro`, and `handoff` if work is unfinished. Details in each skill.
+Jobs with a recipe: `add-cleanup-provider`, `add-speech-engine`, `adr`, and `release` (only
+when Savi types `/release`).
 
 ## Keeping docs current
 
