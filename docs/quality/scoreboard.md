@@ -21,8 +21,19 @@ Pairs are synthetic / holdout.
 
 | Version | WER (%) | WER outside code words (%) | Code words written wrong | Code words misheard | Code-word prompts wrong | WER prose | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.3.6+ code words | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 1 | not run | not run | not run | not run |
 | 0.3.5 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | 1 | not run | not run | not run | not run |
 | 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | 1 | pending live run | pending live run | pending live run | pending live run |
+
+The "0.3.6+ code words" row is the branch that added the code-words stage (ADR 0017), at
+`3ac11db`, measured with `just scoreboard` (no `--live`, no `--cleanup`; the stage doesn't
+touch either). The same run on main (`adba999`) matched 0.3.5's row word for word, so
+that's the before. Written wrong fell 17 → 9 and 10 → 5; misheard didn't move, as
+expected, since that's the speech model. The prose set, run as a terminal, is unchanged,
+and so is everything in it run as a chat app (`--place chat`). The eval sets have no
+screen, so the names-near-the-cursor half isn't in these numbers: with three source files
+standing in for the screen (`just eval --nearby`), synthetic goes from 10 to 20 of 30
+prompts right, against 15 with the names alone and 16 with the rules alone.
 
 0.3.5's cleanup path wasn't measured. All 40 dictations in the live run pasted (20 of 20
 endings kept on each path), but none went to the cleanup model: Google Chrome had secure
