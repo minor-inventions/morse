@@ -236,6 +236,7 @@ struct Result {
     let restored: Bool
 }
 let clipboardMark = "morse live test: the clipboard before dictating"
+let savedClipboard = SavedClipboard()
 var results: [Result] = []
 var groups: [String] = []
 let plain = clips.filter { $0.sentence < sentences.count }
@@ -372,6 +373,8 @@ print(unrestored == 0 ? "clipboard put back after every paste" : "clipboard not 
 // Where Morse sorted the app, and whether it saw a password field: kinds and flags, never text.
 let sorted = Set(morseLog(containing: "front: ", since: runsStarted))
 sorted.sorted().forEach { print("Morse saw \($0)") }
+
+savedClipboard.putBack()
 
 // Morse's own trace for these runs: names and milliseconds, never text.
 let traces = morseLog(containing: "release→paste", since: runsStarted)
