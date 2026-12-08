@@ -18,7 +18,9 @@ downloads its speech model (Parakeet Clean, about 440 MB) and walks you through 
 
 **The key.** Hold ⌥Space and talk; let go and the text lands. Or tap it, talk hands-free, and
 tap again to finish. In Settings → Keys you can pick another key, including a modifier on its
-own like Right ⌥ or 🌐 Fn, or use separate keys for hold and tap.
+own like Right ⌥ or 🌐 Fn, or use separate keys for hold and tap. ⌥⇧V pastes your last
+dictation again, for when it went to the wrong window; change it or turn it off in the same
+place.
 
 **Permissions.** Setup asks for two. Microphone, so Morse can hear you. Accessibility, so it can press
 ⌘V in the app you're in; without it Morse copies the text and you paste it yourself. A
@@ -43,13 +45,15 @@ apps; in Notes or Mail, what you said stays as you said it.
 text of each dictation to a language model you pick, with your own key, to fix grammar and
 cut repeats: Anthropic, OpenAI, OpenRouter, Google Gemini, Groq, Ollama or LM Studio on your
 Mac, or any server that speaks OpenAI's API. If the model is slow, Morse pastes your text
-without it.
+without it. It also pastes your text as heard if the model changed a number or dropped or
+added a "not" ([ADR 0005](docs/adr/0005-text-stages.md)).
 
 **Privacy.** What you say stays on your Mac. The only thing that leaves is the cleanup call,
 if you turn it on. Morse listens only while you hold the key or have tapped it on, and your
 voice is never kept. Home lists what you said in the last 7 days (up to 500 dictations), in
 a file on this Mac; switch it off or clear it there. Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
+What it pastes is marked so clipboard managers like Raycast, Maccy and Paste don't keep it.
 It goes online for three things: downloading speech
 models, cleanup if you turn it on (text only, to the provider you picked), and a daily update
 check. No account, no subscription. The decisions behind each network call are in
@@ -79,7 +83,7 @@ daily use run `just install`, which puts a Release build in /Applications.
 | Command | What it does |
 |---|---|
 | `just` | Lists every recipe |
-| `just check` | Format check, no audio files in git, unit tests, app build. Run before every commit |
+| `just check` | Format check, no audio files in git, no new network call without an ADR, unit tests, app build. Run before every commit |
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just run` / `just install` | Debug build and launch / Release build into /Applications |
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed |

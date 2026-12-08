@@ -12,7 +12,8 @@ acts as CTO: builds, and gives honest product advice, including "no".
 
 | Command | What |
 |---|---|
-| `just check` | Format lint, no audio files in git, unit tests, app build. **Must pass before every commit.** GitHub Actions is off for this repo, so this is the only check: run it locally and say so in the PR |
+| `just check` | Format lint, no audio files in git, the network guard, unit tests, app build. **Must pass before every commit.** GitHub Actions is off for this repo, so this is the only check: run it locally and say so in the PR |
+| `just network-guard` | Fails if the diff against `origin/main` adds a URL literal or network API (`URLSession`, `URLRequest`, `NWConnection`…) in `App/` or `Packages/` without touching `docs/adr/`. Tests and fixtures are skipped; a line that never fetches can end in `// network-ok: <why>`. Part of `just check` |
 | `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed |
 | `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
 | `just test-cleanup` | Cleanup against a real provider, with timings. Needs a key (env var or Settings); costs a fraction of a cent |
@@ -86,7 +87,9 @@ measured.
   or tapped on until tapped off (● shows the whole time). What the user says stays on their
   Mac: history is kept locally (`docs/adr/0013-local-history.md`) and dictated text never
   goes into logs. The only thing that leaves is the cleanup call they turned on. No network
-  calls except model downloads and providers the user chose. A new kind of network call needs an ADR in `docs/adr/`. One exception:
+  calls except model downloads and providers the user chose. A new kind of network call
+  needs an ADR in `docs/adr/` (`just network-guard` checks). Text Morse pastes is marked
+  transient so clipboard managers skip it. One exception:
   `just record-evals` stores the user's voice on purpose (scripted test prompts, started by
   them, kept in Application Support, never committed or sent anywhere).
 - **Speed.** Measure key release → text pasted. Don't make it slower without saying so in

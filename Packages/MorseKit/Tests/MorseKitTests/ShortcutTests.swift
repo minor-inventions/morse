@@ -203,3 +203,21 @@ struct KeyAccessTests {
         #expect(watch.check(needed: true, allowed: false) == .lost)
     }
 }
+
+@Suite struct PasteLastKeyTests {
+    let defaults = UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)")!
+
+    @Test("Nothing saved: ⌥⇧V")
+    func defaultKey() {
+        #expect(Shortcut.load(from: defaults, key: "pasteLastKey", default: .optionShiftV) == .optionShiftV)
+    }
+
+    @Test("Turned off stays off, and a new key is kept")
+    func savedKeys() {
+        Shortcut?.none.save(to: defaults, key: "pasteLastKey")
+        #expect(Shortcut.load(from: defaults, key: "pasteLastKey", default: .optionShiftV) == nil)
+        let other = Shortcut(key: 35, modifiers: [.control, .option])
+        other.save(to: defaults, key: "pasteLastKey")
+        #expect(Shortcut.load(from: defaults, key: "pasteLastKey", default: .optionShiftV) == other)
+    }
+}

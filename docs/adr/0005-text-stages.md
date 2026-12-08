@@ -44,6 +44,23 @@ characters that actually change before that check, so `localhost` from a word li
 stop the port rule adding `:3000` after it. Cleanup sees the rules' output and can undo
 them; that's the user's model and the user's choice.
 
+**What cleanup may not change** (added 2026-12-07). The model's reply is checked before it's
+pasted. A reply that is empty, cut off or adds to what was said is dropped (`Pipeline.adds`).
+So is one that changes the meaning (`MeaningGuard`, next to `CleanupGate`): "don't deploy"
+pasted as "deploy", or "port 3000" as "port 300", is worse than an "um" left in. Either way
+the text as heard is pasted, and the popover says why. The guard compares:
+
+- **Numbers, by value.** "3" and "three", "1st" and "first", "twenty five" and "25",
+  "3,000" and "3000", "3:00" and "three" all match, so writing numbers as digits is allowed.
+  A reply may never bring in a number that wasn't said. It may drop one only when
+  `CleanupGate` found a self-correction ("at 3, no, at 4" → "at 4"). Anything it can't
+  read the same on both sides ("three point five" against "3.5") counts as a change: a
+  false alarm costs one uncleaned dictation, a missed one costs a wrong number.
+- **Negations, by count.** not, no, never, nothing, nobody, none, neither, nor, nowhere,
+  cannot and every "n't". "Do not" → "don't" keeps the count. More negations than were said
+  is never allowed; fewer only after a self-correction, where the "no" taken back is meant
+  to go. "No no no" counts once, so a repeat can be cut.
+
 **Removing rules.** Every rule has an id, its own tests, and a line in `just eval`'s fire
 counts. When cleanup or a better speech model gets a rule's cases right without it, run
 the evals with the rule removed. If code words and the prose set don't get worse, delete
