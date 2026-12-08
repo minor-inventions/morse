@@ -182,7 +182,11 @@ public struct Pipeline: Sendable {
 
     /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
     /// gets a span for each stage.
-    public func run(_ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil) async throws -> Dictation {
+    /// `cleaningStarted` is called once, as the text goes to the cleanup model.
+    public func run(
+        _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil,
+        cleaningStarted: @escaping @Sendable () -> Void = {}
+    ) async throws -> Dictation {
         let trace = trace ?? Trace()
         // Too short to tell a blocked mic from a quick press.
         guard samples.count >= Audio.shortest else { return Dictation(outcome: .skip(.silence), took: nil) }
@@ -212,6 +216,7 @@ public struct Pipeline: Sendable {
         guard !text.isEmpty else { return done(.skip(.noWords)) }
         guard mode == .clean else { return done(.paste(text)) }
 
+        if cleanup != nil { cleaningStarted() }
         let backup = Flag()
         let (pasted, report) = await trace.measure("cleanup") { await clean(text, backupSent: backup.set) }
         var dictation = done(.paste(pasted), cleanup: report)

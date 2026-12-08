@@ -79,7 +79,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
             for (name, shown) in [
                 ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
-                ("locked", .locked("Ghostty")),
+                ("cleaning", .cleaning("Groq")), ("locked", .locked("Ghostty")),
                 ("downloading", .download(.downloading(0.42))), ("preparing", .download(.preparing)),
                 ("hint", .hint("⌥Space")),
                 ("problem-paste", .problem(.pasteNotAllowed)),

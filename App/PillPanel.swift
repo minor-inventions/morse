@@ -397,16 +397,36 @@ struct PillView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(download.message)
         case .working:
-            HStack(spacing: 4) {
-                ForEach([1.0, 0.6, 0.3], id: \.self) { opacity in
-                    Circle().fill(.white.opacity(opacity)).frame(width: 5, height: 5)
-                }
+            WorkingDots()
+                .padding(.horizontal, 14)
+                .frame(height: 30)
+                .background(HUD())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Morse is working")
+        case .cleaning(let provider):
+            HStack(spacing: 8) {
+                WorkingDots()
+                Text(Pill.cleaningMessage(provider: provider))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
             }
             .padding(.horizontal, 14)
             .frame(height: 30)
             .background(HUD())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Morse is working")
+            .accessibilityLabel(Pill.cleaningMessage(provider: provider))
+        }
+    }
+}
+
+/// The mark at work: the dash broken into three dots, fading (decision record 11).
+private struct WorkingDots: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach([1.0, 0.6, 0.3], id: \.self) { opacity in
+                Circle().fill(.white.opacity(opacity)).frame(width: 5, height: 5)
+            }
         }
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import MorseModels
@@ -33,6 +34,13 @@ private actor FakeCleanup: Cleanup {
     }
 }
 
+/// Counts calls from any thread.
+private final class Counter: Sendable {
+    private let calls = Mutex(0)
+    var count: Int { calls.withLock { $0 } }
+    func add() { calls.withLock { $0 += 1 } }
+}
+
 /// One second of a quiet tone: loud enough to count as speech.
 private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
 private let said = "so um I think we should we should ship it today"
@@ -48,6 +56,21 @@ private let said = "so um I think we should we should ship it today"
             Issue.record("not cleaned: \(String(describing: result.cleanup))"); return
         }
         #expect(await model.sent == [said])
+    }
+
+    @Test("The app hears when cleanup starts, once, and only when there's a model to wait on")
+    func saysWhenCleanupStarts() async throws {
+        let started = Counter()
+        let pipeline = Pipeline(speech: Heard(text: said), cleanup: FakeCleanup(.success("Ship it today.")))
+        _ = try await pipeline.run(speech, context: Context(), mode: .clean, cleaningStarted: started.add)
+        #expect(started.count == 1)
+
+        _ = try await pipeline.run(speech, context: Context(), mode: .dictate, cleaningStarted: started.add)
+        _ = try await Pipeline(speech: Heard(text: said)).run(
+            speech, context: Context(), mode: .clean, cleaningStarted: started.add)
+        _ = try await Pipeline(speech: Heard(text: ""), cleanup: FakeCleanup(.success("x"))).run(
+            speech, context: Context(), mode: .clean, cleaningStarted: started.add)
+        #expect(started.count == 1)
     }
 
     @Test("Plain dictation never reaches the cleanup model")

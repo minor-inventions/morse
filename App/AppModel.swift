@@ -21,9 +21,21 @@ final class AppModel {
     private(set) var phase = Phase.loading {
         didSet {
             if phase != .problem { currentProblem = nil }
+            if phase != .working {
+                slowCleanup?.cancel()
+                slowCleanup = nil
+                cleaningWith = nil
+            }
             showPill()
         }
     }
+    /// Who cleanup is waiting on, once it has taken longer than `slowCleanupAfter`.
+    private var cleaningWith: String?
+    private var slowCleanup: Task<Void, Never>?
+    /// Fast cleanups (most under a second) never name anyone; a slow one says who it waits
+    /// on, so it doesn't look stuck.
+    static let slowCleanupAfter: Duration = .milliseconds(1500)
+
     /// What went wrong, while `phase` is `.problem`: shown in the pill with its fix.
     private(set) var currentProblem: Problem?
     /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
@@ -231,7 +243,7 @@ final class AppModel {
         pill.show(
             Pill(
                 shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
-                blockedBy: blockedBy))
+                blockedBy: blockedBy, cleaningWith: cleaningWith))
         if phase == .listening, levels == nil {
             let recorder = recorder
             levels = Task { [weak self] in
@@ -514,6 +526,20 @@ final class AppModel {
         }
     }
 
+    /// Cleanup has started: if it's still going after `slowCleanupAfter`, the pill names
+    /// who it's waiting on. A backup request (#55) changes nothing here.
+    private func cleaningStarted() {
+        guard phase == .working else { return }
+        let name = cleanup.shownName
+        slowCleanup?.cancel()
+        slowCleanup = Task { [weak self] in
+            try? await Task.sleep(for: Self.slowCleanupAfter)
+            guard let self, !Task.isCancelled, phase == .working, let name else { return }
+            cleaningWith = name
+            showPill()
+        }
+    }
+
     /// `cut`: samples trimmed off the end as quiet, for the log.
     private func transcribe(_ samples: [Float], cut: Int) async {
         let trace = trace
@@ -530,7 +556,9 @@ final class AppModel {
                 if let ready { context = ready } else { log.info("project words weren't ready; pasted without them") }
             }
             if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
-            let result = try await pipeline.run(samples, context: context, mode: Mode(cleanup), trace: trace)
+            let result = try await pipeline.run(
+                samples, context: context, mode: Mode(cleanup), trace: trace,
+                cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted() } })
             switch result.outcome {
             case .skip(.micBlocked):
                 fail(.noSound)
