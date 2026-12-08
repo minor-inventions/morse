@@ -42,7 +42,6 @@ extension AppModel {
     #endif
 
     #if DEBUG
-        func showForSnapshot(_ text: String?) { lastText = text }
         func showForSnapshot(recent: RecentDictations) { self.recent = recent }
     #endif
 }

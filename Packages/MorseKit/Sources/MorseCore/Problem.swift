@@ -16,6 +16,9 @@ public enum Problem: Equatable, Sendable {
     case micNotAllowed
     case micWontStart
     case modelFailed
+    /// A downloaded speech model's files didn't match the hashes Morse ships, so it wasn't
+    /// loaded (docs/adr/0014-pinned-model-downloads.md).
+    case modelDidntMatch
     case transcribeFailed
     /// Cleanup needs the user, with the provider's own words (a refused key, no key).
     case cleanup(String)
@@ -43,6 +46,7 @@ public enum Problem: Equatable, Sendable {
         case .micNotAllowed: "Morse isn't allowed to use the microphone."
         case .micWontStart: "Couldn't start the microphone."
         case .modelFailed: "Couldn't load the speech model."
+        case .modelDidntMatch: "The speech model download didn't match, so it wasn't used."
         case .transcribeFailed: "Couldn't transcribe that."
         case .cleanup(let message): message
         }
@@ -53,7 +57,7 @@ public enum Problem: Equatable, Sendable {
         switch self {
         case .pasteNotAllowed, .keyNeedsAccessibility: ("Allow…", .systemSettings("Privacy_Accessibility"))
         case .noSound, .micNotAllowed: ("Open Settings", .systemSettings("Privacy_Microphone"))
-        case .modelFailed: ("Settings…", .morseSettings("speech"))
+        case .modelFailed, .modelDidntMatch: ("Settings…", .morseSettings("speech"))
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
         case .askedForMic, .micWontStart, .transcribeFailed: nil
         }

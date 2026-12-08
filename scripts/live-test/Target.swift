@@ -148,20 +148,4 @@ final class Target {
         exit(1)
     }
 
-    /// Presses the paste-last key (⌥⇧V) into the emptied field: milliseconds until the
-    /// last dictation landed again, or nil.
-    func pasteLast() -> Int? {
-        clear()
-        let pressed = Date()
-        for down in [true, false] {
-            let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: 9, keyDown: down)
-            event?.flags = [.maskAlternate, .maskShift]
-            event?.post(tap: .cghidEventTap)
-        }
-        while Date().timeIntervalSince(pressed) < 2 {
-            if !landed().isEmpty { return Int(Date().timeIntervalSince(pressed) * 1000) }
-            usleep(1000)
-        }
-        return nil
-    }
 }

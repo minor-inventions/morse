@@ -136,6 +136,10 @@ struct ProblemTests {
                 .systemSettings("Privacy_Microphone")
             ),
             (.modelFailed, "Couldn't load the speech model.", "Settings…", .morseSettings("speech")),
+            (
+                .modelDidntMatch, "The speech model download didn't match, so it wasn't used.", "Settings…",
+                .morseSettings("speech")
+            ),
             (.cleanup("Your key was refused."), "Your key was refused.", "Settings…", .morseSettings("cleanup")),
         ])
     func fix(problem: Problem, message: String, button: String, fix: Problem.Fix) {

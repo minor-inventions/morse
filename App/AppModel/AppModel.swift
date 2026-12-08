@@ -17,7 +17,7 @@ import Observation
 /// Split by concern across `App/AppModel/`: this file holds the state, and each
 /// `AppModel+*.swift` extension one job. Members the extensions use are internal, not
 /// private, because Swift can't share private members across files. Views should still
-/// only read `phase`, `status`, `currentProblem`, `recent` and `lastText`.
+/// only read `phase`, `status`, `currentProblem` and `recent`.
 @MainActor
 @Observable
 final class AppModel {
@@ -49,7 +49,6 @@ final class AppModel {
     /// Opens Morse Settings. Set by the menu bar label, which can open windows.
     @ObservationIgnored var openSettings: () -> Void = {}
     var status = "Getting ready…"
-    var lastText: String?
     /// Home and the popover: the last week of what you said, read back at launch
     /// (docs/adr/0013-local-history.md).
     var recent = RecentDictations()
@@ -110,19 +109,6 @@ final class AppModel {
         }
     }
 
-    /// Preferences key for the paste-last key.
-    static let pasteLastKeyKey = "pasteLastKey"
-
-    /// Pastes the last dictation again, for when it landed in the wrong place.
-    /// Nil when the user turned it off. Saved, and used straight away when changed.
-    var pasteLastKey: Shortcut? {
-        didSet {
-            guard pasteLastKey != oldValue else { return }
-            pasteLastKey.save(to: AppDefaults.shared, key: Self.pasteLastKeyKey)
-            usePasteLastKey()
-        }
-    }
-
     let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: ParakeetSpeech.loader)
     /// Settings → Cleanup: when it's on, every dictation is cleaned up by the
     /// user's chosen model before it's pasted.
@@ -169,11 +155,9 @@ final class AppModel {
     init() {
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
-        pasteLastKey = Shortcut.load(from: AppDefaults.shared, key: Self.pasteLastKeyKey, default: .optionShiftV)
         trigger = Trigger(.oneKey(lone: false))
         if keepHistory { recent = history.load() }
         keyMonitor.onEvent = { [weak self] event in self?.handle(event) }
-        keyMonitor.onPasteLast = { [weak self] in self?.pasteLast() }
         useKeys()
         Task { await prepare() }
         pill.onClick = { [weak self] in self?.handle(.click) }
@@ -207,7 +191,7 @@ final class AppModel {
             status = "Ready. \(howTo)"
             checkKeyAccess()
         } else {
-            fail(.modelFailed, detail: speechModels.failure)
+            fail(speechModels.failedCheck ? .modelDidntMatch : .modelFailed, detail: speechModels.failure)
         }
     }
 

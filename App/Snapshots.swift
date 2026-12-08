@@ -86,6 +86,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 ("problem-key", .problem(.keyNeedsAccessibility("Left ⌥"))), ("problem-mic", .problem(.noSound)),
                 ("problem-ask-mic", .problem(.askedForMic)), ("problem-mic-off", .problem(.micNotAllowed)),
                 ("problem-mic-start", .problem(.micWontStart)), ("problem-model", .problem(.modelFailed)),
+                ("problem-model-check", .problem(.modelDidntMatch)),
                 ("problem-transcribe", .problem(.transcribeFailed)),
                 (
                     "problem-cleanup",
@@ -178,10 +179,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         /// The menu bar popover with the made-up dictations, the newest a minute old,
         /// in light and dark. The real list is put back after.
         private func shootPopovers(into folder: URL) async {
-            let real = (model.recent, model.lastText)
+            let real = model.recent
             defer {
-                model.showForSnapshot(recent: real.0)
-                model.showForSnapshot(real.1)
+                model.showForSnapshot(recent: real)
                 NSApp.appearance = nil
             }
             var made = Self.madeUp
@@ -199,7 +199,6 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                     ("fix", (index: 0, copied: false, fixing: true)),
                 ] as [(String, (index: Int, copied: Bool, fixing: Bool)?)] {
                     model.showForSnapshot(recent: made)
-                    model.showForSnapshot(made.entries.first?.text)
                     model.snapshotPopoverRow = row
                     await shootPopover(folder.appendingPathComponent("popover-\(state)\(name).png"))
                 }
@@ -258,14 +257,11 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         /// result. The fix is saved to learned.txt through the real code, read
         /// back, then removed again.
         private func shootFix(into folder: URL) async {
-            let last = model.lastText
-            defer { model.showForSnapshot(last) }
             let recent = model.recent
             defer { model.showForSnapshot(recent: recent) }
             var said = RecentDictations()
             said.add("Open mor se and check the popover.", app: "Notes")
             model.showForSnapshot(recent: said)
-            model.showForSnapshot("Open mor se and check the popover.")
             model.snapshotPopoverRow = (index: 0, copied: false, fixing: true)
             model.snapshotPick = (from: 1, to: 2, typed: "Morse")
             guard let button = statusButton else { return log.error("no status item") }

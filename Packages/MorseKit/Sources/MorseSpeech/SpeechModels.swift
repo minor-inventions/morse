@@ -62,6 +62,8 @@ public final class SpeechModels {
     public private(set) var loading: Loading?
     /// Why the last switch failed, if it did.
     public private(set) var failure: String?
+    /// The last switch failed because the download didn't match Morse's hashes (`PinnedModel`).
+    public private(set) var failedCheck = false
 
     private let defaults: UserDefaults
     private let loader: Loader
@@ -93,6 +95,7 @@ public final class SpeechModels {
         guard model != loading?.model else { return }
         save(model)
         failure = nil
+        failedCheck = false
         task?.cancel()
         task = nil
         loading = nil
@@ -129,6 +132,7 @@ public final class SpeechModels {
             loading = nil
             self.task = nil
             failure = "Couldn't load \(model.name): \(error.localizedDescription)"
+            failedCheck = error is ModelDidntMatch
             log.error("couldn't load \(model.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             if let active { save(active) }
             settle()

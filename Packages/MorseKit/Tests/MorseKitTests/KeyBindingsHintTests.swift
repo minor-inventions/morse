@@ -3,14 +3,13 @@ import Testing
 
 @testable import MorseKeys
 
-/// What the app says about the dictation keys, and which key the paste-last shortcut may use.
+/// What the app says about the dictation keys.
 /// Names are passed in: the app names combinations by keyboard layout.
 @Suite struct KeyBindingsHintTests {
     let rightOption = Shortcut.modifier(.rightOption)
     func name(_ key: Shortcut) -> String {
         switch key {
         case .optionSpace: "⌥Space"
-        case .optionShiftV: "⌥⇧V"
         case .modifier(.rightOption): "Right ⌥"
         default: "?"
         }
@@ -46,14 +45,5 @@ import Testing
         #expect(keys.holdKey == .optionSpace)
         #expect(keys.tapKey == rightOption)
         #expect(KeyBindings(one: nil).holdKey == nil)
-    }
-
-    @Test("Paste-last is off while a dictation key uses the same shortcut: dictation wins")
-    func pasteLastClash() {
-        #expect(KeyBindings.dictate.pasteLast(.optionShiftV) == .optionShiftV)
-        #expect(KeyBindings.dictate.pasteLast(.optionSpace) == nil)
-        #expect(KeyBindings.dictate.pasteLast(nil) == nil)
-        let keys = KeyBindings(one: nil, separate: true, hold: .optionSpace, tap: .optionShiftV)
-        #expect(keys.pasteLast(.optionShiftV) == nil)
     }
 }

@@ -17,36 +17,36 @@ test Mac.
   turn the code rules on ("localhost five thousand" → `localhost:5000`); prose leaves
   them off and cleanup asks for finished sentences. Morse logs it on every key press:
   `front: <bundle ID> as <place>, password field <bool>, secure input <bool>`.
-- **Paste**: the text landed in the field, and the clipboard was put back 500 ms later.
-- **⌥⇧V**: the paste-last key put the last dictation in again.
+- **Paste**: the text landed in the field, and the dictation is on the clipboard after, so
+  ⌘V pastes it again. In a password field, the clipboard from before is back instead.
 - **Password field**: Morse saw the field as a password (AX subrole or secure input), so
   the dictation stays out of the list and history.
 
 ## Matrix
 
-| App | Bundle ID | Sorted as | Paste | ⌥⇧V | Password field | Cleanup suits it? | Quirks |
-|---|---|---|---|---|---|---|---|
-| TextEdit | `com.apple.TextEdit` | ✅ prose | ✅ 310–512 ms | ✅ | n/a | Yes | Baseline for `just live-test` |
-| Notes | `com.apple.Notes` | ✅ prose | ✅ 281–458 ms | ✅ | n/a | Yes | Focus lands in the notes list after a note opens; click into the page first |
-| Mail | `com.apple.mail` | 🧪 prose | 🖐 | 🖐 | n/a | Yes | Not driven: the run lost the front to another app and stopped, as it should |
-| Messages | `com.apple.MobileSMS` | 🧪 prose | 🖐 | 🖐 | n/a | Mostly. A full stop on a one-line text reads stiff | Not driven: the box is a real conversation. Paste never sends |
-| Safari text box | `com.apple.Safari` | ✅ prose | ✅ 287–406 ms | ✅ | ✅ seen: field and secure input both true | Yes | A page opened from a file leaves focus in the address bar, `autofocus` or not |
-| Safari password field | | | ✅ | ✅ not pasted again since #77 (was #80) | ✅ | ✅ never sent since #77 (was #79) | Under secure input ⌥⇧V types ◊ into the field: Morse can't catch the key there |
-| Chrome text box | `com.google.Chrome` | ✅ prose | ✅ 312–464 ms | ✅ | ✅ seen: field and secure input both true | Yes | Builds its accessibility tree a second after first asked |
-| Google Docs (Chrome) | browser's | 🧪 prose | 🖐 | 🖐 | n/a | Yes | Needs a signed-in Google account |
-| Slack | `com.tinyspeck.slackmacgap` | 🧪 prose | – | – | 🖐 | Mostly, see Messages | Not installed. Electron |
-| Notion | `notion.id` | 🧪 prose | – | – | – | Yes | Not installed. Electron; web version is Chrome's row |
-| Linear | `com.linear` | 🧪 prose | – | – | – | Yes | Not installed. Electron; web version is Chrome's row |
-| VS Code | `com.microsoft.VSCode` | 🧪 editor | – | – | – | Yes for comments and chat panes | Not installed. Claude Code in its own terminal gets no project words (limit below) |
-| Cursor | `com.todesktop.230313mzl4w4u92` | 🧪 editor | – | – | – | As VS Code | Not installed. Same limit |
-| Xcode | `com.apple.dt.Xcode` | 🧪 editor | 🖐 | 🖐 | n/a | Yes | Installed (27.2); agents don't type into IDEs |
-| Terminal | `com.apple.Terminal` | 🧪 terminal | 🖐 | 🖐 | 🖐 sudo prompt | Rules yes; cleanup on a shell command, careful | Agents don't type into terminals. Paste never presses Return |
-| Terminal + Claude Code | | 🧪 terminal, project words from the process tree | 🖐 | 🖐 | n/a | Yes | Finder tested on a fake process table; a real one is a hand test |
-| iTerm2 | `com.googlecode.iterm2` | 🧪 terminal | – | – | – | As Terminal | Not installed. Shells hang off `iTermServer` (tested) |
-| Ghostty | `com.mitchellh.ghostty` | 🧪 terminal | – | – | – | As Terminal | Not installed |
-| Claude desktop | `com.anthropic.claudefordesktop` | 🧪 chat | 🖐 | 🖐 | n/a | Yes | Not driven: agents run inside it, so a paste could land in their own box |
-| ChatGPT desktop | `com.openai.codex` | 🧪 chat (was prose, #81) | 🖐 | 🖐 | n/a | Yes | ChatGPT.app 26.1016 changed its ID from `com.openai.chat`. Codex.app shares it |
-| ChatGPT / claude.ai in a browser | browser's | 🧪 prose | 🖐 | 🖐 | n/a | Code rules off | Limit below |
+| App | Bundle ID | Sorted as | Paste | Password field | Cleanup suits it? | Quirks |
+|---|---|---|---|---|---|---|
+| TextEdit | `com.apple.TextEdit` | ✅ prose | ✅ 310–512 ms | n/a | Yes | Baseline for `just live-test` |
+| Notes | `com.apple.Notes` | ✅ prose | ✅ 281–458 ms | n/a | Yes | Focus lands in the notes list after a note opens; click into the page first |
+| Mail | `com.apple.mail` | 🧪 prose | 🖐 | n/a | Yes | Not driven: the run lost the front to another app and stopped, as it should |
+| Messages | `com.apple.MobileSMS` | 🧪 prose | 🖐 | n/a | Mostly. A full stop on a one-line text reads stiff | Not driven: the box is a real conversation. Paste never sends |
+| Safari text box | `com.apple.Safari` | ✅ prose | ✅ 287–406 ms | ✅ seen: field and secure input both true | Yes | A page opened from a file leaves focus in the address bar, `autofocus` or not |
+| Safari password field | | | ✅ | ✅ | ✅ never sent since #77 (was #79) | |
+| Chrome text box | `com.google.Chrome` | ✅ prose | ✅ 312–464 ms | ✅ seen: field and secure input both true | Yes | Builds its accessibility tree a second after first asked |
+| Google Docs (Chrome) | browser's | 🧪 prose | 🖐 | n/a | Yes | Needs a signed-in Google account |
+| Slack | `com.tinyspeck.slackmacgap` | 🧪 prose | – | 🖐 | Mostly, see Messages | Not installed. Electron |
+| Notion | `notion.id` | 🧪 prose | – | – | Yes | Not installed. Electron; web version is Chrome's row |
+| Linear | `com.linear` | 🧪 prose | – | – | Yes | Not installed. Electron; web version is Chrome's row |
+| VS Code | `com.microsoft.VSCode` | 🧪 editor | – | – | Yes for comments and chat panes | Not installed. Claude Code in its own terminal gets no project words (limit below) |
+| Cursor | `com.todesktop.230313mzl4w4u92` | 🧪 editor | – | – | As VS Code | Not installed. Same limit |
+| Xcode | `com.apple.dt.Xcode` | 🧪 editor | 🖐 | n/a | Yes | Installed (27.2); agents don't type into IDEs |
+| Terminal | `com.apple.Terminal` | 🧪 terminal | 🖐 | 🖐 sudo prompt | Rules yes; cleanup on a shell command, careful | Agents don't type into terminals. Paste never presses Return |
+| Terminal + Claude Code | | 🧪 terminal, project words from the process tree | 🖐 | n/a | Yes | Finder tested on a fake process table; a real one is a hand test |
+| iTerm2 | `com.googlecode.iterm2` | 🧪 terminal | – | – | As Terminal | Not installed. Shells hang off `iTermServer` (tested) |
+| Ghostty | `com.mitchellh.ghostty` | 🧪 terminal | – | – | As Terminal | Not installed |
+| Claude desktop | `com.anthropic.claudefordesktop` | 🧪 chat | 🖐 | n/a | Yes | Not driven: agents run inside it, so a paste could land in their own box |
+| ChatGPT desktop | `com.openai.codex` | 🧪 chat (was prose, #81) | 🖐 | n/a | Yes | ChatGPT.app 26.1016 changed its ID from `com.openai.chat`. Codex.app shares it |
+| ChatGPT / claude.ai in a browser | browser's | 🧪 prose | 🖐 | n/a | Code rules off | Limit below |
 
 Speeds are key release → text seen in the app, Debug build, two runs each; the first run
 after launch is the slower one. `just live-test-release` for numbers that match an
@@ -59,7 +59,7 @@ above, since they happen before the paste, not in the app.
 
 | Change | Where it shows | How checked |
 |---|---|---|
-| Password and secure-input dictations never go to cleanup, and ⌥⇧V won't paste them again | Password fields in every app; Terminal with Secure Keyboard Entry on | ✅ Safari password field at d123ead: no cleanup step in the trace, no re-paste in the log. 🧪 `SecretTextTests` |
+| Password and secure-input dictations never go to cleanup, and never stay on the clipboard | Password fields in every app; Terminal with Secure Keyboard Entry on | ✅ Safari password field at d123ead: no cleanup step in the trace. 🧪 `SecretTextTests` |
 | The clipboard stays on this Mac (current host only), so no Universal Clipboard to your iPhone or iPad; password pastes are also marked concealed, like a password manager's | Every app | 🧪 `SecretTextTests`. 🖐 hand test 11 |
 | A cleanup reply that adds a line break or an invisible character is thrown away, and what you said is pasted as heard | Matters most in terminals and Claude Code, where a pasted line break runs the line before it | 🧪 `SecretTextTests`. Not forced live: a real model rarely does it |
 
@@ -69,9 +69,8 @@ above, since they happen before the paste, not in the app.
   Reproduced in Safari at 6b1d767: the log showed `password field true, secure input
   true`, then `cleaned up by openai … sent for filler`. At d123ead: no cleanup step.
 - **#80** (fixed by #77) ⌥⇧V pasted a password-field dictation again, anywhere. At d123ead
-  Morse logs no re-paste.
-- **#81** (fixed) ChatGPT was sorted as prose; its bundle ID is now `com.openai.codex`.
-  Fixed by adding the new ID; `CompatTests` has it in the matrix table.
+  Morse logs no re-paste. ⌥⇧V has since been removed: ⌘V pastes the last dictation.
+- **#81** (fixed in #84) ChatGPT was sorted as prose; its bundle ID is now `com.openai.codex`.
 
 ## Known limits (not bugs, today)
 
@@ -94,7 +93,7 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
 "sorted as" column.
 
 1. **Terminal, plain shell.** Dictate "list files in the source folder". It pastes, nothing
-   runs, and the log says `as terminal`. Press ⌥⇧V: it comes again.
+   runs, and the log says `as terminal`. Press ⌘V: it comes again.
 2. **Terminal with Claude Code** running in this repo. Dictate "open the pipeline swift
    file in morse kit". The log says `project words: N ready`.
 3. **Terminal, Secure Keyboard Entry on** (Terminal menu). Press the dictation key: the pill
@@ -103,8 +102,8 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
    listens, and whether the log says `secure input true`. Don't say a real password.
 5. **Xcode**, in a scratch file: dictate a sentence with "localhost three thousand". It
    lands as `localhost:3000`.
-6. **Messages**, a conversation with yourself: dictate, check it isn't sent and the clipboard
-   is what you had before.
+6. **Messages**, a conversation with yourself: dictate, check it isn't sent, then ⌘V in
+   Notes pastes the dictation again.
 7. **Mail**, a new message body: dictate a sentence.
 8. **Claude desktop** and **ChatGPT**: dictate "run it on localhost three thousand". Both
    should give `localhost:3000`, and the log says `as chat`.
@@ -143,7 +142,7 @@ just live-test --runs 2 --mode hold --app "Google Chrome" --open scripts/qa/pass
 ```
 
 `--app` dictates into whatever field has focus in that app, so for Notes, Slack or Mail
-click into a scratch note or draft first. Each run ends with the ⌥⇧V check (by Morse's log, since
-in a password field the key can type into the field itself), the clipboard check and the
+click into a scratch note or draft first. Each run ends with the clipboard check (the dictation left on the clipboard, or for a password field the
+clipboard from before put back) and the
 `front:` lines Morse logged. `just test --filter CompatTests` runs the
 bundle ID table.

@@ -51,7 +51,7 @@ release → paste number, only relative ones ("~136 ms faster paste",
 | Text stages | Modes per app and per website, each with replacements, styles, transforms, rewrite (`src/dictation/processor.rs:570-770`); user scripts in QuickJS | Spelling → rules per place → cleanup (ADR 0005) |
 | Local cleanup | 32 MB token tagger, on by default (fillers, restarts, self-corrections, punctuation, numbers); Apple Intelligence options | None yet; deterministic gate skips cleanup when there's nothing to clean (`MorseCore/CleanupGate.swift`) |
 | Cloud cleanup | Only through a running OpenCode on loopback; one non-streamed request, 30 s deadline | Seven provider presets with your key; streamed, backup request after 1 s (ADR 0009) |
-| Paste | ⌘V with layout-aware keycode, transient clipboard type, restore when the app has read it, typing for Chromium 155/156 and remote desktops (`src/paste/`) | ⌘V as keycode 9, restore after 500 ms if unchanged (`MorseInsert/Inserter.swift`) |
+| Paste | ⌘V with layout-aware keycode, transient clipboard type, restore when the app has read it, typing for Chromium 155/156 and remote desktops (`src/paste/`) | ⌘V with layout-aware keycode; the dictation stays on the clipboard, and only a password paste puts the old clipboard back, once the field has read it (`MorseInsert/ClipboardRestore.swift`) |
 | History | On disk, 7 days by default, searchable; Paste last on ⌥⇧V | In memory only, gone on quit (`MorseCore/RecentDictations.swift`). Since ADR 0013: on disk, 7 days or 500 |
 | Errors | HUD event per failure; reasons only with Labs › Failure notices, except paste refused | `!` mark and pill text for every `Problem` (`MorseCore/Problem.swift`) |
 | Network | Model downloads (Hugging Face, GitHub releases), update manifest every 10 min on dev, OpenCode on loopback, opencode.ai for two opt-in features | Model downloads, cleanup to the provider you picked, daily update check (ADR 0003, 0008, 0010) |
@@ -66,7 +66,8 @@ release → paste number, only relative ones ("~136 ms faster paste",
 
 Built since (2026-12-07, one PR): 1 (transient clipboard), 2 (⌘V by character), 3 (the
 network guard in `just check`), 4 (the meaning guard, ADR 0005) and the paste-last half of
-6 (⌥⇧V). The rest is as written.
+6 (⌥⇧V, since removed: the dictation now stays on the clipboard, so ⌘V does the same).
+The rest is as written.
 
 Ranked by value to Morse users divided by effort. Effort: S is under a day, M a few days, L
 a week or more. "Pipeline" is where it sits in ADR 0005's stages.

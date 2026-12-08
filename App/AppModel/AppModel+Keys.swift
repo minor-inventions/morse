@@ -3,8 +3,7 @@ import MorseCore
 import MorseInsert
 import MorseKeys
 
-/// The dictation keys and the paste-last key: what they are, what they do, and whether
-/// they can be heard.
+/// The dictation keys: what they are, what they do, and whether they can be heard.
 extension AppModel {
     /// What to do, in a few words, for the popover.
     var howTo: String { keys.howTo { $0.label } }
@@ -15,14 +14,8 @@ extension AppModel {
         keyMonitor.catchEscape(false)
         trigger = Trigger(keys.layout)
         keyMonitor.use(keys)
-        usePasteLastKey()
         if phase == .idle { status = "Ready. \(howTo)" }
         showPill()  // The hint names the key.
-    }
-
-    /// The same key as dictation would do both: dictation wins.
-    func usePasteLastKey() {
-        keyMonitor.usePasteLast(keys.pasteLast(pasteLastKey))
     }
 
     /// The key to hold, as Home's empty line names it: "⌥Space".

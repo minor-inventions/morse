@@ -28,11 +28,17 @@ History:
   checked at key-down and again after the paste, and never when the focused field at
   key-down is a password field (Accessibility subrole `AXSecureTextField`; Morse asks for
   the field's kind, never its contents, and gives up after 50 ms). Those dictations aren't
-  listed in Home or the popover either, aren't kept for the paste-last key, are marked
+  listed in Home or the popover either, are marked
   concealed on the clipboard, and are never sent to cleanup, even with cleanup on
   (added 2026-12-08, `docs/security/threat-model.md`).
 - **The clipboard.** Morse writes to it for this Mac only (`currentHostOnly`), so Universal
-  Clipboard never offers a dictation to the user's other devices (added 2026-12-08).
+  Clipboard never offers a dictation to the user's other devices (added 2026-12-08). A
+  dictation stays on the clipboard after the paste, so ⌘V pastes it again, marked transient
+  so clipboard managers don't keep it. Text that went into a password field never stays:
+  the clipboard from before goes back once the field has read it, or the clipboard is
+  emptied if what was there was a password too (added 2026-12-08,
+  `docs/security/threat-model.md`, section 2). Until then Morse put the old clipboard back
+  500 ms after every paste.
 - **Settings.** Two controls on Home, nothing else: "Keep the last 7 days on this Mac" (on
   by default) and "Clear History…", which asks once and then deletes the file and the list.
   Turning the switch off deletes the file. What you said during this run stays listed until

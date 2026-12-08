@@ -18,9 +18,8 @@ downloads its speech model (Parakeet Clean, about 440 MB) and walks you through 
 
 **The key.** Hold ⌥Space and talk; let go and the text lands. Or tap it, talk hands-free, and
 tap again to finish. In Settings → Keys you can pick another key, including a modifier on its
-own like Right ⌥ or 🌐 Fn, or use separate keys for hold and tap. ⌥⇧V pastes your last
-dictation again, for when it went to the wrong window; change it or turn it off in the same
-place.
+own like Right ⌥ or 🌐 Fn, or use separate keys for hold and tap. Your last
+dictation stays on the clipboard, so ⌘V pastes it again if it went to the wrong window.
 
 **Permissions.** Setup asks for two. Microphone, so Morse can hear you. Accessibility, so it can press
 ⌘V in the app you're in; without it Morse copies the text and you paste it yourself. A
@@ -53,9 +52,13 @@ if you turn it on. Morse listens only while you hold the key or have tapped it o
 voice is never kept. Home lists what you said in the last 7 days (up to 500 dictations), in
 a file on this Mac; switch it off or clear it there. Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
-What it pastes is marked so clipboard managers like Raycast, Maccy and Paste don't keep it.
+What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
+like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
+Universal Clipboard. A dictation into a password field doesn't stay: your clipboard from
+before goes back.
 It goes online for three things: downloading speech
-models, cleanup if you turn it on (text only, to the provider you picked), and a daily update
+models (from a fixed version on Hugging Face, checked against hashes built into Morse,
+[ADR 0014](docs/adr/0014-pinned-model-downloads.md)), cleanup if you turn it on (text only, to the provider you picked), and a daily update
 check. No account, no subscription. The decisions behind each network call are in
 [docs/adr](docs/adr/).
 
@@ -112,7 +115,7 @@ key up    → too quiet? stop here: silence never reaches a model
           → spelling: starter words, project names, your words, your fixes
           → text rules like localhost:3000 (terminals, editors, AI chats only)
           → cleanup by your model, if it's on
-          → paste with ⌘V, then put your clipboard back (MorseInsert)
+          → paste with ⌘V; the text stays on the clipboard (MorseInsert)
 ```
 
 `MorsePipeline` runs everything from the audio to the text, and both the app and `just eval`
