@@ -9,7 +9,9 @@ struct MorseApp: App {
         MenuBarExtra {
             StatusView(model: model, updates: updates)
         } label: {
-            Text(model.mark).snapshots(model).modifier(OpensSettings(model: model))
+            Image(model.mark.image)
+                .accessibilityLabel(model.mark.label)
+                .snapshots(model).modifier(OpensSettings(model: model))
         }
         .menuBarExtraStyle(.window)
 

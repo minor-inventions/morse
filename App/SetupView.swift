@@ -13,6 +13,8 @@ struct SetupView: View {
     /// The newest dictation when setup opened: a newer one means words landed.
     @State private var before: RecentDictations.Entry.ID?
     @FocusState private var trying: Bool
+    /// The mark above the heading.
+    private static let markHeight: CGFloat = 28
 
     private var setup: Setup {
         #if DEBUG
@@ -52,9 +54,8 @@ struct SetupView: View {
 
     private var permissions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PenMark()
-                .fill(Look.ink)
-                .frame(width: 64, height: 22)
+            Mark.idle.view(height: Self.markHeight)
+                .foregroundStyle(Look.ink)
                 .accessibilityLabel("Morse")
                 .padding(.top, Look.pageTop)
             Text(setup.heading)
@@ -126,8 +127,8 @@ struct SetupView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Look.paper2, in: .rect(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Look.rule, lineWidth: 0.5))
-        // Level with the heading's cap height, under the mark.
-        .padding(.top, Look.pageTop + 24)
+        // Starts just under the mark, as it did under the pen mark (22 pt tall, 24 pt down).
+        .padding(.top, Look.pageTop + Self.markHeight + 2)
     }
 
     private func triedText() -> Binding<String> {
@@ -194,31 +195,5 @@ private struct SetupButton: View {
         } else {
             Button(title, action: action)
         }
-    }
-}
-
-/// Morse's one hand-made mark: a dot and a dash, as if drawn with a pen. Drawn in a
-/// 64 × 22 box.
-struct PenMark: Shape {
-    func path(in rect: CGRect) -> Path {
-        let x = rect.width / 64
-        let y = rect.height / 22
-        func p(_ px: CGFloat, _ py: CGFloat) -> CGPoint { CGPoint(x: rect.minX + px * x, y: rect.minY + py * y) }
-        var path = Path()
-        path.move(to: p(9.5, 6.2))
-        path.addCurve(to: p(14.9, 11.1), control1: p(12.6, 5.8), control2: p(15.1, 8.1))
-        path.addCurve(to: p(8.9, 16.3), control1: p(14.7, 14.3), control2: p(12.0, 16.6))
-        path.addCurve(to: p(4.4, 10.9), control1: p(6.1, 16.0), control2: p(4.1, 13.7))
-        path.addCurve(to: p(9.5, 6.2), control1: p(4.7, 8.4), control2: p(6.7, 6.5))
-        path.closeSubpath()
-        path.move(to: p(22.8, 9.6))
-        path.addCurve(to: p(56.5, 8.9), control1: p(29.6, 8.3), control2: p(38.7, 8.0))
-        path.addCurve(to: p(60.0, 11.5), control1: p(58.9, 9.0), control2: p(60.1, 10.1))
-        path.addCurve(to: p(56.1, 13.9), control1: p(59.9, 13.1), control2: p(58.5, 13.9))
-        path.addCurve(to: p(23.7, 15.5), control1: p(43.5, 14.0), control2: p(33.8, 14.5))
-        path.addCurve(to: p(20.0, 13.4), control1: p(21.5, 15.7), control2: p(20.1, 14.9))
-        path.addCurve(to: p(22.8, 9.6), control1: p(19.9, 11.8), control2: p(20.9, 10.1))
-        path.closeSubpath()
-        return path
     }
 }

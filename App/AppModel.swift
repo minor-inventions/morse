@@ -38,13 +38,14 @@ final class AppModel {
     /// The app in front when the key went down: where the text is going.
     private var frontName = ""
 
-    /// The menu bar mark: idle, listening, working, or something's wrong.
-    var mark: String {
+    /// The menu bar mark: idle, listening, working, or something's wrong
+    /// (decision record 11). Each is a template image in `Assets.xcassets`.
+    var mark: Mark {
         switch phase {
-        case .idle: "·–"
-        case .listening: "●"
-        case .loading, .working: "…"
-        case .problem: "·!"
+        case .idle: .idle
+        case .listening: .listening
+        case .loading, .working: .working
+        case .problem: .problem
         }
     }
 

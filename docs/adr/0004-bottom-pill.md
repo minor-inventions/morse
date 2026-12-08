@@ -25,6 +25,9 @@ the paste still lands in the app you were in. The menu bar mark stays, for Setti
 Quit, and keeps showing the same states. Fixing a word stays in the menu bar popover.
 Later milestones put problems and first-run progress in the pill.
 
+Since decision record 11, the idle line is Morse's mark, faint, and listening shows the
+mark's dot before the voice level.
+
 **Consequences.** Something from Morse is always on screen, even if faint. That's a change
 to the "Minimal UI" rule, which now reads: the menu bar mark, the pill, and one small popover.
 The pill reads the mic level only from audio Morse is already recording while listening;
