@@ -159,6 +159,7 @@ it by hand; `just check` fails if it's out of date.
 | [0010](0010-update-checks.md) | Morse checks for updates once a day | Accepted | 2026-12-07 | network, release, dependencies |
 | [0011](0011-visual-language.md) | One dot and one dash: Morse's mark, icon and menu bar states | Accepted | 2026-12-07 | ui, brand |
 | [0012](0012-speech-provider-layer.md) | Speech in and speech out are plug-ins; cloud ones connect straight from the Mac | Proposed | 2026-12-07 | speech, network, dependencies |
-| [0013](0013-local-history.md) | Local history, and where the privacy line now sits | Accepted; replaces the rule "never log or store what the user said" | 2026-12-07 | privacy, storage |
+| [0013](0013-local-history.md) | Local history, and where the privacy line now sits | Accepted; extended by 0016; replaces the rule "never log or store what the user said" | 2026-12-07 | privacy, storage |
 | [0014](0014-pinned-model-downloads.md) | Speech models come from a fixed commit, checked against hashes Morse ships | Accepted | 2026-12-08 | network, dependencies, speech |
+| [0016](0016-secure-input-counts-only-when-the-app-in-front-h.md) | Secure input counts only when the app in front holds it | Accepted; extends 0013 | 2026-12-08 | privacy |
 <!-- adr-index:end -->

@@ -38,7 +38,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 5 | Model downloads | Low | High | Downloads come from a pinned commit and are checked against hashes Morse ships |
 | 6 | Sparkle, the feed and `morse-releases` | Low | High | — |
 | 7 | Prompt injection through cleanup | Medium | Medium | A reply that adds a line break or a hidden character is thrown away |
-| 8 | Secure input and password fields | Medium | Medium | Password-field text no longer goes to cleanup or stays on the clipboard |
+| 8 | Secure input and password fields | Medium | Medium | Password-field text no longer goes to cleanup or stays on the clipboard; secure input counts only when the app in front holds it (ADR 0016) |
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
 | 10 | The release Mac and its keys | Medium | High | — |
 
@@ -298,10 +298,13 @@ only matters if it turns their words into *different* text.
 
 ## 8. Secure input and password fields
 
-**How it works.** At key-down Morse reads `IsSecureEventInputEnabled()` (a password prompt,
-a terminal's Secure Keyboard Entry) and whether the focused field's Accessibility subrole is
-`AXSecureTextField`, giving up after 50 ms (`App/AppModel/AppModel+Dictation.swift:48`,
-`FocusedField.swift`). Secure input is checked again after the paste.
+**How it works.** At key-down Morse reads whether the focused field's Accessibility subrole is
+`AXSecureTextField`, giving up after 50 ms (`FocusedField.swift`), and whether secure input
+(a password prompt, a terminal's Secure Keyboard Entry) is on **and held by the app in
+front** (`SecureInput.isSecret`, ADR 0016, proposed). It reads who holds secure input from
+the session dictionary and the IORegistry; if neither names anyone, it counts as held by the
+app in front. Secure input is checked again after key release and after the paste, against
+the app that was in front at key-down.
 
 **Threats.**
 - **A password went to the cleanup provider.** History and the lists skipped password
@@ -320,9 +323,20 @@ a terminal's Secure Keyboard Entry) and whether the focused field's Accessibilit
   terminal `sudo` or `ssh` prompt without Secure Keyboard Entry all look like ordinary
   text. The password is then kept in history and sent to cleanup. Likelihood medium, impact
   medium. Brief 7.
-- **Secure input stuck on.** Another app that leaves secure input on makes Morse skip
-  history and cleanup for everything. That fails safe; Morse already says when a lone key
-  can't be heard because of it (`App/AppModel/AppModel+Problems.swift:31`).
+- **Secure input stuck on.** Another app that leaves secure input on (Chrome with a
+  password tab open in the background) used to make Morse skip history and cleanup for
+  every dictation in every app; 0.3.5's scoreboard run lost its whole cleanup path to it.
+  **Fixed** when either source names only other apps (ADR 0016). When the session
+  dictionary names the app in front, it still fails safe and skips them. Morse already says
+  when a lone key can't be heard because of secure input
+  (`App/AppModel/AppModel+Problems.swift:31`).
+- **Secure input in the front app, reported as another app's.** The new way to fail open
+  (ADR 0016). Two apps hold secure input, the one in front has no password field
+  Accessibility can see (a terminal's Secure Keyboard Entry at a `sudo` prompt), and both
+  sources name only the other one. The dictation is then ordinary text: kept in history and,
+  with cleanup on, sent to the provider. Likelihood low (it needs a second app holding secure
+  input at that moment), impact medium. A hand test can tell whether the IORegistry ever
+  misses the app in front.
 
 ## 9. Dependencies and supply chain
 
