@@ -1,6 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
+note: "Savi approved the field-text read on 2026-12-08, going with the coordinator's recommendation."
 deciders: [coordinator, Savi]
 area: [text, pipeline, privacy]
 supersedes: []
