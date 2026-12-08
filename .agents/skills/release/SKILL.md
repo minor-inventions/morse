@@ -20,6 +20,8 @@ tag (`git tag --sort=-v:refname | head -1`): patch for fixes, minor for a new fe
   from a commit older than the last release: Sparkle compares the build number, which is
   the commit count on `main`.
 - `just check` passes on that commit.
+- The `qa` skill's checklist has run on that commit (`docs/qa/compat-matrix.md`): no new
+  ❌ in paste or password handling.
 - If `scripts/release.sh`, `project.yml` or the DMG layout changed since the last tag
   (`git diff v<last>..HEAD --stat -- scripts/ project.yml`), run a dry run first. It needs
   no Developer ID or keys:
@@ -30,7 +32,24 @@ tag (`git tag --sort=-v:refname | head -1`): patch for fixes, minor for a new fe
 
   Never hand out the dry-run DMG.
 
-## 2. Notes
+## 2. Scoreboard
+
+Every release gets a row in `docs/quality/scoreboard.md`. `--live` takes over the keyboard
+for about six minutes, so ask Savi to step away from the Mac first:
+
+```bash
+just scoreboard --live --cleanup --version <version>
+```
+
+It prints a speed row and an accuracy row and checks them against
+`docs/quality/budgets.json`. If it says **OVER BUDGET**, stop: show Savi which number, by
+how much, and the last release's row, and don't build until he decides (fix first, or ship
+and say so in the notes). If it passes, add both rows to the scoreboard in a small PR
+(`Scoreboard: <version>`). Once it's merged, pull `main` again and build from there: the
+row names the commit it measured, and a docs-only commit after it changes nothing it
+measured. A budget changes only in its own PR that says why.
+
+## 3. Notes
 
 Write `~/Desktop/morse-<version>-notes.md`, outside the repo: one `- ` line per change a
 tester would notice, plain words, from the PRs merged since the last tag (one commit per
@@ -45,7 +64,7 @@ git log --format=%s v<last>..HEAD
 Leave out research, docs and tooling PRs. Run the lines through `write-like-a-person`.
 Show Savi the notes before building.
 
-## 3. Build
+## 4. Build
 
 ```bash
 just release <version> --notes ~/Desktop/morse-<version>-notes.md
@@ -57,7 +76,7 @@ update key): those are Savi's, in the Keychain only. Don't try to create them; p
 the step in `docs/RELEASING.md`. macOS may ask once for Keychain access to the update key
 and for Terminal to control Finder: he clicks Allow. Eject any disk called Morse first.
 
-## 4. Check what came out
+## 5. Check what came out
 
 The script already staples both and runs Gatekeeper on the app and the DMG; it fails
 loudly if either is rejected. On top of that:
@@ -71,7 +90,7 @@ loudly if either is rejected. On top of that:
 Then Savi opens the DMG himself, drags Morse to Applications and opens it: no Gatekeeper
 warning, the window laid out as in #63.
 
-## 5. Publish (only after Savi says yes)
+## 6. Publish (only after Savi says yes)
 
 The script printed two commands. Run them as printed:
 

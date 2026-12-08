@@ -46,18 +46,20 @@ snapshots folder *args: build
     scripts/app-lock.sh scripts/snapshots.sh "{{app}}" "{{folder}}" {{args}}
 
 # Live test without a voice: Morse plays `say` recordings in place of the mic while
-# this presses Left ⌥ and reads what lands in TextEdit. Prints endings kept and key
+# this presses Left ⌥ and reads what lands in TextEdit (or `--app <name>`'s focused field). Prints endings kept and key
 # release → paste. Restarts Morse in test mode (quit it after). `--runs N`,
 # `--mode hold|tap|both`, `--quiet` (also at 8% volume, like a mic far away).
 live-test *args: build
-    scripts/app-lock.sh swift scripts/live-test.swift "{{app}}" {{args}}
+    swiftc -o .build/live-test scripts/live-test/*.swift
+    scripts/app-lock.sh .build/live-test "{{app}}" {{args}}
 
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
 live-test-release *args: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -derivedDataPath .build/xcode-live {{xcflags}} build SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
-    scripts/app-lock.sh swift scripts/live-test.swift ".build/xcode-live/Build/Products/Release/Morse.app" {{args}}
+    swiftc -o .build/live-test scripts/live-test/*.swift
+    scripts/app-lock.sh .build/live-test ".build/xcode-live/Build/Products/Release/Morse.app" {{args}}
 
 # Build an optimized (Release) Morse and put it in /Applications, replacing the one there.
 # Debug builds transcribe 2-4x slower: what you use every day should come from here.
@@ -130,6 +132,14 @@ eval *args:
 # (docs/research/speech-providers.md says how). `--providers parakeet` needs neither.
 speech-bench *args:
     cd Tools/speech-bench && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run -c release speech-bench {{args}}
+
+# The next row for docs/quality/scoreboard.md, checked against docs/quality/budgets.json;
+# fails if a number is over budget. Alone: the eval sets (accuracy, no keyboard). `--cleanup`
+# adds cleanup quality against the model in Settings (fractions of a cent). `--live` adds
+# release → paste, cold start, memory and idle energy: takes over the keyboard ~6 minutes.
+# A release row needs both. Steps: scripts/scoreboard.sh.
+scoreboard *args:
+    scripts/scoreboard.sh {{args}}
 
 # Record your own voice reading about 20 prompts, for `just eval --mine`.
 # Clips stay in ~/Library/Application Support/Morse/Recordings, never the repo.
