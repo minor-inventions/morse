@@ -237,6 +237,19 @@ private struct NoKeys: KeyStore {
 @Suite struct CleanupGatePipelineTests {
     private let tidy = "Move the parsing code into its own file and add a test."
 
+    @Test("Text with nothing to clean never shows the slow-cleanup line; messy text can")
+    func skippedTextNeverStartsCleanup() async throws {
+        let started = Counter()
+        let pipeline = Pipeline(speech: Heard(text: tidy), cleanup: FakeCleanup(.success("anything")))
+        let skipped = try await pipeline.run(speech, context: Context(), mode: .clean, cleaningStarted: started.add)
+        #expect(skipped.cleanup == .notNeeded)
+        #expect(started.count == 0)
+
+        let messy = Pipeline(speech: Heard(text: said), cleanup: FakeCleanup(.success("Ship it today.")))
+        _ = try await messy.run(speech, context: Context(), mode: .clean, cleaningStarted: started.add)
+        #expect(started.count == 1)
+    }
+
     @Test("Text with nothing to clean is pasted as it is, and never sent")
     func skipsCleanText() async throws {
         let model = FakeCleanup(.success("anything"))
