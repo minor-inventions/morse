@@ -85,6 +85,7 @@ run lint ok "$lint_filter" \
 run no-audio ok "" just no-audio
 run network-guard ok "" scripts/from-main.sh scripts/network-guard.sh
 run guards ok "" scripts/from-main.sh scripts/guards.sh
+run file-size ok "" scripts/from-main.sh scripts/file-size-ratchet.sh
 run package-resolved ok "" scripts/resolved-guard.sh
 run guardrails ok "" scripts/test-guardrails.sh
 run tests tests_summary "$test_filter" bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions'
