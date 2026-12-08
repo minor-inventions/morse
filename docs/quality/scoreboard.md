@@ -12,6 +12,7 @@ build for the live numbers, with nothing else dictating. Rows from another Mac a
 
 | Version | Date | Commit | Release → paste, skip path (median / p95 ms) | Release → paste, cleanup path (median / p95 ms) | Cold start (ms) | Model open (ms) | Memory idle / dictating (MB) | Idle CPU (%) | Idle energy (mW) | Idle wakeups (/s) |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 0.3.5 | 2026-12-08 | `efa8859` | 220 / 254 | not measured (secure input was on) | 642 | 547 | 55 / 58 | 0.21 | 0.1 | 0 |
 | 0.3.4 | 2026-12-08 | `6b1d767` | pending live run | pending live run | pending live run | 372 | pending live run | pending live run | pending live run | pending live run |
 
 ## Accuracy
@@ -20,13 +21,37 @@ Pairs are synthetic / holdout.
 
 | Version | WER (%) | WER outside code words (%) | Code words written wrong | Code words misheard | Code-word prompts wrong | WER prose | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.3.5 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | 1 | not run | not run | not run | not run |
 | 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | 1 | pending live run | pending live run | pending live run | pending live run |
+
+0.3.5's cleanup path wasn't measured. All 40 dictations in the live run pasted (20 of 20
+endings kept on each path), but none went to the cleanup model: Google Chrome had secure
+input on (a focused password field), and Morse never sends text to cleanup while it is
+(#77). The live test now stops before it starts if secure input is on. The cleanup columns
+of the accuracy row need `--cleanup`, which that run didn't pass. Its accuracy matches
+0.3.4 word for word, as expected: nothing in the pipeline changed.
 
 0.3.4's rows were measured after the tag: the accuracy row at `6b1d767`, seven commits
 later, and its split columns at `d123ead`, which gives the same WER. None of those commits
 changed the pipeline (`git diff v0.3.4 d123ead -- Packages/MorseKit/Sources` touches only the
 history list rule, the download pill and the scoreboard's own eval output); the app changes
 are a file split, a key binding fix and one log line.
+
+## Running it
+
+`just scoreboard --live --cleanup --version <version>` needs the Mac to itself for about
+six minutes, cleanup on in Settings, and no password field focused in any app: while macOS
+secure input is on, Morse sends nothing to cleanup, so the live test stops before it starts
+and names the app holding it.
+
+The cleanup key is read the way the app reads it. `just eval --cleanup` takes
+`MORSE_CLEANUP_KEY` from the environment, or else the Keychain. The live test's build reads
+the Keychain like the installed app; if macOS asks whether Morse may use the key, choose
+Always Allow. In 0.3.5's run Morse read the key for every dictation (it does whenever
+cleanup is on) and none waited on a prompt, but secure input then kept cleanup from
+running, so whether the key worked is still unknown. Handing the test build a key any
+other way (a file, the environment) would break ADR 0003's "never in a file", so it needs
+Savi's call and an ADR first.
 
 ## What each number is
 

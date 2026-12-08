@@ -2,7 +2,7 @@
   "skipP95Ms": { "max": 300, "why": "Spec target (#3, #12): text pasted within 0.3 s of letting go." },
   "skipEndingsLost": { "max": 0, "why": "A dictation that loses its last words is a bug, not a slowdown." },
   "cleanupPathNotPasted": { "max": 0, "why": "A cleanup-path run where nothing landed within 5 s is left out of the timings, so it has to fail here." },
-  "cleanupPathNotCleaned": { "max": 2, "why": "Cleanup-path runs the model never saw (cleanup off, or the gate skipped them) aren't cleanup-path timings. More than two means the numbers are wrong." },
+  "cleanupPathNotCleaned": { "max": 2, "why": "Cleanup-path runs the model never saw (cleanup off, secure input on, or the gate skipped them) aren't cleanup-path timings. More than two means the numbers are wrong." },
   "cleanupPathP95Ms": { "max": 1500, "why": "Spec target (#3, #12): cleaned text within 1.5 s." },
   "coldStartMs": { "max": 5000, "why": "Launch to ready to dictate, model files already on the Mac." },
   "modelOpenMs": { "max": 1000, "why": "Opening Parakeet from disk took 284–446 ms at 0.3.4." },

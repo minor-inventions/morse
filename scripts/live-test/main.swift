@@ -113,7 +113,11 @@ func shell(_ path: String, _ args: [String]) -> String {
 
 func sleep(ms: Int) { usleep(useconds_t(max(0, ms) * 1000)) }
 
-// Morse, in live-test mode.
+// Morse, in live-test mode. Secure input stops cleanup, so check that first.
+if cleanup, let holder = secureInputHolder() {
+    print("\(holder) has secure input on (a password field?), so Morse won't clean anything up. Close it and run again.")
+    exit(1)
+}
 shell("/usr/bin/pkill", ["-x", "Morse"])
 sleep(ms: 1000)
 let launched = Date()
@@ -374,13 +378,14 @@ let sorted = Set(morseLog(containing: "front: ", since: runsStarted))
 sorted.sorted().forEach { print("Morse saw \($0)") }
 
 savedClipboard.putBack()
+closeOwnPage(target)
 
 // Morse's own trace for these runs: names and milliseconds, never text.
 let traces = morseLog(containing: "release→paste", since: runsStarted)
 let cleaned = traces.filter { $0.contains("cleanup ") }.count
 if cleanup {
     print("Cleanup ran on \(cleaned) of \(traces.count) dictations, by Morse's trace.")
-    if cleaned == 0 { print("Nothing went to the cleanup model: is cleanup on in Settings?") }
+    if cleaned == 0 { print("Nothing went to the cleanup model: is cleanup on in Settings, with a key? Secure input on?") }
 }
 json["cleanupRan"] = cleaned
 print("\nMorse's trace, last \(min(4, traces.count)) of \(traces.count):")

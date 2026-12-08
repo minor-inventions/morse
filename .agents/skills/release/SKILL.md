@@ -41,6 +41,11 @@ for about six minutes, so ask Savi to step away from the Mac first:
 just scoreboard --live --cleanup --version <version>
 ```
 
+Before he steps away, Savi makes sure no password field has focus in any app (the live test
+stops at once if secure input is on) and that cleanup is on in Settings. If macOS asks
+whether Morse may use the cleanup key, he chooses Always Allow. Never look for the key
+yourself.
+
 It prints a speed row and an accuracy row and checks them against
 `docs/quality/budgets.json`. If it says **OVER BUDGET**, stop: show Savi which number, by
 how much, and the last release's row, and don't build until he decides (fix first, or ship
