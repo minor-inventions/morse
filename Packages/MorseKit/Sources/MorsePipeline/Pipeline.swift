@@ -70,6 +70,13 @@ extension Context {
     }
 }
 
+/// Set once, from any thread.
+private final class Flag: Sendable {
+    private let value = Mutex(false)
+    func set() { value.withLock { $0 = true } }
+    var isSet: Bool { value.withLock { $0 } }
+}
+
 /// True for the first caller only, from any thread.
 private final class Once: Sendable {
     private let claimed = Mutex(false)
@@ -108,11 +115,14 @@ public struct Dictation: Sendable, Equatable {
     public var changes: [Change] = []
     /// Time in the rules stage.
     public var rulesTook: Duration = .zero
+    /// Whether cleanup sent a backup request, also when it then failed.
+    public var cleanupBackupSent = false
 }
 
 public enum CleanupReport: Sendable, Equatable {
-    /// The cleaned text is what's pasted. `took` is the time in the cleanup model.
-    case cleaned(took: Duration)
+    /// The cleaned text is what's pasted. `took` is the time in the cleanup
+    /// model; `run` says when it started writing and whether a backup went out.
+    case cleaned(took: Duration, run: CleanupRun)
     /// The plain transcript is pasted instead, and this is why.
     case failed(CleanupError)
 }
@@ -131,20 +141,30 @@ public struct Pipeline: Sendable {
     public let cleanup: (any Cleanup)?
     /// How long to wait for the cleanup model before pasting the plain text.
     public let cleanupTimeout: Duration
+    /// How long the cleanup model may take to start writing before the same
+    /// request goes out again (docs/adr/0009-fast-cleanup.md). Nil never sends one.
+    public let cleanupBackupAfter: Duration?
     /// Fixes no word list can hold, run after spelling in code places.
     public let rules: TextRules
 
     public init(
         speech: any SpeechToText, starter: WordList = .empty, words: any WordSource = WordList.empty,
-        cleanup: (any Cleanup)? = nil, cleanupTimeout: Duration = .seconds(4), rules: TextRules = .standard
+        cleanup: (any Cleanup)? = nil, cleanupTimeout: Duration = .seconds(4),
+        cleanupBackupAfter: Duration? = Self.backupAfter, rules: TextRules = .standard
     ) {
         self.speech = speech
         self.starter = starter
         self.words = words
         self.cleanup = cleanup
         self.cleanupTimeout = cleanupTimeout
+        self.cleanupBackupAfter = cleanupBackupAfter
         self.rules = rules
     }
+
+    /// OpenAI's first text came within 1 s in 40 of 40 back-to-back requests
+    /// (p90 765 ms) but sometimes took 1.4–2.6 s (docs/research/cleanup-latency.md):
+    /// a backup goes out for the slow few only.
+    public static let backupAfter: Duration = .seconds(1)
 
     /// The words a run with `context` will use: the starter list, the context's
     /// on top, then the user's, so the user's words win clashes. The order is
@@ -192,20 +212,26 @@ public struct Pipeline: Sendable {
         guard !text.isEmpty else { return done(.skip(.noWords)) }
         guard mode == .clean else { return done(.paste(text)) }
 
-        let (pasted, report) = await trace.measure("cleanup") { await clean(text) }
-        return done(.paste(pasted), cleanup: report)
+        let backup = Flag()
+        let (pasted, report) = await trace.measure("cleanup") { await clean(text, backupSent: backup.set) }
+        var dictation = done(.paste(pasted), cleanup: report)
+        dictation.cleanupBackupSent = backup.isSet
+        return dictation
     }
 
     /// Cleans `text` up, or returns it as it was with the reason. Never throws:
     /// whatever goes wrong, what the user said still gets pasted.
-    private func clean(_ text: String) async -> (String, CleanupReport) {
+    private func clean(_ text: String, backupSent: @escaping @Sendable () -> Void) async -> (String, CleanupReport) {
         guard let cleanup else { return (text, .failed(.noKey)) }
         let started = ContinuousClock.now
         do {
-            let reply = try await withTimeout(cleanupTimeout) { try await cleanup.clean(text) }
+            let backupAfter = cleanup.allowsBackup ? cleanupBackupAfter : nil
+            let (reply, run) = try await withTimeout(cleanupTimeout) {
+                try await cleanup.clean(text, backupAfter: backupAfter, backupSent: backupSent)
+            }
             let cleaned = Self.trimmed(reply)
             guard !cleaned.isEmpty, !Self.adds(cleaned, to: text) else { return (text, .failed(.unusable)) }
-            return (cleaned, .cleaned(took: started.duration(to: .now)))
+            return (cleaned, .cleaned(took: started.duration(to: .now), run: run))
         } catch let error as CleanupError {
             return (text, .failed(error))
         } catch {
@@ -239,10 +265,10 @@ public struct Pipeline: Sendable {
 }
 
 /// Runs `work`, or throws `CleanupError.timeout` once `limit` passes.
-private func withTimeout(
-    _ limit: Duration, _ work: @escaping @Sendable () async throws -> String
-) async throws -> String {
-    try await withThrowingTaskGroup(of: String.self) { group in
+private func withTimeout<T: Sendable>(
+    _ limit: Duration, _ work: @escaping @Sendable () async throws -> T
+) async throws -> T {
+    try await withThrowingTaskGroup(of: T.self) { group in
         group.addTask(operation: work)
         group.addTask {
             try await Task.sleep(for: limit)

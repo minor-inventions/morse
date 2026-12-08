@@ -12,6 +12,13 @@ public struct OpenAICompatibleCleanup: Cleanup {
     private let http: any HTTP
 
     public var name: String { provider.model(model)?.name ?? model }
+    /// Not for a local runner, on this Mac or another one, where a second
+    /// request only queues behind the first. Not for a model that always
+    /// thinks without showing it (Gemini), which would get a backup nearly every time.
+    public var allowsBackup: Bool {
+        provider != .ollama && provider != .lmStudio && !CleanupSettings.isThisMac(baseURL)
+            && provider.model(model)?.hiddenThinking != true
+    }
 
     /// `key` can be nil for a server that doesn't need one, like Ollama.
     public init(
@@ -25,13 +32,15 @@ public struct OpenAICompatibleCleanup: Cleanup {
         self.http = http
     }
 
-    public func clean(_ text: String) async throws -> String {
+    public func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
         var body: [String: Any] = [
             "model": model,
             "messages": [
                 ["role": "system", "content": CleanupPrompt.system],
                 ["role": "user", "content": CleanupPrompt.message(text)],
             ],
+            // Streamed, so Morse knows when the model starts writing (docs/adr/0009-fast-cleanup.md).
+            "stream": true,
         ]
         if let effort = provider.model(model)?.reasoningEffort { body["reasoning_effort"] = effort }
         // Always on for OpenRouter, never dropped: a model with no
@@ -40,9 +49,34 @@ public struct OpenAICompatibleCleanup: Cleanup {
         var headers: [String: String] = [:]
         if let key, !key.isEmpty { headers["Authorization"] = "Bearer \(key)" }
 
-        let reply = try await http.postJSON(endpoint, headers: headers, body: body) { status, message in
-            provider.zeroRetention ? Self.zeroRetentionRefusal(status: status, message: message) : nil
+        return try await http.postStreaming(
+            endpoint, headers: headers, body: body,
+            refine: { status, message in
+                provider.zeroRetention ? Self.zeroRetentionRefusal(status: status, message: message) : nil
+            },
+            event: Self.event, whole: Self.whole, firstText: firstText)
+    }
+
+    /// One streamed chunk: `choices[0].delta.content`, and how it ended.
+    static func event(_ json: [String: Any]) throws -> StreamEvent? {
+        // An error part-way through: the reply so far can't be trusted.
+        if json["error"] is [String: Any] { throw CleanupError.unusable }
+        let choice = (json["choices"] as? [[String: Any]])?.first
+        let delta = choice?["delta"] as? [String: Any]
+        if let refusal = delta?["refusal"] as? String, !refusal.isEmpty { throw CleanupError.refused }
+        let finish = choice?["finish_reason"] as? String
+        switch finish {
+        case "length": throw CleanupError.unusable
+        case "content_filter": throw CleanupError.refused
+        default: break
         }
+        // Groq, OpenRouter and Ollama stream a thinking model's reasoning under one of these.
+        let reasoning = ["reasoning", "reasoning_content"].contains { (delta?[$0] as? String)?.isEmpty == false }
+        return StreamEvent(text: delta?["content"] as? String ?? "", thinking: reasoning, ended: finish != nil)
+    }
+
+    /// A reply sent all at once, by a server that ignored `stream`.
+    static func whole(_ reply: [String: Any]) throws -> String {
         let choice = (reply["choices"] as? [[String: Any]])?.first
         if choice?["finish_reason"] as? String == "length" { throw CleanupError.unusable }
         let message = choice?["message"] as? [String: Any]

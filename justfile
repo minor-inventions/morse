@@ -67,6 +67,11 @@ test-e2e:
 test-cleanup:
     cd Packages/MorseKit && MORSE_LIVE_CLEANUP=1 swift test --filter LiveCleanup
 
+# Where cleanup's time goes, against OpenAI with your key: `just cleanup-timing models`,
+# `spread`, `idle` or `beforeAfter`. Fractions of a cent. Details in LiveCleanupTimingTests.swift.
+cleanup-timing test="beforeAfter":
+    cd Packages/MorseKit && MORSE_LIVE_TIMING=1 swift test --filter "LiveCleanupTimingTests/{{test}}"
+
 # Format check, no audio in git, tests and an app build. Must pass before every commit.
 check: lint no-audio test build
 

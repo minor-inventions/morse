@@ -1,7 +1,8 @@
 # 3. Cleanup is Morse's first network call
 
 Date: 2026-11-23. Status: accepted. Updated the same week: a switch instead of a second
-shortcut. Extended by ADR 0008, which names the providers cleanup can use.
+shortcut. Extended by ADR 0008, which names the providers cleanup can use, and ADR 0009, which
+lets the same request go out a second time when the first is slow to start.
 
 **Context.** Until now Morse only went online to download speech models. Cleanup (#10) needs
 a language model, and this week that means one the user reaches with their own key:
