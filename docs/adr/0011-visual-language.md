@@ -26,9 +26,10 @@ switch; they don't animate.
 
 `scripts/brand.swift` (`just brand`) holds the geometry and writes everything made from it:
 the menu bar images (vector template PDFs in `App/Assets.xcassets`, one per state, sharp at
-@1x and @2x), the app icon and `docs/brand/`. Change the shape there, never by hand.
+@1x and @2x), the app icon and `docs/brand/`. Change the mark there, never by hand.
 
-- **App icon**: the idle mark in paper (`Look.paper`) on the navy accent, in Icon
+- **App icon**: the idle mark in paper (`Look.paper`) on the navy accent (a light gradient
+  from a little above `Look.accent` to a little below it, as macOS icons are lit), in Icon
   Composer's format (`App/AppIcon.icon`, wired in `project.yml`). macOS 26 draws the shape,
   the glass and the dark and tinted versions; Xcode makes the older sizes for macOS 15.
 - **Wordmark**: the mark, then "Morse" in New York regular, the window's display face. It's

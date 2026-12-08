@@ -279,7 +279,7 @@ struct PillView: View {
         case .idle:
             // The mark, faint (decision record 11).
             Mark.idle.view(height: 8)
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(.white.opacity(0.65))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(
@@ -322,7 +322,10 @@ struct PillView: View {
             .accessibilityLabel("Morse is listening hands-free")
         case .problem(let problem):
             HStack(spacing: 8) {
+                // The ! sits in the mark's full 22 pt box; trim the empty sides.
                 Mark.problem.view(height: 12).foregroundStyle(.white)
+                    .padding(.horizontal, -4)
+                    .accessibilityHidden(true)
                 Text(problem.message)
                     .font(.system(size: 12))
                     .foregroundStyle(.white)

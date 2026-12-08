@@ -127,7 +127,7 @@ struct SetupView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Look.paper2, in: .rect(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Look.rule, lineWidth: 0.5))
-        // Level with the heading's cap height, under the mark.
+        // Starts just under the mark, as it did under the pen mark (22 pt tall, 24 pt down).
         .padding(.top, Look.pageTop + Self.markHeight + 2)
     }
 

@@ -12,7 +12,8 @@ just run
 ```
 
 Builds the app and launches it. Morse lives in the menu bar (no Dock icon): a dot and a dash
-idle, the dash waves while listening, three dots while working, `!` on a problem. Hold ⌥Space and talk to trigger it.
+idle, the dash waves while listening, three dots while working, `!` on a problem. Hold
+⌥Space and talk to trigger it.
 
 To relaunch after a change, quit the old copy first (`pkill -x Morse`), then `just run`
 again.

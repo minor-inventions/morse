@@ -24,7 +24,8 @@ just run
 ```
 
 Morse lives in the menu bar as a dot and a dash. The dash waves while it's listening, breaks
-into three dots while it's working, and stands up into `!` when something's wrong. The first launch downloads the speech models (about 500 MB).
+into three dots while it's working, and stands up into `!` when something's wrong. The first
+launch downloads the speech models (about 500 MB).
 
 macOS asks for two permissions. Microphone, so it can hear you, and Accessibility, so it can
 press ⌘V in the app you're using. Without Accessibility it still works but copies the text
