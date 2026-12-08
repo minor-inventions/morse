@@ -38,7 +38,12 @@ fluid audio -> FluidAudio
 
 Got a word wrong? Click it in the menu bar popover to fix it for next time. Fixes like
 `localhost:3000`, `--release` or `API_KEY` only happen in terminals, code editors and AI chat
-apps; in Notes or Mail, what you said stays as you said it.
+apps; in Notes or Mail, what you said stays as you said it. In those code apps Morse also
+writes code you didn't list: "open app model dot swift" pastes `AppModel.swift`, "the speech
+to text protocol" `SpeechToText`, "recorder dot stop" `recorder.stop`. It reads the text
+around the cursor there, takes out the code names it can see (`FluidAudio`,
+`Transcript.clean`) and spells those the same way. That text never leaves your Mac and is
+dropped once the names are out ([ADR 0017](docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md)).
 
 **Cleanup (optional, off by default).** Settings → Cleanup → "Clean up what I say" sends the
 text of each dictation to a language model you pick, with your own key, to fix grammar and
@@ -52,6 +57,8 @@ if you turn it on. Morse listens only while you hold the key or have tapped it o
 voice is never kept. Home lists what you said in the last 7 days (up to 500 dictations), in
 a file on this Mac; switch it off or clear it there. Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
+In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
+press the key, for code names; never in a password field, and nothing of it is kept.
 What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
 like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
 Universal Clipboard. A dictation into a password field doesn't stay: your clipboard from
@@ -144,6 +151,8 @@ one area, run one suite: `just test --filter <Name>`.
 `just eval` scores dictation on 30 synthetic prompts (spoken by `say`) and downloads the
 speech model once. `--set evals/holdout.json` uses prompts no word list was written against,
 and `--set evals/prose.json` checks that everyday sentences come through unchanged.
+`--no-code-words` skips the code-words stage, and `--nearby <file>` uses a file's code names
+as if they were on screen.
 `just record-evals` records your own voice for `just eval --mine`; the clips stay in
 Application Support and never go in the repo.
 

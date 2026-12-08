@@ -151,7 +151,7 @@ it by hand; `just check` fails if it's out of date.
 | [0002](0002-mit-license.md) | MIT license | Accepted | 2026-11-23 | license |
 | [0003](0003-cleanup-network-call.md) | Cleanup is Morse's first network call | Accepted; extended by 0008, 0009 | 2026-11-23 | network, privacy, cleanup |
 | [0004](0004-bottom-pill.md) | A pill at the bottom of the screen, always there | Accepted | 2026-11-24 | ui |
-| [0005](0005-text-stages.md) | The text half of the pipeline is a short list of fixed stages | Accepted; extended by 0009 | 2026-11-24 | text, pipeline |
+| [0005](0005-text-stages.md) | The text half of the pipeline is a short list of fixed stages | Accepted; extended by 0009, 0017 | 2026-11-24 | text, pipeline |
 | [0006](0006-latency-trace.md) | How Morse measures latency | Accepted | 2026-11-24 | performance |
 | [0007](0007-brand-in-content.md) | Native chrome, Morse's own look in the content | Accepted | 2026-11-24 | ui, brand |
 | [0008](0008-text-to-cloud-language-model.md) | Text to a cloud language model | Accepted; extends 0003; extended by 0009 | 2026-11-25 | network, privacy, cleanup |
@@ -163,4 +163,5 @@ it by hand; `just check` fails if it's out of date.
 | [0014](0014-pinned-model-downloads.md) | Speech models come from a fixed commit, checked against hashes Morse ships | Accepted | 2026-12-08 | network, dependencies, speech |
 | [0015](0015-release-keychain.md) | Release keys live in a keychain of their own that locks itself | Accepted; extends 0010 | 2026-12-08 | release, process |
 | [0016](0016-secure-input-counts-only-when-the-app-in-front-h.md) | Secure input counts only when the app in front holds it | Accepted; extends 0013 | 2026-12-08 | privacy |
+| [0017](0017-code-words-get-written-the-way-they-re-spelled-b.md) | Code words get written the way they're spelled, by a local stage after the rules | Accepted; extends 0005; "Savi approved the field-text read on 2026-12-08, going with the coordinator's recommendation." | 2026-12-08 | text, pipeline, privacy |
 <!-- adr-index:end -->
