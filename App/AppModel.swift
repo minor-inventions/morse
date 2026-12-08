@@ -37,6 +37,7 @@ final class AppModel {
     private(set) var recent = RecentDictations()
     /// The app in front when the key went down: where the text is going.
     private var frontName = ""
+    private var frontBundleID: String?
 
     /// The menu bar mark: idle, listening, working, or something's wrong
     /// (decision record 11). Each is a template image in `Assets.xcassets`.
@@ -149,6 +150,9 @@ final class AppModel {
             }
         }
     #endif
+
+    /// Nothing to report: ready, with no message about the last dictation.
+    var isReady: Bool { phase == .idle && status == "Ready. \(howTo)" }
 
     /// What to do, in a few words, for the popover.
     var howTo: String {
@@ -454,6 +458,7 @@ final class AppModel {
         let front = FrontApp.current()
         place = Place(front)
         frontName = front?.name ?? ""
+        frontBundleID = front?.bundleID
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
@@ -552,11 +557,12 @@ final class AppModel {
         async
     {
         lastText = text
-        var summary = String(format: "%.1fs of speech, %d ms to transcribe", seconds, took.milliseconds)
+        // What the popover says after: nothing new, unless cleanup was skipped. The
+        // timings are in the log line below.
+        var summary = "Ready. \(howTo)"
         var problem: String?
         switch report {
         case .cleaned(let cleanTook, let run):
-            summary += ", \(cleanTook.milliseconds) ms to clean up with \(model ?? "your model")"
             // Times and names only: when the model started writing, and
             // whether a backup request went out (docs/adr/0009-fast-cleanup.md).
             let firstText = run.firstText.map { "\($0.milliseconds)" } ?? "-"
@@ -590,7 +596,7 @@ final class AppModel {
             fail(.pasteNotAllowed)
         }
         dictated()  // After the paste, so it adds nothing before it.
-        recent.add(text, app: frontName)
+        recent.add(text, app: frontName, bundleID: frontBundleID)
         // Names and milliseconds only. "release→paste" ends when ⌘V is sent.
         log.info(
             "\(seconds, format: .fixed(precision: 1))s of speech; \(self.trace.summary, privacy: .public)")
@@ -615,6 +621,9 @@ final class AppModel {
         func showForSnapshot(_ text: String?) { lastText = text }
         /// Snapshots only: dictations to show on Home, and which row is selected.
         @ObservationIgnored var snapshotHomeSelection: Int?
+        /// Snapshots only: the popover row to start on, and whether it shows as copied
+        /// or opens to fix a word.
+        @ObservationIgnored var snapshotPopoverRow: (index: Int, copied: Bool, fixing: Bool)?
         /// Snapshots only: the setup screen's state, and what's on its try-it page.
         var snapshotSetup: Setup?
         var snapshotTried: String?
