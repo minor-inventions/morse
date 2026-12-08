@@ -19,6 +19,9 @@
 #   scripts/file-size-ratchet.sh --update         lower limits to today's sizes
 #   scripts/file-size-ratchet.sh --base <ref>     compare limits with another ref
 #
+# Paths are read as the second space-separated field, so a path with a space in it
+# isn't supported (none in this repo).
+#
 # Counts tracked and new (not ignored) .swift files. With no origin/main, or no list
 # there yet, limits are checked against this branch's list only, and it says so.
 set -euo pipefail
@@ -29,7 +32,9 @@ update=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --update) update=1 ;;
-        --base) base_ref="$2"; shift ;;
+        --base)
+            [[ $# -ge 2 ]] || { echo "file-size-ratchet: --base needs a ref" >&2; exit 2; }
+            base_ref="$2"; shift ;;
         *) echo "file-size-ratchet: unknown option $1" >&2; exit 2 ;;
     esac
     shift
@@ -45,7 +50,8 @@ trap 'rm -rf "$tmp"' EXIT
 # "<lines> <path>" for every Swift file.
 git ls-files -z --cached --others --exclude-standard -- '*.swift' |
     while IFS= read -r -d '' file; do
-        [[ -f "$file" ]] && printf '%s %s\n' "$(wc -l <"$file" | tr -d ' ')" "$file"
+        # A tracked file deleted but not yet staged is skipped.
+        if [[ -f "$file" ]]; then printf '%s %s\n' "$(wc -l <"$file" | tr -d ' ')" "$file"; fi
     done >"$tmp/sizes"
 
 base_note=""
@@ -60,6 +66,7 @@ else
 fi
 
 if [[ $update -eq 1 ]]; then
+    [[ -s "$tmp/sizes" ]] || { echo "file-size-ratchet: found no Swift files, nothing updated" >&2; exit 2; }
     # Keep the header comments; lower each limit to the file's size; drop entries
     # for files that are gone or back under the default.
     awk -v def="$default_limit" '

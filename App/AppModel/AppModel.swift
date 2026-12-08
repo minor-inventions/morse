@@ -13,6 +13,11 @@ import Observation
 
 /// Hold the dictation key and talk, or tap it to talk hands-free:
 /// record → transcribe → paste.
+///
+/// Split by concern across `App/AppModel/`: this file holds the state, and each
+/// `AppModel+*.swift` extension one job. Members the extensions use are internal, not
+/// private, because Swift can't share private members across files. Views should still
+/// only read `phase`, `status`, `currentProblem`, `recent` and `lastText`.
 @MainActor
 @Observable
 final class AppModel {
