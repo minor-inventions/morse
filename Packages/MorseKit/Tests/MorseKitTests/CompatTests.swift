@@ -5,7 +5,7 @@ import Testing
 @testable import MorseCore
 
 /// The apps in docs/qa/compat-matrix.md, by the bundle ID each one really reports on a
-/// Mac today, and where Morse should sort it. When an app changes its ID (ChatGPT did),
+/// Mac today, and where Morse should sort it. When an app changes its ID (ChatGPT did, #81),
 /// the row here and the matrix change together.
 @Suite("App compatibility: where each app is sorted")
 struct CompatTests {
@@ -32,20 +32,11 @@ struct CompatTests {
             ("Ghostty", "com.mitchellh.ghostty", .terminal),
             // AI chat apps.
             ("Claude", "com.anthropic.claudefordesktop", .aiChat),
+            ("ChatGPT", "com.openai.codex", .aiChat),
             ("ChatGPT (before late 2026)", "com.openai.chat", .aiChat),
         ])
     func matrix(app: String, bundleID: String, place: Place) {
         #expect(Place(FrontApp(name: app, bundleID: bundleID)) == place, "\(app)")
-    }
-
-    /// The ChatGPT app now ships as `com.openai.codex` (ChatGPT.app 26.1016), so it's
-    /// sorted as prose: code rules off, and cleanup asks for finished sentences.
-    /// When this is fixed, `withKnownIssue` fails: move the row into the matrix above.
-    @Test("The ChatGPT app's current bundle ID is an AI chat")
-    func chatGPTNewID() {
-        withKnownIssue("ChatGPT reports com.openai.codex now: saviii/morse#81") {
-            #expect(Place(FrontApp(name: "ChatGPT", bundleID: "com.openai.codex")) == .aiChat)
-        }
     }
 
     /// Web apps inside a browser are sorted by the browser: claude.ai and chatgpt.com in

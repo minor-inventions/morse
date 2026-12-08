@@ -56,7 +56,7 @@ was given to.
 ## The text came out wrong
 
 - **`localhost 3000` instead of `localhost:3000`.** These fixes only happen in terminals,
-  code editors and the Claude desktop app. In a browser, Notes or Mail, what you said
+  code editors and the Claude and ChatGPT apps. In a browser, Notes or Mail, what you said
   stays as you said it, and that includes claude.ai and chatgpt.com in a browser.
 - **It changed a word you said.** Click it in the menu bar popover to fix it for next
   time, or add it in Settings → Words.

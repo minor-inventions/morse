@@ -36,5 +36,7 @@ extension Place {
     /// IntelliJ, PyCharm, WebStorm, GoLand and the rest.
     static let editorFamilies = ["com.jetbrains."]
 
-    static let chats: Set<String> = ["com.anthropic.claudefordesktop", "com.openai.chat"]
+    /// ChatGPT.app reports `com.openai.codex` since late 2026 (Codex.app shares it);
+    /// `com.openai.chat` is older installs.
+    static let chats: Set<String> = ["com.anthropic.claudefordesktop", "com.openai.chat", "com.openai.codex"]
 }
