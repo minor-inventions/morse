@@ -151,7 +151,9 @@ Application Support and never go in the repo.
 
 `just release <version>` builds a signed, notarized DMG and an update feed and uploads
 nothing. Downloads and the feed are published to
-[saviii/morse-releases](https://github.com/saviii/morse-releases). Steps and one-time setup:
+[saviii/morse-releases](https://github.com/saviii/morse-releases). The signing keys live in a
+keychain of their own that stays locked except during a release, so it asks for that
+keychain's password once (`scripts/release-keychain.sh`, ADR 0015). Steps and one-time setup:
 [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Contributing

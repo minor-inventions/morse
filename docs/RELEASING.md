@@ -13,7 +13,8 @@ Copies installed from that DMG check for updates about once a day and offer the 
 
 Each step leaves a secret in your Keychain and nowhere else. None of them go in chat, in a
 file in the repo, or to an agent. `just release` checks all of these first and tells you which
-are missing.
+are missing. Steps 1 and 3 put their keys in the login keychain; the next section moves them
+into the release keychain, which is where `just release` looks.
 
 **1. A Developer ID Application certificate.** This needs the paid Apple Developer Program on
 team `7V37E9XS66`, and only the account holder can make one. In Xcode: Settings → Accounts →
@@ -79,6 +80,123 @@ gh repo create saviii/morse-releases --public --description "Morse downloads and
 
 Every copy of Morse has this address built in, so don't rename or delete it.
 
+## The release keychain
+
+The Developer ID identity and the update key are enough to ship an update every copy of
+Morse installs. In the login keychain they're open whenever you're logged in, to every
+agent session on this Mac. So they live in a keychain of their own,
+`~/Library/Keychains/morse-release.keychain-db`, that locks after 5 minutes idle and when
+the Mac sleeps. `just release` asks for its password once and locks it again when it ends,
+however it ends. Why, and what's still open: `docs/adr/0015-release-keychain.md`.
+
+You run every step here yourself, in Terminal, in `~/morse`. No agent creates, moves,
+exports or deletes these keys, and none ever sees the password.
+
+```bash
+scripts/release-keychain.sh status
+```
+
+shows which keychain holds each key, reading names only. `verify` says whether the move is
+finished.
+
+### Moving the keys
+
+Do it all in one sitting, about 15 minutes, with your password manager open and no release
+running. Check the password manager already holds both backups from steps 1 and 3 (the
+Developer ID `.p12` and the update key); if one's missing, save the file you export below
+into it before deleting the file.
+
+1. Make the keychain. Pick a new password, not your Mac's, and save it in the password
+   manager as "Morse release keychain". You type it twice:
+
+   ```bash
+   scripts/release-keychain.sh create
+   ```
+
+2. Export the Developer ID identity. Keychain Access → login → My Certificates →
+   "Developer ID Application: … (7V37E9XS66)" → right-click → Export… → save as
+   `~/Desktop/morse-devid.p12` (Personal Information Exchange). Give the file a password;
+   it's only for the next step. macOS asks for your login password to allow the export.
+
+3. Import it into the release keychain, letting `codesign` use it. macOS asks for the
+   `.p12`'s password and the release keychain's:
+
+   ```bash
+   security import ~/Desktop/morse-devid.p12 -k ~/Library/Keychains/morse-release.keychain-db -T /usr/bin/codesign
+   ```
+
+4. Remove it from the login keychain. Keychain Access → login → My Certificates → the
+   Developer ID certificate → click its arrow so the private key shows → select the
+   certificate and the key → Delete. Only that one: leave "Apple Development" alone, it
+   signs everyday builds.
+
+5. Delete the file:
+
+   ```bash
+   rm ~/Desktop/morse-devid.p12
+   ```
+
+6. Export the update key (`just build` first if the folder is missing). macOS asks to let
+   `generate_keys` read it: type your login password and click Allow, not Always Allow:
+
+   ```bash
+   .build/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -x ~/Desktop/morse-update-key
+   ```
+
+7. Import it into the release keychain. Sparkle's tool saves into whichever keychain is the
+   default, so this makes the release keychain the default for one command and puts login
+   back right after, even if the import fails:
+
+   ```bash
+   security default-keychain -s ~/Library/Keychains/morse-release.keychain-db && .build/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -f ~/Desktop/morse-update-key; security default-keychain -s ~/Library/Keychains/login.keychain-db
+   ```
+
+   It prints a public key. It must be the same as `MORSE_UPDATE_PUBLIC_KEY` in
+   `project.yml`. If it isn't, stop and ask. If it says you already have a conflicting key,
+   do step 8 first, then this step again; the file from step 6 still holds the key.
+
+8. Remove it from the login keychain. This deletes only the login copy and prints the
+   item's name, not the key:
+
+   ```bash
+   security delete-generic-password -s https://sparkle-project.org -a ed25519 ~/Library/Keychains/login.keychain-db
+   ```
+
+9. Delete the file:
+
+   ```bash
+   rm ~/Desktop/morse-update-key
+   ```
+
+10. Check, within 5 minutes of step 7 so the keychain is still open and its contents can be
+    read. Every line should be ✓:
+
+    ```bash
+    scripts/release-keychain.sh verify
+    ```
+
+11. Lock it:
+
+    ```bash
+    security lock-keychain ~/Library/Keychains/morse-release.keychain-db
+    ```
+
+Sparkle needs no new setting afterwards: `sign_update` and `generate_keys` look for the key
+in every keychain on the search list, and `create` put the release keychain there. Since
+the login copy is gone, the release keychain's is the only one they find.
+
+The first release after the move asks a few more times: once each for `codesign`,
+`generate_keys` and `sign_update` to use the keys. Type the release keychain's password and
+click Always Allow. That's safe here because the keychain is locked the rest of the time,
+and a locked keychain asks for its password whatever the app.
+
+**The notary profile stays where it is.** It can send a build to Apple for notarization and
+read past submissions. It can't sign anything, and a notarized build still needs both keys
+above before any copy of Morse will install it. Moving it would add a prompt and protect
+nothing about updates. Its app-specific password can also read your iCloud mail, contacts
+and calendars, though; if that worries you, revoke it at account.apple.com and make a new
+one with step 2.
+
 ## Each release
 
 1. Be on `main`, up to date, with nothing uncommitted.
@@ -103,8 +221,11 @@ Every copy of Morse has this address built in, so don't rename or delete it.
    just release 0.3.5
    ```
 
-   It may ask once for Keychain access to the update key: allow it. The first time, macOS
-   also asks whether Terminal may control Finder: allow that too. Finder lays out the window
+   It asks once for the release keychain's password: in Terminal if you ran it there, or in
+   a macOS dialog if an agent started it. Type it only for a release you just started or
+   said yes to. A password dialog for `morse-release` at any other time means something
+   else is asking: click Cancel. The first time, macOS also asks whether Terminal may
+   control Finder: allow that. Finder lays out the window
    people see when they open the DMG, and a Finder window opens and closes for a few seconds
    while it does. Eject any disk called Morse first.
 
@@ -132,12 +253,27 @@ just release 0.3.0 --dry-run
 ```
 
 Same build, signature checks, DMG and signed feed, but signed with the Apple Development
-certificate and a throwaway update key, and not notarized. Use it to check a change to the
+certificate and a throwaway update key, and not notarized. It never touches the release
+keychain and works without one. Use it to check a change to the
 release script. Don't hand that DMG to anyone: Gatekeeper will block it on other Macs.
 
 ## When something fails
 
 - **"Not ready to release"**: the list says which setup step is missing.
+- **"There's no release keychain" or "isn't in the keychain search list"**: "Moving the
+  keys", step 1. `create` only adds it to the list if it already exists.
+- **"A release key is still outside the release keychain"**: run
+  `scripts/release-keychain.sh verify`; it names the keychain and the key.
+- **"The release keychain is still locked"**: the password was cancelled or mistyped.
+  Nothing was built; run it again.
+- **The release was killed and the keychain may be open**: lock it with
+  `security lock-keychain ~/Library/Keychains/morse-release.keychain-db`. It would lock by
+  itself within 30 minutes idle or on sleep anyway, but its timer stays at 30 minutes until
+  the next release finishes; `scripts/release-keychain.sh verify`, run while it's unlocked,
+  shows the timer.
+- **An everyday build asks for the `morse-release` password**: click Cancel; everyday
+  builds sign with Apple Development from the login keychain and don't need it. Tell an
+  agent, since that means something is searching the release keychain when it shouldn't.
 - **xcodebuild says a package isn't in Package.resolved**: the build uses exactly the
   committed pins and never updates a dependency by itself. Bump dependencies in their own PR
   (`just resolve`), then release from `main`.
@@ -156,7 +292,8 @@ release script. Don't hand that DMG to anyone: Gatekeeper will block it on other
 
 ## Not done yet
 
-- Keeping the release keys away from agent sessions on the same Mac: a separate, locked
-  keychain or macOS user. Brief 1 in `docs/security/threat-model.md`.
+- Keeping the `gh` login that can publish to `morse-releases` away from agent sessions.
+  The release keychain covers the signing keys only (`docs/security/threat-model.md`,
+  brief 1).
 - Moving the feed. If it ever has to leave `saviii/morse-releases`, publish one last release
   there whose build points at the new address.
