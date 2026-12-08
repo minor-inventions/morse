@@ -4,7 +4,7 @@
   "cleanupPathP95Ms": { "max": 1500, "why": "Spec target (#3, #12): cleaned text within 1.5 s." },
   "coldStartMs": { "max": 5000, "why": "Launch to ready to dictate, model files already on the Mac." },
   "modelOpenMs": { "max": 1000, "why": "Opening Parakeet from disk took about 300 ms at 0.3.4." },
-  "transcribeP95Ms": { "max": 150, "why": "Parakeet's own time per clip; 0.3.4 was about 110 ms." },
+  "transcribeP95Ms": { "max": 250, "why": "Parakeet's own time per clip. 0.3.4 read 111 ms on a quiet Mac and 185 ms with other builds running, so the limit leaves room for a busy Mac." },
   "idleMemoryMB": { "max": 150, "why": "Activity Monitor's Memory for Morse doing nothing." },
   "dictatingMemoryMB": { "max": 400, "why": "The most Morse used during the live test's dictations." },
   "idleCPUPercent": { "max": 0.5, "why": "A menu-bar app has to sit near zero." },
