@@ -17,7 +17,12 @@ extension HTTP {
     /// Sends `body` as JSON and returns the reply's JSON, turning network and
     /// HTTP failures into `CleanupError`s. Never logs bodies: they hold what
     /// the user said.
-    func postJSON(_ url: URL, headers: [String: String], body: [String: Any]) async throws -> [String: Any] {
+    /// `refine` can name a provider-specific reason from the status and the
+    /// server's error message before the usual mapping applies.
+    func postJSON(
+        _ url: URL, headers: [String: String], body: [String: Any],
+        refine: (_ status: Int, _ message: String) -> CleanupError? = { _, _ in nil }
+    ) async throws -> [String: Any] {
         // The pipeline gives up sooner (4s); this only stops a request outliving it.
         var request = URLRequest(url: url, timeoutInterval: 5)
         request.httpMethod = "POST"
@@ -32,6 +37,11 @@ extension HTTP {
         } catch let error as URLError {
             throw CleanupError(error)
         }
+        if !(200..<300).contains(response.statusCode),
+            let reason = refine(response.statusCode, Self.errorMessage(data))
+        {
+            throw reason
+        }
         switch response.statusCode {
         case 200..<300: break
         case 401, 403: throw CleanupError.badKey
@@ -43,6 +53,15 @@ extension HTTP {
             throw CleanupError.unusable
         }
         return json
+    }
+}
+
+extension HTTP {
+    /// `error.message` from an OpenAI-style error body, or "". It's the
+    /// server's text, never the user's, and is only matched, not logged.
+    static func errorMessage(_ data: Data) -> String {
+        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return (json?["error"] as? [String: Any])?["message"] as? String ?? ""
     }
 }
 

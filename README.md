@@ -6,7 +6,7 @@ hands-free, and tap again. Pick any key in Settings, even right ⌥ or 🌐 Fn o
 
 It runs on your Mac. Your voice never leaves it, and there's no account or subscription. If
 you turn on cleanup in Settings, the text of what you said goes to the model you pick
-(Anthropic, OpenAI, OpenRouter, or Ollama on your Mac) with your own key, and comes back with
+(Anthropic, OpenAI, OpenRouter, Gemini, Groq, or Ollama or LM Studio on your Mac) with your own key, and comes back with
 the grammar fixed and the repeats cut.
 
 Early. Right now it turns speech into text with Parakeet running on the Mac's Neural Engine
