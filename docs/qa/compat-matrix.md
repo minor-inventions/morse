@@ -95,7 +95,7 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
 1. **Terminal, plain shell.** Dictate "list files in the source folder". It pastes, nothing
    runs, and the log says `as terminal`. Press ⌘V: it comes again.
 2. **Terminal with Claude Code** running in this repo. Dictate "open the pipeline swift
-   file in morse kit". The log says `project words: N ready`.
+   file in morse kit". The log says `context words: N ready`.
 3. **Terminal, Secure Keyboard Entry on** (Terminal menu). Press the dictation key: the pill
    shows the lock. Turn it off after.
 4. **Terminal, `sudo -k; sudo true`.** At the password prompt, hold the key: say whether it
@@ -112,6 +112,10 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
 11. **Universal Clipboard.** With an iPhone or iPad signed in to the same Apple Account and
     Handoff on, dictate into Notes, then paste on the iPhone: it should paste whatever was
     there before, never the dictation.
+12. **Code names near the cursor** (ADR 0017). In Terminal, `cat` a Swift file with a name
+    like `FluidAudio` in it, then dictate "fluid audio loads the model". It pastes
+    `FluidAudio`, and the log's `context words:` count is above zero. In Notes, the same
+    sentence stays as said.
 
 ## Re-running the automated rows
 

@@ -1,4 +1,5 @@
 import Foundation
+import MorseCodeWords
 import MorseContext
 import MorseCore
 import MorseEval
@@ -10,7 +11,7 @@ import MorseSpeech
 // how many prompts got every code word right, word accuracy, and speed.
 //
 //   morse-eval --set evals/synthetic.json [--all] [--place <place>] [--words <file>] [--project <folder>]
-//              [--no-words] [--no-boost] [--mine] [--json <file>] [--cleanup]
+//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--mine] [--json <file>] [--cleanup]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
 // --all       print every prompt, not just the misses.
@@ -20,8 +21,11 @@ import MorseSpeech
 //             words.txt, so results don't depend on whose Mac it runs on).
 // --project   words from a project folder's names, as when Claude Code works there
 //             (`--project .` is the morse repo, which the prompts are about).
+// --nearby    a text file standing in for the text around the cursor: its code names
+//             are used as the app uses what's on screen in a code place.
 // --no-words  no word list at all, not even the starter list.
 // --no-boost  apply word lists as text replacements only, without the word checker.
+// --no-code-words  skip the code-words stage, to see what it adds.
 // --mine      your own recordings from `just record-evals` instead (Application Support).
 // --json      also write the summary as JSON, for `just scoreboard`.
 // --cleanup   also send each prompt through the cleanup model picked in Morse's Settings
@@ -66,6 +70,8 @@ func main() async throws {
     var words = WordList.empty
     var boosting = true
     var project: WordList?
+    var nearby: WordList?
+    var codeWords = true
     var place: Place?
     var jsonPath: String?
     var cleaning = false
@@ -103,6 +109,15 @@ func main() async throws {
                 "Project \(root.lastPathComponent): \(names.files.count) files, \(names.folders.count) folders, "
                     + "\(names.symbols.count) code names → \(list.entries.count) words in \(took.milliseconds) ms")
             project = list
+        case "--nearby":
+            guard let path = arguments.popFirst() else { throw Failure(description: "--nearby needs a file") }
+            guard let text = try? String(contentsOf: resolve(path), encoding: .utf8) else {
+                throw Failure(description: "Can't read \(resolve(path).path)")
+            }
+            let list = NearbyNames.words(in: text)
+            print("Nearby text: \(NearbyNames.names(in: text).count) code names → \(list.entries.count) words")
+            nearby = list
+        case "--no-code-words": codeWords = false
         case "--no-words": (starter, words) = (.empty, .empty)
         case "--no-boost": boosting = false
         case "--json":
@@ -118,7 +133,7 @@ func main() async throws {
         default:
             throw Failure(
                 description:
-                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --place <place>, --words <file>, --project <folder>, --no-words, --no-boost, --json <file>, --cleanup."
+                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --place <place>, --words <file>, --project <folder>, --nearby <file>, --no-words, --no-boost, --no-code-words, --json <file>, --cleanup."
             )
         }
     }
@@ -141,10 +156,12 @@ func main() async throws {
     let speech = try await ParakeetSpeech.load(boosting: boosting)
     let loadMilliseconds = loadStarted.duration(to: .now).milliseconds
     let cleanup = cleaning ? try await savedCleanup() : nil
-    let pipeline = Pipeline(speech: speech, starter: starter, words: words, cleanup: cleanup?.engine)
-    // Project words come in through the context, as in the app.
+    let pipeline = Pipeline(
+        speech: speech, starter: starter, words: words, cleanup: cleanup?.engine,
+        codeWords: codeWords ? CodeWords.standard : .none)
+    // Project and nearby words come in through the context, as in the app; the project's win.
     let runPlace = place ?? set.place.flatMap(Place.init(rawValue:)) ?? .terminal
-    let context = Context(place: runPlace, words: project ?? .empty)
+    let context = Context(place: runPlace, words: (nearby ?? .empty).adding(project ?? .empty))
     let listed = pipeline.words(for: context)
     let checked =
         boosting ? "word checker on, listening for \(ParakeetSpeech.boostTerms(for: listed).count)" : "word checker off"

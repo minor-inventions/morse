@@ -1,0 +1,65 @@
+import ApplicationServices
+import Foundation
+
+/// The text around the cursor in the focused field of the app in front, through
+/// Accessibility, which Morse already has for pasting. Read once, on key down,
+/// only in code places and never in a password field or under the app's secure
+/// input (the caller decides). The text goes to `NearbyNames` and is dropped.
+public enum NearbyText {
+    /// About a screenful: enough for the names in view, cheap to scan.
+    public static let mostCharacters = 6000
+
+    /// Up to `limit` characters around the cursor (the end, in a terminal), or
+    /// nil without Accessibility, without a focused text element, in a password
+    /// field, or if the app doesn't answer within 50 ms per question.
+    public static func read(limit: Int = mostCharacters) -> String? {
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, 0.05)
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+            let focused, CFGetTypeID(focused) == AXUIElementGetTypeID()
+        else { return nil }
+        let element = focused as! AXUIElement  // Checked by type ID above.
+        AXUIElementSetMessagingTimeout(element, 0.05)
+        // Never a password field, whatever the caller checked.
+        var subrole: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success,
+            (subrole as? String) == (kAXSecureTextFieldSubrole as String)
+        {
+            return nil
+        }
+        // How long the text is, without fetching it: a terminal's scrollback can be megabytes.
+        var count: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &count) == .success,
+            let length = (count as? NSNumber)?.intValue, length > 0
+        else { return nil }
+        if length <= limit {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success else {
+                return nil
+            }
+            return value as? String
+        }
+        // A window around the cursor, mostly before it; the end when there's no cursor.
+        let cursor = selection(of: element)?.location ?? length
+        let start = max(0, min(cursor - limit * 3 / 4, length - limit))
+        var range = CFRange(location: start, length: limit)
+        guard let wanted = AXValueCreate(.cfRange, &range) else { return nil }
+        var text: CFTypeRef?
+        guard
+            AXUIElementCopyParameterizedAttributeValue(
+                element, kAXStringForRangeParameterizedAttribute as CFString, wanted, &text) == .success
+        else { return nil }
+        return text as? String
+    }
+
+    private static func selection(of element: AXUIElement) -> CFRange? {
+        var selected: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &selected) == .success,
+            let selected, CFGetTypeID(selected) == AXValueGetTypeID()
+        else { return nil }
+        var range = CFRange()
+        guard AXValueGetValue(selected as! AXValue, .cfRange, &range) else { return nil }  // Checked by type ID above.
+        return range
+    }
+}
