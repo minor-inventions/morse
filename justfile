@@ -99,16 +99,23 @@ test-cleanup:
 cleanup-timing test="beforeAfter":
     cd Packages/MorseKit && MORSE_LIVE_TIMING=1 swift test {{spm}} --filter "LiveCleanupTimingTests/{{test}}"
 
-# Format check, no audio in git, no unrecorded network calls, tests, an app build and no
-# compiler warnings. One line per stage; a failing stage shows what failed. `--verbose`
+# Format check, no audio in git, no unrecorded network calls, the guards, tests, an app
+# build and no compiler warnings. One line per stage; a failing stage shows what failed. `--verbose`
 # prints everything. Runs before every push once `just setup` is done.
 check *args:
     @scripts/check.sh {{args}}
 
 # Fail if the change adds a URL or network API in App/ or Packages/ without touching
 # docs/adr/. Compares with origin/main. Escape: end the line with `// network-ok: <why>`.
+# Runs origin/main's copy of the script; `scripts/network-guard.sh` runs yours.
 network-guard *args:
-    scripts/network-guard.sh {{args}}
+    scripts/from-main.sh scripts/network-guard.sh {{args}}
+
+# The AGENTS.md rules that can be read off the code: no vendor SDK in App/, FluidAudio only
+# in MorseSpeech, network APIs only in MorseModels, a reason on every @unchecked Sendable.
+# Runs origin/main's copy of scripts/guards.sh (falls back to yours until it's on main).
+guards:
+    scripts/from-main.sh scripts/guards.sh
 
 # Score dictation on the test set: code words right, word accuracy, speed.
 # Downloads ~400 MB once. `just eval --all` prints every prompt.
