@@ -35,11 +35,20 @@ var metrics: [String: Double?] = [
     "skipMedianMs": number(live, "hold", "median"),
     "skipP95Ms": number(live, "hold", "p95"),
     "skipEndingsLost": number(live, "hold", "runs").flatMap { runs in number(live, "hold", "kept").map { runs - $0 } },
+    "cleanupPathNotPasted": number(live, "hold, cleanup", "runs").flatMap { runs in
+        number(live, "hold, cleanup", "pasted").map { runs - $0 }
+    },
+    // Runs in the cleanup group that never reached the model, by Morse's trace: their times
+    // would be skip-path times counted as cleanup-path ones.
+    "cleanupPathNotCleaned": number(live, "hold, cleanup", "runs").flatMap { runs in
+        number(live, "cleanupRan").map { max(0, runs - $0) }
+    },
     "cleanupPathMedianMs": number(live, "hold, cleanup", "median"),
     "cleanupPathP95Ms": number(live, "hold, cleanup", "p95"),
     "coldStartMs": number(live, "coldStartMs"),
     "modelOpenMs": number(synthetic, "modelLoadMilliseconds"),
-    "idleMemoryMB": number(live, "idleFootprintMB"),
+    // After the dictations and a minute's rest, so memory that stays up after dictating shows.
+    "idleMemoryMB": number(live, "idle", "footprintMB") ?? number(live, "idleFootprintMB"),
     "dictatingMemoryMB": number(live, "peakFootprintMB"),
     "idleCPUPercent": number(live, "idle", "cpuPercent"),
     "idleMilliwatts": number(live, "idle", "milliwatts"),

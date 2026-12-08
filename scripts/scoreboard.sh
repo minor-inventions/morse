@@ -61,9 +61,12 @@ for set in synthetic holdout prose cleanup; do
 done
 
 if [[ $live == 1 ]]; then
+    installed_running=0
+    pgrep -qf '^/Applications/Morse.app/' && installed_running=1
     step live just live-test-release --mode hold --runs 20 --cleanup --idle 60 --json "$PWD/$out/live.json"
-    # live-test leaves its test build running; put the everyday app back.
-    if [[ -d /Applications/Morse.app ]]; then
+    # live-test quits Morse and leaves its test build running. If the installed app was
+    # running before, put it back, under the same lock the recipes use.
+    if [[ $installed_running == 1 ]]; then
         scripts/app-lock.sh bash -c 'pkill -x Morse || true; sleep 1; open /Applications/Morse.app'
     fi
 fi

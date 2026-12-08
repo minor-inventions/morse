@@ -130,7 +130,7 @@ for _ in 0..<60 {
         break
     }
 }
-if coldStart == nil { print("Morse never logged \"ready to dictate\" (an older build?); going on after 12 s.") }
+if coldStart == nil { print("Morse never logged \"ready to dictate\" (an older build?); going on.") }
 sleep(ms: 2000)
 
 // Memory, CPU and energy, from the kernel's counters for Morse's process.
@@ -363,9 +363,8 @@ if idleSeconds > 0, let before = usage() {
         let cpuNs = (delta(start.ri_user_time, end.ri_user_time) + delta(start.ri_system_time, end.ri_system_time))
             * Double(timebase.numer) / Double(timebase.denom)
         let cpu = cpuNs / (seconds * 1e9) * 100
-        let wakeups =
-            (delta(start.ri_pkg_idle_wkups, end.ri_pkg_idle_wkups) + delta(start.ri_interrupt_wkups, end.ri_interrupt_wkups))
-            / seconds
+        // Package idle wakeups, the "Idle Wake Ups" Activity Monitor shows (a subset of interrupt wakeups).
+        let wakeups = delta(start.ri_pkg_idle_wkups, end.ri_pkg_idle_wkups) / seconds
         let milliwatts = delta(start.ri_billed_energy, end.ri_billed_energy) / seconds / 1e6
         print(String(format: "Idle for %.0f s: CPU %.2f%%, %.1f wakeups/s, %.2f mW, %d MB", seconds, cpu, wakeups, milliwatts, megabytes(end.ri_phys_footprint)))
         json["idle"] = [

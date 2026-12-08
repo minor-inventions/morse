@@ -12,13 +12,13 @@ build for the live numbers, with nothing else dictating. Rows from another Mac a
 
 | Version | Date | Commit | Release → paste, skip path (median / p95 ms) | Release → paste, cleanup path (median / p95 ms) | Cold start (ms) | Model open (ms) | Memory idle / dictating (MB) | Idle CPU (%) | Idle energy (mW) | Idle wakeups (/s) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 0.3.4 | 2026-12-08 | `6b1d767` | pending | pending | pending | 372 | pending | pending | pending | pending |
+| 0.3.4 | 2026-12-08 | `6b1d767` | pending live run | pending live run | pending live run | 372 | pending live run | pending live run | pending live run | pending live run |
 
 ## Accuracy
 
 | Version | WER synthetic | WER holdout | Code-word prompts wrong (synthetic / holdout) | WER prose | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
 |---|---|---|---|---|---|---|---|---|---|
-| 0.3.4 | 26.4% | 28.5% | 20 of 30 / 17 of 20 | 3.8% | 1 | pending | pending | pending | pending |
+| 0.3.4 | 26.4% | 28.5% | 20 of 30 / 17 of 20 | 3.8% | 1 | pending live run | pending live run | pending live run | pending live run |
 
 0.3.4's rows were measured at `6b1d767`, seven commits after the tag. None of those commits
 changed the pipeline (`git diff v0.3.4 6b1d767 -- Packages/MorseKit/Sources` touches only
@@ -40,22 +40,26 @@ The first launch after install also downloads about 400 MB and has macOS compile
 that happens once and isn't on the board.
 
 **Memory** is the footprint Activity Monitor shows, read from the kernel
-(`proc_pid_rusage`): once after launch, and the most it reached during the live test's
-dictations. **Idle** is 60 seconds of Morse doing nothing after the last dictation: CPU time
-over wall time, energy from the kernel's per-process count, and how often it woke the CPU.
+(`proc_pid_rusage`): idle is after the dictations and a minute's rest, dictating is the most
+it reached during the live test. **Idle** is those 60 seconds of Morse doing nothing: CPU
+time over wall time, energy from the kernel's per-process count, and idle wakeups (the
+number Activity Monitor shows).
 
 **WER** (word error rate) is the share of words wrong, missing or extra against the
 expected text, after Morse's word list and text rules, the way `just eval` scores it.
 Synthetic is 30 coding prompts, holdout 20 coding prompts no word list was written for,
 prose 15 everyday sentences. A code-word prompt is wrong if any of its code words
-(`useEffect`, `AppModel.swift`) isn't spelled exactly. All of them are `say` voices.
+(`useEffect`, `AppModel.swift`) isn't spelled exactly. All of them are `say` voices. Parakeet's own time per clip is checked too (`transcribeP95Ms` in the
+budgets). `just speech-bench` measures the same thing but is for comparing engines, so the
+board uses `just eval`, which runs the pipeline the app runs.
 
 **Gate missed** is messy dictations in `evals/cleanup.json` that the gate let through
 without cleanup and that were still messy as heard.
 
 **Cleanup** sends the cleanup set through the model in Settings, as the app would. "Before
 → after" is word accuracy against the clean text on the prompts that went to the model.
-"Meaning guard threw out" is replies `MeaningGuard` rejected because they changed a number
+Cleanup model time counts only replies that were pasted, so a slow reply the guard then
+threw out isn't in it. "Meaning guard threw out" is replies `MeaningGuard` rejected because they changed a number
 or a "not"; the user then gets the uncleaned text. With about 13 prompts sent per run, one
 rejection is 8%, so read it as a count.
 

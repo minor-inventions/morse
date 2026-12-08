@@ -99,7 +99,7 @@ Every copy of Morse has this address built in, so don't rename or delete it.
 4. Build it (about ten minutes, most of it waiting on Apple twice):
 
    ```bash
-   just release 0.3.0
+   just release 0.3.5
    ```
 
    It may ask once for Keychain access to the update key: allow it. The first time, macOS
