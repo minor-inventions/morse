@@ -70,6 +70,8 @@ import Testing
             "That's what I mean.",
             "Keep it running, and I mean it.",
             "Port 80 80 is wrong.",
+            "started on port eighty eighty and opened localhost five thousand",
+            "Dial one one two two now.",
             "Sounds good to me.",
             "The second one is actually cheaper.",
             "We should wait.",

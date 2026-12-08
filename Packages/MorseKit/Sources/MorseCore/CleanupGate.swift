@@ -186,17 +186,28 @@ private struct At {
         "gonna", "wanna", "gotta", "kinda", "sorta", "dunno", "lemme", "gimme", "y'know", "cuz", "ain't",
     ]
 
+    /// Numbers, as digits or as the speech model writes them: "port eighty eighty" is 8080.
+    static func isNumber(_ word: String) -> Bool {
+        word.allSatisfy(\.isNumber) || numberWords.contains(word)
+    }
+
+    static let numberWords: Set<String> = [
+        "zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+        "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+        "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "double",
+    ]
+
     /// Doubles people say on purpose.
     static let meantTwice: Set<String> = ["had", "that", "bye", "ha", "knock", "is"]
 
     var isRepeat: Bool {
         guard let next = word(1) else { return false }
-        if next == word.text, !Self.meantTwice.contains(word.text), !word.text.allSatisfy(\.isNumber) { return true }
+        if next == word.text, !Self.meantTwice.contains(word.text), !Self.isNumber(word.text) { return true }
         // "I think I think", "we need to we need to": two to four words said again.
         for length in 2...4 where index + 2 * length <= words.count {
             let first = words[index..<index + length].map(\.text)
             let again = words[index + length..<index + 2 * length].map(\.text)
-            if first == again, !first.allSatisfy({ $0.allSatisfy(\.isNumber) }) { return true }
+            if first == again, !first.allSatisfy(Self.isNumber) { return true }
         }
         return false
     }

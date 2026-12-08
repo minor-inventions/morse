@@ -100,8 +100,12 @@ protocol. The stage gets these steps, in the order we build them:
      and prose sets ("I had to dash, I think…" reads as a false start and is sent).
    - A skipped dictation's text is ready a median 61–77 ms after release (worst 115–171
      ms, over three runs) in the eval, the same as with cleanup off, so release → paste is
-     the ~230–265 ms of cleanup off (PR #47) plus the gate's 0.3 ms. Not yet measured
-     live with `just live-test-release`.
+     the ~230–265 ms of cleanup off (PR #47) plus the gate's 0.3 ms.
+   - Live (`just live-test-release`, optimized build, cleanup on): the 8 dictations the gate
+     skipped reached TextEdit a median 186 ms after key release, worst 238 ms (Morse's own
+     trace: median ~175, worst 226). The run also showed a false send: Parakeet writes
+     "port eighty eighty", which read as a word said twice; spoken numbers no longer count
+     as repeats.
 
    `say` doesn't hesitate like a person, so these are a floor for how messy real speech
    is. Savi's hand test is the check on a real voice; the log's signal names show what the
