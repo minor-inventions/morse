@@ -1,0 +1,10 @@
+# For Tools/speech-bench/python/worker.py, in its own venv:
+#   python3 -m venv Tools/speech-bench/python/.venv
+#   Tools/speech-bench/python/.venv/bin/pip install -r Tools/speech-bench/python/requirements.txt
+torch==2.15.0
+transformers==5.27.0
+mistral-common[audio]==1.13.1
+soundfile==0.14.0
+moonshine-voice==0.1.6
+numpy==2.3.5
+accelerate==1.16.0

@@ -9,6 +9,8 @@ let package = Package(
                 "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
                 "MorsePipeline",
             ]),
+        // For tools outside the app, like Tools/speech-bench. The app doesn't link it.
+        .library(name: "MorseEval", targets: ["MorseEval"]),
     ],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),

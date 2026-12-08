@@ -26,3 +26,6 @@ Packages/*/.swiftpm/
 
 # Design working files (concept-loop boards, briefs, notes)
 .context/
+
+# speech-bench Python venv (models download under .build/)
+.venv/
