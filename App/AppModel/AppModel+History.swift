@@ -7,7 +7,6 @@ extension AppModel {
     /// Home's "Clear History": empties the list and deletes the file.
     func clearHistory() {
         recent = RecentDictations()
-        lastText = nil
         clearHistoryFile()
     }
 

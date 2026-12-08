@@ -28,7 +28,7 @@ History:
   checked at key-down and again after the paste, and never when the focused field at
   key-down is a password field (Accessibility subrole `AXSecureTextField`; Morse asks for
   the field's kind, never its contents, and gives up after 50 ms). Those dictations aren't
-  listed in Home or the popover either, aren't kept for the paste-last key, are marked
+  listed in Home or the popover either, are marked
   concealed on the clipboard, and are never sent to cleanup, even with cleanup on
   (added 2026-12-08, `docs/security/threat-model.md`).
 - **The clipboard.** Morse writes to it for this Mac only (`currentHostOnly`), so Universal

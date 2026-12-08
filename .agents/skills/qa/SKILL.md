@@ -25,7 +25,6 @@ script stops by itself if the target app loses the front.
    (TextEdit, Notes, Safari and Chrome, text box and password field). Notes needs a
    scratch note with the cursor in it; delete it after. For every run, record:
    - ✓ and the milliseconds, or what went wrong;
-   - `paste-last (⌥⇧V)` line;
    - `dictation left on the clipboard` (or `clipboard put back` on the password page);
    - the `Morse saw front: …` line: the place, and `password field true` on the password
      page.

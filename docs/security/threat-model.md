@@ -38,7 +38,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 5 | Model downloads | Low | High | Downloads come from a pinned commit and are checked against hashes Morse ships |
 | 6 | Sparkle, the feed and `morse-releases` | Low | High | — |
 | 7 | Prompt injection through cleanup | Medium | Medium | A reply that adds a line break or a hidden character is thrown away |
-| 8 | Secure input and password fields | Medium | Medium | Password-field text no longer goes to cleanup or the paste-last key |
+| 8 | Secure input and password fields | Medium | Medium | Password-field text no longer goes to cleanup or stays on the clipboard |
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
 | 10 | The release Mac and its keys | Medium | High | — |
 
@@ -313,8 +313,8 @@ a terminal's Secure Keyboard Entry) and whether the focused field's Accessibilit
   `AppModel+Dictation.swift:135`). Test: "Never sent to a cleanup provider, switch on or
   off".
 - **The paste-last key kept it.** The password stayed in memory as "the last dictation",
-  one key press away from being pasted again anywhere. **Fixed:** a secret dictation clears
-  it (`AppModel+Paste.swift:19`).
+  one key press away from being pasted again anywhere. **Fixed,** then gone: the paste-last
+  key (⌥⇧V) was removed, and a secret dictation never stays on the clipboard (section 2).
 - **Detection fails open.** A password field that isn't marked `AXSecureTextField`
   (custom-drawn fields, some games and Java apps), an app that doesn't answer in 50 ms, or a
   terminal `sudo` or `ssh` prompt without Secure Keyboard Entry all look like ordinary
@@ -384,7 +384,7 @@ you turned on.*
 |---|---|---|
 | Nothing leaves but cleanup | Universal Clipboard offered every dictation to the user's other devices for half a second | Fixed: this Mac only |
 | Cleanup goes only to the provider picked | A redirect would have been followed, with the text | Fixed: redirects refused |
-| Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed |
+| Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | — |

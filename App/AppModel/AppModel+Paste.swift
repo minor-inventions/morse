@@ -14,10 +14,9 @@ extension AppModel {
         async
     {
         // A password, or anything said under secure input: marked concealed on the
-        // clipboard, and not kept for the paste-last key, the list or history.
+        // clipboard and never left there, and not kept in the list or history.
         let secure = secureInput || IsSecureEventInputEnabled()
         let secret = secure || passwordField
-        lastText = secret ? nil : text
         // What the popover says after: nothing new, unless cleanup was skipped. The
         // timings are in the log line below.
         var summary = "Ready. \(howTo)"
@@ -73,17 +72,4 @@ extension AppModel {
             "\(seconds, format: .fixed(precision: 1))s of speech; \(self.trace.summary, privacy: .public)")
     }
 
-    /// The paste-last key: the last dictation again, from memory (`lastText`), for
-    /// when it landed in the wrong window. Not while listening or working.
-    func pasteLast() {
-        guard phase != .listening, phase != .working, let text = lastText else { return NSSound.beep() }
-        if Inserter.isAllowed(prompt: false) {
-            Inserter.paste(text)
-            log.info("pasted the last dictation again")
-        } else {
-            Inserter.copy(text)
-            askForAccessibilityOnce()
-            fail(.pasteNotAllowed)
-        }
-    }
 }

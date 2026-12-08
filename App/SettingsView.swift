@@ -148,27 +148,8 @@ struct ShortcutsSettings: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             }
-            pasteAgain
         }
         .formStyle(.grouped)
-    }
-
-    /// Pastes the last dictation again: a combination, or off.
-    private var pasteAgain: some View {
-        Section {
-            LabeledContent("Paste last dictation") {
-                HStack {
-                    ShortcutField(shortcut: $model.pasteLastKey, monitor: model.keyMonitor, allowsLone: false)
-                    if model.pasteLastKey != nil {
-                        Button("Turn Off") { model.pasteLastKey = nil }
-                    }
-                }
-            }
-        } footer: {
-            Text("Pastes what you last said again, for when it went to the wrong window. Kept in memory only.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-        }
     }
 
     /// Switching to two keys starts with the one key as the hold key, so
@@ -190,8 +171,6 @@ struct ShortcutField: View {
     let monitor: KeyMonitor
     /// Settings lines the fields up; the setup screen's narrow page doesn't.
     var minWidth: CGFloat? = 180
-    /// Whether a modifier on its own can be set. Not for keys that are system hotkeys only.
-    var allowsLone = true
     @State private var recording = false
     @State private var events: Any?
     @State private var modifiers = ModifierKey.allCases.map(LoneKey.init)
@@ -202,7 +181,7 @@ struct ShortcutField: View {
         } label: {
             Text(
                 recording
-                    ? (allowsLone ? "Press a shortcut or a modifier…" : "Press a shortcut…")
+                    ? "Press a shortcut or a modifier…"
                     : shortcut?.label ?? "Click to set"
             )
             .frame(minWidth: minWidth)
@@ -250,7 +229,7 @@ struct ShortcutField: View {
             return true
         }
         let held = ModifierKey.held(in: event.modifierFlags)
-        for index in modifiers.indices where allowsLone && modifiers[index].modifiers(held) == .released {
+        for index in modifiers.indices where modifiers[index].modifiers(held) == .released {
             shortcut = .modifier(modifiers[index].key)
             stop()
         }

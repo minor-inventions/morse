@@ -23,8 +23,7 @@ stands; update it in the PR that changes it.
   whether ten testers have it.
 - **Week 4, launch:** not started. The repo is still private.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
-  pressed by character so Dvorak works, cleanup can't change numbers or negations, ⌥⇧V
-  pastes the last dictation again, and `just check` flags new network calls without an ADR.
+  pressed by character so Dvorak works, cleanup can't change numbers or negations, and `just check` flags new network calls without an ADR.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
   0009, step 2), and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

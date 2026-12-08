@@ -4,7 +4,7 @@
 // names a `say` recording for Morse to play in place of the mic, holds the
 // dictation key (a synthetic Left ⌥) or taps it for hands-free, lets go the
 // moment the sentence ends, and watches TextEdit (or the app named by --app) until
-// the text lands. Then presses the paste-last key (⌥⇧V) and checks the text comes again.
+// the text lands, then checks what the clipboard holds.
 // Everything from the key to the paste is the real app: the trigger, Recorder,
 // the pipeline and ⌘V. Only the mic is swapped for the recording, chunked the
 // way a mic hands audio over.
@@ -14,7 +14,7 @@
 // prose) and whether it saw a password field, then Morse's own trace per span.
 //
 // Needs: Morse's key set to Left ⌥, and Accessibility for whatever runs this
-// (to press the key and read the field), and the paste-last key left at ⌥⇧V.
+// (to press the key and read the field).
 //
 // Usage: just live-test, or swiftc -o .build/live-test scripts/live-test/*.swift, then
 //        .build/live-test <Morse.app> [--runs N] [--mode hold|tap|both] [--quiet] [--speakers]
@@ -363,16 +363,6 @@ if idleSeconds > 0, let before = usage() {
     }
 }
 
-// The paste-last key: the last dictation again, into an emptied field.
-// Morse's log decides: in a password field the key can type "◊" into the field instead.
-let pressedAt = Date()
-let again = target.pasteLast()
-let morsePasted = !morseLog(containing: "pasted the last dictation again", since: pressedAt).isEmpty
-switch (morsePasted, again) {
-case (true, let ms?): print("paste-last (⌥⇧V): pasted again in \(ms) ms")
-case (true, nil): print("paste-last (⌥⇧V): Morse pasted, but nothing showed up in the field")
-case (false, _): print("paste-last (⌥⇧V): Morse didn't paste again\(again == nil ? "" : " (the key reached the field itself)")")
-}
 let clipboardWrong = results.filter { !$0.clipboardRight }.count
 let clipboardExpected = isSecure ? "clipboard put back" : "dictation left on the clipboard"
 let clipboardCount = clipboardWrong == 0 ? "every paste" : "only \(results.count - clipboardWrong) of \(results.count) pastes"

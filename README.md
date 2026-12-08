@@ -18,9 +18,8 @@ downloads its speech model (Parakeet Clean, about 440 MB) and walks you through 
 
 **The key.** Hold ⌥Space and talk; let go and the text lands. Or tap it, talk hands-free, and
 tap again to finish. In Settings → Keys you can pick another key, including a modifier on its
-own like Right ⌥ or 🌐 Fn, or use separate keys for hold and tap. ⌥⇧V pastes your last
-dictation again, for when it went to the wrong window; change it or turn it off in the same
-place.
+own like Right ⌥ or 🌐 Fn, or use separate keys for hold and tap. Your last
+dictation stays on the clipboard, so ⌘V pastes it again if it went to the wrong window.
 
 **Permissions.** Setup asks for two. Microphone, so Morse can hear you. Accessibility, so it can press
 ⌘V in the app you're in; without it Morse copies the text and you paste it yourself. A

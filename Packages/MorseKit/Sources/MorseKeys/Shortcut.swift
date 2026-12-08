@@ -61,22 +61,6 @@ public enum Shortcut: Codable, Hashable, Sendable {
     case modifier(ModifierKey)
 
     public static let optionSpace = Shortcut.combo(key: 49, modifiers: .option)
-    /// ⌥⇧V: paste the last dictation again. Key 9 is V on QWERTY; the label
-    /// names whatever it is on the user's layout.
-    public static let optionShiftV = Shortcut.combo(key: 9, modifiers: [.option, .shift])
-
-    /// A single saved shortcut, or nil if the user turned it off. `fallback`
-    /// until one is saved.
-    public static func load(from defaults: UserDefaults, key: String, default fallback: Shortcut?) -> Shortcut? {
-        guard let data = defaults.data(forKey: key) else { return fallback }
-        // Saved as off ("null") is nil, not the default; `try?` would flatten the two.
-        do {
-            return try JSONDecoder().decode(Shortcut?.self, from: data)
-        } catch {
-            return fallback
-        }
-    }
-
     /// A combination someone can set: it needs ⌃, ⌥ or ⌘. Without one, the
     /// key (or its capital, with ⇧) could no longer be typed.
     public init?(key: Int, modifiers: Modifiers) {
@@ -159,12 +143,6 @@ public struct KeyBindings: Codable, Equatable, Sendable {
         return both.isEmpty ? "Set a dictation key in Settings." : both.prefix(1).uppercased() + both.dropFirst() + "."
     }
 
-    /// The paste-last shortcut to listen for: nil when a dictation key uses the same
-    /// one, since dictation wins.
-    public func pasteLast(_ key: Shortcut?) -> Shortcut? {
-        active.values.contains { $0 == key } ? nil : key
-    }
-
     public var usesFunctionKey: Bool { active.values.contains(.modifier(.function)) }
 
     public static func load(from defaults: UserDefaults, key: String, default fallback: KeyBindings) -> KeyBindings {
@@ -172,13 +150,6 @@ public struct KeyBindings: Codable, Equatable, Sendable {
         return (try? JSONDecoder().decode(KeyBindings.self, from: data)) ?? fallback
     }
 
-    public func save(to defaults: UserDefaults, key: String) {
-        defaults.set(try? JSONEncoder().encode(self), forKey: key)
-    }
-}
-
-extension Optional where Wrapped == Shortcut {
-    /// Saves the shortcut, or that it's off.
     public func save(to defaults: UserDefaults, key: String) {
         defaults.set(try? JSONEncoder().encode(self), forKey: key)
     }
