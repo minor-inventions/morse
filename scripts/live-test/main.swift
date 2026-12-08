@@ -357,7 +357,15 @@ if idleSeconds > 0, let before = usage() {
 }
 
 // The paste-last key: the last dictation again, into an emptied field.
-print(target.pasteLast().map { "paste-last (⌥⇧V): pasted again in \($0) ms" } ?? "paste-last (⌥⇧V): nothing pasted")
+// Morse's log decides: in a password field the key can type "◊" into the field instead.
+let pressedAt = Date()
+let again = target.pasteLast()
+let morsePasted = !morseLog(containing: "pasted the last dictation again", since: pressedAt).isEmpty
+switch (morsePasted, again) {
+case (true, let ms?): print("paste-last (⌥⇧V): pasted again in \(ms) ms")
+case (true, nil): print("paste-last (⌥⇧V): Morse pasted, but nothing showed up in the field")
+case (false, _): print("paste-last (⌥⇧V): Morse didn't paste again\(again == nil ? "" : " (the key reached the field itself)")")
+}
 let unrestored = results.filter { !$0.restored }.count
 print(unrestored == 0 ? "clipboard put back after every paste" : "clipboard not put back after \(unrestored) of \(results.count) pastes")
 

@@ -1,7 +1,8 @@
 # App compatibility
 
 Where dictation works, where it breaks, and how each result was got. First pass
-2026-12-08, Debug build of `main` at 6b1d767, macOS 26, on Savi's Mac. Re-run the
+2026-12-08, Debug build of `main` at 6b1d767, macOS 26, on Savi's Mac. The password rows were
+checked again the same day on `main` at d123ead, after #77. Re-run the
 automated rows with the commands at the bottom before each release (`.agents/skills/qa`).
 
 **Marks.** ✅ checked live with `just live-test --app`: Morse played a `say` recording in
@@ -30,7 +31,7 @@ test Mac.
 | Mail | `com.apple.mail` | 🧪 prose | 🖐 | 🖐 | n/a | Yes | Not driven: the run lost the front to another app and stopped, as it should |
 | Messages | `com.apple.MobileSMS` | 🧪 prose | 🖐 | 🖐 | n/a | Mostly. A full stop on a one-line text reads stiff | Not driven: the box is a real conversation. Paste never sends |
 | Safari text box | `com.apple.Safari` | ✅ prose | ✅ 287–406 ms | ✅ | ✅ seen: field and secure input both true | Yes | A page opened from a file leaves focus in the address bar, `autofocus` or not |
-| Safari password field | | | ✅ | ❌ re-pastes it, #80 | ✅ | ❌ sent to the provider, #79 | |
+| Safari password field | | | ✅ | ✅ not pasted again since #77 (was #80) | ✅ | ✅ never sent since #77 (was #79) | Under secure input ⌥⇧V types ◊ into the field: Morse can't catch the key there |
 | Chrome text box | `com.google.Chrome` | ✅ prose | ✅ 312–464 ms | ✅ | ✅ seen: field and secure input both true | Yes | Builds its accessibility tree a second after first asked |
 | Google Docs (Chrome) | browser's | 🧪 prose | 🖐 | 🖐 | n/a | Yes | Needs a signed-in Google account |
 | Slack | `com.tinyspeck.slackmacgap` | 🧪 prose | – | – | 🖐 | Mostly, see Messages | Not installed. Electron |
@@ -53,11 +54,11 @@ installed Morse.
 
 ## Bugs found
 
-- **#79** Password-field dictations go to the cleanup provider. Reproduced in Safari: the
-  log showed `password field true, secure input true`, then `cleaned up by openai … sent
-  for filler`.
-- **#80** ⌥⇧V pastes a password-field dictation again, anywhere. `lastText` is set before
-  the history rule is checked.
+- **#79** (fixed by #77) Password-field dictations went to the cleanup provider.
+  Reproduced in Safari at 6b1d767: the log showed `password field true, secure input
+  true`, then `cleaned up by openai … sent for filler`. At d123ead: no cleanup step.
+- **#80** (fixed by #77) ⌥⇧V pasted a password-field dictation again, anywhere. At d123ead
+  Morse logs no re-paste.
 - **#81** ChatGPT is sorted as prose; its bundle ID is now `com.openai.codex`.
   `CompatTests` holds it as a known issue, and fails once it's fixed until the row moves.
 
@@ -128,6 +129,7 @@ just live-test --runs 2 --mode hold --app "Google Chrome" --open scripts/qa/pass
 ```
 
 `--app` dictates into whatever field has focus in that app, so for Notes, Slack or Mail
-click into a scratch note or draft first. Each run ends with the ⌥⇧V check, the clipboard
-check and the `front:` lines Morse logged. `just test --filter CompatTests` runs the
+click into a scratch note or draft first. Each run ends with the ⌥⇧V check (by Morse's log, since
+in a password field the key can type into the field itself), the clipboard check and the
+`front:` lines Morse logged. `just test --filter CompatTests` runs the
 bundle ID table.
