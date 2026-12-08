@@ -87,6 +87,13 @@ check: lint no-audio test build
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
+# Research tool: the eval clips through Parakeet, other local models and Deepgram's
+# streaming API: end of audio → final text (p50/p90), accuracy, peak memory. Deepgram needs
+# a key in the Keychain; `py:` models need the venv in Tools/speech-bench/python
+# (docs/research/speech-providers.md says how). `--providers parakeet` needs neither.
+speech-bench *args:
+    cd Tools/speech-bench && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run -c release speech-bench {{args}}
+
 # Record your own voice reading about 20 prompts, for `just eval --mine`.
 # Clips stay in ~/Library/Application Support/Morse/Recordings, never the repo.
 # Resume any time; `--redo <id>` records one again.

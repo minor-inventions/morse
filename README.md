@@ -80,6 +80,7 @@ daily use run `just install`, which puts a Release build in /Applications.
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just run` / `just install` | Debug build and launch / Release build into /Applications |
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed |
+| `just speech-bench` | Compares speech engines (Parakeet, other local models, Deepgram) on the eval clips. Research only |
 | `just test-e2e` | `say` speaks a prompt and Parakeet transcribes it |
 | `just live-test` | Drives the real app with recordings in place of the mic. Takes over the keyboard |
 | `just logs` | Streams the app's logs |

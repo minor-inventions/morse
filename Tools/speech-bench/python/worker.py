@@ -1,0 +1,246 @@
+"""Runs one Python speech model for `just speech-bench`, timing itself.
+
+    .venv/bin/python -I worker.py <model> [--stream]
+
+Prints READY once the model is loaded and warmed up, then for each WAV path read from
+stdin prints one JSON line: {"text", "final_ms", "first_ms"}. final_ms is end of audio
+to final text. With --stream the clip is fed at real-time speed, as a microphone would,
+and first_ms is start of the clip to the first words shown.
+
+Weights come only from the model makers' own repos, at pinned revisions (below).
+Set HF_HOME and MOONSHINE_VOICE_CACHE to keep downloads out of the repo
+(`just speech-bench` puts them under .build/).
+"""
+
+import json
+import sys
+import threading
+import time
+
+import numpy as np
+import soundfile
+
+REVISIONS = {
+    # Apache-2.0. The transformers-format repo; `qwen-asr`'s own package is CUDA-first.
+    "Qwen/Qwen3-ASR-1.7B-hf": "bcd2b5b7f32b480ab5790554cfa8347f246a14f3",
+    # Apache-2.0. Only model.safetensors (transformers) is fetched, not the vLLM copy.
+    "mistralai/Voxtral-Mini-4B-Realtime-2602": "2769294da9567371363522aac9bbcfdd19447add",
+}
+
+
+def now():
+    return time.perf_counter()
+
+
+def ms(seconds):
+    return seconds * 1000.0
+
+
+def read(path):
+    audio, rate = soundfile.read(path, dtype="float32")
+    assert rate == 16000, f"{path} is {rate} Hz"
+    return audio
+
+
+def paced(audio, chunk):
+    """Yields (chunk, index) as a mic would: each chunk once its last sample was spoken."""
+    start = now()
+    for index in range(0, len(audio), chunk):
+        piece = audio[index : index + chunk]
+        due = start + (index + len(piece)) / 16000
+        wait = due - now()
+        if wait > 0:
+            time.sleep(wait)
+        yield piece
+
+
+class Qwen:
+    def __init__(self):
+        import torch
+        from transformers import AutoModelForMultimodalLM, AutoProcessor
+
+        repo = "Qwen/Qwen3-ASR-1.7B-hf"
+        self.torch = torch
+        self.processor = AutoProcessor.from_pretrained(repo, revision=REVISIONS[repo])
+        self.model = AutoModelForMultimodalLM.from_pretrained(
+            repo, revision=REVISIONS[repo], device_map="mps", dtype=torch.float16
+        )
+
+    def run(self, path, stream):
+        audio = read(path)
+        started = now()
+        inputs = self.processor.apply_transcription_request(audio=audio).to(self.model.device, self.model.dtype)
+        with self.torch.inference_mode():
+            out = self.model.generate(**inputs, max_new_tokens=256, do_sample=False)
+        text = self.processor.decode(
+            out[:, inputs["input_ids"].shape[1] :], return_format="transcription_only"
+        )[0]
+        self.torch.mps.synchronize()
+        return {"text": text.strip(), "final_ms": ms(now() - started), "first_ms": None}
+
+
+class Voxtral:
+    def __init__(self):
+        import torch
+        from transformers import AutoProcessor, VoxtralRealtimeForConditionalGeneration
+
+        repo = "mistralai/Voxtral-Mini-4B-Realtime-2602"
+        self.torch = torch
+        self.processor = AutoProcessor.from_pretrained(repo, revision=REVISIONS[repo])
+        self.model = VoxtralRealtimeForConditionalGeneration.from_pretrained(
+            repo, revision=REVISIONS[repo], device_map="mps", dtype=torch.bfloat16
+        )
+
+    def run(self, path, stream):
+        audio = read(path)
+        if not stream:
+            started = now()
+            inputs = self.processor(audio, return_tensors="pt").to(self.model.device, self.model.dtype)
+            with self.torch.inference_mode():
+                out = self.model.generate(**inputs, max_new_tokens=256)
+            text = self.processor.batch_decode(out, skip_special_tokens=True)[0]
+            return {"text": text.strip(), "final_ms": ms(now() - started), "first_ms": None}
+        return self.stream(audio)
+
+    def stream(self, audio):
+        """Follows the streaming example in transformers' voxtral_realtime docs: overlapping
+        windows, each fed once its last real sample has been "spoken"; the right padding
+        the model needs is silence, fed at once on release."""
+        from transformers import TextIteratorStreamer
+
+        processor = self.processor
+        hop = processor.feature_extractor.hop_length
+        win = processor.feature_extractor.win_length
+        padded = np.pad(audio, (0, processor.num_right_pad_tokens * processor.raw_audio_length_per_tok))
+        clip_samples = len(audio)
+        started = now()
+        timeline = {"end": None}
+
+        def due(sample):
+            if sample <= clip_samples:
+                wait = started + sample / 16000 - now()
+                if wait > 0:
+                    time.sleep(wait)
+            elif timeline["end"] is None:
+                wait = started + clip_samples / 16000 - now()
+                if wait > 0:
+                    time.sleep(wait)
+                timeline["end"] = now()
+
+        due(processor.num_samples_first_audio_chunk)
+        first = processor(
+            padded[: processor.num_samples_first_audio_chunk],
+            is_streaming=True,
+            is_first_audio_chunk=True,
+            return_tensors="pt",
+        )
+        first = first.to(self.model.device, self.model.dtype)
+
+        def features():
+            yield first.input_features
+            frame = processor.num_mel_frames_first_audio_chunk
+            begin = frame * hop - win // 2
+            while (stop := begin + processor.num_samples_per_audio_chunk) < len(padded):
+                due(stop)
+                inputs = processor(padded[begin:stop], is_streaming=True, is_first_audio_chunk=False, return_tensors="pt")
+                yield inputs.input_features.to(self.model.device, self.model.dtype)
+                frame += processor.audio_length_per_tok
+                begin = frame * hop - win // 2
+            due(len(padded))
+
+        streamer = TextIteratorStreamer(processor.tokenizer, skip_special_tokens=True, clean_up_tokenization_spaces=True)
+        kwargs = dict(
+            input_ids=first.input_ids,
+            input_features=features(),
+            num_delay_tokens=first.num_delay_tokens,
+            streamer=streamer,
+        )
+        thread = threading.Thread(target=lambda: self.model.generate(**kwargs))
+        thread.start()
+        text, first_at = "", None
+        for piece in streamer:
+            if piece.strip() and first_at is None:
+                first_at = now()
+            text += piece
+        thread.join()
+        done = now()
+        end = timeline["end"] or (started + clip_samples / 16000)
+        return {
+            "text": text.strip(),
+            "final_ms": ms(done - end),
+            "first_ms": ms(first_at - started) if first_at else None,
+        }
+
+
+class Moonshine:
+    def __init__(self):
+        from moonshine_voice import ModelArch, Transcriber, get_model_for_language
+
+        path, arch = get_model_for_language("en", ModelArch.MEDIUM_STREAMING)
+        self.Transcriber = Transcriber
+        self.path, self.arch = path, arch
+        self.transcriber = Transcriber(model_path=path, model_arch=arch)
+
+    def run(self, path, stream):
+        audio = read(path)
+        if not stream:
+            started = now()
+            result = self.transcriber.transcribe_without_streaming(audio, 16000)
+            text = " ".join(line.text for line in result.lines)
+            return {"text": text.strip(), "final_ms": ms(now() - started), "first_ms": None}
+
+        from moonshine_voice import TranscriptEventListener
+
+        state = {"first": None, "lines": {}}
+        started = now()
+
+        class Listener(TranscriptEventListener):
+            def on_line_text_changed(self, event):
+                if event.line.text.strip() and state["first"] is None:
+                    state["first"] = now()
+                state["lines"][event.line.line_id] = event.line.text
+
+            def on_line_completed(self, event):
+                state["lines"][event.line.line_id] = event.line.text
+
+        transcriber = self.transcriber
+        listener = Listener()
+        transcriber.add_listener(listener)
+        transcriber.start()
+        for piece in paced(audio, 1600):
+            transcriber.add_audio(piece, 16000)
+        end = now()
+        transcriber.stop()
+        done = now()
+        transcriber.remove_listener(listener)
+        text = " ".join(state["lines"].values())
+        return {
+            "text": text.strip(),
+            "final_ms": ms(done - end),
+            "first_ms": ms(state["first"] - started) if state["first"] else None,
+        }
+
+
+def main():
+    name = sys.argv[1]
+    stream = "--stream" in sys.argv
+    base = name.removesuffix("-stream")
+    try:
+        engine = {"qwen3-asr": Qwen, "voxtral": Voxtral, "moonshine": Moonshine}[base]()
+    except Exception as error:  # noqa: BLE001 - report any load failure to the bench
+        print(f"ERROR loading {name}: {error!r}", flush=True)
+        return
+    print("READY", flush=True)
+    for line in sys.stdin:
+        path = line.strip()
+        if not path:
+            continue
+        try:
+            reply = engine.run(path, stream)
+        except Exception as error:  # noqa: BLE001
+            reply = {"text": "", "final_ms": 0, "first_ms": None, "error": repr(error)}
+        print(json.dumps(reply), flush=True)
+
+
+if __name__ == "__main__":
+    main()
