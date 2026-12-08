@@ -1,38 +1,32 @@
 # Morse
 
-Dictation for talking to AI tools. Hold ⌥Space, say what you want, let go, and the text is
-pasted into whatever app you're in: Claude Code, Cursor, ChatGPT, a terminal. Or tap it, talk
-hands-free, and tap again. Pick any key in Settings, even right ⌥ or 🌐 Fn on its own.
+Dictation for talking to AI tools on a Mac. Hold ⌥Space, say what you want, let go, and the
+text is pasted into the app in front: Claude Code, Cursor, ChatGPT, a terminal. Speech is
+turned into text on your Mac. Open source, MIT.
 
-It runs on your Mac. Your voice never leaves it, and there's no account or subscription. If
-you turn on cleanup in Settings, the text of what you said goes to the model you pick
-(Anthropic, OpenAI, OpenRouter, Gemini, Groq, or Ollama or LM Studio on your Mac) with your own key, and comes back with
-the grammar fixed and the repeats cut.
+It's early. Where it's headed: [VISION.md](VISION.md).
 
-Early. Right now it turns speech into text with Parakeet running on the Mac's Neural Engine
-(through [FluidAudio](https://github.com/FluidInference/FluidAudio)), using a model trained
-for dictation that drops the "um"s and false starts. It writes "use effect" as `useEffect`
-from a word list you can add to. Next: getting your file and project names right without
-you listing them. Where it's headed: [VISION.md](VISION.md).
+## Use it
 
-## Run it
+[Download Morse.dmg](https://github.com/saviii/morse-releases/releases/latest/download/Morse.dmg),
+open it and drag Morse to Applications. You need macOS 15 or later on Apple Silicon.
 
-You need macOS 15 or later on Apple Silicon, Xcode, and `brew install xcodegen just`.
+Morse lives in the menu bar as a dot and a dash. The dash waves while it listens, breaks into
+three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
+the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
+downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 
-```bash
-just run
-```
+**The key.** Hold ⌥Space and talk; let go and the text lands. Or tap it, talk hands-free, and
+tap again to finish. In Settings → Keys you can pick another key, including a modifier on its
+own like Right ⌥ or 🌐 Fn, or use separate keys for hold and tap.
 
-Morse lives in the menu bar as `·–`. It turns to `●` while it's listening and `…` while it's
-working. The first launch downloads the speech models (about 500 MB).
+**Permissions.** Setup asks for two. Microphone, so Morse can hear you. Accessibility, so it can press
+⌘V in the app you're in; without it Morse copies the text and you paste it yourself. A
+modifier on its own as the key also needs Accessibility.
 
-macOS asks for two permissions. Microphone, so it can hear you, and Accessibility, so it can
-press ⌘V in the app you're using. Without Accessibility it still works but copies the text
-instead of pasting it.
-
-## Your words
-
-Morse ships with a list of common developer words. Add your own to
+**Your words.** Morse knows about 200 common developer words and writes "use effect" as
+`useEffect`. When Claude Code is running in the terminal in front, it also learns that
+project's file and function names. Add your own in Settings → Words, or in
 `~/Library/Application Support/Morse/words.txt`, one per line, how you say it and how it's
 written:
 
@@ -41,11 +35,109 @@ app model dot swift -> AppModel.swift
 fluid audio -> FluidAudio
 ```
 
-Spell letters out with spaces (`g h -> gh`). Changes apply to your next dictation.
+Got a word wrong? Click it in the menu bar popover to fix it for next time. Fixes like
+`localhost:3000`, `--release` or `API_KEY` only happen in terminals, code editors and AI chat
+apps; in Notes or Mail, what you said stays as you said it.
 
-Building it yourself? The project signs with the maintainer's Apple team. Change
-`DEVELOPMENT_TEAM` in `project.yml` to yours.
+**Cleanup (optional, off by default).** Settings → Cleanup → "Clean up what I say" sends the
+text of each dictation to a language model you pick, with your own key, to fix grammar and
+cut repeats: Anthropic, OpenAI, OpenRouter, Google Gemini, Groq, Ollama or LM Studio on your
+Mac, or any server that speaks OpenAI's API. If the model is slow, Morse pastes your text
+without it.
+
+**Privacy.** Your voice never leaves the Mac, and Morse listens only while you hold the key
+or have tapped it on. Morse doesn't store or log what you said (Home lists your dictations
+since Morse started, in memory only). It goes online for three things: downloading speech
+models, cleanup if you turn it on (text only, to the provider you picked), and a daily update
+check. No account, no subscription. The decisions behind each network call are in
+[docs/adr](docs/adr/).
+
+**Updates.** Morse checks for a new version about once a day and asks before installing it.
+"Check for Updates…" in the menu bar popover checks now. What a check sends:
+[ADR 0010](docs/adr/0010-update-checks.md).
+
+## Build it
+
+You need macOS 15 or later on Apple Silicon, Xcode 26 or later, and:
+
+```bash
+brew install xcodegen just
+```
+
+```bash
+just run
+```
+
+That generates `Morse.xcodeproj` from `project.yml`, builds a Debug app and launches it.
+Builds are signed with the maintainer's Apple team; to build your own, change
+`DEVELOPMENT_TEAM` in `project.yml` to yours. Debug builds transcribe 2–4× slower, so for
+daily use run `just install`, which puts a Release build in /Applications.
+
+| Command | What it does |
+|---|---|
+| `just` | Lists every recipe |
+| `just check` | Format check, no audio files in git, unit tests, app build. Run before every commit |
+| `just test` | Unit tests for `Packages/MorseKit` |
+| `just run` / `just install` | Debug build and launch / Release build into /Applications |
+| `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed |
+| `just test-e2e` | `say` speaks a prompt and Parakeet transcribes it |
+| `just live-test` | Drives the real app with recordings in place of the mic. Takes over the keyboard |
+| `just logs` | Streams the app's logs |
+| `just format` | Fixes formatting |
+| `just release <version>` | Signed, notarized DMG and update feed. Needs the maintainer's keys |
+
+The full list, with flags, is in [AGENTS.md](AGENTS.md).
+
+### How a dictation works
+
+```
+key down  → record (16 kHz mono, MorseAudio)
+key up    → too quiet? stop here: silence never reaches a model
+          → Parakeet on the Neural Engine, listening for your words (MorseSpeech, FluidAudio)
+          → spelling: starter words, project names, your words, your fixes
+          → text rules like localhost:3000 (terminals, editors, AI chats only)
+          → cleanup by your model, if it's on
+          → paste with ⌘V, then put your clipboard back (MorseInsert)
+```
+
+`MorsePipeline` runs everything from the audio to the text, and both the app and `just eval`
+use it. Without cleanup, text lands about 230–265 ms after the key comes up
+([ADR 0009](docs/adr/0009-fast-cleanup.md)). The text stages are explained in
+[ADR 0005](docs/adr/0005-text-stages.md), and how speed is measured in
+[ADR 0006](docs/adr/0006-latency-trace.md).
+
+### Where things live
+
+- `App/`: the thin Mac app (menu bar, pill, Settings, hotkey, `AppModel.swift`).
+- `Packages/MorseKit/`: all the logic, split into targets that test without the app.
+  [AGENTS.md](AGENTS.md) says what each one does.
+- `evals/`: test sets for `just eval`.
+- `scripts/`: the release script, the live test and the drawing of the mark.
+- `docs/`: the plan, decisions and research. Start at [docs/README.md](docs/README.md).
+
+### Tests and evals
+
+`just test` runs the unit tests in a few seconds and needs no permissions. While working on
+one area, run one suite: `cd Packages/MorseKit && swift test --filter <Name>`.
+
+`just eval` scores dictation on 30 synthetic prompts (spoken by `say`) and downloads the
+speech model once. `--set evals/holdout.json` uses prompts no word list was written against,
+and `--set evals/prose.json` checks that everyday sentences come through unchanged.
+`just record-evals` records your own voice for `just eval --mine`; the clips stay in
+Application Support and never go in the repo.
+
+### Releases
+
+`just release <version>` builds a signed, notarized DMG and an update feed and uploads
+nothing. Downloads and the feed are published to
+[saviii/morse-releases](https://github.com/saviii/morse-releases). Steps and one-time setup:
+[docs/RELEASING.md](docs/RELEASING.md).
+
+### Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md), then [AGENTS.md](AGENTS.md) for the rules and
+[SCOPE.md](SCOPE.md) for what's being built now.
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).

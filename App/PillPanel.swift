@@ -277,10 +277,16 @@ struct PillView: View {
                 )
                 .accessibilityLabel("Morse can't hear its key in this app")
         case .idle:
-            Capsule()
-                .fill(.black.opacity(0.28))
-                .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
-                .frame(width: 40, height: 8)
+            // The mark, faint (decision record 11).
+            Mark.idle.view(height: 8)
+                .foregroundStyle(.white.opacity(0.65))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule()
+                        .fill(.black.opacity(0.28))
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+                )
                 .accessibilityLabel("Morse")
         case .listening:
             LevelBars(levels: model.levels)
@@ -316,7 +322,10 @@ struct PillView: View {
             .accessibilityLabel("Morse is listening hands-free")
         case .problem(let problem):
             HStack(spacing: 8) {
-                Circle().fill(.orange).frame(width: 7, height: 7)
+                // The ! sits in the mark's full 22 pt box; trim the empty sides.
+                Mark.problem.view(height: 12).foregroundStyle(.white)
+                    .padding(.horizontal, -4)
+                    .accessibilityHidden(true)
                 Text(problem.message)
                     .font(.system(size: 12))
                     .foregroundStyle(.white)
@@ -408,16 +417,20 @@ private struct HUD: View {
     }
 }
 
-/// The live voice level: one bar per recent reading, newest on the right.
+/// The live voice level: one bar per recent reading, newest on the right, after the
+/// mark's dot. The dash has come alive, as in the menu bar (decision record 11).
 private struct LevelBars: View {
     let levels: [Double]
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(levels.indices, id: \.self) { index in
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(.white)
-                    .frame(width: 3, height: 3 + 13 * levels[index])
+        HStack(spacing: 5) {
+            Circle().fill(.white).frame(width: 5, height: 5)
+            HStack(spacing: 2) {
+                ForEach(levels.indices, id: \.self) { index in
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(.white)
+                        .frame(width: 3, height: 3 + 13 * levels[index])
+                }
             }
         }
         .frame(height: 16)

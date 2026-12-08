@@ -201,11 +201,12 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             try? await Task.sleep(for: .milliseconds(100))
             model.simulate(.up(.main))
             try? await Task.sleep(for: .seconds(1.5))
-            log.notice("hands-free: mark \(model.mark, privacy: .public), status \(model.status, privacy: .public)")
+            let mark = model.mark.rawValue
+            log.notice("hands-free: mark \(mark, privacy: .public), status \(model.status, privacy: .public)")
             await shootPopover(folder.appendingPathComponent("popover-hands-free.png"))
             model.simulate(.escape)
             try? await Task.sleep(for: .milliseconds(300))
-            log.notice("after Esc: mark \(model.mark, privacy: .public)")
+            log.notice("after Esc: mark \(model.mark.rawValue, privacy: .public)")
             await shootPopover(folder.appendingPathComponent("popover-after-esc.png"))
         }
 

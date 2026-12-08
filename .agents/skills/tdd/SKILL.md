@@ -11,7 +11,7 @@ Testing (`import Testing`, `@Test`, `#expect`, `#require`), not XCTest.
 | Command | What |
 |---|---|
 | `just test` | Run the MorseKit tests |
-| `just check` | Everything CI runs: build, tests, lint. Must pass before any commit |
+| `just check` | Format lint, no audio in git, tests, app build. Must pass before any commit |
 
 ## Agree the seams first
 
