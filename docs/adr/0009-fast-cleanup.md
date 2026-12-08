@@ -55,7 +55,7 @@ protocol. The stage gets these steps, in the order we build them:
    sees: the text is still pasted once, when the reply is complete and has passed the
    "adds nothing" check.
 
-2. **Skip cleanup when there's nothing to clean** (built, PR after #55). `CleanupGate` in
+2. **Skip cleanup when there's nothing to clean** (built, PR #59). `CleanupGate` in
    MorseCore is a pure function: no model, no network, under 0.3 ms. It runs on the text
    after the rules stage and sends it to the model when it finds any of these, by name:
    - **filler**: "um", "uh", "hmm", "you know", "like," "basically", a cut-off word, or a
