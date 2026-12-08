@@ -16,14 +16,17 @@ build for the live numbers, with nothing else dictating. Rows from another Mac a
 
 ## Accuracy
 
-| Version | WER synthetic | WER holdout | Code-word prompts wrong (synthetic / holdout) | WER prose | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
-|---|---|---|---|---|---|---|---|---|---|
-| 0.3.4 | 26.4% | 28.5% | 20 of 30 / 17 of 20 | 3.8% | 1 | pending live run | pending live run | pending live run | pending live run |
+Pairs are synthetic / holdout.
 
-0.3.4's rows were measured at `6b1d767`, seven commits after the tag. None of those commits
-changed the pipeline (`git diff v0.3.4 6b1d767 -- Packages/MorseKit/Sources` touches only
-the history list rule and the download pill); the app changes are a file split and a key
-binding fix.
+| Version | WER (%) | WER outside code words (%) | Code words written wrong | Code words misheard | Code-word prompts wrong | WER prose | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | 1 | pending live run | pending live run | pending live run | pending live run |
+
+0.3.4's rows were measured after the tag: the accuracy row at `6b1d767`, seven commits
+later, and its split columns at `d123ead`, which gives the same WER. None of those commits
+changed the pipeline (`git diff v0.3.4 d123ead -- Packages/MorseKit/Sources` touches only the
+history list rule, the download pill and the scoreboard's own eval output); the app changes
+are a file split, a key binding fix and one log line.
 
 ## What each number is
 
@@ -49,9 +52,31 @@ number Activity Monitor shows).
 expected text, after Morse's word list and text rules, the way `just eval` scores it.
 Synthetic is 30 coding prompts, holdout 20 coding prompts no word list was written for,
 prose 15 everyday sentences. A code-word prompt is wrong if any of its code words
-(`useEffect`, `AppModel.swift`) isn't spelled exactly. All of them are `say` voices. Parakeet's own time per clip is checked too (`transcribeP95Ms` in the
-budgets). `just speech-bench` measures the same thing but is for comparing engines, so the
+(`useEffect`, `AppModel.swift`) isn't spelled exactly. All of them are `say` voices.
+Parakeet's own time per clip is checked too (`transcribeP95Ms` in the budgets). `just speech-bench` measures the same thing but is for comparing engines, so the
 board uses `just eval`, which runs the pipeline the app runs.
+
+**WER outside code words** scores only the ordinary English in the coding prompts, which
+is the speech model's hearing. A **code word written wrong** came out with every letter
+right but the spaces, dots or capitals off ("app model.swift" for `AppModel.swift`, "audio
+dot loudness"); the word list and rules own those. A **misheard** code word has different
+letters ("parapet speech" for `ParakeetSpeech`). Extra words a code word was split into
+("get user by id" for `getUserById`) count against the code word.
+
+### Where 0.3.4's 26% goes
+
+Ordinary words in the coding prompts are 3.7% wrong (5.4% in holdout, 2.7% in prose). The
+rest, 89% of synthetic's errors and 87% of holdout's, are code words. WER also counts a code
+word split into four words as four errors, so the code words weigh more in it than they do
+for someone reading the text. Of the 23 code words synthetic missed, 17 were heard right and
+written wrong. Holdout's 20 split evenly. About half of the misheard ones look like `say`
+reading raw strings oddly: `package.json` as "package dot just", plus `tsconfig`, `Dockerfile`
+and `txt`. That's a judgement from the text; only real recordings can settle it.
+
+Re-running every prompt in each voice on its own moves WER by up to 6 points (synthetic
+25.9–31.9%, holdout 25.8–28.5%, prose 2.5–4.5%), and the code-word losses show up in all
+three voices. So the cheapest gains are in writing code words (the word list and rules), not
+in the speech model.
 
 **Gate missed** is messy dictations in `evals/cleanup.json` that the gate let through
 without cleanup and that were still messy as heard.

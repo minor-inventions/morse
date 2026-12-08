@@ -13,11 +13,20 @@ public struct ClipResult: Sendable, Equatable {
     public var fired: [String: Int]
     /// Time in the rules stage.
     public var rulesMicroseconds: Int
+    /// `errors` on the words outside code words only.
+    public var plain: WordErrors
+    /// Missed code words, by how they went wrong.
+    public var writtenWrong: Int
+    public var misheard: Int
 
     public init(
         id: String, heard: String, missing: [String], errors: WordErrors, milliseconds: Int?,
-        fired: [String: Int] = [:], rulesMicroseconds: Int = 0
+        fired: [String: Int] = [:], rulesMicroseconds: Int = 0, plain: WordErrors? = nil, writtenWrong: Int = 0,
+        misheard: Int = 0
     ) {
+        self.plain = plain ?? errors
+        self.writtenWrong = writtenWrong
+        self.misheard = misheard
         self.id = id
         self.heard = heard
         self.missing = missing
@@ -49,6 +58,15 @@ public struct Report: Sendable {
         return max(0, 1 - Double(errors) / Double(words))
     }
 
+    /// Word accuracy on the words outside code words: how well plain English was heard.
+    public var plainWordAccuracy: Double { accuracy(clips.map(\.plain)) }
+
+    /// Code words heard right but spaced, dotted or capitalized wrong, across all clips.
+    public var codeWordsWrittenWrong: Int { clips.map(\.writtenWrong).reduce(0, +) }
+
+    /// Code words whose letters came out different, across all clips.
+    public var codeWordsMisheard: Int { clips.map(\.misheard).reduce(0, +) }
+
     /// Clips the pipeline skipped as silence. They count as misses, not in the timing.
     public var skipped: Int { clips.filter { $0.milliseconds == nil }.count }
 
@@ -77,7 +95,9 @@ public struct Report: Sendable {
     public var summary: String {
         """
         Code words all right:  \(allCodeWordsRight)/\(prompts) prompts
-        Word accuracy:         \(String(format: "%.1f", wordAccuracy * 100))%
+        Word accuracy:         \(String(format: "%.1f", wordAccuracy * 100))%, \
+        \(String(format: "%.1f", plainWordAccuracy * 100))% outside code words
+        Code words missed:     \(codeWordsWrittenWrong) written wrong (heard right), \(codeWordsMisheard) misheard
         Transcription time:    median \(medianMilliseconds) ms, worst \(worstMilliseconds) ms per clip
         Rules fired:           \(firedSummary) (worst \(worstRulesMicroseconds) µs per clip)
         """ + (skipped > 0 ? "\nNever reached the model: \(skipped) clips (too quiet or too short)" : "")

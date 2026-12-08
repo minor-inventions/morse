@@ -165,13 +165,17 @@ func main() async throws {
         case .paste(let text): heard = text
         case .skip(let reason): heard = "(nothing: \(reason))"
         }
+        let misses = prompt.codeWords.compactMap { Score.miss($0, in: heard) }
         let result = ClipResult(
             id: prompt.id, heard: heard,
             missing: Score.missingCodeWords(in: heard, codeWords: prompt.codeWords),
             errors: Score.wordErrors(heard: heard, expected: prompt.expected),
             milliseconds: dictation.took?.milliseconds,
             fired: Revision(heard, changes: dictation.changes).counts.filter { $0.key != TextRules.spelling },
-            rulesMicroseconds: Int(dictation.rulesTook / .microseconds(1)))
+            rulesMicroseconds: Int(dictation.rulesTook / .microseconds(1)),
+            plain: Score.split(heard: heard, expected: prompt.expected, codeWords: prompt.codeWords).plain,
+            writtenWrong: misses.filter { $0 == .writtenWrong }.count,
+            misheard: misses.filter { $0 == .misheard }.count)
         results.append(result)
         if let label = prompt.cleanup {
             let gateStarted = ContinuousClock.now
@@ -194,7 +198,12 @@ func main() async throws {
             print("\(mark) \(prompt.id) (\(result.milliseconds.map { "\($0) ms" } ?? "never reached the model"))")
             print("    expected: \(prompt.expected)")
             print("    heard:    \(heard)")
-            if !result.missing.isEmpty { print("    missed:   \(result.missing.joined(separator: ", "))") }
+            if !result.missing.isEmpty {
+                let kinds = result.missing.map { word in
+                    "\(word) (\(Score.miss(word, in: heard) == .writtenWrong ? "written wrong" : "misheard"))"
+                }
+                print("    missed:   \(kinds.joined(separator: ", "))")
+            }
             if let decision = gate.last, decision.id == prompt.id {
                 let names = decision.signals.sorted().map(\.rawValue).joined(separator: ", ")
                 print(

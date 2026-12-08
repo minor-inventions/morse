@@ -106,6 +106,11 @@ public struct EvalSummary: Sendable, Codable, Equatable {
     public var wordAccuracy: Double
     /// Word error rate: 1 - word accuracy.
     public var wordErrorRate: Double
+    /// The same, on the words outside code words only.
+    public var plainWordErrorRate: Double
+    /// Missed code words heard right but written wrong, and misheard.
+    public var codeWordsWrittenWrong: Int
+    public var codeWordsMisheard: Int
     public var transcribeMedianMilliseconds: Int
     public var transcribeP95Milliseconds: Int
     /// Loading the speech model from files already on the Mac.
@@ -124,6 +129,9 @@ public struct EvalSummary: Sendable, Codable, Equatable {
         codeWordsRight = report.allCodeWordsRight
         wordAccuracy = report.wordAccuracy
         wordErrorRate = 1 - report.wordAccuracy
+        plainWordErrorRate = 1 - report.plainWordAccuracy
+        codeWordsWrittenWrong = report.codeWordsWrittenWrong
+        codeWordsMisheard = report.codeWordsMisheard
         let times = report.clips.compactMap(\.milliseconds)
         transcribeMedianMilliseconds = percentile(times, 0.5)
         transcribeP95Milliseconds = percentile(times, 0.95)
