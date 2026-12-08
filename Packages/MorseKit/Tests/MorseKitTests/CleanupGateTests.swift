@@ -40,6 +40,14 @@ import Testing
             ("send it to Sarah I mean Priya", .correction),
             ("the fix is basically to retry the request once", .filler),
             ("I think we should, ship the update on Friday.", .filler),
+            // From review: no commas at all.
+            ("we should ship it on tuesday no wednesday", .correction),
+            ("send it to the red folder no the blue one", .correction),
+            ("it was like really slow", .filler),
+            ("we need to we need to fix it", .repeated),
+            ("meet on tuesday - no - wednesday", .correction),
+            ("it ain’t done", .casual),
+            ("Uh-huh, that works.", .filler),
             ("the new layout is, a lot easier to read.", .filler),
         ])
     func catches(text: String, signal: CleanupGate.Signal) {
@@ -68,6 +76,11 @@ import Testing
             "I'm sorry for the delay.",
             "No problem, I'll do it.",
             "I mean to call her tomorrow.",
+            "The answer is no.",
+            "SSH into the box with -i id_rsa.",
+            "Build it with cargo build --release and check the size.",
+            "There's no rush, take your time.",
+            "We have no plans this weekend.",
             "wait for the build to finish then run the tests again",
             "",
         ])
@@ -83,6 +96,9 @@ import Testing
             ("is it ready?", "Is it ready?"),
             ("iPhone sales are up", "iPhone sales are up."),
             ("useEffect runs twice", "useEffect runs twice."),
+            ("what does this do", "What does this do?"),
+            ("github.com is down", "github.com is down."),
+            (" hello world", "Hello world."),
             ("", ""),
         ])
     func finished(text: String, expected: String) {

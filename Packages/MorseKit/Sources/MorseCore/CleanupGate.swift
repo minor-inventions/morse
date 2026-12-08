@@ -56,15 +56,23 @@ public enum CleanupGate {
     /// The speech model often writes "the build is green" for a whole sentence.
     /// A first word with a capital inside ("iPhone", "useEffect") is left alone.
     public static func finished(_ text: String) -> String {
-        var text = text
-        if let first = text.split(separator: " ").first, first.allSatisfy({ !$0.isUppercase }),
-            let letter = first.first, letter.isLowercase
-        {
+        var text = text.trimmingCharacters(in: .whitespaces)
+        guard let first = text.split(separator: " ").first else { return text }
+        // Plain words only: not "github.com/foo", "iPhone" or "useEffect".
+        if first.allSatisfy({ $0.isLetter && !$0.isUppercase || $0 == "'" }), let letter = first.first {
             text = letter.uppercased() + text.dropFirst()
         }
-        if let last = text.last, last.isLetter || last.isNumber { text += "." }
+        if let last = text.last, last.isLetter || last.isNumber {
+            text += questions.contains(first.lowercased()) ? "?" : "."
+        }
         return text
     }
+
+    /// First words of a question the speech model left unpunctuated.
+    static let questions: Set<String> = [
+        "what", "what's", "how", "why", "where", "when", "who", "which", "can", "could", "would", "should", "do",
+        "does", "did", "is", "are", "will", "won't", "isn't", "aren't", "don't", "doesn't", "didn't",
+    ]
 }
 
 /// A word, lowercased, and what punctuation sits on each side of it.
@@ -85,17 +93,21 @@ private struct Word {
         func finish() {
             guard !current.isEmpty else { return }
             let cut = current.hasSuffix("-")
-            let word = current.trimmingCharacters(in: CharacterSet(charactersIn: "-'’"))
+            let word = current.trimmingCharacters(in: CharacterSet(charactersIn: "-'"))
+            let dashes = current.allSatisfy { $0 == "-" }
             current = ""
-            guard !word.isEmpty else { return }
+            guard !word.isEmpty else {
+                // A dash on its own is a pause: "tuesday - no - wednesday". A flag's dash ("-i") isn't.
+                if dashes, pause == .none, !words.isEmpty { pause = .comma }
+                return
+            }
             if !words.isEmpty { words[words.count - 1].after = pause }
             words.append(Word(text: word.lowercased(), before: pause, after: .stop, cut: cut))
             pause = .none
         }
         for character in text {
             if character.isLetter || character.isNumber || character == "'" || character == "’" || character == "-" {
-                if character == "-", current.isEmpty { continue }
-                current.append(character)
+                current.append(character == "’" ? "'" : character)
                 continue
             }
             finish()
@@ -142,7 +154,10 @@ private struct At {
     ]
 
     var isFiller: Bool {
-        if Self.sounds.contains(word.text) || word.cut { return true }
+        // "uh-huh", "um-hmm" come through as one word.
+        if word.text.split(separator: "-").contains(where: { Self.sounds.contains(String($0)) }) || word.cut {
+            return true
+        }
         if word.after == .comma, Self.joining.contains(word.text) { return true }
         switch word.text {
         case "like":
@@ -150,6 +165,10 @@ private struct At {
             return word.before == .comma || word.after == .comma
                 || (word.before == .stop && word.after != .stop)
                 || ["and", "but", "so", "um", "uh"].contains(word(-1) ?? "")
+                // "it was like really slow"; a simile ("it was like a dream") is only a wasted call.
+                || ["was", "is", "were", "are", "it's", "that's", "i'm", "he's", "she's", "we're", "they're"]
+                    .contains(word(-1) ?? "")
+                || ["really", "so", "totally", "super", "just", "literally"].contains(word(1) ?? "")
         case "you" where starts("you know"):
             // ", you know," but not "as you know," "do you know" or "let you know."
             let guarded = ["as", "do", "did", "don't", "if", "let", "would", "will", "you'll", "i'll", "to", "what"]
@@ -173,9 +192,11 @@ private struct At {
     var isRepeat: Bool {
         guard let next = word(1) else { return false }
         if next == word.text, !Self.meantTwice.contains(word.text), !word.text.allSatisfy(\.isNumber) { return true }
-        // "I think I think", "we should, we should".
-        if let second = word(2), let fourth = word(3), word.text == second, next == fourth, word.text != next {
-            return !word.text.allSatisfy(\.isNumber)
+        // "I think I think", "we need to we need to": two to four words said again.
+        for length in 2...4 where index + 2 * length <= words.count {
+            let first = words[index..<index + length].map(\.text)
+            let again = words[index + length..<index + 2 * length].map(\.text)
+            if first == again, !first.allSatisfy({ $0.allSatisfy(\.isNumber) }) { return true }
         }
         return false
     }
@@ -213,7 +234,16 @@ private struct At {
         switch word.text {
         case "no", "nope":
             // "at 3, no, at 4", "Tuesday. No, Wednesday"; never "there's no time" or a reply that opens with "No".
-            return word.before == .comma || (opensSentence && index > 0) || ["no", "wait", "sorry"].contains(next)
+            // Without commas too ("tuesday no wednesday"): anything but the everyday "no" after these.
+            let everyday: Set = [
+                "is", "was", "are", "there's", "there", "have", "has", "had", "with", "of", "for", "at", "by", "in",
+                "on", "and", "or", "but", "say", "said", "says", "yes", "oh", "to", "got", "get", "it's", "that's",
+                "were", "need", "want", "so", "make", "made", "absolutely", "definitely", "just", "means",
+            ]
+            if word.before == .comma || (opensSentence && index > 0) || ["no", "wait", "sorry"].contains(next) {
+                return true
+            }
+            return word.before == .none && index > 0 && !everyday.contains(before)
         case "wait":
             // "at six wait make it seven"; not "wait for the build" or "we should wait".
             let waiting: Set = [

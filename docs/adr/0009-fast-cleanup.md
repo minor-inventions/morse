@@ -75,14 +75,17 @@ protocol. The stage gets these steps, in the order we build them:
    everyday uses instead ("is actually cheaper", "wait for the build", "I'm sorry for").
    Text with none of these is pasted as heard, with nothing sent. In prose and chat
    apps it first gets the two things cleanup did that it still needs: a capital first letter
-   and an ending, since Parakeet often writes "the build is green" for a whole sentence.
+   and an ending (a question mark after "what", "how", "can" and the like), since Parakeet
+   often writes "the build is green" for a whole sentence.
    Code places get nothing changed, so `git status` stays as it is.
 
    The log says which way it went, by name only: "cleanup skipped: nothing to clean,
    nothing sent", or the signals on the "cleaned up by" line ("sent for filler,
    correction"). The popover adds "nothing to clean up". No "Always clean up" switch: the
    Cleanup page has one switch by design (the minimal-UI rule in AGENTS.md), and nobody
-   has asked to send clean text. `Pipeline(skipsCleanText: false)` keeps the old behaviour for tests.
+   has asked to send clean text. `Pipeline(skipsCleanText: false)` keeps the old behaviour
+   for tests. One side effect: a key that stops working shows up on the next dictation
+   that's sent, not on clean ones, since those never reach the provider.
 
    Measured with `evals/cleanup.json`: 20 clean dictations and 20 messy ones (fillers,
    repeats, corrections, false starts, a ramble), spoken by `say`, through Parakeet, then
@@ -95,9 +98,10 @@ protocol. The stage gets these steps, in the order we build them:
    - On the written text of every set (what Parakeet would write if it kept every word), it
      sends all 20 messy prompts and skips 64 of the 65 clean ones in the synthetic, holdout
      and prose sets ("I had to dash, I think…" reads as a false start and is sent).
-   - A skipped dictation's text is ready a median 61 ms after release (worst 115 ms) in
-     the eval, the same as with cleanup off, so release → paste is the ~230–265 ms of
-     cleanup off (PR #47) plus the gate's 0.3 ms.
+   - A skipped dictation's text is ready a median 61–77 ms after release (worst 115–171
+     ms, over three runs) in the eval, the same as with cleanup off, so release → paste is
+     the ~230–265 ms of cleanup off (PR #47) plus the gate's 0.3 ms. Not yet measured
+     live with `just live-test-release`.
 
    `say` doesn't hesitate like a person, so these are a floor for how messy real speech
    is. Savi's hand test is the check on a real voice; the log's signal names show what the
