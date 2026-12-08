@@ -1,0 +1,227 @@
+import AVFoundation
+import AppKit
+import Carbon
+import MorseAudio
+import MorseContext
+import MorseCore
+import MorseInsert
+import MorseKeys
+import MorseModels
+import MorsePipeline
+import MorseSpeech
+import Observation
+
+/// Hold the dictation key and talk, or tap it to talk hands-free:
+/// record → transcribe → paste.
+@MainActor
+@Observable
+final class AppModel {
+    enum Phase { case loading, idle, listening, working, problem }
+
+    var phase = Phase.loading {
+        didSet {
+            if phase != .problem { currentProblem = nil }
+            if phase != .working {
+                slowCleanup?.cancel()
+                slowCleanup = nil
+                cleaningWith = nil
+            }
+            showPill()
+        }
+    }
+    /// Who cleanup is waiting on, once it has taken longer than `slowCleanupAfter`.
+    var cleaningWith: String?
+    var slowCleanup: Task<Void, Never>?
+    /// Fast cleanups (most under a second) never name anyone; a slow one says who it waits
+    /// on, so it doesn't look stuck.
+    static let slowCleanupAfter: Duration = .milliseconds(1500)
+
+    /// What went wrong, while `phase` is `.problem`: shown in the pill with its fix.
+    var currentProblem: Problem?
+    /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
+    /// macOS then hides key presses from Morse, so the pill shows a lock.
+    var blockedBy: String?
+    /// Opens Morse Settings. Set by the menu bar label, which can open windows.
+    @ObservationIgnored var openSettings: () -> Void = {}
+    var status = "Getting ready…"
+    var lastText: String?
+    /// Home and the popover: the last week of what you said, read back at launch
+    /// (docs/adr/0013-local-history.md).
+    var recent = RecentDictations()
+    /// Where history is kept. A snapshot run gets a throwaway file, never the real one.
+    let history: HistoryFile =
+        AppDefaults.snapshotting
+        ? HistoryFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-history.json"))
+        : .standard
+    /// Preferences key for the history switch.
+    static let historyKey = "keepHistory"
+    /// Home's switch: keep the last week on this Mac. On by default. Off deletes the file;
+    /// this run's dictations stay listed until Morse quits.
+    var keepHistory: Bool {
+        didSet {
+            guard keepHistory != oldValue else { return }
+            AppDefaults.shared.set(keepHistory, forKey: Self.historyKey)
+            if keepHistory { saveHistory() } else { clearHistoryFile() }
+        }
+    }
+    /// At key-down: secure input was on, or the focused field was a password field.
+    /// Then nothing from this dictation is listed or kept.
+    var secureInput = false
+    var passwordField = false
+    /// The app in front when the key went down: where the text is going.
+    var frontName = ""
+    var frontBundleID: String?
+
+    /// The menu bar mark: idle, listening, working, or something's wrong
+    /// (decision record 11). Each is a template image in `Assets.xcassets`.
+    var mark: Mark {
+        switch phase {
+        case .idle: .idle
+        case .listening: .listening
+        case .loading, .working: .working
+        case .problem: .problem
+        }
+    }
+
+    /// Preferences key for the dictation keys.
+    static let keysKey = "dictateKeys"
+
+    /// The dictation keys. Saved, and used straight away when changed.
+    var keys: KeyBindings {
+        didSet {
+            guard keys != oldValue else { return }
+            keys.save(to: AppDefaults.shared, key: Self.keysKey)
+            useKeys()
+            // Choosing a lone modifier: it's only heard with Accessibility. macOS
+            // shows nothing if it's already allowed. Never asked at launch, nor for
+            // the snapshot run's made-up keys.
+            if keys.needsAccessibility && !oldValue.needsAccessibility && !AppDefaults.snapshotting {
+                _ = Inserter.isAllowed(prompt: true)
+            }
+            // The old key's problem goes; the new keys are checked afresh.
+            if case .keyNeedsAccessibility = currentProblem { dismissProblem() }
+            keyAccess.reset()
+            checkKeyAccess()
+        }
+    }
+
+    /// Preferences key for the paste-last key.
+    static let pasteLastKeyKey = "pasteLastKey"
+
+    /// Pastes the last dictation again, for when it landed in the wrong place.
+    /// Nil when the user turned it off. Saved, and used straight away when changed.
+    var pasteLastKey: Shortcut? {
+        didSet {
+            guard pasteLastKey != oldValue else { return }
+            pasteLastKey.save(to: AppDefaults.shared, key: Self.pasteLastKeyKey)
+            usePasteLastKey()
+        }
+    }
+
+    let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: ParakeetSpeech.loader)
+    /// Settings → Cleanup: when it's on, every dictation is cleaned up by the
+    /// user's chosen model before it's pasted.
+    let cleanup = CleanupSettings(defaults: AppDefaults.shared)
+    let keyMonitor = KeyMonitor()
+    /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
+    let pill = PillPanel()
+    /// Feeds the pill's voice level while listening.
+    var levels: Task<Void, Never>?
+    var trigger: Trigger
+    var timer: Task<Void, Never>?
+    let recorder = Recorder()
+    /// Starting the mic can take a few hundred ms. Doing it here, in order,
+    /// keeps the main thread free to time key presses.
+    let audio = DispatchQueue(label: "fyi.savi.morse.audio")
+    /// Counts mic starts, so a late failure from an earlier one is ignored.
+    var take = 0
+    /// Times key release → paste for the dictation being finished.
+    var trace = Trace()
+    #if DEBUG || LIVE_TEST
+        /// `just live-test` only: a recording to play in place of the mic on the next listen.
+        var liveTestFeed: (url: URL, gain: Float)?
+    #endif
+    /// Built from the current choices at transcribe time, so a model switch or
+    /// the Cleanup switch applies to the next dictation. The cleanup key is
+    /// read from the Keychain only when cleanup is on.
+    func pipeline() -> Pipeline? {
+        speechModels.engine.map {
+            Pipeline(speech: $0, starter: .starter, words: WordSources.user(), cleanup: cleanup.forDictation)
+        }
+    }
+    let log = Log.make("app")
+    /// Finds the project Claude Code is working on in the terminal in front.
+    let projectLookup = ProjectLookup()
+    /// What was in front when the key went down, with its project's words,
+    /// looked up while the user talks.
+    var context: Task<Context, Never>?
+    /// What kind of place was in front, known at once: if the project's words
+    /// aren't ready in time, rules still run in a terminal.
+    var place = Place.prose
+    /// How long key release → paste may wait for the project's words.
+    static let longestContextWait: Duration = .milliseconds(100)
+
+    init() {
+        keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
+        keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
+        pasteLastKey = Shortcut.load(from: AppDefaults.shared, key: Self.pasteLastKeyKey, default: .optionShiftV)
+        trigger = Trigger(.oneKey(lone: false))
+        if keepHistory { recent = history.load() }
+        keyMonitor.onEvent = { [weak self] event in self?.handle(event) }
+        keyMonitor.onPasteLast = { [weak self] in self?.pasteLast() }
+        useKeys()
+        Task { await prepare() }
+        pill.onClick = { [weak self] in self?.handle(.click) }
+        pill.onFix = { [weak self] in self?.fixProblem() }
+        pill.onDismiss = { [weak self] in self?.dismissProblem() }
+        watchSecureInput()
+        watchDownload()
+        #if DEBUG || LIVE_TEST
+            watchLiveTest()
+        #endif
+    }
+
+    /// Nothing to report: ready, with no message about the last dictation.
+    var isReady: Bool { phase == .idle && status == "Ready. \(howTo)" }
+
+    func prepare() async {
+        // Nothing is asked for here: the microphone on the first dictation, Accessibility
+        // on the first paste (or when a lone-modifier key is set).
+        // So there's a word list to open and edit. Read on every dictation.
+        try? WordFile.standard.createIfMissing()
+
+        await speechModels.start()
+        if speechModels.engine != nil {
+            phase = .idle
+            status = "Ready. \(howTo)"
+            checkKeyAccess()
+        } else {
+            fail(.modelFailed, detail: speechModels.failure)
+        }
+    }
+
+    /// Whether the lone dictation key can be heard, as last told to the user.
+    var keyAccess = KeyAccess()
+
+    /// Preferences key: set once the first dictation lands, and the first-run hint goes.
+    static let hasDictatedKey = "hasDictated"
+    var hasDictated = AppDefaults.shared.bool(forKey: AppModel.hasDictatedKey)
+
+    /// Preferences key: the setup screen has opened once, so it never opens by itself again.
+    static let setupShownKey = "setupShown"
+    /// The Morse window shows the setup screen in place of Home and the settings.
+    var setupOpen = false
+
+    #if DEBUG
+        /// Snapshots only: a dictation to show, and words already picked to fix.
+        @ObservationIgnored var snapshotPick: (from: Int, to: Int, typed: String)?
+        /// Snapshots only: dictations to show on Home, and which row is selected.
+        @ObservationIgnored var snapshotHomeSelection: Int?
+        /// Snapshots only: the popover row to start on, and whether it shows as copied
+        /// or opens to fix a word.
+        @ObservationIgnored var snapshotPopoverRow: (index: Int, copied: Bool, fixing: Bool)?
+        /// Snapshots only: the setup screen's state, and what's on its try-it page.
+        var snapshotSetup: Setup?
+        var snapshotTried: String?
+    #endif
+}
