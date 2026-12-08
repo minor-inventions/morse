@@ -3,6 +3,12 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 derived := ".build/xcode"
 app := derived + "/Build/Products/Debug/Morse.app"
+# Use the committed Package.resolved as is. Without this, xcodebuild rewrites its
+# originHash and every branch carries a Package.resolved change.
+xcflags := "-onlyUsePackageVersionsFromResolvedFile -quiet"
+# The same for SwiftPM. Package.resolved also pins the app's packages (Sparkle,
+# KeyboardShortcuts), which `swift` alone would drop.
+spm := "--force-resolved-versions"
 
 # List tasks
 default:
@@ -18,41 +24,51 @@ setup:
 gen:
     xcodegen generate --quiet
 
+# After changing dependencies (Packages/MorseKit/Package.swift, or packages in
+# project.yml): re-pin them all in Packages/MorseKit/Package.resolved, and commit it.
+resolve: gen
+    xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -quiet
+
 # Build the app (Debug, signed with the Apple Development identity)
 build: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Debug \
-        -derivedDataPath {{derived}} -quiet build
+        -derivedDataPath {{derived}} {{xcflags}} build
 
-# Build, then (re)launch the app
-run: build
-    pkill -x Morse || true
-    for _ in $(seq 1 50); do pgrep -x Morse >/dev/null || break; sleep 0.1; done
-    open "{{app}}"
+# Build, then (re)launch the app. Waits if another worktree holds the app lock
+# (scripts/app-lock.sh); `--no-wait` fails instead.
+run *args: build
+    scripts/app-lock.sh {{args}} scripts/relaunch.sh "{{app}}"
+
+# Debug build, then the popover and every Settings section saved as PNGs into <folder>,
+# for PR evidence. Extra NAME=VALUE pairs go to the app (App/Snapshots.swift lists them).
+# Quits Morse when done. Holds the app lock.
+snapshots folder *args: build
+    scripts/app-lock.sh scripts/snapshots.sh "{{app}}" "{{folder}}" {{args}}
 
 # Live test without a voice: Morse plays `say` recordings in place of the mic while
 # this presses Left ⌥ and reads what lands in TextEdit. Prints endings kept and key
 # release → paste. Restarts Morse in test mode (quit it after). `--runs N`,
 # `--mode hold|tap|both`, `--quiet` (also at 8% volume, like a mic far away).
 live-test *args: build
-    swift scripts/live-test.swift "{{app}}" {{args}}
+    scripts/app-lock.sh swift scripts/live-test.swift "{{app}}" {{args}}
 
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
 live-test-release *args: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-        -derivedDataPath .build/xcode-live -quiet build SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
-    swift scripts/live-test.swift ".build/xcode-live/Build/Products/Release/Morse.app" {{args}}
+        -derivedDataPath .build/xcode-live {{xcflags}} build SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
+    scripts/app-lock.sh swift scripts/live-test.swift ".build/xcode-live/Build/Products/Release/Morse.app" {{args}}
 
 # Build an optimized (Release) Morse and put it in /Applications, replacing the one there.
 # Debug builds transcribe 2-4x slower: what you use every day should come from here.
-install: gen
+install *args: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-        -derivedDataPath .build/xcode-release -quiet build
-    pkill -x Morse || true
-    for _ in $(seq 1 50); do pgrep -x Morse >/dev/null || break; sleep 0.1; done
-    rm -rf /Applications/Morse.app
-    cp -R .build/xcode-release/Build/Products/Release/Morse.app /Applications/
-    open /Applications/Morse.app
+        -derivedDataPath .build/xcode-release {{xcflags}} build
+    scripts/app-lock.sh {{args}} bash -c 'pkill -x Morse || true; \
+        for _ in $(seq 1 50); do pgrep -x Morse >/dev/null || break; sleep 0.1; done; \
+        rm -rf /Applications/Morse.app; \
+        cp -R .build/xcode-release/Build/Products/Release/Morse.app /Applications/ && \
+        open /Applications/Morse.app' 
 
 # A release to hand out: Developer ID signed, notarized, stapled DMG and a signed update
 # feed in .build/release/<version>/. Uploads nothing. `--dry-run` checks the build and
@@ -65,23 +81,23 @@ release version *args:
 brand:
     swift scripts/brand.swift .
 
-# Unit tests for MorseKit
-test:
-    cd Packages/MorseKit && swift test
+# Unit tests for MorseKit. `just test --filter <Name>` runs one suite.
+test *args:
+    cd Packages/MorseKit && swift test {{spm}} {{args}}
 
 # End-to-end speech test: `say` speaks a prompt, Parakeet transcribes it
 test-e2e:
-    cd Packages/MorseKit && MORSE_E2E=1 swift test -c release --filter EndToEnd
+    cd Packages/MorseKit && MORSE_E2E=1 swift test {{spm}} -c release --filter EndToEnd
 
 # Cleanup against a real provider: prints the cleaned text and the time per prompt.
 # Uses ANTHROPIC_API_KEY / OPENAI_API_KEY, or the key saved in Settings.
 test-cleanup:
-    cd Packages/MorseKit && MORSE_LIVE_CLEANUP=1 swift test --filter LiveCleanup
+    cd Packages/MorseKit && MORSE_LIVE_CLEANUP=1 swift test {{spm}} --filter LiveCleanup
 
 # Where cleanup's time goes, against OpenAI with your key: `just cleanup-timing models`,
 # `spread`, `idle` or `beforeAfter`. Fractions of a cent. Details in LiveCleanupTimingTests.swift.
 cleanup-timing test="beforeAfter":
-    cd Packages/MorseKit && MORSE_LIVE_TIMING=1 swift test --filter "LiveCleanupTimingTests/{{test}}"
+    cd Packages/MorseKit && MORSE_LIVE_TIMING=1 swift test {{spm}} --filter "LiveCleanupTimingTests/{{test}}"
 
 # Format check, no audio in git, no unrecorded network calls, tests, an app build and no
 # compiler warnings. One line per stage; a failing stage shows what failed. `--verbose`
@@ -99,7 +115,7 @@ network-guard *args:
 # `just eval --project .` adds this repo's names, as when Claude Code works here.
 # `just eval --mine` scores your own recordings (`just record-evals`) instead.
 eval *args:
-    cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
+    cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
 # Research tool: the eval clips through Parakeet, other local models and Deepgram's
 # streaming API: end of audio → final text (p50/p90), accuracy, peak memory. Deepgram needs
@@ -112,7 +128,7 @@ speech-bench *args:
 # Clips stay in ~/Library/Application Support/Morse/Recordings, never the repo.
 # Resume any time; `--redo <id>` records one again.
 record-evals *args:
-    cd Packages/MorseKit && swift run --quiet -c release morse-record --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
+    cd Packages/MorseKit && swift run {{spm}} --quiet -c release morse-record --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
 # Fail if git tracks any audio file. Recordings of people never go in the repo.
 no-audio:

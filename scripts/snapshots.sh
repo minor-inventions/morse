@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# snapshots.sh <Morse.app> <folder> [NAME=VALUE...]: relaunch a Debug Morse with
+# MORSE_SNAPSHOTS=<folder>, wait until it logs "snapshots done", then quit it. Extra
+# NAME=VALUE pairs (MORSE_SNAPSHOT_LISTEN=1, MORSE_SNAPSHOT_SWITCH=<model>) are passed on.
+# App/Snapshots.swift says what gets captured. Run it through app-lock.sh.
+set -euo pipefail
+app=$1
+folder=$2
+shift 2
+mkdir -p "$folder"
+folder=$(cd "$folder" && pwd -P)
+started=$(date '+%Y-%m-%d %H:%M:%S')
+"$(dirname "$0")/relaunch.sh" "$app" "MORSE_SNAPSHOTS=$folder" "$@"
+echo "snapshots: running into $folder"
+for _ in $(seq 1 180); do
+    sleep 1
+    if /usr/bin/log show --start "$started" --style compact \
+        --predicate 'subsystem == "fyi.savi.morse" AND category == "snapshots"' 2>/dev/null |
+        grep -q "snapshots done"; then
+        pkill -x Morse || true
+        echo "snapshots: $(find "$folder" -name '*.png' | wc -l | tr -d ' ') images in $folder. Morse is quit; just run brings it back."
+        exit 0
+    fi
+    if ! pgrep -x Morse >/dev/null; then
+        echo "snapshots: Morse quit before it finished (something outside the app lock quit it?). Images so far are in $folder." >&2
+        exit 1
+    fi
+done
+pkill -x Morse || true
+echo "snapshots: no \"snapshots done\" after 3 minutes; Morse quit. Images so far are in $folder." >&2
+exit 1

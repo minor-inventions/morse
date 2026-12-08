@@ -13,15 +13,16 @@ acts as CTO: builds, and gives honest product advice, including "no".
 | Command | What |
 |---|---|
 | `just setup` | Once per clone: turns on the pre-push hook (`.githooks/pre-push`), so every `git push` runs `just check` and is refused if it fails. Covers every worktree. GitHub Actions is off, so this hook is the CI |
-| `just check` | Format lint, no audio files in git, the network guard, unit tests, app build, no compiler warnings in our code. One line per stage; a failing stage shows what failed and where its log is (`.build/check/`). `--verbose` prints everything. **Must pass before every push**; the hook runs it, and the PR says it passed |
+| `just check` | Format lint, no audio files in git, the network guard, `Package.resolved` unchanged unless dependencies changed, the guardrail hook's tests, unit tests, app build, no compiler warnings in our code. One line per stage; a failing stage shows what failed and where its log is (`.build/check/`). `--verbose` prints everything. **Must pass before every push**; the hook runs it, and the PR says it passed |
 | `just network-guard` | Fails if the diff against `origin/main` adds a URL literal or network API (`URLSession`, `URLRequest`, `NWConnection`…) in `App/` or `Packages/` without touching `docs/adr/`. Tests and fixtures are skipped; a line that never fetches can end in `// network-ok: <why>`. Part of `just check` |
-| `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed |
+| `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed. `just test --filter <Name>` runs one suite |
 | `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
 | `just test-cleanup` | Cleanup against a real provider, with timings. Needs a key (env var or Settings); costs a fraction of a cent |
 | `just cleanup-timing` | Where cleanup's time goes against OpenAI (`models`, `spread`, `idle`, `beforeAfter`). Needs a key; fractions of a cent |
 | `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt; `--words <file>` adds a word list, `--project <folder>` adds a project's names, `--no-boost` skips the word checker. `--set evals/holdout.json` scores the held-out set (20 prompts no word list was written against); `--set evals/prose.json` checks everyday sentences come through unchanged, with rules on as in a terminal. `--set evals/cleanup.json` scores the cleanup gate: which dictations skip the model, and any messy one it let through. `--place terminal|editor|chat|prose` sets where the text goes (default: the set's, else terminal). Also prints how often each rule fired |
 | `just record-evals` | Record your own voice reading the test prompts, for `just eval --mine`. Clips stay in Application Support. `--redo <id>` records one again |
 | `just run` | Build and (re)launch the app. `just build` builds only; `just gen` only regenerates `Morse.xcodeproj` |
+| `just snapshots <folder>` | Debug build, then the popover, every Settings section and every pill state saved as PNGs, for PR evidence. `MORSE_SNAPSHOT_LISTEN=1` etc. after the folder (`App/Snapshots.swift`). Quits Morse when done |
 | `just install` | Release build into /Applications. What you dictate with daily should come from here: Debug transcribes 2–4× slower |
 | `just release <version>` | Signed, notarized DMG and update feed for testers, in `.build/release/`. Uploads nothing. Needs Savi's certificate and keys; `--dry-run` works without. Steps: `docs/RELEASING.md` |
 | `just live-test` | No voice needed: Morse plays `say` recordings in place of the mic while a script holds Left ⌥ and reads TextEdit. Endings kept and release → paste, median and worst. `--quiet`, `--mode hold\|tap`, `--speakers` (real mic, quiet room). `just live-test-release` for an optimized build. Takes over the keyboard: only when the Mac is free |
@@ -30,7 +31,19 @@ acts as CTO: builds, and gives honest product advice, including "no".
 | `just logs` | Stream the app's logs |
 | `just format` | Fix formatting |
 
-Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --filter <Name>`.
+Prefer running one suite while iterating: `just test --filter <Name>`.
+
+**Several sessions share this Mac.** Each works in its own worktree, so:
+- `run`, `install`, `snapshots`, `live-test` and `live-test-release` take a lock for the
+  whole Mac (`scripts/app-lock.sh`) and wait while another worktree holds it, saying which.
+  `--no-wait` fails instead. Don't `pkill Morse` or `open` the app yourself; go through them.
+- `Packages/MorseKit/Package.resolved` changes only with the dependencies. The recipes
+  build with the committed pins; a bare `swift test` rewrites it, so use `just test`. If it
+  shows up in your diff: `git checkout origin/main -- Packages/MorseKit/Package.resolved`.
+  After changing dependencies, `just resolve` and commit the result.
+- Edits to skills, `.claude/hooks` or `.claude/settings.json` don't take effect in desktop
+  worktree sessions until they merge: those load from the main checkout. Try them from a
+  CLI `claude -w` session first.
 
 ## Layout
 
@@ -47,7 +60,7 @@ Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --
 | ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
-| `scripts/` | `check.sh` (`just check`), `network-guard.sh`, `release.sh` (`just release`), `live-test.swift`, `brand.swift` |
+| `scripts/` | `check.sh` (`just check`) and the checks it runs, `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `live-test.swift`, `brand.swift` |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
 | `Tools/speech-bench/` | Throwaway measuring tool, its own Swift package; the app doesn't link it |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
@@ -107,7 +120,8 @@ measured.
   so macOS keeps Microphone and Accessibility grants. If grants vanish, check signing first.
 - **Swift 6 strict concurrency.** No `@unchecked Sendable` without a comment saying why it's
   safe.
-- **Git.** Branch and PR for everything; a hook blocks pushes to `main` and force-pushes.
+- **Git.** Branch and PR for everything; a hook blocks pushes to `main` and force-pushes
+  (`.claude/hooks/git-guardrails.sh`, tested by `scripts/test-guardrails.sh`).
   Plain commit messages, no `Co-Authored-By` trailers.
 - **Writing** for people (README, PRs, release notes) goes through the `write-like-a-person`
   skill (user-level). Build logs go on savi.fyi via `debrief`; never mention job interviews.
