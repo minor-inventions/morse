@@ -20,6 +20,8 @@ tag (`git tag --sort=-v:refname | head -1`): patch for fixes, minor for a new fe
   from a commit older than the last release: Sparkle compares the build number, which is
   the commit count on `main`.
 - `just check` passes on that commit.
+- The `qa` skill's checklist has run on that commit (`docs/qa/compat-matrix.md`): no new
+  ❌ in paste or password handling.
 - If `scripts/release.sh`, `project.yml` or the DMG layout changed since the last tag
   (`git diff v<last>..HEAD --stat -- scripts/ project.yml`), run a dry run first. It needs
   no Developer ID or keys:

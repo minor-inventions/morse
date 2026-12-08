@@ -1,0 +1,133 @@
+# App compatibility
+
+Where dictation works, where it breaks, and how each result was got. First pass
+2026-12-08, Debug build of `main` at 6b1d767, macOS 26, on Savi's Mac. Re-run the
+automated rows with the commands at the bottom before each release (`.agents/skills/qa`).
+
+**Marks.** ✅ checked live with `just live-test --app`: Morse played a `say` recording in
+place of the mic, a script held Left ⌥ and read what landed. 🧪 covered by a unit test
+(`CompatTests`), not driven live. 🖐 needs Savi's hands (a real voice, a signed-in
+account, or an app agents don't type into). ❌ bug, with its issue. – not installed on the
+test Mac.
+
+## What each column checks
+
+- **Sorted as**: the place Morse picks from the app's bundle ID. Terminal, editor and chat
+  turn the code rules on ("localhost five thousand" → `localhost:5000`); prose leaves
+  them off and cleanup asks for finished sentences. Morse logs it on every key press:
+  `front: <bundle ID> as <place>, password field <bool>, secure input <bool>`.
+- **Paste**: the text landed in the field, and the clipboard was put back 500 ms later.
+- **⌥⇧V**: the paste-last key put the last dictation in again.
+- **Password field**: Morse saw the field as a password (AX subrole or secure input), so
+  the dictation stays out of the list and history.
+
+## Matrix
+
+| App | Bundle ID | Sorted as | Paste | ⌥⇧V | Password field | Cleanup suits it? | Quirks |
+|---|---|---|---|---|---|---|---|
+| TextEdit | `com.apple.TextEdit` | ✅ prose | ✅ 310–512 ms | ✅ | n/a | Yes | Baseline for `just live-test` |
+| Notes | `com.apple.Notes` | ✅ prose | ✅ 281–458 ms | ✅ | n/a | Yes | Focus lands in the notes list after a note opens; click into the page first |
+| Mail | `com.apple.mail` | 🧪 prose | 🖐 | 🖐 | n/a | Yes | Not driven: the run lost the front to another app and stopped, as it should |
+| Messages | `com.apple.MobileSMS` | 🧪 prose | 🖐 | 🖐 | n/a | Mostly. A full stop on a one-line text reads stiff | Not driven: the box is a real conversation. Paste never sends |
+| Safari text box | `com.apple.Safari` | ✅ prose | ✅ 287–406 ms | ✅ | ✅ seen: field and secure input both true | Yes | A page opened from a file leaves focus in the address bar, `autofocus` or not |
+| Safari password field | | | ✅ | ❌ re-pastes it, #80 | ✅ | ❌ sent to the provider, #79 | |
+| Chrome text box | `com.google.Chrome` | ✅ prose | ✅ 312–464 ms | ✅ | ✅ seen: field and secure input both true | Yes | Builds its accessibility tree a second after first asked |
+| Google Docs (Chrome) | browser's | 🧪 prose | 🖐 | 🖐 | n/a | Yes | Needs a signed-in Google account |
+| Slack | `com.tinyspeck.slackmacgap` | 🧪 prose | – | – | 🖐 | Mostly, see Messages | Not installed. Electron |
+| Notion | `notion.id` | 🧪 prose | – | – | – | Yes | Not installed. Electron; web version is Chrome's row |
+| Linear | `com.linear` | 🧪 prose | – | – | – | Yes | Not installed. Electron; web version is Chrome's row |
+| VS Code | `com.microsoft.VSCode` | 🧪 editor | – | – | – | Yes for comments and chat panes | Not installed. Claude Code in its own terminal gets no project words (limit below) |
+| Cursor | `com.todesktop.230313mzl4w4u92` | 🧪 editor | – | – | – | As VS Code | Not installed. Same limit |
+| Xcode | `com.apple.dt.Xcode` | 🧪 editor | 🖐 | 🖐 | n/a | Yes | Installed (27.2); agents don't type into IDEs |
+| Terminal | `com.apple.Terminal` | 🧪 terminal | 🖐 | 🖐 | 🖐 sudo prompt | Rules yes; cleanup on a shell command, careful | Agents don't type into terminals. Paste never presses Return |
+| Terminal + Claude Code | | 🧪 terminal, project words from the process tree | 🖐 | 🖐 | n/a | Yes | Finder tested on a fake process table; a real one is a hand test |
+| iTerm2 | `com.googlecode.iterm2` | 🧪 terminal | – | – | – | As Terminal | Not installed. Shells hang off `iTermServer` (tested) |
+| Ghostty | `com.mitchellh.ghostty` | 🧪 terminal | – | – | – | As Terminal | Not installed |
+| Claude desktop | `com.anthropic.claudefordesktop` | 🧪 chat | 🖐 | 🖐 | n/a | Yes | Not driven: agents run inside it, so a paste could land in their own box |
+| ChatGPT desktop | `com.openai.codex` | ❌ prose, #81 | 🖐 | 🖐 | n/a | No while it's prose: code rules off | ChatGPT.app 26.1016 changed its ID from `com.openai.chat`. Codex.app shares it |
+| ChatGPT / claude.ai in a browser | browser's | 🧪 prose | 🖐 | 🖐 | n/a | Code rules off | Limit below |
+
+Speeds are key release → text seen in the app, Debug build, two runs each; the first run
+after launch is the slower one. `just live-test-release` for numbers that match an
+installed Morse.
+
+## Bugs found
+
+- **#79** Password-field dictations go to the cleanup provider. Reproduced in Safari: the
+  log showed `password field true, secure input true`, then `cleaned up by openai … sent
+  for filler`.
+- **#80** ⌥⇧V pastes a password-field dictation again, anywhere. `lastText` is set before
+  the history rule is checked.
+- **#81** ChatGPT is sorted as prose; its bundle ID is now `com.openai.codex`.
+  `CompatTests` holds it as a known issue, and fails once it's fixed until the row moves.
+
+## Known limits (not bugs, today)
+
+- **Places come from the bundle ID alone.** A web app takes its browser's place, so
+  claude.ai and chatgpt.com in Chrome are prose. Telling them apart needs the page's URL
+  or title, which Morse doesn't read.
+- **Claude Code is only looked for in terminals.** In VS Code's or Cursor's built-in
+  terminal the place is still editor (rules on), but no project words. Deliberate for now
+  (`ProjectWordsTests` "Apps that aren't terminals are never looked inside").
+- **Terminal password prompts.** `sudo` asking for a password doesn't turn on secure input
+  unless Terminal's Secure Keyboard Entry is on, so Morse can't tell; a dictation there is
+  treated like any other.
+- **Secure input blocks the key.** In a password field, or with Secure Keyboard Entry on,
+  macOS may hide real key presses from Morse; it shows a lock in the pill. The live test's
+  synthetic key got through, so a real key in a password field is a hand test.
+
+## Hand tests for Savi
+
+Each takes a minute. Run `just logs` in a terminal first; the `front:` line answers the
+"sorted as" column.
+
+1. **Terminal, plain shell.** Dictate "list files in the source folder". It pastes, nothing
+   runs, and the log says `as terminal`. Press ⌥⇧V: it comes again.
+2. **Terminal with Claude Code** running in this repo. Dictate "open the pipeline swift
+   file in morse kit". The log says `project words: N ready`.
+3. **Terminal, Secure Keyboard Entry on** (Terminal menu). Press the dictation key: the pill
+   shows the lock. Turn it off after.
+4. **Terminal, `sudo -k; sudo true`.** At the password prompt, hold the key: say whether it
+   listens, and whether the log says `secure input true`. Don't say a real password.
+5. **Xcode**, in a scratch file: dictate a sentence with "localhost three thousand". It
+   lands as `localhost:3000`.
+6. **Messages**, a conversation with yourself: dictate, check it isn't sent and the clipboard
+   is what you had before.
+7. **Mail**, a new message body: dictate a sentence.
+8. **Claude desktop** and **ChatGPT**: dictate "run it on localhost three thousand". Claude
+   should give `localhost:3000`; ChatGPT gives words until #81 is fixed.
+9. **Google Docs** in Chrome: dictate a sentence into a doc.
+10. **A real password field** (any login page) with the real key: does the key work at all?
+
+## Re-running the automated rows
+
+On a free Mac (it takes over the keyboard), Left ⌥ as the dictation key:
+
+```bash
+just live-test --runs 2 --mode hold
+```
+
+```bash
+just live-test --runs 2 --mode hold --app Notes
+```
+
+```bash
+just live-test --runs 2 --mode hold --app Safari --open scripts/qa/field.html
+```
+
+```bash
+just live-test --runs 2 --mode hold --app Safari --open scripts/qa/password.html
+```
+
+```bash
+just live-test --runs 2 --mode hold --app "Google Chrome" --open scripts/qa/field.html
+```
+
+```bash
+just live-test --runs 2 --mode hold --app "Google Chrome" --open scripts/qa/password.html
+```
+
+`--app` dictates into whatever field has focus in that app, so for Notes, Slack or Mail
+click into a scratch note or draft first. Each run ends with the ⌥⇧V check, the clipboard
+check and the `front:` lines Morse logged. `just test --filter CompatTests` runs the
+bundle ID table.

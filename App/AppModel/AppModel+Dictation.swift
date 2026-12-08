@@ -47,6 +47,10 @@ extension AppModel {
         frontBundleID = front?.bundleID
         secureInput = IsSecureEventInputEnabled()
         passwordField = FocusedField.isPassword()
+        // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
+        log.info(
+            "front: \(self.frontBundleID ?? "none", privacy: .public) as \(self.place.rawValue, privacy: .public), password field \(self.passwordField, privacy: .public), secure input \(self.secureInput, privacy: .public)"
+        )
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log

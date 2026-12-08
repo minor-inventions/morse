@@ -59,6 +59,9 @@ models, cleanup if you turn it on (text only, to the provider you picked), and a
 check. No account, no subscription. The decisions behind each network call are in
 [docs/adr](docs/adr/).
 
+**Something not working?** [docs/troubleshooting.md](docs/troubleshooting.md) covers permissions,
+the microphone, and text that didn't paste.
+
 **Updates.** Morse checks for a new version about once a day and asks before installing it.
 "Check for Updates…" in the menu bar popover checks now. What a check sends:
 [ADR 0010](docs/adr/0010-update-checks.md).
@@ -92,7 +95,7 @@ daily use run `just install`, which puts a Release build in /Applications.
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed |
 | `just speech-bench` | Compares speech engines (Parakeet, other local models, Deepgram) on the eval clips. Research only |
 | `just test-e2e` | `say` speaks a prompt and Parakeet transcribes it |
-| `just live-test` | Drives the real app with recordings in place of the mic. Takes over the keyboard |
+| `just live-test` | Drives the real app with recordings in place of the mic, into TextEdit or `--app <name>`. Takes over the keyboard. App results: [docs/qa/compat-matrix.md](docs/qa/compat-matrix.md) |
 | `just logs` | Streams the app's logs |
 | `just format` | Fixes formatting |
 | `just release <version>` | Signed, notarized DMG and update feed. Needs the maintainer's keys |

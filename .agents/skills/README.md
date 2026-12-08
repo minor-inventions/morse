@@ -31,6 +31,7 @@ the docs and the checks, taken from the PRs that did the job before:
 | [add-cleanup-provider](add-cleanup-provider/SKILL.md) | A new cleanup provider or model: a `CleanupProvider` entry, its ADR 0008 row, `just test-cleanup` |
 | [add-speech-engine](add-speech-engine/SKILL.md) | A speech engine behind `SpeechToText`: bench it first, the silence rule, ADR 0012, eval numbers |
 | [release](release/SKILL.md) | Cut and publish a tester release. Runs only when typed (`/release 0.3.5`); publishing waits for Savi's yes |
+| [qa](qa/SKILL.md) | Release QA: the app compatibility matrix, automated rows with `just live-test --app`, hand tests for Savi |
 | [adr](adr/SKILL.md) | Write a decision record: a new one or a line in an old one, the number, the template, the index row |
 
 The three design-engineering skills are written for the web (CSS, Framer Motion). In Morse,

@@ -46,7 +46,7 @@ snapshots folder *args: build
     scripts/app-lock.sh scripts/snapshots.sh "{{app}}" "{{folder}}" {{args}}
 
 # Live test without a voice: Morse plays `say` recordings in place of the mic while
-# this presses Left ⌥ and reads what lands in TextEdit. Prints endings kept and key
+# this presses Left ⌥ and reads what lands in TextEdit (or `--app <name>`'s focused field). Prints endings kept and key
 # release → paste. Restarts Morse in test mode (quit it after). `--runs N`,
 # `--mode hold|tap|both`, `--quiet` (also at 8% volume, like a mic far away).
 live-test *args: build
