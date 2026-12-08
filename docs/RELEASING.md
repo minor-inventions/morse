@@ -86,7 +86,8 @@ Every copy of Morse has this address built in, so don't rename or delete it.
    a new feature. The build number is the count of commits on `main`, set for you; Sparkle
    compares that number, so never release from an older commit than the last release.
 3. Score it. With nobody using the Mac for about six minutes (the live part presses keys
-   and types into TextEdit):
+   and types into TextEdit), cleanup on in Settings, and no password field focused in any
+   app ("Running it" in `docs/quality/scoreboard.md` says why):
 
    ```bash
    just scoreboard --live --cleanup --version 0.3.5
