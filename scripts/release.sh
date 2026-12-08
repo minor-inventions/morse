@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# Build a Morse release: Developer ID signed, notarized, stapled DMG plus a signed Sparkle
+# appcast, in .build/release/<version>/. Uploads nothing. Steps and accounts: docs/RELEASING.md.
+#
+#   scripts/release.sh 0.3.0             the real thing (needs Savi's certificate and keys)
+#   scripts/release.sh 0.3.0 --dry-run   same build and packaging with the Apple Development
+#                                         identity and a throwaway update key; nothing is
+#                                         notarized and the result must not be shipped
+set -euo pipefail
+
+TEAM_ID="7V37E9XS66"
+BUNDLE_ID="fyi.savi.morse"
+NOTARY_PROFILE="${MORSE_NOTARY_PROFILE:-morse-notary}"
+RELEASES_REPO="saviii/morse-releases"
+FEED_URL="https://github.com/${RELEASES_REPO}/releases/latest/download/appcast.xml"
+ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input"
+
+cd "$(dirname "$0")/.."
+ROOT="$PWD"
+
+fail() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
+step() { printf '\n▸ %s\n' "$*"; }
+
+version="${1:-}"
+mode="${2:-}"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Give a version like 0.3.0: just release 0.3.0"
+dry_run=false
+case "$mode" in
+    "") ;;
+    --dry-run) dry_run=true ;;
+    *) fail "Unknown option '$mode'. The only one is --dry-run." ;;
+esac
+
+out="$ROOT/.build/release/$version"
+derived="$ROOT/.build/xcode-dist"
+sparkle_bin="$derived/SourcePackages/artifacts/sparkle/Sparkle/bin"
+public_key=$(sed -n 's/^ *MORSE_UPDATE_PUBLIC_KEY: *"\(.*\)"$/\1/p' project.yml)
+
+# ── Preflight: find every missing piece before spending ten minutes building ──────────
+step "Checking what a release needs"
+problems=()
+for tool in xcodegen xcodebuild xcrun hdiutil ditto codesign plutil openssl; do
+    command -v "$tool" >/dev/null || problems+=("$tool is not installed")
+done
+if [ -n "$(git status --porcelain)" ]; then
+    problems+=("The working tree has uncommitted changes. Release from a clean checkout so the build matches a commit.")
+fi
+branch=$(git rev-parse --abbrev-ref HEAD)
+if ! $dry_run && [ "$branch" != "main" ] && [ "${MORSE_RELEASE_ANY_BRANCH:-}" != "1" ]; then
+    problems+=("You're on '$branch'. Releases come from main (MORSE_RELEASE_ANY_BRANCH=1 overrides).")
+fi
+if git rev-parse -q --verify "refs/tags/v$version" >/dev/null && \
+    [ "$(git rev-parse "v$version^{commit}")" != "$(git rev-parse HEAD)" ]; then
+    problems+=("Tag v$version already exists on another commit. Pick a new version.")
+fi
+
+if $dry_run; then
+    identity="Apple Development"
+    security find-identity -v -p codesigning | grep -q "Apple Development: .*" || \
+        problems+=("No Apple Development identity in the Keychain, needed even for a dry run")
+else
+    identity_line=$(security find-identity -v -p codesigning | grep "Developer ID Application: .*($TEAM_ID)" | head -1 || true)
+    if [ -z "$identity_line" ]; then
+        problems+=("No 'Developer ID Application' certificate for team $TEAM_ID in the Keychain. Make one in Xcode → Settings → Accounts → Manage Certificates (docs/RELEASING.md, step 1).")
+    else
+        identity=$(echo "$identity_line" | awk '{print $2}')  # the SHA-1, unambiguous
+    fi
+    if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+        problems+=("No working notarytool profile '$NOTARY_PROFILE'. Create it with: xcrun notarytool store-credentials $NOTARY_PROFILE (docs/RELEASING.md, step 2).")
+    fi
+    if [ -z "$public_key" ] || [[ "$public_key" == REPLACE_* ]]; then
+        problems+=("MORSE_UPDATE_PUBLIC_KEY in project.yml is still a placeholder. Run Sparkle's generate_keys and paste the public key there (docs/RELEASING.md, step 3).")
+    fi
+fi
+# The update key in the Keychain must be the one the app will trust. Sparkle's tools come
+# with the package, so fetch it first (seconds once cached). May ask for Keychain access.
+if ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
+    xcodegen generate --quiet
+    xcodebuild -project Morse.xcodeproj -resolvePackageDependencies -derivedDataPath "$derived" -quiet >/dev/null 2>&1 || true
+    if [ ! -x "$sparkle_bin/generate_keys" ]; then
+        problems+=("Couldn't fetch Sparkle's tools into $sparkle_bin")
+    elif [ "$("$sparkle_bin/generate_keys" -p 2>/dev/null)" != "$public_key" ]; then
+        problems+=("The Sparkle key in your Keychain is missing or doesn't match MORSE_UPDATE_PUBLIC_KEY in project.yml (docs/RELEASING.md, step 3).")
+    fi
+fi
+if [ ${#problems[@]} -gt 0 ]; then
+    printf '\n✗ Not ready to release %s:\n' "$version" >&2
+    for p in "${problems[@]}"; do printf '  • %s\n' "$p" >&2; done
+    exit 1
+fi
+
+# Build number: commits on this branch. Only ever grows on main, and any release can be
+# traced back to its commit. Sparkle compares this number, not the version string.
+build=$(git rev-list --count HEAD)
+commit=$(git rev-parse --short HEAD)
+echo "  Morse $version (build $build, commit $commit), signing with $identity"
+
+rm -rf "$out" && mkdir -p "$out"
+work=$(mktemp -d "${TMPDIR:-/tmp}/morse-release.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+# ── Update key: the real one from the Keychain, or a throwaway for a dry run ──────────
+key_args=()
+if $dry_run; then
+    # Ed25519 seed → Sparkle's key file (base64 seed) and public key (base64 raw 32 bytes).
+    openssl genpkey -algorithm ed25519 -out "$work/dry.pem" 2>/dev/null
+    openssl pkey -in "$work/dry.pem" -outform DER | tail -c 32 | base64 >"$work/dry.key"
+    public_key=$(openssl pkey -in "$work/dry.pem" -pubout -outform DER | tail -c 32 | base64)
+    key_args=(--ed-key-file "$work/dry.key")
+fi
+
+# ── Build ────────────────────────────────────────────────────────────────────────────
+step "Building Release"
+xcodegen generate --quiet
+xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
+    -derivedDataPath "$derived" -archivePath "$work/Morse.xcarchive" -quiet archive \
+    MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" \
+    MORSE_UPDATE_FEED="$FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
+    DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="$identity" CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
+
+[ -x "$sparkle_bin/sign_update" ] || fail "Sparkle's tools are missing from $sparkle_bin"
+
+step "Signing"
+app="$work/Morse.app"
+ditto "$work/Morse.xcarchive/Products/Applications/Morse.app" "$app"
+# Xcode signs Morse but leaves Sparkle's helpers with Sparkle's own signature. Sign every
+# piece inside-out with our identity and the hardened runtime, as Sparkle's docs say for a
+# non-sandboxed app, then Morse itself last with its entitlements.
+sign_flags=(--force --sign "$identity" --options runtime)
+$dry_run || sign_flags+=(--timestamp)
+sparkle="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
+codesign "${sign_flags[@]}" "$sparkle/XPCServices/Installer.xpc"
+codesign "${sign_flags[@]}" --preserve-metadata=entitlements "$sparkle/XPCServices/Downloader.xpc"
+codesign "${sign_flags[@]}" "$sparkle/Autoupdate"
+codesign "${sign_flags[@]}" "$sparkle/Updater.app"
+codesign "${sign_flags[@]}" "$app/Contents/Frameworks/Sparkle.framework"
+codesign "${sign_flags[@]}" --entitlements App/Morse.entitlements "$app"
+
+# ── Check the signature before Apple does ─────────────────────────────────────────────
+step "Checking the app's signature"
+info="$app/Contents/Info.plist"
+[ "$(plutil -extract CFBundleIdentifier raw "$info")" = "$BUNDLE_ID" ] || fail "Bundle id is not $BUNDLE_ID"
+[ "$(plutil -extract CFBundleShortVersionString raw "$info")" = "$version" ] || fail "Info.plist version is not $version"
+[ "$(plutil -extract CFBundleVersion raw "$info")" = "$build" ] || fail "Info.plist build is not $build"
+[ "$(plutil -extract SUFeedURL raw "$info")" = "$FEED_URL" ] || fail "Info.plist has the wrong update feed"
+[ "$(plutil -extract SUPublicEDKey raw "$info")" = "$public_key" ] || fail "Info.plist has the wrong update key"
+codesign --verify --deep --strict "$app" || fail "codesign --verify failed"
+
+# Every piece of code inside: same team, hardened runtime, secure timestamp (real release).
+while IFS= read -r -d '' code; do
+    details=$(codesign -dvv "$code" 2>&1)
+    name="${code#"$app"/}"
+    grep -q "TeamIdentifier=$TEAM_ID" <<<"$details" || fail "$name is not signed by team $TEAM_ID"
+    grep -q "flags=.*runtime" <<<"$details" || fail "$name is missing the hardened runtime"
+    if ! $dry_run; then
+        grep -q "Authority=Developer ID Application" <<<"$details" || fail "$name is not signed with Developer ID"
+        grep -q "^Timestamp=" <<<"$details" || fail "$name has no secure timestamp"
+    fi
+done < <(find "$app" \( -name "*.app" -o -name "*.xpc" -o -name "*.framework" -o -perm -u+x -type f -path "*/MacOS/*" \
+    -o -name Autoupdate -type f \) -print0)
+
+# Entitlements: only the microphone. Accessibility needs none: it's a grant in Privacy &
+# Security, tied to this signature. get-task-allow (debugging) would fail notarization.
+codesign -d --entitlements "$work/entitlements.plist" --xml "$app" 2>/dev/null || fail "Couldn't read the app's entitlements"
+keys=$(/usr/bin/python3 -I -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1],"rb")); print(" ".join(sorted(k for k,v in d.items() if v)))' "$work/entitlements.plist")
+[ "$keys" = "$ENTITLEMENTS_ALLOWED" ] || fail "Entitlements are '$keys', expected only '$ENTITLEMENTS_ALLOWED'"
+echo "  Signed by team $TEAM_ID, hardened runtime everywhere, entitlements: $keys"
+
+notarize() {  # $1: file to submit (zip or dmg)
+    local result id
+    result=$(xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json) || true
+    id=$(plutil -extract id raw - <<<"$result" 2>/dev/null || true)
+    if [ "$(plutil -extract status raw - <<<"$result" 2>/dev/null || true)" != "Accepted" ]; then
+        echo "$result" >&2
+        [ -n "$id" ] && xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" >&2 || true
+        fail "Apple did not accept $(basename "$1") for notarization (log above)"
+    fi
+    echo "  Accepted ($id)"
+}
+
+if ! $dry_run; then
+    step "Notarizing the app (a few minutes)"
+    ditto -c -k --keepParent "$app" "$work/Morse.zip"
+    notarize "$work/Morse.zip"
+    xcrun stapler staple -q "$app"
+    xcrun stapler validate -q "$app"
+    spctl --assess --type execute "$app" || fail "Gatekeeper rejects the stapled app"
+fi
+
+# ── DMG: the app and a link to Applications ───────────────────────────────────────────
+step "Making the DMG"
+dmg="$out/Morse.dmg"
+mkdir -p "$work/dmg"
+ditto "$app" "$work/dmg/Morse.app"
+ln -s /Applications "$work/dmg/Applications"
+hdiutil create -quiet -volname "Morse" -srcfolder "$work/dmg" -fs HFS+ -format UDZO -ov "$dmg"
+codesign --sign "$identity" --timestamp "$dmg"
+
+if ! $dry_run; then
+    step "Notarizing the DMG"
+    notarize "$dmg"
+    xcrun stapler staple -q "$dmg"
+    xcrun stapler validate -q "$dmg"
+    spctl --assess --type open --context context:primary-signature "$dmg" || fail "Gatekeeper rejects the DMG"
+fi
+
+# ── Appcast: one item, the newest. Signed whole, so nobody can change what it points at ─
+step "Signing the update and writing the appcast"
+# After stapling: stapling changes the DMG, and the signature covers its final bytes.
+enclosure_sig=$("$sparkle_bin/sign_update" ${key_args[@]+"${key_args[@]}"} "$dmg")  # sparkle:edSignature="…" length="…"
+min_macos=$(plutil -extract LSMinimumSystemVersion raw "$info") || fail "Info.plist has no LSMinimumSystemVersion"
+cat >"$out/appcast.xml" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+    <channel>
+        <title>Morse</title>
+        <item>
+            <title>Morse $version</title>
+            <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+            <sparkle:version>$build</sparkle:version>
+            <sparkle:shortVersionString>$version</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>$min_macos</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/$RELEASES_REPO/releases/download/v$version/Morse.dmg"
+                type="application/octet-stream" $enclosure_sig/>
+        </item>
+    </channel>
+</rss>
+EOF
+"$sparkle_bin/sign_update" ${key_args[@]+"${key_args[@]}"} "$out/appcast.xml"
+"$sparkle_bin/sign_update" ${key_args[@]+"${key_args[@]}"} --verify "$out/appcast.xml" >/dev/null || fail "The appcast's signature doesn't verify"
+dmg_sig=$(sed -n 's/.*edSignature="\([^"]*\)".*/\1/p' <<<"$enclosure_sig")
+"$sparkle_bin/sign_update" ${key_args[@]+"${key_args[@]}"} --verify "$dmg" "$dmg_sig" >/dev/null || fail "The DMG's update signature doesn't verify"
+
+# ── Done ──────────────────────────────────────────────────────────────────────────────
+size=$(du -h "$dmg" | cut -f1 | tr -d ' ')
+step "Done: Morse $version (build $build)"
+echo "  $dmg ($size)"
+echo "  $out/appcast.xml"
+if $dry_run; then
+    echo
+    echo "  DRY RUN: Apple Development signature, not notarized, throwaway update key."
+    echo "  Don't hand this DMG to anyone."
+else
+    cat <<EOF
+
+  Nothing has been uploaded. To publish (docs/RELEASING.md, "Publish"):
+    git tag v$version $commit && git push origin v$version
+    gh release create v$version --repo $RELEASES_REPO --title "Morse $version" \\
+        "$dmg" "$out/appcast.xml"
+EOF
+fi

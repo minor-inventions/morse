@@ -48,6 +48,12 @@ install: gen
     cp -R .build/xcode-release/Build/Products/Release/Morse.app /Applications/
     open /Applications/Morse.app
 
+# A release to hand out: Developer ID signed, notarized, stapled DMG and a signed update
+# feed in .build/release/<version>/. Uploads nothing. `--dry-run` checks the build and
+# packaging without the certificate or keys. Steps: docs/RELEASING.md
+release version *args:
+    scripts/release.sh {{version}} {{args}}
+
 # Unit tests for MorseKit
 test:
     cd Packages/MorseKit && swift test

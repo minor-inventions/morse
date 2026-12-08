@@ -19,6 +19,7 @@ acts as CTO: builds, and gives honest product advice, including "no".
 | `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt; `--words <file>` adds a word list, `--project <folder>` adds a project's names, `--no-boost` skips the word checker. `--set evals/holdout.json` scores the held-out set (20 prompts no word list was written against); `--set evals/prose.json` checks everyday sentences come through unchanged, with rules on as in a terminal. `--place terminal|editor|chat|prose` sets where the text goes (default: the set's, else terminal). Also prints how often each rule fired |
 | `just run` | Build and (re)launch the app |
 | `just install` | Release build into /Applications. What you dictate with daily should come from here: Debug transcribes 2–4× slower |
+| `just release <version>` | Signed, notarized DMG and update feed for testers, in `.build/release/`. Uploads nothing. Needs Savi's certificate and keys; `--dry-run` works without. Steps: `docs/RELEASING.md` |
 | `just live-test` | No voice needed: Morse plays `say` recordings in place of the mic while a script holds Left ⌥ and reads TextEdit. Endings kept and release → paste, median and worst. `--quiet`, `--mode hold\|tap`, `--speakers` (real mic, quiet room). `just live-test-release` for an optimized build. Takes over the keyboard: only when the Mac is free |
 | `just logs` | Stream the app's logs |
 | `just format` | Fix formatting |
