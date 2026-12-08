@@ -17,7 +17,7 @@ they do in use. None of the items below rest on that greyness.
 | 4 | Problem messages in the pill stop mid-word | S | Fixed in this PR |
 | 5 | "Working" looks the same for half a second or five | S–M | Proposed |
 | 6 | The DMG opens as a bare Finder window | M | Proposed |
-| 7 | The update window has no release notes | S–M | Proposed |
+| 7 | The update window has no release notes | S–M | Shipped in #60 |
 | 8 | Morse's own text ignores larger text settings | M | Proposed |
 | 9 | Fix buttons are named three different ways | S | Proposed |
 | 10 | Hands-free has no mark of its own in the menu bar | S | Proposed |
@@ -29,8 +29,8 @@ each have their own colours. The window keeps the Mac's own chrome.
 
 Not audited: Settings › Cleanup with a provider picked, and the key and model fields that
 appear after (the snapshot run shows only the empty state). The update and DMG windows
-have no screenshot. One comes from Sparkle and appears only in a release build with a
-newer version on the feed. The other would mean mounting a disk image on Savi's screen.
+have no screenshot. The update window appears only in a release build with a newer version
+on the feed, and the DMG would mean mounting a disk image on Savi's screen.
 
 ---
 
@@ -143,17 +143,12 @@ product's colours. For Morse: paper, the mark, nothing else.
 **Effort.** M: a background image drawn by `scripts/brand.swift`, and a step in
 `release.sh` that sets the window's size, view and icon positions before compressing.
 
-## 7. The update window has no release notes (S–M)
+## 7. The update window has no release notes (shipped in #60)
 
-No screenshot (see above). The appcast that `release.sh` writes has no description or
-release notes link, so Sparkle's window says a new version exists and nothing about what
-changed.
-
-**What good looks like.** Two or three plain lines of what's new, in Morse's paper and ink with the
-New York heading, like Things' release notes.
-
-**Effort.** S for a notes file per version that `release.sh` puts in the appcast, M with
-styling.
+Until 0.3.2, the appcast had no notes, so Sparkle's window said a new version existed and
+nothing about what changed. #60 added `just release <version> --notes notes.md`, which puts
+the notes in the update window and on the GitHub release. Not yet seen in a real update
+window. The first release that uses `--notes` will show it.
 
 ## 8. Morse's own text ignores larger text settings (M)
 
