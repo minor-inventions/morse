@@ -45,11 +45,13 @@ extension AppModel {
         place = Place(front)
         frontName = front?.name ?? ""
         frontBundleID = front?.bundleID
-        secureInput = IsSecureEventInputEnabled()
+        frontApp = front
+        let secureInputOn = IsSecureEventInputEnabled()
+        secureInput = SecureInput.isSecret(front: front)
         passwordField = FocusedField.isPassword()
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
         log.info(
-            "front: \(self.frontBundleID ?? "none", privacy: .public) as \(self.place.rawValue, privacy: .public), password field \(self.passwordField, privacy: .public), secure input \(self.secureInput, privacy: .public)"
+            "front: \(self.frontBundleID ?? "none", privacy: .public) as \(self.place.rawValue, privacy: .public), password field \(self.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.secureInput, privacy: .public)"
         )
         let pipeline = pipeline()
         let lookup = projectLookup
@@ -135,8 +137,8 @@ extension AppModel {
                 }
                 if let ready { context = ready } else { log.info("project words weren't ready; pasted without them") }
             }
-            // A password, or anything said under secure input, never goes to a provider.
-            let secret = secureInput || passwordField || IsSecureEventInputEnabled()
+            // A password, or anything said under the front app's secure input, never goes to a provider.
+            let secret = secureInput || passwordField || SecureInput.isSecret(front: frontApp)
             if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
             let result = try await pipeline.run(
                 samples, context: context, mode: Mode(cleanup, secret: secret), trace: trace,

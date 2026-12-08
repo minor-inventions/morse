@@ -68,13 +68,14 @@ final class AppModel {
             if keepHistory { saveHistory() } else { clearHistoryFile() }
         }
     }
-    /// At key-down: secure input was on, or the focused field was a password field.
-    /// Then nothing from this dictation is listed or kept.
+    /// At key-down: the app in front held secure input (`SecureInput.isSecret`), or the
+    /// focused field was a password field. Then nothing from this dictation is listed or kept.
     var secureInput = false
     var passwordField = false
     /// The app in front when the key went down: where the text is going.
     var frontName = ""
     var frontBundleID: String?
+    var frontApp: FrontApp?
 
     /// The menu bar mark: idle, listening, working, or something's wrong
     /// (decision record 11). Each is a template image in `Assets.xcassets`.
