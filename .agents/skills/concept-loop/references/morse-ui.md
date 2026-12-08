@@ -16,9 +16,10 @@ a choice. Change a rule only with Savi, in this file.
   10 pt. A display face only where the token plan names it.
 - **Sizes today**: popover 320 pt wide, 16 pt padding. Settings 720×440 by default, at least
   560×340, sidebar plus grouped `Form`.
-- **The mark**: `·–` idle, `●` listening, `…` working, `·!` problem. In the menu bar it's
-  monochrome, in the menu bar's own color. It's Morse code for the name; keep the idea even
-  if the glyphs change.
+- **The mark**: one dot and one dash (`docs/adr/0011-visual-language.md`). Idle `·–`; listening,
+  the dash waves; working, three dots; problem, the dash stands over the dot as `!`. Template
+  images in `App/Assets.xcassets`, 22 × 16 pt, drawn by `scripts/brand.swift`. In the menu bar
+  it's monochrome, in the menu bar's own color.
 
 ## Words
 

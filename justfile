@@ -54,6 +54,10 @@ install: gen
 release version *args:
     scripts/release.sh {{version}} {{args}}
 
+# Redraw the mark: menu bar images, the app icon and docs/brand, all from scripts/brand.swift.
+brand:
+    swift scripts/brand.swift .
+
 # Unit tests for MorseKit
 test:
     cd Packages/MorseKit && swift test
