@@ -23,7 +23,7 @@ public struct OpenAICompatibleCleanup: Cleanup {
     /// `key` can be nil for a server that doesn't need one, like Ollama.
     public init(
         provider: CleanupProvider = .other, baseURL: URL, model: String, key: String?,
-        http: any HTTP = URLSession.shared
+        http: any HTTP = URLSession.cleanup
     ) {
         self.provider = provider
         self.baseURL = baseURL

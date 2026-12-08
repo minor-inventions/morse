@@ -126,6 +126,9 @@ release script. Don't hand that DMG to anyone: Gatekeeper will block it on other
 ## When something fails
 
 - **"Not ready to release"**: the list says which setup step is missing.
+- **xcodebuild says a package isn't in Package.resolved**: the build uses exactly the
+  committed pins and never updates a dependency by itself. Bump dependencies in their own PR
+  (`just resolve`), then release from `main`.
 - **Apple didn't accept it**: the script prints Apple's log. Usually a piece of code without
   the hardened runtime or a timestamp; the signature check before upload should catch those.
 - **"Finder couldn't lay out the DMG window"**: Terminal isn't allowed to control Finder.
@@ -141,5 +144,7 @@ release script. Don't hand that DMG to anyone: Gatekeeper will block it on other
 
 ## Not done yet
 
+- Keeping the release keys away from agent sessions on the same Mac: a separate, locked
+  keychain or macOS user. Brief 1 in `docs/security/threat-model.md`.
 - Moving the feed. If it ever has to leave `saviii/morse-releases`, publish one last release
   there whose build points at the new address.

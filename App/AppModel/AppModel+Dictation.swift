@@ -131,9 +131,11 @@ extension AppModel {
                 }
                 if let ready { context = ready } else { log.info("project words weren't ready; pasted without them") }
             }
+            // A password, or anything said under secure input, never goes to a provider.
+            let secret = secureInput || passwordField || IsSecureEventInputEnabled()
             if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
             let result = try await pipeline.run(
-                samples, context: context, mode: Mode(cleanup), trace: trace,
+                samples, context: context, mode: Mode(cleanup, secret: secret), trace: trace,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted() } })
             switch result.outcome {
             case .skip(.micBlocked):

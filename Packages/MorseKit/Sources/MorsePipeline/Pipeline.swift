@@ -14,9 +14,15 @@ public enum Mode: Sendable, Equatable {
 }
 
 extension Mode {
-    /// What the Cleanup switch in Settings means for the next dictation.
-    @MainActor public init(_ cleanup: CleanupSettings) {
-        self = cleanup.enabled ? .clean : .dictate
+    /// What the Cleanup switch in Settings means for the next dictation. `secret`: the
+    /// text is going into a password field, or macOS had secure input on. That text is
+    /// never sent to a cleanup provider, switch on or off (docs/security/threat-model.md).
+    @MainActor public init(_ cleanup: CleanupSettings, secret: Bool = false) {
+        self = Self.next(cleanupOn: cleanup.enabled, secret: secret)
+    }
+
+    public static func next(cleanupOn: Bool, secret: Bool) -> Mode {
+        cleanupOn && !secret ? .clean : .dictate
     }
 }
 
@@ -254,7 +260,9 @@ public struct Pipeline: Sendable {
                 try await cleanup.clean(text, backupAfter: backupAfter, backupSent: backupSent)
             }
             let cleaned = Self.trimmed(reply)
-            guard !cleaned.isEmpty, !Self.adds(cleaned, to: text) else { return (text, .failed(.unusable)) }
+            guard !cleaned.isEmpty, !Self.adds(cleaned, to: text), !Self.addsHidden(cleaned, to: text) else {
+                return (text, .failed(.unusable))
+            }
             // "Don't deploy" pasted as "deploy" is worse than no cleanup at all.
             if MeaningGuard.change(from: text, to: cleaned) != nil { return (text, .failed(.changedMeaning)) }
             return (cleaned, .cleaned(took: started.duration(to: .now), run: run))
@@ -283,6 +291,31 @@ public struct Pipeline: Sendable {
         guard !replyWords.isEmpty else { return false }
         let theirs = replyWords.filter(saidWords.contains).count
         return Double(theirs) < Double(replyWords.count) * 0.6
+    }
+
+    /// A reply with more line breaks than what was said, or with a control or invisible
+    /// character that wasn't there, is never pasted. In a terminal without bracketed
+    /// paste a line break runs what came before it, and escape codes, bidi overrides and
+    /// zero-width characters can hide what's really being pasted. Cleanup never needs them.
+    static func addsHidden(_ cleaned: String, to said: String) -> Bool {
+        func breaks(_ text: String) -> Int { text.unicodeScalars.filter(isBreak).count }
+        if breaks(cleaned) > breaks(said) { return true }
+        let saidScalars = Set(said.unicodeScalars)
+        return cleaned.unicodeScalars.contains { scalar in
+            !isBreak(scalar) && scalar != "\t" && isHidden(scalar) && !saidScalars.contains(scalar)
+        }
+    }
+
+    private static func isBreak(_ scalar: Unicode.Scalar) -> Bool {
+        ["\n", "\r", "\u{0B}", "\u{0C}", "\u{85}", "\u{2028}", "\u{2029}"].contains(scalar)
+    }
+
+    /// Control (Cc) and format (Cf) characters: escape codes, bidi overrides, zero-width spaces.
+    private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .control, .format: true
+        default: false
+        }
     }
 
     private static func words(_ text: String) -> [String] {
