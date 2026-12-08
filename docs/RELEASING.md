@@ -91,7 +91,10 @@ Every copy of Morse has this address built in, so don't rename or delete it.
    just release 0.3.0
    ```
 
-   It may ask once for Keychain access to the update key: allow it.
+   It may ask once for Keychain access to the update key: allow it. The first time, macOS
+   also asks whether Terminal may control Finder: allow that too. Finder lays out the window
+   people see when they open the DMG, and a Finder window opens and closes for a few seconds
+   while it does. Eject any disk called Morse first.
 
    For release notes in the update window, write them in a file outside the repo, one
    `- ` line per change in plain words, and add `--notes`:
@@ -125,6 +128,10 @@ release script. Don't hand that DMG to anyone: Gatekeeper will block it on other
 - **"Not ready to release"**: the list says which setup step is missing.
 - **Apple didn't accept it**: the script prints Apple's log. Usually a piece of code without
   the hardened runtime or a timestamp; the signature check before upload should catch those.
+- **"Finder couldn't lay out the DMG window"**: Terminal isn't allowed to control Finder.
+  Turn it on in System Settings → Privacy & Security → Automation → Terminal → Finder.
+  To change how the window looks, edit `scripts/brand.swift` and run `just brand`; the
+  window's size and icon spots in `scripts/release.sh` must match it.
 - **Testers lost Microphone or Accessibility after an update**: the update was signed by a
   different team, or not with Developer ID. Check with
   `codesign -dvv /Applications/Morse.app` (look for `TeamIdentifier=7V37E9XS66`).
