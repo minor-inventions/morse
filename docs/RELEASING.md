@@ -24,6 +24,11 @@ worked:
 security find-identity -v -p codesigning
 ```
 
+If Xcode says only the Account Holder can do this (it did for us, even on an individual
+membership), use the website: Keychain Access → Certificate Assistant → Request a Certificate
+From a Certificate Authority, saved to disk; then developer.apple.com → Certificates → `+` →
+Developer ID Application, upload that file, download the certificate and double-click it.
+
 You should see a line with `Developer ID Application: … (7V37E9XS66)`. Back it up: in
 Keychain Access, right-click the certificate → Export, save the `.p12` in your password
 manager, delete the file. Lose it and you can make a new one; updates keep working as long as
