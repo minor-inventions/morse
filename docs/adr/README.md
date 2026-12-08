@@ -163,4 +163,5 @@ it by hand; `just check` fails if it's out of date.
 | [0014](0014-pinned-model-downloads.md) | Speech models come from a fixed commit, checked against hashes Morse ships | Accepted | 2026-12-08 | network, dependencies, speech |
 | [0015](0015-release-keychain.md) | Release keys live in a keychain of their own that locks itself | Accepted; extends 0010 | 2026-12-08 | release, process |
 | [0016](0016-secure-input-counts-only-when-the-app-in-front-h.md) | Secure input counts only when the app in front holds it | Accepted; extends 0013 | 2026-12-08 | privacy |
+| [0018](0018-wake-word.md) | A wake word can start dictation, chosen by Savi from four open decisions | Proposed | 2026-12-08 | privacy, speech, permissions, performance |
 <!-- adr-index:end -->

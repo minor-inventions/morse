@@ -29,3 +29,7 @@ Packages/*/.swiftpm/
 
 # speech-bench Python venv (models download under .build/)
 .venv/
+
+# Wake-word research data (LibriSpeech, generated clips, models)
+research/wake-word/.data/
+__pycache__/

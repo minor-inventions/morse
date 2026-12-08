@@ -69,7 +69,7 @@ Prefer running one suite while iterating: `just test --filter <Name>`.
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
 | `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pin-models.py` (re-pins the speech models, ADR 0014) |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
-| `Tools/speech-bench/` | Throwaway measuring tool, its own Swift package; the app doesn't link it |
+| `Tools/speech-bench/`, `research/` | Throwaway measuring tools (speech engines; `research/wake-word/` for the wake word), never linked into the app |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
 | `project.yml` | XcodeGen spec. `just gen` makes `Morse.xcodeproj`, which is not committed. **Never edit the .xcodeproj** |
 | `.agents/skills/` | Dev workflow skills (`.claude/skills` links here). Index: `.agents/skills/README.md` |

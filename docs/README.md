@@ -32,6 +32,7 @@ that adds a doc.
 | [research/model-providers.md](research/model-providers.md) | Which speech, language and voice providers Morse could support, by API shape | Before adding a provider |
 | [research/repo-structure.md](research/repo-structure.md) | How the repo's shape and tooling compare with hex and other agent-built repos, what trips agents up here, and a ranked list of fixes with five ready-to-start briefs | Before changing the gate, the hooks, AGENTS.md or the skills, or splitting a hot file |
 | [research/speech-providers.md](research/speech-providers.md) | Parakeet against Deepgram and newer local speech models, measured on one Mac; what LiveKit is for | Before adding a speech engine, or planning the assistant or a remote stage |
+| [research/wake-word.md](research/wake-word.md) | Saying "hey Morse" instead of pressing the key: six detector families measured on one Mac, the mic dot, energy, how dictation ends, "Morse" vs "Hey Morse", hand tests | Before building the wake word, or any always-listening feature |
 | [brand/](brand/) | The mark as SVG and the wordmark as PNG, drawn by `just brand` | When you need the logo |
 
 ## Elsewhere
