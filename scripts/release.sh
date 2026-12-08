@@ -6,6 +6,9 @@
 #   scripts/release.sh 0.3.0 --dry-run   same build and packaging with the Apple Development
 #                                         identity and a throwaway update key; nothing is
 #                                         notarized and the result must not be shipped
+#   scripts/release.sh 0.3.3 --notes notes.md
+#                                         also puts release notes in the update window: one
+#                                         "- " line per change, in plain words
 set -euo pipefail
 
 TEAM_ID="7V37E9XS66"
@@ -22,14 +25,22 @@ fail() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
 step() { printf '\n▸ %s\n' "$*"; }
 
 version="${1:-}"
-mode="${2:-}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Give a version like 0.3.0: just release 0.3.0"
+shift
 dry_run=false
-case "$mode" in
-    "") ;;
-    --dry-run) dry_run=true ;;
-    *) fail "Unknown option '$mode'. The only one is --dry-run." ;;
-esac
+notes=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --dry-run) dry_run=true ;;
+        --notes)
+            [ -n "${2:-}" ] && [ -f "$2" ] || fail "--notes needs a file, like: just release $version --notes notes.md"
+            notes="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+            shift
+            ;;
+        *) fail "Unknown option '$1'. The options are --dry-run and --notes <file>." ;;
+    esac
+    shift
+done
 
 out="$ROOT/.build/release/$version"
 derived="$ROOT/.build/xcode-dist"
@@ -211,6 +222,23 @@ fi
 step "Signing the update and writing the appcast"
 # After stapling: stapling changes the DMG, and the signature covers its final bytes.
 enclosure_sig=$("$sparkle_bin/sign_update" ${key_args[@]+"${key_args[@]}"} "$dmg")  # sparkle:edSignature="…" length="…"
+# Release notes for Sparkle's update window: "- " lines become a list, other lines
+# paragraphs, everything escaped so the notes can't add markup of their own.
+description=""
+if [ -n "$notes" ]; then
+    description=$(/usr/bin/python3 -I -c '
+import html, sys
+items, paras = [], []
+for line in open(sys.argv[1], encoding="utf-8"):
+    line = line.strip()
+    if line.startswith("- "):
+        items.append("<li>" + html.escape(line[2:].strip()) + "</li>")
+    elif line:
+        paras.append("<p>" + html.escape(line) + "</p>")
+body = "".join(paras) + ("<ul>" + "".join(items) + "</ul>" if items else "")
+print("<description><![CDATA[" + body + "]]></description>")
+' "$notes")
+fi
 min_macos=$(plutil -extract LSMinimumSystemVersion raw "$info") || fail "Info.plist has no LSMinimumSystemVersion"
 cat >"$out/appcast.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
@@ -223,6 +251,7 @@ cat >"$out/appcast.xml" <<EOF
             <sparkle:version>$build</sparkle:version>
             <sparkle:shortVersionString>$version</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>$min_macos</sparkle:minimumSystemVersion>
+            $description
             <enclosure url="https://github.com/$RELEASES_REPO/releases/download/v$version/Morse.dmg"
                 type="application/octet-stream" $enclosure_sig/>
         </item>
@@ -244,11 +273,13 @@ if $dry_run; then
     echo "  DRY RUN: Apple Development signature, not notarized, throwaway update key."
     echo "  Don't hand this DMG to anyone."
 else
+    notes_flag=""
+    [ -n "$notes" ] && notes_flag=" --notes-file \"$notes\""
     cat <<EOF
 
   Nothing has been uploaded. To publish (docs/RELEASING.md, "Publish"):
     git tag v$version $commit && git push origin v$version
-    gh release create v$version --repo $RELEASES_REPO --title "Morse $version" \\
+    gh release create v$version --repo $RELEASES_REPO --title "Morse $version"$notes_flag \\
         "$dmg" "$out/appcast.xml"
 EOF
 fi

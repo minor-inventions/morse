@@ -92,6 +92,15 @@ Every copy of Morse has this address built in, so don't rename or delete it.
    ```
 
    It may ask once for Keychain access to the update key: allow it.
+
+   For release notes in the update window, write them in a file outside the repo, one
+   `- ` line per change in plain words, and add `--notes`:
+
+   ```bash
+   just release 0.3.3 --notes ~/Desktop/notes.md
+   ```
+
+   The same file becomes the GitHub release's notes in the publish command it prints.
 4. Try the DMG yourself: open it, drag Morse to Applications, open it. No Gatekeeper warning
    should appear.
 5. Publish with the two commands it printed: a git tag on `saviii/morse`, and a GitHub release
@@ -125,6 +134,5 @@ release script. Don't hand that DMG to anyone: Gatekeeper will block it on other
 
 ## Not done yet
 
-- Release notes in the update window. The window shows only the version for now.
 - Moving the feed. If it ever has to leave `saviii/morse-releases`, publish one last release
   there whose build points at the new address.
