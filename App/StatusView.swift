@@ -183,7 +183,7 @@ private struct DictationRow: View {
                 .foregroundStyle(.secondary)
                 .fixedSize()
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 9)
         .padding(.vertical, 5)
         .background(highlighted ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: 6))
         .contentShape(.rect)
