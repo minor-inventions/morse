@@ -87,7 +87,7 @@ fi
 # with the package, so fetch it first (seconds once cached). May ask for Keychain access.
 if ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
     xcodegen generate --quiet
-    xcodebuild -project Morse.xcodeproj -resolvePackageDependencies -derivedDataPath "$derived" -quiet >/dev/null 2>&1 || true
+    xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -derivedDataPath "$derived" -quiet >/dev/null 2>&1 || true
     if [ ! -x "$sparkle_bin/generate_keys" ]; then
         problems+=("Couldn't fetch Sparkle's tools into $sparkle_bin")
     elif [ "$("$sparkle_bin/generate_keys" -p 2>/dev/null)" != "$public_key" ]; then
