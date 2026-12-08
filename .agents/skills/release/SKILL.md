@@ -1,0 +1,95 @@
+---
+name: release
+description: Cut a Morse release for testers - signed, notarized DMG and update feed with just release, then publish to saviii/morse-releases. Only when Savi types /release.
+disable-model-invocation: true
+---
+
+# Release
+
+Wraps `docs/RELEASING.md`. Read it first; this skill is the order of steps and the stops,
+not a copy. The publish step is public and every installed Morse picks it up within a day,
+so **never publish without Savi's yes in chat for this version.**
+
+Argument: the version, e.g. `/release 0.3.5`. If none was given, propose one from the last
+tag (`git tag --sort=-v:refname | head -1`): patch for fixes, minor for a new feature.
+
+## 1. Before building
+
+- On `main` in the main checkout (not a worktree branch), up to date, clean:
+  `git fetch origin && git status` shows nothing to commit and not behind. Never release
+  from a commit older than the last release: Sparkle compares the build number, which is
+  the commit count on `main`.
+- `just check` passes on that commit.
+- If `scripts/release.sh`, `project.yml` or the DMG layout changed since the last tag
+  (`git diff v<last>..HEAD --stat -- scripts/ project.yml`), run a dry run first. It needs
+  no Developer ID or keys:
+
+  ```bash
+  just release <version> --dry-run
+  ```
+
+  Never hand out the dry-run DMG.
+
+## 2. Notes
+
+Write `~/Desktop/morse-<version>-notes.md`, outside the repo: one `- ` line per change a
+tester would notice, plain words, from the PRs merged since the last tag (one commit per
+PR on `main`, with its number):
+
+```bash
+git log --format=%s v<last>..HEAD
+```
+
+`gh pr view <N>` has the "What changes for you" section to write from.
+
+Leave out research, docs and tooling PRs. Run the lines through `write-like-a-person`.
+Show Savi the notes before building.
+
+## 3. Build
+
+```bash
+just release <version> --notes ~/Desktop/morse-<version>-notes.md
+```
+
+About ten minutes, mostly waiting on Apple. Run it in the background. It stops early with
+"Not ready to release" and a list if a setup step is missing (certificate, notary profile,
+update key): those are Savi's, in the Keychain only. Don't try to create them; point him at
+the step in `docs/RELEASING.md`. macOS may ask once for Keychain access to the update key
+and for Terminal to control Finder: he clicks Allow. Eject any disk called Morse first.
+
+## 4. Check what came out
+
+The script already staples both and runs Gatekeeper on the app and the DMG; it fails
+loudly if either is rejected. On top of that:
+
+- `spctl --assess -vv --type open --context context:primary-signature .build/release/<version>/Morse.dmg`
+  says Notarized Developer ID (paste the line in your report).
+- Mount it: the app's `CFBundleShortVersionString` is `<version>` and
+  `codesign -dvv` shows `TeamIdentifier=7V37E9XS66`.
+- `appcast.xml` has the version, the notes and the right download URL.
+
+Then Savi opens the DMG himself, drags Morse to Applications and opens it: no Gatekeeper
+warning, the window laid out as in #63.
+
+## 5. Publish (only after Savi says yes)
+
+The script printed two commands. Run them as printed:
+
+```bash
+git tag v<version> <commit> && git push origin v<version>
+```
+
+```bash
+gh release create v<version> --repo saviii/morse-releases --title "Morse <version>" --notes-file <notes> <dmg> <appcast>
+```
+
+Check `gh release list --repo saviii/morse-releases -L 1` shows it as Latest. The download
+link never changes:
+`https://github.com/saviii/morse-releases/releases/latest/download/Morse.dmg`.
+
+## When it fails
+
+`docs/RELEASING.md` "When something fails" covers notarization, Finder layout and lost
+permissions. A script bug is a normal PR on a branch (#56, #60, #63 and #68 were all
+found on release day); prove the fix with `--dry-run`, or a real run with
+`MORSE_RELEASE_ANY_BRANCH=1` that you don't publish.

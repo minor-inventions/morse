@@ -23,6 +23,16 @@ the `.claude/skills` symlink.
 | [animate](animate/SKILL.md) | Build one animation, deciding first whether it should move at all |
 | [review-animations](review-animations/SKILL.md) | Review motion against a strict bar before it ships |
 
+Task skills, for jobs that come up again and again. Each lists the files to touch, the tests,
+the docs and the checks, taken from the PRs that did the job before:
+
+| Skill | What it's for |
+|---|---|
+| [add-cleanup-provider](add-cleanup-provider/SKILL.md) | A new cleanup provider or model: a `CleanupProvider` entry, its ADR 0008 row, `just test-cleanup` |
+| [add-speech-engine](add-speech-engine/SKILL.md) | A speech engine behind `SpeechToText`: bench it first, the silence rule, ADR 0012, eval numbers |
+| [release](release/SKILL.md) | Cut and publish a tester release. Runs only when typed (`/release 0.3.5`); publishing waits for Savi's yes |
+| [adr](adr/SKILL.md) | Write a decision record: a new one or a line in an old one, the number, the template, the index row |
+
 The three design-engineering skills are written for the web (CSS, Framer Motion). In Morse,
 translate them to SwiftUI: `withAnimation(.easeOut(duration:))`, `.transition`, and
 `@Environment(\.accessibilityReduceMotion)`. The rules carry over unchanged.
