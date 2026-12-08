@@ -77,6 +77,10 @@ fix button to the hovered row.
 
 ## 2. What you said is gone when Morse quits, and Home can't search (L, needs a decision)
 
+**Update, 2026-12-07:** the decision is made and storage is built: Home keeps the last 7
+days on this Mac ([ADR 0013](../adr/0013-local-history.md)), which replaces the rule quoted
+below. Search and day groups are still to do.
+
 ![Home](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-home-said.png)
 
 **What's wrong.** Home keeps the last 50 dictations in memory only, by design: "Never log

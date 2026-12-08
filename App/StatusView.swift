@@ -16,7 +16,7 @@ struct StatusView: View {
     @State private var fixing: RecentDictations.Entry?
     @FocusState private var focused: Bool
 
-    /// Enough to find what you just said. Everything since Morse started is in Home.
+    /// Enough to find what you just said. The last week is in Home.
     static let shown = 6
 
     private var entries: [RecentDictations.Entry] { Array(model.recent.entries.prefix(Self.shown)) }

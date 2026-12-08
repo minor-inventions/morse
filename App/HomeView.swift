@@ -2,11 +2,13 @@ import MorseCore
 import MorseInsert
 import SwiftUI
 
-/// Home in the Morse window: what you said since Morse started, newest first.
+/// Home in the Morse window: what you said in the last week, newest first, with the
+/// history switch and Clear History under the heading.
 /// Select a row for its Copy button; right-click and ⌘C copy too.
 struct HomeView: View {
-    let model: AppModel
+    @Bindable var model: AppModel
     @State private var selected: RecentDictations.Entry.ID?
+    @State private var confirmingClear = false
     @FocusState private var focused: Bool
 
     private var entries: [RecentDictations.Entry] { model.recent.entries }
@@ -19,6 +21,7 @@ struct HomeView: View {
                     .tracking(Look.displayTracking)
                     .foregroundStyle(Look.ink)
                     .accessibilityAddTraits(.isHeader)
+                historyControls
                 if entries.isEmpty {
                     empty
                 } else {
@@ -36,6 +39,27 @@ struct HomeView: View {
         #if DEBUG
             .task { if let pick = model.snapshotHomeSelection { selected = entries[pick].id } }
         #endif
+    }
+
+    /// The switch and the button: nothing else about history is a setting.
+    private var historyControls: some View {
+        HStack(spacing: 16) {
+            Toggle("Keep the last 7 days on this Mac", isOn: $model.keepHistory)
+                .foregroundStyle(Look.quiet)
+            Spacer(minLength: 0)
+            Button("Clear History…") { confirmingClear = true }
+                .disabled(entries.isEmpty)
+        }
+        .font(.system(size: 13))
+        .padding(.top, -16)
+        .confirmationDialog("Clear your history?", isPresented: $confirmingClear) {
+            Button("Clear History", role: .destructive) {
+                selected = nil
+                model.clearHistory()
+            }
+        } message: {
+            Text("Everything listed here is deleted from this Mac. This can't be undone.")
+        }
     }
 
     private var empty: some View {

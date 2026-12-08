@@ -1,9 +1,10 @@
 import Foundation
 
-/// What you said since Morse started, newest first, for Home in the Morse window.
-/// Held in memory only: never written to disk or logged, and gone when Morse quits.
-public struct RecentDictations: Sendable {
-    public struct Entry: Identifiable, Sendable, Equatable {
+/// What you said, newest first, for Home and the menu bar popover. Kept for a week or
+/// 500 dictations, whichever is fewer, in `HistoryFile` on this Mac when history is on
+/// (docs/adr/0013-local-history.md). Never logged.
+public struct RecentDictations: Sendable, Equatable {
+    public struct Entry: Identifiable, Sendable, Equatable, Codable {
         public let id: Int
         public let text: String
         /// The app in front when the key went down: where the text went.
@@ -11,6 +12,14 @@ public struct RecentDictations: Sendable {
         /// That app's bundle ID, when macOS gave one: for its icon.
         public let bundleID: String?
         public let date: Date
+
+        public init(id: Int, text: String, app: String, bundleID: String?, date: Date) {
+            self.id = id
+            self.text = text
+            self.app = app
+            self.bundleID = bundleID
+            self.date = date
+        }
 
         /// The text as one paragraph, for a row of one or two lines: line breaks and
         /// runs of spaces become one space.
@@ -44,17 +53,32 @@ public struct RecentDictations: Sendable {
         }
     }
 
-    /// Enough to find what you lost a minute ago, without becoming a history.
-    public static let limit = 50
+    /// The most dictations kept.
+    public static let limit = 500
+    /// The oldest a dictation gets before it's dropped.
+    public static let maxAge: TimeInterval = 7 * 24 * 3600
 
     public private(set) var entries: [Entry] = []
     private var count = 0
 
     public init() {}
 
+    /// Dictations read back from disk: sorted newest first, then pruned as of `now`.
+    public init(entries: [Entry], now: Date = .now) {
+        self.entries = entries.sorted { $0.date > $1.date }
+        count = entries.map(\.id).max() ?? 0
+        prune(now: now)
+    }
+
     public mutating func add(_ text: String, app: String, bundleID: String? = nil, at date: Date = .now) {
         count += 1
         entries.insert(Entry(id: count, text: text, app: app, bundleID: bundleID, date: date), at: 0)
+        prune(now: date)
+    }
+
+    /// Drops what's older than a week, then all but the newest 500.
+    public mutating func prune(now: Date = .now) {
+        entries.removeAll { now.timeIntervalSince($0.date) > Self.maxAge }
         if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
     }
 }
