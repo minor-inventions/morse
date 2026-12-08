@@ -131,6 +131,14 @@ eval *args:
 speech-bench *args:
     cd Tools/speech-bench && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run -c release speech-bench {{args}}
 
+# The next row for docs/quality/scoreboard.md, checked against docs/quality/budgets.json;
+# fails if a number is over budget. Alone: the eval sets (accuracy, no keyboard). `--cleanup`
+# adds cleanup quality against the model in Settings (fractions of a cent). `--live` adds
+# release → paste, cold start, memory and idle energy: takes over the keyboard ~6 minutes.
+# A release row needs both. Steps: scripts/scoreboard.sh.
+scoreboard *args:
+    scripts/scoreboard.sh {{args}}
+
 # Record your own voice reading about 20 prompts, for `just eval --mine`.
 # Clips stay in ~/Library/Application Support/Morse/Recordings, never the repo.
 # Resume any time; `--redo <id>` records one again.

@@ -90,6 +90,7 @@ daily use run `just install`, which puts a Release build in /Applications.
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just run` / `just install` | Debug build and launch / Release build into /Applications. One at a time per Mac: a second one waits |
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed |
+| `just scoreboard` | Speed and accuracy for the next release, checked against budgets. History in `docs/quality/scoreboard.md` |
 | `just speech-bench` | Compares speech engines (Parakeet, other local models, Deepgram) on the eval clips. Research only |
 | `just test-e2e` | `say` speaks a prompt and Parakeet transcribes it |
 | `just live-test` | Drives the real app with recordings in place of the mic. Takes over the keyboard |

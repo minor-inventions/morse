@@ -15,10 +15,18 @@
 // (to press the key and read TextEdit).
 //
 // Usage: swift scripts/live-test.swift <Morse.app> [--runs N] [--mode hold|tap|both] [--quiet] [--speakers]
+//                                      [--cleanup] [--idle SECONDS] [--json FILE]
 //   --quiet     also plays every sentence at 8% volume, like a mic far away.
 //   --speakers  plays the sentences out loud with `afplay` for the real mic to hear,
 //               instead of feeding them to Morse. Needs a quiet room: the mic hears
 //               anyone talking too.
+//   --cleanup   adds a held group of messy sentences (a repeat, a correction) that the
+//               cleanup gate sends to the model picked in Settings, for the cleanup path.
+//               Needs cleanup on in Settings; costs a fraction of a cent.
+//   --idle N    after the runs, measures Morse sitting idle for N seconds: CPU, wakeups, energy.
+//   --json      also writes the numbers as JSON, for `just scoreboard`. Also reported:
+//               cold start (launch → model ready, from Morse's log) and memory, idle
+//               and at its peak while dictating.
 import AVFoundation
 import AppKit
 import ApplicationServices
@@ -29,12 +37,20 @@ let sentences: [(say: String, ending: String)] = [
     ("I'll be there in five minutes, add a dash of salt", "salt"),
 ]
 let voices = ["Samantha", "Daniel"]
+// Each has something for the cleanup gate to send: a repeat, a correction.
+let messy: [(say: String, ending: String)] = [
+    ("I think we should we should ship the fix on Friday", "friday"),
+    ("let's meet on Tuesday, no, on Wednesday at ten", "ten|10"),
+]
 
 var runs = 10
 var modes = ["hold", "tap"]
 var gains: [Float] = [1]
 var app: String?
 var speakers = false
+var cleanup = false
+var idleSeconds = 0
+var jsonPath: String?
 var arguments = CommandLine.arguments.dropFirst().makeIterator()
 while let argument = arguments.next() {
     switch argument {
@@ -44,6 +60,9 @@ while let argument = arguments.next() {
         modes = mode == "both" ? ["hold", "tap"] : [mode]
     case "--quiet": gains = [1, 0.08]
     case "--speakers": speakers = true
+    case "--cleanup": cleanup = true
+    case "--idle": idleSeconds = Int(arguments.next() ?? "") ?? 60
+    case "--json": jsonPath = arguments.next()
     default:
         if app == nil && argument.hasSuffix(".app") {
             app = argument
@@ -82,7 +101,66 @@ shell("/usr/bin/pkill", ["-x", "Morse"])
 sleep(ms: 1000)
 let launched = Date()
 shell("/usr/bin/open", ["--env", "MORSE_LIVE_TEST=1", app])
-sleep(ms: 12_000)  // the speech model loads (slower in Debug)
+
+/// Morse's log lines since `since` that contain `text`. Names and milliseconds only, never dictated text.
+func morseLog(containing text: String, since: Date) -> [String] {
+    let seconds = Int(Date().timeIntervalSince(since)) + 5
+    let log = shell(
+        "/usr/bin/log",
+        ["show", "--info", "--style", "compact", "--last", "\(seconds)s", "--predicate",
+         "subsystem == \"fyi.savi.morse\" && eventMessage CONTAINS \"\(text)\""])
+    return log.split(separator: "\n").compactMap { line in
+        line.range(of: text).map { String(line[$0.lowerBound...]) }
+    }
+}
+/// The first whole number after `label` in `line`: "… 840 ms after launch" → 840.
+func number(before label: String, in line: String) -> Int? {
+    guard let end = line.range(of: label) else { return nil }
+    return Int(line[..<end.lowerBound].split(separator: " ").last ?? "")
+}
+
+// Wait for the model (slower in Debug): "ready to dictate: 1840 ms after launch, model opened in 1200 ms".
+var coldStart: Int?
+var modelOpen: Int?
+for _ in 0..<60 {
+    sleep(ms: 1000)
+    if let line = morseLog(containing: "ready to dictate", since: launched).last {
+        coldStart = number(before: " ms after launch", in: line)
+        modelOpen = number(before: " ms", in: line.components(separatedBy: "opened in").last ?? "")
+        break
+    }
+}
+if coldStart == nil { print("Morse never logged \"ready to dictate\" (an older build?); going on.") }
+sleep(ms: 2000)
+
+// Memory, CPU and energy, from the kernel's counters for Morse's process.
+let morsePID = NSRunningApplication.runningApplications(withBundleIdentifier: "fyi.savi.morse").first?.processIdentifier
+func usage() -> rusage_info_v4? {
+    guard let morsePID else { return nil }
+    var info = rusage_info_v4()
+    let ok = withUnsafeMutablePointer(to: &info) {
+        $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+            proc_pid_rusage(morsePID, RUSAGE_INFO_V4, $0)
+        }
+    }
+    return ok == 0 ? info : nil
+}
+func megabytes(_ bytes: UInt64) -> Int { Int(bytes / 1_048_576) }
+let idleFootprint = usage().map { megabytes($0.ri_phys_footprint) }
+// Sampled every 50 ms while the runs go, for the peak while dictating.
+final class Peak: @unchecked Sendable {  // @unchecked: only touched under `lock`
+    private let lock = NSLock()
+    private var bytes: UInt64 = 0
+    func note(_ value: UInt64) { lock.withLock { bytes = max(bytes, value) } }
+    var value: UInt64 { lock.withLock { bytes } }
+}
+let peak = Peak()
+Thread.detachNewThread {
+    while true {
+        if let now = usage() { peak.note(now.ri_phys_footprint) }
+        usleep(50_000)
+    }
+}
 
 // Left ⌥: key code 58, with the device bit for the left side (NX_DEVICELALTKEYMASK).
 func leftOption(down: Bool) {
@@ -102,7 +180,8 @@ struct Clip {
     let sentence: Int
 }
 var clips: [Clip] = []
-for (index, sentence) in sentences.enumerated() {
+let allSentences = sentences + (cleanup ? messy : [])
+for (index, sentence) in allSentences.enumerated() {
     for voice in voices {
         let raw = folder.appendingPathComponent("\(index)-\(voice)-raw.wav")
         let url = folder.appendingPathComponent("\(index)-\(voice).wav")
@@ -182,81 +261,130 @@ struct Result {
 }
 var results: [Result] = []
 var groups: [String] = []
-
+let plain = clips.filter { $0.sentence < sentences.count }
+let messyClips = clips.filter { $0.sentence >= sentences.count }
+var plan: [(group: String, mode: String, gain: Float, clips: [Clip])] = []
 for gain in gains {
-    for mode in modes {
-        let group = gain == 1 ? mode : "\(mode), quiet mic"
-        groups.append(group)
-        print("\n— \(group) —")
-        for run in 0..<runs {
-            let clip = clips[run % clips.count]
-            clearPage()
-            feed(clip, gain: gain)
-            let clipMs = Int(clip.seconds * 1000)
-            if mode == "hold" {
-                // A held lone key opens the mic after 0.3 s; let go 20 ms after the last word.
-                leftOption(down: true)
-                if speakers {
-                    sleep(ms: 400)
-                    shell("/usr/bin/afplay", ["-v", "\(gain)", clip.url.path])
-                } else {
-                    sleep(ms: 300 + clipMs + 20)
-                }
-                leftOption(down: false)
+    for mode in modes { plan.append((gain == 1 ? mode : "\(mode), quiet mic", mode, gain, plain)) }
+}
+if cleanup { plan.append(("hold, cleanup", "hold", 1, messyClips)) }
+let runsStarted = Date()
+
+for (group, mode, gain, groupClips) in plan {
+    groups.append(group)
+    print("\n— \(group) —")
+    for run in 0..<runs {
+        let clip = groupClips[run % groupClips.count]
+        clearPage()
+        feed(clip, gain: gain)
+        let clipMs = Int(clip.seconds * 1000)
+        if mode == "hold" {
+            // A held lone key opens the mic after 0.3 s; let go 20 ms after the last word.
+            leftOption(down: true)
+            if speakers {
+                sleep(ms: 400)
+                shell("/usr/bin/afplay", ["-v", "\(gain)", clip.url.path])
             } else {
-                leftOption(down: true)
-                sleep(ms: 80)
-                leftOption(down: false)  // the mic opens on this release
-                if speakers {
-                    sleep(ms: 300)
-                    shell("/usr/bin/afplay", ["-v", "\(gain)", clip.url.path])
-                    sleep(ms: 300)
-                } else {
-                    sleep(ms: clipMs + 300)
-                }
-                leftOption(down: true)
-                sleep(ms: 80)
-                leftOption(down: false)  // and finishes on this one
+                sleep(ms: 300 + clipMs + 20)
             }
-            let released = Date()
-            var ms: Int?
-            while Date().timeIntervalSince(released) < 5 {
-                if !landedText().isEmpty {
-                    ms = Int(Date().timeIntervalSince(released) * 1000)
-                    break
-                }
-                usleep(1000)
+            leftOption(down: false)
+        } else {
+            leftOption(down: true)
+            sleep(ms: 80)
+            leftOption(down: false)  // the mic opens on this release
+            if speakers {
+                sleep(ms: 300)
+                shell("/usr/bin/afplay", ["-v", "\(gain)", clip.url.path])
+                sleep(ms: 300)
+            } else {
+                sleep(ms: clipMs + 300)
             }
-            sleep(ms: 200)
-            let landed = landedText()
-            let endings = sentences[clip.sentence].ending.split(separator: "|")
-            let kept = endings.contains { landed.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines)).hasSuffix($0) }
-            results.append(Result(group: group, kept: kept, ms: ms))
-            print("\(kept ? "✓" : "✗") \(ms.map { "\($0) ms" } ?? "nothing pasted")  \(landed)")
-            sleep(ms: 700)
+            leftOption(down: true)
+            sleep(ms: 80)
+            leftOption(down: false)  // and finishes on this one
         }
+        let released = Date()
+        var ms: Int?
+        while Date().timeIntervalSince(released) < 5 {
+            if !landedText().isEmpty {
+                ms = Int(Date().timeIntervalSince(released) * 1000)
+                break
+            }
+            usleep(1000)
+        }
+        sleep(ms: 200)
+        let landed = landedText()
+        let endings = allSentences[clip.sentence].ending.split(separator: "|")
+        let kept = endings.contains { landed.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines)).hasSuffix($0) }
+        results.append(Result(group: group, kept: kept, ms: ms))
+        print("\(kept ? "✓" : "✗") \(ms.map { "\($0) ms" } ?? "nothing pasted")  \(landed)")
+        sleep(ms: 700)
     }
 }
+let peakFootprint = megabytes(peak.value)
 
+/// Nearest rank: the smallest value with at least `fraction` of them at or below it.
+func percentile(_ sorted: [Int], _ fraction: Double) -> Int {
+    sorted.isEmpty ? 0 : sorted[min(max(Int((fraction * Double(sorted.count)).rounded(.up)), 1), sorted.count) - 1]
+}
 print("")
+var json: [String: Any] = [:]
 for group in groups {
     let mine = results.filter { $0.group == group }
     let times = mine.compactMap(\.ms).sorted()
-    let median = times.isEmpty ? 0 : times[times.count / 2]
+    let (median, p95) = (percentile(times, 0.5), percentile(times, 0.95))
     print(
-        "\(group): endings kept \(mine.filter(\.kept).count)/\(mine.count); key release → text in TextEdit median \(median) ms, worst \(times.last ?? 0) ms"
+        "\(group): endings kept \(mine.filter(\.kept).count)/\(mine.count); key release → text in TextEdit median \(median) ms, p95 \(p95) ms, worst \(times.last ?? 0) ms"
     )
+    json[group] = [
+        "runs": mine.count, "kept": mine.filter(\.kept).count, "pasted": times.count, "median": median, "p95": p95,
+        "worst": times.last ?? 0,
+    ]
+}
+print("Cold start: \(coldStart.map { "\($0) ms" } ?? "unknown") from launch to ready, model opened in \(modelOpen.map { "\($0) ms" } ?? "unknown")")
+print("Memory: \(idleFootprint.map { "\($0) MB" } ?? "unknown") idle after launch, \(peakFootprint) MB at most while dictating")
+json["coldStartMs"] = coldStart
+json["modelOpenMs"] = modelOpen
+json["idleFootprintMB"] = idleFootprint
+json["peakFootprintMB"] = peakFootprint
+
+if idleSeconds > 0, let before = usage() {
+    // Let the last dictation settle (clipboard restore, history write) before counting.
+    sleep(ms: 3000)
+    let start = usage() ?? before
+    let started = Date()
+    sleep(ms: idleSeconds * 1000)
+    if let end = usage() {
+        let seconds = Date().timeIntervalSince(started)
+        var timebase = mach_timebase_info_data_t()
+        mach_timebase_info(&timebase)
+        // CPU times are in mach ticks; energy in nanojoules.
+        func delta(_ a: UInt64, _ b: UInt64) -> Double { b >= a ? Double(b - a) : 0 }
+        let cpuNs = (delta(start.ri_user_time, end.ri_user_time) + delta(start.ri_system_time, end.ri_system_time))
+            * Double(timebase.numer) / Double(timebase.denom)
+        let cpu = cpuNs / (seconds * 1e9) * 100
+        // Package idle wakeups, the "Idle Wake Ups" Activity Monitor shows (a subset of interrupt wakeups).
+        let wakeups = delta(start.ri_pkg_idle_wkups, end.ri_pkg_idle_wkups) / seconds
+        let milliwatts = delta(start.ri_billed_energy, end.ri_billed_energy) / seconds / 1e6
+        print(String(format: "Idle for %.0f s: CPU %.2f%%, %.1f wakeups/s, %.2f mW, %d MB", seconds, cpu, wakeups, milliwatts, megabytes(end.ri_phys_footprint)))
+        json["idle"] = [
+            "seconds": Int(seconds), "cpuPercent": cpu, "wakeupsPerSecond": wakeups, "milliwatts": milliwatts,
+            "footprintMB": megabytes(end.ri_phys_footprint),
+        ]
+    }
 }
 
 // Morse's own trace for these runs: names and milliseconds, never text.
-let seconds = Int(Date().timeIntervalSince(launched)) + 5
-let log = shell(
-    "/usr/bin/log",
-    ["show", "--info", "--style", "compact", "--last", "\(seconds)s", "--predicate",
-     "subsystem == \"fyi.savi.morse\" && eventMessage CONTAINS \"release→paste\""])
-let traces = log.split(separator: "\n").compactMap { line -> String? in
-    guard let range = line.range(of: "release→paste") else { return nil }
-    return String(line[range.lowerBound...])
+let traces = morseLog(containing: "release→paste", since: runsStarted)
+let cleaned = traces.filter { $0.contains("cleanup ") }.count
+if cleanup {
+    print("Cleanup ran on \(cleaned) of \(traces.count) dictations, by Morse's trace.")
+    if cleaned == 0 { print("Nothing went to the cleanup model: is cleanup on in Settings?") }
 }
+json["cleanupRan"] = cleaned
 print("\nMorse's trace, last \(min(4, traces.count)) of \(traces.count):")
 traces.suffix(4).forEach { print("  \($0)") }
+if let jsonPath {
+    let data = try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys])
+    try data.write(to: URL(fileURLWithPath: jsonPath))
+}
