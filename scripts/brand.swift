@@ -2,6 +2,7 @@
 //   App/Assets.xcassets/mark-<state>.imageset   menu bar template images (vector PDF)
 //   App/AppIcon.icon                             the app icon, for Icon Composer and Xcode
 //   docs/brand/                                  mark SVGs and the wordmark, for the README and anyone else
+//   scripts/dmg/                                 the installer window's background, @1x and @2x
 // Run with `just brand` after changing the geometry below, and commit what it writes.
 
 import AppKit
@@ -248,4 +249,41 @@ for (name, background, foreground) in [("light", paper, ink), ("dark", darkPaper
             context.restoreGState()
         }, "docs/brand/wordmark-\(name).png")
 }
-print("Wrote the menu bar marks, the app icon and docs/brand.")
+// Installer window (scripts/release.sh lays it out): the mark at the top, Morse on the left,
+// Applications on the right, and the dash as an arrow between them. Finder picks the
+// colour of the names under the icons itself (black here, even in Dark mode), so the
+// background is a mid blue that black or white can be read on (about 4.4:1 each).
+let dmg = (width: 560.0, height: 360.0, iconY: 200.0, appX: 150.0, applicationsX: 410.0)
+let dmgBlue = 0x5A72A8
+for scale in [1.0, 2.0] {
+    let width = Int(dmg.width * scale)
+    let height = Int(dmg.height * scale)
+    let file = scale == 1 ? "background.png" : "background@2x.png"
+    try write(
+        png(width: width, height: height) { context in
+            context.scaleBy(x: scale, y: scale)
+            context.setFillColor(srgb(dmgBlue))
+            context.fill(CGRect(x: 0, y: 0, width: dmg.width, height: dmg.height))
+            // The mark, 26 pt tall, centred near the top.
+            let markScale = 26 / size.height
+            context.saveGState()
+            context.translateBy(x: dmg.width / 2 - size.width * markScale / 2, y: 56)
+            context.scaleBy(x: markScale, y: markScale)
+            draw(states[0].parts, in: context, color: srgb(paper))
+            context.restoreGState()
+            // The arrow: a dash with a head, at the icons' height, in paper, quieter than the mark.
+            let arrow = srgb(paper).copy(alpha: 0.7)!
+            let y = dmg.iconY
+            let from = dmg.appX + 76
+            let to = dmg.applicationsX - 76
+            context.setStrokeColor(arrow)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            context.setLineWidth(dash)
+            // One path, so where the head meets the shaft isn't drawn twice.
+            context.addLines(between: [CGPoint(x: from, y: y), CGPoint(x: to, y: y)])
+            context.addLines(between: [CGPoint(x: to - 10, y: y - 10), CGPoint(x: to, y: y), CGPoint(x: to - 10, y: y + 10)])
+            context.strokePath()
+        }, "scripts/dmg/\(file)")
+}
+print("Wrote the menu bar marks, the app icon, docs/brand and the installer background.")

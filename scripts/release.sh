@@ -50,7 +50,7 @@ public_key=$(sed -n 's/^ *MORSE_UPDATE_PUBLIC_KEY: *"\(.*\)"$/\1/p' project.yml)
 # ── Preflight: find every missing piece before spending ten minutes building ──────────
 step "Checking what a release needs"
 problems=()
-for tool in xcodegen xcodebuild xcrun hdiutil ditto codesign plutil openssl; do
+for tool in xcodegen xcodebuild xcrun hdiutil ditto codesign plutil openssl osascript tiffutil; do
     command -v "$tool" >/dev/null || problems+=("$tool is not installed")
 done
 if [ -n "$(git status --porcelain)" ]; then
@@ -94,6 +94,11 @@ if ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
         problems+=("The Sparkle key in your Keychain is missing or doesn't match MORSE_UPDATE_PUBLIC_KEY in project.yml (docs/RELEASING.md, step 3).")
     fi
 fi
+# The DMG's window is laid out by Finder, at /Volumes/Morse. Asking Finder now brings up
+# macOS's one-time "control Finder" question before the build, not ten minutes in.
+[ -e /Volumes/Morse ] && problems+=("A disk called Morse is mounted. Eject it first: the new DMG mounts there to be laid out.")
+osascript -e 'tell application "Finder" to get name' >/dev/null 2>&1 || \
+    problems+=("This app can't control Finder, which lays out the DMG window. Allow it in System Settings → Privacy & Security → Automation.")
 if [ ${#problems[@]} -gt 0 ]; then
     printf '\n✗ Not ready to release %s:\n' "$version" >&2
     for p in "${problems[@]}"; do printf '  • %s\n' "$p" >&2; done
@@ -201,13 +206,52 @@ if ! $dry_run; then
     spctl --assess --type execute "$app" || fail "Gatekeeper rejects the stapled app"
 fi
 
-# ── DMG: the app and a link to Applications ───────────────────────────────────────────
+# ── DMG: the app and a link to Applications, in a laid-out window ─────────────────────
+# Finder lays the window out from a .DS_Store, and only Finder writes one, so the image is
+# made writable, mounted, arranged by Finder and compressed. The background comes from
+# scripts/brand.swift (`just brand`); its size and the icon spots below must match it.
 step "Making the DMG"
 dmg="$out/Morse.dmg"
-mkdir -p "$work/dmg"
+mkdir -p "$work/dmg/.background"
 ditto "$app" "$work/dmg/Morse.app"
 ln -s /Applications "$work/dmg/Applications"
-hdiutil create -quiet -volname "Morse" -srcfolder "$work/dmg" -fs HFS+ -format UDZO -ov "$dmg"
+tiffutil -cathidpicheck scripts/dmg/background.png scripts/dmg/background@2x.png \
+    -out "$work/dmg/.background/background.tiff" 2>/dev/null
+megabytes=$(( $(du -sm "$work/dmg" | cut -f1) + 20 ))
+hdiutil create -quiet -volname "Morse" -srcfolder "$work/dmg" -fs HFS+ -format UDRW -size "${megabytes}m" \
+    -ov "$work/rw.dmg"
+mount="/Volumes/Morse"
+hdiutil attach -quiet -readwrite -noverify -noautoopen "$work/rw.dmg"
+[ -d "$mount/Morse.app" ] || fail "The DMG didn't mount at $mount"
+# Window: 560 × 360 inside, plus the title bar. Icon spots are their centres.
+osascript <<'APPLESCRIPT' || fail "Finder couldn't lay out the DMG window. Allow Terminal to control Finder in System Settings → Privacy & Security → Automation."
+tell application "Finder"
+    tell disk "Morse"
+        open
+        set current view of container window to icon view
+        set toolbar visible of container window to false
+        set statusbar visible of container window to false
+        set bounds of container window to {200, 120, 760, 508}
+        set options to icon view options of container window
+        set arrangement of options to not arranged
+        set icon size of options to 112
+        set text size of options to 13
+        set label position of options to bottom
+        set background picture of options to file ".background:background.tiff"
+        set position of item "Morse.app" of container window to {150, 200}
+        set position of item "Applications" of container window to {410, 200}
+        close
+        open
+        delay 1
+        close
+    end tell
+end tell
+APPLESCRIPT
+[ -f "$mount/.DS_Store" ] || fail "Finder didn't save the DMG window's layout"
+rm -rf "$mount/.fseventsd"
+sync
+hdiutil detach -quiet "$mount" || { sleep 2; hdiutil detach -quiet -force "$mount"; }
+hdiutil convert -quiet "$work/rw.dmg" -format UDZO -imagekey zlib-level=9 -ov -o "$dmg"
 codesign --sign "$identity" --timestamp "$dmg"
 
 if ! $dry_run; then
