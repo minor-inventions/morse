@@ -187,7 +187,9 @@ public struct LoneKey: Sendable {
         return nil
     }
 
-    /// A key or click that isn't a modifier.
+    /// A key or click that isn't a modifier. Callers that only need to reset the key can
+    /// ignore what it returns.
+    @discardableResult
     public mutating func otherInput() -> Change? {
         guard down else { return nil }
         down = false

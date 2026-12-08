@@ -12,7 +12,7 @@ stands; update it in the PR that changes it.
 - **Swift and MIT:** decided (ADR 0001, 0002), so the two **needs Savi** marks below are
   settled.
 - **Week 1, the Swift rebuild:** shipped (#2). `just check` runs locally; GitHub Actions is
-  off for this repo, so there is no CI.
+  off for this repo, so a pre-push hook running `just check` is the CI (`just setup`).
 - **Week 2, talk to AI tools:** shipped. Morse knows the front app and sorts it into terminal,
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
   the terminal in front (#24), not yet in code editors. Word list and fixes (#20, #21, #22),
@@ -166,7 +166,8 @@ Also: **diagnosing-bugs** (reproduce first, then fix), **run-morse** (build, lau
 sessions). Most of these come from mattpocock/skills (MIT) and get adapted to Morse.
 
 Guardrails: a Claude Code hook blocks force-push and other destructive git commands, and
-`just check` must pass before every commit (run locally; GitHub Actions is off).
+`just check` must pass before every push: a pre-push hook runs it (`just setup`; GitHub
+Actions is off).
 
 ## License: MIT (needs Savi)
 

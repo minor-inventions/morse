@@ -7,7 +7,7 @@ import Testing
     func summary() {
         let began = ContinuousClock.now
         let trace = Trace(at: began)
-        trace.measure("stop") { usleep(20_000) }
+        _ = trace.measure("stop") { usleep(20_000) }
         usleep(10_000)
         let value = trace.measure("transcribe") { () -> Int in
             usleep(30_000)

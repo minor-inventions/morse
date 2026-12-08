@@ -12,7 +12,8 @@ acts as CTO: builds, and gives honest product advice, including "no".
 
 | Command | What |
 |---|---|
-| `just check` | Format lint, no audio files in git, the network guard, unit tests, app build. **Must pass before every commit.** GitHub Actions is off for this repo, so this is the only check: run it locally and say so in the PR |
+| `just setup` | Once per clone: turns on the pre-push hook (`.githooks/pre-push`), so every `git push` runs `just check` and is refused if it fails. Covers every worktree. GitHub Actions is off, so this hook is the CI |
+| `just check` | Format lint, no audio files in git, the network guard, unit tests, app build, no compiler warnings in our code. One line per stage; a failing stage shows what failed and where its log is (`.build/check/`). `--verbose` prints everything. **Must pass before every push**; the hook runs it, and the PR says it passed |
 | `just network-guard` | Fails if the diff against `origin/main` adds a URL literal or network API (`URLSession`, `URLRequest`, `NWConnection`…) in `App/` or `Packages/` without touching `docs/adr/`. Tests and fixtures are skipped; a line that never fetches can end in `// network-ok: <why>`. Part of `just check` |
 | `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed |
 | `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
@@ -46,7 +47,8 @@ Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --
 | ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
-| `scripts/` | `release.sh` (`just release`), `live-test.swift`, `brand.swift` |
+| `scripts/` | `check.sh` (`just check`), `network-guard.sh`, `release.sh` (`just release`), `live-test.swift`, `brand.swift` |
+| `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
 | `Tools/speech-bench/` | Throwaway measuring tool, its own Swift package; the app doesn't link it |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
 | `project.yml` | XcodeGen spec. `just gen` makes `Morse.xcodeproj`, which is not committed. **Never edit the .xcodeproj** |

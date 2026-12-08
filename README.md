@@ -72,10 +72,12 @@ brew install xcodegen just
 ```
 
 ```bash
+just setup
 just run
 ```
 
-That generates `Morse.xcodeproj` from `project.yml`, builds a Debug app and launches it.
+`just setup` turns on a git hook that runs `just check` before every push. `just run`
+generates `Morse.xcodeproj` from `project.yml`, builds a Debug app and launches it.
 Builds are signed with the maintainer's Apple team; to build your own, change
 `DEVELOPMENT_TEAM` in `project.yml` to yours. Debug builds transcribe 2–4× slower, so for
 daily use run `just install`, which puts a Release build in /Applications.
@@ -83,7 +85,8 @@ daily use run `just install`, which puts a Release build in /Applications.
 | Command | What it does |
 |---|---|
 | `just` | Lists every recipe |
-| `just check` | Format check, no audio files in git, no new network call without an ADR, unit tests, app build. Run before every commit |
+| `just setup` | Once per clone: every `git push` runs `just check` first and stops if it fails |
+| `just check` | Format check, no audio files in git, no new network call without an ADR, unit tests, app build, no compiler warnings. Prints one line per step |
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just run` / `just install` | Debug build and launch / Release build into /Applications |
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed |
