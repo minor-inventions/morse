@@ -111,12 +111,15 @@ fi
 
 # ── Build ────────────────────────────────────────────────────────────────────────────
 step "Building Release"
+# Xcode signs with the project's everyday identity (Apple Development). Overriding it here
+# would also hit the packages' resource bundles, which Xcode signs automatically and
+# refuses to give a manual identity. "Signing" below re-signs every piece with $identity.
 xcodegen generate --quiet
 xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
     -derivedDataPath "$derived" -archivePath "$work/Morse.xcarchive" -quiet archive \
     MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" \
     MORSE_UPDATE_FEED="$FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
-    DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="$identity" CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 
 [ -x "$sparkle_bin/sign_update" ] || fail "Sparkle's tools are missing from $sparkle_bin"
 
