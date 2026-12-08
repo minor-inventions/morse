@@ -52,6 +52,17 @@ Speeds are key release → text seen in the app, Debug build, two runs each; the
 after launch is the slower one. `just live-test-release` for numbers that match an
 installed Morse.
 
+## What #77 changed, per app
+
+The security review (#77, a5484db) changed paste in three ways. They hold in every app
+above, since they happen before the paste, not in the app.
+
+| Change | Where it shows | How checked |
+|---|---|---|
+| Password and secure-input dictations never go to cleanup, and ⌥⇧V won't paste them again | Password fields in every app; Terminal with Secure Keyboard Entry on | ✅ Safari password field at d123ead: no cleanup step in the trace, no re-paste in the log. 🧪 `SecretTextTests` |
+| The clipboard stays on this Mac (current host only), so no Universal Clipboard to your iPhone or iPad; password pastes are also marked concealed, like a password manager's | Every app | 🧪 `SecretTextTests`. 🖐 hand test 11 |
+| A cleanup reply that adds a line break or an invisible character is thrown away, and what you said is pasted as heard | Matters most in terminals and Claude Code, where a pasted line break runs the line before it | 🧪 `SecretTextTests`. Not forced live: a real model rarely does it |
+
 ## Bugs found
 
 - **#79** (fixed by #77) Password-field dictations went to the cleanup provider.
@@ -99,6 +110,9 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
    should give `localhost:3000`; ChatGPT gives words until #81 is fixed.
 9. **Google Docs** in Chrome: dictate a sentence into a doc.
 10. **A real password field** (any login page) with the real key: does the key work at all?
+11. **Universal Clipboard.** With an iPhone or iPad signed in to the same Apple Account and
+    Handoff on, dictate into Notes, then paste on the iPhone: it should paste whatever was
+    there before, never the dictation.
 
 ## Re-running the automated rows
 
