@@ -114,8 +114,7 @@ enum Files {
         return words.joined(separator: " ")
     }
 
-    /// First letter up, the rest as written: "model" → "Model", "iOS" → "IOS" is avoided
-    /// by keeping words that already have a capital inside.
+    /// First letter up, the rest as written: "model" → "Model", "userCard" → "UserCard".
     static func capitalized(_ word: String) -> String {
         guard let first = word.first else { return word }
         return first.uppercased() + word.dropFirst()

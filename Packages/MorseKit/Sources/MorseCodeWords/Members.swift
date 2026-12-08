@@ -14,15 +14,29 @@ enum Members {
             #"(?<![A-Za-z0-9_.@#/-])[A-Za-z][A-Za-z0-9_]*(?:(?: [Dd]ot |\. (?=[a-z]))[A-Za-z][A-Za-z0-9_]*)+(?![A-Za-z0-9_])"#
     )
 
-    static func edits(_ text: String) -> [Edit] {
+    static func edits(_ text: String) -> [Edit] { edits(text, pattern: pattern) }
+
+    /// Words before "dot" that make it the noun: "polka dot dress", "a red dot".
+    static let notReceivers: Set<String> = [
+        "polka", "red", "green", "blue", "yellow", "black", "white", "orange", "purple", "pink", "gray", "grey",
+        "little", "tiny", "small", "big", "single", "laser", "bright", "dark", "connect", "join",
+    ]
+
+    private static func edits(_ text: String, pattern: NSRegularExpression) -> [Edit] {
         TextRules.edits(pattern, in: text) { match, _ in
             let parts = match[0].replacingOccurrences(of: " dot ", with: ".").replacingOccurrences(
                 of: " Dot ", with: "."
             )
             .replacingOccurrences(of: ". ", with: ".").split(separator: ".")
             // "the dot", "it. then": a part that only joins words means it's English.
-            guard parts.count > 1, parts.allSatisfy({ !Vocabulary.function.contains($0.lowercased()) }) else {
-                return nil
+            guard parts.count > 1, parts.allSatisfy({ !Vocabulary.function.contains($0.lowercased()) }),
+                !notReceivers.contains(parts[0].lowercased())
+            else { return nil }
+            // "It failed. retry later", "Let's go. go": before a dot and a space, a verb
+            // or a past tense ends a sentence the model didn't capitalize.
+            if match[0].contains(". ") {
+                let first = parts[0].lowercased()
+                if Vocabulary.verbs.contains(first) || first.hasSuffix("ed") || first.hasSuffix("ing") { return nil }
             }
             let joined = parts.joined(separator: ".")
             return joined == match[0] ? nil : joined

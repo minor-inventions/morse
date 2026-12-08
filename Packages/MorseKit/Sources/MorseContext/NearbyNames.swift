@@ -67,8 +67,11 @@ public enum NearbyNames {
         return fileExtensions.contains(name[name.index(after: dot)...].lowercased())
     }
 
+    /// The code-words stage's extensions (`Files` in MorseCodeWords), plus a few it
+    /// leaves alone when said but that are worth knowing on screen.
     static let fileExtensions: Set<String> = [
-        "swift", "py", "ts", "tsx", "js", "jsx", "json", "md", "yml", "yaml", "toml", "go", "rs", "rb", "kt",
-        "java", "cs", "css", "scss", "html", "sh", "txt", "lock", "vue", "svelte", "plist", "sql", "cpp", "c", "h",
+        "swift", "kt", "kts", "java", "cs", "tsx", "jsx", "vue", "svelte", "py", "rb", "rs", "go", "dart", "ts",
+        "js", "mjs", "cjs", "json", "yml", "yaml", "toml", "md", "mdx", "txt", "sh", "zsh", "css", "scss", "html",
+        "xml", "plist", "sql", "cpp", "csv", "lock", "c", "h",
     ]
 }

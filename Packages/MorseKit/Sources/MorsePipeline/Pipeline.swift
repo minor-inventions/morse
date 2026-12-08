@@ -55,13 +55,14 @@ extension Context {
     ) async -> Context {
         var context = Context(frontApp: front)  // its place, from the bundle ID
         // Only where code is typed: in Notes or Mail, Morse doesn't read the field at all.
-        if Place.code.contains(context.place), let text = nearby?() {
-            context.words = NearbyNames.words(in: text)
-        }
-        if let front, ClaudeCodeFinder.isTerminal(front), let found = await lookup.lookUp(front) {
-            // The project's names win over what happens to be on screen.
-            context.words = context.words.adding(found.words)
-        }
+        // Read alongside the project scan, so a slow app can't hold up the project's words.
+        let reading = Place.code.contains(context.place) ? nearby : nil
+        let nearbyText = Task.detached { reading?().map(NearbyNames.words(in:)) }
+        var project: WordList?
+        if let front, ClaudeCodeFinder.isTerminal(front) { project = await lookup.lookUp(front)?.words }
+        context.words = await nearbyText.value ?? .empty
+        // The project's names win over what happens to be on screen.
+        if let project { context.words = context.words.adding(project) }
         return context
     }
 
@@ -239,9 +240,8 @@ public struct Pipeline: Sendable {
         let heard = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
         let spelled = trace.measure("spelling") { list.revise(heard) }
         let rulesStarted = ContinuousClock.now
-        let revision = trace.measure("rules") {
-            codeWords.apply(to: rules.apply(to: spelled, in: context.place), in: context.place)
-        }
+        let ruled = trace.measure("rules") { rules.apply(to: spelled, in: context.place) }
+        let revision = trace.measure("code words") { codeWords.apply(to: ruled, in: context.place) }
         let rulesTook = rulesStarted.duration(to: .now)
         let text = revision.text
         let took = started.duration(to: .now)

@@ -79,7 +79,6 @@ private func written(_ text: String, in place: Place = .terminal) -> String {
             ("look in src slash components", "look in src/components"),
             ("type slash review in Claude", "type /review in Claude"),
             ("set the content dash type header to JSON", "set the Content-Type header to JSON"),
-            ("do a git cherry dash pick", "do a git cherry-pick"),
             ("Mark it at published in the view model", "Mark it @Published in the view model"),
             ("hit it with curl -x post on localhost:5000", "hit it with curl -X POST on localhost:5000"),
         ])
@@ -129,6 +128,13 @@ private func written(_ text: String, in place: Place = .terminal) -> String {
         "It's a two-way street, so look both ways.",
         "The project is due on the first of March.",
         "We moved the meeting to Tuesday at noon.",
+        "I ordered door dash tonight.",
+        "She won the hundred meter dash yesterday.",
+        "We bought a new dash cam for the car.",
+        "She wore a polka dot dress.",
+        "A red dot appeared on the screen.",
+        "It failed. retry later.",
+        "Connect the dots on the page.",
     ]
 
     @Test("Ordinary sentences come through unchanged in a terminal", arguments: ordinary)
@@ -143,6 +149,13 @@ private func written(_ text: String, in place: Place = .terminal) -> String {
             "The beach house property went on sale.",
             "We need a wedding gift handler, someone to collect them all.",
             "Her best supporting actor speech was lovely.",
+            "Thanks. great to hear it worked.",
+            "A strong personality trait helps.",
+            "Try the Pomodoro time management method.",
+            "The Montreal climate protocol was signed.",
+            "The bridge road closure starts Monday.",
+            "We stayed at published rates.",
+            "It went to binding arbitration, settled at binding arbitration.",
         ]
 
     @Test("Ordinary sentences come through unchanged in a chat app", arguments: chat)
@@ -152,7 +165,8 @@ private func written(_ text: String, in place: Place = .terminal) -> String {
 
     @Test("In a chat app only nouns that can't be English name what's before them")
     func chatNames() {
-        #expect(written("make the speech to text protocol", in: .aiChat) == "make the SpeechToText protocol")
+        #expect(written("make the user settings struct", in: .aiChat) == "make the UserSettings struct")
+        #expect(written("make the speech to text protocol", in: .aiChat) == "make the speech to text protocol")
         #expect(written("rename the get user by id function", in: .aiChat) == "rename the get user by id function")
     }
 

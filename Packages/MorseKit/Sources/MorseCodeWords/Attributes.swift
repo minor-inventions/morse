@@ -12,7 +12,7 @@ enum Attributes {
         "dataclass": "@dataclass", "staticmethod": "@staticmethod", "classmethod": "@classmethod",
         "sendable": "@Sendable", "autoclosure": "@autoclosure", "inlinable": "@inlinable",
         "testable": "@testable", "mainactor": "@MainActor", "objc": "@objc", "override": "@Override",
-        "stateobject": "@StateObject", "observedobject": "@ObservedObject", "binding": "@Binding",
+        "stateobject": "@StateObject", "observedobject": "@ObservedObject",
         "environmentobject": "@EnvironmentObject", "appstorage": "@AppStorage", "bindable": "@Bindable",
     ]
 

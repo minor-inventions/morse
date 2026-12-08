@@ -27,14 +27,13 @@ enum Names {
         "function", "functions", "method", "methods", "func", "variable", "variables", "var", "property",
         "properties", "prop", "props", "param", "params", "parameter", "parameters", "argument", "arguments",
         "field", "fields", "callback", "callbacks", "handler", "handlers", "hook", "hooks", "getter", "setter",
-        "closure",
     ]
     /// The nouns that only mean code, for the chat apps, where people also write
-    /// plain English: "the wedding function", "the famous movie actor", "the beach
-    /// house property".
+    /// plain English: "the wedding function", "a strong personality trait", "the
+    /// Montreal climate protocol", "the time management method".
     static let codeOnly: Set<String> = [
-        "struct", "structs", "enum", "enums", "protocol", "protocols", "trait", "traits", "func", "var", "method",
-        "methods", "prop", "props", "param", "params", "callback", "callbacks", "getter", "setter", "closure",
+        "struct", "structs", "enum", "enums", "func", "var", "prop", "props", "param", "params", "callback",
+        "callbacks", "getter", "setter",
     ]
 
     /// In a terminal or an editor, every code noun names what's before it.

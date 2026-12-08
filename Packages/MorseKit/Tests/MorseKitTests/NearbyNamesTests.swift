@@ -55,6 +55,15 @@ private let screen = """
         #expect(context.words.entries.contains { $0.written == "FluidAudio" })
     }
 
+    @Test("The project's names win over the screen's, and the nearest name on screen wins over a farther one")
+    func whoWins() {
+        let screen = NearbyNames.words(in: "app_model.py first, then AppModel.swift near the cursor")
+        #expect(screen.spell("app model dot pie") == "app_model.py")
+        let project = WordList(entries: [.init(said: "app model", written: "APP_MODEL")])
+        #expect(screen.adding(project).spell("the app model") == "the APP_MODEL")
+        #expect(NearbyNames.words(in: "app_model first, then AppModel").spell("the app model") == "the AppModel")
+    }
+
     @Test("In a prose app the field isn't read at all")
     func notInProse() async {
         let read = Counter()

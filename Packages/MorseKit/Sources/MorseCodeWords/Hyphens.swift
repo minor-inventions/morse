@@ -1,16 +1,15 @@
 import Foundation
 import MorseCore
 
-/// A said "dash" between two words joins them: "content dash type" →
-/// `content-type`, "cherry dash pick" → `cherry-pick`. Before "header", each
-/// part gets a capital: `Content-Type header`. Flags ("dash dash force", "dash
-/// m") are the rules stage's; this leaves single letters to it. Not after a
-/// word that makes it the noun or the verb: "a dash of salt", "had to dash".
+/// HTTP header names said with "dash": "the content dash type header" →
+/// `the Content-Type header`. Only before "header": anywhere else "door dash
+/// tonight", "a hundred meter dash" and "a dash cam" are English. Flags ("dash
+/// dash force", "dash m") are the rules stage's.
 enum Hyphens {
-    /// Words with "dash" between them, and whether "header" comes next.
+    /// Words with "dash" between them, then "header".
     private static let pattern = try! NSRegularExpression(  // A fixed pattern; CodeWordsTests run it.
         pattern:
-            #"(?<![A-Za-z0-9_-])([A-Za-z][A-Za-z0-9]*)((?: [Dd]ash [A-Za-z][A-Za-z0-9]*)+)(?![A-Za-z0-9_])(?=( [Hh]eaders?\b)?)"#
+            #"(?<![A-Za-z0-9_-])([A-Za-z][A-Za-z0-9]*)((?: [Dd]ash [A-Za-z][A-Za-z0-9]*)+)(?= [Hh]eaders?\b)"#
     )
 
     static func edits(_ text: String) -> [Edit] {
@@ -21,8 +20,7 @@ enum Hyphens {
             guard parts.allSatisfy({ !notJoined.contains($0.lowercased()) }),
                 parts.dropFirst().allSatisfy({ $0.count > 1 })
             else { return nil }
-            let header = !match[3].isEmpty
-            let written = parts.map { header ? Files.capitalized($0.lowercased()) : $0 }.joined(separator: "-")
+            let written = parts.map { Files.capitalized($0.lowercased()) }.joined(separator: "-")
             return written == match[0] ? nil : written
         }
     }

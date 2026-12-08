@@ -35,17 +35,25 @@ records each change as a rule id and a span, never words. Its rules:
   (`test_helpers.py`), Pascal case for two or more words before `.tsx`/`.jsx`/`.vue`, and
   only the dot fixed for the rest (`project.yml`). `README.md` and its kind in capitals.
 - `code-members`: a said dot between two names, or the model's "recorder. stop", is member
-  access. Case stays as heard; whether `audio` is a type only the code knows.
+  access. Case stays as heard; whether `audio` is a type only the code knows. Not after
+  "polka", "red" and other words that make "dot" the noun, not after a verb or a past tense
+  before ". " ("it failed. retry"), and not in chat apps.
 - `code-paths`: "dot slash", "src slash app", "run slash review". Needs a said "slash".
-- `code-hyphens`: "content dash type" → `content-type`, in capitals before "header".
+- `code-hyphens`: "content dash type header" → `Content-Type header`. Only before
+  "header": "door dash tonight" and "a new dash cam" are English.
 - `code-names`: words right before a code noun name it. Types (class, struct, enum,
   protocol, actor, trait, component) in Pascal case, functions and values (function,
   method, property, prop, param, callback, handler, hook…) in camel case. Two words or more,
   except one word before class, struct or enum. Small words like "to" and "by" count only
   when "the" or "a" starts the run. In chat apps only the nouns that can't be English
-  (struct, enum, protocol, method, prop, callback…), because people write "the wedding
-  function" there.
-- `code-attributes` ("at published" → `@Published`) and `code-http-methods` (`curl -X POST`).
+  (struct, enum, func, var, prop, param, callback, getter, setter), because people write
+  "the wedding function", "a personality trait" and "the Montreal climate protocol" there.
+- `code-attributes` ("at published" → `@Published`, terminals and editors only: "we stayed
+  at published rates") and `code-http-methods` (`curl -X POST`).
+
+The stage has its own span in the latency trace (`code words`), so it can be timed and,
+under ADR 0005's removal rule, taken out on its own. With it, Morse has 15 rules across the
+two stages, near the "about 20" where ADR 0005 says to look again at rules as an approach.
 
 Each rule needs a trigger plain English doesn't produce, has tests for what it must leave
 alone, and does nothing when unsure, as ADR 0005 asks of rules.
@@ -63,7 +71,8 @@ That list sits under the project's words and the user's, so theirs win. It is ne
 - when the app doesn't answer within 50 ms per question, or the text's length can't be
   read without fetching all of it.
 
-The text is dropped as soon as the names are out. The names stay in memory for that one
+The read runs alongside the project scan, so a slow app can't hold up the project's
+words. Its key-down cost in real apps hasn't been measured yet. The text is dropped as soon as the names are out. The names stay in memory for that one
 dictation, go to the speech model's word checker and the spelling stage, and nowhere
 else: not to the cleanup provider, not to history, not to logs (the log line has a count).
 This moves the line in `docs/security/threat-model.md`, which said Morse reads "the kind
@@ -81,8 +90,10 @@ files standing in for the screen (`just eval --nearby`), the synthetic set goes 
 
 The rules will sometimes be wrong: "the birthday party package" is why "package" isn't a
 code noun, and a sentence that really ends "it failed. retry" in lowercase would join into
-`failed.retry`. A wrong guess costs a retyped word; the tests hold over 40 ordinary sentences
-that must come through unchanged. When the eval sets stop improving from a rule, or cleanup
+`failed.retry`. A wrong guess costs a retyped word; the tests hold about 50 ordinary sentences
+that must come through unchanged, in a terminal and in a chat app. A first review found
+14 more ("polka dot dress", "door dash tonight", "a strong personality trait"); each is now
+a test, and the rules behind them were narrowed or taken out of chat apps. When the eval sets stop improving from a rule, or cleanup
 gets these right on its own, ADR 0005's removal rule applies. Reading the field is
 revisited if an app answers slowly enough to show in key-down timing, or if Savi wants it
 off.
