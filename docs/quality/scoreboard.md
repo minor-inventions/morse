@@ -27,10 +27,10 @@ Pairs are synthetic / holdout.
 
 The "0.3.6+ code words" row is the branch that added the code-words stage (ADR 0017), at
 `3ac11db`, measured with `just scoreboard` (no `--live`, no `--cleanup`; the stage doesn't
-touch either). The same run on main (`adba999`) matched 0.3.5's row word for word, so
-that's the before. Written wrong fell 17 → 9 and 10 → 5; misheard didn't move, as
-expected, since that's the speech model. The prose set, run as a terminal, is unchanged,
-and so is everything in it run as a chat app (`--place chat`). The eval sets have no
+touch either). The eval sets run on main (`adba999`) gave 0.3.5's numbers exactly, so
+that row is the before. Written wrong fell 17 → 9 and 10 → 5; misheard didn't move, since
+that's the speech model. The prose set comes through the same as before, run as a terminal
+and as a chat app (`--place chat`). The eval sets have no
 screen, so the names-near-the-cursor half isn't in these numbers: with three source files
 standing in for the screen (`just eval --nearby`), synthetic goes from 10 to 20 of 30
 prompts right, against 15 with the names alone and 16 with the rules alone.

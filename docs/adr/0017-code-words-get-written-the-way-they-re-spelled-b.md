@@ -69,7 +69,8 @@ else: not to the cleanup provider, not to history, not to logs (the log line has
 This moves the line in `docs/security/threat-model.md`, which said Morse reads "the kind
 of the focused field, never its contents". That's the part of this ADR Savi decides.
 
-**Consequences.** Measured with `just scoreboard` at this branch against main (`adba999`):
+**Consequences.** Measured with `just scoreboard` on this branch, against `just eval` on
+main (`adba999`), which matched 0.3.5's scoreboard row:
 synthetic WER 26.4 → 13.9%, holdout 28.5 → 20.4%; code words written wrong 17 → 9 and
 10 → 5; prompts with a code word wrong 20 → 14 of 30 and 17 → 13 of 20. Misheard code words
 (6 and 10) don't move; that's the speech model. Everyday sentences (`evals/prose.json`, run
@@ -80,7 +81,7 @@ files standing in for the screen (`just eval --nearby`), the synthetic set goes 
 
 The rules will sometimes be wrong: "the birthday party package" is why "package" isn't a
 code noun, and a sentence that really ends "it failed. retry" in lowercase would join into
-`failed.retry`. A wrong guess costs a retyped word; the tests hold 40 ordinary sentences
+`failed.retry`. A wrong guess costs a retyped word; the tests hold over 40 ordinary sentences
 that must come through unchanged. When the eval sets stop improving from a rule, or cleanup
 gets these right on its own, ADR 0005's removal rule applies. Reading the field is
 revisited if an app answers slowly enough to show in key-down timing, or if Savi wants it
