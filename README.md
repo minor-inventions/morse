@@ -86,7 +86,7 @@ daily use run `just install`, which puts a Release build in /Applications.
 |---|---|
 | `just` | Lists every recipe |
 | `just setup` | Once per clone: every `git push` runs `just check` first and stops if it fails |
-| `just check` | Format check, no audio files in git, no new network call without an ADR, unit tests, app build, no compiler warnings. Prints one line per step |
+| `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, app build, no compiler warnings. Prints one line per step |
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just run` / `just install` | Debug build and launch / Release build into /Applications. One at a time per Mac: a second one waits |
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed |

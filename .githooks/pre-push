@@ -4,7 +4,19 @@
 # (it covers every worktree of the clone).
 #
 # It checks the working tree as it is, so commit or stash unrelated edits first.
+# A push that only deletes branches isn't checked.
 set -uo pipefail
+
+# Git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>. A delete
+# has an all-zero local sha. Only deletes: nothing new is going up, so skip the check.
+only_deletes=1
+while read -r _ local_sha _ _; do
+    [[ "$local_sha" =~ ^0+$ ]] || only_deletes=0
+done
+((only_deletes)) && exit 0
+
+# GUI git clients start hooks with a bare PATH, without Homebrew's folders.
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
 

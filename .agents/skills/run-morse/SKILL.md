@@ -15,8 +15,10 @@ Builds the app and launches it. Morse lives in the menu bar (no Dock icon): a do
 idle, the dash waves while listening, three dots while working, `!` on a problem. Hold
 ⌥Space and talk to trigger it.
 
-To relaunch after a change, quit the old copy first (`pkill -x Morse`), then `just run`
-again.
+To relaunch after a change, run `just run` again: it quits the old copy itself. Don't
+`pkill -x Morse` or `open` the app by hand. `just run`, `install`, `snapshots` and
+`live-test` share one lock for the whole Mac, so a session in another worktree waits instead
+of quitting your Morse mid-run (`--no-wait` fails instead).
 
 ## Logs
 
