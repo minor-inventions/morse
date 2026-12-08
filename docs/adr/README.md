@@ -156,10 +156,11 @@ it by hand; `just check` fails if it's out of date.
 | [0007](0007-brand-in-content.md) | Native chrome, Morse's own look in the content | Accepted | 2026-11-24 | ui, brand |
 | [0008](0008-text-to-cloud-language-model.md) | Text to a cloud language model | Accepted; extends 0003; extended by 0009 | 2026-11-25 | network, privacy, cleanup |
 | [0009](0009-fast-cleanup.md) | Fast cleanup: a latency budget, and how the stage meets it | Accepted; extends 0003, 0005, 0008; steps 1 and 2 built; later steps proposed | 2026-12-07 | cleanup, performance, pipeline |
-| [0010](0010-update-checks.md) | Morse checks for updates once a day | Accepted | 2026-12-07 | network, release, dependencies |
+| [0010](0010-update-checks.md) | Morse checks for updates once a day | Accepted; extended by 0015 | 2026-12-07 | network, release, dependencies |
 | [0011](0011-visual-language.md) | One dot and one dash: Morse's mark, icon and menu bar states | Accepted | 2026-12-07 | ui, brand |
 | [0012](0012-speech-provider-layer.md) | Speech in and speech out are plug-ins; cloud ones connect straight from the Mac | Proposed | 2026-12-07 | speech, network, dependencies |
 | [0013](0013-local-history.md) | Local history, and where the privacy line now sits | Accepted; extended by 0016; replaces the rule "never log or store what the user said" | 2026-12-07 | privacy, storage |
 | [0014](0014-pinned-model-downloads.md) | Speech models come from a fixed commit, checked against hashes Morse ships | Accepted | 2026-12-08 | network, dependencies, speech |
+| [0015](0015-release-keychain.md) | Release keys live in a keychain of their own that locks itself | Accepted; extends 0010 | 2026-12-08 | release, process |
 | [0016](0016-secure-input-counts-only-when-the-app-in-front-h.md) | Secure input counts only when the app in front holds it | Accepted; extends 0013 | 2026-12-08 | privacy |
 <!-- adr-index:end -->

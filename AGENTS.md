@@ -31,7 +31,7 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | `just run` | Build and (re)launch the app. `just build` builds only; `just gen` only regenerates `Morse.xcodeproj` |
 | `just snapshots <folder>` | Debug build, then the popover, every Settings section and every pill state saved as PNGs, for PR evidence. `MORSE_SNAPSHOT_LISTEN=1` etc. after the folder (`App/Snapshots.swift`). Quits Morse when done |
 | `just install` | Release build into /Applications. What you dictate with daily should come from here: Debug transcribes 2–4× slower |
-| `just release <version>` | Signed, notarized DMG and update feed for testers, in `.build/release/`. Uploads nothing. Needs Savi's certificate and keys; `--dry-run` works without. Steps: `docs/RELEASING.md` |
+| `just release <version>` | Signed, notarized DMG and update feed for testers, in `.build/release/`. Uploads nothing. Needs Savi's certificate and keys, in the release keychain (`scripts/release-keychain.sh status`); asks for its password once. `--dry-run` works without. Steps: `docs/RELEASING.md` |
 | `just live-test` | No voice needed: Morse plays `say` recordings in place of the mic while a script holds Left ⌥ and reads TextEdit. Endings kept and release → paste, median and worst. `--quiet`, `--mode hold\|tap`, `--speakers` (real mic, quiet room), `--app <name>` (the focused field there; `--open scripts/qa/field.html` etc.), `--say <sentence>`; also checks what the clipboard holds after and the place Morse picked (`docs/qa/compat-matrix.md`). `just live-test-release` for an optimized build. `--cleanup` adds a cleanup-path group, `--idle N` measures idle CPU and energy, `--json <file>` writes numbers (with cold start and memory) for `just scoreboard`. Takes over the keyboard: only when the Mac is free |
 | `just speech-bench` | Research tool in `Tools/speech-bench`: the eval clips through Parakeet, other local models and Deepgram, release → text p50/p90, accuracy, peak memory. `--providers`, `--runs`, `--json`. Deepgram needs a key in the Keychain; `py:` models need a venv. Setup: `docs/research/speech-providers.md` |
 | `just brand` | Redraw the mark (menu bar images, app icon, `docs/brand`) from `scripts/brand.swift` |
@@ -67,7 +67,7 @@ Prefer running one suite while iterating: `just test --filter <Name>`.
 | ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
-| `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pin-models.py` (re-pins the speech models, ADR 0014) |
+| `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pin-models.py` (re-pins the speech models, ADR 0014) |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
 | `Tools/speech-bench/` | Throwaway measuring tool, its own Swift package; the app doesn't link it |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
@@ -134,6 +134,8 @@ measured.
   (`docs/adr/0004-bottom-pill.md`), and one small popover. No onboarding wizards, badges or toggles nobody asked for.
 - **Signing.** Builds are signed with Savi's Apple Development identity (team `7V37E9XS66`)
   so macOS keeps Microphone and Accessibility grants. If grants vanish, check signing first.
+  Release keys live in `morse-release.keychain-db` (ADR 0015): agents never unlock, export or
+  read it, and never type into its password dialog. Only Savi unlocks it, during `just release`.
 - **Swift 6 strict concurrency.** No `@unchecked Sendable` without a `// @unchecked: <why
   it's safe>` comment next to it (checked by `just guards`).
 - **Git.** Branch and PR for everything; a hook blocks pushes to `main` and force-pushes

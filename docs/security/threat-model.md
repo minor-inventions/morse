@@ -3,6 +3,8 @@
 Date: 2026-12-08. Reviewed at commit `6b1d767` plus the fixes in the same PR (#77).
 Updated the same day: pinned model downloads (brief 3), and the clipboard (brief 2): a
 dictation now stays on the clipboard, and only a password's paste puts the old one back.
+Then the release keychain (brief 1, ADR 0015): the signing keys move out of the login
+keychain into one that locks itself.
 
 Morse hears the mic, can press keys in any app, writes to the clipboard, keeps a week of
 what you said on disk, holds API keys, downloads models and updates itself. This file says
@@ -40,7 +42,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 7 | Prompt injection through cleanup | Medium | Medium | A reply that adds a line break or a hidden character is thrown away |
 | 8 | Secure input and password fields | Medium | Medium | Password-field text no longer goes to cleanup or stays on the clipboard; secure input counts only when the app in front holds it (ADR 0016) |
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
-| 10 | The release Mac and its keys | Medium | High | — |
+| 10 | The release Mac and its keys | Medium | High | Later: signing keys move to a keychain that locks itself (ADR 0015), once Savi moves them |
 
 ## 1. Accessibility and input monitoring
 
@@ -72,7 +74,7 @@ question is what stops Morse, or code inside Morse, from being one.
   (`Packages/MorseKit/Sources/MorseInsert/PasteKey.swift`).
 - Hardened runtime is on (`project.yml`), and the only entitlement is audio input
   (`App/Morse.entitlements`). `just release` refuses to finish with any other entitlement
-  (`scripts/release.sh:19`, `:185`), so no `disable-library-validation` or
+  (`scripts/release.sh:24`, `:257`), so no `disable-library-validation` or
   `allow-dyld-environment-variables` can slip in and let another process inject code.
 - macOS ties the grants to the signing team and bundle id, so a different app can't
   inherit them by calling itself Morse.
@@ -235,11 +237,11 @@ No dictation, no settings.
 **How it works.** Builds from `just release` check
 `https://github.com/saviii/morse-releases/releases/latest/download/appcast.xml` once a day
 (ADR 0010). Both the feed and the DMG are signed with an EdDSA key whose private half is in
-Savi's Keychain; Morse carries the public key (`project.yml`, `MORSE_UPDATE_PUBLIC_KEY`) and
+Savi's release keychain (ADR 0015); Morse carries the public key (`project.yml`, `MORSE_UPDATE_PUBLIC_KEY`) and
 refuses a feed or update that doesn't verify (`SURequireSignedFeed`,
 `SUVerifyUpdateBeforeExtraction`). Nothing installs without a click
 (`SUAutomaticallyUpdate: false`). `just release` verifies its own signatures before
-finishing (`scripts/release.sh:306`, `:308`). Everyday builds have no feed address and never
+finishing (`scripts/release.sh:378`, `:380`). Everyday builds have no feed address and never
 check.
 
 **Threats.**
@@ -250,7 +252,7 @@ check.
   low, impact high (code running with mic and Accessibility on new users' Macs). Brief 5.
 - **Someone gets the EdDSA key.** They can sign a feed and DMG that every existing copy
   accepts. Sparkle also looks at the update's Apple code signature, but don't count on that
-  as a second lock: the Developer ID key lives in the same login Keychain on the same Mac
+  as a second lock: the Developer ID key lives in the same keychain on the same Mac
   (section 10). Likelihood low, impact high.
 - **Downgrade or freeze.** An attacker who can serve an old signed feed can stop users
   seeing a new release, but Sparkle won't install an older build number. Low.
@@ -365,10 +367,10 @@ manifest.
 
 ## 10. The release Mac and its keys
 
-**What's on it.** Savi's login Keychain holds the Developer ID Application certificate
-and private key, the `morse-notary` app-specific password, the Sparkle EdDSA private key,
-cleanup API keys, and the `gh` login that can publish to `saviii/morse-releases`
-(`docs/RELEASING.md`). The same Mac runs several AI agent sessions at once with a shell as
+**What's on it.** Savi's login Keychain held the Developer ID Application certificate
+and private key and the Sparkle EdDSA private key; ADR 0015 moves those two to the release
+keychain. The `morse-notary` app-specific password, cleanup API keys and the `gh` login
+that can publish to `saviii/morse-releases` stay where they are (`docs/RELEASING.md`). The same Mac runs several AI agent sessions at once with a shell as
 Savi's user.
 
 **Threats.**
@@ -386,8 +388,27 @@ Savi's user.
 
 **Defenses today.** Secrets never go in chat or the repo (`RELEASING.md`); `just release`
 uploads nothing and prints the publish commands for Savi to run; the push guard blocks
-pushes to `main` and force-pushes (`.claude/hooks/git-guardrails.sh`). Nothing stops an
-agent running the publish commands itself.
+pushes to `main` and force-pushes (`.claude/hooks/git-guardrails.sh`).
+
+**The release keychain (ADR 0015).** The Developer ID identity and the EdDSA key move to
+`morse-release.keychain-db`, which locks after 5 minutes idle and on sleep, with a password
+only Savi knows. `just release` asks for it once, stretches the idle timer to 30 minutes
+for that run, and locks it again from a trap however the run ends
+(`scripts/release.sh`, `unlock_release_keychain` and `cleanup`). It refuses to sign while
+either key is still in another keychain (`scripts/release-keychain.sh verify`). Agents never
+unlock, export or read it (AGENTS.md). This is mitigated only once Savi has done the steps
+in `docs/RELEASING.md`, "Moving the keys"; until then `just release` refuses to run.
+
+**Still open.**
+- During a release the keychain is open for up to 30 minutes, and any process on the Mac
+  can sign with it then. An agent could also put up macOS's password dialog by touching
+  the keychain at another time, hoping Savi types into it. The rule is to type the
+  password only for a release he just started or approved.
+- Nothing stops an agent running the publish commands itself: the `gh` login stays in the
+  login keychain. It can replace `Morse.dmg` for new users (section 6) but can't sign an
+  update existing copies accept.
+- The notary profile stays put. It can't sign, but its app-specific password can read
+  Savi's iCloud mail, contacts and calendars.
 
 ## The privacy promise, checked against the code
 
@@ -412,13 +433,12 @@ click-to-fix words past the 7 days.
 
 Each is sized for one session. Most dangerous first.
 
-**1. Keep release keys away from agent sessions.** Move the Developer ID key, the EdDSA key
-and the notary profile into a separate `morse-release.keychain` that's locked except during
-`just release` (or into a separate macOS user that only releases), and never "Always
-Allow" them. Add deny rules in `.claude/settings.json` for `security export`,
-`security find-generic-password -w`, `generate_keys -x`, `sign_update`, `notarytool` and
-`gh release`, so an agent has to ask. Done when an agent session can't sign, notarize or
-publish without Savi typing a password, and `RELEASING.md` says how.
+**1. Keep release keys away from agent sessions.** Built: the Developer ID key and the
+EdDSA key go in `morse-release.keychain-db`, locked except during `just release` (ADR 0015,
+section 10). Done for signing once Savi follows `RELEASING.md`, "Moving the keys", and
+`scripts/release-keychain.sh verify` passes. Left: deny rules in `.claude/settings.json` for
+`security export`, `security unlock-keychain`, `generate_keys -x`, `sign_update` and
+`gh release`, so an agent has to ask; and the `gh` login, which can still publish.
 
 **2. Close the clipboard restore race.** Done: a dictation stays on the clipboard, and after a
 password paste the old clipboard goes back only once the field has read it (section 2).

@@ -76,10 +76,24 @@ just release <version> --notes ~/Desktop/morse-<version>-notes.md
 ```
 
 About ten minutes, mostly waiting on Apple. Run it in the background. It stops early with
-"Not ready to release" and a list if a setup step is missing (certificate, notary profile,
-update key): those are Savi's, in the Keychain only. Don't try to create them; point him at
-the step in `docs/RELEASING.md`. macOS may ask once for Keychain access to the update key
-and for Terminal to control Finder: he clicks Allow. Eject any disk called Morse first.
+"Not ready to release" and a list if a setup step is missing (release keychain, certificate,
+notary profile, update key): those are Savi's. Don't try to create or move them; point him
+at the step in `docs/RELEASING.md`. Eject any disk called Morse first.
+
+**Expect one password prompt.** The signing keys are in the release keychain (ADR 0015),
+locked except while a release runs. Before you start the build, tell Savi in chat: "macOS
+is about to ask for the morse-release keychain password for <version>." The script then
+puts up macOS's dialog and waits; he types it. If it fails with "still locked", he
+cancelled or mistyped: ask, then run it again. The script locks the keychain when it ends,
+pass or fail. The first release after the move also asks him once each for `codesign`,
+`generate_keys` and `sign_update` (Always Allow), and macOS may ask whether Terminal may
+control Finder (Allow).
+
+**Never** unlock, export or read the release keychain yourself: no `security
+unlock-keychain`, `security export`, `find-generic-password -w`, `generate_keys -x`, no
+typing into its dialog with computer use, and no asking Savi for the password. Only
+`scripts/release-keychain.sh status` and `verify`, which read names only. If a dialog for
+it shows up when no release is running, tell Savi to click Cancel.
 
 ## 5. Check what came out
 

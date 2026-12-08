@@ -9,6 +9,11 @@
 #   scripts/release.sh 0.3.3 --notes notes.md
 #                                         also puts release notes in the update window: one
 #                                         "- " line per change, in plain words
+#
+# The real thing signs with keys in the release keychain (docs/adr/0015-release-keychain.md).
+# It asks for that keychain's password once, in this terminal or, without one, in macOS's own
+# dialog, and locks the keychain again however the run ends. A password is never taken as an
+# argument or from the environment. --dry-run never touches it.
 set -euo pipefail
 
 TEAM_ID="7V37E9XS66"
@@ -17,12 +22,63 @@ NOTARY_PROFILE="${MORSE_NOTARY_PROFILE:-morse-notary}"
 RELEASES_REPO="saviii/morse-releases"
 FEED_URL="https://github.com/${RELEASES_REPO}/releases/latest/download/appcast.xml"
 ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input"
+RELEASE_KEYCHAIN="$HOME/Library/Keychains/morse-release.keychain-db"
+KEYCHAIN_LOCK_AFTER=300     # its everyday idle timer, as scripts/release-keychain.sh create sets it
+KEYCHAIN_DURING_RELEASE=1800  # app signing to feed signing is ~10 minutes, two notarizations apart
 
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 
 fail() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
 step() { printf '\n▸ %s\n' "$*"; }
+
+# However the run ends: the temp folder goes, and the release keychain is locked again with
+# its everyday timer back. INT and TERM go through exit so this still runs.
+work=""
+relock=false
+cleanup() {
+    [ -n "$work" ] && rm -rf "$work"
+    if $relock; then
+        security set-keychain-settings -l -u -t "$KEYCHAIN_LOCK_AFTER" "$RELEASE_KEYCHAIN" 2>/dev/null || true
+        if security lock-keychain "$RELEASE_KEYCHAIN"; then
+            printf '\n  Locked the release keychain again.\n' >&2
+        else
+            printf '\n✗ Couldn'"'"'t lock the release keychain. Lock it: security lock-keychain %s\n' "$RELEASE_KEYCHAIN" >&2
+        fi
+    fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+report_problems() {
+    [ ${#problems[@]} -eq 0 ] && return
+    printf '\n✗ Not ready to release %s:\n' "$version" >&2
+    for p in "${problems[@]}"; do printf '  • %s\n' "$p" >&2; done
+    exit 1
+}
+
+# One password per release. In a terminal, `security` asks for it there; without one (an
+# agent started the run), touching the locked keychain makes macOS show its own dialog. Then
+# the idle timer is stretched for this run only, so the keychain doesn't lock between
+# signing the app and signing the feed and ask again.
+unlock_release_keychain() {
+    step "Unlocking the release keychain"
+    relock=true
+    if [ "$(scripts/release-keychain.sh state)" != unlocked ]; then
+        if [ -t 0 ]; then
+            echo "  Type the release keychain's password (it's in your password manager)."
+            security unlock-keychain "$RELEASE_KEYCHAIN" || true
+        else
+            echo "  macOS is asking for the release keychain's password in a dialog."
+            security show-keychain-info "$RELEASE_KEYCHAIN" >/dev/null 2>&1 || true
+        fi
+    fi
+    [ "$(scripts/release-keychain.sh state)" = unlocked ] || \
+        fail "The release keychain is still locked (the password was cancelled or wrong). Nothing was built."
+    security set-keychain-settings -l -u -t "$KEYCHAIN_DURING_RELEASE" "$RELEASE_KEYCHAIN"
+    echo "  Unlocked until this run ends (it locks again on its own after $((KEYCHAIN_DURING_RELEASE / 60)) idle minutes at most)."
+}
 
 version="${1:-}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Give a version like 0.3.0: just release 0.3.0"
@@ -65,17 +121,35 @@ if git rev-parse -q --verify "refs/tags/v$version" >/dev/null && \
     problems+=("Tag v$version already exists on another commit. Pick a new version.")
 fi
 
+# The DMG's window is laid out by Finder, at /Volumes/Morse. Asking Finder now brings up
+# macOS's one-time "control Finder" question before the build, not ten minutes in.
+[ -e /Volumes/Morse ] && problems+=("A disk called Morse is mounted. Eject it first: the new DMG mounts there to be laid out.")
+osascript -e 'tell application "Finder" to get name' >/dev/null 2>&1 || \
+    problems+=("This app can't control Finder, which lays out the DMG window. Allow it in System Settings → Privacy & Security → Automation.")
+
 if $dry_run; then
     identity="Apple Development"
     security find-identity -v -p codesigning | grep -q "Apple Development: .*" || \
         problems+=("No Apple Development identity in the Keychain, needed even for a dry run")
 else
-    identity_line=$(security find-identity -v -p codesigning | grep "Developer ID Application: .*($TEAM_ID)" | head -1 || true)
+    # The release keys live only in the release keychain. Check it's there before asking
+    # for its password, and ask only once everything else is ready.
+    case "$(scripts/release-keychain.sh state)" in
+        missing) problems+=("There's no release keychain at $RELEASE_KEYCHAIN. Make it and move the keys into it (docs/RELEASING.md, \"The release keychain\").") ;;
+        *) security list-keychains -d user | grep -qF "\"$RELEASE_KEYCHAIN\"" || \
+            problems+=("The release keychain isn't in the keychain search list, so nothing can find the keys. Run scripts/release-keychain.sh create (it only adds it to the list).") ;;
+    esac
+    report_problems
+    unlock_release_keychain
+    identity_line=$(security find-identity -v -p codesigning "$RELEASE_KEYCHAIN" | grep "Developer ID Application: .*($TEAM_ID)" | head -1 || true)
     if [ -z "$identity_line" ]; then
-        problems+=("No 'Developer ID Application' certificate for team $TEAM_ID in the Keychain. Make one in Xcode → Settings → Accounts → Manage Certificates (docs/RELEASING.md, step 1).")
+        problems+=("No 'Developer ID Application' identity for team $TEAM_ID in the release keychain (docs/RELEASING.md, \"Moving the keys\").")
     else
         identity=$(echo "$identity_line" | awk '{print $2}')  # the SHA-1, unambiguous
     fi
+    # Nothing to sign with left in the login keychain, where any process could use it.
+    scripts/release-keychain.sh verify >/dev/null || \
+        problems+=("A release key is still outside the release keychain: scripts/release-keychain.sh verify says where.")
     if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
         problems+=("No working notarytool profile '$NOTARY_PROFILE'. Create it with: xcrun notarytool store-credentials $NOTARY_PROFILE (docs/RELEASING.md, step 2).")
     fi
@@ -83,8 +157,10 @@ else
         problems+=("MORSE_UPDATE_PUBLIC_KEY in project.yml is still a placeholder. Run Sparkle's generate_keys and paste the public key there (docs/RELEASING.md, step 3).")
     fi
 fi
-# The update key in the Keychain must be the one the app will trust. Sparkle's tools come
-# with the package, so fetch it first (seconds once cached). May ask for Keychain access.
+# The update key in the release keychain must be the one the app will trust. Sparkle's tools
+# come with the package, so fetch it first (seconds once cached). Sparkle looks for the key
+# across the keychain search list; verify above made sure the release keychain is the only
+# place it is.
 if ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
     xcodegen generate --quiet
     xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -derivedDataPath "$derived" \
@@ -92,19 +168,10 @@ if ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
     if [ ! -x "$sparkle_bin/generate_keys" ]; then
         problems+=("Couldn't fetch Sparkle's tools into $sparkle_bin")
     elif [ "$("$sparkle_bin/generate_keys" -p 2>/dev/null)" != "$public_key" ]; then
-        problems+=("The Sparkle key in your Keychain is missing or doesn't match MORSE_UPDATE_PUBLIC_KEY in project.yml (docs/RELEASING.md, step 3).")
+        problems+=("The Sparkle key in the release keychain is missing or doesn't match MORSE_UPDATE_PUBLIC_KEY in project.yml (docs/RELEASING.md, \"Moving the keys\").")
     fi
 fi
-# The DMG's window is laid out by Finder, at /Volumes/Morse. Asking Finder now brings up
-# macOS's one-time "control Finder" question before the build, not ten minutes in.
-[ -e /Volumes/Morse ] && problems+=("A disk called Morse is mounted. Eject it first: the new DMG mounts there to be laid out.")
-osascript -e 'tell application "Finder" to get name' >/dev/null 2>&1 || \
-    problems+=("This app can't control Finder, which lays out the DMG window. Allow it in System Settings → Privacy & Security → Automation.")
-if [ ${#problems[@]} -gt 0 ]; then
-    printf '\n✗ Not ready to release %s:\n' "$version" >&2
-    for p in "${problems[@]}"; do printf '  • %s\n' "$p" >&2; done
-    exit 1
-fi
+report_problems
 
 # Build number: commits on this branch. Only ever grows on main, and any release can be
 # traced back to its commit. Sparkle compares this number, not the version string.
@@ -114,7 +181,6 @@ echo "  Morse $version (build $build, commit $commit), signing with $identity"
 
 rm -rf "$out" && mkdir -p "$out"
 work=$(mktemp -d "${TMPDIR:-/tmp}/morse-release.XXXXXX")
-trap 'rm -rf "$work"' EXIT
 
 # ── Update key: the real one from the Keychain, or a throwaway for a dry run ──────────
 key_args=()
@@ -149,7 +215,9 @@ ditto "$work/Morse.xcarchive/Products/Applications/Morse.app" "$app"
 # Xcode signs Morse but leaves Sparkle's helpers with Sparkle's own signature. Sign every
 # piece inside-out with our identity and the hardened runtime, as Sparkle's docs say for a
 # non-sandboxed app, then Morse itself last with its entitlements.
-sign_flags=(--force --sign "$identity" --options runtime)
+keychain_flags=()
+$dry_run || keychain_flags=(--keychain "$RELEASE_KEYCHAIN")
+sign_flags=(--force --sign "$identity" --options runtime ${keychain_flags[@]+"${keychain_flags[@]}"})
 $dry_run || sign_flags+=(--timestamp)
 sparkle="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
 codesign "${sign_flags[@]}" "$sparkle/XPCServices/Installer.xpc"
@@ -256,7 +324,7 @@ rm -rf "$mount/.fseventsd"
 sync
 hdiutil detach -quiet "$mount" || { sleep 2; hdiutil detach -quiet -force "$mount"; }
 hdiutil convert -quiet "$work/rw.dmg" -format UDZO -imagekey zlib-level=9 -ov -o "$dmg"
-codesign --sign "$identity" --timestamp "$dmg"
+codesign --sign "$identity" ${keychain_flags[@]+"${keychain_flags[@]}"} --timestamp "$dmg"
 
 if ! $dry_run; then
     step "Notarizing the DMG"
