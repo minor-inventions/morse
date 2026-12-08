@@ -8,6 +8,12 @@ app := derived + "/Build/Products/Debug/Morse.app"
 default:
     @just --list
 
+# Once per clone: run `just check` before every push (.githooks/pre-push). Covers every
+# worktree of the clone, since they share one git config.
+setup:
+    git config core.hooksPath .githooks
+    @echo "pre-push hook on: every git push runs just check first."
+
 # Generate Morse.xcodeproj from project.yml
 gen:
     xcodegen generate --quiet
@@ -77,9 +83,11 @@ test-cleanup:
 cleanup-timing test="beforeAfter":
     cd Packages/MorseKit && MORSE_LIVE_TIMING=1 swift test --filter "LiveCleanupTimingTests/{{test}}"
 
-# Format check, no audio in git, no unrecorded network calls, tests and an app build.
-# Must pass before every commit.
-check: lint no-audio network-guard test build
+# Format check, no audio in git, no unrecorded network calls, tests, an app build and no
+# compiler warnings. One line per stage; a failing stage shows what failed. `--verbose`
+# prints everything. Runs before every push once `just setup` is done.
+check *args:
+    @scripts/check.sh {{args}}
 
 # Fail if the change adds a URL or network API in App/ or Packages/ without touching
 # docs/adr/. Compares with origin/main. Escape: end the line with `// network-ok: <why>`.
