@@ -4,10 +4,11 @@
 # checkout on main (as in a desktop worktree session), and blocked on main.
 set -uo pipefail
 
-hook="$(git rev-parse --show-toplevel)/.claude/hooks/git-guardrails.sh"
 # Run from a git hook (pre-push → just check), GIT_DIR and friends point at the real repo.
-# Clear them, or the throwaway repo's commands below would act on the real one.
+# Clear them first, or the throwaway repo's commands below would act on the real one
+# (an earlier version re-initialized it and set core.bare).
 unset $(git rev-parse --local-env-vars)
+hook="$(cd "$(dirname "$0")/.." && pwd)/.claude/hooks/git-guardrails.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git init -q -b main "$tmp/main"
