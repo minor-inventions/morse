@@ -25,6 +25,7 @@ that adds a doc.
 | [research/cleanup-latency.md](research/cleanup-latency.md) | Where cleanup's time goes, measured against OpenAI | Before working on cleanup speed |
 | [research/hex-comparison.md](research/hex-comparison.md) | Hex, the closest open-source dictation app, compared with Morse, and what's worth taking from it | Before borrowing from Hex, or planning paste, cleanup or word-list work |
 | [research/model-providers.md](research/model-providers.md) | Which speech, language and voice providers Morse could support, by API shape | Before adding a provider |
+| [research/repo-structure.md](research/repo-structure.md) | How the repo's shape and tooling compare with hex and other agent-built repos, what trips agents up here, and a ranked list of fixes with five ready-to-start briefs | Before changing the gate, the hooks, AGENTS.md or the skills, or splitting a hot file |
 | [research/speech-providers.md](research/speech-providers.md) | Parakeet against Deepgram and newer local speech models, measured on one Mac; what LiveKit is for | Before adding a speech engine, or planning the assistant or a remote stage |
 | [brand/](brand/) | The mark as SVG and the wordmark as PNG, drawn by `just brand` | When you need the logo |
 
