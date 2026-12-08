@@ -20,6 +20,7 @@ that adds a doc.
 | Doc | What it's for | Read it when |
 |---|---|---|
 | [PLAN.md](PLAN.md) | The plan from 2026-11-23: research, stack, the four weeks, risks. A status section at the top says what has shipped | To see where the roadmap stands |
+| [security/threat-model.md](security/threat-model.md) | What an attacker or a careless bug could do through each permission, file, key and dependency; what stops it; the privacy promise checked against the code; ranked briefs for what's open | Before touching permissions, the clipboard, keys, history, downloads, updates or releases |
 | [RELEASING.md](RELEASING.md) | One-time signing setup, and the steps to cut a release | Before running `just release` |
 | [adr/](adr/) | Decisions, one per file (index below) | Before changing anything a decision covers |
 | [research/cleanup-latency.md](research/cleanup-latency.md) | Where cleanup's time goes, measured against OpenAI | Before working on cleanup speed |

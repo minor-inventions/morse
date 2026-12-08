@@ -127,6 +127,8 @@ private let said = "so um I think we should we should ship it today"
         arguments: [
             "Sure! Here's the cleaned-up text: I think we should ship it today. Let me know if you'd like any other changes to the wording.",
             "",
+            // A line break runs a command in a terminal without bracketed paste.
+            "I think we should\nship it today.",
         ])
     func repliesThatAdd(reply: String) async throws {
         let result = try await Pipeline(speech: Heard(text: said), cleanup: FakeCleanup(.success(reply)))

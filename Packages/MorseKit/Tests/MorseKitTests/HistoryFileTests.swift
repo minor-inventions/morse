@@ -42,6 +42,23 @@ struct HistoryFileTests {
         #expect(mode == 0o600)
     }
 
+    @Test("A new Morse folder is owner-only, and an old file made readable is fixed on the next save")
+    func folderAndOldFile() throws {
+        let file = file()
+        var recent = RecentDictations()
+        recent.add("hello", app: "Notes", at: nine)
+        try file.save(recent)
+        let folder = file.url.deletingLastPathComponent().path
+        #expect(try FileManager.default.attributesOfItem(atPath: folder)[.posixPermissions] as? Int == 0o700)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.url.path)
+        recent.add("again", app: "Notes", at: nine + 1)
+        try file.save(recent)
+        #expect(try FileManager.default.attributesOfItem(atPath: file.url.path)[.posixPermissions] as? Int == 0o600)
+        // Nothing left behind from the write.
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder) == ["history.json"])
+    }
+
     @Test("Loading drops what's gone past a week")
     func prunedOnLoad() throws {
         let file = file()

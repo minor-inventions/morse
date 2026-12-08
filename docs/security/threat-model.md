@@ -1,0 +1,421 @@
+# Threat model
+
+Date: 2026-12-08. Reviewed at commit `6b1d767` plus the fixes in the same PR.
+
+Morse hears the mic, can press keys in any app, writes to the clipboard, keeps a week of
+what you said on disk, holds API keys, downloads models and updates itself. This file says
+what an attacker, or a careless bug, could do through each of those. For each one: how
+likely, how bad, what stops it today (with file references), and what's still open. The
+open items that need more than a small fix are ranked at the end as briefs.
+
+**Likelihood** is how likely it is to happen to a Morse user in the next year: low, medium,
+high. **Impact** is how bad it is when it does: low (annoying), medium (one secret or one
+dictation leaks, or a wrong action), high (keys, every dictation, or code running on users'
+Macs).
+
+**Who we're defending against.** In order of how much they matter today:
+
+1. A bug in Morse that sends, stores or pastes text where the user didn't mean it to go.
+2. Someone who takes over something Morse trusts: a dependency, the Hugging Face model repo,
+   the `morse-releases` GitHub repo, Savi's GitHub account, or the release Mac.
+3. A cleanup provider, or a server typed under "Other", returning hostile text.
+4. Another app running as the same macOS user. Morse can't defend against that one in
+   general (it can read the user's files and Keychain prompts), so it's noted only where
+   Morse makes things easier for it.
+
+Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
+
+## Summary
+
+| # | Area | Likelihood | Impact | Fixed in this PR |
+|---|---|---|---|---|
+| 1 | Accessibility and input monitoring | Low | High | — |
+| 2 | Clipboard | Medium | Medium | Dictations no longer sync to other devices through Universal Clipboard; passwords are marked concealed |
+| 3 | API keys | Low | Medium | Cleanup no longer follows redirects or keeps cookies |
+| 4 | `history.json` | Low | Medium | The file is owner-only from the moment it's written |
+| 5 | Model downloads | Low | High | — |
+| 6 | Sparkle, the feed and `morse-releases` | Low | High | — |
+| 7 | Prompt injection through cleanup | Medium | Medium | A reply that adds a line break or a hidden character is thrown away |
+| 8 | Secure input and password fields | Medium | Medium | Password-field text no longer goes to cleanup or the paste-last key |
+| 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
+| 10 | The release Mac and its keys | Medium | High | — |
+
+## 1. Accessibility and input monitoring
+
+**What Morse can do with them.** Accessibility lets Morse post key events to any app (it
+presses ⌘V, `Packages/MorseKit/Sources/MorseInsert/Inserter.swift`) and read other apps'
+UI: Morse reads the front app and the kind of the focused field, never its contents
+(`Packages/MorseKit/Sources/MorseContext/FocusedField.swift`). Input monitoring comes from
+the global event monitor that tells a lone modifier key (Right ⌥) from a chord like ⌥e
+(`App/KeyMonitor.swift:62`). Together they are a keylogger and a remote control, so the
+question is what stops Morse, or code inside Morse, from being one.
+
+**Threats.**
+- Code in Morse (a dependency, or a tampered build) logs keystrokes or types commands.
+  Likelihood low, impact high. That code would have everything Morse has.
+- A bug pastes into the wrong app. The paste goes to whichever app is in front when ⌘V is
+  sent, not the one in front at key-down. Switch windows while cleanup is running and the
+  text lands in the new one. Likelihood medium, impact medium (a private sentence in a
+  shared chat). Brief 4.
+- Another app talks Morse into acting for it. Morse takes no input from other apps: no URL
+  scheme, no AppleScript dictionary, no XPC service, no open port.
+
+**Defenses today.**
+- The key monitor only reads modifier flags. Any other key or click is only counted as
+  "something else was pressed"; no key code or character is read or kept
+  (`App/KeyMonitor.swift`, `handle` and `otherInput`). With only key combinations set it
+  watches nothing at all (`watch(_:)`): combinations go through Carbon hotkeys in
+  KeyboardShortcuts.
+- The only event Morse posts is ⌘V, with the "v" key looked up per keyboard layout
+  (`Packages/MorseKit/Sources/MorseInsert/PasteKey.swift`).
+- Hardened runtime is on (`project.yml`), and the only entitlement is audio input
+  (`App/Morse.entitlements`). `just release` refuses to finish with any other entitlement
+  (`scripts/release.sh:19`, `:185`), so no `disable-library-validation` or
+  `allow-dyld-environment-variables` can slip in and let another process inject code.
+- macOS ties the grants to the signing team and bundle id, so a different app can't
+  inherit them by calling itself Morse.
+
+**Gaps.** No test checks that `KeyMonitor` never reads `characters` or `keyCode` from a
+global event; today it's true by reading the code. The paste target isn't checked (brief 4).
+
+## 2. Clipboard
+
+**How it works.** Morse saves the clipboard, puts the text on it, presses ⌘V, and puts the
+old clipboard back 500 ms later unless something new was copied in the meantime
+(`Inserter.swift:35`, `:45`, `:58`). The text is marked `org.nspasteboard.TransientType` and
+`AutoGeneratedType`, so clipboard managers that follow nspasteboard.org (Raycast, Maccy,
+Paste, Alfred) skip it.
+
+**Threats.**
+- **Universal Clipboard sent dictations to the user's other devices.** Anything on a Mac's
+  clipboard is offered to the user's iPhone, iPad and other Macs signed in to the same
+  Apple ID. For half a second, every dictation was. That's text leaving the Mac, which ADR
+  0013 says doesn't happen. Likelihood high for anyone with Handoff on, impact medium.
+  **Fixed:** Morse now writes with `NSPasteboard.ContentsOptions.currentHostOnly`
+  (`Inserter.swift:77`), for pastes and for "Copy" in Home and the popover. Test:
+  `SecretTextTests`, "Every dictation stays off Universal Clipboard".
+- **A password sat on the clipboard unmarked.** Text dictated into a password field was
+  marked transient but not concealed. Clipboard managers that honor only
+  `org.nspasteboard.ConcealedType`, the marker password managers use, could keep it.
+  **Fixed:** text going to a password field or said under secure input is also marked
+  concealed (`Inserter.markers(concealed:)`, `App/AppModel/AppModel+Paste.swift`). Test:
+  "Marked concealed on the clipboard".
+- **The restore race.** If the front app reads the clipboard after 500 ms (a busy Electron
+  app, a VM, a remote-desktop window, a slow Mac), it gets the user's *old* clipboard. If
+  that was a password copied from a password manager, the password is pasted into whatever
+  the user was dictating into: a chat, an email, a terminal. Likelihood medium in those
+  apps, impact medium to high. Brief 2.
+- **Clipboard managers that ignore the markers** keep every dictation. Morse can't stop
+  that; the README could name the ones known to honor the markers.
+- **Restoring rewrites the user's clipboard,** which some clipboard managers then record a
+  second time. Harmless: it's the user's own copy.
+
+## 3. API keys in the Keychain
+
+**How it works.** Keys are generic passwords in the login Keychain, service
+`fyi.savi.morse.cleanup`, one item per provider and one per server for OpenAI-style servers
+(`Packages/MorseKit/Sources/MorseModels/Keychain.swift`,
+`Packages/MorseKit/Sources/MorseModels/CleanupSettings.swift:106`). They're never in a file,
+preferences or logs. Cloud presets have fixed addresses, so a Groq key can't be sent to
+another host by editing a field (`CleanupProvider.swift`, `editableAddress`). Plain http is
+allowed only to this Mac (`CleanupSettings.swift:137`, `:203`).
+
+**Threats.**
+- **A redirect carried the key and the text elsewhere.** Cleanup used `URLSession.shared`,
+  which follows redirects, keeps the same method and body on a 307 or 308, and keeps
+  cookies. A provider, a compromised "Other" server, or a captive portal on https that
+  redirected would have had the dictation, and possibly the `Authorization` header, sent on
+  to a host the user never picked. Likelihood low, impact medium. **Fixed:** cleanup now
+  goes through `URLSession.cleanup` (`HTTP.swift:30`): ephemeral, no cache, no cookies, and
+  a delegate that refuses every redirect, so a 3xx comes back as an error and the plain
+  text is pasted. Tests: `CleanupConnectionTests`.
+- **Another app reads the key.** Any app running as the user can ask for the item; macOS
+  then shows "Morse cleanup key wants to use your confidential information" and the user
+  can click Always Allow. Likelihood low, impact medium (someone spends the user's API
+  credit). `kSecAttrAccessibleWhenUnlocked` (`Keychain.swift:68`) does nothing on the
+  file-based login Keychain; it only counts in the data-protection Keychain. Brief 6.
+- **The key goes to a server it wasn't saved for.** The item is keyed by host only, not
+  port or scheme: a key saved for `https://example.com` is also sent to
+  `https://example.com:8443`. Same host, same owner, so this is fine as is.
+- **The key appears in logs or error messages.** Error messages come from `CleanupError`
+  cases, never the server's text or the request (`Cleanup.swift`, `HTTP.swift`
+  `errorMessage` is matched, never logged).
+
+## 4. `history.json`
+
+**How it works.** `~/Library/Application Support/Morse/history.json`, the last 7 days or 500
+dictations, written after the paste, never for password fields or secure input
+(`Packages/MorseKit/Sources/MorseCore/HistoryFile.swift`,
+`Packages/MorseKit/Sources/MorseCore/RecentDictations.swift`, ADR 0013).
+
+**Threats.**
+- **Readable by others for a moment.** The file was written with the default mode
+  (usually 644) and only then changed to 600, so for an instant another macOS user on the
+  same Mac could have read it if they could reach the folder. Likelihood low (home folders
+  are closed to other users by default), impact medium. **Fixed:** the new file is created
+  with `open(2)` at mode 600, then renamed over the old one in one step; a new `Morse`
+  folder is created 700 (`HistoryFile.swift:28`). Test: "A new Morse folder is owner-only,
+  and an old file made readable is fixed on the next save".
+- **Read by another app as the same user.** Any unsandboxed app can read Application
+  Support. macOS doesn't protect it, and neither can Morse without encrypting the file with
+  a key in the Keychain, which another app can also ask for. Likelihood low, impact medium.
+  ADR 0013 accepts this; it's the same as notes or mail.
+- **Backups.** Time Machine copies it, and an unencrypted backup disk holds a week of
+  dictations. Accepted in ADR 0013.
+- **A crafted file.** A file Morse didn't write is decoded as JSON and pruned; a bad one is
+  an empty history (`HistoryFile.load`). Nothing in it is run or opened.
+- **Not covered by the 7 days.** `learned.txt` (click-to-fix: the word Morse heard and what
+  the user typed instead) and `words.txt` (the user's word list) are kept until the user
+  deletes them, and Clear History doesn't touch them. These are
+  short fixes the user chose to save, not dictations, but "Clear History" doesn't mean
+  "everything Morse knows about what I said". Worth one line in Home's confirm dialog.
+
+## 5. Model downloads
+
+**How it works.** FluidAudio downloads Parakeet (about 400 MB) and the CTC vocabulary model
+from `huggingface.co/FluidInference/...` on first use
+(`Packages/MorseKit/Sources/MorseSpeech/ParakeetSpeech.swift`). FluidAudio 0.18.4 lists the
+repo's files through the Hugging Face API and checks each downloaded file against the
+SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
+FluidAudio).
+
+**Is integrity checked?** Against corruption and a broken download, yes. Against a
+malicious model, no. The hashes come from the same server as the files, and the Parakeet
+repos are fetched at revision `main`, which anyone with write access to the FluidInference
+org on Hugging Face can change. FluidAudio pins exact commits only for its diarizer and one
+TTS model (`ModelNames.swift`, `revision`). The `REGISTRY_URL` and `MODEL_REGISTRY_URL`
+environment variables can move the whole download to another host, and `HF_TOKEN` is sent
+to it if set.
+
+**Threats.**
+- **A poisoned model.** Someone who takes over the FluidInference Hugging Face org, or one
+  of its maintainers, pushes a new Parakeet. Every new Morse install, and every install
+  that re-downloads, gets it. A Core ML model isn't a program, but it's a large file parsed
+  by Core ML, so it could carry an exploit for a parser bug, or simply transcribe badly or
+  on purpose wrong ("don't" heard as "do"). Likelihood low, impact high. Brief 3.
+- **A changed model by accident.** A legitimate update on `main` changes behaviour under a
+  released Morse with no review. Likelihood medium, impact low to medium. Brief 3.
+- **A redirected registry.** Needs control of the environment Morse launches with, which
+  needs an app already running as the user. Low.
+
+**What it sends.** One https request per file to Hugging Face, with the user's IP address.
+No dictation, no settings.
+
+## 6. Sparkle, the feed and `morse-releases`
+
+**How it works.** Builds from `just release` check
+`https://github.com/saviii/morse-releases/releases/latest/download/appcast.xml` once a day
+(ADR 0010). Both the feed and the DMG are signed with an EdDSA key whose private half is in
+Savi's Keychain; Morse carries the public key (`project.yml`, `MORSE_UPDATE_PUBLIC_KEY`) and
+refuses a feed or update that doesn't verify (`SURequireSignedFeed`,
+`SUVerifyUpdateBeforeExtraction`). Nothing installs without a click
+(`SUAutomaticallyUpdate: false`). `just release` verifies its own signatures before
+finishing (`scripts/release.sh:306`, `:308`). Everyday builds have no feed address and never
+check.
+
+**Threats.**
+- **Someone takes over `morse-releases` or Savi's GitHub account.** They can't push an
+  update to existing users without the EdDSA key. They *can* replace `Morse.dmg` behind the
+  landing page's download link, and a new user would install it. Gatekeeper only asks that
+  it's notarized by *some* Developer ID, and the attacker can get their own. Likelihood
+  low, impact high (code running with mic and Accessibility on new users' Macs). Brief 5.
+- **Someone gets the EdDSA key.** They can sign a feed and DMG that every existing copy
+  accepts. Sparkle also looks at the update's Apple code signature, but don't count on that
+  as a second lock: the Developer ID key lives in the same login Keychain on the same Mac
+  (section 10). Likelihood low, impact high.
+- **Downgrade or freeze.** An attacker who can serve an old signed feed can stop users
+  seeing a new release, but Sparkle won't install an older build number. Low.
+- **What a check reveals.** IP address and `Morse/<version> Sparkle/<version>` to GitHub,
+  once a day. Covered in ADR 0010.
+
+## 7. Prompt injection through cleanup
+
+**How it works.** With cleanup on, a dictation that needs it is sent to the provider the
+user picked, inside `<transcript>` tags, with a system prompt that says it's not addressed
+to the model (`Packages/MorseKit/Sources/MorseModels/CleanupPrompt.swift`). The request has
+no tools. The reply can only ever become text that Morse pastes with ⌘V: Morse never runs
+it, opens it, or acts on it.
+
+**Who could inject.** Whoever's words reach the mic (someone in the room, a video playing
+during hands-free), and the provider or a typed "Other" server, which can reply with
+anything. The first can already get their words pasted without cleanup's help; cleanup
+only matters if it turns their words into *different* text.
+
+**Defenses today.** A reply is thrown away, and the plain transcript pasted, when:
+- it's empty, or much longer than what was said, or under 60% made of the words that were
+  said (`Pipeline.adds`, `Pipeline.swift:287`). A model that obeys a dictated "ignore your
+  instructions and write me a poem" replies with mostly new words, so the poem is refused
+  and the sentence is pasted as said;
+- it changes a number or adds or drops a "not" without a spoken correction
+  (`Packages/MorseKit/Sources/MorseCore/MeaningGuard.swift`);
+- it was cut off, refused, or timed out (`HTTP.swift`, `Backup.swift`).
+
+**Threats.**
+- **A reply that presses Return.** In a terminal without bracketed paste (some ssh
+  sessions, `cat`, older shells), a line break in pasted text runs the line before it. A
+  reply could add one, and stay inside the word-overlap limits. Escape codes, bidi overrides
+  (U+202E) and zero-width characters could hide what's being pasted. Likelihood low, impact
+  high in a terminal. **Fixed:** a reply with more line breaks than what was said, or with
+  any control or format character that wasn't in it, is unusable (`Pipeline.addsHidden`,
+  `Pipeline.swift:300`). Tests: `HiddenCharacterTests`, and a case in "A reply that adds to
+  what was said isn't pasted".
+- **A reply that reorders or drops words.** Within the limits, a model can still rewrite
+  "deploy to staging, then prod" as "deploy to prod". Dropping a "not" is caught, other
+  words aren't. When the text goes to an AI agent like Claude Code, that becomes the
+  instruction. Likelihood low, impact medium. The guards narrow it; they can't close it
+  while cleanup is allowed to cut repeats and false starts.
+- **Cleanup doing anything beyond pasting.** It can't. No tools in the request, no
+  function-calling, and the output goes to one place: `Inserter.paste`.
+
+## 8. Secure input and password fields
+
+**How it works.** At key-down Morse reads `IsSecureEventInputEnabled()` (a password prompt,
+a terminal's Secure Keyboard Entry) and whether the focused field's Accessibility subrole is
+`AXSecureTextField`, giving up after 50 ms (`App/AppModel/AppModel+Dictation.swift:48`,
+`FocusedField.swift`). Secure input is checked again after the paste.
+
+**Threats.**
+- **A password went to the cleanup provider.** History and the lists skipped password
+  fields, but the text was still sent to cleanup when cleanup was on. That broke ADR 0013's
+  "nothing from password fields" and sent a password to a third party. Likelihood medium
+  (people dictate Wi-Fi passwords and passphrases), impact medium. **Fixed:** with secure
+  input on or a password field focused, the dictation runs as plain dictation and never
+  reaches a provider (`Mode.next(cleanupOn:secret:)`, `Pipeline.swift:24`;
+  `AppModel+Dictation.swift:135`). Test: "Never sent to a cleanup provider, switch on or
+  off".
+- **The paste-last key kept it.** The password stayed in memory as "the last dictation",
+  one key press away from being pasted again anywhere. **Fixed:** a secret dictation clears
+  it (`AppModel+Paste.swift:19`).
+- **Detection fails open.** A password field that isn't marked `AXSecureTextField`
+  (custom-drawn fields, some games and Java apps), an app that doesn't answer in 50 ms, or a
+  terminal `sudo` or `ssh` prompt without Secure Keyboard Entry all look like ordinary
+  text. The password is then kept in history and sent to cleanup. Likelihood medium, impact
+  medium. Brief 7.
+- **Secure input stuck on.** Another app that leaves secure input on makes Morse skip
+  history and cleanup for everything. That fails safe; Morse already says when a lone key
+  can't be heard because of it (`App/AppModel/AppModel+Problems.swift:31`).
+
+## 9. Dependencies and supply chain
+
+Three packages: **FluidAudio** (speech, `MorseSpeech` only, checked by `just guards`),
+**Sparkle** (updates, the app only) and **KeyboardShortcuts** (hotkeys and the recorder,
+the app only). All three are pinned to exact commits in
+`Packages/MorseKit/Package.resolved`; every build uses `--force-resolved-versions` or
+`-onlyUsePackageVersionsFromResolvedFile` (`justfile`; `scripts/release.sh` too since this PR: before, a release build could move Sparkle or KeyboardShortcuts to a newer version within `project.yml`'s `from:` range on its own), and `scripts/resolved-guard.sh` fails a
+branch that changes the pins without changing the dependencies. Sparkle's command-line tools
+come from its binary artifact, which SwiftPM checks against the checksum in Sparkle's
+manifest.
+
+**Threats.**
+- **A malicious release of a dependency** reaches Morse only when someone bumps the pin.
+  Likelihood low, impact high: FluidAudio runs in-process with the mic and Accessibility;
+  Sparkle installs code. Nobody reads the upstream diff before a bump today. Brief 8.
+- **FluidAudio is large and young.** It brings TTS, diarization, other ASR models and a CLI
+  into the dependency graph; Morse links only the library, but all of it is code that runs
+  in Morse. Its logging can carry transcript text at debug level; Morse sets
+  `AppLogger.minimumLevel = .warning` (`ParakeetSpeech.swift:41`), and FluidAudio's own
+  logs are private in the unified log.
+- **KeyboardShortcuts** talks to no network and reads only the keys it registers.
+- **No CI.** GitHub Actions is off and the pre-push hook is the gate, so checks run on the
+  same Mac as the keys (section 10). Fine for checks; it means there's no second machine
+  that could notice a tampered build.
+
+## 10. The release Mac and its keys
+
+**What's on it.** Savi's login Keychain holds the Developer ID Application certificate
+and private key, the `morse-notary` app-specific password, the Sparkle EdDSA private key,
+cleanup API keys, and the `gh` login that can publish to `saviii/morse-releases`
+(`docs/RELEASING.md`). The same Mac runs several AI agent sessions at once with a shell as
+Savi's user.
+
+**Threats.**
+- **An agent misled into releasing.** A prompt injection in something an agent reads (a web
+  page, an issue, a dependency's README) gets it to sign a build with `codesign` and
+  `sign_update`, notarize it, and `gh release upload` it to `morse-releases`. Every
+  existing copy would take it as a genuine update. The Keychain asks before handing over
+  each key, but once Savi clicks "Always Allow" during a release, it stops asking.
+  Likelihood medium (many agents, much untrusted input), impact high. Brief 1.
+- **An agent exporting a key.** `generate_keys -x` writes the EdDSA private key to a file;
+  `security export` can do the same for the Developer ID key. Each needs a Keychain prompt
+  unless already allowed. Brief 1.
+- **Lost keys.** Losing the EdDSA key strands every user on their version; `RELEASING.md`
+  says to back it up in a password manager, which is right.
+
+**Defenses today.** Secrets never go in chat or the repo (`RELEASING.md`); `just release`
+uploads nothing and prints the publish commands for Savi to run; the push guard blocks
+pushes to `main` and force-pushes (`.claude/hooks/git-guardrails.sh`). Nothing stops an
+agent running the publish commands itself.
+
+## The privacy promise, checked against the code
+
+ADR 0013: *what you say stays on your Mac; the only thing that leaves is the cleanup call
+you turned on.*
+
+| Promise | Before this PR | Now |
+|---|---|---|
+| Nothing leaves but cleanup | Universal Clipboard offered every dictation to the user's other devices for half a second | Fixed: this Mac only |
+| Cleanup goes only to the provider picked | A redirect would have been followed, with the text | Fixed: redirects refused |
+| Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed |
+| History readable by this user only | Briefly 644 while being written | Fixed |
+| Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
+| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | — |
+| Network calls only for models, updates and cleanup | Holds: `just network-guard` and `just guards` | — |
+
+Not a breach, but worth saying plainly somewhere users see it: model downloads and update
+checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps
+click-to-fix words past the 7 days.
+
+## Briefs, ranked
+
+Each is sized for one session. Most dangerous first.
+
+**1. Keep release keys away from agent sessions.** Move the Developer ID key, the EdDSA key
+and the notary profile into a separate `morse-release.keychain` that's locked except during
+`just release` (or into a separate macOS user that only releases), and never "Always
+Allow" them. Add deny rules in `.claude/settings.json` for `security export`,
+`security find-generic-password -w`, `generate_keys -x`, `sign_update`, `notarytool` and
+`gh release`, so an agent has to ask. Done when an agent session can't sign, notarize or
+publish without Savi typing a password, and `RELEASING.md` says how.
+
+**2. Close the clipboard restore race.** Measure how late real apps read the clipboard after
+⌘V (Slack, VS Code, a VM, Screen Sharing) with the live-test harness. Then pick: a longer
+wait for apps known to be slow, inserting through Accessibility (`kAXSelectedTextAttribute`)
+where the field supports it so the clipboard isn't touched, or not restoring when the saved
+clipboard is marked concealed. Done when no measured app can paste the user's old clipboard
+in place of the dictation.
+
+**3. Pin the speech models.** Set FluidAudio's `ModelRegistry.revisionOverrides` to exact
+Hugging Face commits for the Parakeet and CTC repos, set `ModelRegistry.baseURL` to
+`https://huggingface.co` in code so the environment can't move it, and record the expected
+SHA-256s in the repo so a download is checked against a hash Morse ships, not one the server
+sends. Done when a changed `main` on Hugging Face changes nothing for a released Morse, with
+a test that the overrides are set before the first download. Needs a line in ADR 0012.
+
+**4. Paste only where the user was.** Remember the front app's process id at key-down. If
+a different app is in front at paste time, copy instead of pasting and say "Copied: you
+switched apps". Done when a dictation can't land in an app that wasn't in front when the
+key went down, with a test on the decision.
+
+**5. Protect first downloads.** Turn on two-factor and a hardware key for the GitHub
+account, enable immutable releases and tag protection on `morse-releases`, and publish the
+Developer ID team (`7V37E9XS66`) and each DMG's SHA-256 on the landing page with a one-line
+`codesign` and `shasum` check. Done when replacing `Morse.dmg` would be noticed by anyone
+who checks.
+
+**6. Data-protection Keychain.** Store cleanup keys with `kSecUseDataProtectionKeychain`
+and a keychain access group, so other apps can't even ask for them and
+`kSecAttrAccessibleWhenUnlocked` means something. Needs the access-group entitlement and a
+provisioning profile, which `scripts/release.sh`'s entitlement check must allow, plus a
+migration from the login Keychain. Done when the key isn't visible in Keychain Access and
+an upgrade keeps it.
+
+**7. Catch more password prompts.** In terminals, treat a focused line ending in
+"password:" or "passphrase" (read through Accessibility, the line only) as a password
+field, and treat an Accessibility timeout as "might be a password" for cleanup and history
+only. Done with measured false-positive rates on the prose eval set and a list of apps
+whose password fields aren't marked.
+
+**8. Review dependency bumps.** A `deps` skill or a checklist in `CONTRIBUTING.md`: read the
+upstream diff between the old and new pin, look for new network calls, new entitlements and
+new logging of strings, and record the review in the PR. Turn on GitHub's Dependabot alerts
+for the three packages. Done when the next bump follows it.
