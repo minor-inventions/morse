@@ -1,3 +1,11 @@
+---
+status: accepted
+date: 2026-12-08
+deciders: [Savi]
+area: [network, dependencies, speech]
+code: [Packages/MorseKit/Sources/MorseSpeech/PinnedModel.swift, Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift, Packages/MorseKit/Sources/MorseSpeech/SpeechModels.swift, scripts/pin-models.py]
+---
+
 # 14. Speech models come from a fixed commit, checked against hashes Morse ships
 
 Date: 2026-12-08. Status: accepted.

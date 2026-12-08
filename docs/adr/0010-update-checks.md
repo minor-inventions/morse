@@ -1,3 +1,12 @@
+---
+status: accepted
+date: 2026-12-07
+deciders: [Savi]
+area: [network, release, dependencies]
+related: [0003]
+code: [App/Updates.swift, Packages/MorseKit/Sources/MorseCore/UpdateFeed.swift, scripts/release.sh, project.yml]
+---
+
 # 10. Morse checks for updates once a day
 
 Date: 2026-12-07. Status: accepted.

@@ -1,0 +1,164 @@
+# Decisions
+
+One file per decision, numbered, in this folder. An ADR records a choice that would be
+expensive to undo or that a future session could undo by accident without knowing why it
+was made. Accepted ADRs are binding: if a change you're making contradicts one, stop and
+propose a new ADR instead of working around it. The research behind these rules, with
+sources, is in [`docs/research/adr-practice.md`](../research/adr-practice.md).
+
+`scripts/adr-check.sh` (part of `just check`) holds the format, the links and the index
+below to these rules. `scripts/adr-new.sh "<decision>"` starts a new one.
+
+## When an ADR is required
+
+Write one when a change does any of these:
+
+- **Sends something off the Mac**: a new kind of network call, a new host, or more data in
+  an existing call (`just network-guard` fails without an ADR change).
+- **Changes privacy or storage**: what's kept on disk, for how long, where, what gets logged,
+  what the clipboard holds.
+- **Adds a dependency**: a Swift package, a vendored binary, a model download, a system
+  framework with its own permission.
+- **Asks for a new permission or entitlement**: Microphone, Accessibility, Screen Recording,
+  Input Monitoring, sandbox or hardened-runtime exceptions.
+- **Picks or replaces an engine**: a speech engine, a cleanup provider kind, a voice. (A new
+  provider under ADR 0008's rules or a vendor under ADR 0012 is a row in that ADR, through
+  the `add-cleanup-provider` and `add-speech-engine` skills.)
+- **Moves a module boundary**: a new MorseKit target, what may import what, a protocol
+  engines plug into.
+- **Changes how releases or updates work**: signing, notarization, the update feed, what a
+  tester build can do that a dev build can't.
+- **Sets a rule other code must follow**: a latency budget, a text stage, a UI rule like
+  the pill or the mark.
+- **Is hard to reverse** for any other reason: a file format users' data is in, a license,
+  a default people will get used to.
+
+The test underneath, from Nygard and Zimmermann: does it touch structure, a quality the user
+feels (speed, privacy, accuracy), a dependency, an interface, or how we build? Would a
+session six weeks from now undo it if nobody wrote it down?
+
+No ADR for: bug fixes, refactors that keep behaviour, tests, a new word-list entry or text
+rule inside ADR 0005's stages, copy and layout changes inside ADR 0007 and 0011, docs, a
+`just` recipe, a dependency version bump with no new permission or network use. If you're
+unsure, write the ADR. Short ones are fine.
+
+## When to read them
+
+- **Before changing an area.** Look up the area in the index below, or search:
+  `grep -l 'area:.*privacy' docs/adr/*.md`. Each ADR lists the code it covers under `code:`.
+- **While you work.** `scripts/adr-check.sh` (and `just check`) prints
+  `read ADR 0013 (…) before changing …` for every ADR whose `code:` paths your branch
+  touches. That's a hint, not a failure. Read the ADR before pushing.
+- **When the network guard fires**, read ADR 0003, 0008 and 0010 first: they say what may
+  leave the Mac today.
+- **Proposed ADRs** are plans, not rules. **Superseded and deprecated** ones are history;
+  follow the `superseded-by` link.
+
+## Format
+
+Copy [`template.md`](template.md), or let `scripts/adr-new.sh` do it. Frontmatter first, then
+a `# N. Title` heading (the decision as a sentence), then **Context**, **Decision** and
+**Consequences**, each a short paragraph or list. Optional sections other ADRs used:
+**Considered.**, **Not doing.**, **Network.** Write only what's true at that commit.
+
+```yaml
+---
+status: proposed          # proposed | accepted | rejected | deprecated | superseded
+date: 2026-12-08          # when it was written; status changes don't move it
+deciders: [coordinator]   # coordinator and/or Savi (see "Who decides")
+area: [network, privacy]  # from the list below
+supersedes: []            # ADRs this one replaces
+superseded-by: []         # set on the old ADR when a new one replaces it
+extends: []               # ADRs this one builds on without replacing
+related: []               # ADRs worth reading alongside
+code: [Packages/MorseKit/Sources/MorseModels/]  # paths it governs (files or folders)
+note: steps 1 and 2 built  # optional, shown in the index
+---
+```
+
+Lists are always `[a, b]` on one line. ADR numbers in links are four digits. Required:
+`status`, `date`, `deciders`, `area`. The check rejects unknown keys, so a typo can't hide.
+
+Areas: `platform`, `license`, `dependencies`, `network`, `privacy`, `storage`,
+`permissions`, `speech`, `cleanup`, `text`, `pipeline`, `performance`, `ui`, `brand`,
+`release`, `process`. A new area goes in this list and in `scripts/adr-check.sh` together.
+
+## Lifecycle
+
+- **Proposed**: written, not agreed. A branch's new ADR starts here.
+- **Accepted**: the decider agreed (Savi's reply in chat, a spec issue, a `grill-me`
+  answer, or the coordinator for engineering calls) and the PR says so. A proposed ADR can
+  merge as proposed (0012 did).
+- **Rejected**: considered and turned down. Kept, so nobody proposes it again without
+  reading why.
+- **Deprecated**: no longer applies, and nothing replaces it.
+- **Superseded**: a newer ADR replaced it.
+
+**Accepted ADRs don't get rewritten.** After an ADR is accepted, change only:
+
+- its frontmatter: status, links, `code:` paths, `note:`;
+- a typo or a broken link;
+- a row in a list the ADR says will grow (0008's provider table, 0012's vendor list);
+- a proposed step marked built, as 0009 did.
+
+A different decision is a new ADR. To replace one, the new ADR lists the old number under
+`supersedes:`, and the old one gets `status: superseded` and `superseded-by:` with the new
+number. Its body stays as it was. The check fails if either side is missing. To add to one
+without replacing it, use `extends:`; the index shows "extended by" on the old one.
+`scripts/adr-check.sh` prints a note when an accepted ADR's text changes on your branch, so
+a reviewer can see which of these it was.
+
+## Who decides
+
+- **Savi** decides product, provider and privacy calls: anything a user would notice, any
+  data leaving the Mac, which companies Morse talks to, what gets stored. Ask through the
+  coordinator; don't mark these accepted on your own.
+- **The coordinator** session decides engineering calls: module boundaries, build and check
+  tooling, internal formats, test strategy. It can accept those itself and says so in the PR.
+- A coding session proposes. It writes the ADR, sets `deciders:` to whoever must agree, and
+  leaves it `proposed` until they do.
+
+## Numbering
+
+Four digits, in order, never reused. Run `scripts/adr-new.sh "<decision>"` instead of
+picking a number by hand. It takes a lock in the repo's shared `.git` folder and hands out
+one more than the highest number in any branch (local or fetched), any worktree's
+`docs/adr/` on disk (so uncommitted ADRs count), and any open PR. It writes the file before
+letting go of the lock. Two sessions on this Mac can't get the same number, which is how
+0011 collided before (one became 0012).
+
+A session on another machine can still race one here. If main takes your number first,
+`scripts/adr-check.sh` fails with `number 0015 is already origin/main's …`, and
+`scripts/adr-new.sh --renumber 0015` moves yours to the next free number and fixes links to
+it by file name. Mentions like "ADR 0015" in prose it lists for you to check by hand.
+
+Why not dates or slugs instead of numbers (log4brains' answer to the same collision): every
+doc, skill, commit and code comment here says "ADR 0008", and short numbers are what people
+say out loud. Keeping them and catching the race in the check costs one script.
+
+Gaps are allowed while the missing number is on an open branch; the check prints them as a
+note. A number whose branch was abandoned stays unused.
+
+## Index
+
+Written by `scripts/adr-check.sh --fix` from each ADR's frontmatter and heading. Don't edit
+it by hand; `just check` fails if it's out of date.
+
+<!-- adr-index:start (scripts/adr-check.sh --fix writes this table) -->
+| ADR | Decision | Status | Date | Area |
+|---|---|---|---|---|
+| [0001](0001-native-swift.md) | Native Swift, not Tauri/Rust | Accepted | 2026-11-23 | platform, dependencies |
+| [0002](0002-mit-license.md) | MIT license | Accepted | 2026-11-23 | license |
+| [0003](0003-cleanup-network-call.md) | Cleanup is Morse's first network call | Accepted; extended by 0008, 0009 | 2026-11-23 | network, privacy, cleanup |
+| [0004](0004-bottom-pill.md) | A pill at the bottom of the screen, always there | Accepted | 2026-11-24 | ui |
+| [0005](0005-text-stages.md) | The text half of the pipeline is a short list of fixed stages | Accepted; extended by 0009 | 2026-11-24 | text, pipeline |
+| [0006](0006-latency-trace.md) | How Morse measures latency | Accepted | 2026-11-24 | performance |
+| [0007](0007-brand-in-content.md) | Native chrome, Morse's own look in the content | Accepted | 2026-11-24 | ui, brand |
+| [0008](0008-text-to-cloud-language-model.md) | Text to a cloud language model | Accepted; extends 0003; extended by 0009 | 2026-11-25 | network, privacy, cleanup |
+| [0009](0009-fast-cleanup.md) | Fast cleanup: a latency budget, and how the stage meets it | Accepted; extends 0003, 0005, 0008; steps 1 and 2 built; later steps proposed | 2026-12-07 | cleanup, performance, pipeline |
+| [0010](0010-update-checks.md) | Morse checks for updates once a day | Accepted | 2026-12-07 | network, release, dependencies |
+| [0011](0011-visual-language.md) | One dot and one dash: Morse's mark, icon and menu bar states | Accepted | 2026-12-07 | ui, brand |
+| [0012](0012-speech-provider-layer.md) | Speech in and speech out are plug-ins; cloud ones connect straight from the Mac | Proposed | 2026-12-07 | speech, network, dependencies |
+| [0013](0013-local-history.md) | Local history, and where the privacy line now sits | Accepted | 2026-12-07 | privacy, storage |
+| [0014](0014-pinned-model-downloads.md) | Speech models come from a fixed commit, checked against hashes Morse ships | Accepted | 2026-12-08 | network, dependencies, speech |
+<!-- adr-index:end -->

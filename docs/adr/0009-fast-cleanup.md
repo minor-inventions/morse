@@ -1,3 +1,14 @@
+---
+status: accepted
+date: 2026-12-07
+deciders: [Savi]
+area: [cleanup, performance, pipeline]
+extends: [0003, 0005, 0008]
+related: [0006]
+note: steps 1 and 2 built; later steps proposed
+code: [Packages/MorseKit/Sources/MorseCore/CleanupGate.swift, Packages/MorseKit/Sources/MorseCore/MeaningGuard.swift, Packages/MorseKit/Sources/MorseModels/]
+---
+
 # 9. Fast cleanup: a latency budget, and how the stage meets it
 
 Date: 2026-12-07. Status: steps 1 and 2 built; later steps proposed. Extends ADR 0003 and

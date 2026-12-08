@@ -1,3 +1,11 @@
+---
+status: accepted
+date: 2026-11-23
+deciders: [Savi]
+area: [network, privacy, cleanup]
+code: [Packages/MorseKit/Sources/MorseModels/]
+---
+
 # 3. Cleanup is Morse's first network call
 
 Date: 2026-11-23. Status: accepted. Updated the same week: a switch instead of a second
