@@ -64,6 +64,10 @@ release → paste number, only relative ones ("~136 ms faster paste",
 
 ## Worth taking
 
+Built since (2026-12-07, one PR): 1 (transient clipboard), 2 (⌘V by character), 3 (the
+network guard in `just check`), 4 (the meaning guard, ADR 0005) and the paste-last half of
+6 (⌥⇧V). The rest is as written.
+
 Ranked by value to Morse users divided by effort. Effort: S is under a day, M a few days, L
 a week or more. "Pipeline" is where it sits in ADR 0005's stages.
 

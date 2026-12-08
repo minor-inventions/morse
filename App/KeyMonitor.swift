@@ -9,6 +9,8 @@ extension KeyboardShortcuts.Name {
     /// Esc, registered only while Morse is listening, so it doesn't also
     /// reach the app in front.
     static let cancelListening = Self("cancelListening")
+    /// Pastes the last dictation again (⌥⇧V unless changed).
+    static let pasteLast = Self("pasteLast")
 }
 
 /// Watches for the dictation keys anywhere on the Mac and reports them as
@@ -21,11 +23,12 @@ extension KeyboardShortcuts.Name {
 @MainActor
 final class KeyMonitor {
     var onEvent: (Trigger.Event) -> Void = { _ in }
+    var onPasteLast: () -> Void = {}
 
     /// Ignore every key, while Settings records a new shortcut.
     var paused = false {
         didSet {
-            let names: [KeyboardShortcuts.Name] = [.dictate, .dictateTap, .cancelListening]
+            let names: [KeyboardShortcuts.Name] = [.dictate, .dictateTap, .cancelListening, .pasteLast]
             paused ? KeyboardShortcuts.disable(names) : KeyboardShortcuts.enable(names)
         }
     }
@@ -42,6 +45,16 @@ final class KeyMonitor {
         // Never left on from a previous run that quit while listening.
         KeyboardShortcuts.setShortcut(nil, for: .cancelListening)
         KeyboardShortcuts.onKeyDown(for: .cancelListening) { [weak self] in self?.onEvent(.escape) }
+        KeyboardShortcuts.onKeyDown(for: .pasteLast) { [weak self] in
+            guard self?.paused == false else { return }
+            self?.onPasteLast()
+        }
+    }
+
+    /// The paste-last key: a combination only (a system hotkey, so the app in
+    /// front never sees it), or nil for none.
+    func usePasteLast(_ shortcut: Shortcut?) {
+        KeyboardShortcuts.setShortcut(shortcut?.hotkey, for: .pasteLast)
     }
 
     /// Watching every key and click is only needed for a lone modifier, to

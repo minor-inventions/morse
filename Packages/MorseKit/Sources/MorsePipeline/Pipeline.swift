@@ -255,6 +255,8 @@ public struct Pipeline: Sendable {
             }
             let cleaned = Self.trimmed(reply)
             guard !cleaned.isEmpty, !Self.adds(cleaned, to: text) else { return (text, .failed(.unusable)) }
+            // "Don't deploy" pasted as "deploy" is worse than no cleanup at all.
+            if MeaningGuard.change(from: text, to: cleaned) != nil { return (text, .failed(.changedMeaning)) }
             return (cleaned, .cleaned(took: started.duration(to: .now), run: run))
         } catch let error as CleanupError {
             return (text, .failed(error))

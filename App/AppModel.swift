@@ -84,6 +84,19 @@ final class AppModel {
         }
     }
 
+    /// Preferences key for the paste-last key.
+    static let pasteLastKeyKey = "pasteLastKey"
+
+    /// Pastes the last dictation again, for when it landed in the wrong place.
+    /// Nil when the user turned it off. Saved, and used straight away when changed.
+    var pasteLastKey: Shortcut? {
+        didSet {
+            guard pasteLastKey != oldValue else { return }
+            pasteLastKey.save(to: AppDefaults.shared, key: Self.pasteLastKeyKey)
+            usePasteLastKey()
+        }
+    }
+
     let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: ParakeetSpeech.loader)
     /// Settings → Cleanup: when it's on, every dictation is cleaned up by the
     /// user's chosen model before it's pasted.
@@ -129,8 +142,10 @@ final class AppModel {
 
     init() {
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
+        pasteLastKey = Shortcut.load(from: AppDefaults.shared, key: Self.pasteLastKeyKey, default: .optionShiftV)
         trigger = Trigger(.oneKey(lone: false))
         keyMonitor.onEvent = { [weak self] event in self?.handle(event) }
+        keyMonitor.onPasteLast = { [weak self] in self?.pasteLast() }
         useKeys()
         Task { await prepare() }
         pill.onClick = { [weak self] in self?.handle(.click) }
@@ -184,8 +199,14 @@ final class AppModel {
         keyMonitor.catchEscape(false)
         trigger = Trigger(keys.layout)
         keyMonitor.use(keys)
+        usePasteLastKey()
         if phase == .idle { status = "Ready. \(howTo)" }
         showPill()  // The hint names the key.
+    }
+
+    /// The same key as dictation would do both: dictation wins.
+    private func usePasteLastKey() {
+        keyMonitor.usePasteLast(keys.active.values.contains { $0 == pasteLastKey } ? nil : pasteLastKey)
     }
 
     private func prepare() async {
@@ -634,6 +655,20 @@ final class AppModel {
         // Names and milliseconds only. "release→paste" ends when ⌘V is sent.
         log.info(
             "\(seconds, format: .fixed(precision: 1))s of speech; \(self.trace.summary, privacy: .public)")
+    }
+
+    /// The paste-last key: the last dictation again, from memory (`lastText`), for
+    /// when it landed in the wrong window. Not while listening or working.
+    private func pasteLast() {
+        guard phase != .listening, phase != .working, let text = lastText else { return NSSound.beep() }
+        if Inserter.isAllowed(prompt: false) {
+            Inserter.paste(text)
+            log.info("pasted the last dictation again")
+        } else {
+            Inserter.copy(text)
+            askForAccessibilityOnce()
+            fail(.pasteNotAllowed)
+        }
     }
 
     /// Click-to-fix in the popover: next time `heard` is said, write `written`.
