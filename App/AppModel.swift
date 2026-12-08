@@ -21,9 +21,21 @@ final class AppModel {
     private(set) var phase = Phase.loading {
         didSet {
             if phase != .problem { currentProblem = nil }
+            if phase != .working {
+                slowCleanup?.cancel()
+                slowCleanup = nil
+                cleaningWith = nil
+            }
             showPill()
         }
     }
+    /// Who cleanup is waiting on, once it has taken longer than `slowCleanupAfter`.
+    private var cleaningWith: String?
+    private var slowCleanup: Task<Void, Never>?
+    /// Fast cleanups (most under a second) never name anyone; a slow one says who it waits
+    /// on, so it doesn't look stuck.
+    static let slowCleanupAfter: Duration = .milliseconds(1500)
+
     /// What went wrong, while `phase` is `.problem`: shown in the pill with its fix.
     private(set) var currentProblem: Problem?
     /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
@@ -37,14 +49,16 @@ final class AppModel {
     private(set) var recent = RecentDictations()
     /// The app in front when the key went down: where the text is going.
     private var frontName = ""
+    private var frontBundleID: String?
 
-    /// The menu bar mark: idle, listening, working, or something's wrong.
-    var mark: String {
+    /// The menu bar mark: idle, listening, working, or something's wrong
+    /// (decision record 11). Each is a template image in `Assets.xcassets`.
+    var mark: Mark {
         switch phase {
-        case .idle: "·–"
-        case .listening: "●"
-        case .loading, .working: "…"
-        case .problem: "·!"
+        case .idle: .idle
+        case .listening: .listening
+        case .loading, .working: .working
+        case .problem: .problem
         }
     }
 
@@ -149,6 +163,9 @@ final class AppModel {
         }
     #endif
 
+    /// Nothing to report: ready, with no message about the last dictation.
+    var isReady: Bool { phase == .idle && status == "Ready. \(howTo)" }
+
     /// What to do, in a few words, for the popover.
     var howTo: String {
         let active = keys.active
@@ -226,7 +243,7 @@ final class AppModel {
         pill.show(
             Pill(
                 shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
-                blockedBy: blockedBy))
+                blockedBy: blockedBy, cleaningWith: cleaningWith))
         if phase == .listening, levels == nil {
             let recorder = recorder
             levels = Task { [weak self] in
@@ -453,6 +470,7 @@ final class AppModel {
         let front = FrontApp.current()
         place = Place(front)
         frontName = front?.name ?? ""
+        frontBundleID = front?.bundleID
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
@@ -508,6 +526,20 @@ final class AppModel {
         }
     }
 
+    /// Cleanup has started: if it's still going after `slowCleanupAfter`, the pill names
+    /// who it's waiting on. A backup request (#55) changes nothing here.
+    private func cleaningStarted() {
+        guard phase == .working else { return }
+        let name = cleanup.shownName
+        slowCleanup?.cancel()
+        slowCleanup = Task { [weak self] in
+            try? await Task.sleep(for: Self.slowCleanupAfter)
+            guard let self, !Task.isCancelled, phase == .working, let name else { return }
+            cleaningWith = name
+            showPill()
+        }
+    }
+
     /// `cut`: samples trimmed off the end as quiet, for the log.
     private func transcribe(_ samples: [Float], cut: Int) async {
         let trace = trace
@@ -524,7 +556,9 @@ final class AppModel {
                 if let ready { context = ready } else { log.info("project words weren't ready; pasted without them") }
             }
             if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
-            let result = try await pipeline.run(samples, context: context, mode: Mode(cleanup), trace: trace)
+            let result = try await pipeline.run(
+                samples, context: context, mode: Mode(cleanup), trace: trace,
+                cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted() } })
             switch result.outcome {
             case .skip(.micBlocked):
                 fail(.noSound)
@@ -537,7 +571,8 @@ final class AppModel {
             case .paste(let text):
                 await paste(
                     text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero,
-                    cleanup: result.cleanup, by: pipeline.cleanup?.name)
+                    cleanup: result.cleanup, by: pipeline.cleanup?.name, backupSent: result.cleanupBackupSent,
+                    signals: result.cleanupSignals)
             }
         } catch {
             fail(.transcribeFailed, detail: error.localizedDescription)
@@ -545,19 +580,29 @@ final class AppModel {
     }
 
     private func paste(
-        _ text: String, seconds: Double, took: Duration, cleanup report: CleanupReport?, by model: String?
+        _ text: String, seconds: Double, took: Duration, cleanup report: CleanupReport?, by model: String?,
+        backupSent: Bool, signals: Set<CleanupGate.Signal>
     )
         async
     {
         lastText = text
-        var summary = String(format: "%.1fs of speech, %d ms to transcribe", seconds, took.milliseconds)
+        // What the popover says after: nothing new, unless cleanup was skipped. The
+        // timings are in the log line below.
+        var summary = "Ready. \(howTo)"
         var problem: String?
         switch report {
-        case .cleaned(let cleanTook):
-            summary += ", \(cleanTook.milliseconds) ms to clean up with \(model ?? "your model")"
+        case .cleaned(let cleanTook, let run):
+            // Times and names only: when the model started writing, and
+            // whether a backup request went out (docs/adr/0009-fast-cleanup.md).
+            let firstText = run.firstText.map { "\($0.milliseconds)" } ?? "-"
+            let why = signals.sorted().map(\.rawValue).joined(separator: ", ")
             log.info(
-                "cleaned up by \(self.cleanup.provider?.rawValue ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms"
+                "cleaned up by \(self.cleanup.provider?.id ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms, first text \(firstText, privacy: .public) ms, backup \(String(describing: run.backup), privacy: .public), sent for \(why, privacy: .public)"
             )
+        case .notNeeded:
+            summary += ", nothing to clean up"
+            // The gate's decision, as a name: the text itself is never logged.
+            log.info("cleanup skipped: nothing to clean, nothing sent")
         case .failed(let error):
             // The plain text is pasted either way; say why it wasn't cleaned up.
             if error.needsAttention {
@@ -566,7 +611,7 @@ final class AppModel {
                 summary = error.message(provider: cleanup.destination)
             }
             log.error(
-                "cleanup by \(self.cleanup.provider?.rawValue ?? "none", privacy: .public) failed: \(String(describing: error), privacy: .public)"
+                "cleanup by \(self.cleanup.provider?.id ?? "none", privacy: .public) failed: \(String(describing: error), privacy: .public), backup \(backupSent ? "sent" : "not sent", privacy: .public)"
             )
         case nil: break
         }
@@ -585,7 +630,7 @@ final class AppModel {
             fail(.pasteNotAllowed)
         }
         dictated()  // After the paste, so it adds nothing before it.
-        recent.add(text, app: frontName)
+        recent.add(text, app: frontName, bundleID: frontBundleID)
         // Names and milliseconds only. "release→paste" ends when ⌘V is sent.
         log.info(
             "\(seconds, format: .fixed(precision: 1))s of speech; \(self.trace.summary, privacy: .public)")
@@ -610,6 +655,9 @@ final class AppModel {
         func showForSnapshot(_ text: String?) { lastText = text }
         /// Snapshots only: dictations to show on Home, and which row is selected.
         @ObservationIgnored var snapshotHomeSelection: Int?
+        /// Snapshots only: the popover row to start on, and whether it shows as copied
+        /// or opens to fix a word.
+        @ObservationIgnored var snapshotPopoverRow: (index: Int, copied: Bool, fixing: Bool)?
         /// Snapshots only: the setup screen's state, and what's on its try-it page.
         var snapshotSetup: Setup?
         var snapshotTried: String?

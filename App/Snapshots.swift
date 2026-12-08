@@ -75,10 +75,11 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
             await shootHome(window, into: folder)
             await shootSetup(window, into: folder)
+            await shootPopovers(into: folder)
 
             for (name, shown) in [
                 ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
-                ("locked", .locked("Ghostty")),
+                ("cleaning", .cleaning("Groq")), ("locked", .locked("Ghostty")),
                 ("downloading", .download(.downloading(0.42))), ("preparing", .download(.preparing)),
                 ("hint", .hint("⌥Space")),
                 ("problem-paste", .problem(.pasteNotAllowed)),
@@ -138,18 +139,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 NSApp.appearance = nil
             }
             AppDefaults.shared.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
-            var made = RecentDictations()
-            let today = Calendar.current.startOfDay(for: .now)
-            for (minute, app, text) in [
-                (552, "Mail", "Thanks Sam, that works for me."),
-                (
-                    571, "Ghostty",
-                    "Make the use effect in StatusView depend on lastText, and only re-render the popover when the transcript actually changes. Keep the copy button where it is, and check that hands-free still finishes on a second tap."
-                ),
-                (578, "Slack", "Can we move Thursday’s call to 3 pm? I’ll send the deck tonight."),
-            ] {
-                made.add(text, app: app, at: today.addingTimeInterval(Double(minute * 60)))
-            }
+            let made = Self.madeUp
             for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
                 for (state, recent) in [("empty", RecentDictations()), ("said", made)] {
@@ -162,6 +152,59 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("home-\(state)\(name).png"))
                 }
+            }
+        }
+
+        /// Three made-up dictations from this morning, oldest first.
+        static var madeUp: RecentDictations {
+            var made = RecentDictations()
+            let today = Calendar.current.startOfDay(for: .now)
+            for (minute, app, id, text) in [
+                (552, "Mail", "com.apple.mail", "Thanks Sam, that works for me."),
+                (
+                    571, "Ghostty", "com.mitchellh.ghostty",
+                    "Make the use effect in StatusView depend on lastText, and only re-render the popover when the transcript actually changes. Keep the copy button where it is, and check that hands-free still finishes on a second tap."
+                ),
+                (
+                    578, "Slack", "com.tinyspeck.slackmacgap",
+                    "Can we move Thursday’s call to 3 pm? I’ll send the deck tonight."
+                ),
+            ] {
+                made.add(text, app: app, bundleID: id, at: today.addingTimeInterval(Double(minute * 60)))
+            }
+            return made
+        }
+
+        /// The menu bar popover with the made-up dictations, the newest a minute old,
+        /// in light and dark. The real list is put back after.
+        private func shootPopovers(into folder: URL) async {
+            let real = (model.recent, model.lastText)
+            defer {
+                model.showForSnapshot(recent: real.0)
+                model.showForSnapshot(real.1)
+                NSApp.appearance = nil
+            }
+            var made = Self.madeUp
+            made.add(
+                "Reply to Priya:\nthe build is green now, I'll cut the release after standup.", app: "Messages",
+                bundleID: "com.apple.MobileSMS", at: .now.addingTimeInterval(-14 * 60))
+            made.add(
+                "Ship it after lunch.", app: "Messages", bundleID: "com.apple.MobileSMS",
+                at: .now.addingTimeInterval(-70))
+            for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
+                NSApp.appearance = appearance
+                for (state, row) in [
+                    ("said", nil), ("selected", (index: 1, copied: false, fixing: false)),
+                    ("copied", (index: 0, copied: true, fixing: false)),
+                    ("fix", (index: 0, copied: false, fixing: true)),
+                ] as [(String, (index: Int, copied: Bool, fixing: Bool)?)] {
+                    model.showForSnapshot(recent: made)
+                    model.showForSnapshot(made.entries.first?.text)
+                    model.snapshotPopoverRow = row
+                    await shootPopover(folder.appendingPathComponent("popover-\(state)\(name).png"))
+                }
+                model.showForSnapshot(recent: RecentDictations())
+                await shootPopover(folder.appendingPathComponent("popover-empty\(name).png"))
             }
         }
 
@@ -201,11 +244,12 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             try? await Task.sleep(for: .milliseconds(100))
             model.simulate(.up(.main))
             try? await Task.sleep(for: .seconds(1.5))
-            log.notice("hands-free: mark \(model.mark, privacy: .public), status \(model.status, privacy: .public)")
+            let mark = model.mark.rawValue
+            log.notice("hands-free: mark \(mark, privacy: .public), status \(model.status, privacy: .public)")
             await shootPopover(folder.appendingPathComponent("popover-hands-free.png"))
             model.simulate(.escape)
             try? await Task.sleep(for: .milliseconds(300))
-            log.notice("after Esc: mark \(model.mark, privacy: .public)")
+            log.notice("after Esc: mark \(model.mark.rawValue, privacy: .public)")
             await shootPopover(folder.appendingPathComponent("popover-after-esc.png"))
         }
 
@@ -216,14 +260,18 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         private func shootFix(into folder: URL) async {
             let last = model.lastText
             defer { model.showForSnapshot(last) }
+            let recent = model.recent
+            defer { model.showForSnapshot(recent: recent) }
+            var said = RecentDictations()
+            said.add("Open mor se and check the popover.", app: "Notes")
+            model.showForSnapshot(recent: said)
             model.showForSnapshot("Open mor se and check the popover.")
+            model.snapshotPopoverRow = (index: 0, copied: false, fixing: true)
             model.snapshotPick = (from: 1, to: 2, typed: "Morse")
             guard let button = statusButton else { return log.error("no status item") }
             button.performClick(nil)
             try? await Task.sleep(for: .seconds(1))
-            guard let popover = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel }) else {
-                return log.error("no popover")
-            }
+            guard let popover = popoverWindow else { return log.error("no popover") }
             save(popover, to: folder.appendingPathComponent("popover-fix-typing.png"))
             let returnKey = NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
@@ -241,9 +289,15 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
         private func shootPopover(_ url: URL) async {
             guard let button = statusButton else { return log.error("no status item") }
-            button.performClick(nil)
-            try? await Task.sleep(for: .seconds(1))
-            if let popover = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel }) {
+            // A click can miss while another window of ours is closing: try again.
+            for _ in 0..<3 where popoverWindow == nil {
+                button.performClick(nil)
+                try? await Task.sleep(for: .seconds(1))
+            }
+            if let popover = popoverWindow {
+                // What a snapshot sets up lands after the popover was measured.
+                if let content = popover.contentView { popover.setContentSize(content.fittingSize) }
+                try? await Task.sleep(for: .milliseconds(200))
                 save(popover, to: url)
             } else {
                 log.error("no popover; windows: \(NSApp.windows.map { "\(type(of: $0))" }, privacy: .public)")
@@ -258,6 +312,11 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             let windows = list as? [[String: Any]] ?? []
             let top = windows.first { ($0[kCGWindowLayer as String] as? Int) == 0 }
             return (top?[kCGWindowNumber as String] as? Int) == window.windowNumber
+        }
+
+        /// The menu bar popover: a panel of SwiftUI's own subclass, not the pill's plain one.
+        private var popoverWindow: NSWindow? {
+            NSApp.windows.first { $0.isVisible && $0 is NSPanel && type(of: $0) != NSPanel.self }
         }
 
         private var statusButton: NSStatusBarButton? {

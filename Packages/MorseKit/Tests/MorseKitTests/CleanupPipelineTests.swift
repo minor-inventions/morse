@@ -1,6 +1,8 @@
 import Foundation
+import Synchronization
 import Testing
 
+@testable import MorseCore
 @testable import MorseModels
 @testable import MorsePipeline
 @testable import MorseSpeech
@@ -25,11 +27,19 @@ private actor FakeCleanup: Cleanup {
         self.delay = delay
     }
 
-    func clean(_ text: String) async throws -> String {
+    func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
         sent.append(text)
         try await Task.sleep(for: delay)
+        firstText()
         return try reply.get()
     }
+}
+
+/// Counts calls from any thread.
+private final class Counter: Sendable {
+    private let calls = Mutex(0)
+    var count: Int { calls.withLock { $0 } }
+    func add() { calls.withLock { $0 += 1 } }
 }
 
 /// One second of a quiet tone: loud enough to count as speech.
@@ -47,6 +57,21 @@ private let said = "so um I think we should we should ship it today"
             Issue.record("not cleaned: \(String(describing: result.cleanup))"); return
         }
         #expect(await model.sent == [said])
+    }
+
+    @Test("The app hears when cleanup starts, once, and only when there's a model to wait on")
+    func saysWhenCleanupStarts() async throws {
+        let started = Counter()
+        let pipeline = Pipeline(speech: Heard(text: said), cleanup: FakeCleanup(.success("Ship it today.")))
+        _ = try await pipeline.run(speech, context: Context(), mode: .clean, cleaningStarted: started.add)
+        #expect(started.count == 1)
+
+        _ = try await pipeline.run(speech, context: Context(), mode: .dictate, cleaningStarted: started.add)
+        _ = try await Pipeline(speech: Heard(text: said)).run(
+            speech, context: Context(), mode: .clean, cleaningStarted: started.add)
+        _ = try await Pipeline(speech: Heard(text: ""), cleanup: FakeCleanup(.success("x"))).run(
+            speech, context: Context(), mode: .clean, cleaningStarted: started.add)
+        #expect(started.count == 1)
     }
 
     @Test("Plain dictation never reaches the cleanup model")
@@ -113,8 +138,11 @@ private let said = "so um I think we should we should ship it today"
     @Test("A short answer to a dictated question isn't pasted in place of the question")
     func answersAreNotCleanup() async throws {
         let question = "what's two plus two"
-        let result = try await Pipeline(speech: Heard(text: question), cleanup: FakeCleanup(.success("Four.")))
-            .run(speech, context: Context(), mode: .clean)
+        // Sent whatever the gate thinks: this is about the reply.
+        let result = try await Pipeline(
+            speech: Heard(text: question), cleanup: FakeCleanup(.success("Four.")), skipsCleanText: false
+        )
+        .run(speech, context: Context(), mode: .clean)
         #expect(result.outcome == .paste(question))
         #expect(result.cleanup == .failed(.unusable))
     }
@@ -202,5 +230,80 @@ private struct NoKeys: KeyStore {
             CleanupError.badKey.message(provider: "Anthropic")
                 == "Pasted without cleanup: Anthropic didn't accept your key. Check it in Settings.")
         #expect(CleanupError.offline.message(provider: "OpenAI") == "Pasted without cleanup: you're offline.")
+    }
+}
+
+/// Step 2 of docs/adr/0009-fast-cleanup.md: text with nothing to clean isn't sent.
+@Suite struct CleanupGatePipelineTests {
+    private let tidy = "Move the parsing code into its own file and add a test."
+
+    @Test("Text with nothing to clean never shows the slow-cleanup line; messy text can")
+    func skippedTextNeverStartsCleanup() async throws {
+        let started = Counter()
+        let pipeline = Pipeline(speech: Heard(text: tidy), cleanup: FakeCleanup(.success("anything")))
+        let skipped = try await pipeline.run(speech, context: Context(), mode: .clean, cleaningStarted: started.add)
+        #expect(skipped.cleanup == .notNeeded)
+        #expect(started.count == 0)
+
+        let messy = Pipeline(speech: Heard(text: said), cleanup: FakeCleanup(.success("Ship it today.")))
+        _ = try await messy.run(speech, context: Context(), mode: .clean, cleaningStarted: started.add)
+        #expect(started.count == 1)
+    }
+
+    @Test("Text with nothing to clean is pasted as it is, and never sent")
+    func skipsCleanText() async throws {
+        let model = FakeCleanup(.success("anything"))
+        let result = try await Pipeline(speech: Heard(text: tidy), cleanup: model)
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(tidy))
+        #expect(result.cleanup == .notNeeded)
+        #expect(result.cleanupSignals.isEmpty)
+        #expect(await model.sent.isEmpty)
+    }
+
+    @Test("Skipped text gets a capital and an ending in prose, and is left alone in a terminal")
+    func finishesSentences() async throws {
+        let heard = "the build is green"
+        let prose = try await Pipeline(speech: Heard(text: heard), cleanup: FakeCleanup(.success("x")))
+            .run(speech, context: Context(place: .prose), mode: .clean)
+        #expect(prose.outcome == .paste("The build is green."))
+        let terminal = try await Pipeline(speech: Heard(text: heard), cleanup: FakeCleanup(.success("x")))
+            .run(speech, context: Context(place: .terminal), mode: .clean)
+        #expect(terminal.outcome == .paste(heard))
+    }
+
+    @Test("Messy text is sent, with the reasons named")
+    func sendsMessyText() async throws {
+        let model = FakeCleanup(.success("I think we should ship it today."))
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: model)
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.cleanupSignals == [.filler, .repeated])
+        #expect(await model.sent == [said])
+    }
+
+    @Test("With the gate off, every dictation is sent")
+    func gateOff() async throws {
+        let model = FakeCleanup(.success(tidy))
+        let result = try await Pipeline(speech: Heard(text: tidy), cleanup: model, skipsCleanText: false)
+            .run(speech, context: Context(), mode: .clean)
+        #expect(await model.sent == [tidy])
+        guard case .cleaned = result.cleanup else {
+            Issue.record("not cleaned: \(String(describing: result.cleanup))"); return
+        }
+    }
+
+    @Test("No key still says so, even when there was nothing to clean")
+    func noKeyFirst() async throws {
+        let result = try await Pipeline(speech: Heard(text: tidy), cleanup: nil)
+            .run(speech, context: Context(), mode: .clean)
+        #expect(result.cleanup == .failed(.noKey))
+    }
+
+    @Test("Plain dictation doesn't run the gate")
+    func dictateMode() async throws {
+        let result = try await Pipeline(speech: Heard(text: said), cleanup: FakeCleanup(.success("x")))
+            .run(speech, context: Context(), mode: .dictate)
+        #expect(result.cleanup == nil)
+        #expect(result.cleanupSignals.isEmpty)
     }
 }

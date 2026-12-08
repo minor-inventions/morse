@@ -38,4 +38,36 @@ struct RecentDictationsTests {
         recent.add("Yes.", app: "Slack", at: nine)
         #expect(Set(recent.entries.map(\.id)).count == 2)
     }
+
+    @Test("A preview is one paragraph: line breaks and runs of spaces become one space")
+    func preview() {
+        var recent = RecentDictations()
+        recent.add("  First line.\n\nSecond   line,\tand a tab. ", app: "Notes", at: nine)
+        #expect(recent.entries[0].preview == "First line. Second line, and a tab.")
+    }
+
+    @Test("How long ago: now, then minutes, then the time today, then the day")
+    func age() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_800_000_000)  // 08:00 UTC
+        let age = { (seconds: Double) in RecentDictations.Age(of: now - seconds, now: now, calendar: calendar) }
+        #expect(age(0) == .now)
+        #expect(age(59) == .now)
+        #expect(age(60) == .minutes(1))
+        #expect(age(59 * 60 + 59) == .minutes(59))
+        #expect(age(60 * 60) == .today(now - 3600))
+        #expect(age(8 * 3600 - 1) == .today(now - 8 * 3600 + 1))
+        #expect(age(8 * 3600 + 1) == .earlier(now - 8 * 3600 - 1))
+        // A clock moved back: not "in the future", just now.
+        #expect(age(-30) == .now)
+    }
+
+    @Test("Keeps the app's bundle ID, when there is one, to show its icon")
+    func bundleID() {
+        var recent = RecentDictations()
+        recent.add("Hi.", app: "Slack", bundleID: "com.tinyspeck.slackmacgap", at: nine)
+        recent.add("Hi.", app: "", at: nine)
+        #expect(recent.entries.map(\.bundleID) == [nil, "com.tinyspeck.slackmacgap"])
+    }
 }

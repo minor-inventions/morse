@@ -1,76 +1,56 @@
 import Foundation
 
-/// Who runs the cleanup model.
-public enum CleanupProvider: String, CaseIterable, Identifiable, Sendable {
-    case anthropic
-    /// OpenAI itself, or anything that speaks its API: OpenRouter, Ollama on this Mac.
-    case openAICompatible
-
-    public var id: Self { self }
-
-    public var name: String {
-        switch self {
-        case .anthropic: "Anthropic"
-        case .openAICompatible: "OpenAI-compatible"
-        }
-    }
-}
-
-/// A cleanup model offered in Settings. The list is data: adding a model is a
-/// new entry here, not a change to the UI or the providers.
+/// A cleanup model suggested in Settings, under its provider. The list is
+/// data: adding a model is a new entry in `CleanupProvider`, not a change to
+/// the UI or the adapters.
 public struct CleanupModel: Identifiable, Hashable, Sendable {
     /// The provider's model id, sent in each request and saved in preferences.
     public let id: String
     public let name: String
-    public let provider: CleanupProvider
     /// One line on what it's like, shown under the name.
     public let purpose: String
     /// Anthropic: `output_config.effort`. Low keeps cleanup fast.
     let effort: String?
     /// Anthropic: `thinking.type`, to turn thinking off where the model allows it.
     let thinking: String?
-    /// OpenAI: `reasoning_effort`. Only sent for OpenAI's own models.
+    /// Chat Completions: `reasoning_effort`, the lowest the model accepts.
+    /// Only sent for a listed model, since other servers may refuse it.
     let reasoningEffort: String?
+    /// Thinks before every reply and doesn't stream the thinking, so how long
+    /// it takes to start says nothing about a stuck request: no backups.
+    let hiddenThinking: Bool
 
     public static let claudeHaiku = CleanupModel(
-        id: "claude-haiku-5-5", name: "Claude Haiku 5.5", provider: .anthropic,
-        purpose: "Fastest, lowest cost.", effort: "low", thinking: "disabled")
+        id: "claude-haiku-5-5", name: "Claude Haiku 5.5", purpose: "Fastest, lowest cost.", effort: "low",
+        thinking: "disabled")
     public static let claudeSonnet = CleanupModel(
-        id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", provider: .anthropic,
-        purpose: "Slower, more careful.", effort: "low", thinking: "between_tools")
+        id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", purpose: "Slower, more careful.", effort: "low",
+        thinking: "between_tools")
     public static let claudeOpus = CleanupModel(
-        id: "claude-opus-5-5", name: "Claude Opus 5.5", provider: .anthropic,
-        purpose: "Slowest, most careful, highest cost.", effort: "low")
+        id: "claude-opus-5-5", name: "Claude Opus 5.5", purpose: "Slowest, most careful, highest cost.",
+        effort: "low")
     public static let gptLuna = CleanupModel(
-        id: "gpt-6-luna", name: "GPT-6 Luna", provider: .openAICompatible,
-        purpose: "OpenAI. Fastest, lowest cost.", reasoningEffort: "none")
+        id: "gpt-6-luna", name: "GPT-6 Luna", purpose: "Fastest, lowest cost.", reasoningEffort: "none")
     public static let gptTerra = CleanupModel(
-        id: "gpt-6.1-terra", name: "GPT-6.1 Terra", provider: .openAICompatible,
-        purpose: "OpenAI. Slower, more careful.", reasoningEffort: "none")
+        id: "gpt-6.1-terra", name: "GPT-6.1 Terra", purpose: "Slower, more careful.", reasoningEffort: "none")
+    /// Gemini 3 can't stop thinking; "minimal" is as low as it goes.
+    public static let geminiFlashLite = CleanupModel(
+        id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite",
+        purpose: "Fastest, lowest cost. Always thinks a little, so slower than most.", reasoningEffort: "minimal",
+        hiddenThinking: true)
+    public static let gptOSS20B = CleanupModel(
+        id: "openai/gpt-oss-20b", name: "gpt-oss 20B", purpose: "Very fast, lowest cost.", reasoningEffort: "low")
 
-    public static let all: [CleanupModel] = [.claudeHaiku, .claudeSonnet, .claudeOpus, .gptLuna, .gptTerra]
-
-    /// The listed models for `provider`. None is a default: the user picks.
-    public static func suggested(for provider: CleanupProvider) -> [CleanupModel] {
-        all.filter { $0.provider == provider }
-    }
-
-    /// The listed model with this id, if any.
-    public init?(id: String) {
-        guard let model = Self.all.first(where: { $0.id == id }) else { return nil }
-        self = model
-    }
-
-    private init(
-        id: String, name: String, provider: CleanupProvider, purpose: String, effort: String? = nil,
-        thinking: String? = nil, reasoningEffort: String? = nil
+    init(
+        id: String, name: String, purpose: String, effort: String? = nil, thinking: String? = nil,
+        reasoningEffort: String? = nil, hiddenThinking: Bool = false
     ) {
         self.id = id
         self.name = name
-        self.provider = provider
         self.purpose = purpose
         self.effort = effort
         self.thinking = thinking
         self.reasoningEffort = reasoningEffort
+        self.hiddenThinking = hiddenThinking
     }
 }

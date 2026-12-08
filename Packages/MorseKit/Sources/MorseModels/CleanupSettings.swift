@@ -14,19 +14,16 @@ public final class CleanupSettings {
     }
     /// Nil until the user picks one.
     public var provider: CleanupProvider? {
-        didSet { defaults.set(provider?.rawValue, forKey: Keys.provider) }
+        didSet { defaults.set(provider?.id, forKey: Keys.provider) }
     }
-    /// The Anthropic model's id, once picked.
-    public var anthropicModel: String? {
-        didSet { defaults.set(anthropicModel, forKey: Keys.anthropicModel) }
+    /// The model picked or typed for each provider, by provider id, so
+    /// switching provider and back keeps each one's choice.
+    private var models: [String: String] {
+        didSet { defaults.set(models, forKey: Keys.models) }
     }
-    /// Any model the OpenAI-compatible server knows.
-    public var openAIModel: String {
-        didSet { defaults.set(openAIModel, forKey: Keys.openAIModel) }
-    }
-    /// The OpenAI-compatible server, e.g. `http://localhost:11434/v1` for Ollama.
-    public var baseURL: String {
-        didSet { defaults.set(baseURL, forKey: Keys.baseURL) }
+    /// The address typed for each provider whose address can change.
+    private var addresses: [String: String] {
+        didSet { defaults.set(addresses, forKey: Keys.addresses) }
     }
     /// Bumped when a key is saved or removed, so views asking `hasKey` update.
     private var keysChanged = 0
@@ -34,6 +31,9 @@ public final class CleanupSettings {
     private enum Keys {
         static let enabled = "cleanupEnabled"
         static let provider = "cleanupProvider"
+        static let models = "cleanupModels"
+        static let addresses = "cleanupAddresses"
+        // Before the presets: one Anthropic model, and one OpenAI-compatible server.
         static let anthropicModel = "cleanupAnthropicModel"
         static let openAIModel = "cleanupOpenAIModel"
         static let baseURL = "cleanupBaseURL"
@@ -46,19 +46,68 @@ public final class CleanupSettings {
         self.defaults = defaults
         self.keys = keys
         enabled = defaults.bool(forKey: Keys.enabled)
-        provider = defaults.string(forKey: Keys.provider).flatMap(CleanupProvider.init(rawValue:))
-        anthropicModel = defaults.string(forKey: Keys.anthropicModel)
-        openAIModel = defaults.string(forKey: Keys.openAIModel) ?? ""
-        baseURL = defaults.string(forKey: Keys.baseURL) ?? ""
+        models = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
+        addresses = defaults.dictionary(forKey: Keys.addresses) as? [String: String] ?? [:]
+        provider = defaults.string(forKey: Keys.provider).flatMap(CleanupProvider.init(id:))
+        migrate()
+    }
+
+    /// Carries choices from before the presets over: an OpenAI-compatible
+    /// server that matches a preset becomes that preset, and keys stay where
+    /// they are (they're saved per server, which hasn't changed).
+    private func migrate() {
+        if models[CleanupProvider.anthropic.id] == nil, let old = defaults.string(forKey: Keys.anthropicModel) {
+            models[CleanupProvider.anthropic.id] = old
+        }
+        let oldServer = defaults.string(forKey: Keys.baseURL) ?? ""
+        let oldModel = defaults.string(forKey: Keys.openAIModel) ?? ""
+        guard !oldServer.isEmpty || !oldModel.isEmpty else { return }
+        let preset = Self.preset(for: oldServer)
+        if models[preset.id] == nil, !oldModel.isEmpty { models[preset.id] = oldModel }
+        if preset.editableAddress, addresses[preset.id] == nil, !oldServer.isEmpty { addresses[preset.id] = oldServer }
+        if provider == .other { provider = preset }
+        defaults.removeObject(forKey: Keys.openAIModel)
+        defaults.removeObject(forKey: Keys.baseURL)
+    }
+
+    /// The preset whose address matches `address` (host and port), else "Other".
+    static func preset(for address: String) -> CleanupProvider {
+        guard let url = URL(string: address.trimmingCharacters(in: .whitespaces)), let host = url.host() else {
+            return .other
+        }
+        return CleanupProvider.all.first { preset in
+            guard let known = preset.address, preset.api == .openAIChat else { return false }
+            return known.host() == host && known.port == url.port
+        } ?? .other
+    }
+
+    /// The model for the current provider: picked from its list, or typed.
+    public var model: String {
+        get { provider.flatMap { models[$0.id] } ?? "" }
+        set { if let provider { models[provider.id] = newValue } }
+    }
+
+    /// The address for the current provider. Fixed for cloud presets; for
+    /// local runners it starts at their usual address and can be changed.
+    public var address: String {
+        get {
+            guard let provider else { return "" }
+            if provider.editableAddress, let typed = addresses[provider.id] { return typed }
+            return provider.address?.absoluteString ?? ""
+        }
+        set {
+            guard let provider, provider.editableAddress else { return }
+            addresses[provider.id] = newValue
+        }
     }
 
     /// The Keychain item for the current choice: one for Anthropic, one per
-    /// server for OpenAI-compatible, so a key only goes where it was saved for.
+    /// server for the rest, so a key only goes where it was saved for.
     private var account: String? {
-        switch provider {
+        switch provider?.api {
         case nil: nil
-        case .anthropic: "anthropic"
-        case .openAICompatible: server.map { "openai-compatible:\($0.host() ?? "")" }
+        case .anthropicMessages: "anthropic"
+        case .openAIChat: server.map { "openai-compatible:\($0.host() ?? "")" }
         }
     }
 
@@ -84,10 +133,9 @@ public final class CleanupSettings {
         keysChanged += 1
     }
 
-    /// The OpenAI-compatible server, if the address is usable: https, or
-    /// plain http only to this Mac.
+    /// The server, if the address is usable: https, or plain http only to this Mac.
     var server: URL? {
-        let text = baseURL.trimmingCharacters(in: .whitespaces)
+        let text = address.trimmingCharacters(in: .whitespaces)
         guard let url = URL(string: text), url.host()?.isEmpty == false else { return nil }
         switch url.scheme?.lowercased() {
         case "https": return url
@@ -96,21 +144,34 @@ public final class CleanupSettings {
         }
     }
 
-    /// Whether the chosen server needs a key. Servers on this Mac (Ollama) don't.
+    /// Whether the chosen server needs a key. Servers on this Mac (Ollama, LM Studio) don't.
     public var needsKey: Bool {
-        provider != .openAICompatible || !Self.isThisMac(server)
+        provider?.api != .openAIChat || !Self.isThisMac(server)
     }
 
     /// Who the text goes to, for the popover and Settings.
     public var destination: String {
-        switch provider {
-        case nil: return "nobody"
-        case .anthropic: return "Anthropic"
-        case .openAICompatible:
-            guard let server, let host = server.host() else { return "the server" }
-            if host == "api.openai.com" { return "OpenAI" }
-            return Self.isThisMac(server) ? "the server on this Mac" : host
+        guard let provider else { return "nobody" }
+        guard provider.editableAddress else { return provider.name }
+        guard let server, let host = server.host() else { return "the server" }
+        if Self.isThisMac(server) { return "the server on this Mac" }
+        let known = Self.preset(for: server.absoluteString)
+        return known == .other ? host : known.name
+    }
+
+    /// Who the text goes to, as the pill names a slow cleanup: the preset's name, or
+    /// the server's host when it's no preset. Nil when there's nothing usable.
+    /// Without "(this Mac)": the pill is about who, not where.
+    public var shownName: String? {
+        guard let provider else { return nil }
+        func short(_ preset: CleanupProvider) -> String {
+            String(preset.name.split(separator: " (").first ?? Substring(preset.name))
         }
+        guard provider.editableAddress else { return short(provider) }
+        guard let server, let host = server.host() else { return nil }
+        if provider != .other { return short(provider) }
+        let known = Self.preset(for: server.absoluteString)
+        return known == .other ? host : short(known)
     }
 
     /// What the next dictation cleans up with: nil when the switch is off, so
@@ -122,25 +183,24 @@ public final class CleanupSettings {
     /// The cleanup engine for the current choices, reading the key from the
     /// Keychain. When something's missing, an `Unavailable` that says what.
     public func makeCleanup() -> any Cleanup {
-        switch provider {
-        case nil:
-            return Unavailable(.noKey)
-        case .anthropic:
-            guard let model = anthropicModel.flatMap(CleanupModel.init(id:)) else { return Unavailable(.noModel) }
+        guard let provider else { return Unavailable(.noKey) }
+        let model = model.trimmingCharacters(in: .whitespaces)
+        switch provider.api {
+        case .anthropicMessages:
+            guard let model = provider.model(model) else { return Unavailable(.noModel) }
             guard let key = account.flatMap(keys.key) else { return Unavailable(.noKey) }
             return AnthropicCleanup(model: model, key: key)
-        case .openAICompatible:
+        case .openAIChat:
             guard let server else { return Unavailable(.badAddress) }
-            let model = openAIModel.trimmingCharacters(in: .whitespaces)
             guard !model.isEmpty else { return Unavailable(.noModel) }
             let key = account.flatMap(keys.key)
             guard key != nil || !needsKey else { return Unavailable(.noKey) }
-            return OpenAICompatibleCleanup(baseURL: server, model: model, key: key)
+            return OpenAICompatibleCleanup(provider: provider, baseURL: server, model: model, key: key)
         }
     }
 
     /// Loopback only. A `.local` name or a LAN address is another machine.
-    static func isThisMac(_ url: URL?) -> Bool {
+    nonisolated static func isThisMac(_ url: URL?) -> Bool {
         guard let host = url?.host()?.lowercased() else { return false }
         return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]"
     }

@@ -6,8 +6,23 @@ import Foundation
 public protocol Cleanup: Sendable {
     /// Shown in the popover and logs, e.g. "Claude Haiku 5.5".
     var name: String { get }
+    /// Returns the cleaned text. Throws `CleanupError`. `firstText` is called
+    /// once, as soon as the model starts writing its reply, so a request that
+    /// is stuck in the provider's queue can be told from one that's writing.
+    func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String
+    /// Whether a second, identical request may go out when the first is slow
+    /// to start (`clean(_:backupAfter:)`). Not for a model on this Mac: it
+    /// would only queue behind the first and slow both down.
+    var allowsBackup: Bool { get }
+}
+
+extension Cleanup {
+    public var allowsBackup: Bool { false }
+
     /// Returns the cleaned text. Throws `CleanupError`.
-    func clean(_ text: String) async throws -> String
+    public func clean(_ text: String) async throws -> String {
+        try await clean(text, firstText: {})
+    }
 }
 
 /// Why cleanup didn't happen. The plain transcript is pasted instead.
@@ -22,6 +37,9 @@ public enum CleanupError: Error, Sendable, Equatable {
     case badKey
     /// The provider doesn't know the model, or the address is wrong (404).
     case badModel
+    /// OpenRouter has no zero-retention provider for the model. Morse never
+    /// drops the flag to make it work.
+    case noZeroRetention
     /// Too many requests, or the account is out of credit (429).
     case busy
     /// No internet connection.
@@ -41,7 +59,7 @@ public enum CleanupError: Error, Sendable, Equatable {
     /// passing problem or cleanup simply not being set up yet.
     public var needsAttention: Bool {
         switch self {
-        case .badKey, .badModel, .badAddress, .noModel: true
+        case .badKey, .badModel, .badAddress, .noModel, .noZeroRetention: true
         default: false
         }
     }
@@ -61,6 +79,8 @@ public enum CleanupError: Error, Sendable, Equatable {
         case .badAddress: "the server address in Settings doesn't look right."
         case .badKey: "\(provider) didn't accept your key. Check it in Settings."
         case .badModel: "\(provider) couldn't find that model. Check the model and address in Settings."
+        case .noZeroRetention:
+            "\(provider) has no zero-retention provider for that model. Pick another model in Settings."
         case .busy: "\(provider) is busy, or your account is out of credit."
         case .offline: "you're offline."
         case .unreachable: "couldn't reach \(provider). Check the address in Settings."
@@ -78,5 +98,7 @@ public struct Unavailable: Cleanup {
     public let reason: CleanupError
     public var name: String { "Cleanup" }
     public init(_ reason: CleanupError) { self.reason = reason }
-    public func clean(_ text: String) async throws -> String { throw reason }
+    public func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
+        throw reason
+    }
 }

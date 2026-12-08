@@ -33,7 +33,8 @@ final class PillPanel {
 
     /// Room around the pill for its shadow. The window is this much bigger than
     /// the largest pill, and the pill sits at its bottom center.
-    private static let size = CGSize(width: 520, height: 56)
+    /// Tall enough for a problem that takes two lines.
+    private static let size = CGSize(width: 520, height: 72)
 
     private let model = Model()
     private let panel: NSPanel
@@ -277,10 +278,16 @@ struct PillView: View {
                 )
                 .accessibilityLabel("Morse can't hear its key in this app")
         case .idle:
-            Capsule()
-                .fill(.black.opacity(0.28))
-                .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
-                .frame(width: 40, height: 8)
+            // The mark, faint (decision record 11).
+            Mark.idle.view(height: 8)
+                .foregroundStyle(.white.opacity(0.65))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule()
+                        .fill(.black.opacity(0.28))
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+                )
                 .accessibilityLabel("Morse")
         case .listening:
             LevelBars(levels: model.levels)
@@ -316,12 +323,17 @@ struct PillView: View {
             .accessibilityLabel("Morse is listening hands-free")
         case .problem(let problem):
             HStack(spacing: 8) {
-                Circle().fill(.orange).frame(width: 7, height: 7)
+                // The ! sits in the mark's full 22 pt box; trim the empty sides.
+                Mark.problem.view(height: 12).foregroundStyle(.white)
+                    .padding(.horizontal, -4)
+                    .accessibilityHidden(true)
+                // Two lines rather than cut off mid-sentence.
                 Text(problem.message)
                     .font(.system(size: 12))
                     .foregroundStyle(.white)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let fix = problem.fix {
                     Button(action: model.fix) {
                         Text(fix.label)
@@ -346,7 +358,8 @@ struct PillView: View {
             }
             .padding(.leading, 12)
             .padding(.trailing, 6)
-            .frame(height: 34)
+            .padding(.vertical, 6)
+            .frame(minHeight: 34)
             .background(HUD())
             .frame(maxWidth: 500)
             .accessibilityElement(children: .contain)
@@ -384,16 +397,36 @@ struct PillView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(download.message)
         case .working:
-            HStack(spacing: 4) {
-                ForEach([1.0, 0.6, 0.3], id: \.self) { opacity in
-                    Circle().fill(.white.opacity(opacity)).frame(width: 5, height: 5)
-                }
+            WorkingDots()
+                .padding(.horizontal, 14)
+                .frame(height: 30)
+                .background(HUD())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Morse is working")
+        case .cleaning(let provider):
+            HStack(spacing: 8) {
+                WorkingDots()
+                Text(Pill.cleaningMessage(provider: provider))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
             }
             .padding(.horizontal, 14)
             .frame(height: 30)
             .background(HUD())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Morse is working")
+            .accessibilityLabel(Pill.cleaningMessage(provider: provider))
+        }
+    }
+}
+
+/// The mark at work: the dash broken into three dots, fading (decision record 11).
+private struct WorkingDots: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach([1.0, 0.6, 0.3], id: \.self) { opacity in
+                Circle().fill(.white.opacity(opacity)).frame(width: 5, height: 5)
+            }
         }
     }
 }
@@ -408,16 +441,20 @@ private struct HUD: View {
     }
 }
 
-/// The live voice level: one bar per recent reading, newest on the right.
+/// The live voice level: one bar per recent reading, newest on the right, after the
+/// mark's dot. The dash has come alive, as in the menu bar (decision record 11).
 private struct LevelBars: View {
     let levels: [Double]
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(levels.indices, id: \.self) { index in
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(.white)
-                    .frame(width: 3, height: 3 + 13 * levels[index])
+        HStack(spacing: 5) {
+            Circle().fill(.white).frame(width: 5, height: 5)
+            HStack(spacing: 2) {
+                ForEach(levels.indices, id: \.self) { index in
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(.white)
+                        .frame(width: 3, height: 3 + 13 * levels[index])
+                }
             }
         }
         .frame(height: 16)

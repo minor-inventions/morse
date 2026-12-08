@@ -50,9 +50,14 @@ install: gen
 
 # A release to hand out: Developer ID signed, notarized, stapled DMG and a signed update
 # feed in .build/release/<version>/. Uploads nothing. `--dry-run` checks the build and
-# packaging without the certificate or keys. Steps: docs/RELEASING.md
+# packaging without the certificate or keys. `--notes notes.md` adds release notes to the
+# update window (one "- " line per change). Steps: docs/RELEASING.md
 release version *args:
     scripts/release.sh {{version}} {{args}}
+
+# Redraw the mark: menu bar images, the app icon and docs/brand, all from scripts/brand.swift.
+brand:
+    swift scripts/brand.swift .
 
 # Unit tests for MorseKit
 test:
@@ -66,6 +71,11 @@ test-e2e:
 # Uses ANTHROPIC_API_KEY / OPENAI_API_KEY, or the key saved in Settings.
 test-cleanup:
     cd Packages/MorseKit && MORSE_LIVE_CLEANUP=1 swift test --filter LiveCleanup
+
+# Where cleanup's time goes, against OpenAI with your key: `just cleanup-timing models`,
+# `spread`, `idle` or `beforeAfter`. Fractions of a cent. Details in LiveCleanupTimingTests.swift.
+cleanup-timing test="beforeAfter":
+    cd Packages/MorseKit && MORSE_LIVE_TIMING=1 swift test --filter "LiveCleanupTimingTests/{{test}}"
 
 # Format check, no audio in git, tests and an app build. Must pass before every commit.
 check: lint no-audio test build

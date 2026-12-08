@@ -33,7 +33,13 @@ targets:
   Morse:
     type: application
     platform: macOS
-    sources: [App]
+    sources:
+      - path: App
+        excludes: [AppIcon.icon]
+      # Icon Composer's format is a folder Xcode reads as one file (decision record 11).
+      - path: App/AppIcon.icon
+        type: file
+        buildPhase: resources
     dependencies:
       - package: MorseKit
         product: MorseKit
@@ -68,4 +74,5 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fyi.savi.morse
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_NAME: Morse

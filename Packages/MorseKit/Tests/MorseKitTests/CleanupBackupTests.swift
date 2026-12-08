@@ -1,0 +1,174 @@
+import Foundation
+import Synchronization
+import Testing
+
+@testable import MorseModels
+@testable import MorsePipeline
+@testable import MorseSpeech
+
+/// A cleanup model whose requests each follow a script: start writing after
+/// `writes` (never, if nil), then finish with `result` after `ends`.
+private final class Scripted: Cleanup, Sendable {
+    struct Step: Sendable {
+        var writes: Duration?
+        var ends: Duration
+        var result: Result<String, CleanupError>
+    }
+
+    let name = "Scripted"
+    let allowsBackup: Bool
+    private let steps: [Step]
+    private let sent = Mutex(0)
+
+    init(_ steps: [Step], allowsBackup: Bool = true) {
+        self.steps = steps
+        self.allowsBackup = allowsBackup
+    }
+
+    /// How many requests went out.
+    var requests: Int { sent.withLock { $0 } }
+
+    func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
+        let step = sent.withLock { count in
+            defer { count += 1 }
+            return steps[min(count, steps.count - 1)]
+        }
+        if let writes = step.writes {
+            try await Task.sleep(for: writes)
+            firstText()
+            try await Task.sleep(for: step.ends - writes)
+        } else {
+            try await Task.sleep(for: step.ends)
+        }
+        return try step.result.get()
+    }
+}
+
+private func ms(_ n: Int) -> Duration { .milliseconds(n) }
+
+@Suite struct CleanupBackupTests {
+    @Test("A request that starts writing in time is the only one sent")
+    func noBackupWhenFast() async throws {
+        let model = Scripted([.init(writes: ms(20), ends: ms(400), result: .success("first"))])
+        let (reply, run) = try await model.clean("said", backupAfter: ms(100))
+        #expect(reply == "first")
+        #expect(run.backup == .notSent)
+        #expect(model.requests == 1)
+        #expect(try #require(run.firstText) < ms(100))
+    }
+
+    @Test("A request stuck before writing gets a backup, and the faster reply is used")
+    func backupWins() async throws {
+        let model = Scripted([
+            .init(writes: nil, ends: .seconds(5), result: .success("first")),
+            .init(writes: ms(20), ends: ms(60), result: .success("backup")),
+        ])
+        let started = ContinuousClock.now
+        let (reply, run) = try await model.clean("said", backupAfter: ms(100))
+        #expect(reply == "backup")
+        #expect(run.backup == .won)
+        #expect(model.requests == 2)
+        #expect(started.duration(to: .now) < .seconds(1))
+        // Counted from the first request, as the user waited: backup delay + its own start.
+        #expect(try #require(run.firstText) >= ms(120))
+    }
+
+    @Test("If the first request still finishes first, its reply is used")
+    func firstStillWins() async throws {
+        let model = Scripted([
+            .init(writes: ms(150), ends: ms(200), result: .success("first")),
+            .init(writes: ms(500), ends: ms(900), result: .success("backup")),
+        ])
+        let (reply, run) = try await model.clean("said", backupAfter: ms(100))
+        #expect(reply == "first")
+        #expect(run.backup == .lost)
+    }
+
+    @Test("A request that fails before the backup is due isn't sent again")
+    func fastFailureIsReported() async {
+        let model = Scripted([.init(writes: nil, ends: ms(10), result: .failure(.badKey))])
+        await #expect(throws: CleanupError.badKey) { try await model.clean("said", backupAfter: ms(200)) }
+        try? await Task.sleep(for: ms(300))
+        #expect(model.requests == 1)
+    }
+
+    @Test("If the first request fails after the backup went out, the backup's reply is used")
+    func backupCoversFailure() async throws {
+        let model = Scripted([
+            .init(writes: nil, ends: ms(150), result: .failure(.server(500))),
+            .init(writes: ms(100), ends: ms(150), result: .success("backup")),
+        ])
+        let (reply, run) = try await model.clean("said", backupAfter: ms(50))
+        #expect(reply == "backup")
+        #expect(run.backup == .won)
+    }
+
+    @Test("When both fail, the first request's reason is given, even if the backup failed sooner")
+    func bothFail() async {
+        let model = Scripted([
+            .init(writes: nil, ends: ms(300), result: .failure(.busy)),
+            .init(writes: nil, ends: ms(20), result: .failure(.server(503))),
+        ])
+        await #expect(throws: CleanupError.busy) { try await model.clean("said", backupAfter: ms(80)) }
+    }
+
+    @Test("No backup delay: one request, however slow")
+    func backupOff() async throws {
+        let model = Scripted([.init(writes: ms(150), ends: ms(160), result: .success("only"))])
+        let (reply, run) = try await model.clean("said", backupAfter: nil)
+        #expect(reply == "only")
+        #expect(run.backup == .notSent)
+        #expect(model.requests == 1)
+    }
+}
+
+/// One second of a quiet tone: loud enough to count as speech.
+private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
+
+private struct Heard: SpeechToText {
+    let name = "Fake"
+    func transcribe(_ samples: [Float]) async throws -> String { "so um we should ship it" }
+}
+
+@Suite struct PipelineBackupTests {
+    private let stuckThenFast = [
+        Scripted.Step(writes: nil, ends: .seconds(5), result: .success("We should ship it.")),
+        Scripted.Step(writes: .milliseconds(10), ends: .milliseconds(30), result: .success("We should ship it.")),
+    ]
+
+    @Test("The pipeline sends a backup to a cloud model that's slow to start, and reports it")
+    func pipelineBacksUp() async throws {
+        let model = Scripted(stuckThenFast)
+        let pipeline = Pipeline(speech: Heard(), cleanup: model, cleanupBackupAfter: .milliseconds(50))
+        let result = try await pipeline.run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste("We should ship it."))
+        guard case .cleaned(let took, let run) = result.cleanup else {
+            Issue.record("not cleaned: \(String(describing: result.cleanup))"); return
+        }
+        #expect(run.backup == .won)
+        #expect(took < .seconds(1))
+    }
+
+    @Test("Never a backup to a model on this Mac: it waits for the one request")
+    func noBackupLocally() async throws {
+        let model = Scripted(
+            [.init(writes: .milliseconds(200), ends: .milliseconds(250), result: .success("We should ship it."))],
+            allowsBackup: false)
+        let pipeline = Pipeline(speech: Heard(), cleanup: model, cleanupBackupAfter: .milliseconds(50))
+        let result = try await pipeline.run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste("We should ship it."))
+        #expect(model.requests == 1)
+    }
+
+    @Test("The 4-second limit still holds when both requests are stuck")
+    func timeoutStillHolds() async throws {
+        let model = Scripted([.init(writes: nil, ends: .seconds(10), result: .success("late"))])
+        let pipeline = Pipeline(
+            speech: Heard(), cleanup: model, cleanupTimeout: .milliseconds(200), cleanupBackupAfter: .milliseconds(50))
+        let result = try await pipeline.run(speech, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste("so um we should ship it"))
+        #expect(result.cleanup == .failed(.timeout))
+        #expect(model.requests == 2)
+        #expect(result.cleanupBackupSent)
+    }
+}

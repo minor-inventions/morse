@@ -6,6 +6,9 @@
 #   scripts/release.sh 0.3.0 --dry-run   same build and packaging with the Apple Development
 #                                         identity and a throwaway update key; nothing is
 #                                         notarized and the result must not be shipped
+#   scripts/release.sh 0.3.3 --notes notes.md
+#                                         also puts release notes in the update window: one
+#                                         "- " line per change, in plain words
 set -euo pipefail
 
 TEAM_ID="7V37E9XS66"
@@ -22,14 +25,22 @@ fail() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
 step() { printf '\n▸ %s\n' "$*"; }
 
 version="${1:-}"
-mode="${2:-}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Give a version like 0.3.0: just release 0.3.0"
+shift
 dry_run=false
-case "$mode" in
-    "") ;;
-    --dry-run) dry_run=true ;;
-    *) fail "Unknown option '$mode'. The only one is --dry-run." ;;
-esac
+notes=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --dry-run) dry_run=true ;;
+        --notes)
+            [ -n "${2:-}" ] && [ -f "$2" ] || fail "--notes needs a file, like: just release $version --notes notes.md"
+            notes="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+            shift
+            ;;
+        *) fail "Unknown option '$1'. The options are --dry-run and --notes <file>." ;;
+    esac
+    shift
+done
 
 out="$ROOT/.build/release/$version"
 derived="$ROOT/.build/xcode-dist"
@@ -39,7 +50,7 @@ public_key=$(sed -n 's/^ *MORSE_UPDATE_PUBLIC_KEY: *"\(.*\)"$/\1/p' project.yml)
 # ── Preflight: find every missing piece before spending ten minutes building ──────────
 step "Checking what a release needs"
 problems=()
-for tool in xcodegen xcodebuild xcrun hdiutil ditto codesign plutil openssl; do
+for tool in xcodegen xcodebuild xcrun hdiutil ditto codesign plutil openssl osascript tiffutil; do
     command -v "$tool" >/dev/null || problems+=("$tool is not installed")
 done
 if [ -n "$(git status --porcelain)" ]; then
@@ -83,6 +94,11 @@ if ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
         problems+=("The Sparkle key in your Keychain is missing or doesn't match MORSE_UPDATE_PUBLIC_KEY in project.yml (docs/RELEASING.md, step 3).")
     fi
 fi
+# The DMG's window is laid out by Finder, at /Volumes/Morse. Asking Finder now brings up
+# macOS's one-time "control Finder" question before the build, not ten minutes in.
+[ -e /Volumes/Morse ] && problems+=("A disk called Morse is mounted. Eject it first: the new DMG mounts there to be laid out.")
+osascript -e 'tell application "Finder" to get name' >/dev/null 2>&1 || \
+    problems+=("This app can't control Finder, which lays out the DMG window. Allow it in System Settings → Privacy & Security → Automation.")
 if [ ${#problems[@]} -gt 0 ]; then
     printf '\n✗ Not ready to release %s:\n' "$version" >&2
     for p in "${problems[@]}"; do printf '  • %s\n' "$p" >&2; done
@@ -111,12 +127,15 @@ fi
 
 # ── Build ────────────────────────────────────────────────────────────────────────────
 step "Building Release"
+# Xcode signs with the project's everyday identity (Apple Development). Overriding it here
+# would also hit the packages' resource bundles, which Xcode signs automatically and
+# refuses to give a manual identity. "Signing" below re-signs every piece with $identity.
 xcodegen generate --quiet
 xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
     -derivedDataPath "$derived" -archivePath "$work/Morse.xcarchive" -quiet archive \
     MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" \
     MORSE_UPDATE_FEED="$FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
-    DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="$identity" CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 
 [ -x "$sparkle_bin/sign_update" ] || fail "Sparkle's tools are missing from $sparkle_bin"
 
@@ -187,13 +206,52 @@ if ! $dry_run; then
     spctl --assess --type execute "$app" || fail "Gatekeeper rejects the stapled app"
 fi
 
-# ── DMG: the app and a link to Applications ───────────────────────────────────────────
+# ── DMG: the app and a link to Applications, in a laid-out window ─────────────────────
+# Finder lays the window out from a .DS_Store, and only Finder writes one, so the image is
+# made writable, mounted, arranged by Finder and compressed. The background comes from
+# scripts/brand.swift (`just brand`); its size and the icon spots below must match it.
 step "Making the DMG"
 dmg="$out/Morse.dmg"
-mkdir -p "$work/dmg"
+mkdir -p "$work/dmg/.background"
 ditto "$app" "$work/dmg/Morse.app"
 ln -s /Applications "$work/dmg/Applications"
-hdiutil create -quiet -volname "Morse" -srcfolder "$work/dmg" -fs HFS+ -format UDZO -ov "$dmg"
+tiffutil -cathidpicheck scripts/dmg/background.png scripts/dmg/background@2x.png \
+    -out "$work/dmg/.background/background.tiff" 2>/dev/null
+megabytes=$(( $(du -sm "$work/dmg" | cut -f1) + 20 ))
+hdiutil create -quiet -volname "Morse" -srcfolder "$work/dmg" -fs HFS+ -format UDRW -size "${megabytes}m" \
+    -ov "$work/rw.dmg"
+mount="/Volumes/Morse"
+hdiutil attach -quiet -readwrite -noverify -noautoopen "$work/rw.dmg"
+[ -d "$mount/Morse.app" ] || fail "The DMG didn't mount at $mount"
+# Window: 560 × 360 inside, plus the title bar. Icon spots are their centres.
+osascript <<'APPLESCRIPT' || fail "Finder couldn't lay out the DMG window. Allow Terminal to control Finder in System Settings → Privacy & Security → Automation."
+tell application "Finder"
+    tell disk "Morse"
+        open
+        set current view of container window to icon view
+        set toolbar visible of container window to false
+        set statusbar visible of container window to false
+        set bounds of container window to {200, 120, 760, 508}
+        set options to icon view options of container window
+        set arrangement of options to not arranged
+        set icon size of options to 112
+        set text size of options to 13
+        set label position of options to bottom
+        set background picture of options to file ".background:background.tiff"
+        set position of item "Morse.app" of container window to {150, 200}
+        set position of item "Applications" of container window to {410, 200}
+        close
+        open
+        delay 1
+        close
+    end tell
+end tell
+APPLESCRIPT
+[ -f "$mount/.DS_Store" ] || fail "Finder didn't save the DMG window's layout"
+rm -rf "$mount/.fseventsd"
+sync
+hdiutil detach -quiet "$mount" || { sleep 2; hdiutil detach -quiet -force "$mount"; }
+hdiutil convert -quiet "$work/rw.dmg" -format UDZO -imagekey zlib-level=9 -ov -o "$dmg"
 codesign --sign "$identity" --timestamp "$dmg"
 
 if ! $dry_run; then
@@ -208,6 +266,23 @@ fi
 step "Signing the update and writing the appcast"
 # After stapling: stapling changes the DMG, and the signature covers its final bytes.
 enclosure_sig=$("$sparkle_bin/sign_update" ${key_args[@]+"${key_args[@]}"} "$dmg")  # sparkle:edSignature="…" length="…"
+# Release notes for Sparkle's update window: "- " lines become a list, other lines
+# paragraphs, everything escaped so the notes can't add markup of their own.
+description=""
+if [ -n "$notes" ]; then
+    description=$(/usr/bin/python3 -I -c '
+import html, sys
+items, paras = [], []
+for line in open(sys.argv[1], encoding="utf-8"):
+    line = line.strip()
+    if line.startswith("- "):
+        items.append("<li>" + html.escape(line[2:].strip()) + "</li>")
+    elif line:
+        paras.append("<p>" + html.escape(line) + "</p>")
+body = "".join(paras) + ("<ul>" + "".join(items) + "</ul>" if items else "")
+print("<description><![CDATA[" + body + "]]></description>")
+' "$notes")
+fi
 min_macos=$(plutil -extract LSMinimumSystemVersion raw "$info") || fail "Info.plist has no LSMinimumSystemVersion"
 cat >"$out/appcast.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
@@ -220,6 +295,7 @@ cat >"$out/appcast.xml" <<EOF
             <sparkle:version>$build</sparkle:version>
             <sparkle:shortVersionString>$version</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>$min_macos</sparkle:minimumSystemVersion>
+            $description
             <enclosure url="https://github.com/$RELEASES_REPO/releases/download/v$version/Morse.dmg"
                 type="application/octet-stream" $enclosure_sig/>
         </item>
@@ -241,11 +317,13 @@ if $dry_run; then
     echo "  DRY RUN: Apple Development signature, not notarized, throwaway update key."
     echo "  Don't hand this DMG to anyone."
 else
+    notes_flag=""
+    [ -n "$notes" ] && notes_flag=" --notes-file \"$notes\""
     cat <<EOF
 
   Nothing has been uploaded. To publish (docs/RELEASING.md, "Publish"):
     git tag v$version $commit && git push origin v$version
-    gh release create v$version --repo $RELEASES_REPO --title "Morse $version" \\
+    gh release create v$version --repo $RELEASES_REPO --title "Morse $version"$notes_flag \\
         "$dmg" "$out/appcast.xml"
 EOF
 fi
