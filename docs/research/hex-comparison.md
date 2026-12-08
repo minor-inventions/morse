@@ -52,7 +52,7 @@ release → paste number, only relative ones ("~136 ms faster paste",
 | Local cleanup | 32 MB token tagger, on by default (fillers, restarts, self-corrections, punctuation, numbers); Apple Intelligence options | None yet; deterministic gate skips cleanup when there's nothing to clean (`MorseCore/CleanupGate.swift`) |
 | Cloud cleanup | Only through a running OpenCode on loopback; one non-streamed request, 30 s deadline | Seven provider presets with your key; streamed, backup request after 1 s (ADR 0009) |
 | Paste | ⌘V with layout-aware keycode, transient clipboard type, restore when the app has read it, typing for Chromium 155/156 and remote desktops (`src/paste/`) | ⌘V as keycode 9, restore after 500 ms if unchanged (`MorseInsert/Inserter.swift`) |
-| History | On disk, 7 days by default, searchable; Paste last on ⌥⇧V | In memory only, gone on quit (`MorseCore/RecentDictations.swift`) |
+| History | On disk, 7 days by default, searchable; Paste last on ⌥⇧V | In memory only, gone on quit (`MorseCore/RecentDictations.swift`). Since ADR 0013: on disk, 7 days or 500 |
 | Errors | HUD event per failure; reasons only with Labs › Failure notices, except paste refused | `!` mark and pill text for every `Problem` (`MorseCore/Problem.swift`) |
 | Network | Model downloads (Hugging Face, GitHub releases), update manifest every 10 min on dev, OpenCode on loopback, opencode.ai for two opt-in features | Model downloads, cleanup to the provider you picked, daily update check (ADR 0003, 0008, 0010) |
 | Keys | Stores none; borrows OpenCode's | Keychain (`MorseModels/Keychain.swift`) |
@@ -184,8 +184,9 @@ are slow; measure first.
 - **Keeping the mic open and pre-roll.** It saves clipped first syllables, but it breaks
   Morse's rule that the mic runs only while the user asked. If first words get clipped, fix
   it after key down.
-- **Saved history on disk.** Hex keeps 7 days of text by default. Morse's rule is never to
-  store what the user said; Home in memory is the deliberate answer.
+- ~~**Saved history on disk.** Hex keeps 7 days of text by default. Morse's rule is never to
+  store what the user said; Home in memory is the deliberate answer.~~ Superseded by
+  [ADR 0013](../adr/0013-local-history.md): Morse now keeps 7 days on the Mac too.
 - **Learn from corrections by reading the field back.** Hex watches the field for 5 minutes
   after a paste (`src/dictation/correction_watch.rs`). That reads what the user typed after
   they stopped asking Morse for anything. Morse's click-to-fix gets the same signal on

@@ -51,5 +51,6 @@ that adds a doc.
 | [0010](adr/0010-update-checks.md) | Morse checks for updates once a day | Accepted |
 | [0011](adr/0011-visual-language.md) | One dot and one dash: the mark, icon and menu bar states | Accepted |
 | [0012](adr/0012-speech-provider-layer.md) | Speech in and out are plug-ins; cloud ones are bring-your-own-key, straight from the Mac; LiveKit later | Proposed |
+| [0013](adr/0013-local-history.md) | Local history; the privacy line is "what you say stays on your Mac" | Accepted; replaces "never log or store what the user said" |
 
 A new ADR takes the next number, starts with its date and status, and gets a row here.

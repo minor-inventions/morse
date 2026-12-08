@@ -2,7 +2,7 @@ import Foundation
 import MorseCore
 import Testing
 
-@Suite("What you said: the dictations since Morse started")
+@Suite("What you said: the last week of dictations")
 struct RecentDictationsTests {
     let nine = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -22,13 +22,36 @@ struct RecentDictationsTests {
         #expect(recent.entries.last?.text == "Thanks Sam, that works for me.")
     }
 
-    @Test("Keeps only the last 50")
+    @Test("Keeps only the last 500")
     func capped() {
         var recent = RecentDictations()
-        for index in 1...60 { recent.add("dictation \(index)", app: "Notes", at: nine + Double(index)) }
-        #expect(recent.entries.count == RecentDictations.limit)
-        #expect(recent.entries.first?.text == "dictation 60")
+        for index in 1...510 { recent.add("dictation \(index)", app: "Notes", at: nine + Double(index)) }
+        #expect(recent.entries.count == 500)
+        #expect(recent.entries.first?.text == "dictation 510")
         #expect(recent.entries.last?.text == "dictation 11")
+    }
+
+    @Test("Drops what's more than a week old when the next one is added")
+    func week() {
+        var recent = RecentDictations()
+        recent.add("old", app: "Notes", at: nine)
+        recent.add("six days later", app: "Notes", at: nine + 6 * 86400)
+        #expect(recent.entries.count == 2)
+        recent.add("eight days later", app: "Notes", at: nine + 8 * 86400)
+        #expect(recent.entries.map(\.text) == ["eight days later", "six days later"])
+    }
+
+    @Test("Read back from disk: newest first, pruned, and new IDs carry on after the old")
+    func restored() {
+        let entries = [
+            RecentDictations.Entry(id: 3, text: "c", app: "Mail", bundleID: nil, date: nine + 20),
+            RecentDictations.Entry(id: 7, text: "d", app: "Mail", bundleID: nil, date: nine + 30),
+            RecentDictations.Entry(id: 1, text: "stale", app: "Mail", bundleID: nil, date: nine - 8 * 86400),
+        ]
+        var recent = RecentDictations(entries: entries, now: nine + 60)
+        #expect(recent.entries.map(\.text) == ["d", "c"])
+        recent.add("e", app: "Mail", at: nine + 90)
+        #expect(recent.entries.first?.id == 8)
     }
 
     @Test("Two identical dictations are still two rows")

@@ -83,9 +83,10 @@ measured.
 ## Rules
 
 - **Privacy.** The mic and screen are used only while the user has asked: holding the key,
-  or tapped on until tapped off (● shows the whole time). Never log or store what the user
-  said or saw. No network calls except model downloads and providers
-  the user chose. A new kind of network call needs an ADR in `docs/adr/`. One exception:
+  or tapped on until tapped off (● shows the whole time). What the user says stays on their
+  Mac: history is kept locally (`docs/adr/0013-local-history.md`) and dictated text never
+  goes into logs. The only thing that leaves is the cleanup call they turned on. No network
+  calls except model downloads and providers the user chose. A new kind of network call needs an ADR in `docs/adr/`. One exception:
   `just record-evals` stores the user's voice on purpose (scripted test prompts, started by
   them, kept in Application Support, never committed or sent anywhere).
 - **Speed.** Measure key release → text pasted. Don't make it slower without saying so in

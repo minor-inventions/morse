@@ -45,8 +45,29 @@ final class AppModel {
     @ObservationIgnored var openSettings: () -> Void = {}
     private(set) var status = "Getting ready…"
     private(set) var lastText: String?
-    /// Home in the Morse window: what you said since Morse started. Memory only.
+    /// Home and the popover: the last week of what you said, read back at launch
+    /// (docs/adr/0013-local-history.md).
     private(set) var recent = RecentDictations()
+    /// Where history is kept. A snapshot run gets a throwaway file, never the real one.
+    private let history: HistoryFile =
+        AppDefaults.snapshotting
+        ? HistoryFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-history.json"))
+        : .standard
+    /// Preferences key for the history switch.
+    static let historyKey = "keepHistory"
+    /// Home's switch: keep the last week on this Mac. On by default. Off deletes the file;
+    /// this run's dictations stay listed until Morse quits.
+    var keepHistory: Bool {
+        didSet {
+            guard keepHistory != oldValue else { return }
+            AppDefaults.shared.set(keepHistory, forKey: Self.historyKey)
+            if keepHistory { saveHistory() } else { clearHistoryFile() }
+        }
+    }
+    /// At key-down: secure input was on, or the focused field was a password field.
+    /// Then nothing from this dictation is listed or kept.
+    private var secureInput = false
+    private var passwordField = false
     /// The app in front when the key went down: where the text is going.
     private var frontName = ""
     private var frontBundleID: String?
@@ -129,7 +150,9 @@ final class AppModel {
 
     init() {
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
+        keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
         trigger = Trigger(.oneKey(lone: false))
+        if keepHistory { recent = history.load() }
         keyMonitor.onEvent = { [weak self] event in self?.handle(event) }
         useKeys()
         Task { await prepare() }
@@ -471,6 +494,8 @@ final class AppModel {
         place = Place(front)
         frontName = front?.name ?? ""
         frontBundleID = front?.bundleID
+        secureInput = IsSecureEventInputEnabled()
+        passwordField = FocusedField.isPassword()
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
@@ -630,10 +655,38 @@ final class AppModel {
             fail(.pasteNotAllowed)
         }
         dictated()  // After the paste, so it adds nothing before it.
-        recent.add(text, app: frontName, bundleID: frontBundleID)
+        let secure = secureInput || IsSecureEventInputEnabled()
+        if !secure && !passwordField { recent.add(text, app: frontName, bundleID: frontBundleID) }
+        if HistoryRule.mayKeep(historyOn: keepHistory, secureInput: secure, passwordField: passwordField) {
+            saveHistory()
+        }
         // Names and milliseconds only. "release→paste" ends when ⌘V is sent.
         log.info(
             "\(seconds, format: .fixed(precision: 1))s of speech; \(self.trace.summary, privacy: .public)")
+    }
+
+    /// Home's "Clear History": empties the list and deletes the file.
+    func clearHistory() {
+        recent = RecentDictations()
+        clearHistoryFile()
+    }
+
+    /// Writes the list as it is now. A few milliseconds, after the paste.
+    private func saveHistory() {
+        do {
+            try history.save(recent)
+        } catch {
+            log.error("couldn't save history: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func clearHistoryFile() {
+        do {
+            try history.clear()
+            log.info("history cleared")
+        } catch {
+            log.error("couldn't clear history: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Click-to-fix in the popover: next time `heard` is said, write `written`.
