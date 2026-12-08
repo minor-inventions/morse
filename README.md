@@ -116,11 +116,14 @@ use it. Without cleanup, text lands about 230–265 ms after the key comes up
 
 ### Where things live
 
-- `App/`: the thin Mac app (menu bar, pill, Settings, hotkey, `AppModel.swift`).
+- `App/`: the thin Mac app (menu bar, pill, Settings, hotkey). `App/AppModel/` is the
+  app's state, one file per concern: keys, dictation, paste, history, setup, problems,
+  the pill.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   [AGENTS.md](AGENTS.md) says what each one does.
 - `evals/`: test sets for `just eval`.
-- `scripts/`: the release script, the live test and the drawing of the mark.
+- `scripts/`: the release script, the live test, the drawing of the mark, and the
+  checks (network guard, file-size limits).
 - `docs/`: the plan, decisions and research. Start at [docs/README.md](docs/README.md).
 
 ### Tests and evals
