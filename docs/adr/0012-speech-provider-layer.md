@@ -1,4 +1,4 @@
-# 11. Speech in and speech out are plug-ins; cloud ones connect straight from the Mac
+# 12. Speech in and speech out are plug-ins; cloud ones connect straight from the Mac
 
 Date: 2026-12-07. Status: **proposed**. Evidence: `docs/research/speech-providers.md`.
 

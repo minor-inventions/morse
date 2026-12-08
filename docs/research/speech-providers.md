@@ -2,7 +2,7 @@
 
 Research and measurements: 2026-12-07, on Savi's Mac (Apple M4 Pro, 24 GB, macOS 26.6,
 home Wi‑Fi). Doc pages were read the same day. Anything not confirmed on an official page
-is marked **(unverified)**. Proposed decision: `docs/adr/0011-speech-provider-layer.md`.
+is marked **(unverified)**. Proposed decision: `docs/adr/0012-speech-provider-layer.md`.
 
 ## Summary
 

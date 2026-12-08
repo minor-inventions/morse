@@ -23,6 +23,7 @@ acts as CTO: builds, and gives honest product advice, including "no".
 | `just install` | Release build into /Applications. What you dictate with daily should come from here: Debug transcribes 2–4× slower |
 | `just release <version>` | Signed, notarized DMG and update feed for testers, in `.build/release/`. Uploads nothing. Needs Savi's certificate and keys; `--dry-run` works without. Steps: `docs/RELEASING.md` |
 | `just live-test` | No voice needed: Morse plays `say` recordings in place of the mic while a script holds Left ⌥ and reads TextEdit. Endings kept and release → paste, median and worst. `--quiet`, `--mode hold\|tap`, `--speakers` (real mic, quiet room). `just live-test-release` for an optimized build. Takes over the keyboard: only when the Mac is free |
+| `just speech-bench` | Research tool in `Tools/speech-bench`: the eval clips through Parakeet, other local models and Deepgram, release → text p50/p90, accuracy, peak memory. `--providers`, `--runs`, `--json`. Deepgram needs a key in the Keychain; `py:` models need a venv. Setup: `docs/research/speech-providers.md` |
 | `just brand` | Redraw the mark (menu bar images, app icon, `docs/brand`) from `scripts/brand.swift` |
 | `just logs` | Stream the app's logs |
 | `just format` | Fix formatting |
@@ -45,6 +46,7 @@ Prefer running one suite while iterating: `cd Packages/MorseKit && swift test --
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
 | `scripts/` | `release.sh` (`just release`), `live-test.swift`, `brand.swift` |
+| `Tools/speech-bench/` | Throwaway measuring tool, its own Swift package; the app doesn't link it |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
 | `project.yml` | XcodeGen spec. `just gen` makes `Morse.xcodeproj`, which is not committed. **Never edit the .xcodeproj** |
 | `.agents/skills/` | Dev workflow skills (`.claude/skills` links here). Index: `.agents/skills/README.md` |

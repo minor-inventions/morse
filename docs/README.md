@@ -25,6 +25,7 @@ that adds a doc.
 | [research/cleanup-latency.md](research/cleanup-latency.md) | Where cleanup's time goes, measured against OpenAI | Before working on cleanup speed |
 | [research/hex-comparison.md](research/hex-comparison.md) | Hex, the closest open-source dictation app, compared with Morse, and what's worth taking from it | Before borrowing from Hex, or planning paste, cleanup or word-list work |
 | [research/model-providers.md](research/model-providers.md) | Which speech, language and voice providers Morse could support, by API shape | Before adding a provider |
+| [research/speech-providers.md](research/speech-providers.md) | Parakeet against Deepgram and newer local speech models, measured on one Mac; what LiveKit is for | Before adding a speech engine, or planning the assistant or a remote stage |
 | [brand/](brand/) | The mark as SVG and the wordmark as PNG, drawn by `just brand` | When you need the logo |
 
 ## Elsewhere
@@ -49,5 +50,6 @@ that adds a doc.
 | [0009](adr/0009-fast-cleanup.md) | Fast cleanup: a latency budget, and how the stage meets it | Step 1 accepted; later steps proposed |
 | [0010](adr/0010-update-checks.md) | Morse checks for updates once a day | Accepted |
 | [0011](adr/0011-visual-language.md) | One dot and one dash: the mark, icon and menu bar states | Accepted |
+| [0012](adr/0012-speech-provider-layer.md) | Speech in and out are plug-ins; cloud ones are bring-your-own-key, straight from the Mac; LiveKit later | Proposed |
 
 A new ADR takes the next number, starts with its date and status, and gets a row here.
