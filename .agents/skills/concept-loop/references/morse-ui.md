@@ -14,7 +14,7 @@ a choice. Change a rule only with Savi, in this file.
 - **Type**: SF Pro for everything functional, in macOS text styles: body 13 pt, callout
   12 pt, footnote/caption 10–11 pt, headline 13 pt semibold, title3 15 pt. Nothing under
   10 pt. A display face only where the token plan names it.
-- **Sizes today**: popover 320 pt wide, 16 pt padding. Settings 720×440 by default, at least
+- **Sizes today**: popover 320 pt wide, 5 pt padding, rows like a menu (9 pt sides). Settings 720×440 by default, at least
   560×340, sidebar plus grouped `Form`.
 - **The mark**: one dot and one dash (`docs/adr/0011-visual-language.md`). Idle `·–`; listening,
   the dash waves; working, three dots; problem, the dash stands over the dot as `!`. Template

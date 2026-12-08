@@ -240,6 +240,23 @@ private final class FakeKeys: KeyStore, @unchecked Sendable {
         #expect(keys.keys["openai-compatible:\(preset.address!.host()!)"] == "sk-123")
     }
 
+    @Test("The pill names a slow cleanup by its preset, or by the server's host")
+    func shownName() {
+        let (settings, _, _) = fresh()
+        #expect(settings.shownName == nil)
+        settings.provider = .groq
+        #expect(settings.shownName == "Groq")
+        settings.provider = .ollama
+        #expect(settings.shownName == "Ollama")
+        settings.provider = .other
+        settings.address = "http://localhost:11434/v1"
+        #expect(settings.shownName == "Ollama")
+        settings.address = "https://studio.local/v1"
+        #expect(settings.shownName == "studio.local")
+        settings.address = "not a url"
+        #expect(settings.shownName == nil)
+    }
+
     @Test("Cloud addresses can't be changed, so a key can't be sent elsewhere")
     func cloudAddressFixed() {
         let (settings, _, _) = fresh()

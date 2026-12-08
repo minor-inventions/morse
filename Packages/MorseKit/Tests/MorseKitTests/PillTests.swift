@@ -253,4 +253,13 @@ struct PillHintTests {
         let area = Pill.clickArea(.hint("⌥Space"), panel: panel, drawn: CGSize(width: 170, height: 30))
         #expect(area?.size == CGSize(width: 170, height: 30))
     }
+
+    @Test("A slow cleanup names who it's waiting on; nothing else changes the working pill")
+    func slowCleanup() {
+        #expect(Pill(.working, handsFree: false, cleaningWith: "Groq") == .cleaning("Groq"))
+        #expect(Pill(.working, handsFree: false) == .working)
+        #expect(Pill(.idle, handsFree: false, cleaningWith: "Groq") == .idle)
+        #expect(Pill.cleaningMessage(provider: "Groq") == "Cleaning up with Groq…")
+        #expect(Pill.clickArea(.cleaning("Groq"), panel: .zero, drawn: CGSize(width: 50, height: 30)) == nil)
+    }
 }

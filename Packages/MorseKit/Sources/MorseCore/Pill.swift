@@ -12,6 +12,8 @@ public enum Pill: Equatable, Sendable {
     case handsFree
     /// Between letting go and the paste.
     case working
+    /// Still working after a while, waiting on the cleanup model (its name).
+    case cleaning(String)
     /// Idle, but the front app (named, if known) has Secure Keyboard Entry on, so the
     /// dictation key can't reach Morse. Clicking still works.
     case locked(String?)
@@ -40,15 +42,16 @@ public enum Pill: Equatable, Sendable {
 
     /// `blockedBy` is set while keys are blocked: the front app's name, or "" if unknown.
     /// `download` is set while the speech model downloads for the first time. `hint`
-    /// is the key to hold, until the first dictation.
+    /// is the key to hold, until the first dictation. `cleaningWith` is set once cleanup
+    /// has been slow: the name of the model it waits on.
     public init(
         _ phase: Phase, handsFree: Bool, problem: Problem? = nil, download: Download? = nil, hint: String? = nil,
-        blockedBy: String? = nil
+        blockedBy: String? = nil, cleaningWith: String? = nil
     ) {
         let idle = blockedBy.map { Pill.locked($0.isEmpty ? nil : $0) } ?? .idle
         switch phase {
         case .listening: self = handsFree ? .handsFree : .listening
-        case .working: self = .working
+        case .working: self = cleaningWith.map(Pill.cleaning) ?? .working
         case .problem: self = problem.map(Pill.problem) ?? idle
         case .loading: self = download.map(Pill.download) ?? idle
         case .idle:
@@ -59,6 +62,9 @@ public enum Pill: Equatable, Sendable {
 
     /// What the first-run hint says.
     public static func hintMessage(key: String) -> String { "Hold \(key) and talk" }
+
+    /// What a slow cleanup says.
+    public static func cleaningMessage(provider: String) -> String { "Cleaning up with \(provider)…" }
 
     /// What hovering the lock says.
     public static func lockMessage(app: String?, key: String) -> String {
@@ -92,7 +98,7 @@ public enum Pill: Equatable, Sendable {
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
         case .handsFree, .problem, .hint: break
-        case .listening, .working, .download: return nil
+        case .listening, .working, .cleaning, .download: return nil
         }
         return CGRect(
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)

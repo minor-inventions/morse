@@ -159,6 +159,21 @@ public final class CleanupSettings {
         return known == .other ? host : known.name
     }
 
+    /// Who the text goes to, as the pill names a slow cleanup: the preset's name, or
+    /// the server's host when it's no preset. Nil when there's nothing usable.
+    /// Without "(this Mac)": the pill is about who, not where.
+    public var shownName: String? {
+        guard let provider else { return nil }
+        func short(_ preset: CleanupProvider) -> String {
+            String(preset.name.split(separator: " (").first ?? Substring(preset.name))
+        }
+        guard provider.editableAddress else { return short(provider) }
+        guard let server, let host = server.host() else { return nil }
+        if provider != .other { return short(provider) }
+        let known = Self.preset(for: server.absoluteString)
+        return known == .other ? host : short(known)
+    }
+
     /// What the next dictation cleans up with: nil when the switch is off, so
     /// nothing is read from the Keychain and nothing is sent.
     public var forDictation: (any Cleanup)? {

@@ -33,7 +33,8 @@ final class PillPanel {
 
     /// Room around the pill for its shadow. The window is this much bigger than
     /// the largest pill, and the pill sits at its bottom center.
-    private static let size = CGSize(width: 520, height: 56)
+    /// Tall enough for a problem that takes two lines.
+    private static let size = CGSize(width: 520, height: 72)
 
     private let model = Model()
     private let panel: NSPanel
@@ -326,11 +327,13 @@ struct PillView: View {
                 Mark.problem.view(height: 12).foregroundStyle(.white)
                     .padding(.horizontal, -4)
                     .accessibilityHidden(true)
+                // Two lines rather than cut off mid-sentence.
                 Text(problem.message)
                     .font(.system(size: 12))
                     .foregroundStyle(.white)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let fix = problem.fix {
                     Button(action: model.fix) {
                         Text(fix.label)
@@ -355,7 +358,8 @@ struct PillView: View {
             }
             .padding(.leading, 12)
             .padding(.trailing, 6)
-            .frame(height: 34)
+            .padding(.vertical, 6)
+            .frame(minHeight: 34)
             .background(HUD())
             .frame(maxWidth: 500)
             .accessibilityElement(children: .contain)
@@ -393,16 +397,36 @@ struct PillView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(download.message)
         case .working:
-            HStack(spacing: 4) {
-                ForEach([1.0, 0.6, 0.3], id: \.self) { opacity in
-                    Circle().fill(.white.opacity(opacity)).frame(width: 5, height: 5)
-                }
+            WorkingDots()
+                .padding(.horizontal, 14)
+                .frame(height: 30)
+                .background(HUD())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Morse is working")
+        case .cleaning(let provider):
+            HStack(spacing: 8) {
+                WorkingDots()
+                Text(Pill.cleaningMessage(provider: provider))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
             }
             .padding(.horizontal, 14)
             .frame(height: 30)
             .background(HUD())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Morse is working")
+            .accessibilityLabel(Pill.cleaningMessage(provider: provider))
+        }
+    }
+}
+
+/// The mark at work: the dash broken into three dots, fading (decision record 11).
+private struct WorkingDots: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach([1.0, 0.6, 0.3], id: \.self) { opacity in
+                Circle().fill(.white.opacity(opacity)).frame(width: 5, height: 5)
+            }
         }
     }
 }
