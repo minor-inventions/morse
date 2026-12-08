@@ -5,16 +5,27 @@
 input=$(cat)
 if command -v jq >/dev/null 2>&1; then
   cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)
+  cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)
 else
   cmd=$(printf '%s' "$input" | python3 -c 'import json,sys
 try: print(json.load(sys.stdin).get("tool_input",{}).get("command",""))
+except Exception: pass' 2>/dev/null)
+  cwd=$(printf '%s' "$input" | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("cwd",""))
 except Exception: pass' 2>/dev/null)
 fi
 [ -z "$cmd" ] && exit 0
 
 block() { echo "Blocked by .claude/hooks/git-guardrails.sh: $1. Ask Savi to do this himself if it's really needed." >&2; exit 2; }
 
-root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}"
+# The checkout the command runs in. In a worktree session CLAUDE_PROJECT_DIR is still the
+# main checkout (which sits on main), so go by the session's cwd from the hook input.
+root=""
+if [ -n "$cwd" ] && [ -d "$cwd" ]; then
+  cd "$cwd" || exit 0
+  root=$(git rev-parse --show-toplevel 2>/dev/null)
+fi
+[ -z "$root" ] && root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}"
 
 # Check each sub-command separately (split on ; && || | and newlines).
 while IFS= read -r part; do

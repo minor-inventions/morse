@@ -84,7 +84,9 @@ run lint ok "$lint_filter" \
     swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
 run no-audio ok "" just no-audio
 run network-guard ok "" scripts/network-guard.sh
-run tests tests_summary "$test_filter" bash -c 'cd Packages/MorseKit && swift test'
+run package-resolved ok "" scripts/resolved-guard.sh
+run guardrails ok "" scripts/test-guardrails.sh
+run tests tests_summary "$test_filter" bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions'
 run build ok "$build_filter" just build
 
 # Warnings only show when a file recompiles, so a warm build may not repeat one.

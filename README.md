@@ -88,7 +88,7 @@ daily use run `just install`, which puts a Release build in /Applications.
 | `just setup` | Once per clone: every `git push` runs `just check` first and stops if it fails |
 | `just check` | Format check, no audio files in git, no new network call without an ADR, unit tests, app build, no compiler warnings. Prints one line per step |
 | `just test` | Unit tests for `Packages/MorseKit` |
-| `just run` / `just install` | Debug build and launch / Release build into /Applications |
+| `just run` / `just install` | Debug build and launch / Release build into /Applications. One at a time per Mac: a second one waits |
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed |
 | `just speech-bench` | Compares speech engines (Parakeet, other local models, Deepgram) on the eval clips. Research only |
 | `just test-e2e` | `say` speaks a prompt and Parakeet transcribes it |
@@ -129,7 +129,7 @@ use it. Without cleanup, text lands about 230–265 ms after the key comes up
 ### Tests and evals
 
 `just test` runs the unit tests in a few seconds and needs no permissions. While working on
-one area, run one suite: `cd Packages/MorseKit && swift test --filter <Name>`.
+one area, run one suite: `just test --filter <Name>`.
 
 `just eval` scores dictation on 30 synthetic prompts (spoken by `say`) and downloads the
 speech model once. `--set evals/holdout.json` uses prompts no word list was written against,
