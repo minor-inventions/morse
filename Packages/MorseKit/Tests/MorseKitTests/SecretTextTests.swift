@@ -86,8 +86,9 @@ struct CleanupConnectionTests {
 
     @Test("Never follows a redirect, so the text and key can't be sent on to another host")
     func refusesRedirects() async throws {
-        let from = URL(string: "https://api.openai.com/v1/chat/completions")!  // network-ok: never fetched
-        let to = URLRequest(url: URL(string: "https://elsewhere.example/v1/chat/completions")!)  // network-ok: never fetched
+        // Never fetched: the delegate is asked directly.
+        let from = URL(string: "https://api.openai.com/v1/chat/completions")!
+        let to = URLRequest(url: URL(string: "https://elsewhere.example/v1/chat/completions")!)
         let response = try #require(HTTPURLResponse(url: from, statusCode: 307, httpVersion: nil, headerFields: nil))
         let task = URLSession.cleanup.dataTask(with: from)
         let next = await RefuseRedirects().urlSession(
