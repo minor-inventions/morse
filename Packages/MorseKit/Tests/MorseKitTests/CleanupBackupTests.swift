@@ -49,12 +49,14 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
 @Suite struct CleanupBackupTests {
     @Test("A request that starts writing in time is the only one sent")
     func noBackupWhenFast() async throws {
-        let model = Scripted([.init(writes: ms(20), ends: ms(400), result: .success("first"))])
-        let (reply, run) = try await model.clean("said", backupAfter: ms(100))
+        // Writes at 20 ms, backup at 500: a wide margin, so a busy Mac (the pre-push check
+        // runs while other sessions build) can't push the first text past the backup.
+        let model = Scripted([.init(writes: ms(20), ends: ms(600), result: .success("first"))])
+        let (reply, run) = try await model.clean("said", backupAfter: ms(500))
         #expect(reply == "first")
         #expect(run.backup == .notSent)
         #expect(model.requests == 1)
-        #expect(try #require(run.firstText) < ms(100))
+        #expect(try #require(run.firstText) < ms(500))
     }
 
     @Test("A request stuck before writing gets a backup, and the faster reply is used")
