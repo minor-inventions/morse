@@ -140,6 +140,7 @@ func main() async throws {
     print("First run, with the word checker set up for this list: \(warmup.duration(to: .now).milliseconds) ms\n")
 
     var results: [ClipResult] = []
+    var gate: [GateResult] = []
     for (prompt, samples) in zip(set.prompts, clips) {
         let dictation = try await pipeline.run(samples, context: context, mode: .dictate)
         let heard: String
@@ -155,6 +156,15 @@ func main() async throws {
             fired: Revision(heard, changes: dictation.changes).counts.filter { $0.key != TextRules.spelling },
             rulesMicroseconds: Int(dictation.rulesTook / .microseconds(1)))
         results.append(result)
+        if let label = prompt.cleanup {
+            let gateStarted = ContinuousClock.now
+            let signals = CleanupGate.signals(in: heard)
+            gate.append(
+                GateResult(
+                    id: prompt.id, needsCleanup: label == "clean", signals: signals,
+                    heardRight: result.errors.errors == 0, milliseconds: result.milliseconds,
+                    gateMicroseconds: Int(gateStarted.duration(to: .now) / .microseconds(1))))
+        }
 
         if showAll || !result.missing.isEmpty {
             let mark = result.missing.isEmpty ? "✓" : "✗"
@@ -162,6 +172,12 @@ func main() async throws {
             print("    expected: \(prompt.expected)")
             print("    heard:    \(heard)")
             if !result.missing.isEmpty { print("    missed:   \(result.missing.joined(separator: ", "))") }
+            if let decision = gate.last, decision.id == prompt.id {
+                let names = decision.signals.sorted().map(\.rawValue).joined(separator: ", ")
+                print(
+                    "    cleanup:  \(decision.signals.isEmpty ? "skip" : "send (\(names))"), labelled \(prompt.cleanup ?? "")"
+                )
+            }
             if !result.fired.isEmpty {
                 print(
                     "    rules:    \(result.fired.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))"
@@ -171,6 +187,47 @@ func main() async throws {
     }
 
     print("\n" + Report(clips: results).summary)
+    if !gate.isEmpty { print("\n" + GateResult.summary(gate)) }
+}
+
+/// What the cleanup gate decided for one labelled prompt, on what the speech model heard.
+struct GateResult {
+    let id: String
+    let needsCleanup: Bool
+    let signals: Set<CleanupGate.Signal>
+    /// The speech model's text already matched the expected text, word for word.
+    let heardRight: Bool
+    let milliseconds: Int?
+    let gateMicroseconds: Int
+
+    var skipped: Bool { signals.isEmpty }
+
+    static func summary(_ results: [GateResult]) -> String {
+        let messy = results.filter(\.needsCleanup)
+        let clean = results.filter { !$0.needsCleanup }
+        let wrong = messy.filter(\.skipped)
+        // A messy prompt the speech model already heard clean (it dropped the
+        // "um") is fine to skip; one it heard messy is a real miss.
+        let missed = wrong.filter { !$0.heardRight }
+        let skippedClean = clean.filter(\.skipped)
+        let times = results.filter(\.skipped).compactMap(\.milliseconds).sorted()
+        let gateMax = results.map(\.gateMicroseconds).max() ?? 0
+        var lines = [
+            "Cleanup gate: skipped \(skippedClean.count) of \(clean.count) clean prompts; "
+                + "skipped \(wrong.count) of \(messy.count) messy ones (\(missed.count) still messy as heard)",
+            "Skipped prompts: median \(times.isEmpty ? 0 : times[times.count / 2]) ms to text, "
+                + "slowest \(times.last ?? 0) ms; the gate itself took at most \(gateMax) µs",
+        ]
+        if !wrong.isEmpty { lines.append("Messy but skipped: \(wrong.map(\.id).joined(separator: ", "))") }
+        let sent = clean.filter { !$0.skipped }
+        if !sent.isEmpty {
+            lines.append(
+                "Clean but sent: "
+                    + sent.map { "\($0.id) (\($0.signals.sorted().map(\.rawValue).joined(separator: ", ")))" }
+                    .joined(separator: ", "))
+        }
+        return lines.joined(separator: "\n")
+    }
 }
 
 do {

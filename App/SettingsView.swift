@@ -282,7 +282,7 @@ struct CleanupSettingsView: View {
                 Toggle("Clean up what I say", isOn: $settings.enabled)
             } footer: {
                 Text(
-                    "Fixes grammar and cuts repeats, nothing added. When on, the text of each dictation is sent to the provider you pick below, which adds a moment."
+                    "Fixes grammar and cuts repeats, nothing added. When on, a dictation with fillers, repeats or corrections is sent to the provider you pick below, which adds a moment. Anything else is pasted right away and not sent."
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)

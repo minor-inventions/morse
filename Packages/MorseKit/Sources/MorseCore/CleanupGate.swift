@@ -1,0 +1,249 @@
+import Foundation
+
+/// Whether a dictation needs the cleanup model, decided on this Mac in
+/// microseconds (docs/adr/0009-fast-cleanup.md, step 2). Parakeet already
+/// writes punctuation and capitals, so a dictation with no fillers, repeats or
+/// self-corrections is pasted as it is: no round trip, nothing sent.
+///
+/// When unsure it says clean. A messy dictation pasted raw is worse than a
+/// cleanup call that changes nothing.
+public enum CleanupGate {
+    /// Why a dictation goes to the model. Names only, so they can be logged.
+    public enum Signal: String, Sendable, CaseIterable, Comparable {
+        /// "um", "uh", "you know", "like," and the like.
+        case filler
+        /// A word or two said twice in a row: "the the", "I think I think".
+        case repeated
+        /// The speaker fixing what they said: "Tuesday, no, Wednesday", "scratch that".
+        case correction
+        /// Spoken shortcuts cleanup writes out: "gonna", "wanna", "kinda".
+        case casual
+        /// Long enough that cleanup is likely to find something to tidy.
+        case long
+
+        public static func < (a: Signal, b: Signal) -> Bool {
+            allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)!
+        }
+    }
+
+    /// Dictations at least this long go to the model whatever else is found.
+    /// Long rambles are where cleanup earns its keep, and checks by word
+    /// can't see a false start or a point made twice.
+    public static let longWords = 40
+
+    /// The signals found in `text`. Empty means paste it as it is.
+    public static func signals(in text: String) -> Set<Signal> {
+        let words = Word.split(text)
+        var found = Set<Signal>()
+        if words.count >= longWords { found.insert(.long) }
+        for index in words.indices {
+            let check = At(words: words, index: index)
+            if check.isFiller { found.insert(.filler) }
+            if check.isRepeat { found.insert(.repeated) }
+            if check.isCorrection { found.insert(.correction) }
+            if At.casual.contains(words[index].text) { found.insert(.casual) }
+        }
+        return found
+    }
+
+    /// True if `text` has nothing the model would clean.
+    public static func canSkip(_ text: String) -> Bool {
+        signals(in: text).isEmpty
+    }
+
+    /// The two things cleanup did that a skipped dictation still needs in a
+    /// sentence place (prose, chat): a capital first letter and an ending.
+    /// The speech model often writes "the build is green" for a whole sentence.
+    /// A first word with a capital inside ("iPhone", "useEffect") is left alone.
+    public static func finished(_ text: String) -> String {
+        var text = text
+        if let first = text.split(separator: " ").first, first.allSatisfy({ !$0.isUppercase }),
+            let letter = first.first, letter.isLowercase
+        {
+            text = letter.uppercased() + text.dropFirst()
+        }
+        if let last = text.last, last.isLetter || last.isNumber { text += "." }
+        return text
+    }
+}
+
+/// A word, lowercased, and what punctuation sits on each side of it.
+private struct Word {
+    enum Pause { case none, comma, stop }
+
+    var text: String
+    var before: Pause
+    var after: Pause
+    /// Ends in a hyphen: a word cut off part-way ("wor- word").
+    var cut: Bool
+
+    /// Words and the pauses between them. The text's start and end count as stops.
+    static func split(_ text: String) -> [Word] {
+        var words: [Word] = []
+        var current = ""
+        var pause = Pause.stop
+        func finish() {
+            guard !current.isEmpty else { return }
+            let cut = current.hasSuffix("-")
+            let word = current.trimmingCharacters(in: CharacterSet(charactersIn: "-'’"))
+            current = ""
+            guard !word.isEmpty else { return }
+            if !words.isEmpty { words[words.count - 1].after = pause }
+            words.append(Word(text: word.lowercased(), before: pause, after: .stop, cut: cut))
+            pause = .none
+        }
+        for character in text {
+            if character.isLetter || character.isNumber || character == "'" || character == "’" || character == "-" {
+                if character == "-", current.isEmpty { continue }
+                current.append(character)
+                continue
+            }
+            finish()
+            switch character {
+            case ".", "!", "?": pause = .stop
+            case ",", ";", ":", "—", "–", "…": if pause == .none { pause = .comma }
+            default: break
+            }
+        }
+        finish()
+        if !words.isEmpty { words[words.count - 1].after = .stop }
+        return words
+    }
+}
+
+/// The checks for one word, looking at its neighbours.
+private struct At {
+    let words: [Word]
+    let index: Int
+
+    var word: Word { words[index] }
+    func word(_ offset: Int) -> String? {
+        words.indices.contains(index + offset) ? words[index + offset].text : nil
+    }
+    /// The words from here on, joined, matching `phrase` exactly.
+    func starts(_ phrase: String) -> Bool {
+        let parts = phrase.split(separator: " ")
+        guard index + parts.count <= words.count else { return false }
+        return zip(parts, words[index...]).allSatisfy { $0 == $1.text }
+    }
+    /// The pause after the word `offset` words on.
+    func after(_ offset: Int) -> Word.Pause { words[index + offset].after }
+
+    /// Sounds with no meaning: always fillers.
+    static let sounds: Set<String> = [
+        "um", "umm", "uh", "uhh", "uhm", "er", "erm", "ah", "ahh", "hmm", "hm", "mm", "mhm", "eh",
+    ]
+
+    /// Words a sentence can't pause after: the comma after one is where the
+    /// speech model dropped an "um" or "you know" ("we should, ship it").
+    static let joining: Set<String> = [
+        "a", "an", "the", "my", "your", "our", "their", "should", "would", "could", "will", "can", "must",
+        "is", "are", "was", "were", "to", "of", "with", "from",
+    ]
+
+    var isFiller: Bool {
+        if Self.sounds.contains(word.text) || word.cut { return true }
+        if word.after == .comma, Self.joining.contains(word.text) { return true }
+        switch word.text {
+        case "like":
+            // "like, we could" or "it was, like, fine"; never "I'd like to" or "looks like rain".
+            return word.before == .comma || word.after == .comma
+                || (word.before == .stop && word.after != .stop)
+                || ["and", "but", "so", "um", "uh"].contains(word(-1) ?? "")
+        case "you" where starts("you know"):
+            // ", you know," but not "as you know," "do you know" or "let you know."
+            let guarded = ["as", "do", "did", "don't", "if", "let", "would", "will", "you'll", "i'll", "to", "what"]
+            return !guarded.contains(word(-1) ?? "") && (word.before != .none || after(1) != .none)
+        case "so" where starts("so yeah"), "yeah" where starts("yeah so"), "and" where starts("and yeah"):
+            return true
+        case "basically", "literally":
+            return true
+        default:
+            return false
+        }
+    }
+
+    static let casual: Set<String> = [
+        "gonna", "wanna", "gotta", "kinda", "sorta", "dunno", "lemme", "gimme", "y'know", "cuz", "ain't",
+    ]
+
+    /// Doubles people say on purpose.
+    static let meantTwice: Set<String> = ["had", "that", "bye", "ha", "knock", "is"]
+
+    var isRepeat: Bool {
+        guard let next = word(1) else { return false }
+        if next == word.text, !Self.meantTwice.contains(word.text), !word.text.allSatisfy(\.isNumber) { return true }
+        // "I think I think", "we should, we should".
+        if let second = word(2), let fourth = word(3), word.text == second, next == fourth, word.text != next {
+            return !word.text.allSatisfy(\.isNumber)
+        }
+        return false
+    }
+
+    /// Phrases that only mean the speaker is taking something back.
+    static let takeBacks = [
+        "scratch that", "strike that", "never mind", "or rather", "i meant", "what i meant", "make that",
+        "let me rephrase", "start over", "start again", "let me restart", "no wait", "oh wait", "or actually",
+        "no sorry", "sorry i mean", "correction",
+    ]
+
+    /// Who a clause starts with, for spotting a sentence begun again.
+    static let subjects: Set<String> = ["i", "we", "you", "they", "he", "she", "let's", "i'm", "we're"]
+
+    /// A false start: a short clause cut off at a comma and begun again,
+    /// "I was going to, we should rewrite it".
+    var isRestart: Bool {
+        guard word.before == .comma, Self.subjects.contains(word.text) else { return false }
+        var start = index - 1
+        while start > 0, words[start].before == .none { start -= 1 }
+        let length = index - start
+        return (1...4).contains(length) && words[start].before == .stop && Self.subjects.contains(words[start].text)
+    }
+
+    /// The first word of a sentence ("Sorry I'm late", "Actually, the second").
+    var opensSentence: Bool { word.before == .stop }
+
+    // The speech model often leaves out the commas around a correction
+    // ("five seconds actually ten seconds"), so these don't rely on them.
+    // They rule out the everyday uses instead, and send anything else.
+    var isCorrection: Bool {
+        if Self.takeBacks.contains(where: starts) || isRestart { return true }
+        let before = word(-1) ?? ""
+        let next = word(1) ?? ""
+        switch word.text {
+        case "no", "nope":
+            // "at 3, no, at 4", "Tuesday. No, Wednesday"; never "there's no time" or a reply that opens with "No".
+            return word.before == .comma || (opensSentence && index > 0) || ["no", "wait", "sorry"].contains(next)
+        case "wait":
+            // "at six wait make it seven"; not "wait for the build" or "we should wait".
+            let waiting: Set = [
+                "to", "will", "i'll", "we'll", "you'll", "can't", "cannot", "please", "just", "can", "could", "should",
+                "must", "and", "or", "not", "don't",
+            ]
+            return !waiting.contains(before)
+                && !["for", "until", "till", "and", "a", "here", "there", "on"].contains(next)
+                && !(opensSentence && index == 0 && word.after == .stop)
+        case "sorry":
+            // "the red folder sorry the blue folder"; not "Sorry I'm late" or "I'm sorry for".
+            let apology: Set = [
+                "i'm", "so", "very", "really", "am", "feel", "be", "was", "are", "say", "said", "not", "we're",
+            ]
+            return !opensSentence && !apology.contains(before)
+                && !["for", "about", "to", "that", "but", "i'm", "i", "we"].contains(next)
+        case "actually":
+            // "five seconds actually ten"; not "Actually, the second" or "it is actually cheaper".
+            let saying: Set = [
+                "is", "was", "are", "were", "it's", "that's", "i", "we", "they", "you", "he", "she", "it", "i'm",
+                "we're", "they're", "do", "did", "does", "can", "could", "would", "will", "should", "has", "have",
+                "had", "be", "been", "really", "not", "don't",
+            ]
+            return !opensSentence && !saying.contains(before)
+        case "i" where starts("i mean"):
+            // "Sarah I mean Priya", "I mean, we could"; not "what I mean", "I mean it." or "I mean to".
+            let meant = (word(2) == "it" && after(2) == .stop) || word(2) == "to"
+            return before != "what" && !meant
+        default:
+            return false
+        }
+    }
+}
