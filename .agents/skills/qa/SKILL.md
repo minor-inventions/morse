@@ -1,0 +1,54 @@
+---
+name: qa
+description: Release QA for Morse - re-run the app compatibility matrix (docs/qa/compat-matrix.md) against the build about to ship, the automated rows with just live-test --app and the hand tests with Savi, and report what changed. Use before a release (the release skill points here), after a change to pasting, places, the key or password handling, or when someone says "QA", "test across apps" or "compat check".
+---
+
+# QA
+
+The matrix in `docs/qa/compat-matrix.md` is the checklist. This skill is the order to run
+it in and what to report. Run on the commit being released.
+
+## 1. Automated (an agent, a free Mac)
+
+`just live-test` takes over the keyboard. Check nobody is using the Mac first:
+
+```bash
+ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print $NF/1000000000; exit}'
+```
+
+Under a minute idle means someone is there: ask through the coordinator, or wait. The
+script stops by itself if the target app loses the front.
+
+1. `just test --filter CompatTests`: the bundle ID table. A known issue that no longer
+   happens fails here; move its row into the matrix test.
+2. The six `just live-test --runs 2 --mode hold …` lines at the bottom of the matrix
+   (TextEdit, Notes, Safari and Chrome, text box and password field). Notes needs a
+   scratch note with the cursor in it; delete it after. For every run, record:
+   - ✓ and the milliseconds, or what went wrong;
+   - `paste-last (⌥⇧V)` line;
+   - `clipboard put back`;
+   - the `Morse saw front: …` line: the place, and `password field true` on the password
+     page.
+3. `just live-test-release --runs 4` for speed numbers like an installed Morse's.
+4. Put the installed Morse back: `just install`, or Savi reopens it.
+
+Agents don't drive terminals, IDEs, Messages or the Claude app (a paste there can run a
+command, reach a real person, or land in the agent's own box). Those are hand tests.
+
+## 2. Hand tests (Savi)
+
+Send Savi the "Hand tests for Savi" list from the matrix, numbered, through the
+coordinator. Ask for one line back per test: worked, or what happened. Skip a test whose
+area hasn't changed since the last release (`git diff v<last>..HEAD --stat -- App/
+Packages/MorseKit/Sources/MorseInsert Packages/MorseKit/Sources/MorseContext`), and say
+which you skipped.
+
+## 3. Report
+
+- Update the matrix in the same PR as anything that changed it: a new mark, new
+  milliseconds, a fixed bug's ❌ gone. Date the first paragraph.
+- A new failure: an issue with steps and the `just live-test` line that shows it
+  (`diagnosing-bugs` for the fix), and a ❌ with its number.
+- For a release: one line per app group (browsers, Apple apps, terminals, editors, chat
+  apps) in the release report: pass, or the issue numbers holding it back. A new ❌ in
+  paste or password handling stops the release until Savi decides.
