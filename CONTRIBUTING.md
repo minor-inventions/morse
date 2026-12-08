@@ -12,7 +12,7 @@ just run
 ```
 
 `just check` must pass before a PR. Read `AGENTS.md` for how the code is laid out and the
-rules, and `SCOPE.md` for what we're building now.
+rules, and `SCOPE.md` for what we're building now. Every other doc is listed in `docs/README.md`.
 
 AI-written code is welcome. You're responsible for understanding what you submit, and the PR
 should say which tool you used.

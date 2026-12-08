@@ -33,16 +33,18 @@ says "Part of #N". No issue? Ask; if there is none, skip the Spec review and say
 
 ## 3. Find the standards
 
-`AGENTS.md`/`CLAUDE.md`, `VISION.md`, `CODING_STANDARDS.md` and anything in `docs/` about
-how code is written. Always add these Morse checks:
+`AGENTS.md`/`CLAUDE.md`, `VISION.md` and anything in `docs/` about how code is written
+(`docs/README.md` lists every doc). Always add these Morse checks:
 
-- Local only: no new network calls except model downloads.
+- No new kind of network call without an ADR. Today there are three: model downloads,
+  cleanup to the provider the user picked (ADR 0003, 0008), the daily update check (ADR 0010).
 - Mic and screen used only while the user has asked: key held, or tapped on until tapped off.
 - No new permission prompt, setting or onboarding step the spec didn't ask for.
 - Nothing that slows key-release-to-paste without a measurement in the PR.
 - Logic that can live in MorseKit lives there, with Swift Testing tests at the agreed seam.
 - Logging uses `Logger(subsystem: "fyi.savi.morse", ...)`; no transcripts or audio in logs.
 - No secrets, no `Co-Authored-By` trailers.
+- Docs the change makes wrong are fixed in the same PR (AGENTS.md, "Keeping docs current").
 
 Plus these judgement calls (never hard failures; the repo's own docs win): unclear names,
 duplicated logic, abstraction the spec doesn't need, a type that just passes calls through,
