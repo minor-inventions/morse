@@ -54,6 +54,14 @@ public struct TextRules: Sendable {
     /// rules that look at the word before ("a dash" is the noun).
     public static func edits(_ pattern: String, in text: String, _ transform: ([String], String) -> String?) -> [Edit] {
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        return edits(regex, in: text, transform)
+    }
+
+    /// `edits` with a pattern compiled once, for rules whose pattern is long
+    /// enough that compiling it on every dictation shows in the stage's time.
+    public static func edits(_ regex: NSRegularExpression, in text: String, _ transform: ([String], String) -> String?)
+        -> [Edit]
+    {
         let source = text as NSString
         return regex.matches(in: text, range: NSRange(location: 0, length: source.length)).compactMap { match in
             let groups = (0..<match.numberOfRanges).map { index in

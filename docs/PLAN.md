@@ -17,7 +17,9 @@ stands; update it in the PR that changes it.
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
   the terminal in front (#24), not yet in code editors. Word list and fixes (#20, #21, #22),
   optional cleanup with a provider picker (#20, #52, #55), speech model picker (#15), evals
-  (#14).
+  (#14). Code words heard right but written as English ("app model dot swift") get written
+  the way they're spelled in code places, using the code names near the cursor too (ADR 0017,
+  proposed).
 - **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
   whether ten testers have it.

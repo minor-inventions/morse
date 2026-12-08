@@ -7,7 +7,7 @@ let package = Package(
     products: [
         .library(name: "MorseKit", targets: [
                 "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
-                "MorsePipeline",
+                "MorseCodeWords", "MorsePipeline",
             ]),
         // For tools outside the app, like Tools/speech-bench. The app doesn't link it.
         .library(name: "MorseEval", targets: ["MorseEval"]),
@@ -23,17 +23,23 @@ let package = Package(
         .target(name: "MorseInsert", dependencies: ["MorseCore"]),
         .target(name: "MorseKeys"),
         .target(name: "MorseModels"),
-        .target(name: "MorsePipeline", dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels"]),
+        .target(name: "MorseCodeWords", dependencies: ["MorseCore"]),
+        .target(
+            name: "MorsePipeline",
+            dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseCodeWords"]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(
             name: "morse-eval",
-            dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorsePipeline", "MorseEval"]),
+            dependencies: [
+                "MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseCodeWords", "MorsePipeline",
+                "MorseEval",
+            ]),
         .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),
         .testTarget(
             name: "MorseKitTests",
             dependencies: [
                 "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
-                "MorsePipeline", "MorseEval",
+                "MorseCodeWords", "MorsePipeline", "MorseEval",
             ]),
     ]
 )

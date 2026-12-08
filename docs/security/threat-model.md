@@ -48,8 +48,12 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 
 **What Morse can do with them.** Accessibility lets Morse post key events to any app (it
 presses ⌘V, `Packages/MorseKit/Sources/MorseInsert/Inserter.swift`) and read other apps'
-UI: Morse reads the front app and the kind of the focused field, never its contents
-(`Packages/MorseKit/Sources/MorseContext/FocusedField.swift`). Input monitoring comes from
+UI: Morse reads the front app and the kind of the focused field
+(`Packages/MorseKit/Sources/MorseContext/FocusedField.swift`). In terminals, code editors
+and AI chat apps it also reads up to 6,000 characters around the cursor at key-down, keeps
+only the code names in it for that one dictation, and never does in a password field or
+under the app's secure input (`NearbyText.swift`, ADR 0017). Everywhere else it never reads
+the field's contents. Input monitoring comes from
 the global event monitor that tells a lone modifier key (Right ⌥) from a chord like ⌥e
 (`App/KeyMonitor.swift:62`). Together they are a keylogger and a remote control, so the
 question is what stops Morse, or code inside Morse, from being one.

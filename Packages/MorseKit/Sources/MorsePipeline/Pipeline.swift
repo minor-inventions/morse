@@ -1,4 +1,5 @@
 import Foundation
+import MorseCodeWords
 import MorseContext
 import MorseCore
 import MorseModels
@@ -45,11 +46,21 @@ public struct Context: Sendable, Equatable {
 
 extension Context {
     /// What's in front, with the names in its project when it's a terminal
-    /// running Claude Code. Takes up to a project scan, so it's started on key down.
-    public static func lookUp(_ front: FrontApp?, with lookup: ProjectLookup) async -> Context {
+    /// running Claude Code, and the code names around the cursor in a code
+    /// place. `nearby` reads that text (`NearbyText.read`); the caller passes nil
+    /// in a password field or under secure input. Takes up to a project scan,
+    /// so it's started on key down.
+    public static func lookUp(
+        _ front: FrontApp?, with lookup: ProjectLookup, nearby: (@Sendable () -> String?)? = nil
+    ) async -> Context {
         var context = Context(frontApp: front)  // its place, from the bundle ID
+        // Only where code is typed: in Notes or Mail, Morse doesn't read the field at all.
+        if Place.code.contains(context.place), let text = nearby?() {
+            context.words = NearbyNames.words(in: text)
+        }
         if let front, ClaudeCodeFinder.isTerminal(front), let found = await lookup.lookUp(front) {
-            context.words = found.words
+            // The project's names win over what happens to be on screen.
+            context.words = context.words.adding(found.words)
         }
         return context
     }
@@ -119,7 +130,7 @@ public struct Dictation: Sendable, Equatable {
     /// What the spelling and rules stages changed, as sources and spans: no
     /// words. Spans are in the text before cleanup.
     public var changes: [Change] = []
-    /// Time in the rules stage.
+    /// Time in the rules and code-words stages.
     public var rulesTook: Duration = .zero
     /// Whether cleanup sent a backup request, also when it then failed.
     public var cleanupBackupSent = false
@@ -158,6 +169,9 @@ public struct Pipeline: Sendable {
     public let cleanupBackupAfter: Duration?
     /// Fixes no word list can hold, run after spelling in code places.
     public let rules: TextRules
+    /// Code words heard right but written as English ("app model dot swift"),
+    /// run after the rules in code places (docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
+    public let codeWords: TextRules
     /// Paste text with nothing to clean without asking the model
     /// (`CleanupGate`). Off sends every dictation, as before step 2.
     public let skipsCleanText: Bool
@@ -166,7 +180,7 @@ public struct Pipeline: Sendable {
         speech: any SpeechToText, starter: WordList = .empty, words: any WordSource = WordList.empty,
         cleanup: (any Cleanup)? = nil, cleanupTimeout: Duration = .seconds(4),
         cleanupBackupAfter: Duration? = Self.backupAfter, rules: TextRules = .standard,
-        skipsCleanText: Bool = true
+        codeWords: TextRules = CodeWords.standard, skipsCleanText: Bool = true
     ) {
         self.speech = speech
         self.starter = starter
@@ -175,6 +189,7 @@ public struct Pipeline: Sendable {
         self.cleanupTimeout = cleanupTimeout
         self.cleanupBackupAfter = cleanupBackupAfter
         self.rules = rules
+        self.codeWords = codeWords
         self.skipsCleanText = skipsCleanText
     }
 
@@ -219,11 +234,14 @@ public struct Pipeline: Sendable {
         // rather than "parapet". Then the text stages (docs/adr/0005-text-stages.md):
         // the list writes them the user's way ("app model dot swift" →
         // AppModel.swift), then rules fix what no list can hold, in code
-        // places only ("local host3000" → localhost:3000), then cleanup.
+        // places only ("local host3000" → localhost:3000), then code words
+        // ("the speech to text protocol" → SpeechToText), then cleanup.
         let heard = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
         let spelled = trace.measure("spelling") { list.revise(heard) }
         let rulesStarted = ContinuousClock.now
-        let revision = trace.measure("rules") { rules.apply(to: spelled, in: context.place) }
+        let revision = trace.measure("rules") {
+            codeWords.apply(to: rules.apply(to: spelled, in: context.place), in: context.place)
+        }
         let rulesTook = rulesStarted.duration(to: .now)
         let text = revision.text
         let took = started.duration(to: .now)

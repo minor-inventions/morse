@@ -56,15 +56,17 @@ extension AppModel {
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
+        // Code names near the cursor (ADR 0017), never from a password field or under secure input.
+        let nearby: (@Sendable () -> String?)? = passwordField || secureInput ? nil : { @Sendable in NearbyText.read() }
         context = Task.detached {
             let started = ContinuousClock.now
-            let context = await Context.lookUp(front, with: lookup)
+            let context = await Context.lookUp(front, with: lookup, nearby: nearby)
             // Also when there's no project: switching back from a terminal changes the list.
             await pipeline?.prepare(context)
             if !context.words.entries.isEmpty {
                 // Counts and times only: never which project or which names.
                 log.info(
-                    "project words: \(context.words.entries.count, privacy: .public) ready in \(started.duration(to: .now).milliseconds, privacy: .public) ms"
+                    "context words: \(context.words.entries.count, privacy: .public) ready in \(started.duration(to: .now).milliseconds, privacy: .public) ms"
                 )
             }
             return context
@@ -135,7 +137,7 @@ extension AppModel {
                 let ready = await trace.measure("context") {
                     await Context.ready(lookup, within: Self.longestContextWait)
                 }
-                if let ready { context = ready } else { log.info("project words weren't ready; pasted without them") }
+                if let ready { context = ready } else { log.info("context words weren't ready; pasted without them") }
             }
             // A password, or anything said under the front app's secure input, never goes to a provider.
             let secret = secureInput || passwordField || SecureInput.isSecret(front: frontApp)
