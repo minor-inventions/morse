@@ -13,8 +13,13 @@ acts as CTO: builds, and gives honest product advice, including "no".
 | Command | What |
 |---|---|
 | `just setup` | Once per clone: turns on the pre-push hook (`.githooks/pre-push`), so every `git push` runs `just check` and is refused if it fails. Covers every worktree. GitHub Actions is off, so this hook is the CI |
-| `just check` | Format lint, no audio files in git, the network guard, `Package.resolved` unchanged unless dependencies changed, the guardrail hook's tests, unit tests, app build, no compiler warnings in our code. One line per stage; a failing stage shows what failed and where its log is (`.build/check/`). `--verbose` prints everything. **Must pass before every push**; the hook runs it, and the PR says it passed |
+| `just check` | Format lint, no audio files in git, the network guard, the guards, `Package.resolved` unchanged unless dependencies changed, the guardrail hook's tests, unit tests, app build, no compiler warnings in our code. One line per stage; a failing stage shows what failed and where its log is (`.build/check/`). `--verbose` prints everything. **Must pass before every push**; the hook runs it, and the PR says it passed |
 | `just network-guard` | Fails if the diff against `origin/main` adds a URL literal or network API (`URLSession`, `URLRequest`, `NWConnection`…) in `App/` or `Packages/` without touching `docs/adr/`. Tests and fixtures are skipped; a line that never fetches can end in `// network-ok: <why>`. Part of `just check` |
+| `just guards` | The rules below marked "checked by `just guards`". Part of `just check`. A line that must break one on purpose ends in `// guard-ok: <why>` |
+
+`just check`, `just network-guard` and `just guards` run `origin/main`'s copy of
+`network-guard.sh` and `guards.sh` (`scripts/from-main.sh`), so a branch can't loosen the
+checks it's judged by. To try your own edits to one, run the script directly.
 | `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed. `just test --filter <Name>` runs one suite |
 | `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
 | `just test-cleanup` | Cleanup against a real provider, with timings. Needs a key (env var or Settings); costs a fraction of a cent |
@@ -60,7 +65,7 @@ Prefer running one suite while iterating: `just test --filter <Name>`.
 | ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
-| `scripts/` | `check.sh` (`just check`) and the checks it runs, `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `live-test.swift`, `brand.swift` |
+| `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `from-main.sh`), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `live-test.swift`, `brand.swift` |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
 | `Tools/speech-bench/` | Throwaway measuring tool, its own Swift package; the app doesn't link it |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
@@ -106,22 +111,26 @@ measured.
   needs an ADR in `docs/adr/` (`just network-guard` checks). Text Morse pastes is marked
   transient so clipboard managers skip it. One exception:
   `just record-evals` stores the user's voice on purpose (scripted test prompts, started by
-  them, kept in Application Support, never committed or sent anywhere).
+  them, kept in Application Support, never committed or sent anywhere). Network APIs live
+  only in `MorseModels` (checked by `just guards`).
 - **Speed.** Measure key release → text pasted. Don't make it slower without saying so in
   the PR, with numbers.
 - **Silence never reaches a model.** Speech models invent words from silence ("You").
-  Check `Audio.loudness` first.
+  Check `Audio.loudness` first (checked by `PipelineTests`, "Silence and mis-presses never
+  reach the model").
 - **New engines go behind the protocol** (`SpeechToText`, `Cleanup`). The app never imports a
-  vendor SDK directly.
+  vendor SDK directly, and only `MorseSpeech` imports FluidAudio (checked by `just guards`;
+  allowed app imports are listed in `scripts/guards.sh`).
 - **Minimal UI.** The menu bar mark (a dot and a dash: waves listening, three dots working,
   `!` problem; `docs/adr/0011-visual-language.md`), the pill at the bottom of the screen
   (`docs/adr/0004-bottom-pill.md`), and one small popover. No onboarding wizards, badges or toggles nobody asked for.
 - **Signing.** Builds are signed with Savi's Apple Development identity (team `7V37E9XS66`)
   so macOS keeps Microphone and Accessibility grants. If grants vanish, check signing first.
-- **Swift 6 strict concurrency.** No `@unchecked Sendable` without a comment saying why it's
-  safe.
+- **Swift 6 strict concurrency.** No `@unchecked Sendable` without a `// @unchecked: <why
+  it's safe>` comment next to it (checked by `just guards`).
 - **Git.** Branch and PR for everything; a hook blocks pushes to `main` and force-pushes
-  (`.claude/hooks/git-guardrails.sh`, tested by `scripts/test-guardrails.sh`).
+  (`.claude/hooks/git-guardrails.sh`, tested by `scripts/test-guardrails.sh`). The pre-push
+  hook runs `just check`.
   Plain commit messages, no `Co-Authored-By` trailers.
 - **Writing** for people (README, PRs, release notes) goes through the `write-like-a-person`
   skill (user-level). Build logs go on savi.fyi via `debrief`; never mention job interviews.
