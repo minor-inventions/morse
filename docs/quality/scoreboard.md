@@ -26,7 +26,7 @@ Pairs are synthetic / holdout.
 | 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | 1 | pending live run | pending live run | pending live run | pending live run |
 
 The "0.3.6+ code words" row is the branch that added the code-words stage (ADR 0017), at
-`3ac11db`, measured with `just scoreboard` (no `--live`, no `--cleanup`; the stage doesn't
+`40f9e18`, measured with `just scoreboard` (no `--live`, no `--cleanup`; the stage doesn't
 touch either). The eval sets run on main (`adba999`) gave 0.3.5's numbers exactly, so
 that row is the before. Written wrong fell 17 → 9 and 10 → 5; misheard didn't move, since
 that's the speech model. The prose set comes through the same as before, run as a terminal
