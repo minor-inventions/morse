@@ -1,0 +1,9 @@
+# Swift files allowed over 400 lines, and how far: "<lines> <path>".
+# Checked by scripts/file-size-ratchet.sh. Limits only go down: when a file here gets
+# smaller, run `scripts/file-size-ratchet.sh --update` and commit this file with it.
+# Don't add a line to make room for new code. Split the file by concern, or move the
+# logic into MorseKit, where it can be tested.
+537 Packages/MorseKit/Tests/MorseKitTests/ProjectWordsTests.swift
+518 App/SettingsView.swift
+477 App/PillPanel.swift
+418 App/StatusView.swift

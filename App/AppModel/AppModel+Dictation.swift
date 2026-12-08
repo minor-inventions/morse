@@ -1,0 +1,157 @@
+import AppKit
+import Carbon
+import MorseAudio
+import MorseContext
+import MorseCore
+import MorsePipeline
+
+/// One dictation: open the mic, look up what's in front, close the mic, transcribe.
+extension AppModel {
+    func listen() {
+        guard speechModels.engine != nil else {
+            status = "Still getting ready. Try again in a moment."
+            return trigger.reset()
+        }
+        guard phase == .idle || phase == .problem else { return trigger.reset() }
+        guard micAllowed() else { return trigger.reset() }
+        phase = .listening
+        lookUpContext()
+        take += 1
+        let take = take
+        let recorder = recorder
+        var source: (any AudioSource)?
+        #if DEBUG || LIVE_TEST
+            if let feed = liveTestFeed {
+                liveTestFeed = nil
+                source = try? PlayedAudio(contentsOf: feed.url, gain: feed.gain)
+            }
+        #endif
+        let played = source
+        audio.async { [weak self] in
+            do {
+                try recorder.start(from: played)
+            } catch {
+                let message = error.localizedDescription
+                Task { @MainActor in self?.micFailed(message, take: take) }
+            }
+        }
+    }
+
+    /// Reads the app in front now, then finds its project's words and gets
+    /// the speech model ready for them while the user talks, so neither the
+    /// scan nor the word checker's setup lands between key release and paste.
+    func lookUpContext() {
+        let front = FrontApp.current()
+        place = Place(front)
+        frontName = front?.name ?? ""
+        frontBundleID = front?.bundleID
+        secureInput = IsSecureEventInputEnabled()
+        passwordField = FocusedField.isPassword()
+        let pipeline = pipeline()
+        let lookup = projectLookup
+        let log = log
+        context = Task.detached {
+            let started = ContinuousClock.now
+            let context = await Context.lookUp(front, with: lookup)
+            // Also when there's no project: switching back from a terminal changes the list.
+            await pipeline?.prepare(context)
+            if !context.words.entries.isEmpty {
+                // Counts and times only: never which project or which names.
+                log.info(
+                    "project words: \(context.words.entries.count, privacy: .public) ready in \(started.duration(to: .now).milliseconds, privacy: .public) ms"
+                )
+            }
+            return context
+        }
+    }
+
+    func micFailed(_ message: String, take: Int) {
+        guard take == self.take, phase == .listening || phase == .working else { return }
+        trigger.reset()
+        keyMonitor.catchEscape(false)
+        timer?.cancel()
+        fail(.micWontStart, detail: message)
+    }
+
+    /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
+    func cancel() {
+        guard phase == .listening else { return }
+        let recorder = recorder
+        audio.async { _ = recorder.stop() }
+        trigger.reset()
+        phase = .idle
+        status = "Cancelled. \(howTo)"
+    }
+
+    /// Close the mic and transcribe. After hands-free, quiet at the end (up to
+    /// the two minutes that stopped it) is cut first: silence never reaches a model.
+    func finish(trimQuiet: Bool) {
+        guard phase == .listening else { return }
+        let trace = Trace()
+        self.trace = trace
+        phase = .working
+        let recorder = recorder
+        audio.async { [weak self] in
+            let heard = recorder.stop(trace: trace)
+            let samples = trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
+            let hop = ContinuousClock.now
+            Task { @MainActor in
+                trace.add("to main", from: hop)
+                await self?.transcribe(samples, cut: heard.count - samples.count)
+            }
+        }
+    }
+
+    /// Cleanup has started: if it's still going after `slowCleanupAfter`, the pill names
+    /// who it's waiting on. A backup request (#55) changes nothing here.
+    func cleaningStarted() {
+        guard phase == .working else { return }
+        let name = cleanup.shownName
+        slowCleanup?.cancel()
+        slowCleanup = Task { [weak self] in
+            try? await Task.sleep(for: Self.slowCleanupAfter)
+            guard let self, !Task.isCancelled, phase == .working, let name else { return }
+            cleaningWith = name
+            showPill()
+        }
+    }
+
+    /// `cut`: samples trimmed off the end as quiet, for the log.
+    func transcribe(_ samples: [Float], cut: Int) async {
+        let trace = trace
+        // Not working any more if the mic failed to start: keep that message.
+        guard phase == .working, let pipeline = pipeline() else { return }
+        do {
+            // Usually ready long before the key comes up. After a quick tap it
+            // may not be: paste on time without the project's words.
+            var context = Context(place: place)
+            if let lookup = self.context {
+                let ready = await trace.measure("context") {
+                    await Context.ready(lookup, within: Self.longestContextWait)
+                }
+                if let ready { context = ready } else { log.info("project words weren't ready; pasted without them") }
+            }
+            if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
+            let result = try await pipeline.run(
+                samples, context: context, mode: Mode(cleanup), trace: trace,
+                cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted() } })
+            switch result.outcome {
+            case .skip(.micBlocked):
+                fail(.noSound)
+            case .skip(.silence):
+                phase = .idle
+                status = "Didn't hear anything. \(howTo)"
+            case .skip(.noWords):
+                phase = .idle
+                status = "Didn't catch any words."
+            case .paste(let text):
+                await paste(
+                    text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero,
+                    cleanup: result.cleanup, by: pipeline.cleanup?.name, backupSent: result.cleanupBackupSent,
+                    signals: result.cleanupSignals)
+            }
+        } catch {
+            fail(.transcribeFailed, detail: error.localizedDescription)
+        }
+    }
+}

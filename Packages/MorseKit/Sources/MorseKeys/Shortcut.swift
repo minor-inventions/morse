@@ -140,6 +140,31 @@ public struct KeyBindings: Codable, Equatable, Sendable {
         return [Trigger.Key.main, .hold, .tap].lazy.compactMap { active[$0] }.first(where: \.isLone)
     }
 
+    /// The key to hold: the hold key, or the one key that does both.
+    public var holdKey: Shortcut? { active[.hold] ?? active[.main] }
+
+    /// The key to tap for hands-free: the tap key, or the one key that does both.
+    public var tapKey: Shortcut? { active[.tap] ?? active[.main] }
+
+    /// What to do, in a few words, for the popover. `name` names a shortcut: the app
+    /// names combinations by keyboard layout.
+    public func howTo(_ name: (Shortcut) -> String) -> String {
+        let active = active
+        if let one = active[.main] {
+            return "Hold \(name(one)) and talk, or tap it to talk hands-free."
+        }
+        let hold = active[.hold].map { "Hold \(name($0)) and talk" }
+        let tap = active[.tap].map { "tap \(name($0)) to talk hands-free" }
+        let both = [hold, tap].compactMap(\.self).joined(separator: ", or ")
+        return both.isEmpty ? "Set a dictation key in Settings." : both.prefix(1).uppercased() + both.dropFirst() + "."
+    }
+
+    /// The paste-last shortcut to listen for: nil when a dictation key uses the same
+    /// one, since dictation wins.
+    public func pasteLast(_ key: Shortcut?) -> Shortcut? {
+        active.values.contains { $0 == key } ? nil : key
+    }
+
     public var usesFunctionKey: Bool { active.values.contains(.modifier(.function)) }
 
     public static func load(from defaults: UserDefaults, key: String, default fallback: KeyBindings) -> KeyBindings {

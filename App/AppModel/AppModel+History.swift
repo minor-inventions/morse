@@ -1,0 +1,44 @@
+import Foundation
+import MorseCore
+
+/// The last week of what you said, on this Mac (docs/adr/0013-local-history.md), and
+/// click-to-fix.
+extension AppModel {
+    /// Home's "Clear History": empties the list and deletes the file.
+    func clearHistory() {
+        recent = RecentDictations()
+        lastText = nil
+        clearHistoryFile()
+    }
+
+    /// Writes the list as it is now. A few milliseconds, after the paste.
+    func saveHistory() {
+        do {
+            try history.save(recent)
+        } catch {
+            log.error("couldn't save history: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func clearHistoryFile() {
+        do {
+            try history.clear()
+            log.info("history cleared")
+        } catch {
+            log.error("couldn't clear history: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Click-to-fix in the popover: next time `heard` is said, write `written`.
+    /// Only what the user typed is saved, and only to `learned.txt`.
+    func learn(heard: String, written: String) -> Bool {
+        do {
+            try LearnedWords.standard.learn(heard: heard, written: written)
+            log.info("learned a fix")
+            return true
+        } catch {
+            log.error("couldn't save a fix: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+}

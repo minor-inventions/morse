@@ -1,5 +1,6 @@
 @preconcurrency import FluidAudio
 import Foundation
+import MorseCore
 import Testing
 
 @testable import MorseSpeech
@@ -280,5 +281,17 @@ actor FakeLoader {
     private func markStarted(_ model: SpeechModel) {
         started.insert(model.id)
         for waiter in startWaiters.removeValue(forKey: model.id) ?? [] { waiter.resume() }
+    }
+}
+
+@Suite struct PillDownloadFromLoadingTests {
+    let model = SpeechModel.clean
+
+    @Test("The pill shows a download only while files arrive or the model is made ready")
+    func stages() {
+        #expect(Pill.Download(loading: nil) == nil)
+        #expect(Pill.Download(loading: .init(model: model, progress: 0.2, stage: .opening)) == nil)
+        #expect(Pill.Download(loading: .init(model: model, progress: 0.4, stage: .downloading)) == .downloading(0.4))
+        #expect(Pill.Download(loading: .init(model: model, progress: 0.9, stage: .preparing)) == .preparing)
     }
 }

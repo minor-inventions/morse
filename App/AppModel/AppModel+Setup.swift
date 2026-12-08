@@ -1,0 +1,95 @@
+import AVFoundation
+import AppKit
+import MorseCore
+import MorseInsert
+
+/// Setup and permissions: the setup screen, the microphone and Accessibility, and the
+/// first-run hint.
+extension AppModel {
+    /// Preferences key: macOS's own Accessibility dialog has been shown for pasting.
+    static let askedForAccessibilityKey = "askedForAccessibility"
+
+    /// The first paste without Accessibility shows macOS's dialog, once ever. After
+    /// that the pill's Allow… opens the page, without a dialog on every dictation.
+    func askForAccessibilityOnce() {
+        guard !AppDefaults.shared.bool(forKey: Self.askedForAccessibilityKey) else { return }
+        AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
+        _ = Inserter.isAllowed(prompt: true)
+    }
+
+    /// At launch: someone who has never dictated, and never seen setup, gets it once.
+    func startSetupAtLaunch() -> Bool {
+        guard !AppDefaults.snapshotting else { return false }
+        let shown = AppDefaults.shared.bool(forKey: Self.setupShownKey)
+        guard Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) else { return false }
+        AppDefaults.shared.set(true, forKey: Self.setupShownKey)
+        setupOpen = true
+        log.notice("first launch: showing setup")
+        return true
+    }
+
+    /// The microphone as the setup screen shows it.
+    var micAccess: Setup.Mic {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: .allowed
+        case .notDetermined: .notAsked
+        default: .denied
+        }
+    }
+
+    /// Setup's Allow: macOS's microphone dialog, only from this button.
+    func askForMic() async {
+        _ = await AVCaptureDevice.requestAccess(for: .audio)
+    }
+
+    /// Setup's Open System Settings. The first time, macOS's own dialog: it also puts
+    /// Morse in the Accessibility list, so there's a switch to turn on. After that, the page.
+    func openAccessibility() {
+        if !AppDefaults.shared.bool(forKey: Self.askedForAccessibilityKey) {
+            AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
+            if !Inserter.isAllowed(prompt: true) { return }
+        }
+        NSWorkspace.shared.open(Problem.Fix.systemSettings("Privacy_Accessibility").url!)
+    }
+
+    /// The microphone page, when it was turned off.
+    func openMicSettings() {
+        NSWorkspace.shared.open(Problem.Fix.systemSettings("Privacy_Microphone").url!)
+    }
+
+    /// The key to hold, for the first-run hint ("Hold ⌥Space and talk"); nil once the
+    /// first dictation lands. The hold key, where hovering the line names the tap key.
+    var hint: String? {
+        guard !hasDictated else { return nil }
+        return holdKey
+    }
+
+    /// The first dictation landed (pasted or copied): the hint goes for good.
+    func dictated() {
+        guard !hasDictated else { return }
+        hasDictated = true
+        AppDefaults.shared.set(true, forKey: Self.hasDictatedKey)
+    }
+
+    /// Whether the mic may record. The first time, macOS asks: that press doesn't
+    /// record, and the pill says to try again once it's allowed.
+    func micAllowed() -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            return true
+        case .notDetermined:
+            // Already asking: macOS's dialog is still up.
+            guard currentProblem != .askedForMic else { return false }
+            fail(.askedForMic)
+            Task { [weak self] in
+                let allowed = await AVCaptureDevice.requestAccess(for: .audio)
+                guard let self, currentProblem == .askedForMic else { return }
+                if allowed { dismissProblem() } else { fail(.micNotAllowed) }
+            }
+            return false
+        default:
+            fail(.micNotAllowed)
+            return false
+        }
+    }
+}

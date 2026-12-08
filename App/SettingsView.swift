@@ -238,7 +238,7 @@ struct ShortcutField: View {
     /// Whether the event was used up while recording.
     private func record(_ event: NSEvent) -> Bool {
         if event.type == .keyDown {
-            for index in modifiers.indices { modifiers[index].otherInput() }
+            for index in modifiers.indices { _ = modifiers[index].otherInput() }
             if event.keyCode == 53 && Modifiers(event.modifierFlags).isEmpty {
                 stop()  // Esc: keep what was there
             } else if let combo = Shortcut(key: event.keyCode, flags: event.modifierFlags) {
