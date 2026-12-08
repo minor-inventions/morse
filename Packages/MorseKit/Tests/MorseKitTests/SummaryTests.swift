@@ -51,3 +51,40 @@ struct SummaryTests {
         #expect(try JSONDecoder().decode(EvalSummary.self, from: Data(contentsOf: url)) == summary)
     }
 }
+
+@Suite("Plain words and code words, scored apart")
+struct WordSplitTests {
+    @Test func aCodeWordSplitUpCountsAgainstTheCodeWord() {
+        let split = Score.split(
+            heard: "open app model.swift and read the finish function.",
+            expected: "Open AppModel.swift and read the finish function.", codeWords: ["AppModel.swift"])
+        #expect(split.plain == WordErrors(errors: 0, words: 6))
+        #expect(split.code == WordErrors(errors: 2, words: 1))
+    }
+
+    @Test func aMisheardPlainWordCountsAsPlain() {
+        let split = Score.split(
+            heard: "refactor the useEffect hook so it only runs on mound",
+            expected: "Refactor the useEffect hook so it only runs on mount.", codeWords: ["useEffect"])
+        #expect(split.plain == WordErrors(errors: 1, words: 9))
+        #expect(split.code == WordErrors(errors: 0, words: 1))
+    }
+
+    @Test func bothHalvesAddUpToTheWholeScore() {
+        let heard = "rename the get user by id function to fetch user"
+        let expected = "Rename the getUserById function to fetchUser."
+        let split = Score.split(heard: heard, expected: expected, codeWords: ["getUserById", "fetchUser"])
+        let whole = Score.wordErrors(heard: heard, expected: expected)
+        #expect(split.plain.errors + split.code.errors == whole.errors)
+        #expect(split.plain.words + split.code.words == whole.words)
+        #expect(split.plain.errors == 0)
+    }
+
+    @Test func aMissedCodeWordIsWrittenWrongOrMisheard() {
+        #expect(Score.miss("useEffect", in: "refactor the useEffect hook") == nil)
+        #expect(Score.miss("AppModel.swift", in: "open app model.swift and read") == .writtenWrong)
+        #expect(Score.miss("Audio.loudness", in: "check audio dot loudness before") == .writtenWrong)
+        #expect(Score.miss("ParakeetSpeech", in: "the parapet speech actor") == .misheard)
+        #expect(Score.miss("git diff", in: "run git status and then Git div.") == .misheard)
+    }
+}
