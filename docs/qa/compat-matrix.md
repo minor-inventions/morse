@@ -45,7 +45,7 @@ test Mac.
 | iTerm2 | `com.googlecode.iterm2` | 🧪 terminal | – | – | As Terminal | Not installed. Shells hang off `iTermServer` (tested) |
 | Ghostty | `com.mitchellh.ghostty` | 🧪 terminal | – | – | As Terminal | Not installed |
 | Claude desktop | `com.anthropic.claudefordesktop` | 🧪 chat | 🖐 | n/a | Yes | Not driven: agents run inside it, so a paste could land in their own box |
-| ChatGPT desktop | `com.openai.codex` | ❌ prose, #81 | 🖐 | n/a | No while it's prose: code rules off | ChatGPT.app 26.1016 changed its ID from `com.openai.chat`. Codex.app shares it |
+| ChatGPT desktop | `com.openai.codex` | 🧪 chat (was prose, #81) | 🖐 | n/a | Yes | ChatGPT.app 26.1016 changed its ID from `com.openai.chat`. Codex.app shares it |
 | ChatGPT / claude.ai in a browser | browser's | 🧪 prose | 🖐 | n/a | Code rules off | Limit below |
 
 Speeds are key release → text seen in the app, Debug build, two runs each; the first run
@@ -70,8 +70,7 @@ above, since they happen before the paste, not in the app.
   true`, then `cleaned up by openai … sent for filler`. At d123ead: no cleanup step.
 - **#80** (fixed by #77) ⌥⇧V pasted a password-field dictation again, anywhere. At d123ead
   Morse logs no re-paste. ⌥⇧V has since been removed: ⌘V pastes the last dictation.
-- **#81** ChatGPT is sorted as prose; its bundle ID is now `com.openai.codex`.
-  `CompatTests` holds it as a known issue, and fails once it's fixed until the row moves.
+- **#81** (fixed in #84) ChatGPT was sorted as prose; its bundle ID is now `com.openai.codex`.
 
 ## Known limits (not bugs, today)
 
@@ -106,8 +105,8 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
 6. **Messages**, a conversation with yourself: dictate, check it isn't sent, then ⌘V in
    Notes pastes the dictation again.
 7. **Mail**, a new message body: dictate a sentence.
-8. **Claude desktop** and **ChatGPT**: dictate "run it on localhost three thousand". Claude
-   should give `localhost:3000`; ChatGPT gives words until #81 is fixed.
+8. **Claude desktop** and **ChatGPT**: dictate "run it on localhost three thousand". Both
+   should give `localhost:3000`, and the log says `as chat`.
 9. **Google Docs** in Chrome: dictate a sentence into a doc.
 10. **A real password field** (any login page) with the real key: does the key work at all?
 11. **Universal Clipboard.** With an iPhone or iPad signed in to the same Apple Account and

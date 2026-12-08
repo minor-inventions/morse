@@ -61,6 +61,12 @@ var metrics: [String: Double?] = [
     "holdoutCodeWordsWrong": number(holdout, "prompts").flatMap { all in
         number(holdout, "codeWordsRight").map { all - $0 }
     },
+    "syntheticPlainWERPercent": number(synthetic, "plainWordErrorRate").map { $0 * 100 },
+    "holdoutPlainWERPercent": number(holdout, "plainWordErrorRate").map { $0 * 100 },
+    "syntheticCodeWordsWrittenWrong": number(synthetic, "codeWordsWrittenWrong"),
+    "holdoutCodeWordsWrittenWrong": number(holdout, "codeWordsWrittenWrong"),
+    "syntheticCodeWordsMisheard": number(synthetic, "codeWordsMisheard"),
+    "holdoutCodeWordsMisheard": number(holdout, "codeWordsMisheard"),
     "proseWERPercent": number(prose, "wordErrorRate").map { $0 * 100 },
     "transcribeP95Ms": number(synthetic, "transcribeP95Milliseconds"),
     "gateMissed": number(cleanupSet, "gateMissed"),
@@ -79,9 +85,9 @@ func show(_ name: String, _ format: String = "%.0f") -> String {
     guard let value = metrics[name] ?? nil else { return "not run" }
     return String(format: format, value)
 }
-func pair(_ a: String, _ b: String, _ unit: String = "") -> String {
-    let (x, y) = (show(a), show(b))
-    return x == "not run" && y == "not run" ? "not run" : "\(x) / \(y)\(unit)"
+func pair(_ a: String, _ b: String, _ format: String = "%.0f") -> String {
+    let (x, y) = (show(a, format), show(b, format))
+    return x == "not run" && y == "not run" ? "not run" : "\(x) / \(y)"
 }
 let date = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
 
@@ -94,7 +100,10 @@ print(
 print("\nAccuracy row:")
 let cleanupModel = (cleanup?["model"] as? String) ?? "not run"
 print(
-    "| \(version) | \(show("syntheticWERPercent", "%.1f"))% | \(show("holdoutWERPercent", "%.1f"))% | "
+    "| \(version) | \(pair("syntheticWERPercent", "holdoutWERPercent", "%.1f")) | "
+        + "\(pair("syntheticPlainWERPercent", "holdoutPlainWERPercent", "%.1f")) | "
+        + "\(pair("syntheticCodeWordsWrittenWrong", "holdoutCodeWordsWrittenWrong")) | "
+        + "\(pair("syntheticCodeWordsMisheard", "holdoutCodeWordsMisheard")) | "
         + "\(show("syntheticCodeWordsWrong")) / \(show("holdoutCodeWordsWrong")) | \(show("proseWERPercent", "%.1f"))% | "
         + "\(show("gateMissed")) | \(cleanupModel) | "
         + (cleanup == nil
