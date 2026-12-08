@@ -7,16 +7,7 @@ import MorseKeys
 /// they can be heard.
 extension AppModel {
     /// What to do, in a few words, for the popover.
-    var howTo: String {
-        let active = keys.active
-        if let one = active[.main] {
-            return "Hold \(one.label) and talk, or tap it to talk hands-free."
-        }
-        let hold = active[.hold].map { "Hold \($0.label) and talk" }
-        let tap = active[.tap].map { "tap \($0.label) to talk hands-free" }
-        let both = [hold, tap].compactMap(\.self).joined(separator: ", or ")
-        return both.isEmpty ? "Set a dictation key in Settings." : both.prefix(1).uppercased() + both.dropFirst() + "."
-    }
+    var howTo: String { keys.howTo { $0.label } }
 
     func useKeys() {
         cancel()
@@ -31,11 +22,11 @@ extension AppModel {
 
     /// The same key as dictation would do both: dictation wins.
     func usePasteLastKey() {
-        keyMonitor.usePasteLast(keys.active.values.contains { $0 == pasteLastKey } ? nil : pasteLastKey)
+        keyMonitor.usePasteLast(keys.pasteLast(pasteLastKey))
     }
 
     /// The key to hold, as Home's empty line names it: "⌥Space".
-    var holdKey: String? { (keys.active[.hold] ?? keys.active[.main])?.label }
+    var holdKey: String? { keys.holdKey?.label }
 
     /// A key event or time passing: let the trigger decide, then do what it says.
     func handle(_ event: Trigger.Event) {

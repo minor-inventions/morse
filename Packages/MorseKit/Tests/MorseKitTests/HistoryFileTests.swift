@@ -77,3 +77,12 @@ struct HistoryFileTests {
         #expect(!HistoryRule.mayKeep(historyOn: true, secureInput: false, passwordField: true))
     }
 }
+
+@Suite struct HistoryListRuleTests {
+    @Test("Listed for this run unless it went to a password field or secure input was on")
+    func listed() {
+        #expect(HistoryRule.mayList(secureInput: false, passwordField: false))
+        #expect(!HistoryRule.mayList(secureInput: true, passwordField: false))
+        #expect(!HistoryRule.mayList(secureInput: false, passwordField: true))
+    }
+}

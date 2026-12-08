@@ -45,4 +45,10 @@ public enum HistoryRule {
     public static func mayKeep(historyOn: Bool, secureInput: Bool, passwordField: Bool) -> Bool {
         historyOn && !secureInput && !passwordField
     }
+
+    /// Whether it's listed on Home and in the popover for this run, history on or off:
+    /// never what went to a password field or was said with secure input on.
+    public static func mayList(secureInput: Bool, passwordField: Bool) -> Bool {
+        !secureInput && !passwordField
+    }
 }

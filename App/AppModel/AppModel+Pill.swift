@@ -15,7 +15,7 @@ extension AppModel {
             case .working: .working
             case .problem: .problem
             }
-        pill.key = (keys.active[.tap] ?? keys.active[.main])?.label ?? ""
+        pill.key = keys.tapKey?.label ?? ""
         pill.show(
             Pill(
                 shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
@@ -36,13 +36,7 @@ extension AppModel {
     }
 
     /// The first-time download, for the pill: nil when the model is already on the Mac.
-    var download: Pill.Download? {
-        switch speechModels.loading?.stage {
-        case .downloading: .downloading(speechModels.loading?.progress ?? 0)
-        case .preparing: .preparing
-        case .opening, nil: nil
-        }
-    }
+    var download: Pill.Download? { Pill.Download(loading: speechModels.loading) }
 
     /// Shows download progress in the pill as it changes.
     func watchDownload() {

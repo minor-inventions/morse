@@ -59,7 +59,9 @@ extension AppModel {
         }
         dictated()  // After the paste, so it adds nothing before it.
         let secure = secureInput || IsSecureEventInputEnabled()
-        if !secure && !passwordField { recent.add(text, app: frontName, bundleID: frontBundleID) }
+        if HistoryRule.mayList(secureInput: secure, passwordField: passwordField) {
+            recent.add(text, app: frontName, bundleID: frontBundleID)
+        }
         if HistoryRule.mayKeep(historyOn: keepHistory, secureInput: secure, passwordField: passwordField) {
             saveHistory()
         }

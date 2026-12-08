@@ -145,3 +145,15 @@ public final class SpeechModels {
         defaults.set(model.id, forKey: Self.key)
     }
 }
+
+extension Pill.Download {
+    /// The first-time download, as the pill shows it: nil when the model is already on
+    /// the Mac and only opening.
+    public init?(loading: SpeechModels.Loading?) {
+        switch loading?.stage {
+        case .downloading: self = .downloading(loading?.progress ?? 0)
+        case .preparing: self = .preparing
+        case .opening, nil: return nil
+        }
+    }
+}
