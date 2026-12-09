@@ -1,8 +1,9 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
+note: "Savi, 2026-12-08: drawing over the screen for now, and a way to save what Morse drew while it's on screen."
 deciders: [Savi]
-area: [ui, brand, privacy]
+area: [ui, brand, privacy, storage]
 supersedes: []
 extends: [0004, 0011]
 related: [0023, 0025, 0027]
@@ -11,7 +12,7 @@ code: [docs/research/assistant.md, research/assistant/overlay/]
 
 # 28. Morse draws on the screen in a click-through overlay, from a small drawing protocol
 
-Status: **proposed**, with four calls for Savi. Research and a working prototype:
+Status: **accepted** (Savi, 2026-12-08). Research and a working prototype:
 [`docs/research/assistant.md`](../research/assistant.md) §6; `research/assistant/overlay/`.
 
 **Context.** Savi wants Morse to point, circle, highlight and annotate the real screen as
@@ -31,7 +32,7 @@ click-through panel per display, above full-screen apps and on every Space, with
 permission. Rendered offscreen for review:
 `research/assistant/overlay/examples/*.png`.
 
-**Decision (proposed).**
+**Decision.**
 
 - **A new surface: the overlay.** Invisible and empty except while Morse is answering.
   It never takes clicks or focus, and it is never used to act (no clicking, no typing;
@@ -55,29 +56,24 @@ permission. Rendered offscreen for review:
   coordinates older than the current turn.
 - **Visible to the user's screenshots and screen sharing**, so it's never hidden from
   anyone watching; left out of Morse's own screenshots.
+- **The whiteboard is drawn over the screen** too: a board that slides over the middle of
+  the screen, dimming what's behind, gone when the answer ends. Nothing to close.
+- **Marks go away** 3 s after speaking ends. Pointing falls back to pixels (`@x,y` in the
+  window's screenshot, ADR 0025) only when no element fits, never in a password manager.
+- **Saving a drawing.** While marks or a board are up, the pill shows **Save**; "Hey Morse,
+  save that" does the same. The last drawing stays in memory until the next answer starts,
+  so Save still works after it fades. A screen drawing saves as one PNG of the front window
+  with the marks on it (the window screenshot ADR 0025 already takes, with the marks drawn
+  in); a whiteboard saves as the board alone. Files go to `~/Pictures/Morse/`, named by date
+  and time, and are never sent anywhere. Saving as a video of the whole answer is later.
 - **Motion**: strokes draw on like a pen with an ease-out under 450 ms; fills fade in
   under 200 ms; Reduce Motion makes marks appear without drawing. Reviewed with
   `review-animations` before it ships.
 
-**Calls for Savi:**
+**Still open:** the look (hand-drawn as in the prototype, or ruled like the mark; one ink
+colour; whether a pointer flies between marks) goes through `concept-loop` before v2.
 
-1. **The look**, through `concept-loop`: hand-drawn (as in the prototype) or ruled like the
-   mark (ADR 0011); one ink colour (the prototype uses a red-orange) or the navy accent;
-   whether a pointer (Clicky's "cursor buddy") flies between marks.
-2. **The whiteboard's place.**
-   - A board that slides over the middle of the screen, dimming what's behind, gone when
-     the answer ends. *(recommended: the prototype; nothing to close)*
-   - A separate window that stays until closed, that the user can keep.
-3. **When marks go away.**
-   - 3 s after speaking ends. *(recommended)*
-   - When the user does anything (moves the mouse, types).
-4. **Pointing in v2 from pixels** (a model's coordinates) when there is no element, or only
-   at elements Accessibility or OCR found.
-   - Both, pixels only as the fallback, never in a password manager. *(recommended: the
-     local 4B model hit 8 of 8 from pixels on the mock screen; real screens are harder)*
-   - Elements only.
-
-**Consequences.** A new surface means the rule in `AGENTS.md` grows by one line. The overlay
+**Consequences.** A new surface means the rule in `AGENTS.md` grows by one line, and Save adds a button to the pill and writes files to the user's Pictures folder. The overlay
 adds a window per display and a few Core Animation layers while drawing, nothing at rest.
 Geometry across displays (points, pixels, top-left vs bottom-left origins, different
 scales) is where bugs will hide; one tested `ScreenGeometry` type owns it. Revisit if

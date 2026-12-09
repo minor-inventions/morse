@@ -1,17 +1,18 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
+note: "Savi, 2026-12-08: the phases make sense. Voice, screen and drawing calls are in ADRs 0025, 0027, 0028 and 0029."
 deciders: [coordinator, Savi]
 area: [pipeline, platform, performance]
 supersedes: []
 extends: [0005, 0012]
-related: [0018, 0024, 0025, 0026, 0027, 0028]
+related: [0018, 0024, 0025, 0026, 0027, 0028, 0029]
 code: [docs/research/assistant.md, research/assistant/]
 ---
 
 # 23. The assistant is a chain of replaceable stages in MorseKit
 
-Status: **proposed**. Nothing is built. Research and measurements:
+Status: **accepted** (Savi, 2026-12-08). Nothing is built. Research and measurements:
 [`docs/research/assistant.md`](../research/assistant.md); scripts: `research/assistant/`.
 
 **Context.** VISION's stage 2, "Show me": ask about what's on screen, hear the answer, and
@@ -32,7 +33,7 @@ protocol in `Packages/MorseKit`, testable without the app and without a network,
 | Route | `MorsePipeline` | `Route.decide(trigger:, context:, transcript:)` → dictation, assistant, or command (a pure function) | the rules in ADR 0024 |
 | See | `MorseContext` (its "screen later" slot) | `ScreenReader` → a `Screen`: numbered elements (role, label, frame), the window's text, optionally one image, the display geometry | Accessibility walk; ScreenCaptureKit one-shot; Vision OCR to fill gaps (ADR 0025) |
 | Think | `MorseModels` (the only target with network APIs) | `Assistant`: question + `Screen` → an async stream of `.text` and `.mark` events | the user's chosen provider, cloud or local (ADR 0026) |
-| Speak | new `MorseVoice` | `TextToSpeech`: sentence in, audio buffers and word times out; `Speaker` queues sentences, keeps the playback clock, stops at once | local voice first (ADR 0027) |
+| Speak | new `MorseVoice` | `TextToSpeech`: sentence in, audio buffers and word times out; `Speaker` queues sentences, keeps the playback clock, stops at once | OpenAI and ElevenLabs voices first, Kokoro without a key (ADR 0027) |
 | Draw | new `MorseOverlay` | `Mark` (the drawing protocol) and `Overlay.show(_:at:)` driven by the speaker's clock | Core Animation overlay (ADR 0028) |
 | Glue | new `MorseAgent` | `AssistantTurn`: runs one question through See → Think → Speak/Draw, and owns stopping | — |
 
@@ -56,8 +57,8 @@ at image coordinates only when no element fits.
 | Route | 5 ms | rules only |
 | See | 0 ms after release: starts at key-down or wake, in parallel | AX walk 2–106 ms per app here (one cold walk 2.3 s); OCR 171 ms; screenshot 90–230 ms (sourced) |
 | Think, to the first sentence | 600 ms | Apple's on-device model 330 ms (text only); cloud with a screenshot not measured; Qwen3-VL-4B on this Mac 2.5 s |
-| Speak, to the first sample | 50 ms | AVSpeechSynthesizer 27 ms warm |
-| **Total** | **≈ 0.9 s** | met by a fast cloud model, or by a local one without a screenshot |
+| Speak, to the first sample | 50 ms local, 80–300 ms cloud | Kokoro 179 ms a sentence; OpenAI and ElevenLabs 80–300 ms (sourced) |
+| **Total** | **≈ 0.9 s** local voice, **≈ 1.1 s** cloud voice | met by a fast cloud model, or by a local one without a screenshot |
 
 A woken question also waits for the end-of-turn pause (2 s in ADR 0020 for dictation);
 ADR 0024 proposes a shorter one for questions. Each stage gets a span in the latency trace
@@ -66,12 +67,14 @@ first mark".
 
 **Phases**, each shippable alone:
 
-1. **v1, speak answers about the screen.** Route, See (Accessibility, plus a screenshot
-   if the user allows it), Think, Speak. Interrupt with the key or Esc. No drawing.
+1. **v1, speak answers about the screen.** Route, See (the front window's text and a
+   picture of it, sent when the question needs them, ADR 0025), Think, Speak (OpenAI or
+   ElevenLabs voices, ADR 0027). Interrupt with the key or Esc. No drawing.
 2. **v2, point and highlight.** The overlay and the first marks: point, circle,
    highlight, arrow, label, clear. Marks re-check their element's frame before drawing.
-3. **v3, whiteboard.** `node` and `edge` marks drawn on a board Morse lays out itself;
-   voice interruption with echo cancellation.
+   Saving a drawing as a picture (ADR 0028).
+3. **v3, whiteboard.** `node` and `edge` marks drawn on a board Morse lays out itself, over
+   the screen. The LiveKit path (ADR 0029), which brings talking over Morse to stop it.
 
 **Consequences.**
 
@@ -79,7 +82,7 @@ first mark".
   test sets can run each stage alone: routing on labelled transcripts, grounding on the
   mock screen in `research/assistant/mock/`, mark parsing on recorded model output.
 - Five more seams to keep tidy, and two new targets. Each later choice still needs its own
-  ADR (0024–0028 propose them).
+  ADR (0024–0029).
 - Inline marks depend on models following a format; a model that won't is a model without
   drawing, not a broken answer (marks that don't parse are dropped, the words still play).
 - Revisit if a speech-to-speech provider becomes the default (ADR 0026): Think and Speak

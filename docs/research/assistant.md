@@ -43,13 +43,15 @@ Proposed decisions: [ADR 0023](../adr/0023-the-assistant-is-a-chain-of-replaceab
   0.33 s but takes no images on macOS 26 and chose poorly. A fast cloud model costs about
   $0.0004–0.007 a question; its time to first word with a screenshot isn't published and
   needs one measured call per provider.
-- **Speaking is cheap and local.** Apple's voice gave its first audio in 27 ms; Kokoro
-  (open weights, and already runnable through FluidAudio, a Morse dependency) in 179 ms
-  for a whole sentence, at 36× real time.
+- **Speaking is cheap; sounding good costs a provider.** Apple's voice gave its first
+  audio in 27 ms, but Savi ruled it out on quality. v1 speaks with OpenAI or ElevenLabs
+  (80–300 ms to first audio, sourced), with Kokoro (open weights, runnable through
+  FluidAudio, 179 ms for a whole sentence here) for people without a key. LiveKit's agent
+  framework is the way to many more voices and to talking over Morse (ADR 0029).
 - **Drawing is feasible with no permission.** The prototype in
   [`research/assistant/overlay/`](../../research/assistant/overlay/) draws circles,
   arrows, highlights and a whiteboard diagram from an answer with marks written inline.
-- **Proposed shape**: five stages behind Swift protocols (route, see, think, speak, draw),
+- **Shape** (accepted 2026-12-08): five stages behind Swift protocols (route, see, think, speak, draw),
   with the model's answer as one text stream carrying inline marks, and three phases: v1
   speaks answers about the screen, v2 points and highlights, v3 draws diagrams.
 
@@ -194,11 +196,13 @@ Displays can have different scales and negative origins. One `ScreenGeometry` ty
    OpenAI's docs say their models struggle with precise localisation; Claude documents
    pixel coordinates.
 
-**Proposal (ADR 0025):** one look per assistant request, started at key-down or wake;
-Accessibility always (150 ms limit), a screenshot of the front window only if the user
-turned pictures on; never while the front app holds secure input, a password field is
-focused, or a password manager is in front; nothing kept or logged; a "looking" state in
-the mark and pill.
+**Decided (ADR 0025, Savi 2026-12-08):** the front window, its Accessibility elements and
+a screenshot, read at the start of every assistant request and held in memory for that turn.
+It's sent with the question when the user points at the screen ("this", "on my screen",
+"what am I looking at"); otherwise the model can call a `look` tool and Morse answers from
+memory. Never while the front app holds secure input, a password field is focused, or a
+password manager is in front; nothing kept or logged; a "looking" state while Morse holds
+it.
 
 ## 4. The brain
 
@@ -282,15 +286,18 @@ and developers report it ducks other apps' audio, switches the input to multi-ch
 kHz, shifts gain, takes seconds to start, and misbehaves when mic and speakers are
 different devices (always the case on a Mac mini). LiveKit and Pipecat count an
 interruption after 0.5 s of speech or a couple of words, and resume if nothing follows in
-about 2 s. So voice interruption is v3, after a hand test on the Mac mini.
+about 2 s. So voice interruption is v3, through LiveKit (ADR 0029), after a hand test on
+the Mac mini.
 
 **Fit with the wake word** (ADR 0020, in progress): `WakeListener` owns the mic and hands
 audio to the recorder. The speaker is a second audio user; while Morse speaks, the wake
 detector pauses so Morse's own voice can't wake it, and one audio owner for input and output
 is the precondition for echo cancellation later.
 
-**Proposal (ADR 0027):** `TextToSpeech` and `Speaker` in `MorseVoice`; local by default;
-Kokoro through FluidAudio recommended, with Apple's voice while it downloads.
+**Decided (ADR 0027, Savi 2026-12-08):** `TextToSpeech` and `Speaker` in `MorseVoice`;
+OpenAI and ElevenLabs voices first, Kokoro for people without a key, Apple's voice never the
+default. Talking over Morse comes from voice models that handle it, through LiveKit (ADR
+0029), which brings WebRTC's echo cancellation and LiveKit's adaptive interruption model.
 
 ## 6. Drawing on the screen
 
@@ -340,9 +347,9 @@ the prototype, or ruled like the mark) is a `concept-loop` for Savi (ADR 0028).
 | Design | What leaves the Mac | New ADR? |
 |---|---|---|
 | Local model, local voice | nothing | yes for the screen permission and the overlay; no network |
-| Cloud model, local voice (recommended v1 with a cloud model) | the question's text, the front window's element list and text, one screenshot if allowed, to the provider the user picked | yes: new data in a new kind of call (ADR 0025, 0026) |
-| Cloud voice | the answer's text, to the voice provider | yes (an ADR 0008-style row per provider) |
-| Speech-to-speech | the user's **voice**, plus screen frames | yes, its own ADR |
+| Cloud model (v1) | the question's text; when the question needs it, the front window's element list, text and screenshot; to the provider the user picked | yes: new data in a new kind of call (ADR 0025, 0026) |
+| Cloud voice (v1: OpenAI or ElevenLabs) | the answer's text, to the voice provider | yes (an ADR 0008-style row per provider) |
+| LiveKit or speech-to-speech (v3) | the user's **voice** during the turn, plus the screen when needed, to LiveKit and the model providers | yes: ADR 0029 |
 
 Rules carried over:
 
@@ -409,8 +416,8 @@ text, optional image, display geometry), `Assistant` → stream of `.text` / `.m
 | Route | 5 ms | rules only |
 | See | 0 ms after release (runs from key-down) | AX 2–106 ms; OCR 171 ms; screenshot 90–230 ms (sourced) |
 | Think, to the first sentence | 600 ms | Apple's model 330 ms (text); cloud unmeasured; local VLM 2.5 s |
-| Speak, first sample | 50 ms | Apple 27 ms; Kokoro 179 ms per sentence |
-| **Total** | **≈ 0.9 s** | a fast cloud model, or Apple's model without a picture |
+| Speak, first sample | 50 ms local, 80–300 ms cloud | Apple 27 ms; Kokoro 179 ms per sentence; OpenAI and ElevenLabs 80–300 ms (sourced) |
+| **Total** | **≈ 0.9 s** local voice, **≈ 1.1 s** cloud voice | a fast cloud model, or Apple's model without a picture; a question that needs the `look` tool adds one round trip (0.5–1.5 s) |
 
 The wake path adds the end-of-turn pause (1.0 s proposed for questions). Each stage gets a
 latency-trace span (ADR 0006); the scoreboard gets "end of question → first audio" and
@@ -420,37 +427,37 @@ latency-trace span (ADR 0006); the scoreboard gets "end of question → first au
 
 | Phase | What Savi gets | Built | Done when |
 |---|---|---|---|
-| **v1: speak answers about the screen** | ⌥⇧Space or "Hey Morse, ask …" → a spoken answer about the front window, or about anything | Route, `ScreenReader` (AX; screenshot if allowed), `Assistant` with two adapters, `MorseVoice`, the looking state, history rows | route eval passes with no dictation sent to the assistant; median end-of-question → first audio under 1 s with the chosen cloud model; the key and Esc stop speech within 100 ms |
-| **v2: point and highlight** | Morse points at, circles, highlights and labels things while it talks | `MorseOverlay`, `ScreenGeometry`, inline marks, OCR boxes, frame re-check | grounding eval (mock screens plus Savi's real ones) hits at least 9 in 10; marks land within 300 ms of their words; nothing drawn on stale frames |
-| **v3: whiteboard** | "Explain how LLMs work" gets a diagram that builds as it talks | `node` / `edge` marks, board layout, voice interruption with echo cancellation | diagrams never overlap; voice interruption hand-tested on the Mac mini |
+| **v1: speak answers about the screen** | ⌥⇧Space or "Hey Morse, ask …" → a spoken answer about the front window, or about anything | Route (with the "about the screen" word list), `ScreenReader` (AX and a window screenshot, sent when needed, ADR 0025), `Assistant` with two adapters and a `look` tool, `MorseVoice` with OpenAI and ElevenLabs voices, the looking state, history rows | route eval passes with no dictation sent to the assistant; median end-of-question → first audio under 1.2 s with the chosen cloud model and voice; the key and Esc stop speech within 100 ms |
+| **v2: point and highlight** | Morse points at, circles, highlights and labels things while it talks | `MorseOverlay`, `ScreenGeometry`, inline marks, OCR boxes, frame re-check, Save to `~/Pictures/Morse/` | grounding eval (mock screens plus Savi's real ones) hits at least 9 in 10; marks land within 300 ms of their words; nothing drawn on stale frames |
+| **v3: whiteboard** | "Explain how LLMs work" gets a diagram that builds as it talks | `node` / `edge` marks, board layout over the screen, the LiveKit path (ADR 0029) with talking over Morse | diagrams never overlap; talking over Morse hand-tested on the Mac mini's separate mic and speakers |
 
 Each phase starts with `grill-me` → `to-spec`; v2's look goes through `concept-loop`.
 
-## 11. Decisions for Savi
+## 11. Decisions
 
-Each ADR lists its options with a recommendation; in short:
+Savi decided the voice, screen, drawing and phase calls on 2026-12-08; the rest are still
+proposals in their ADRs.
 
-| # | Decision | Recommendation | ADR |
+| # | Decision | Where it stands | ADR |
 |---|---|---|---|
-| 1 | The assistant's trigger | ⌥⇧Space plus "Hey Morse, ask …"; ⌥Space and plain "Hey Morse" stay dictation | 0024 |
-| 2 | Nothing focused → the assistant | Yes, for woken requests | 0024 |
-| 3 | A local model that guesses dictation vs question | Not in v1; only as a suggestion, only after an eval | 0024 |
-| 4 | What the assistant may see by default | Text on screen (no new permission); pictures asked for when first chosen | 0025 |
-| 5 | How much one look covers | The front window | 0025 |
-| 6 | Send the screen with every question, or only when the model asks | Every question while the setting is on | 0025 |
-| 7 | Cascaded or speech-to-speech | Cascaded (voice stays on the Mac) | 0026 |
-| 8 | Which providers and suggested models v1 ships | Anthropic and OpenAI-compatible adapters; Savi names the models | 0026 |
-| 9 | Local model in-process (new dependency) or via a local server | Local server in v1 | 0026 |
-| 10 | Keep assistant turns in history | Yes, under ADR 0013's rules, never the screen | 0026 |
-| 11 | Default voice | Kokoro through FluidAudio, Apple's voice while it downloads | 0027 |
-| 12 | Talk over Morse to stop it in v1 | No; key, Esc or wake word; voice in v3 | 0027 |
-| 13 | Duck other audio while speaking | Yes | 0027 |
-| 14 | Follow-up without the wake word | Not in v1 | 0027 |
-| 15 | The marks' look | `concept-loop` | 0028 |
-| 16 | Whiteboard over the screen or in a window | Over the screen, gone when the answer ends | 0028 |
-| 17 | When marks go away | 3 s after speaking ends | 0028 |
-| 18 | Pointing from pixels when no element fits | Yes, as the fallback | 0028 |
-| 19 | The phases and their order | v1 speak, v2 point, v3 whiteboard | 0023 |
+| 1 | The assistant's trigger | Proposed: ⌥⇧Space plus "Hey Morse, ask …"; ⌥Space and plain "Hey Morse" stay dictation | 0024 |
+| 2 | Nothing focused → the assistant | Proposed: yes, for woken requests | 0024 |
+| 3 | A local model that guesses dictation vs question | Proposed: not in v1; only as a suggestion, only after an eval | 0024 |
+| 4 | What the assistant sees | **Decided**: the front window, text and a picture (Screen Recording asked at first use) | 0025 |
+| 5 | When the screen is sent | **Decided**: at once when the user points at it ("this", "on my screen"); otherwise the model can call `look` | 0025 |
+| 6 | Cascaded or speech-to-speech | Proposed: cascaded on Morse's own path; realtime models through LiveKit (0029) | 0026 |
+| 7 | Which providers and suggested models v1 ships | Proposed: Anthropic and OpenAI-compatible adapters; Savi names the models | 0026 |
+| 8 | Local model in-process or via a local server | Proposed: local server in v1 | 0026 |
+| 9 | Keep assistant turns in history | Proposed: yes, under ADR 0013's rules, never the screen | 0026 |
+| 10 | Voices | **Decided**: OpenAI and ElevenLabs first, Kokoro without a key, never Apple's by default | 0027 |
+| 11 | Default voice | **Decided**: Morse picks (OpenAI when a key is there), chosen by ear in v1 | 0027 |
+| 12 | Talking over Morse to stop it | **Decided**: through voice models that handle it, on the LiveKit path; the key, Esc or wake word before that | 0027, 0029 |
+| 13 | LiveKit | **Decided**: a second way to run the voice turn, on the user's own LiveKit Cloud project; no Morse-hosted agent | 0029 |
+| 14 | Whiteboard over the screen or in a window | **Decided**: over the screen | 0028 |
+| 15 | Saving what Morse drew | **Decided**: Save on the pill or "save that", a PNG in `~/Pictures/Morse/` | 0028 |
+| 16 | When marks go away; pixel pointing | **Decided**: 3 s after speaking; pixels only when no element fits | 0028 |
+| 17 | The marks' look | Open: `concept-loop` before v2 | 0028 |
+| 18 | The phases and their order | **Decided**: v1 speak, v2 point, v3 whiteboard and LiveKit | 0023 |
 
 Also needed from Savi before v1 is built: one timed call per candidate cloud model with the
 mock screenshot (needs his keys; fractions of a cent each) to fill the "with an image"
