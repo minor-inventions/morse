@@ -196,8 +196,9 @@ final class AppModel {
     /// board of the answer being spoken.
     let boardOverlay = OverlayBoard()
     var board: BoardStage?
-    /// Kokoro once it's loaded (ADR 0027); Apple's voice until then.
-    var kokoro: KokoroVoice?
+    /// The voice on this Mac the user picked (Kokoro or Phonon, ADR 0027, 0034) once it's
+    /// loaded, and which one it is; Apple's voice until then.
+    var localVoice: (voice: any TextToSpeech, pick: LocalVoice)?
     var loadingVoice: Task<Void, Never>?
     let appleVoice = AppleVoice()
 

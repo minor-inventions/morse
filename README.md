@@ -17,7 +17,8 @@ the screen shows the same, so you can see it in full-screen apps too. On first l
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 Settings → Speech model also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
-this Mac like Parakeet.
+this Mac like Parakeet. Parakeet Ultra is there too, on trial: English with the same files as
+Parakeet Multilingual (about 630 MB), and Morse's rules for how it writes numbers.
 
 **The key.** Hold ⌥Space and talk; let go and the text lands. Or tap it, talk hands-free, and
 tap again to finish. In Settings → Keys you can pick another key, including a modifier on its
@@ -75,7 +76,8 @@ never drawn near a password field
 ([ADR 0028](docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md),
 [0032](docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md)). ⌥⇧Space, ⌥Space, Esc or the wake word stops
 it. The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
-until it's ready. Or pick Fish Audio under Voice and paste your own Fish Audio key: each
+until it's ready. Under Voice → Model you can pick Phonon instead (about 170 MB, also on your
+Mac), which starts speaking sooner. Or pick Fish Audio under Voice and paste your own Fish Audio key: each
 sentence of the answer goes to Fish Audio as text to be spoken, in its default voice, one
 of yours, or any voice ID from its library. If Fish Audio fails (a bad key, no network, out
 of credit), your Mac's voice says so in one line and finishes the answer

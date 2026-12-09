@@ -29,10 +29,11 @@ public struct PinnedModel: Sendable, Equatable {
     /// Every file the folder may hold, by path inside it.
     public let files: [String: File]
 
-    /// Every model FluidAudio downloads: the three Parakeet choices, the word checker, and
-    /// the assistant's voice (Kokoro, and its pronunciation files).
+    /// Every model FluidAudio downloads: the Parakeet choices (Ultra shares Multilingual's
+    /// files), the word checker, and the assistant's voices (Kokoro, its pronunciation files,
+    /// and Phonon).
     public static let all: [PinnedModel] = [
-        .clean, .verbatim, .multilingual, .wordChecker, .kokoro, .kokoroPronunciation,
+        .clean, .verbatim, .multilingual, .wordChecker, .kokoro, .kokoroPronunciation, .phonon,
     ]
     /// Every model Morse downloads itself (`ModelDownload`): Cohere Nano, for MLX.
     public static let own: [PinnedModel] = [.cohereNano]

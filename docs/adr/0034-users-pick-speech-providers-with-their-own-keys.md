@@ -7,7 +7,7 @@ area: [speech, network, privacy, dependencies]
 supersedes: []
 extends: [0012, 0027]
 related: [0008, 0014, 0021, 0026, 0030, 0033]
-code: [docs/research/speech-landscape.md, research/speech-landscape/, Tools/speech-bench/]
+code: [docs/research/speech-landscape.md, research/speech-landscape/, Tools/speech-bench/, Packages/MorseKit/Sources/MorseSpeech/PhononVoice.swift, Packages/MorseKit/Sources/MorseCore/CohereStyle.swift]
 ---
 
 # 34. Users pick speech providers with their own keys, from a ranked shortlist, added in a set order
@@ -95,3 +95,45 @@ should stay short. Users get choice and the accuracy and languages local can't m
 cost of their voice or answers leaving the Mac when they pick a cloud. Revisit when a cloud
 provider beats Parakeet on code words in `just speech-bench`, when an open voice closes the gap
 on the arenas, or when a shortlisted provider retires a model (check the notes' dates first).
+
+## Built: the two local choices (2026-12-09)
+
+Measured on Savi's Mac mini (M4 Pro), other sessions sharing it.
+
+**Phonon 31m, a second voice on this Mac.** `PhononVoice` in `MorseSpeech`, behind
+`TextToSpeech`, runs FluidAudio's Core ML build (`PocketTtsSmallManager`, `.phonon31m`, the
+pack's default voice) and streams 80 ms pieces. It downloads only when picked: one folder,
+`phonon/phonon-31m-en`, of `FluidInference/pocket-tts-coreml` at `c2e998e269e4`, about 170 MB,
+pinned and hashed like every other model (ADR 0014; Apache-2.0). Settings → Assistant → Voice
+→ On this Mac gets a Model pick, Kokoro or Phonon; Kokoro stays the default until Savi's blind
+listen. The picked one is also the voice behind a cloud voice when it fails.
+`MORSE_LIVE_VOICE=1 just test --filter VoiceComparison`, the same ten answers through each,
+three rounds, warm:
+
+| | Kokoro | Phonon |
+|---|---|---|
+| First audio after a sentence is asked for, p50 / p90 | 137 / 166 ms (whole sentence) | **11 / 14 ms** (first 80 ms piece) |
+| Real-time factor (render time / audio length) | **0.033** | 0.055 |
+| Process memory added by loading and warming | 228 MB | 230 MB |
+| Words Parakeet hears back wrong, of 254 | 5 | 6 |
+
+Both are intelligible; the misses are Parakeet's as much as the voices' ("at330", "poll
+request"). Phonon makes its audio more slowly overall but starts speaking a tenth of a
+second sooner per sentence. Which sounds better is the blind listen's call. Core ML's Neural
+Engine memory may not show in the process's footprint.
+
+**Parakeet Ultra, an English trial.** A new `SpeechModel`, "Parakeet Ultra" (`parakeet-ultra`),
+running the same pinned files as Parakeet Multilingual (so one download serves both) with a
+style (`TextRules.ultra`): Cohere Nano's number rules, plus one rule that writes words Ultra
+joins with hyphens ("speech-to-text", "on-change") apart again in code places, as Parakeet
+writes them. Multilingual keeps its digits: the number rules write English. The word checker
+runs as for every Parakeet. Picked over TDT v3: FluidAudio rates it above v3, the research
+measured them close, and Morse already pins it.
+
+`just scoreboard` against Parakeet Clean (synthetic / holdout): WER 12.0 / 13.4% against
+13.9 / 20.4%; code words misheard 4 / 6 against 6 / 10; prose 1.9% against 3.8%; fast file
+names 2 of 14 against 3; but code words heard right and written wrong 13 / 8 against 9 / 5,
+and prompts with a code word wrong 15 / 12 against 14 / 13. It doesn't beat Parakeet Clean on
+every count, so **Parakeet Clean stays the default** and Ultra stays an option on trial. The
+written-wrong gap is glued words ("appmodel.swift", "npm rundev") that need the word list's
+help, not a style rule. Revisit if that closes.
