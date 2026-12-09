@@ -125,7 +125,8 @@ func ms(_ duration: Duration) -> Double {
 func format(_ value: Double?) -> String { value.map { String(format: "%.0f", $0) } ?? "–" }
 
 /// Models that run on this Mac. `py:<name>` runs Tools/speech-bench/python/worker.py;
-/// `cohere-<nano|2b>-<clean|verbatim>[-auto]` runs Cohere Transcribe 2 on Core ML (Cohere.swift).
+/// `cohere-<nano|2b>-<clean|verbatim>[-auto]` runs Cohere Transcribe 2 on Core ML (Cohere.swift);
+/// `fa-<ultra|phonon25|v3|…>` runs FluidAudio's other Parakeet-family models (ParakeetFamily.swift).
 let local: Set<String> = ["parakeet", "parakeet-plain", "nemotron-lite", "whisper-turbo", "whisper-turbo-632mb"]
 
 func main() async throws {
@@ -148,7 +149,7 @@ func main() async throws {
         }
     }
     if setPaths.isEmpty { setPaths = ["evals/synthetic.json", "evals/holdout.json", "evals/prose.json"] }
-    for provider in providers where !local.contains(provider) && !Cohere.handles(provider) && !provider.hasPrefix("py:")
+    for provider in providers where !local.contains(provider) && !Cohere.handles(provider) && !ParakeetFamily.handles(provider) && !provider.hasPrefix("py:")
         && !provider.hasPrefix("replay:") && Deepgram.Model(rawValue: provider) == nil {
         throw Failure(description: "Unknown provider \(provider)")
     }
@@ -217,6 +218,9 @@ func main() async throws {
         case _ where Cohere.handles(provider):
             print("  loading \(provider)…")
             engine = try await Cohere.load(provider)
+        case _ where ParakeetFamily.handles(provider):
+            print("  loading \(provider)…")
+            engine = try await ParakeetFamily.load(provider)
         case "nemotron-lite": engine = try await NemotronLite.load()
         case "whisper-turbo": engine = try await Whisper.load(model: "openai_whisper-large-v3-v20240930_turbo")
         case "whisper-turbo-632mb": engine = try await Whisper.load(model: "openai_whisper-large-v3-v20240930_turbo_632MB")
