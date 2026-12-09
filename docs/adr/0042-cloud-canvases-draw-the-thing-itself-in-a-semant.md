@@ -2,12 +2,12 @@
 status: accepted
 date: 2026-12-09
 deciders: [Savi]
-note: "Savi accepted call 1 on 2026-12-09 (canvas brief v3 with semantic colors first). Calls 2 and 3 (the image capability and its providers) are deferred until brief v3 is live; decision 2 stays a proposal until then. No paid bench runs for now: he tests live."
+note: "Savi accepted call 1 on 2026-12-09 (canvas brief v3 with semantic colors first). Calls 2 and 3 (the image capability and its providers) are deferred until brief v3 is live; decision 2 stays a proposal until then. No paid bench runs for now: he tests live. Decision 1 is built (brief v3, CanvasTheme hues, tests)."
 area: [ui, pipeline, privacy]
 supersedes: []
 extends: [0039, 0038]
 related: [0026, 0036, 0041]
-code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, docs/research/rich-visuals.md, research/assistant/rich-visuals/]
+code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseOverlay/CanvasTheme.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, research/assistant/visuals/brief_local.py, docs/research/rich-visuals.md, research/assistant/rich-visuals/]
 ---
 
 # 42. Cloud canvases draw the thing itself in a semantic palette now, and can ask for one generated illustration later from a provider the user picks
@@ -41,7 +41,8 @@ words. Apple's `ImageCreator` is deprecated.
    - A worked example that draws a physical thing: its outline, the parts where they sit,
      leader-line labels and a legend.
    - The rule "for a machine or an object, draw the object and label its parts".
-   - Six semantic colors in the theme, `--c1` to `--c6`. Each is solid per light and dark
+   - Six semantic colors in the theme, named for their hue: `--red`, `--amber`, `--green`,
+     `--teal`, `--blue`, `--purple` (built with these names; `--c1` to `--c6` was the first idea). Each is solid per light and dark
      mode and contrast-checked on the frame like `--accent` (ADR 0041).
    - The brief says "one color per system, the same color for the same thing, with a
      legend". The accent keeps meaning "what the voice is on".

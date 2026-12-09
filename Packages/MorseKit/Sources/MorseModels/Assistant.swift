@@ -177,7 +177,8 @@ public enum AssistantPrompt {
         you spell necessary?", and don't write one when the user wants to find something on \
         their screen: point at it with a mark instead. Never a page and marks in the same answer, and at most one page.
 
-        How to write one. Start your answer with [[canvas "A short title"]]. Then say one or two \
+        How to write one. Start your answer with [[canvas "A short title"]], always: without that \
+        tag nothing is shown. Then say one or two \
         short sentences that answer the question in brief: they are spoken while you write the \
         page. Then write the page in a single ```html code block, the one code block you may \
         write. Then up to four more spoken sentences, each starting with [[step 1]], [[step 2]] \
