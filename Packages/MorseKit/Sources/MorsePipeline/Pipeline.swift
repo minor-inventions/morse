@@ -88,6 +88,23 @@ extension Context {
     }
 }
 
+/// The near-miss matcher for the dictation under way, built at key-down
+/// (`Pipeline.prepare`) rather than between key release and paste, and dropped once used.
+private final class NearMissCache: Sendable {
+    private let last = Mutex<(names: WordList, matcher: NearMisses)?>(nil)
+
+    func `for`(_ names: WordList) -> NearMisses {
+        last.withLock { last in
+            if let last, last.names == names { return last.matcher }
+            let matcher = NearMisses(names: names)
+            last = (names, matcher)
+            return matcher
+        }
+    }
+
+    func clear() { last.withLock { $0 = nil } }
+}
+
 /// Set once, from any thread.
 private final class Flag: Sendable {
     private let value = Mutex(false)
@@ -176,13 +193,18 @@ public struct Pipeline: Sendable {
     /// Paste text with nothing to clean without asking the model
     /// (`CleanupGate`). Off sends every dictation, as before step 2.
     public let skipsCleanText: Bool
+    /// Match near misses of the context's real names. Off for `just eval --no-near-misses`.
+    public let nearMisses: Bool
+    /// The near-miss matcher for this dictation's names, built while the user talks.
+    private let matcher = NearMissCache()
 
     public init(
         speech: any SpeechToText, starter: WordList = .empty, words: any WordSource = WordList.empty,
         cleanup: (any Cleanup)? = nil, cleanupTimeout: Duration = .seconds(4),
         cleanupBackupAfter: Duration? = Self.backupAfter, rules: TextRules = .standard,
-        codeWords: TextRules = CodeWords.standard, skipsCleanText: Bool = true
+        codeWords: TextRules = CodeWords.standard, skipsCleanText: Bool = true, nearMisses: Bool = true
     ) {
+        self.nearMisses = nearMisses
         self.speech = speech
         self.starter = starter
         self.words = words
@@ -211,6 +233,7 @@ public struct Pipeline: Sendable {
     /// still talking, so it doesn't happen after they let go of the key.
     public func prepare(_ context: Context) async {
         await speech.prepare(words: words(for: context))
+        if nearMisses, Place.code.contains(context.place) { _ = matcher.for(context.words) }
     }
 
     /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
@@ -240,7 +263,16 @@ public struct Pipeline: Sendable {
         let heard = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
         let spelled = trace.measure("spelling") { list.revise(heard) }
         let rulesStarted = ContinuousClock.now
-        let ruled = trace.measure("rules") { rules.apply(to: spelled, in: context.place) }
+        // Real names the model almost heard ("app modal dot switch" → AppModel.swift), from
+        // the context's names only: never the starter list's or the user's
+        // (docs/adr/0019-misheard-code-words-are-matched-to-real-names-in.md).
+        let matched = trace.measure("near misses") {
+            guard nearMisses, Place.code.contains(context.place) else { return spelled }
+            // Names stay for this one dictation (ADR 0017): the matcher goes once it's used.
+            defer { matcher.clear() }
+            return matcher.for(context.words).apply(to: spelled, in: context.place)
+        }
+        let ruled = trace.measure("rules") { rules.apply(to: matched, in: context.place) }
         let revision = trace.measure("code words") { codeWords.apply(to: ruled, in: context.place) }
         let rulesTook = rulesStarted.duration(to: .now)
         let text = revision.text
