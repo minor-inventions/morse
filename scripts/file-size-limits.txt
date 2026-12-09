@@ -3,7 +3,7 @@
 # smaller, run `scripts/file-size-ratchet.sh --update` and commit this file with it.
 # Don't add a line to make room for new code. Split the file by concern, or move the
 # logic into MorseKit, where it can be tested.
-537 Packages/MorseKit/Tests/MorseKitTests/ProjectWordsTests.swift
+425 Packages/MorseKit/Tests/MorseKitTests/ProjectWordsTests.swift
 497 App/SettingsView.swift
 477 App/PillPanel.swift
 418 App/StatusView.swift
