@@ -103,9 +103,13 @@ public final class CleanupSettings {
 
     /// The Keychain item for the current choice: one for Anthropic, one per
     /// server for the rest, so a key only goes where it was saved for.
-    private var account: String? {
-        switch provider?.api {
-        case nil: nil
+    private var account: String? { provider.flatMap { Self.account(for: $0.api, server: server) } }
+
+    /// The Keychain item for a provider's key: one for Anthropic, one per server for the
+    /// rest. The assistant reads the same items (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md),
+    /// so a key is saved once.
+    nonisolated static func account(for api: CleanupProvider.API, server: URL?) -> String? {
+        switch api {
         case .anthropicMessages: "anthropic"
         case .openAIChat: server.map { "openai-compatible:\($0.host() ?? "")" }
         }

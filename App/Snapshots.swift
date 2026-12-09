@@ -38,6 +38,11 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 Task { await model.speechModels.choose(speechModel) }
             }
             try? await Task.sleep(for: .seconds(2))
+            // `MORSE_SNAPSHOT_FILM=1`: the pill's transitions as frames too; `=only`: just those.
+            if let film = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_FILM"] {
+                await PillFilm(model: model, folder: folder.appendingPathComponent("film")).run()
+                if film == "only" { return log.notice("snapshots done") }
+            }
             await shootPopover(folder.appendingPathComponent("popover.png"))
 
             SettingsWindow.open(with: openWindow)
@@ -81,7 +86,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
                 ("cleaning", .cleaning("Groq")), ("locked", .locked("Ghostty")),
                 ("downloading", .download(.downloading(0.42))), ("preparing", .download(.preparing)),
-                ("hint", .hint("⌥Space")),
+                ("hint", .hint("⌥Space")), ("looking", .looking), ("answering", .answering),
                 ("problem-paste", .problem(.pasteNotAllowed)),
                 ("problem-key", .problem(.keyNeedsAccessibility("Left ⌥"))), ("problem-mic", .problem(.noSound)),
                 ("problem-ask-mic", .problem(.askedForMic)), ("problem-mic-off", .problem(.micNotAllowed)),

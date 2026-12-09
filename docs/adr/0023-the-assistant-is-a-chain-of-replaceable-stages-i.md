@@ -1,17 +1,18 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
 deciders: [coordinator, Savi]
 area: [pipeline, platform, performance]
 supersedes: []
 extends: [0005, 0012]
 related: [0018, 0024, 0025, 0026, 0027, 0028]
-code: [docs/research/assistant.md, research/assistant/]
+code: [Packages/MorseKit/Sources/MorseAgent/, Packages/MorseKit/Sources/MorseVoice/, Packages/MorseKit/Sources/MorseCore/Screen.swift, Packages/MorseKit/Sources/MorseCore/TextToSpeech.swift, App/AppModel/AppModel+Assistant.swift, docs/research/assistant.md, research/assistant/]
+note: "Savi, 2026-12-09: accepted as recommended, phases v1 speak, v2 point, v3 whiteboard. v1 built: Route, See, Think, Speak and the glue; Draw waits for v2."
 ---
 
 # 23. The assistant is a chain of replaceable stages in MorseKit
 
-Status: **proposed**. Nothing is built. Research and measurements:
+Status: **accepted** 2026-12-09; v1 (speak) built, see Decided at the end. Research and measurements:
 [`docs/research/assistant.md`](../research/assistant.md); scripts: `research/assistant/`.
 
 **Context.** VISION's stage 2, "Show me": ask about what's on screen, hear the answer, and
@@ -23,7 +24,7 @@ think, speak, draw), each with options that will keep changing: the research fou
 TTS vendors dead in 16 months, and model rankings that move every quarter. VISION says
 "every part that thinks is a slot the user fills."
 
-**Decision (proposed).** The assistant is built as stages, each behind a small Swift
+**Decision.** The assistant is built as stages, each behind a small Swift
 protocol in `Packages/MorseKit`, testable without the app and without a network, the way
 `SpeechToText` (ADR 0012) and `Cleanup` (ADR 0008) are today:
 
@@ -72,6 +73,13 @@ first mark".
    highlight, arrow, label, clear. Marks re-check their element's frame before drawing.
 3. **v3, whiteboard.** `node` and `edge` marks drawn on a board Morse lays out itself;
    voice interruption with echo cancellation.
+
+**Decided (2026-12-09).** Savi accepted the chain and the phases: v1 speaks, v2 points,
+v3 draws on a whiteboard. v1 builds Route (`MorsePipeline/Route.swift`), See
+(`MorseContext/ScreenReader.swift`, `ScreenPicture.swift`), Think (`MorseModels/Assistant.swift`
+and two adapters), Speak (`MorseVoice`, `MorseSpeech/KokoroVoice.swift`) and the glue
+(`MorseAgent/AssistantTurn.swift`). `Screen` and `TextToSpeech` live in `MorseCore` so the
+stages share them without depending on each other. Draw waits for v2 (ADR 0028).
 
 **Consequences.**
 

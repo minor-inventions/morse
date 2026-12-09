@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Re-pin Morse's speech models: writes Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift.
+"""Re-pin Morse's speech models and its voice: writes Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift.
 
 Run after bumping FluidAudio or moving a model to a newer Hugging Face commit, on a Mac
 where Morse (or `just test-e2e`) has downloaded every model with the new FluidAudio, and
@@ -29,6 +29,10 @@ PINS = [
     ("verbatim", "FluidInference/bark-3.0-coreml", "bark-3.0", "bark-3.0", MODELS),
     ("multilingual", "FluidInference/parakeet-ultra-coreml", "", "parakeet-ultra", MODELS),
     ("wordChecker", "FluidInference/parakeet-ctc-110m-coreml", "", "parakeet-ctc-110m-coreml", MODELS),
+    # The assistant's voice (docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md):
+    # Kokoro's Core ML chain, and the English pronunciation files beside it, from one repo.
+    ("kokoro", "FluidInference/kokoro-82m-coreml", "ANE", "kokoro-82m-coreml/ANE", MODELS),
+    ("kokoroPronunciation", "FluidInference/kokoro-82m-coreml", "", "kokoro", MODELS),
     ("cohereNano", "mlx-community/cohere-transcribe-2.0-nano-8bit", "", "cohere-transcribe-2.0-nano-8bit",
      MORSE_MODELS),
 ]

@@ -1,17 +1,18 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
 deciders: [Savi]
 area: [speech, dependencies, privacy, performance]
 supersedes: []
 extends: [0012]
 related: [0018, 0020, 0023, 0026]
-code: [docs/research/assistant.md, research/assistant/tts-apple/, research/assistant/bench_tts.py, research/assistant/notes/speech-out.md]
+code: [Packages/MorseKit/Sources/MorseVoice/, Packages/MorseKit/Sources/MorseSpeech/KokoroVoice.swift, docs/research/assistant.md, research/assistant/tts-apple/, research/assistant/bench_tts.py, research/assistant/notes/speech-out.md]
+note: "Savi, 2026-12-09: Kokoro through FluidAudio with Apple's voice while it downloads; stop with the key, Esc or the wake word; duck other audio; no follow-up listening. Built in v1, except ducking (see Decided)."
 ---
 
 # 27. Morse speaks answers through a replaceable voice, local by default, and stops the moment you interrupt
 
-Status: **proposed**, with four calls for Savi. Research:
+Status: **accepted** 2026-12-09; Savi's calls and what v1 built are under Decided. Research:
 [`docs/research/assistant.md`](../research/assistant.md) §5;
 `research/assistant/notes/speech-out.md` (sources, comparison table).
 
@@ -35,7 +36,7 @@ misbehaves when mic and speakers are different devices, which on a Mac mini they
 are. Users reported ChatGPT's Mac voice mode cutting itself off on speakers, hearing its own
 voice.
 
-**Decision (proposed).**
+**Decision.**
 
 - **`TextToSpeech` protocol in `MorseVoice`**, mirroring `SpeechToText`: a sentence in,
   audio buffers and word times out (estimated from the text when the engine gives none).
@@ -72,6 +73,21 @@ voice.
    - Not in v1; it widens when the mic is open, which ADR 0018 drew carefully.
      *(recommended)*
    - Yes, 5 s, with the listening state showing.
+
+**Decided (2026-12-09).** Savi took the recommendations: Kokoro through FluidAudio (pinned
+under ADR 0014, about 95 MB, not 330), Apple's best installed voice while it downloads; stop
+with the key, Esc or the wake word; ducking; no follow-up listening. v1 builds all of that
+except two things:
+
+- **No ducking yet.** macOS has no public way to lower other apps' audio short of Apple's
+  voice processing, which opens the mic. Opening the mic to duck is worse than not ducking;
+  revisit with the v3 echo work.
+- **The wake listener keeps listening while Morse speaks**, so saying the wake word stops the
+  answer. Morse's own voice could in theory wake it; the cost is a stopped answer, never a
+  paste. Pausing detection, as the decision first said, would take away the wake-word stop.
+
+`TextToSpeech` lives in `MorseCore` (like `SpeechToText`'s shared types); word timings wait
+for v2. `MorseVoice` splits the streamed answer into sentences and plays them in order.
 
 **Consequences.** Speaking adds a playback path to an app that only recorded; the wake
 listener and the speaker must agree on who holds the audio device (one owner, as ADR 0020

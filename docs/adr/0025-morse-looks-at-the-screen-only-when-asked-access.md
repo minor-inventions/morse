@@ -1,17 +1,18 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
 deciders: [Savi]
 area: [privacy, permissions, network, ui]
 supersedes: []
 extends: [0013, 0016, 0017]
 related: [0011, 0023, 0024, 0026]
-code: [docs/research/assistant.md, research/assistant/ax-walk/, research/assistant/ocr/, research/assistant/notes/screen-and-overlay.md]
+code: [Packages/MorseKit/Sources/MorseContext/ScreenReader.swift, Packages/MorseKit/Sources/MorseContext/ScreenPrivacy.swift, Packages/MorseKit/Sources/MorseContext/ScreenPicture.swift, Packages/MorseKit/Sources/MorseCore/Screen.swift, docs/research/assistant.md, research/assistant/ax-walk/, research/assistant/ocr/, research/assistant/notes/screen-and-overlay.md]
+note: "Savi, 2026-12-09: calls 1-3 as recommended (text on screen by default, a picture only when turned on; the front window; the screen with every question). Built in v1; the looking state reuses the pill and mark until the concept-loop."
 ---
 
 # 25. Morse looks at the screen only when asked, Accessibility first and one screenshot when allowed
 
-Status: **proposed**, with four calls for Savi. Research:
+Status: **accepted** 2026-12-09; Savi's calls and what v1 built are under Decided. Research:
 [`docs/research/assistant.md`](../research/assistant.md) §3 and §7.
 
 **Context.** To answer "what's on the screen?" and to point at things, Morse needs what is
@@ -35,7 +36,7 @@ Prior art splits the same way: the screen products people accept look on request
 visible indicator (ChatGPT's "take a look", Gemini in Chrome's glowing edge); the ones that
 captured continuously (Recall, Rewind) met a backlash.
 
-**Decision (proposed).**
+**Decision.**
 
 - **One look per assistant request**, started at key-down or wake so it's ready when the
   question is: the front window's Accessibility elements (time-limited to 150 ms, then
@@ -73,6 +74,14 @@ captured continuously (Recall, Rewind) met a backlash.
      0.5–1.5 s)*
    - Only when the model calls a `look` tool.
 4. **The looking state's shape**: through `concept-loop`, with the overlay (ADR 0028).
+
+**Decided (2026-12-09).** Savi took calls 1–3 as recommended: the front window's
+Accessibility text by default (no new permission), a screenshot only when "Also send a
+picture of the window" is turned on (off by default; Screen Recording is asked for only when the user
+turns it on), sent with every question while on. v1 reads at most 300 elements, 12,000
+characters and 150 ms of walking; password fields are named but never read; with secure input
+on or a password manager in front (ADR 0016) Morse says so and reads and sends nothing. The
+looking state is the pill's and the mark's working look until the concept-loop on the overlay.
 
 **Consequences.** v1 needs no new permission. Pointing works where Accessibility does,
 which covers native apps, Safari, Chrome and terminals; Electron apps need Morse to switch

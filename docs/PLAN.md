@@ -4,7 +4,7 @@
 mattpocock/skills line by line, plus research on the dictation and assistant market. Decisions
 marked **needs Savi** wait for a yes.*
 
-## Status, 2026-12-07
+## Status, 2026-12-09
 
 The rest of this file is the plan as written on 2026-11-23. This section says where it
 stands; update it in the PR that changes it.
@@ -33,12 +33,17 @@ stands; update it in the PR that changes it.
 - **Wake word:** decided (ADR 0018) and built in the app behind a test switch, off by
   default (ADR 0020, `MorseWake`), on LiveKit's stock "hey Jarvis" model until "hey Morse" is
   trained with Savi's LiveKit account. Ships to testers only after his voice test passes.
+- **Stage 2, show me, v1 (speak):** built, off until a brain is picked in Settings →
+  Assistant (ADR 0023–0027). ⌥⇧Space or "<wake phrase>, ask …" asks about the front
+  window; the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
+  Kokoro (Apple's voice until it downloads). Not yet: ducking, pointing (v2), the
+  whiteboard (v3, ADR 0028).
 - **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
   0009, step 2), and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models
   are Swift data for now: `SpeechModel` and `CleanupProvider.all`), per-package `AGENTS.md`
   files (there's one `MorseKit` package with a target per area), `skills/`, issue forms, and
-  the `MorseAgent`, `MorseVoice`, `MorseOverlay` and `MorseServer` targets.
+  the `MorseOverlay` and `MorseServer` targets.
 
 ## What the research says
 

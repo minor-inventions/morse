@@ -9,6 +9,9 @@ extension KeyboardShortcuts.Name {
     /// Esc, registered only while Morse is listening, so it doesn't also
     /// reach the app in front.
     static let cancelListening = Self("cancelListening")
+    /// The assistant key, ⌥⇧Space, registered only while an assistant model is picked
+    /// (docs/adr/0024-the-way-a-request-starts-decides-dictation-or-as.md).
+    static let ask = Self("ask")
 }
 
 /// Watches for the dictation keys anywhere on the Mac and reports them as
@@ -21,11 +24,13 @@ extension KeyboardShortcuts.Name {
 @MainActor
 final class KeyMonitor {
     var onEvent: (Trigger.Event) -> Void = { _ in }
+    /// The assistant key went down (true) or up.
+    var onAsk: (Bool) -> Void = { _ in }
 
     /// Ignore every key, while Settings records a new shortcut.
     var paused = false {
         didSet {
-            let names: [KeyboardShortcuts.Name] = [.dictate, .dictateTap, .cancelListening]
+            let names: [KeyboardShortcuts.Name] = [.dictate, .dictateTap, .cancelListening, .ask]
             paused ? KeyboardShortcuts.disable(names) : KeyboardShortcuts.enable(names)
         }
     }
@@ -42,6 +47,16 @@ final class KeyMonitor {
         // Never left on from a previous run that quit while listening.
         KeyboardShortcuts.setShortcut(nil, for: .cancelListening)
         KeyboardShortcuts.onKeyDown(for: .cancelListening) { [weak self] in self?.onEvent(.escape) }
+        KeyboardShortcuts.setShortcut(nil, for: .ask)
+        KeyboardShortcuts.onKeyDown(for: .ask) { [weak self] in self?.onAsk(true) }
+        KeyboardShortcuts.onKeyUp(for: .ask) { [weak self] in self?.onAsk(false) }
+    }
+
+    /// The assistant key: ⌥⇧Space while an assistant model is picked, nothing otherwise.
+    func useAsk(_ on: Bool) {
+        let key = Shortcut.askKey.hotkey
+        guard (KeyboardShortcuts.getShortcut(for: .ask) != nil) != on else { return }
+        KeyboardShortcuts.setShortcut(on ? key : nil, for: .ask)
     }
 
     /// Watching every key and click is only needed for a lone modifier, to

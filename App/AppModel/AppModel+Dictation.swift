@@ -15,6 +15,7 @@ extension AppModel {
         guard phase == .idle || phase == .problem else { return trigger.reset() }
         guard micAllowed() else { return trigger.reset() }
         phase = .listening
+        start = asking ? .assistantKey : pendingWake != nil ? .wake : .dictationKey
         lookUpContext()
         take += 1
         let take = take
@@ -50,6 +51,11 @@ extension AppModel {
         let secureInputOn = IsSecureEventInputEnabled()
         secureInput = SecureInput.isSecret(front: front)
         passwordField = FocusedField.isPassword()
+        // Only the router needs it (ADR 0024), and only with an assistant to route to.
+        // A wake start only: the keys decide on their own, so they skip the Accessibility calls.
+        editableFocused = assistant.isOn && start == .wake ? FocusedField.isEditable() : true
+        screen = nil
+        if start == .assistantKey { startLooking() }
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
         log.info(
             "front: \(self.frontBundleID ?? "none", privacy: .public) as \(self.place.rawValue, privacy: .public), password field \(self.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.secureInput, privacy: .public)"
@@ -98,6 +104,7 @@ extension AppModel {
     /// the two minutes that stopped it) is cut first: silence never reaches a model.
     func finish(trimQuiet: Bool) {
         guard phase == .listening else { return }
+        released = .now
         let trace = Trace()
         self.trace = trace
         phase = .working
@@ -150,6 +157,7 @@ extension AppModel {
             if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
             let result = try await pipeline.run(
                 samples, context: context, mode: Mode(cleanup, secret: secret), trace: trace, edges: edges,
+                routing: Routing(start: start, editableFocused: editableFocused, assistantOn: assistant.isOn),
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted() } })
             switch result.outcome {
             case .skip(.micBlocked):
@@ -160,6 +168,8 @@ extension AppModel {
             case .skip(.noWords):
                 phase = .idle
                 status = "Didn't catch any words."
+            case .ask(let question):
+                ask(question)
             case .paste(let text):
                 await paste(
                     text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero,

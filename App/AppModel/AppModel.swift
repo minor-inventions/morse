@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import Carbon
+import MorseAgent
 import MorseAudio
 import MorseContext
 import MorseCore
@@ -9,6 +10,7 @@ import MorseKeys
 import MorseModels
 import MorsePipeline
 import MorseSpeech
+import MorseVoice
 import MorseWake
 import Observation
 
@@ -22,7 +24,9 @@ import Observation
 @MainActor
 @Observable
 final class AppModel {
-    enum Phase { case loading, idle, listening, working, problem }
+    /// `looking`: the assistant has a question and waits for the model's first words;
+    /// `answering`: it's speaking (`AppModel+Assistant.swift`).
+    enum Phase { case loading, idle, listening, working, problem, looking, answering }
 
     var phase = Phase.loading {
         didSet {
@@ -84,7 +88,7 @@ final class AppModel {
         switch phase {
         case .idle: .idle
         case .listening: .listening
-        case .loading, .working: .working
+        case .loading, .working, .looking, .answering: .working
         case .problem: .problem
         }
     }
@@ -167,6 +171,27 @@ final class AppModel {
     let wakeTesting = AppDefaults.shared.bool(forKey: AppModel.wakeTestingKey)
     /// Listens for the wake word while the setting is on: owns the mic then.
     var wakeListener: WakeListener?
+    /// Settings → Assistant: off, a cloud model, or a server on this Mac (ADR 0026).
+    let assistant = AssistantSettings(defaults: AppDefaults.shared)
+    /// How this request started, for routing (ADR 0024), and whether a text field had
+    /// focus at key-down or wake; nil when Morse couldn't tell.
+    var start = Route.Start.dictationKey
+    var editableFocused: Bool?
+    /// The assistant key is down or listening: the trigger is the assistant's until it's idle.
+    var asking = false
+    /// When the last request's recording ended: where "end of question → first audio" starts.
+    var released = ContinuousClock.now
+    /// The look at the front window for this question (ADR 0025), started at key-down for
+    /// the assistant key, after routing for the wake word.
+    var screen: Task<Screen?, Never>?
+    /// The question being answered, and the speaker playing it: cancelled to stop.
+    var answering: Task<Void, Never>?
+    var speaker: Speaker?
+    /// Kokoro once it's loaded (ADR 0027); Apple's voice until then.
+    var kokoro: KokoroVoice?
+    var loadingVoice: Task<Void, Never>?
+    let appleVoice = AppleVoice()
+
     /// The wake that's about to start a dictation, and the one that started this one
     /// (nil when the key did).
     var pendingWake: Wake?
@@ -184,6 +209,7 @@ final class AppModel {
         trigger = Trigger(.oneKey(lone: false))
         if keepHistory { recent = history.load() }
         keyMonitor.onEvent = { [weak self] event in self?.handle(event) }
+        keyMonitor.onAsk = { [weak self] down in self?.askKey(down: down) }
         useKeys()
         Task { await prepare() }
         pill.onClick = { [weak self] in self?.handle(.click) }
@@ -217,6 +243,7 @@ final class AppModel {
             status = "Ready. \(howTo)"
             checkKeyAccess()
             useWakeWord(asking: false)
+            useAssistant()
         } else {
             fail(speechModels.failedCheck ? .modelDidntMatch : .modelFailed, detail: speechModels.failure)
         }

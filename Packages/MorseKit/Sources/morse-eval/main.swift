@@ -197,7 +197,7 @@ func main() async throws {
         let dictation = try await pipeline.run(samples, context: context, mode: .dictate)
         let heard: String
         switch dictation.outcome {
-        case .paste(let text): heard = text
+        case .paste(let text), .ask(let text): heard = text
         case .skip(let reason): heard = "(nothing: \(reason))"
         }
         let misses = prompt.codeWords.compactMap { Score.miss($0, in: heard) }

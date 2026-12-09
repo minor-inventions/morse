@@ -1,0 +1,65 @@
+import Foundation
+import MorseContext
+import MorseCore
+
+/// What the user was looking at when they pressed the key. Read on keypress only.
+public struct Context: Sendable, Equatable {
+    public var frontApp: FrontApp?
+    /// What kind of place the text goes to, which decides the rules that run.
+    /// From `frontApp` unless set: evals and tests set it directly.
+    public var place: Place
+    /// Words from what's in front, like the names in the project Claude Code
+    /// is working on. The pipeline's own word sources win where both say the same thing.
+    public var words: WordList
+
+    public init(frontApp: FrontApp? = nil, place: Place? = nil, words: WordList = .empty) {
+        self.frontApp = frontApp
+        self.place = place ?? Place(frontApp)
+        self.words = words
+    }
+}
+
+extension Context {
+    /// What's in front, with the names in its project when it's a terminal
+    /// (Claude Code's folder or a shell's repository) or the Claude app (its Code
+    /// sessions' projects, ADR 0022), and the code names around the cursor in a code
+    /// place. `nearby` reads that text (`NearbyText.read`); the caller passes nil
+    /// in a password field or under secure input. Takes up to a project scan,
+    /// so it's started on key down.
+    public static func lookUp(
+        _ front: FrontApp?, with lookup: ProjectLookup, nearby: (@Sendable () -> String?)? = nil
+    ) async -> Context {
+        var context = Context(frontApp: front)  // its place, from the bundle ID
+        // Only where code is typed: in Notes or Mail, Morse doesn't read the field at all.
+        // Read alongside the project scan, so a slow app can't hold up the project's words.
+        let reading = Place.code.contains(context.place) ? nearby : nil
+        let nearbyText = Task.detached { reading?().map(NearbyNames.words(in:)) }
+        var project: WordList?
+        if let front, ProjectLookup.looksUp(front) { project = await lookup.lookUp(front)?.words }
+        context.words = await nearbyText.value ?? .empty
+        // The project's names win over what happens to be on screen.
+        if let project { context.words = context.words.adding(project) }
+        return context
+    }
+
+    /// `lookup`'s context if it's ready within `limit`, else nil. After a quick
+    /// tap the scan may still be running: the text is pasted without the
+    /// project's words rather than late, and the scan finishes for next time.
+    public static func ready(_ lookup: Task<Context, Never>, within limit: Duration) async -> Context? {
+        // Not a task group: a group waits for every child, so it would wait for the scan anyway.
+        let once = Once()
+        return await withCheckedContinuation { continuation in
+            let timer = Task {
+                try? await Task.sleep(for: limit)
+                if once.claim() { continuation.resume(returning: nil) }
+            }
+            Task {
+                let context = await lookup.value
+                if once.claim() {
+                    timer.cancel()
+                    continuation.resume(returning: context)
+                }
+            }
+        }
+    }
+}

@@ -29,7 +29,7 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | `just scoreboard` | The next row of `docs/quality/scoreboard.md`, checked against `docs/quality/budgets.json`; fails if a number is over. Alone: the eval sets, then three of them again with names around (`--project .`, a screen from `evals/screens/`). `--model cohere-nano` scores that engine against its own budgets. `--cleanup` adds cleanup quality and meaning-guard rejections (a key, fractions of a cent). `--live` adds release → paste, cold start, memory and idle energy (takes over the keyboard ~6 min; stops if secure input is on). The release skill runs both |
 | `just record-evals` | Record your own voice reading the test prompts, for `just eval --mine`. Clips stay in Application Support. `--redo <id>` records one again |
 | `just run` | Build and (re)launch the app. `just build` builds only; `just gen` only regenerates `Morse.xcodeproj` |
-| `just snapshots <folder>` | Debug build, then the popover, every Settings section and every pill state saved as PNGs, for PR evidence. `MORSE_SNAPSHOT_LISTEN=1` etc. after the folder (`App/Snapshots.swift`). Quits Morse when done |
+| `just snapshots <folder>` | Debug build, then the popover, every Settings section and every pill state saved as PNGs, for PR evidence. `MORSE_SNAPSHOT_LISTEN=1` etc. after the folder (`App/Snapshots.swift`); `MORSE_SNAPSHOT_FILM=only` films the pill's transitions instead, and `scripts/pill-film.sh <folder>` turns them into GIFs and MP4s. Quits Morse when done |
 | `just install` | Release build into /Applications. What you dictate with daily should come from here: Debug transcribes 2–4× slower |
 | `just release <version>` | Signed, notarized DMG and update feed for testers, in `.build/release/`. Uploads nothing. Needs Savi's certificate and keys, in the release keychain (`scripts/release-keychain.sh status`); asks for its password once. `--dry-run` works without. Steps: `docs/RELEASING.md` |
 | `just live-test` | No voice needed: Morse plays `say` recordings in place of the mic while a script holds Left ⌥ and reads TextEdit. Endings kept and release → paste, median and worst. `--quiet`, `--mode hold\|tap`, `--speakers` (real mic, quiet room), `--app <name>` (the focused field there; `--open scripts/qa/field.html` etc.), `--say <sentence>`; also checks what the clipboard holds after and the place Morse picked (`docs/qa/compat-matrix.md`). `just live-test-release` for an optimized build. `--cleanup` adds a cleanup-path group, `--idle N` measures idle CPU and energy, `--json <file>` writes numbers (with cold start and memory) for `just scoreboard`. Takes over the keyboard: only when the Mac is free |
@@ -59,15 +59,16 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, word lists, text rules (`docs/adr/0005-text-stages.md`), logging |
 | ↳ `MorseAudio` | Mic capture, converted to 16 kHz mono as it arrives |
 | ↳ `MorseSpeech` | `SpeechToText` protocol and its engines: Parakeet via FluidAudio, Cohere Nano via MLX (ADR 0030); `SpeechEngines` picks one per model |
-| ↳ `MorseContext` | What the user is looking at: front app, the names in the project a terminal is in (Claude Code's folder or a shell's repository, ADR 0019) or the Claude app's Code sessions work in (ADR 0022), and code names near the cursor in code places (ADR 0017); selection, screen later |
+| ↳ `MorseContext` | What the user is looking at: front app, the names in the project a terminal is in (Claude Code's folder or a shell's repository, ADR 0019) or the Claude app's Code sessions work in (ADR 0022), and code names near the cursor in code places (ADR 0017); the front window's text and picture for the assistant (ADR 0025) |
 | ↳ `MorseCodeWords` | The code-words stage: `AppModel.swift`, `SpeechToText`, `recorder.stop` from words heard right but written as English (ADR 0017), and near misses of the project's or screen's real names, a blurred "dot swift" too (ADR 0019, 0022) |
 | ↳ `MorseInsert` | Paste into the front app (the dictation stays on the clipboard; after a password, the old clipboard goes back), Accessibility check |
 | ↳ `MorseKeys` | Shortcuts, and hold-or-tap: key presses in, listen / finish / discard out |
-| ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
+| ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), the assistant's brains (ADR 0026), model list, keys in the Keychain |
 | ↳ `MorseWake` | The wake word: LiveKit WakeWord's detector on the mic, a 3 s rolling buffer, the hand-over to the recorder, and when a woken dictation ends (ADR 0020). Model in the bundle |
-| ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
+| ↳ `MorsePipeline` | Clip in, text to paste (or why not) out, or a question for the assistant (`Route.swift`, ADR 0024). The app and `just eval` both run it |
+| ↳ `MorseVoice`, `MorseAgent` | The assistant (ADR 0023): sentences from a streamed answer, the speaker and Apple's voice; one turn from question to spoken answer. Brains are in `MorseModels`, Kokoro in `MorseSpeech`, the screen in `MorseContext` |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
-| `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pin-models.py` (re-pins the speech models, ADR 0014) |
+| `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pill-film.sh` (the pill's videos), `pin-models.py` (re-pins the speech models, ADR 0014) |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
 | `Tools/speech-bench/`, `research/` | Throwaway measuring tools (speech engines; `research/wake-word/` for the wake word, with `livekit/train.sh` to train it and `stage/` to bench the app's stage; `research/asr-cohere/` for Cohere Transcribe; `research/assistant/` for the assistant, with the drawing prototype), never linked into the app |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
@@ -76,8 +77,7 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | `docs/` | Plan, releasing, decisions (`docs/adr/`), research, the release scoreboard and its budgets (`docs/quality/`). Map of every doc: `docs/README.md` |
 | `SCOPE.md`, `.out-of-scope/` | What we're building now, and ideas we've said no to (with why) |
 
-Planned targets (`MorseAgent`, `MorseVoice`, `MorseOverlay`, `MorseServer`) get
-created when their stage starts, not before.
+Planned targets (`MorseOverlay`, `MorseServer`) get created when their stage starts, not before.
 
 ## How work happens
 
@@ -115,7 +115,7 @@ measured.
   or tapped on until tapped off (● shows the whole time), or the wake word turned on (the mic
   stays open; before the phrase, audio lives only in a 3 s rolling memory buffer, ADR 0020).
   What the user says stays on their Mac: history is kept locally (`docs/adr/0013-local-history.md`)
-  and dictated text never goes into logs. The only thing that leaves is the cleanup call they
+  and dictated text never goes into logs. The only things that leave are the cleanup and assistant calls they
   turned on. No network calls except model downloads and providers the user chose. A new kind
   of network call needs an ADR in `docs/adr/` (`just network-guard` checks). Text Morse pastes
   is marked transient so clipboard managers skip it. One exception: `just record-evals` stores

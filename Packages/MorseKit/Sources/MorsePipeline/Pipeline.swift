@@ -27,68 +27,6 @@ extension Mode {
     }
 }
 
-/// What the user was looking at when they pressed the key. Read on keypress only.
-public struct Context: Sendable, Equatable {
-    public var frontApp: FrontApp?
-    /// What kind of place the text goes to, which decides the rules that run.
-    /// From `frontApp` unless set: evals and tests set it directly.
-    public var place: Place
-    /// Words from what's in front, like the names in the project Claude Code
-    /// is working on. The pipeline's own word sources win where both say the same thing.
-    public var words: WordList
-
-    public init(frontApp: FrontApp? = nil, place: Place? = nil, words: WordList = .empty) {
-        self.frontApp = frontApp
-        self.place = place ?? Place(frontApp)
-        self.words = words
-    }
-}
-
-extension Context {
-    /// What's in front, with the names in its project when it's a terminal
-    /// (Claude Code's folder or a shell's repository) or the Claude app (its Code
-    /// sessions' projects, ADR 0022), and the code names around the cursor in a code
-    /// place. `nearby` reads that text (`NearbyText.read`); the caller passes nil
-    /// in a password field or under secure input. Takes up to a project scan,
-    /// so it's started on key down.
-    public static func lookUp(
-        _ front: FrontApp?, with lookup: ProjectLookup, nearby: (@Sendable () -> String?)? = nil
-    ) async -> Context {
-        var context = Context(frontApp: front)  // its place, from the bundle ID
-        // Only where code is typed: in Notes or Mail, Morse doesn't read the field at all.
-        // Read alongside the project scan, so a slow app can't hold up the project's words.
-        let reading = Place.code.contains(context.place) ? nearby : nil
-        let nearbyText = Task.detached { reading?().map(NearbyNames.words(in:)) }
-        var project: WordList?
-        if let front, ProjectLookup.looksUp(front) { project = await lookup.lookUp(front)?.words }
-        context.words = await nearbyText.value ?? .empty
-        // The project's names win over what happens to be on screen.
-        if let project { context.words = context.words.adding(project) }
-        return context
-    }
-
-    /// `lookup`'s context if it's ready within `limit`, else nil. After a quick
-    /// tap the scan may still be running: the text is pasted without the
-    /// project's words rather than late, and the scan finishes for next time.
-    public static func ready(_ lookup: Task<Context, Never>, within limit: Duration) async -> Context? {
-        // Not a task group: a group waits for every child, so it would wait for the scan anyway.
-        let once = Once()
-        return await withCheckedContinuation { continuation in
-            let timer = Task {
-                try? await Task.sleep(for: limit)
-                if once.claim() { continuation.resume(returning: nil) }
-            }
-            Task {
-                let context = await lookup.value
-                if once.claim() {
-                    timer.cancel()
-                    continuation.resume(returning: context)
-                }
-            }
-        }
-    }
-}
-
 /// The near-miss matcher for the dictation under way, built at key-down
 /// (`Pipeline.prepare`) rather than between key release and paste, and dropped once used.
 private final class NearMissCache: Sendable {
@@ -114,7 +52,7 @@ private final class Flag: Sendable {
 }
 
 /// True for the first caller only, from any thread.
-private final class Once: Sendable {
+final class Once: Sendable {
     private let claimed = Mutex(false)
 
     func claim() -> Bool {
@@ -128,6 +66,8 @@ private final class Once: Sendable {
 /// What to do with a clip: paste some text, or why not.
 public enum Outcome: Sendable, Equatable {
     case paste(String)
+    /// A question for the assistant (`Route`): answered out loud, never pasted.
+    case ask(String)
     case skip(Skip)
 }
 
@@ -241,9 +181,11 @@ public struct Pipeline: Sendable {
     /// gets a span for each stage.
     /// `cleaningStarted` is called once, as the text goes to the cleanup model.
     /// `edges`: what a wake-word dictation cuts off its own text, before any other stage.
+    /// `routing`: whether this may be a question for the assistant; a question comes back as
+    /// `.ask`, straight after transcribing, and goes through no text stage and no cleanup.
     public func run(
         _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil, edges: SpokenEdges? = nil,
-        cleaningStarted: @escaping @Sendable () -> Void = {}
+        routing: Routing? = nil, cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         let trace = trace ?? Trace()
         // Too short to tell a blocked mic from a quick press.
@@ -266,7 +208,18 @@ public struct Pipeline: Sendable {
         // The engine's own way of writing, made Morse's ("2 minutes" → "two minutes"), so
         // every later stage sees what Parakeet would have written.
         let styled = speech.style.rules.isEmpty ? said : speech.style.apply(said, in: context.place).text
-        let heard = edges?.apply(to: styled) ?? styled
+        var heard = edges?.apply(to: styled) ?? styled
+        if let routing {
+            switch Route.decide(
+                start: routing.start, heard: heard, editableFocused: routing.editableFocused,
+                assistantOn: routing.assistantOn)
+            {
+            case .ask(let question):
+                let outcome: Outcome = question.isEmpty ? .skip(.noWords) : .ask(question)
+                return Dictation(outcome: outcome, took: started.duration(to: .now))
+            case .dictate(let text): heard = text
+            }
+        }
         let spelled = trace.measure("spelling") { list.revise(heard) }
         let rulesStarted = ContinuousClock.now
         // Real names the model almost heard ("app modal dot switch" → AppModel.swift), from

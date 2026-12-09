@@ -1,0 +1,168 @@
+import Foundation
+import Synchronization
+import Testing
+
+@testable import MorseAgent
+@testable import MorseCore
+@testable import MorseModels
+@testable import MorseVoice
+
+/// A model that writes `pieces`, waiting `gap` before each, then fails with `error` if set.
+private struct FakeAssistant: Assistant {
+    let name = "Fake"
+    let pieces: [String]
+    var gap: Duration = .zero
+    var error: AssistantError?
+
+    func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                for piece in pieces {
+                    if gap > .zero { try? await Task.sleep(for: gap) }
+                    if Task.isCancelled { return continuation.finish(throwing: CancellationError()) }
+                    continuation.yield(piece)
+                }
+                continuation.finish(throwing: error)
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
+/// Writes one sentence and the start of the next, then waits (up to 10 s) for the first one
+/// to be played before writing the rest.
+private final class HeldBackAssistant: Assistant {
+    let name = "Fake"
+    let output: FakeOutput
+    let sawFirstSentencePlayed = Mutex(false)
+    init(output: FakeOutput) { self.output = output }
+
+    func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                continuation.yield("First sentence here. Second")
+                for _ in 0..<1000 where output.played.withLock({ $0.isEmpty }) {
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+                sawFirstSentencePlayed.withLock { $0 = !output.played.withLock { $0.isEmpty } }
+                continuation.yield(" one is slow to write.")
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
+/// A voice that "says" each sentence as one sample per character.
+private final class FakeVoice: TextToSpeech {
+    let name = "Fake"
+    let said = Mutex<[String]>([])
+    func speak(_ sentence: String) async throws -> SpokenAudio {
+        said.withLock { $0.append(sentence) }
+        return SpokenAudio(samples: Array(repeating: 0.1, count: sentence.count), sampleRate: 24_000)
+    }
+}
+
+/// Records what it was asked to play. `drain` waits until `release` (or `stop`), like a
+/// long answer still playing.
+private final class FakeOutput: AudioOutput {
+    let played = Mutex<[Int]>([])
+    let stops = Mutex(0)
+    private let waiting = Mutex<[CheckedContinuation<Void, Never>]>([])
+    let holds: Bool
+
+    init(holds: Bool = false) { self.holds = holds }
+
+    func play(_ audio: SpokenAudio) async throws { played.withLock { $0.append(audio.samples.count) } }
+    func drain() async {
+        guard holds else { return }
+        await withCheckedContinuation { continuation in waiting.withLock { $0.append(continuation) } }
+    }
+    func stop() async {
+        stops.withLock { $0 += 1 }
+        release()
+    }
+    func release() {
+        for continuation in waiting.withLock({ list in
+            defer { list = [] }; return list
+        }) { continuation.resume() }
+    }
+}
+
+@Suite struct AssistantTurnTests {
+    @Test("Each sentence is spoken in order, and the whole answer is kept for history")
+    func speaksInOrder() async {
+        let voice = FakeVoice()
+        let output = FakeOutput()
+        let turn = AssistantTurn(
+            assistant: FakeAssistant(pieces: ["It's a pricing ", "page. It lists ", "two plans."]), voice: voice,
+            output: output, provider: "Fake")
+        let answer = await turn.run(Question(text: "What's this?"))
+        #expect(voice.said.withLock { $0 } == ["It's a pricing page.", "It lists two plans."])
+        #expect(output.played.withLock { $0 } == [20, 19])
+        #expect(answer.text == "It's a pricing page. It lists two plans.")
+        #expect(answer.sentences == 2)
+        #expect(answer.error == nil && !answer.stopped)
+        #expect(answer.firstText != nil && answer.firstAudio != nil)
+    }
+
+    @Test("The first sentence plays while the model is still writing the rest")
+    func speaksBeforeTheEnd() async {
+        // The model holds back the rest of its answer until the first sentence has played,
+        // so the turn only finishes if it speaks early. No stopwatch: a busy Mac can't fail it.
+        let output = FakeOutput()
+        let model = HeldBackAssistant(output: output)
+        let turn = AssistantTurn(assistant: model, voice: FakeVoice(), output: output, provider: "Fake")
+        let answer = await turn.run(Question(text: "Go"))
+        #expect(model.sawFirstSentencePlayed.withLock { $0 })
+        #expect(answer.sentences == 2)
+    }
+
+    @Test("Stopping mid-answer stops the output at once and speaks nothing more")
+    func stop() async throws {
+        let voice = FakeVoice()
+        let output = FakeOutput(holds: true)
+        let turn = AssistantTurn(
+            assistant: FakeAssistant(pieces: ["One. ", "Two. ", "Three. ", "Four. "], gap: .milliseconds(300)),
+            voice: voice, output: output, provider: "Fake")
+        let running = Task { await turn.run(Question(text: "Count")) }
+        // Stop once the first sentence is out; the rest is still 300 ms per piece away.
+        for _ in 0..<1000 where voice.said.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
+        running.cancel()
+        let answer = await running.value
+        #expect(answer.stopped)
+        #expect(output.stops.withLock { $0 } >= 1)
+        let spokenAtStop = voice.said.withLock { $0.count }
+        #expect(spokenAtStop < 4)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(voice.said.withLock { $0.count } == spokenAtStop)
+    }
+
+    @Test("A failed model says so out loud, after whatever it had already said")
+    func errorSpoken() async {
+        let voice = FakeVoice()
+        let turn = AssistantTurn(
+            assistant: FakeAssistant(pieces: ["Half an answer"], error: .unreachable), voice: voice,
+            output: FakeOutput(),
+            provider: "the server on this Mac")
+        let answer = await turn.run(Question(text: "Hi"))
+        #expect(answer.error == .unreachable)
+        #expect(voice.said.withLock { $0 } == ["Half an answer", "I couldn't reach the server on this Mac."])
+    }
+
+    @Test("A question and its answer are one history entry, and old history files still load")
+    func history() throws {
+        var recent = RecentDictations()
+        recent.add("What's on my screen?", app: "Safari", answer: "A pricing page with two plans.")
+        let entry = try #require(recent.entries.first)
+        #expect(entry.text == "What's on my screen?")
+        #expect(entry.answer == "A pricing page with two plans.")
+        let round = try JSONDecoder().decode(
+            [RecentDictations.Entry].self, from: JSONEncoder().encode(recent.entries))
+        #expect(round == recent.entries)
+
+        let old = #"[{"id":1,"text":"Hello","app":"Notes","date":0}]"#
+        let loaded = try JSONDecoder().decode([RecentDictations.Entry].self, from: Data(old.utf8))
+        #expect(loaded.first?.answer == nil)
+    }
+}
