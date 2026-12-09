@@ -97,10 +97,11 @@ struct PinnedModelTests {
     }
 
     @Test(
-        "Every FluidAudio model: the Parakeet choices, the word checker and the voice, pinned to the repo and folder FluidAudio uses"
+        "Every FluidAudio model: the Parakeet choices, the word checker and the voices, pinned to the repo and folder FluidAudio uses"
     )
     func everyChoicePinned() throws {
-        var pinnings = try SpeechModel.all.filter { $0.engine == .parakeet }.map {
+        // Parakeet Ultra and Multilingual share one download.
+        var pinnings = try SpeechModel.all.filter { $0.engine == .parakeet && $0 != .ultra }.map {
             try #require(ParakeetSpeech.pinning($0))
         }
         pinnings.append(ParakeetSpeech.wordCheckerPinning)
@@ -109,6 +110,12 @@ struct PinnedModelTests {
             pinnings.append(
                 (pinned, "FluidInference/kokoro-82m-coreml", String(folder.path.split(separator: "Models/").last!)))
         }
+        // Phonon: one pack in the Pocket TTS repo (ADR 0034).
+        pinnings.append(
+            (
+                .phonon, "FluidInference/pocket-tts-coreml",
+                String(PhononVoice.folder.path.split(separator: "Models/").last!)
+            ))
         for (pinned, repo, folder) in pinnings {
             #expect(pinned.repo == repo)
             #expect(pinned.folder == folder)

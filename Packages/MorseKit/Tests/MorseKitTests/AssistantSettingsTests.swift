@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 import Testing
 
 @testable import MorseModels
@@ -27,6 +28,19 @@ private final class Keys: KeyStore, @unchecked Sendable {
         #expect(settings.brain == .off && !settings.isOn)
         #expect(!settings.seesPictures)
         #expect(throws: AssistantError.self) { try settings.makeAssistant() }
+    }
+
+    @Test("The voice on this Mac is Kokoro until the user picks Phonon, and the pick survives a restart")
+    func localVoice() {
+        let suite = "morse-assistant-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let first = AssistantSettings(defaults: defaults, keys: Keys())
+        #expect(first.localVoice == .kokoro)
+        first.localVoice = .phonon
+        #expect(AssistantSettings(defaults: defaults, keys: Keys()).localVoice == .phonon)
+        defaults.set("gone", forKey: "assistantLocalVoice")
+        #expect(AssistantSettings(defaults: defaults, keys: Keys()).localVoice == .kokoro)
     }
 
     @Test("OpenAI uses the key cleanup already saved for OpenAI: one key, one Keychain item")

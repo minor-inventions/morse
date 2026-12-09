@@ -19,6 +19,16 @@ extension TextRules {
     ])
 }
 
+extension TextRules {
+    /// Parakeet Ultra writes numbers the way Cohere does ("2 minutes", "8%"), so its English
+    /// entry runs the same rules (docs/adr/0034-users-pick-speech-providers-with-their-own-keys.md).
+    /// Ultra also joins spoken words with hyphens ("speech-to-text", "on-change") where Parakeet
+    /// Clean writes them apart, which the code-words stage already writes as code
+    /// (`SpeechToText`, `onChange`). In code places only, after Cohere's header rule.
+    public static let ultra = TextRules(
+        TextRules.cohere.rules + [TextRule(id: "ultra-hyphens", edits: CohereStyle.hyphenated)])
+}
+
 extension Place {
     public static let all = Set(Place.allCases)
 }
@@ -90,6 +100,14 @@ enum CohereStyle {
     static func flags(_ text: String) -> [Edit] {
         TextRules.edits(#"\b([a-z]{2,})-([A-Za-z])(?![\w-])"#, in: text) { match in
             notFlags.contains(match[1]) ? nil : match[1] + " -" + match[2]
+        }
+    }
+
+    /// "speech-to-text" → "speech to text": words of two letters or more joined by hyphens.
+    /// A number or a single letter keeps its hyphen ("gap-4", "up -d" stay for later stages).
+    static func hyphenated(_ text: String) -> [Edit] {
+        TextRules.edits(#"(?<![\w-])([a-z][a-z]+(?:-[a-z][a-z]+)+)(?![\w-])"#, in: text) { match in
+            match[1].replacingOccurrences(of: "-", with: " ")
         }
     }
 

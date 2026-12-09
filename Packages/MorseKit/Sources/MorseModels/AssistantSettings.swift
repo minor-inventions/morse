@@ -62,6 +62,9 @@ public final class AssistantSettings {
     /// Who speaks the answers: this Mac (Kokoro) by default, or a cloud voice with the
     /// user's key (docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md).
     public var voice: Voice { didSet { defaults.set(voice.rawValue, forKey: Keys.voice) } }
+    /// Which voice speaks on this Mac: Kokoro by default, or Phonon (ADR 0034). Also the
+    /// voice behind a cloud one when it fails.
+    public var localVoice: LocalVoice { didSet { defaults.set(localVoice.rawValue, forKey: Keys.localVoice) } }
     /// The Fish Audio voice's ID; blank is `FishAudioVoice.defaultVoice`.
     public var fishVoice: String { didSet { defaults.set(fishVoice, forKey: Keys.fishVoice) } }
     /// Bumped when a key is saved, so views asking `hasKey` update.
@@ -76,6 +79,7 @@ public final class AssistantSettings {
         static let pictures = "assistantPictures"
         static let voice = "assistantVoice"
         static let fishVoice = "assistantFishVoice"
+        static let localVoice = "assistantLocalVoice"
     }
 
     private let defaults: UserDefaults
@@ -92,6 +96,7 @@ public final class AssistantSettings {
         seesPictures = defaults.bool(forKey: Keys.pictures)
         voice = defaults.string(forKey: Keys.voice).flatMap(Voice.init(rawValue:)) ?? .mac
         fishVoice = defaults.string(forKey: Keys.fishVoice) ?? ""
+        localVoice = defaults.string(forKey: Keys.localVoice).flatMap(LocalVoice.init(rawValue:)) ?? .kokoro
     }
 
     public var isOn: Bool { brain != .off }
@@ -124,7 +129,7 @@ public final class AssistantSettings {
     /// The voices to pick from. Each cloud one needs the user's own key; the next ones
     /// (ElevenLabs, OpenAI, Cartesia) go here as cases, each with an adapter and an ADR row.
     public enum Voice: String, CaseIterable, Sendable {
-        /// Kokoro on this Mac, Apple's voice while it downloads. Nothing leaves.
+        /// The voice on this Mac the user picked (`localVoice`), Apple's while it downloads. Nothing leaves.
         case mac
         /// Fish Audio: each sentence's text goes to Fish Audio to be spoken.
         case fishAudio

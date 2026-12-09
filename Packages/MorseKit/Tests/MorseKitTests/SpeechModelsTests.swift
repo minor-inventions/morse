@@ -6,11 +6,13 @@ import Testing
 @testable import MorseSpeech
 
 @Suite struct SpeechModelCatalogTests {
-    @Test("Three Parakeet models and Cohere Nano are listed; Parakeet Clean stays first and the default")
+    @Test(
+        "Three Parakeet models, Cohere Nano and the Parakeet Ultra trial are listed; Parakeet Clean stays first and the default"
+    )
     func catalog() {
         #expect(
             SpeechModel.all.map(\.name) == [
-                "Parakeet Clean", "Parakeet Verbatim", "Parakeet Multilingual", "Cohere Nano",
+                "Parakeet Clean", "Parakeet Verbatim", "Parakeet Multilingual", "Cohere Nano", "Parakeet Ultra",
             ])
         #expect(SpeechModel.standard == .clean)
         #expect(Set(SpeechModel.all.map(\.id)).count == SpeechModel.all.count)
@@ -30,6 +32,17 @@ import Testing
             }
         }
         #expect(!ParakeetSpeech.supports(.cohereNano))
+    }
+
+    @Test("Parakeet Ultra runs Multilingual's files with English number rules; Multilingual keeps its digits")
+    func ultraStyle() throws {
+        let ultra = try #require(ParakeetSpeech.pinning(.ultra))
+        let multilingual = try #require(ParakeetSpeech.pinning(.multilingual))
+        #expect(ultra.pinned == multilingual.pinned)
+        #expect(
+            ParakeetSpeech.style(of: .ultra).rules.map(\.id) == TextRules.cohere.rules.map(\.id) + ["ultra-hyphens"])
+        #expect(ParakeetSpeech.style(of: .multilingual).rules.isEmpty)
+        #expect(ParakeetSpeech.style(of: .clean).rules.isEmpty)
     }
 
     @Test func findsAModelBySavedID() {
