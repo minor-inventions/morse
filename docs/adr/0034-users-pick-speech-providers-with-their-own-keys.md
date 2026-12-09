@@ -1,7 +1,8 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
 deciders: [Savi]
+note: "Savi accepted every recommendation on 2026-12-09: speech-to-text OpenAI-compatible batch first, then ElevenLabs Scribe and AssemblyAI; voices ElevenLabs next, then the OpenAI-shaped preset list, then Inworld or Cartesia; Phonon 31m as a second local voice; Parakeet Ultra as a trial; measure the clouds first."
 area: [speech, network, privacy, dependencies]
 supersedes: []
 extends: [0012, 0027]
