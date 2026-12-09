@@ -7,7 +7,7 @@ area: [ui, pipeline, privacy]
 supersedes: []
 extends: [0039, 0038]
 related: [0026, 0036, 0041]
-code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseOverlay/CanvasTheme.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, research/assistant/visuals/brief_local.py, docs/research/rich-visuals.md, research/assistant/rich-visuals/]
+code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseModels/CanvasBrief.swift, Packages/MorseKit/Sources/MorseOverlay/CanvasTheme.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, research/assistant/visuals/brief_local.py, docs/research/rich-visuals.md, research/assistant/rich-visuals/]
 ---
 
 # 42. Cloud canvases draw the thing itself in a semantic palette now, and can ask for one generated illustration later from a provider the user picks
