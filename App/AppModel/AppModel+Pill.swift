@@ -1,5 +1,6 @@
 import AppKit
 import MorseCore
+import MorsePipeline
 import MorseSpeech
 
 /// The pill at the bottom of the screen.
@@ -18,6 +19,7 @@ extension AppModel {
             case .answering: .answering
             }
         pill.key = keys.tapKey?.label ?? ""
+        pill.asking = phase == .listening && start.asks
         pill.show(
             Pill(
                 shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
@@ -50,5 +52,22 @@ extension AppModel {
                 self?.watchDownload()
             }
         }
+    }
+
+    /// Which kind of take just started, for VoiceOver: said only while it's running, so
+    /// nothing is heard otherwise (ADR 0037).
+    func announceStart() {
+        let what = start.asks ? "Asking" : "Dictating"
+        NSAccessibility.post(
+            element: NSApp as Any, notification: .announcementRequested,
+            userInfo: [.announcement: what, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
+    /// One soft tone when the wake word is heard: there was no key to feel, and the user may
+    /// not be looking at the pill. Keys and the end of a question make no sound (ADR 0035, 0037).
+    func playWakeTone() {
+        guard let tone = NSSound(named: "Tink")?.copy() as? NSSound else { return }
+        tone.volume = 0.3
+        tone.play()
     }
 }

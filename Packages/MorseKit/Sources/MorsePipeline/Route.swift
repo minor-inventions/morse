@@ -1,8 +1,9 @@
 import MorseCore
 
-/// Dictation or a question for the assistant, decided by how the request started and
-/// where the text would land, never by how the sentence sounds
-/// (docs/adr/0024-the-way-a-request-starts-decides-dictation-or-as.md).
+/// Dictation or a question for the assistant, decided only by how the request started:
+/// never by what's focused or how the sentence sounds
+/// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md, which replaced
+/// ADR 0024's focus rule and "type …").
 ///
 /// Pure: no window, key or clock, so every rule is a test.
 public enum Route: Sendable, Equatable {
@@ -13,36 +14,24 @@ public enum Route: Sendable, Equatable {
 
     /// How the request started.
     public enum Start: Sendable, Equatable {
-        /// The dictation key (⌥Space): always dictation.
+        /// The dictation key (⌥Space by default): always dictation.
         case dictationKey
-        /// The assistant key (⌥⇧Space): always the assistant.
+        /// The assistant key (⌥⇧Space by default): always the assistant.
         case assistantKey
-        /// The wake word: "ask …" or "type …" first decides; otherwise where it would land.
+        /// The wake word: always the assistant.
         case wake
+
+        /// Whether it starts a question.
+        public var asks: Bool { self != .dictationKey }
     }
 
-    /// The word after the wake phrase that makes it a question, and the one that makes it
-    /// dictation. Both are dropped from the text.
+    /// A habit word before a question ("Hey Jarvis, ask …"): dropped, never needed.
     public static let askWord = "ask"
-    public static let typeWord = "type"
 
     /// `heard`: the transcript with the wake phrase already cut (`SpokenEdges`).
-    /// `editableFocused`: a text field had focus when the request started; nil when Morse
-    /// couldn't tell, which counts as a field (dictation sent to a model is the worse
-    /// mistake). `assistantOn`: a model is picked; with none, everything is dictation.
-    public static func decide(start: Start, heard: String, editableFocused: Bool?, assistantOn: Bool) -> Route {
-        guard assistantOn else { return .dictate(heard) }
-        switch start {
-        case .dictationKey:
-            return .dictate(heard)
-        case .assistantKey:
-            return .ask(dropping(askWord, from: heard) ?? heard)
-        case .wake:
-            if let question = dropping(askWord, from: heard) { return .ask(question) }
-            if let text = dropping(typeWord, from: heard) { return .dictate(text) }
-            // Nowhere to paste: reading a page, a PDF, Finder. A question, then.
-            return editableFocused == false ? .ask(heard) : .dictate(heard)
-        }
+    public static func decide(start: Start, heard: String) -> Route {
+        guard start.asks else { return .dictate(heard) }
+        return .ask(dropping(askWord, from: heard) ?? heard)
     }
 
     /// `text` without `word` as its first word (any case, with its comma), and the next
@@ -57,16 +46,12 @@ public enum Route: Sendable, Equatable {
     }
 }
 
-/// How a request started and where it would land, for `Route` to decide dictation or
-/// assistant. Without one, `run` always dictates.
+/// How a request started, for `Route` to decide dictation or assistant. Without one, `run`
+/// always dictates.
 public struct Routing: Sendable, Equatable {
     public var start: Route.Start
-    public var editableFocused: Bool?
-    public var assistantOn: Bool
 
-    public init(start: Route.Start, editableFocused: Bool?, assistantOn: Bool) {
+    public init(start: Route.Start) {
         self.start = start
-        self.editableFocused = editableFocused
-        self.assistantOn = assistantOn
     }
 }

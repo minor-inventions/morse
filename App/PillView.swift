@@ -160,6 +160,13 @@ private struct VoiceFace: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            // A question, not dictation: a shape, so it reads without color (ADR 0037).
+            if model.asking {
+                Circle()
+                    .fill(.white)
+                    .frame(width: 6, height: 6)
+                    .transition(.pillFace(model.motion))
+            }
             LevelBars(levels: model.levels)
             if handsFree {
                 HStack(spacing: 8) {
@@ -186,7 +193,10 @@ private struct VoiceFace: View {
         .padding(.trailing, handsFree ? 5 : 12)
         .frame(height: 30)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(handsFree ? "Morse is listening hands-free" : "Morse is listening")
+        .accessibilityLabel(
+            model.asking
+                ? (handsFree ? "Morse is listening for a question hands-free" : "Morse is listening for a question")
+                : (handsFree ? "Morse is listening hands-free" : "Morse is listening"))
     }
 }
 

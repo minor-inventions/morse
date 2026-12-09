@@ -102,17 +102,21 @@ final class AppModel {
         didSet {
             guard keys != oldValue else { return }
             keys.save(to: AppDefaults.shared, key: Self.keysKey)
-            useKeys()
-            // Choosing a lone modifier: it's only heard with Accessibility. macOS
-            // shows nothing if it's already allowed. Never asked at launch, nor for
-            // the snapshot run's made-up keys.
-            if keys.needsAccessibility && !oldValue.needsAccessibility && !AppDefaults.snapshotting {
-                _ = Inserter.isAllowed(prompt: true)
-            }
-            // The old key's problem goes; the new keys are checked afresh.
-            if case .keyNeedsAccessibility = currentProblem { dismissProblem() }
-            keyAccess.reset()
-            checkKeyAccess()
+            keysChanged(from: oldValue, to: keys)
+        }
+    }
+
+    /// Preferences key for the assistant's keys
+    /// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md).
+    static let askKeysKey = "askKeys"
+
+    /// The assistant's keys: ⌥⇧Space unless changed. Saved, and used straight away when
+    /// changed; heard only while an assistant model is picked.
+    var askKeys: KeyBindings {
+        didSet {
+            guard askKeys != oldValue else { return }
+            askKeys.save(to: AppDefaults.shared, key: Self.askKeysKey)
+            keysChanged(from: oldValue, to: askKeys)
         }
     }
 
@@ -125,7 +129,16 @@ final class AppModel {
     let pill = PillPanel()
     /// Feeds the pill's voice level while listening.
     var levels: Task<Void, Never>?
-    var trigger: Trigger
+    /// Each action's own hold-and-tap state machine. The keys of one never reach the other's.
+    var dictateTrigger: Trigger
+    var askTrigger: Trigger
+    /// Whose trigger runs the take under way (or the last one).
+    var taking = Action.dictate
+    /// The trigger of the take under way.
+    var trigger: Trigger {
+        get { taking == .ask ? askTrigger : dictateTrigger }
+        set { if taking == .ask { askTrigger = newValue } else { dictateTrigger = newValue } }
+    }
     var timer: Task<Void, Never>?
     let recorder = Recorder()
     /// Starting the mic can take a few hundred ms. Doing it here, in order,
@@ -159,8 +172,9 @@ final class AppModel {
     /// How long key release → paste may wait for the project's words.
     static let longestContextWait: Duration = .milliseconds(100)
 
-    /// Settings → Keys: say the wake word to start dictating. Off by default (ADR 0018).
-    /// Listening keeps the mic open, so it only starts once the mic is allowed.
+    /// Settings → Keys → Assistant: say the wake word to ask. Off by default (ADR 0018), and
+    /// listening only while a model is picked (ADR 0037). Listening keeps the mic open, so it
+    /// only starts once the mic is allowed.
     var wakeWord: Bool {
         didSet {
             guard wakeWord != oldValue else { return }
@@ -174,12 +188,8 @@ final class AppModel {
     var wakeListener: WakeListener?
     /// Settings → Assistant: off, a cloud model, or a server on this Mac (ADR 0026).
     let assistant = AssistantSettings(defaults: AppDefaults.shared)
-    /// How this request started, for routing (ADR 0024), and whether a text field had
-    /// focus at key-down or wake; nil when Morse couldn't tell.
+    /// How this request started, which decides dictation or a question (ADR 0037).
     var start = Route.Start.dictationKey
-    var editableFocused: Bool?
-    /// The assistant key is down or listening: the trigger is the assistant's until it's idle.
-    var asking = false
     /// When the last request's recording ended: where "end of question → first audio" starts.
     var released = ContinuousClock.now
     /// The look at the front window for this question (ADR 0025), started at key-down for
@@ -212,8 +222,6 @@ final class AppModel {
     /// When a dictation the wake word started is over (`DictationEnd`), and the loop feeding it.
     var dictationEnd: DictationEnd?
     var ending: Task<Void, Never>?
-    /// This dictation ended on "done" and a short pause, so that "done" is cut from its text.
-    var endedOnDone = false
     /// Hears whether a woken question is finished (Smart Turn, ADR 0035); loaded with the
     /// wake word. Nil: woken turns end on today's 2 s rule.
     var turnDetector: SmartTurn?
@@ -229,13 +237,15 @@ final class AppModel {
     var speculation: (pause: Int, question: String, early: Task<(answer: EarlyAnswer, seen: Screen?)?, Never>)?
 
     init() {
-        keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
+        let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
+        keys = dictation
+        askKeys = Self.loadAskKeys(dictation: dictation)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
         wakeWord = AppDefaults.shared.bool(forKey: Self.wakeKey)
-        trigger = Trigger(.oneKey(lone: false))
+        dictateTrigger = Trigger(.oneKey(lone: false))
+        askTrigger = Trigger(.oneKey(lone: false))
         if keepHistory { recent = history.load() }
-        keyMonitor.onEvent = { [weak self] event in self?.handle(event) }
-        keyMonitor.onAsk = { [weak self] down in self?.askKey(down: down) }
+        keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         useKeys()
         Task { await prepare() }
         pill.onClick = { [weak self] in self?.handle(.click) }

@@ -64,8 +64,9 @@ added a "not" ([ADR 0005](docs/adr/0005-text-stages.md)).
 **Ask about the screen (optional, off by default).** Settings → Assistant picks a brain:
 OpenAI or Anthropic with the same key cleanup uses, or a server on your Mac that speaks
 OpenAI's API (such as `mlx_vlm.server` running Qwen3-VL-4B). Then press ⌥⇧Space and ask, or
-say the wake phrase and "ask …" ("Hey Jarvis, ask what's on my screen"); a wake word with no
-text field focused asks too. Morse reads the text of the window in front, sends it with your
+say the wake phrase ("Hey Jarvis, what's on my screen?"). The wake phrase only ever asks, and
+listens only while a brain is picked; ⌥Space only ever dictates. Both keys can be changed in
+Settings → Keys ([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Morse reads the text of the window in front, sends it with your
 question, and speaks the answer as it streams in. While it talks, it can point at what it's
 talking about: a ring, an arrow, a highlight or a short note drawn over the real window, each
 appearing as the sentence about it starts and gone 3 seconds after Morse stops. The model
@@ -75,7 +76,7 @@ it can't be sure, it draws nothing. The marks never take a click or a key, and t
 never drawn near a password field
 ([ADR 0028](docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md),
 [0032](docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md)). ⌥⇧Space, ⌥Space, Esc or the wake word stops
-it. The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
+it; the wake word then listens for your next question. The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
 until it's ready. Under Voice → Model you can pick Phonon instead (about 170 MB, also on your
 Mac), which starts speaking sooner. Or pick Fish Audio under Voice and paste your own Fish Audio key: each
 sentence of the answer goes to Fish Audio as text to be spoken, in its default voice, one
