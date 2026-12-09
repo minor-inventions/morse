@@ -52,6 +52,8 @@ extension AppModel {
             if let problem {
                 fail(.cleanup(problem))
             } else {
+                // The pill shows the bright mark a moment, so you see it landed.
+                pill.landed()
                 phase = .idle
                 status = summary
             }

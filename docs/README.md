@@ -35,6 +35,8 @@ that adds a doc.
 | [research/cohere-transcribe.md](research/cohere-transcribe.md) | Cohere Transcribe 2 and Nano against Parakeet on Morse's test sets: accuracy split as the scoreboard does, speed on Core ML, MLX and transformers, memory, noise, what adopting it would take | Before adding or switching a speech engine |
 | [research/speech-providers.md](research/speech-providers.md) | Parakeet against Deepgram and newer local speech models, measured on one Mac; what LiveKit is for | Before adding a speech engine, or planning the assistant or a remote stage |
 | [research/wake-word.md](research/wake-word.md) | Saying "hey Morse" instead of pressing the key: six detector families measured on one Mac, the mic dot, energy, how dictation ends, "Morse" vs "Hey Morse", hand tests | Before building the wake word, or any always-listening feature |
+| [design/pill-motion.md](design/pill-motion.md) | How the pill moves between states: one shape, the curves and times, every transition, Reduce Motion, how the assistant's states fit, and how to film it | Before changing the pill, or adding a state to it |
+| [design/audit.md](design/audit.md) | Every surface ranked by how much the gap is felt, December 2026 | Before polishing the UI |
 | [brand/](brand/) | The mark as SVG and the wordmark as PNG, drawn by `just brand` | When you need the logo |
 
 ## Elsewhere
