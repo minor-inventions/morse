@@ -1,0 +1,113 @@
+import Foundation
+
+/// The canvas stage (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md): a
+/// page a strong cloud brain writes in HTML while Morse talks. The panel opens the moment the
+/// brain names it, with its title and a loading state; Morse speaks an intro while the page is
+/// written; the page streams in top to bottom; later sentences light up its parts.
+@MainActor
+public protocol Page: AnyObject, Sendable {
+    /// The brain opened the canvas: the panel shows now, with the title and a loading state.
+    func open(_ title: String)
+    /// More of the page, as written.
+    func write(_ html: String)
+    /// A sentence started that lights up the parts marked `data-step="n"`.
+    func light(_ step: Int)
+    /// Speaking is over: it leaves after `BoardMotion.linger`.
+    func finish()
+    /// Stopped: it goes at once.
+    func clear()
+}
+
+/// Where the page is shown: the sandboxed web panel, or a fake in tests.
+@MainActor
+public protocol PageCanvas: AnyObject {
+    func open(_ title: String)
+    /// The whole page so far: the canvas shows what's new.
+    func show(_ html: String)
+    func light(_ step: Int)
+    /// It leaves the way it came.
+    func fade()
+    /// It's gone, now.
+    func clear()
+}
+
+/// The rules for when the canvas shows and goes, like the board's: one an answer, leaves
+/// `linger` after speaking ends, a stop clears it at once. Writes are batched to at most one
+/// update every `every`, so a fast stream doesn't redraw the page for every few characters.
+@MainActor
+public final class PageStage: Page {
+    private let canvas: any PageCanvas
+    private let linger: Duration
+    private let every: Duration
+    private var leaving: Task<Void, Never>?
+    private var pending: Task<Void, Never>?
+    private var spoken = false
+    public private(set) var opened = false
+    /// The page so far, for tests.
+    public private(set) var html = ""
+    /// The most a page may be; anything past it is dropped.
+    public static let longest = 200_000
+
+    public init(canvas: any PageCanvas, linger: Duration = BoardMotion.linger, every: Duration = .milliseconds(100)) {
+        self.canvas = canvas
+        self.linger = linger
+        self.every = every
+    }
+
+    public func open(_ title: String) {
+        guard !opened else { return }
+        opened = true
+        canvas.open(title)
+    }
+
+    public func write(_ html: String) {
+        guard opened, self.html.count < Self.longest else { return }
+        self.html += html.prefix(Self.longest - self.html.count)
+        guard pending == nil else { return }
+        let every = every
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: every)
+            guard !Task.isCancelled, let self else { return }
+            self.pending = nil
+            self.canvas.show(self.html)
+        }
+    }
+
+    public func light(_ step: Int) {
+        guard opened else { return }
+        flush()
+        canvas.light(step)
+    }
+
+    public func finish() {
+        spoken = true
+        leaving?.cancel()
+        guard opened else { return }
+        flush()
+        let linger = linger
+        leaving = Task { [weak self] in
+            try? await Task.sleep(for: linger)
+            guard !Task.isCancelled, let self else { return }
+            self.opened = false
+            self.canvas.fade()
+        }
+    }
+
+    public func clear() {
+        leaving?.cancel()
+        pending?.cancel()
+        leaving = nil
+        pending = nil
+        opened = false
+        html = ""
+        canvas.clear()
+    }
+
+    /// Shows what's been written now, rather than at the next batch.
+    private func flush() {
+        guard pending != nil else { return }
+        pending?.cancel()
+        pending = nil
+        canvas.show(html)
+    }
+}

@@ -4,7 +4,7 @@
 // (`DrawnMark`) posed frame by frame on the same curves the live overlay animates with,
 // and the answers go through the real parser, sentence cutter, placement and stage.
 //
-//   morse-marks <folder> [scene]  frames for every scene (marks, then the board), or one;
+//   morse-marks <folder> [scene]  frames for every scene (marks, the board, the canvas), or one;
 //                                 then `scripts/marks-film.sh` makes GIFs
 //   morse-marks <folder> --looks  the look options side by side, as PNGs
 import AppKit
@@ -363,19 +363,29 @@ guard args.count >= 2 else {
 }
 let folder = URL(fileURLWithPath: args[1])
 let mock = Mock()
-do {
-    if args.contains("--looks") {
-        try looks(mock: mock, into: folder)
-    } else {
-        let only = args.dropFirst(2).first { !$0.hasPrefix("--") }
-        for scene in scenes where only == nil || only == scene.name {
-            try await film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
+// The canvas's web view needs a running app; nothing is ever shown.
+setvbuf(stdout, nil, _IONBF, 0)
+NSApplication.shared.setActivationPolicy(.prohibited)
+Task { @MainActor in
+    do {
+        if args.contains("--looks") {
+            try looks(mock: mock, into: folder)
+        } else {
+            let only = args.dropFirst(2).first { !$0.hasPrefix("--") }
+            for scene in scenes where only == nil || only == scene.name {
+                try await film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
+            }
+            for scene in boardScenes where only == nil || only == scene.name {
+                try film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
+            }
+            for scene in canvasScenes where only == nil || only == scene.name {
+                try await film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
+            }
         }
-        for scene in boardScenes where only == nil || only == scene.name {
-            try film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
-        }
+        exit(0)
+    } catch {
+        print("marks-film: \(error.localizedDescription)")
+        exit(1)
     }
-} catch {
-    print("marks-film: \(error.localizedDescription)")
-    exit(1)
 }
+NSApplication.shared.run()

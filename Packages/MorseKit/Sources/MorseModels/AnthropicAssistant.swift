@@ -32,9 +32,10 @@ public struct AnthropicAssistant: Assistant {
         content.append(["type": "text", "text": AssistantPrompt.message(question)])
         var body: [String: Any] = [
             "model": model,
-            // A spoken answer is a few sentences; this only stops a runaway one.
-            "max_tokens": 1024,
-            "system": AssistantPrompt.system,
+            // A spoken answer is a few sentences; this only stops a runaway one. A page for
+            // the canvas needs more.
+            "max_tokens": question.canvas ? 4096 : 1024,
+            "system": AssistantPrompt.instructions(question),
             "messages": [["role": "user", "content": content]],
             "stream": true,
         ]

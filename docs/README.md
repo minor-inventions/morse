@@ -40,7 +40,7 @@ that adds a doc.
 | [research/wake-word.md](research/wake-word.md) | Saying "hey Morse" instead of pressing the key: six detector families measured on one Mac, the mic dot, energy, how dictation ends, "Morse" vs "Hey Morse", hand tests | Before building the wake word, or any always-listening feature |
 | [design/pill-motion.md](design/pill-motion.md) | How the pill moves between states: one shape, the curves and times, every transition, Reduce Motion, how the assistant's states fit, and how to film it | Before changing the pill, or adding a state to it |
 | [design/marks.md](design/marks.md) | The assistant's marks: the look options and the pick, each mark's shape, the motion, timing and the film | Before changing how Morse points or draws, or starting the whiteboard |
-| [design/board.md](design/board.md) | The assistant's board: the tags the brain writes, the look, layouts, motion, when it shows, and the film | Before changing how Morse draws a new picture (ADR 0036) |
+| [design/board.md](design/board.md) | The assistant's board and canvas: the tags the brain writes, the look, layouts, motion, when they show, and the films | Before changing how Morse draws a new picture (ADR 0036) |
 | [design/audit.md](design/audit.md) | Every surface ranked by how much the gap is felt, December 2026 | Before polishing the UI |
 | [brand/](brand/) | The mark as SVG and the wordmark as PNG, drawn by `just brand` | When you need the logo |
 

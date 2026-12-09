@@ -79,3 +79,24 @@ wraps and loops back), Postgres, MySQL and SQLite compared (a table), revenue ch
 the mock's Totals table (bars), and the space race with Reduce Motion (a timeline). The
 answers go through the real parser, sentence cutter, builder and stage, and the frames are
 drawn by the app's own painter at 30 fps. The line under the window is for review only.
+
+## The canvas
+
+For strong cloud brains there's a second surface: a page the brain writes in HTML, for what
+a board can't hold (a detailed comparison, a worked calculation, a diagram with many parts).
+Same panel, same place, same dark fill and ink. The brain starts with
+`[[canvas "Title"]]`, says one or two sentences that answer in brief, writes the page in a
+code block, then walks through it with `[[step 1]]`, `[[step 2]]` before the sentences that
+talk about each part.
+
+| When | What shows |
+|---|---|
+| The `[[canvas]]` tag is read | The panel fades in from 96% with the title and three pulsing dots, before a word is spoken |
+| The intro is spoken | The page streams in top to bottom, each new part fading up 4 pt (200 ms ease-out); updates are batched to one every 100 ms |
+| A sentence with `[[step n]]` starts | The page's parts marked `data-step="n"` turn ink; the last ones go back to chalk |
+| 3 s after the voice, or Esc | As the board |
+
+Reduce Motion: fades only. The sandbox is in ADR 0036 and the threat model, section 11. The
+film's `canvas-compare-databases` scene runs the real web view offscreen; WebKit pauses CSS
+motion in a page it can't see, so the film draws the panel's fade itself and the page's own
+parts appear without theirs.

@@ -7,7 +7,9 @@ import MorseVoice
 /// sentence of the first word written after it: the model puts each mark just before the
 /// words it goes with. Marks after the last word join the sentence still being written,
 /// or, if it was already sent to the voice, come out as an empty sentence, drawn after it.
-/// Board tags (ADR 0036) go with sentences by the same rule.
+/// Board tags (ADR 0036) go with sentences by the same rule. Code blocks are the canvas's page:
+/// taken out first (`PageSplitter`), never spoken, and handed over at once (`takePage`), as is
+/// the canvas's title the moment its tag is read (`takeCanvas`).
 public struct MarkedSentences: Sendable {
     public struct Sentence: Sendable, Equatable {
         /// What the voice says. Empty only for marks left at the very end.
@@ -26,6 +28,11 @@ public struct MarkedSentences: Sendable {
     }
 
     private var parser = MarkParser()
+    private var splitter = PageSplitter()
+    /// Page read since the last `takePage`.
+    private var page = ""
+    /// A canvas tag read since the last `takeCanvas`: its title.
+    private var canvas: String?
     private var cutter: Sentences
     /// Marks and board tags read, waiting for the next word.
     private var waiting = Sentence("")
@@ -42,12 +49,38 @@ public struct MarkedSentences: Sendable {
 
     /// More of the answer. Returns the sentences it finished.
     public mutating func add(_ chunk: String) -> [Sentence] {
-        take(parser.add(chunk))
+        var done: [Sentence] = []
+        for piece in splitter.add(chunk) {
+            switch piece {
+            case .text(let text): done += take(parser.add(text))
+            case .page(let part): page += part
+            }
+        }
+        return done
+    }
+
+    /// The page written since last asked, for the canvas.
+    public mutating func takePage() -> String {
+        defer { page = "" }
+        return page
+    }
+
+    /// The canvas's title, once, as soon as its tag is read.
+    public mutating func takeCanvas() -> String? {
+        defer { canvas = nil }
+        return canvas
     }
 
     /// The answer is over: what's left.
     public mutating func finish() -> [Sentence] {
-        var done = take(parser.finish())
+        var done: [Sentence] = []
+        for piece in splitter.finish() {
+            switch piece {
+            case .text(let text): done += take(parser.add(text))
+            case .page(let part): page += part
+            }
+        }
+        done += take(parser.finish())
         join(&current, waiting)
         waiting = Sentence("")
         if let rest = cutter.finish() {
@@ -73,7 +106,9 @@ public struct MarkedSentences: Sendable {
         for piece in pieces {
             switch piece {
             case .mark(let mark): waiting.marks.append(mark)
-            case .visual(let tag): waiting.visuals.append(tag)
+            case .visual(let tag):
+                if case .canvas(let title) = tag, canvas == nil { canvas = title }
+                waiting.visuals.append(tag)
             case .text(let text):
                 // One character at a time, so each finished sentence takes exactly the
                 // marks written before its last word.

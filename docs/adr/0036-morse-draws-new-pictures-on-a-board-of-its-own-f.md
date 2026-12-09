@@ -7,7 +7,7 @@ area: [ui, pipeline]
 supersedes: []
 extends: [0028, 0023]
 related: [0032, 0031, 0026]
-code: [Packages/MorseKit/Sources/MorseOverlay/Visual.swift, Packages/MorseKit/Sources/MorseOverlay/Board.swift, Packages/MorseKit/Sources/MorseOverlay/BoardLayout.swift, Packages/MorseKit/Sources/MorseOverlay/BoardPainter.swift, Packages/MorseKit/Sources/MorseOverlay/BoardPieces.swift, Packages/MorseKit/Sources/MorseOverlay/BoardStyle.swift, Packages/MorseKit/Sources/MorseOverlay/OverlayBoard.swift, Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift, Packages/MorseKit/Sources/MorseModels/Assistant.swift, docs/design/board.md, research/assistant/visuals/, docs/research/assistant-visuals.md]
+code: [Packages/MorseKit/Sources/MorseOverlay/Visual.swift, Packages/MorseKit/Sources/MorseOverlay/Board.swift, Packages/MorseKit/Sources/MorseOverlay/BoardLayout.swift, Packages/MorseKit/Sources/MorseOverlay/BoardPainter.swift, Packages/MorseKit/Sources/MorseOverlay/BoardPieces.swift, Packages/MorseKit/Sources/MorseOverlay/BoardStyle.swift, Packages/MorseKit/Sources/MorseOverlay/OverlayBoard.swift, Packages/MorseKit/Sources/MorseOverlay/Page.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, Packages/MorseKit/Sources/MorseOverlay/PageSplitter.swift, Packages/MorseKit/Sources/MorseOverlay/OverlayPage.swift, Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift, Packages/MorseKit/Sources/MorseModels/Assistant.swift, docs/design/board.md, research/assistant/visuals/, docs/research/assistant-visuals.md]
 ---
 
 # 36. Morse draws new pictures on a board of its own, from a small catalog the brain fills in as it speaks
@@ -86,3 +86,21 @@ diagrams, mind maps and free drawings are out until a second renderer comes. Wea
 brains will draw less often than they could. Revisit if a cloud brain run shows the board's
 draw rate staying low, or if users ask for kinds the catalog lacks often enough to justify
 the web view and Mermaid's 5.7 MB.
+
+**The canvas's sandbox (2026-12-09, built).** The page is the brain's HTML, so it is treated
+as hostile. It runs in a `WKWebView` (`MorseOverlay/OverlayPage.swift`) where:
+
+- nothing loads from anywhere: the shell is a string with no base URL, a compiled content
+  rule blocks every request, and the page's CSP is `default-src 'none'` with only inline
+  styles and `data:` images (`PageShell.swift`);
+- the page runs no script: JavaScript is off for page content, and Morse's own functions
+  (add what's new, light a step) run in a separate script world the page can't reach;
+- what the brain wrote is cleaned before it's shown: only text, table, list and SVG
+  elements stay, and `on…` handlers, links, `src` other than `data:image`, and styles with
+  `url(` or `@import` are taken out;
+- nothing is kept (`nonPersistentDataStore`), no navigation but the shell's own is allowed,
+  and the panel never takes a click, a key or focus;
+- a page stops at 200,000 characters, and a stop clears it at once.
+
+It's offered only when the brain is a cloud model (`Question.canvas`), so the prompt section
+and the larger reply limit (4,096 tokens) go only there. Local brains keep the board.

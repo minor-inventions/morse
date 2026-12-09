@@ -196,6 +196,9 @@ final class AppModel {
     /// board of the answer being spoken.
     let boardOverlay = OverlayBoard()
     var board: BoardStage?
+    /// Where a strong cloud brain's page is shown (ADR 0036), and the one being written.
+    let pageOverlay = OverlayPage()
+    var page: PageStage?
     /// The voice on this Mac the user picked (Kokoro or Phonon, ADR 0027, 0034) once it's
     /// loaded, and which one it is; Apple's voice until then.
     var localVoice: (voice: any TextToSpeech, pick: LocalVoice)?
