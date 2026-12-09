@@ -1,6 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
+note: "Savi tried it on his Mac and approved it on 2026-12-09."
 deciders: [Savi]
 area: [ui]
 supersedes: []

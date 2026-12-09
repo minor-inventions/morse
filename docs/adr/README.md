@@ -175,5 +175,5 @@ it by hand; `just check` fails if it's out of date.
 | [0026](0026-the-assistant-s-model-is-a-provider-the-user-pic.md) | The assistant's model is a provider the user picks, and only the question and what Morse saw leave the Mac | Proposed; extends 0003, 0008, 0013 | 2026-12-08 | network, privacy, dependencies, performance |
 | [0027](0027-morse-speaks-answers-through-a-replaceable-voice.md) | Morse speaks answers through a replaceable voice, local by default, and stops the moment you interrupt | Proposed; extends 0012 | 2026-12-08 | speech, dependencies, privacy, performance |
 | [0028](0028-morse-draws-on-the-screen-in-a-click-through-ove.md) | Morse draws on the screen in a click-through overlay, from a small drawing protocol | Proposed; extends 0004, 0011 | 2026-12-08 | ui, brand, privacy |
-| [0031](0031-the-pill-is-one-shape-that-grows-changes-and-shr.md) | The pill is one shape that grows, changes and shrinks between states | Proposed; extends 0004 | 2026-12-08 | ui |
+| [0031](0031-the-pill-is-one-shape-that-grows-changes-and-shr.md) | The pill is one shape that grows, changes and shrinks between states | Accepted; extends 0004; "Savi tried it on his Mac and approved it on 2026-12-09." | 2026-12-08 | ui |
 <!-- adr-index:end -->
