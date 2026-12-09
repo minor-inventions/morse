@@ -260,7 +260,7 @@ final class FakePage: Page {
         // Colors come only from the theme the shell defines, so a page reads in light and dark.
         for name in ["--fg", "--muted", "--accent", "--line", "--surface", "--bg"] {
             #expect(brief.contains("var(\(name))"), "the brief doesn't name \(name)")
-            #expect(PageShell.html(style: .morse).contains("\(name):"), "the shell doesn't set \(name)")
+            #expect(PageShell.html().contains("\(name):"), "the shell doesn't set \(name)")
         }
         #expect(brief.range(of: #"rgb\(|#[0-9a-fA-F]{3,6}\b"#, options: .regularExpression) == nil)
         // The how-to and three worked examples, each written the way the brief asks.
@@ -277,7 +277,7 @@ final class FakePage: Page {
         #expect(csp.hasPrefix("default-src 'none'"))
         #expect(csp.contains("script-src 'none'") && csp.contains("connect-src 'none'"))
         #expect(!csp.contains("http") && !csp.contains("*"))
-        #expect(PageShell.html(style: .morse).contains(csp))
+        #expect(PageShell.html().contains(csp))
         #expect(OverlayPage.blockAll.contains(#""url-filter":".*""#) && OverlayPage.blockAll.contains("block"))
     }
 

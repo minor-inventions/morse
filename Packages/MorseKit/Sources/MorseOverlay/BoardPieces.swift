@@ -59,7 +59,8 @@ struct BoardPieces {
         ctx.strokePath()
         ctx.restoreGState()
         painter.text(
-            label, in: r.insetBy(dx: 12, dy: 0), size: 16, color: .white, weight: .semibold, align: .center, alpha: p,
+            label, in: r.insetBy(dx: 12, dy: 0), size: 16, color: style.chalk, weight: .semibold, align: .center,
+            alpha: p,
             middle: true)
     }
 
@@ -94,7 +95,7 @@ struct BoardPieces {
         let whatBox = CGRect(x: at.x - 70, y: below ? at.y + 16 : at.y - 74, width: 140, height: 58)
         painter.text(when, in: whenBox, size: 17, color: color, weight: .bold, align: .center, alpha: p)
         painter.text(
-            what, in: whatBox, size: 15, color: .white, weight: .medium, align: .center, alpha: p, bottom: !below)
+            what, in: whatBox, size: 15, color: style.chalk, weight: .medium, align: .center, alpha: p, bottom: !below)
     }
 
     /// The line events sit on, reaching each new one as it arrives.
@@ -115,9 +116,9 @@ struct BoardPieces {
         if rule || (header && top) {
             line(
                 from: CGPoint(x: 0, y: rect.maxY), to: CGPoint(x: layout.tableWidth, y: rect.maxY),
-                color: CGColor(gray: 1, alpha: 0.18 * p), width: 1)
+                color: style.theme.line.cg.copy(alpha: style.theme.line.a * p) ?? style.theme.line.cg, width: 1)
         }
-        let color: CGColor = hot ? (header ? style.ink : .white) : (header ? style.dim : style.chalk)
+        let color: CGColor = hot ? (header ? style.ink : style.chalk) : (header ? style.dim : style.chalk)
         painter.text(
             text, in: rect.insetBy(dx: 8, dy: 9), size: 15, color: color, weight: header ? .semibold : .regular,
             align: .left, alpha: p)
@@ -152,7 +153,7 @@ struct BoardPieces {
             weight: .medium, align: .center, alpha: p)
         painter.text(
             Self.number(value), in: CGRect(x: x - 20, y: base - height - 24, width: 96, height: 20), size: 14,
-            color: .white, weight: .semibold, align: .center, alpha: p)
+            color: style.chalk, weight: .semibold, align: .center, alpha: p)
     }
 
     static func number(_ value: Double) -> String {

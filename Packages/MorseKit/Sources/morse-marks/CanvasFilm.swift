@@ -26,7 +26,7 @@ let canvasScenes = [
             <tr data-step="3"><td>Best for</td><td>complex queries, JSON</td><td>web apps, reads</td><td>phones, desktop apps</td></tr>
             <tr data-step="4"><td>Setup</td><td>install and run</td><td>install and run</td><td>none</td></tr>
             </table>
-            <p style="margin-top:14px;color:rgb(255 255 255 / 0.58)">Pick SQLite until more than one machine writes.</p>
+            <p style="margin-top:14px;color:var(--muted)">Pick SQLite until more than one machine writes.</p>
             ```
             [[step 1]] Postgres and MySQL run as servers, while SQLite is just a file inside your app. [[step 2]] That's why SQLite lets only one writer in at a time. [[step 3]] Postgres shines at complex queries, MySQL at busy websites. [[step 4]] And SQLite needs no setup at all.
             """#),
@@ -80,6 +80,7 @@ final class OffscreenPage: NSObject, WKNavigationDelegate {
             backing: .buffered, defer: false)
         super.init()
         window.contentView = web
+        web.appearance = FilmGlass.appearance
         window.orderBack(nil)
         web.navigationDelegate = self
     }
@@ -98,7 +99,12 @@ final class OffscreenPage: NSObject, WKNavigationDelegate {
         }
     }
 
-    func call(_ js: String) { Task { _ = try? await OverlayPage.run(js, in: web) } }
+    /// Runs one of the shell's functions; `done` gets the panel's height it answers with.
+    func call(_ js: String, done: @escaping (CGFloat) -> Void = { _ in }) {
+        Task {
+            if let height = try? await OverlayPage.run("return " + js, in: web) as? Double { done(CGFloat(height)) }
+        }
+    }
 }
 
 /// What the stage tells the canvas, sent to the offscreen page.
@@ -110,16 +116,30 @@ final class FilmPage: PageCanvas {
     /// pauses CSS motion in a page it can't see.
     var openedAt: Double?
     var leftAt: Double?
+    /// The panel's height as the page asked for it, and when.
+    var heights: [(at: Double, height: CGFloat)] = []
     init(_ page: OffscreenPage) { self.page = page }
     func open(_ title: String) {
         openedAt = now()
-        // Everything in its end state at once: the panel's fade is drawn by the film.
+        // Everything in its end state at once: the panel's fade and growth are drawn by the film.
         page.call(
-            "document.head.insertAdjacentHTML('beforeend', '<style>*{transition:none!important;animation:none!important}</style>');"
-                + "open(\(OverlayPage.json(title)), false)")
+            "(document.head.insertAdjacentHTML('beforeend', '<style>*{transition:none!important;animation:none!important}</style>'), "
+                + "open(\(OverlayPage.json(title)), false))", done: grew)
     }
-    func show(_ html: String) { page.call("show(\(OverlayPage.json(html)))") }
-    func light(_ step: Int) { page.call("light(\(step))") }
+    func show(_ html: String) { page.call("show(\(OverlayPage.json(html)))", done: grew) }
+    func light(_ step: Int) { page.call("light(\(step))", done: grew) }
+    private func grew(_ height: CGFloat) {
+        if heights.last?.height != height { heights.append((now(), height)) }
+    }
+    /// The panel's height at `t`, growing on the view curve as the live panel does.
+    func height(at t: Double) -> CGFloat {
+        guard let last = heights.lastIndex(where: { $0.at <= t }) else { return heights.first?.height ?? 0 }
+        let now = heights[last]
+        guard last > 0 else { return now.height }
+        let before = heights[last - 1].height
+        let p = BoardMotion.view.curve.value(at: min(1, (t - now.at) / BoardMotion.view.duration))
+        return before + (now.height - before) * CGFloat(p)
+    }
     func fade() { leftAt = now() }
     func clear() {}
 }
@@ -186,8 +206,8 @@ func film(_ scene: CanvasScene, mock: Mock, into folder: URL) async throws {
     }
 
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    // Up 10, as the board is (this context isn't flipped).
-    let origin = CGPoint(x: (size.width - viewSize.width) / 2, y: (size.height - viewSize.height) / 2 + 10)
+    // The window's top-left, in the film's top-left coordinates, up 10 as the board is.
+    let corner = CGPoint(x: (size.width - viewSize.width) / 2, y: (size.height - viewSize.height) / 2 - 10)
     let frames = Int((end * fps).rounded(.up))
     var shot = 0
     for frame in 0..<frames {
@@ -197,21 +217,27 @@ func film(_ scene: CanvasScene, mock: Mock, into folder: URL) async throws {
         try renderFrame(to: folder.appendingPathComponent(String(format: "frame-%05d.png", frame))) { ctx in
             ctx.draw(mock.image, in: CGRect(origin: .zero, size: size))
             if !shots.isEmpty, let opened = filmPage.openedAt, t >= opened {
-                // The panel's fade in from 96% and out, on the board's timings.
-                var p = BoardMotion.panelIn.curve.value(at: min(1, (t - opened) / BoardMotion.panelIn.duration))
-                if let left = filmPage.leftAt, t >= left {
-                    p = 1 - BoardMotion.panelOut.curve.value(at: min(1, (t - left) / BoardMotion.panelOut.duration))
-                }
-                let s = BoardMotion.startScale + (1 - BoardMotion.startScale) * p
+                let (alpha, rise) = FilmGlass.presence(at: t, opened: opened, left: filmPage.leftAt)
+                let panel = CGRect(
+                    x: corner.x + room, y: corner.y + room + rise, width: BoardStyle.morse.size.width,
+                    height: filmPage.height(at: t))
                 ctx.saveGState()
-                ctx.setAlpha(p)
-                ctx.translateBy(x: origin.x + viewSize.width / 2, y: origin.y + viewSize.height / 2)
-                ctx.scaleBy(x: s, y: s)
+                ctx.setAlpha(alpha)
+                ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+                FilmGlass.draw(panel, in: ctx, over: mock.image)
+                // The page, cut to the panel as it grows.
+                let cut = CGRect(x: panel.minX, y: size.height - panel.maxY, width: panel.width, height: panel.height)
+                ctx.addPath(
+                    CGPath(
+                        roundedRect: cut, cornerWidth: BoardStyle.corner, cornerHeight: BoardStyle.corner,
+                        transform: nil))
+                ctx.clip()
                 ctx.draw(
                     shots[shot].image,
                     in: CGRect(
-                        x: -viewSize.width / 2, y: -viewSize.height / 2, width: viewSize.width, height: viewSize.height)
-                )
+                        x: corner.x, y: size.height - corner.y - rise - viewSize.height, width: viewSize.width,
+                        height: viewSize.height))
+                ctx.endTransparencyLayer()
                 ctx.restoreGState()
             }
             // What's being said, for review only: the app shows no captions.

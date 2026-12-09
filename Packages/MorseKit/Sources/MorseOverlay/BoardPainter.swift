@@ -1,14 +1,17 @@
 import AppKit
 import MorseCore
 
-/// The board at any moment, drawn with Core Graphics (ADR 0036). The live panel calls this
-/// every frame while something moves and the film calls it for each frame it saves, so
-/// what's filmed is what's shown.
+/// The board at any moment, drawn with Core Graphics (ADR 0036, docs/design/board.md). The
+/// live panel calls this every frame while something moves and the film calls it for each
+/// frame it saves, so what's filmed is what's shown.
 ///
-/// The current step is in ink, the rest in chalk. Each piece fades in from 96% (arrows draw
-/// on like a pen), one after another within a step. The view fits what's drawn so far and
-/// widens on the drawer curve when a piece needs room, so nothing drawn ever moves on the
-/// board itself, only the camera.
+/// Inside the glass: a dot grid, the title with a dot of ink, and the frame the picture sits
+/// on. The current step is in ink, the rest in chalk. Each piece fades in from 96% (arrows
+/// draw on like a pen), one after another within a step, and Morse's cursor moves to the
+/// newest. The view fits what's drawn so far to the frame's width, top first; when a piece
+/// needs room the panel grows down and the view widens, both on the drawer curve, so nothing
+/// drawn ever moves on the board itself, only the camera. The glass and the panel's own fade
+/// are the window's (`GlassPanel`).
 @MainActor
 public struct BoardPainter {
     public var layout: BoardLayout
@@ -44,80 +47,99 @@ public struct BoardPainter {
     }
 
     /// The view's scale once everything is drawn, for the smallest-text check.
-    public func finalScale() -> CGFloat {
-        fit(layout.bounds(through: Int.max), in: content(CGRect(origin: .zero, size: style.size))).scale
-    }
+    public func finalScale() -> CGFloat { fit(layout.bounds(through: Int.max)).scale }
 
-    /// `frame`: the panel, in a flipped (top-left origin) context.
-    public func draw(in ctx: CGContext, frame: CGRect, at t: Double) {
+    /// The panel's height at `t`: what's drawn by then, and the frame round it.
+    public func panelHeight(at t: Double) -> CGFloat { BoardStyle.panelHeight(content: view(at: t).height) }
+
+    /// `origin`: the panel's top-left, in a flipped (top-left origin) context.
+    public func draw(in ctx: CGContext, origin: CGPoint, at t: Double) {
         let step = starts.lastIndex { $0 <= t } ?? -1
         guard step >= 0, !gone(at: t) else { return }
+        let view = view(at: t)
+        let panel = CGRect(
+            origin: origin, size: CGSize(width: style.size.width, height: BoardStyle.panelHeight(content: view.height)))
         ctx.saveGState()
         defer { ctx.restoreGState() }
-        // The panel: in and out from 96%, about its centre.
-        let shown: Double
-        var scale: CGFloat = 1
-        if let leaving {
-            let timing = reduceMotion ? BoardMotion.reducedOut : BoardMotion.panelOut
-            let p = timing.curve.value(at: (t - leaving) / timing.duration)
-            shown = 1 - p
-            if !reduceMotion { scale = 1 - (1 - BoardMotion.startScale) * p }
-        } else {
-            let timing = reduceMotion ? BoardMotion.reducedIn : BoardMotion.panelIn
-            let p = timing.curve.value(at: (t - starts[0]) / timing.duration)
-            shown = p
-            if !reduceMotion { scale = BoardMotion.startScale + (1 - BoardMotion.startScale) * p }
-        }
-        ctx.setAlpha(shown)
-        ctx.translateBy(x: frame.midX, y: frame.midY)
-        ctx.scaleBy(x: scale, y: scale)
-        ctx.translateBy(x: -frame.midX, y: -frame.midY)
-        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-        defer { ctx.endTransparencyLayer() }
-        panel(ctx, frame)
-        if !layout.title.isEmpty {
-            let title = layout.title + (layout.unit.map { "  ·  " + $0 } ?? "")
-            text(
-                title,
-                in: CGRect(
-                    x: frame.minX + BoardStyle.pad, y: frame.minY + 20, width: frame.width - 2 * BoardStyle.pad,
-                    height: 22), size: 13, color: style.dim, weight: .semibold, align: .left)
-        }
-        let area = content(frame)
-        var view = fit(layout.bounds(through: step), in: area)
+        BoardChrome(style: style, ctx: ctx).draw(
+            panel: panel, title: layout.title + (layout.unit.map { "  ·  " + $0 } ?? ""))
+        let frame = BoardStyle.frame(in: panel)
+        ctx.saveGState()
+        ctx.addPath(
+            CGPath(
+                roundedRect: frame, cornerWidth: BoardStyle.frameCorner, cornerHeight: BoardStyle.frameCorner,
+                transform: nil))
+        ctx.clip()
+        let area = frame.insetBy(dx: BoardStyle.pad, dy: BoardStyle.pad)
+        ctx.translateBy(x: area.minX + view.origin.x, y: area.minY + view.origin.y)
+        ctx.scaleBy(x: view.scale, y: view.scale)
+        BoardPieces(painter: self, ctx: ctx, step: step, t: t).draw()
+        ctx.restoreGState()
+        let tip = cursor(at: t, step: step)
+        BoardChrome(style: style, ctx: ctx).cursor(
+            at: CGPoint(
+                x: area.minX + view.origin.x + tip.x * view.scale, y: area.minY + view.origin.y + tip.y * view.scale))
+    }
+
+    /// How the picture sits in the frame: its scale, where its origin goes from the frame's
+    /// content corner, and how tall it is there.
+    struct View {
+        var scale: CGFloat
+        var origin: CGPoint
+        var height: CGFloat
+    }
+
+    /// The view at `t`, moving from the last step's to this one's on the drawer curve.
+    func view(at t: Double) -> View {
+        let step = max(0, starts.lastIndex { $0 <= t } ?? 0)
+        var view = fit(layout.bounds(through: step))
         if step > 0, !reduceMotion {
-            let before = fit(layout.bounds(through: step - 1), in: area)
+            let before = fit(layout.bounds(through: step - 1))
             let p = BoardMotion.view.curve.value(at: (t - starts[step]) / BoardMotion.view.duration)
             view.scale = before.scale + (view.scale - before.scale) * p
             view.origin.x = before.origin.x + (view.origin.x - before.origin.x) * p
             view.origin.y = before.origin.y + (view.origin.y - before.origin.y) * p
+            view.height = before.height + (view.height - before.height) * p
         }
-        ctx.translateBy(x: view.origin.x, y: view.origin.y)
-        ctx.scaleBy(x: view.scale, y: view.scale)
-        BoardPieces(painter: self, ctx: ctx, step: step, t: t).draw()
+        return view
     }
 
-    /// Inside the panel, under the title.
-    func content(_ frame: CGRect) -> CGRect {
-        CGRect(
-            x: frame.minX + BoardStyle.pad, y: frame.minY + BoardStyle.pad + BoardStyle.titleRoom,
-            width: frame.width - 2 * BoardStyle.pad, height: frame.height - 2 * BoardStyle.pad - BoardStyle.titleRoom)
+    /// Fits `bounds` to the frame's width, top first, no bigger than 125% and no taller than
+    /// the panel at its largest leaves room for.
+    func fit(_ bounds: CGRect) -> View {
+        let room = BoardStyle.content
+        let scale = min(room.width / bounds.width, room.height / bounds.height, 1.25)
+        return View(
+            scale: scale, origin: CGPoint(x: room.width / 2 - bounds.midX * scale, y: -bounds.minY * scale),
+            height: bounds.height * scale)
     }
 
-    func fit(_ bounds: CGRect, in area: CGRect) -> (scale: CGFloat, origin: CGPoint) {
-        let scale = min(area.width / bounds.width, area.height / bounds.height, 1.25)
-        return (scale, CGPoint(x: area.midX - bounds.midX * scale, y: area.midY - bounds.midY * scale))
+    /// Where the cursor points at `t`, in board points: the newest piece's bottom-right
+    /// corner, moving there from the last one's.
+    func cursor(at t: Double, step: Int) -> CGPoint {
+        let now = newest(step)
+        guard step > 0, !reduceMotion else { return now }
+        let before = newest(step - 1)
+        let p = BoardMotion.view.curve.value(at: (t - starts[step]) / BoardMotion.view.duration)
+        return CGPoint(x: before.x + (now.x - before.x) * p, y: before.y + (now.y - before.y) * p)
     }
 
-    private func panel(_ ctx: CGContext, _ frame: CGRect) {
-        let path = CGPath(
-            roundedRect: frame, cornerWidth: BoardStyle.corner, cornerHeight: BoardStyle.corner, transform: nil)
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: 10), blur: 28, color: CGColor(gray: 0, alpha: 0.35))
-        ctx.addPath(path)
-        ctx.setFillColor(style.fill)
-        ctx.fillPath()
-        ctx.restoreGState()
+    private func newest(_ step: Int) -> CGPoint {
+        var area = CGRect.null
+        for placed in layout.items where placed.step == step {
+            switch placed.item {
+            case .box(_, let rect, _), .cell(let rect, _, _, _): area = area.union(rect)
+            case .arrow(_, let to, _, _): area = area.union(to)
+            case .event(let at, _, _, _): area = area.union(CGRect(x: at.x - 16, y: at.y - 16, width: 32, height: 32))
+            case .bar(let index, _, _):
+                let x = CGFloat(index) * BoardLayout.barGap + 20
+                area = area.union(
+                    CGRect(x: x, y: BoardLayout.barHeight / 2, width: 56, height: BoardLayout.barHeight / 2))
+            case .focus(let id): if let box = layout.boxes[id] { area = area.union(box) }
+            }
+        }
+        if area.isNull { area = layout.bounds(through: step) }
+        return CGPoint(x: area.maxX - 6, y: area.maxY - 6)
     }
 
     /// How far a piece has come in, 0 to 1, `t` seconds in.

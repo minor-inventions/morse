@@ -7,6 +7,7 @@
 //   morse-marks <folder> [scene]  frames for every scene (marks, the board, the canvas), or one;
 //                                 then `scripts/marks-film.sh` makes GIFs
 //   morse-marks <folder> --looks  the look options side by side, as PNGs
+//   morse-marks <folder> --live   the real glass panels on screen, photographed (LiveShots.swift)
 import AppKit
 import MorseAgent
 import MorseCore
@@ -359,7 +360,7 @@ func looks(mock: Mock, into folder: URL) throws {
 let args = CommandLine.arguments
 printPromptIfAsked(args)
 guard args.count >= 2 else {
-    print("usage: morse-marks <folder> [--looks | --stills <answers.jsonl> [--approach canvas]]")
+    print("usage: morse-marks <folder> [--looks | --live [wallpaper] | --stills <answers.jsonl> [--approach canvas]]")
     exit(2)
 }
 let folder = URL(fileURLWithPath: args[1])
@@ -372,6 +373,8 @@ Task { @MainActor in
         if let at = args.firstIndex(of: "--stills"), at + 1 < args.count {
             let approach = args.firstIndex(of: "--approach").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
             try await stills(URL(fileURLWithPath: args[at + 1]), approach: approach, into: folder)
+        } else if let at = args.firstIndex(of: "--live") {
+            try await liveShots(into: folder, wallpaper: args.dropFirst(at + 1).first { !$0.hasPrefix("--") })
         } else if args.contains("--looks") {
             try looks(mock: mock, into: folder)
         } else {

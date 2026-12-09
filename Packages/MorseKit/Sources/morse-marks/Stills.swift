@@ -109,10 +109,9 @@ func boardStill(_ layout: BoardLayout, view: CGSize) -> CGImage? {
         ctx.translateBy(x: 0, y: view.height)
         ctx.scaleBy(x: 1, y: -1)
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
-        let panel = CGRect(
-            x: (view.width - BoardStyle.morse.size.width) / 2, y: (view.height - BoardStyle.morse.size.height) / 2,
-            width: BoardStyle.morse.size.width, height: BoardStyle.morse.size.height)
-        painter.draw(in: ctx, frame: panel, at: 1000)
+        let top = CGPoint(
+            x: (view.width - BoardStyle.morse.size.width) / 2, y: (view.height - painter.panelHeight(at: 1000)) / 2)
+        painter.draw(in: ctx, origin: top, at: 1000)
         NSGraphicsContext.current = nil
     }
 }
