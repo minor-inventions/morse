@@ -4,12 +4,15 @@
 /// closes. Anything that opens with `[[` and doesn't make a valid mark is dropped, not
 /// spoken: an unknown kind, a bad target, or the answer ending first. One that breaks a
 /// line or runs past `longest` characters is thrown away up to its `]]` (at most
-/// `longestSkip` characters). A lone `[` is ordinary text.
+/// `longestSkip` characters). A lone `[` is ordinary text. Board tags (`[[node a "Tokens"]]`,
+/// ADR 0036) ride the same way and come out as `.visual`.
 public struct MarkParser: Sendable {
     /// What comes out, in the order it was written.
     public enum Piece: Sendable, Equatable {
         case text(String)
         case mark(Mark)
+        /// A tag for the board (`Visual`).
+        case visual(Visual.Tag)
     }
 
     /// The longest a mark's inside may be before it's treated as broken.
@@ -85,6 +88,9 @@ public struct MarkParser: Sendable {
                         if let mark = Mark(parsing: inside) {
                             flush()
                             pieces.append(.mark(mark))
+                        } else if let tag = Visual.Tag(parsing: inside) {
+                            flush()
+                            pieces.append(.visual(tag))
                         } else {
                             dropped += 1
                         }

@@ -192,6 +192,10 @@ final class AppModel {
     /// and the marks of the answer being spoken.
     let overlay = OverlayCanvas()
     var marks: MarkStage?
+    /// Where a new picture is drawn (ADR 0036): no window until the first piece, and the
+    /// board of the answer being spoken.
+    let boardOverlay = OverlayBoard()
+    var board: BoardStage?
     /// The voice on this Mac the user picked (Kokoro or Phonon, ADR 0027, 0034) once it's
     /// loaded, and which one it is; Apple's voice until then.
     var localVoice: (voice: any TextToSpeech, pick: LocalVoice)?

@@ -84,5 +84,5 @@ second. The line under the window says what's being spoken; it's there for revie
 app shows no captions. Scenes: where's Settings (ring), how to export (pointer, highlight,
 note), share (arrow, underline), stopped with Esc, Reduce Motion, a table cell found by
 reading the picture (`read-off-the-picture`), and a thing that isn't there, so nothing is
-drawn (`not-sure-no-mark`). The answers use the description marks
+drawn (`not-sure-no-mark`). The board's scenes follow (docs/design/board.md). The answers use the description marks
 (`[[circle "Settings button"]]`) and go through the real locator.

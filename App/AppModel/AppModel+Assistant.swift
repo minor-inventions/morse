@@ -130,6 +130,7 @@ extension AppModel {
         let speaker = Speaker()
         self.speaker = speaker
         marks?.clear()
+        board?.clear()
         let released = released
         let app = frontName
         let bundleID = frontBundleID
@@ -156,8 +157,11 @@ extension AppModel {
             }
             let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
             self?.marks = stage
+            let board = self?.boardStage(over: seen?.window, of: front)
+            self?.board = board
             let turn = AssistantTurn(
                 assistant: prepared?.answer ?? model, voice: voice, output: speaker, provider: provider, drawing: stage,
+                board: board,
                 log: pointing,
                 timeline: timeline)
             let answer = await turn.run(Question(text: question, screen: seen), from: released) { event in
@@ -166,7 +170,7 @@ extension AppModel {
             }
             // Timings, counts and the error's kind: never the question or the answer.
             log.info(
-                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
+                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
             // Stage names and milliseconds only (ADR 0035).
             if let timeline { log.info("\(timeline.summary, privacy: .public)") }
@@ -200,6 +204,14 @@ extension AppModel {
             })
     }
 
+    /// A new picture for this answer, over the middle of the display the front window is on
+    /// (ADR 0036). It shows the brain's words, never the screen, so unlike marks it doesn't
+    /// need the window to stay put.
+    func boardStage(over window: CGRect?, of front: FrontApp?) -> BoardStage {
+        boardOverlay.window = window ?? front?.pid.flatMap { ScreenReader.windowFrame(pid: $0) }
+        return BoardStage(canvas: boardOverlay)
+    }
+
     /// The answer is over, or was stopped: back to idle, and into history (ADR 0013, 0026).
     private func answered(
         _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
@@ -226,6 +238,7 @@ extension AppModel {
         dropSpeculation()
         answering?.cancel()
         marks?.clear()
+        board?.clear()
         let speaker = speaker
         Task { await speaker?.stop() }
         phase = .idle

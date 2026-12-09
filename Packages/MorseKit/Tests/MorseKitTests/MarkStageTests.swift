@@ -161,7 +161,7 @@ final class FakeDrawing: Drawing {
 }
 
 /// A voice that keeps what it was given, so we can check no markup got through.
-private final class Ears: TextToSpeech {
+final class Ears: TextToSpeech {
     let name = "Fake"
     let said = Mutex<[String]>([])
     func speak(_ sentence: String) async throws -> SpokenAudio {
@@ -172,7 +172,7 @@ private final class Ears: TextToSpeech {
 
 /// Calls `started` for each sentence only when the one before it has "played": the test
 /// plays them one by one.
-private final class Queue: AudioOutput {
+final class Queue: AudioOutput {
     let starts = Mutex<[@Sendable () -> Void]>([])
     let queued = Mutex(0)
     let holds: Bool
@@ -206,7 +206,10 @@ private final class Queue: AudioOutput {
     /// Waits for every queued sentence to have started (or for `stop`, when `holds`).
     func drain() async {
         guard holds else {
-            while !starts.withLock({ $0.isEmpty }) { try? await Task.sleep(for: .milliseconds(5)) }
+            // Gives up when cancelled, so a suite's time limit can stop a test that never plays on.
+            while !Task.isCancelled, !starts.withLock({ $0.isEmpty }) {
+                do { try await Task.sleep(for: .milliseconds(5)) } catch { return }
+            }
             return
         }
         await withCheckedContinuation { continuation in waiting.withLock { $0.append(continuation) } }
@@ -218,7 +221,7 @@ private final class Queue: AudioOutput {
     }
 }
 
-private struct Writer: Assistant {
+struct Writer: Assistant {
     let name = "Fake"
     let pieces: [String]
     var gap: Duration = .zero

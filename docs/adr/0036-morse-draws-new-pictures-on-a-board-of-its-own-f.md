@@ -7,7 +7,7 @@ area: [ui, pipeline]
 supersedes: []
 extends: [0028, 0023]
 related: [0032, 0031, 0026]
-code: [research/assistant/visuals/, docs/research/assistant-visuals.md]
+code: [Packages/MorseKit/Sources/MorseOverlay/Visual.swift, Packages/MorseKit/Sources/MorseOverlay/Board.swift, Packages/MorseKit/Sources/MorseOverlay/BoardLayout.swift, Packages/MorseKit/Sources/MorseOverlay/BoardPainter.swift, Packages/MorseKit/Sources/MorseOverlay/BoardPieces.swift, Packages/MorseKit/Sources/MorseOverlay/BoardStyle.swift, Packages/MorseKit/Sources/MorseOverlay/OverlayBoard.swift, Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift, Packages/MorseKit/Sources/MorseModels/Assistant.swift, docs/design/board.md, research/assistant/visuals/, docs/research/assistant-visuals.md]
 ---
 
 # 36. Morse draws new pictures on a board of its own, from a small catalog the brain fills in as it speaks

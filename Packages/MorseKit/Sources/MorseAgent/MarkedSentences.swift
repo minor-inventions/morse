@@ -7,24 +7,30 @@ import MorseVoice
 /// sentence of the first word written after it: the model puts each mark just before the
 /// words it goes with. Marks after the last word join the sentence still being written,
 /// or, if it was already sent to the voice, come out as an empty sentence, drawn after it.
+/// Board tags (ADR 0036) go with sentences by the same rule.
 public struct MarkedSentences: Sendable {
     public struct Sentence: Sendable, Equatable {
         /// What the voice says. Empty only for marks left at the very end.
         public var text: String
         public var marks: [Mark]
+        /// The board tags written before its first word (`Visual`).
+        public var visuals: [Visual.Tag]
 
-        public init(_ text: String, marks: [Mark] = []) {
+        public init(_ text: String, marks: [Mark] = [], visuals: [Visual.Tag] = []) {
             self.text = text
             self.marks = marks
+            self.visuals = visuals
         }
+
+        var drawsNothing: Bool { marks.isEmpty && visuals.isEmpty }
     }
 
     private var parser = MarkParser()
     private var cutter: Sentences
-    /// Marks read, waiting for the next word.
-    private var waiting: [Mark] = []
-    /// Marks for the sentence being written now.
-    private var current: [Mark] = []
+    /// Marks and board tags read, waiting for the next word.
+    private var waiting = Sentence("")
+    /// Marks and board tags for the sentence being written now.
+    private var current = Sentence("")
 
     /// `firstClause`: the first piece may end at a clause break (`Sentences`).
     public init(firstClause: Bool = false) {
@@ -42,33 +48,43 @@ public struct MarkedSentences: Sendable {
     /// The answer is over: what's left.
     public mutating func finish() -> [Sentence] {
         var done = take(parser.finish())
-        current += waiting
-        waiting = []
+        join(&current, waiting)
+        waiting = Sentence("")
         if let rest = cutter.finish() {
-            done.append(Sentence(Self.tidy(rest), marks: current))
-        } else if !current.isEmpty {
-            if done.isEmpty { done.append(Sentence("", marks: current)) } else { done[done.count - 1].marks += current }
+            done.append(Sentence(Self.tidy(rest), marks: current.marks, visuals: current.visuals))
+        } else if !current.drawsNothing {
+            if done.isEmpty {
+                done.append(current)
+            } else {
+                join(&done[done.count - 1], current)
+            }
         }
-        current = []
+        current = Sentence("")
         return done
+    }
+
+    private func join(_ sentence: inout Sentence, _ more: Sentence) {
+        sentence.marks += more.marks
+        sentence.visuals += more.visuals
     }
 
     private mutating func take(_ pieces: [MarkParser.Piece]) -> [Sentence] {
         var done: [Sentence] = []
         for piece in pieces {
             switch piece {
-            case .mark(let mark): waiting.append(mark)
+            case .mark(let mark): waiting.marks.append(mark)
+            case .visual(let tag): waiting.visuals.append(tag)
             case .text(let text):
                 // One character at a time, so each finished sentence takes exactly the
                 // marks written before its last word.
                 for character in text {
                     for sentence in cutter.add(String(character)) {
-                        done.append(Sentence(Self.tidy(sentence), marks: current))
-                        current = []
+                        done.append(Sentence(Self.tidy(sentence), marks: current.marks, visuals: current.visuals))
+                        current = Sentence("")
                     }
                     if character.isLetter || character.isNumber {
-                        current += waiting
-                        waiting = []
+                        join(&current, waiting)
+                        waiting = Sentence("")
                     }
                 }
             }
