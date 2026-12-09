@@ -103,6 +103,8 @@ extension AppModel {
             endConversation(.closer)
             status = "Ready. \(howTo)"
         case .backchannel:
+            // A kind only.
+            log.info("conversation: backchannel, nothing asked")
             openWindow()
         }
         return true

@@ -219,6 +219,10 @@ final class AppModel {
     /// (nil when the key did).
     var pendingWake: Wake?
     var woke: Wake?
+    /// For `logUnanswered`: the take's levels after the phrase, and whether it ended with
+    /// nobody talking.
+    var afterPhrase: AfterPhrase?
+    var nothingSaid = false
     /// When a dictation the wake word started is over (`DictationEnd`), and the loop feeding it.
     var dictationEnd: DictationEnd?
     var ending: Task<Void, Never>?

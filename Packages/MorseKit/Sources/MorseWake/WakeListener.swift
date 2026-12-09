@@ -45,6 +45,8 @@ public final class WakeListener: @unchecked Sendable {
     private var detecting = false
     private var handOff: HandOff?
     private var lastHeard: UInt64 = 0
+    /// The last chunk that wasn't all exact zeros.
+    private var lastSound: UInt64 = 0
     private var watchdog: DispatchSourceTimer?
 
     /// The last few seconds' loudness, one value per chunk with its length: `loudness(last:)`.
@@ -217,6 +219,7 @@ public final class WakeListener: @unchecked Sendable {
         self.mic = mic
         self.format = format
         lastHeard = mach_absolute_time()
+        lastSound = lastHeard
         queue.async { [self] in
             resampler = Resampler(from: format)
             levels = []
@@ -229,10 +232,12 @@ public final class WakeListener: @unchecked Sendable {
         let seconds = Double(chunk.frameLength) / chunk.format.sampleRate
         var forward: (@Sendable (AVAudioPCMBuffer, UInt64) -> Void)?
         var listening = false
+        let sound = !Audio.allZero(chunk)
         lock.withLock {
             guard mic != nil else { return }
             buffer.append(held, end: end, seconds: seconds)
             lastHeard = mach_absolute_time()
+            if sound { lastSound = lastHeard }
             forward = handOff?.deliver
             listening = detecting && handOff == nil
         }
@@ -295,10 +300,18 @@ public final class WakeListener: @unchecked Sendable {
     }
 
     private func checkMic() {
+        var why = MicHealth.noAudio
         let stale: (any AudioSource)?? = lock.withLock {
             guard wanted, handOff == nil else { return nil }
-            let silentFor = AVAudioTime.seconds(forHostTime: mach_absolute_time() - lastHeard)
-            guard mic == nil || silentFor > 3 else { return nil }
+            let now = mach_absolute_time()
+            if mic != nil {
+                guard
+                    let health = MicHealth.check(
+                        sinceChunk: AVAudioTime.seconds(forHostTime: now - lastHeard),
+                        sinceSound: AVAudioTime.seconds(forHostTime: now - lastSound))
+                else { return nil }
+                why = health
+            }
             defer { mic = nil }
             buffer.clear()
             return .some(mic)
@@ -317,7 +330,7 @@ public final class WakeListener: @unchecked Sendable {
             }
         }
         if reopened {
-            log.info("wake word: no audio for 3 s, reopened the mic")
+            log.info("wake word: \(why.rawValue, privacy: .public) for 3 s, reopened the mic")
             restDetector()
         }
     }
