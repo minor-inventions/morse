@@ -348,20 +348,26 @@ public final class DrawnMark {
         } else {
             for part in parts {
                 switch part {
+                // From wherever the entrance had got to, so a quick replacement never jumps.
                 case .stroke(let layer, _):
+                    let drawn = layer.presentation()?.strokeEnd ?? 1
+                    let shown = layer.presentation()?.opacity ?? 1
                     layer.removeAllAnimations()
-                    layer.strokeStart = 1
+                    layer.strokeEnd = drawn
+                    layer.strokeStart = drawn
                     layer.opacity = 0
-                    layer.add(Self.animation("strokeStart", from: 0, to: 1, timing, at: 0), forKey: "out")
-                    layer.add(Self.animation("opacity", from: 1, to: 0, timing, at: 0), forKey: "fade")
+                    layer.add(Self.animation("strokeStart", from: 0, to: drawn, timing, at: 0), forKey: "out")
+                    layer.add(Self.animation("opacity", from: shown, to: 0, timing, at: 0), forKey: "fade")
                 case .grow(let layer, _), .slide(let layer, _, _):
+                    let shown = layer.presentation()?.opacity ?? 1
+                    let scale = layer.presentation()?.value(forKeyPath: "transform.scale") as? CGFloat ?? 1
                     layer.removeAllAnimations()
                     layer.opacity = 0
-                    layer.add(Self.animation("opacity", from: 1, to: 0, timing, at: 0), forKey: "out")
+                    layer.add(Self.animation("opacity", from: shown, to: 0, timing, at: 0), forKey: "out")
                     if case .grow = part {
                         layer.transform = CATransform3DMakeScale(MarkMotion.startScale, MarkMotion.startScale, 1)
                         layer.add(
-                            Self.animation("transform.scale", from: 1, to: MarkMotion.startScale, timing, at: 0),
+                            Self.animation("transform.scale", from: scale, to: MarkMotion.startScale, timing, at: 0),
                             forKey: "shrink")
                     }
                 }
