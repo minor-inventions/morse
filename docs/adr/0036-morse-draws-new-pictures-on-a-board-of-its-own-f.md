@@ -1,7 +1,8 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
 deciders: [Savi]
+note: "Savi decided on 2026-12-09: the board now, then a canvas panel for strong cloud brains (panel opens at once with title and loading state, spoken intro while the page is written, page streams in, later sentences light up its parts). Decisions 2-4 take the recommendations: over the middle of the front window's display, leaves 3 s after the voice, keeps the small dim title."
 area: [ui, pipeline]
 supersedes: []
 extends: [0028, 0023]
