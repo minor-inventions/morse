@@ -79,3 +79,26 @@ struct Parakeet: LocalEngine {
         return LocalRun(text: text, final: ms(started.duration(to: .now)))
     }
 }
+
+/// Replays the transcripts a model wrote in an earlier run (`replay:<json>`), to score them
+/// again with different text stages (`--names`) without running the model. Timings are
+/// meaningless; it's for accuracy only. Parakeet's word checker would also listen for the
+/// names around, so a Parakeet replay with `--names` scores a little worse than `just eval`.
+struct Replay: LocalEngine {
+    let transcripts: [String: String]
+
+    init(json: URL) throws {
+        struct Row: Decodable {
+            let clip: String
+            let transcript: String
+        }
+        let rows = try JSONDecoder().decode([Row].self, from: Data(contentsOf: json))
+        transcripts = Dictionary(rows.map { ($0.clip, $0.transcript) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func run(samples: [Float], wav: URL) async throws -> LocalRun {
+        let clip = wav.deletingPathExtension().lastPathComponent
+        guard let text = transcripts[clip] else { throw Failure(description: "No transcript for \(clip)") }
+        return LocalRun(text: text, final: 0)
+    }
+}

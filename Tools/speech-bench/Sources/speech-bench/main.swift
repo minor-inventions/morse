@@ -68,52 +68,16 @@ struct Measurement: Codable {
     var raw: Split?
     var rules: Split?
     var full: Split?
+    /// `full` with names around, as the scoreboard's "names around" column (ADR 0019):
+    /// this repo's names for synthetic and prose, a web project's screen for holdout. Only
+    /// with `--names`.
+    var names: Split?
     /// Local engines: loading the model from files already on the Mac, then the first run.
     var loadMs: Double?
     var firstRunMs: Double?
     /// Peak memory of the process the model ran in, in MB (the bench's own ~30 MB included
     /// for engines that run inside it).
     var peakMb: Double?
-}
-
-/// One text scored as `just eval` scores it.
-struct Split: Codable {
-    var text: String
-    var errors: Int
-    var words: Int
-    var plainErrors: Int
-    var plainWords: Int
-    var codeErrors: Int
-    var codeWordWords: Int
-    var missing: [String]
-    var writtenWrong: Int
-    var misheard: Int
-
-    init(_ text: String, prompt: Prompt) {
-        self.text = text
-        let all = Score.wordErrors(heard: text, expected: prompt.expected)
-        let split = Score.split(heard: text, expected: prompt.expected, codeWords: prompt.codeWords)
-        let misses = prompt.codeWords.compactMap { Score.miss($0, in: text) }
-        errors = all.errors
-        words = all.words
-        plainErrors = split.plain.errors
-        plainWords = split.plain.words
-        codeErrors = split.code.errors
-        codeWordWords = split.code.words
-        missing = Score.missingCodeWords(in: text, codeWords: prompt.codeWords)
-        writtenWrong = misses.filter { $0 == .writtenWrong }.count
-        misheard = misses.filter { $0 == .misheard }.count
-    }
-}
-
-/// What the pipeline would paste for `transcript`, with the given stages.
-func pasted(_ transcript: String, clip: Clip, starter: WordList, rules: TextRules, codeWords: TextRules) async throws -> String {
-    let pipeline = Pipeline(speech: Heard(text: transcript), starter: starter, rules: rules, codeWords: codeWords)
-    let dictation = try await pipeline.run(clip.samples, context: Context(place: clip.place), mode: .dictate)
-    switch dictation.outcome {
-    case .paste(let text): return text
-    case .skip: return ""
-    }
 }
 
 func resolve(_ path: String) -> URL {
@@ -171,6 +135,7 @@ func main() async throws {
     var providers = ["parakeet", "nova-3", "nova-3+keyterms", "flux-turn", "flux-close"]
     var limit = Int.max
     var jsonPath: String?
+    var withNames = false
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPaths.append(arguments.popFirst() ?? "")
@@ -178,11 +143,13 @@ func main() async throws {
         case "--providers": providers = (arguments.popFirst() ?? "").split(separator: ",").map(String.init)
         case "--limit": limit = Int(arguments.popFirst() ?? "") ?? limit
         case "--json": jsonPath = arguments.popFirst()
+        case "--names": withNames = true
         default: throw Failure(description: "Unknown option \(argument)")
         }
     }
     if setPaths.isEmpty { setPaths = ["evals/synthetic.json", "evals/holdout.json", "evals/prose.json"] }
-    for provider in providers where !local.contains(provider) && !Cohere.handles(provider) && !provider.hasPrefix("py:") && Deepgram.Model(rawValue: provider) == nil {
+    for provider in providers where !local.contains(provider) && !Cohere.handles(provider) && !provider.hasPrefix("py:")
+        && !provider.hasPrefix("replay:") && Deepgram.Model(rawValue: provider) == nil {
         throw Failure(description: "Unknown provider \(provider)")
     }
 
@@ -213,6 +180,14 @@ func main() async throws {
     print("\(clips.count) clips, \(String(format: "%.0f", total)) s of audio, \(runs) runs each\n")
 
     let starter = WordList.starter
+    // The names around each set when `--names`, as `just scoreboard` runs them (scripts/scoreboard.sh).
+    var namesBySet: [String: WordList] = [:]
+    if withNames {
+        let repo = resolve(".")
+        let project = ProjectScanner().scan(ProjectScanner.projectRoot(containing: repo)).words
+        let screen = try String(contentsOf: resolve("evals/screens/web-project.txt"), encoding: .utf8)
+        namesBySet = ["synthetic": project, "prose": project, "holdout": NearbyNames.words(in: screen)]
+    }
     var key: String?
     if providers.contains(where: { Deepgram.Model(rawValue: $0) != nil }) {
         key = deepgramKey()
@@ -236,6 +211,8 @@ func main() async throws {
         case "parakeet", "parakeet-plain":
             print("  loading Parakeet…")
             engine = try await Parakeet.load(boosting: provider == "parakeet", words: starter)
+        case _ where provider.hasPrefix("replay:"):
+            engine = try Replay(json: resolve(String(provider.dropFirst(7))))
         case _ where Cohere.handles(provider):
             print("  loading \(provider)…")
             engine = try await Cohere.load(provider)
@@ -300,6 +277,12 @@ func main() async throws {
             let ruled = try await pasted(
                 transcript, clip: clip, starter: starter, rules: .standard, codeWords: .none)
             let bare = try await pasted(transcript, clip: clip, starter: .empty, rules: .none, codeWords: .none)
+            let named: String? =
+                if let names = namesBySet[clip.set] {
+                    try await pasted(
+                        transcript, clip: clip, starter: starter, rules: .standard, codeWords: CodeWords.standard,
+                        names: names)
+                } else { nil }
             let errors = Score.wordErrors(heard: text, expected: clip.prompt.expected)
             let raw = Score.wordErrors(heard: transcript, expected: clip.prompt.say ?? "")
             let missing = Score.missingCodeWords(in: text, codeWords: clip.prompt.codeWords)
@@ -311,7 +294,7 @@ func main() async throws {
                     rawWordErrors: raw.errors, rawWords: raw.words, wordErrors: errors.errors, words: errors.words, missingCodeWords: missing,
                     codeWords: clip.prompt.codeWords.count,
                     raw: Split(bare, prompt: clip.prompt), rules: Split(ruled, prompt: clip.prompt),
-                    full: Split(text, prompt: clip.prompt), loadMs: loadMs, firstRunMs: firstRunMs))
+                    full: Split(text, prompt: clip.prompt), names: named.map { Split($0, prompt: clip.prompt) }, loadMs: loadMs, firstRunMs: firstRunMs))
             print(
                 "  \(clip.prompt.id): p50 \(format(percentile(finals, 0.5))) ms, "
                     + "\(errors.errors)/\(errors.words) words wrong\(missing.isEmpty ? "" : ", missed \(missing.joined(separator: ", "))")"

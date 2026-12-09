@@ -3,7 +3,7 @@ status: proposed
 date: 2026-12-08
 deciders: [Savi]
 area: [speech, dependencies, performance]
-related: [0012, 0014, 0017]
+related: [0012, 0014, 0017, 0019]
 code: [research/asr-cohere/, Tools/speech-bench/]
 ---
 
@@ -35,6 +35,9 @@ We ran Morse's own test sets through each, on Savi's Mac mini (M4 Pro), `say` au
 What that says:
 
 - Cohere hears code words better: misheard drops by half (Nano) or more (2B).
+- With a project's names around, as in real use, prompts wrong are a tie: Parakeet 9 / 11,
+  Nano 9 / 12, 2B 10 / 12. Morse's near-miss matching (ADR 0019) and Parakeet's word
+  checker already catch most of what Parakeet mishears when the names are there.
 - Whole prompts barely improve, because Cohere writes code words in its own style
   ("PyTest", "content-type", "GHPR create") and Morse's rules were tuned on Parakeet's. Most
   of Cohere's remaining misses are written wrong, which Morse's own stages can fix.
@@ -70,8 +73,8 @@ for no measured gain over the other two.
 
 **Recommendation (not a decision).** Option 1 now, with option 2 as the next step once its
 three preconditions are met, and option 5 never without the scoreboard. The hearing gain
-is real, but on these sets it doesn't turn into more prompts right until Morse's stages
-learn how Cohere writes, and Parakeet is twice as fast through the runtime we already ship.
+is real, but on these sets it doesn't turn into more prompts right: with names around it's
+a tie, and Parakeet is twice as fast through the runtime we already ship.
 Before building anything, two cheap checks would settle the most: run `just record-evals`
 recordings through `research/asr-cohere/run.sh` (the gain is measured on `say` voices
 only), and report the memory leak to FluidAudio. If the MLX Swift port turns out as fast as

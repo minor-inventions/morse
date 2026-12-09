@@ -37,7 +37,10 @@ def load(folder):
             continue
         data = json.loads(path.read_text())
         if data:
-            runs[data[0]["provider"]] = data
+            name = data[0]["provider"]
+            if name.startswith("replay:"):
+                name = Path(name[7:]).stem
+            runs[name] = data
     return runs
 
 
@@ -132,9 +135,11 @@ def misses(runs, name="full"):
 if __name__ == "__main__":
     folder = sys.argv[1] if len(sys.argv) > 1 else ".build/cohere-runs"
     runs = load(folder)
-    print("## Speed\n")
-    print(speed_table(runs))
-    for name in ("full", "rules", "raw"):
+    if not all(r.get("names") for d in runs.values() for r in d):
+        print("## Speed\n")
+        print(speed_table(runs))
+    stages = ("names", "full", "rules", "raw") if any(r.get("names") for d in runs.values() for r in d) else ("full", "rules", "raw")
+    for name in stages:
         print(f"\n## Accuracy, {name}\n")
         print(accuracy_table(runs, name))
     print("\n## Noise and silence (model output, before Morse's silence gate)\n")

@@ -5,7 +5,7 @@
 #
 # Each provider runs in its own process, so its peak memory is its own: the 65 eval clips
 # (synthetic, holdout, prose; macOS `say`), 5 timed runs each after a warm-up, then the
-# noise clips once. JSON goes to .build/cohere-runs/; summarize.py turns it into tables.
+# noise clips once, then the transcripts replayed with names around. JSON goes to .build/cohere-runs/; summarize.py turns it into tables.
 # Needs: python3 -I research/asr-cohere/fetch.py <builds>, and for py: providers the venv
 # in Tools/speech-bench/python (see its requirements.txt). Never opens the microphone.
 set -euo pipefail
@@ -30,4 +30,11 @@ for provider in "${providers[@]}"; do
     just speech-bench --providers "$provider" --runs 1 --set research/asr-cohere/noise/noise.json \
         --json "$out/$name.noise.json" | tail -3
 done
+# Every run's transcripts again, with the scoreboard's names around (ADR 0019).
+mkdir -p "$out/names"
+for provider in "${providers[@]}"; do
+    name=${provider#py:}
+    just speech-bench --providers "replay:$out/$name.json" --runs 1 --names --json "$out/names/$name.json" | tail -1
+done
 python3 -I research/asr-cohere/summarize.py "$out"
+python3 -I research/asr-cohere/summarize.py "$out/names"

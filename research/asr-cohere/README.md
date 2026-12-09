@@ -7,7 +7,7 @@ here is linked into the app.
 |---|---|
 | `fetch.py` | Downloads the model builds from fixed commits and checks every file against Hugging Face's size and SHA-256 for that commit. Into `.build/speech-bench/models/pinned/` |
 | `noise.py` | Writes the seven non-speech clips and `noise/noise.json` (the clips are gitignored) |
-| `run.sh` | Each provider through `just speech-bench` in its own process: the 65 eval clips, then the noise clips. JSON to `.build/cohere-runs/` |
+| `run.sh` | Each provider through `just speech-bench` in its own process: the 65 eval clips, the noise clips, then its transcripts replayed with names around (`--names`). JSON to `.build/cohere-runs/` |
 | `summarize.py` | The tables in the research doc, from that JSON. `--misses` lists every missed code word |
 
 The providers live in `Tools/speech-bench`: `cohere-<nano|2b>-<clean|verbatim>[-auto]` (Core

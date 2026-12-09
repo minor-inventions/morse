@@ -2,7 +2,7 @@
 
 Measured 2026-12-08 on Savi's Mac mini (Apple M4 Pro, 24 GB, macOS 26.6), with other
 sessions sharing the Mac, so timings can be a few ms high. Prerecorded `say` audio only: no
-microphone, no Cohere API, no account. Proposed decision: `docs/adr/0021-…`. Scripts to
+microphone, no Cohere API, no account. Proposed decision: [ADR 0021](../adr/0021-cohere-transcribe-2-could-join-parakeet-as-a-loc.md). Scripts to
 rerun all of it: `research/asr-cohere/`.
 
 ## Summary
@@ -16,17 +16,24 @@ rerun all of it: `research/asr-cohere/`.
   14 of 30 / 13 of 20, Nano 14 / 13, 2B 13 / 12. Cohere writes code words in its own style
   ("PyTest", "content-type", "GHPR create", "up-d"), and Morse's rules and code-words stage
   were tuned on Parakeet's style, so "written wrong" goes up (Parakeet 9 / 5, Nano 12 / 12,
-  2B 13 / 13). With Cohere, 11 of Nano's 14 synthetic misses and 21 of 2B's 25 misses are
-  only written wrong: fixable in Morse's own stages, not in the model.
+  2B 13 / 13). Of the prompts Cohere still gets wrong, most are only written wrong
+  (Nano 19 of 27, 2B 21 of 25): fixable in Morse's own stages, not in the model.
+- **With a project's names around, as in real use, it's a tie.** Morse's near-miss
+  matching (ADR 0019, #98, merged during this work) fixes many of Parakeet's mishearings
+  from the names on screen or in the project. With names around, prompts wrong: Parakeet
+  9 of 30 / 11 of 20, Nano 9 / 12, 2B 10 / 12. Misheard still drops (Parakeet 5 / 8, Nano
+  3 / 4, 2B 2 / 2), but Parakeet's word checker and the matcher close most of the gap.
 - **Overall WER drops** (synthetic / holdout, what Morse pastes): Parakeet 13.9 / 20.4,
   Nano 12.0 / 17.2, 2B 9.7 / 15.1.
 - **Everyday sentences get worse, almost all from numbers.** Prose WER: Parakeet 3.8%,
   Nano 8.3%, 2B 8.9%. Cohere writes "2 minutes", "-2 degrees", "4.05" where the set expects
   "two minutes". Only one prose miss from Nano wasn't a number ("localhost" for "local
   host"; Parakeet made the same one).
-- **Slower.** Transcription per clip (3 s typical), p50 / p90: Parakeet 64 / 96 ms, Nano on
+- **Slower on Core ML, faster on MLX.** Transcription per clip (3 s typical), p50 / p90: Parakeet 64 / 96 ms, Nano on
   Core ML 131–135 / 147–155 ms, 2B on Core ML 602 / 630 ms. Release → paste is ~220 ms
-  today (0.3.5 scoreboard), so Nano would add about 70 ms and 2B about 540 ms.
+  today (0.3.5 scoreboard), so through Core ML Nano would add about 70 ms and 2B about
+  540 ms. MLX is faster: Nano 39 / 46 ms (quicker than Parakeet) and 2B 183 / 221 ms, both
+  measured from Python; the Swift port wasn't measured.
 - **Memory leaks in FluidAudio's Cohere pipeline.** Memory in use grows about 11.7 MB with
   every transcription and never comes back (61 calls: 743 MB; 390 calls: 4 GB). Parakeet
   through the same library stays flat. A dictation app would need this fixed upstream first.
@@ -64,6 +71,9 @@ Morse's Parakeet is not the leaderboard's Parakeet TDT 0.6B v3. It's FluidInfere
   `CoherePipeline`, the same library Morse uses for Parakeet. English is passed unless
   `-auto`. Nano is the INT8 encoder + FP16 decoder FluidAudio picks by default; 2B is FP16
   (FluidAudio says its weights don't survive INT8).
+- `replay:<json>`, which feeds a run's saved transcripts back through the pipeline, and
+  `--names`, which adds the scoreboard's "names around" stage. Used to rescore every model
+  after #98 merged.
 - `py:cohere-hf-…` (transformers 5.27.0, the reference implementation, fp16 on the GPU)
   and `py:cohere-mlx-…` (mlx-audio 0.6.10, the mlx-community 8-bit builds) in the Python
   worker.
@@ -96,6 +106,21 @@ What Morse pastes (full stage). Pairs are synthetic / holdout.
 
 Nano's rows are the same in clean, verbatim and auto-language mode: the `say` clips have no
 "um"s for clean mode to remove, and every clip is plainly English.
+
+With names around, the way `just scoreboard` runs its "names around" column (this repo's
+names for synthetic and prose, a web project's screen for holdout). Cohere's rows are its
+saved transcripts replayed through main's pipeline (`replay:` in the bench); Parakeet's is
+`just eval --project .` and `--nearby`, so its word checker also listened for those names.
+
+| Model | WER (%) | WER outside code words (%) | Written wrong | Misheard | Prompts wrong | Prose WER (%) |
+|---|---|---|---|---|---|---|
+| Parakeet | 12.5 / 18.3 | 4.3 / 5.4 | 5 / 5 | 5 / 8 | 9 of 30 / 11 of 20 | 3.8 |
+| Nano | 12.5 / 16.7 | 5.5 / 4.7 | 8 / 12 | 3 / 4 | 9 of 30 / 12 of 20 | 8.3 |
+| 2B (Core ML) | 10.2 / 15.1 | 1.2 / 1.6 | 10 / 13 | 2 / 2 | 10 of 30 / 12 of 20 | 8.9 |
+| 2B (MLX, transformers) | 10.2 / 14.5 | 1.2 / 1.6 | 10 / 12 | 2 / 2 | 10 of 30 / 11 of 20 | 8.9 |
+
+Nano's plain-word WER on synthetic rises (4.3% → 5.5%) from one prompt: with names around,
+"clipboard restore" became `ClipboardRestore`, a name in this repo.
 
 Before the code-words stage (rules only), the gap is wider, since that stage was built
 around Parakeet's mistakes:
@@ -155,7 +180,7 @@ release → text for a batch model. Parakeet ran first and again last; the secon
 - **Why Core ML Nano is slower than transformers:** FluidAudio pads every clip to the
   model's full 35 s window and runs the encoder over all of it; transformers runs only the
   3 s that's there. A Core ML export with a shorter or flexible window could close some of
-  that gap. Nobody has built one; that's a guess, not a measurement.
+  that gap. We found no such export on Hugging Face; that's a guess, not a measurement.
 - **First load ever** is Core ML compiling the model for this Mac's Neural Engine, once per
   install (and again after a macOS update). Parakeet pays the same; its figure wasn't
   measured here because it was compiled long ago. Later loads don't include ADR 0014's hash
@@ -176,7 +201,7 @@ release → text for a batch model. Parakeet ran first and again last; the secon
 Seven 3 s clips (`research/asr-cohere/noise.py`): digital silence, white noise below and
 above Morse's silence gate (RMS 0.001, 0.005, 0.03), 60 Hz hum, low rumble, keyboard-like
 clicks. Each was fed straight to the model, skipping the gate. Every model wrote nothing on
-every clip: Parakeet, Nano and 2B on Core ML (all modes), and Nano in transformers. The
+every clip: Parakeet, and Nano and 2B on Core ML, MLX and transformers. The
 card's HushBench figure (0.61% of non-speech clips get any output for Nano, 0.00% for 2B)
 fits. Morse's rule that silence never reaches a model stays either way.
 
