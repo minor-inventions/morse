@@ -1,7 +1,8 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
-deciders: [coordinator]
+note: "Savi accepted on 2026-12-09: ONNX Runtime as a dependency and the app growing from 32 MB to 70 MB."
+deciders: [coordinator, Savi]
 area: [privacy, speech, permissions, performance]
 extends: [0018]
 related: [0005, 0011, 0013, 0014]
