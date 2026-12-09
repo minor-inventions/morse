@@ -208,7 +208,7 @@ extension AppModel {
     /// (ADR 0036). It shows the brain's words, never the screen, so unlike marks it doesn't
     /// need the window to stay put.
     func boardStage(over window: CGRect?, of front: FrontApp?) -> BoardStage {
-        boardOverlay.window = window ?? front.flatMap { ScreenReader.windowFrame(pid: $0.pid) }
+        boardOverlay.window = window ?? front?.pid.flatMap { ScreenReader.windowFrame(pid: $0) }
         return BoardStage(canvas: boardOverlay)
     }
 
