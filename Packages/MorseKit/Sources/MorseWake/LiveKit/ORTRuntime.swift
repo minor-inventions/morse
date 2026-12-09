@@ -29,7 +29,7 @@ enum ORTRuntime {
 
     /// ONNX Runtime's CPU provider on one thread, which never spins while it waits. Upstream
     /// uses the defaults (a thread per core, spinning between steps): 35% of a core and about
-    /// 520 mW in real time here, against 4% on one thread (research/wake-word/stage, `live`).
+    /// 520 mW in real time here, against about 2% and 20-27 mW on one thread (research/wake-word/stage, `live`).
     static func sessionOptions() throws -> ORTSessionOptions {
         let options = try wrap { try ORTSessionOptions() }
         // ONNX Runtime 1.27.0 on arm64 runs batch-1 convolutions through KleidiAI kernels that

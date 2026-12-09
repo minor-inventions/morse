@@ -340,7 +340,21 @@ reaching back far enough for the whole phrase lets Parakeet write "Hey Jarvis" a
 cut it. The four first-word misses at 1.5 s were Parakeet mishearing the sentence ("Admiral
 conducted the list"), not lost audio.
 
-**What listening costs.** STAGE_LIVE_ROW
+**What listening costs.** `wake-stage live 300`: `WakeListener` with a recording played as
+its mic in real time (the real mic never opened), 5 minutes of a quiet room, then 5 of
+LibriSpeech speech. This process only; `coreaudiod`'s share of real capture isn't in it.
+
+| | CPU | Energy | Wakeups/s | Memory footprint | False wakes |
+|---|---|---|---|---|---|
+| Quiet room | 1.96% | 19.8 mW | 11.9 | 131 MB | 0 |
+| Speech | 1.42% | 26.7 mW | 11.9 | 144 MB | 0 |
+| *LiveKit in Python, same audio (above)* | *3.85% / 3.77%* | *8.1 / 8.1 mW* | *12.5* | | |
+
+ONNX Runtime's defaults first gave 35% CPU and about 520 mW: its thread pool spins waiting
+for work between the 80 ms steps. One thread with spinning off (`ORTRuntime.sessionOptions`)
+brought it to the row above. The energy is still above Python's; where the rest goes is
+open. The app grows from 32 MB to 70 MB (Release, arm64): about 30 MB of ONNX Runtime,
+linked in, and the 7.4 MB model.
 
 ## Hand tests for Savi
 

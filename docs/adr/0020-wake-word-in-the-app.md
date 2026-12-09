@@ -82,8 +82,10 @@ where its model comes from, who owns the mic while it listens, and what audio is
   yet show "listening for the wake word" apart from idle (ADR 0018 asks for that, through
   `concept-loop`); while it's behind the test switch, the dot is the only sign.
 - Costs, measured with the stand-in model on prerecorded audio (`research/wake-word/stage`):
-  see `docs/research/wake-word.md`, "The stage in the app". The app grows by ONNX Runtime
-  and the model.
+  see `docs/research/wake-word.md`, "The stage in the app": about 2% CPU and 20-27 mW
+  while listening. The app grows from 32 MB to 70 MB: ~30 MB of ONNX Runtime and the 7.4 MB
+  model. A trimmed ONNX Runtime build (only the operators the model uses) could cut most of
+  the 30 MB; not done here.
 - A false wake starts a dictation like a stray tap of the key: what's said next is pasted.
   The 4 s rule ends it if nobody speaks.
 - Revisit if: the trained model misses hand test 1's bar; LiveKit or the ONNX Runtime mirror
