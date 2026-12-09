@@ -132,17 +132,6 @@ public struct AssistantTurn: Sendable {
         }
     }
 
-    /// A sentence to speak, and its marks being found.
-    struct Said: Sendable {
-        var sentence: MarkedSentences.Sentence
-        /// Where its marks go, once found; nil with no marks or nothing to draw on.
-        var marks: Task<[Placement.Result], Never>?
-        /// What it adds to the board.
-        var step: Visual.Step?
-        /// The part of the page it lights up.
-        var light: Int?
-    }
-
     /// What an answer draws: the first of a board, marks or a page wins.
     enum Drawn { case nothing, marks, board, canvas }
 
@@ -240,29 +229,39 @@ public struct AssistantTurn: Sendable {
             write()
         }
         defer { answer.withLock { $0.droppedMarks += cutter.dropped } }
-        // Tool calls arrive whole at the end of the reply; they run after its text is out.
-        var calls: [ToolCall] = []
+        // Tool calls arrive whole at the end of a reply and run after its text is out. A search's
+        // results go back to the brain for one more reply, which answers from them (ADR 0043).
+        var asked = question
         do {
             timeline?.mark(.requestSent)
-            for try await event in assistant.events(question) {
-                guard case .text(let piece) = event else {
-                    if case .toolCall(let call) = event { calls.append(call) }
-                    continue
+            while true {
+                var calls: [ToolCall] = []
+                var wrote = ""
+                for try await event in assistant.events(asked) {
+                    guard case .text(let piece) = event else {
+                        if case .toolCall(let call) = event { calls.append(call) }
+                        continue
+                    }
+                    raw.add(piece)
+                    wrote += piece
+                    let first = answer.withLock { answer in
+                        guard answer.firstText == nil, !piece.isEmpty else { return false }
+                        answer.firstText = start.duration(to: .now)
+                        return true
+                    }
+                    if first {
+                        timeline?.mark(.firstToken)
+                        events(.firstText)
+                    }
+                    send(cutter.add(piece))
                 }
-                raw.add(piece)
-                let first = answer.withLock { answer in
-                    guard answer.firstText == nil, !piece.isEmpty else { return false }
-                    answer.firstText = start.duration(to: .now)
-                    return true
-                }
-                if first {
-                    timeline?.mark(.firstToken)
-                    events(.firstText)
-                }
-                send(cutter.add(piece))
+                send(cutter.finish())
+                let round = await act(calls, after: wrote, into: feed, answer: answer)
+                guard let round, asked.round == nil else { break }
+                answer.withLock { [dropped = cutter.dropped] in $0.droppedMarks += dropped }
+                cutter = MarkedSentences()
+                asked.round = round
             }
-            send(cutter.finish())
-            await act(calls, into: feed, answer: answer)
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             send(cutter.finish())

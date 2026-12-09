@@ -68,7 +68,8 @@ public struct OpenAICompatibleAssistant: Assistant {
             "model": model,
             // The same prefix every turn, which servers reuse on their own (ADR 0040).
             "messages": [["role": "system", "content": AssistantPrompt.prompt(question)]]
-                + AssistantPrompt.history(question) + [["role": "user", "content": content]],
+                + AssistantPrompt.history(question) + [["role": "user", "content": content]]
+                + AssistantPrompt.toolMessages(question),
             "stream": true,
         ]
         if let reasoningEffort { body["reasoning_effort"] = reasoningEffort }

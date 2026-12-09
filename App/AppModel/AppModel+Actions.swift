@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import MorseAgent
+import MorseModels
 import MorseVoice
 
 /// What the assistant's first actions do on this Mac (ADR 0043): open an app, start a timer,
@@ -64,6 +65,14 @@ extension AppModel {
             guard let model else { return false }
             await model.startTimer(seconds: seconds, label: label)
             return true
+        }
+
+        /// Exa with the saved key, or nil without one. Counts only in the log.
+        func searchWeb(_ query: String) async throws -> [ExaSearch.Result]? {
+            guard let search = await model?.assistant.makeWebSearch() else { return nil }
+            let results = try await search.search(query)
+            await model?.log.info("assistant: web search, \(results.count, privacy: .public) results")
+            return results
         }
 
         func openInBrowser(_ url: URL) async -> Bool {

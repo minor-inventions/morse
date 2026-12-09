@@ -14,11 +14,14 @@ public final class EarlyAnswer: Assistant {
     public let question: Question
     /// When it was sent, on the uptime clock (`TurnTimeline.now`).
     public let sent: Double
+    /// The brain it asked, for the same answer's next request (a tool round, ADR 0043).
+    private let model: any Assistant
     private let stream: AsyncThrowingStream<AssistantEvent, any Error>
     private let reading: Task<Void, Never>
 
     public init(_ model: any Assistant, question: Question, sent: Double = ProcessInfo.processInfo.systemUptime) {
         name = model.name
+        self.model = model
         self.question = question
         self.sent = sent
         let (stream, continuation) = AsyncThrowingStream<AssistantEvent, any Error>.makeStream()
@@ -38,6 +41,12 @@ public final class EarlyAnswer: Assistant {
 
     /// The held answer, for this question only; anything else gets an empty answer.
     public func events(_ asked: Question) -> AsyncThrowingStream<AssistantEvent, any Error> {
+        // The same answer going on after its tools: straight to the brain.
+        if asked.round != nil {
+            var first = asked
+            first.round = nil
+            if first == question { return model.events(asked) }
+        }
         guard asked == question else { return AsyncThrowingStream { $0.finish() } }
         return stream
     }

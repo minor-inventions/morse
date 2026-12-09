@@ -44,7 +44,7 @@ public struct AnthropicAssistant: Assistant {
             "max_tokens": question.available.contains(where: \.longAnswers) ? 4096 : 1024,
             // Cached: the frozen prompt, then the conversation so far, then what's new (ADR 0040).
             "system": [["type": "text", "text": AssistantPrompt.prompt(question), "cache_control": Self.cache]],
-            "messages": Self.history(question) + [["role": "user", "content": content]],
+            "messages": Self.history(question) + [["role": "user", "content": content]] + Self.round(question),
             "stream": true,
         ]
         // Before the system prompt in the cached prefix, in the registry's fixed order.
@@ -69,6 +69,21 @@ public struct AnthropicAssistant: Assistant {
         guard let last = messages.indices.last, let text = messages[last]["content"] as? String else { return messages }
         messages[last]["content"] = [["type": "text", "text": text, "cache_control": cache]]
         return messages
+    }
+
+    /// The tool round as Anthropic has it: the brain's text and `tool_use` blocks, then a
+    /// user message of `tool_result`s, one per call.
+    static func round(_ question: Question) -> [[String: Any]] {
+        guard let round = question.round, !round.calls.isEmpty else { return [] }
+        var said: [[String: Any]] = round.text.isEmpty ? [] : [["type": "text", "text": round.text]]
+        said += round.calls.map { call in
+            let input = (try? JSONSerialization.jsonObject(with: Data(call.arguments.utf8))) as? [String: Any]
+            return ["type": "tool_use", "id": call.id, "name": call.name, "input": input ?? [:]]
+        }
+        let results = zip(round.calls, round.results).map { call, result in
+            ["type": "tool_result", "tool_use_id": call.id, "content": result]
+        }
+        return [["role": "assistant", "content": said], ["role": "user", "content": results]]
     }
 
     @Sendable static func event(_ json: [String: Any]) throws -> StreamEvent? {

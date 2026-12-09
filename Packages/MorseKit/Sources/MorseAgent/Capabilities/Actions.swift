@@ -34,13 +34,29 @@ public final class Actions: Sendable {
         return offered.isEmpty ? nil : Actions(offered: offered, mac: mac)
     }
 
-    /// Runs one call. Returns the line to say, or nil for nothing: a done action when the
-    /// brain already said what it was doing (`spoke`), or a repeat.
-    public func run(_ call: ToolCall, spoke: Bool) async -> String? {
+    /// What came of one call: what Morse says, and what the brain reads back.
+    public struct Reply: Sendable, Equatable {
+        /// The line to say, or nil for nothing: a done action when the brain already said
+        /// what it was doing, or a repeat.
+        public var line: String?
+        /// For the brain, if the answer goes on: a search's results, or a short note.
+        public var result: String
+        /// The brain has something to answer from (a search's results): the answer goes on.
+        public var goesOn: Bool
+
+        public init(line: String?, result: String, goesOn: Bool = false) {
+            self.line = line
+            self.result = result
+            self.goesOn = goesOn
+        }
+    }
+
+    /// Runs one call. `spoke`: the brain said something before it.
+    public func run(_ call: ToolCall, spoke: Bool) async -> Reply {
         let key = call.name + "\u{1F}" + call.arguments
-        let skip: String?? = state.withLock { state in
-            if state.declined { return .some(nil) }
-            if state.done.contains(key) { return .some(nil) }
+        let skip: Reply? = state.withLock { state in
+            if state.declined { return Reply(line: nil, result: "Not done: an earlier action this turn wasn't.") }
+            if state.done.contains(key) { return Reply(line: nil, result: "Already done.") }
             return nil
         }
         if let skip { return skip }
@@ -59,16 +75,18 @@ public final class Actions: Sendable {
             $0.done.insert(key)
             $0.ran += 1
         }
-        return spoke ? nil : outcome.line
+        return Reply(
+            line: spoke ? nil : outcome.line, result: outcome.result ?? "Done: \(outcome.line)",
+            goesOn: outcome.result != nil)
     }
 
     /// Not run: final for the turn.
-    private func refuse(_ line: String) -> String {
+    private func refuse(_ line: String) -> Reply {
         state.withLock {
             $0.declined = true
             $0.refused += 1
         }
-        return line
+        return Reply(line: line, result: "Not done: \(line)")
     }
 
     /// Actions done, and calls not run.

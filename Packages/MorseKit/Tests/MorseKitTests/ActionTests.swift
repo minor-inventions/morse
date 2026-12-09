@@ -93,9 +93,9 @@ import Testing
         let mac = FakeMac()
         let actions = Actions(offered: DoCapabilities.all, mac: mac)
         let open = ToolCall(id: "1", name: "open_app", arguments: #"{"name":"safari"}"#)
-        #expect(await actions.run(open, spoke: false) == "Opening Safari.")
+        #expect(await actions.run(open, spoke: false).line == "Opening Safari.")
         let timer = ToolCall(id: "2", name: "set_timer", arguments: #"{"seconds":90,"label":"tea"}"#)
-        #expect(await actions.run(timer, spoke: true) == nil)
+        #expect(await actions.run(timer, spoke: true).line == nil)
         #expect(mac.log == ["open Safari", "timer 90 tea"])
     }
 
@@ -104,8 +104,8 @@ import Testing
         let mac = FakeMac()
         let actions = Actions(offered: DoCapabilities.all, mac: mac)
         let open = ToolCall(id: "1", name: "open_app", arguments: #"{"name":"Notes"}"#)
-        _ = await actions.run(open, spoke: false)
-        #expect(await actions.run(open, spoke: false) == nil)
+        _ = await actions.run(open, spoke: false).line
+        #expect(await actions.run(open, spoke: false).line == nil)
         #expect(mac.log == ["open Notes"])
         #expect(actions.counts == (1, 0))
     }
@@ -115,10 +115,10 @@ import Testing
         let mac = FakeMac()
         let actions = Actions(offered: [SendsMail()] + DoCapabilities.all, mac: mac)
         let send = ToolCall(id: "1", name: "send_mail", arguments: #"{"to":"x"}"#)
-        let line = await actions.run(send, spoke: true)
+        let line = await actions.run(send, spoke: true).line
         #expect(line?.contains("yes") == true)
         let open = ToolCall(id: "2", name: "open_app", arguments: #"{"name":"Mail"}"#)
-        #expect(await actions.run(open, spoke: false) == nil)
+        #expect(await actions.run(open, spoke: false).line == nil)
         #expect(mac.log.isEmpty)
         #expect(actions.counts.refused == 1)
     }
@@ -128,19 +128,23 @@ import Testing
         let mac = FakeMac()
         #expect(
             await Actions(offered: [TimerCapability()], mac: mac).run(
-                ToolCall(id: "1", name: "open_app", arguments: #"{"name":"Notes"}"#), spoke: true)
+                ToolCall(id: "1", name: "open_app", arguments: #"{"name":"Notes"}"#), spoke: true
+            ).line
                 == "I can't do that from here.")
         #expect(
             await Actions(offered: DoCapabilities.all, mac: mac).run(
-                ToolCall(id: "1", name: "set_timer", arguments: #"{"seconds":-5}"#), spoke: true)
+                ToolCall(id: "1", name: "set_timer", arguments: #"{"seconds":-5}"#), spoke: true
+            ).line
                 == "I didn't catch how long.")
         #expect(
             await Actions(offered: DoCapabilities.all, mac: mac).run(
-                ToolCall(id: "1", name: "open_app", arguments: "not json"), spoke: true) == "I didn't catch what to do."
+                ToolCall(id: "1", name: "open_app", arguments: "not json"), spoke: true
+            ).line == "I didn't catch what to do."
         )
         #expect(
             await Actions(offered: DoCapabilities.all, mac: mac).run(
-                ToolCall(id: "1", name: "open_app", arguments: #"{"name":"Nonexistent Thing"}"#), spoke: true)
+                ToolCall(id: "1", name: "open_app", arguments: #"{"name":"Nonexistent Thing"}"#), spoke: true
+            ).line
                 == "I couldn't find an app called Nonexistent Thing.")
         #expect(mac.log.isEmpty)
     }
@@ -213,6 +217,19 @@ final class FakeMac: MacActions {
     func openInBrowser(_ url: URL) async -> Bool {
         entries.withLock { $0.append("browse \(url.absoluteString)") }
         return true
+    }
+    /// Results, or nil for no key.
+    let results: [ExaSearch.Result]?
+    let failure: AssistantError?
+    init(results: [ExaSearch.Result]? = nil, failure: AssistantError? = nil) {
+        self.results = results
+        self.failure = failure
+    }
+
+    func searchWeb(_ query: String) async throws -> [ExaSearch.Result]? {
+        if let failure { throw failure }
+        if results != nil { entries.withLock { $0.append("search \(query)") } }
+        return results
     }
 }
 

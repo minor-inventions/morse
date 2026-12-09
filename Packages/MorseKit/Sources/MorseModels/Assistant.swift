@@ -16,6 +16,22 @@ public protocol Assistant: Sendable {
     func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error>
 }
 
+/// One round of tools inside an answer: what the brain wrote and called, and each call's
+/// result, in the same order, for the brain to read. Held in memory for the answer only.
+public struct ToolRound: Sendable, Equatable {
+    /// The brain's text before its calls, as it wrote it.
+    public var text: String
+    public var calls: [ToolCall]
+    /// What each call came to: results to answer from, or a short note ("Done.").
+    public var results: [String]
+
+    public init(text: String, calls: [ToolCall], results: [String]) {
+        self.text = text
+        self.calls = calls
+        self.results = results
+    }
+}
+
 /// What a brain sends while it answers.
 public enum AssistantEvent: Sendable, Equatable {
     /// More of the spoken answer, tags and all.
@@ -71,6 +87,9 @@ public struct Question: Sendable, Equatable {
     /// What this turn may offer the brain (ADR 0038): the registered capabilities and the
     /// kind of brain. Which of them are available follows from `facts`.
     public var capabilities: Capabilities
+    /// The brain's tool calls earlier in this same answer and what came of them, sent back so
+    /// it can go on (a search's results, ADR 0043). Nil for the first request of an answer.
+    public var round: ToolRound?
     /// The canvas's page area, as the panel has it (`BoardStyle.canvasPage`), told to the
     /// brain; `AssistantPrompt.page` when the caller has no panel (tests, benches).
     public var page: CGSize?

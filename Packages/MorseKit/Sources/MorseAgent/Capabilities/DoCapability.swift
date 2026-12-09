@@ -27,7 +27,7 @@ extension DoCapability {
 
 /// What an action does to the Mac or beyond it.
 public enum Effect: String, Sendable, CaseIterable {
-    case opensApp, startsTimer, opensBrowser
+    case opensApp, startsTimer, searchesWeb
     case sends, buys, deletes, typesIntoAnotherApp, pressesInAnotherApp
 
     /// The closed list of effects that ask the user first (ADR 0038 call 3): sending, buying,
@@ -43,8 +43,19 @@ public struct ActionOutcome: Sendable, Equatable {
     /// What Morse says: a short confirmation when done (spoken only if the brain said nothing
     /// first), or why not (always spoken).
     public var line: String
+    /// What the brain reads back to answer from (a search's results), or nil when there's
+    /// nothing to read: then the answer ends with the action.
+    public var result: String?
 
-    public static func done(_ line: String) -> ActionOutcome { ActionOutcome(done: true, line: line) }
+    public init(done: Bool, line: String, result: String? = nil) {
+        self.done = done
+        self.line = line
+        self.result = result
+    }
+
+    public static func done(_ line: String, result: String? = nil) -> ActionOutcome {
+        ActionOutcome(done: true, line: line, result: result)
+    }
     public static func notDone(_ line: String) -> ActionOutcome { ActionOutcome(done: false, line: line) }
 }
 
@@ -90,6 +101,10 @@ public protocol MacActions: Sendable {
     func startTimer(seconds: Int, label: String?) async -> Bool
     /// Opens `url` in the user's default browser; false if it couldn't.
     func openInBrowser(_ url: URL) async -> Bool
+    /// Searches the web with the user's search provider (Exa, ADR 0043): the top results, or
+    /// nil when no provider is set up (no key), when a search opens the browser instead.
+    /// Throws `AssistantError` when the provider fails.
+    func searchWeb(_ query: String) async throws -> [ExaSearch.Result]?
 }
 
 /// The Do capabilities, in prompt and tool order, after the show ones.

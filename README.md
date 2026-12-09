@@ -109,8 +109,10 @@ opens the connection to your cloud brain while you're still talking, and it star
 at the answer's first comma
 ([ADR 0035](docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md)).
 
-**Actions (off for now).** A cloud brain can also open an app, set a timer or open a web
-search in your browser when you plainly ask it to, but only once it passes Morse's evals of
+**Actions (off for now).** A cloud brain can also open an app, set a timer or search the
+web when you plainly ask it to. Search uses Exa with your own key (Settings → Assistant →
+Web search) and the brain answers from the results; with no key, your browser opens the
+search. It acts only once it passes Morse's evals of
 requests where it must not act (`just must-not-act`,
 [ADR 0043](docs/adr/0043-the-assistant-s-first-actions-open-an-app-set-a.md)). No brain has
 passed yet, so actions are off unless you turn on the hidden switch

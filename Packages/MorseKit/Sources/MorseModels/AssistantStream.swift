@@ -128,11 +128,13 @@ struct ToolCalls {
         }
     }
 
-    /// The calls with a name, in order; empty arguments read as `{}`.
+    /// The calls with a name, in order; empty arguments read as `{}`, and a call a local
+    /// server sent without an id gets one, so its result can name it.
     var whole: [ToolCall] {
-        calls.sorted { $0.key < $1.key }.map(\.value).filter { !$0.name.isEmpty }.map { call in
+        calls.sorted { $0.key < $1.key }.filter { !$0.value.name.isEmpty }.map { index, call in
             var call = call
             if call.arguments.trimmingCharacters(in: .whitespaces).isEmpty { call.arguments = "{}" }
+            if call.id.isEmpty { call.id = "call_\(index)" }
             return call
         }
     }
