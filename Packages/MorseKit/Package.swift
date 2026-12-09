@@ -67,6 +67,7 @@ let package = Package(
             name: "morse-marks", dependencies: ["MorseCore", "MorseOverlay", "MorseAgent", "MorseLocator", "MorseModels"]),
         // The locator benchmark's runner (research/assistant/locator/).
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseLocator"]),
+        .executableTarget(name: "morse-must-not-act", dependencies: ["MorseCore", "MorseModels", "MorseAgent"]),
         .testTarget(
             name: "MorseKitTests",
             dependencies: [
