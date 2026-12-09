@@ -6,8 +6,8 @@ area: [pipeline, performance, privacy]
 supersedes: []
 extends: [0023, 0036, 0037]
 related: [0016, 0025, 0026, 0028, 0032, 0035, 0039]
-code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseAgent/, Packages/MorseKit/Sources/MorseOverlay/MarkParser.swift, Packages/MorseKit/Sources/MorseOverlay/Visual.swift, docs/research/assistant-capabilities.md, research/assistant/capabilities/]
-note: "Savi accepted on 2026-12-09, all three calls as recommended: the brain decides (show by tags, do by tools, a registry); actions only for brains that pass the must-not-act evals, so cloud only for now; sending, buying, deleting or typing into another app asks first, opening an app, a timer and a search don't. The cloud must-not-act run (bench_cloud.py) is still pending on his keys. Not built yet."
+code: [Packages/MorseKit/Sources/MorseModels/Capability.swift, Packages/MorseKit/Sources/MorseAgent/Capabilities/, Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseAgent/, Packages/MorseKit/Sources/MorseOverlay/MarkParser.swift, Packages/MorseKit/Sources/MorseOverlay/Visual.swift, docs/research/assistant-capabilities.md, research/assistant/capabilities/]
+note: "Savi accepted on 2026-12-09, all three calls as recommended: the brain decides (show by tags, do by tools, a registry); actions only for brains that pass the must-not-act evals, so cloud only for now; sending, buying, deleting or typing into another app asks first, opening an app, a timer and a search don't. The cloud must-not-act run (bench_cloud.py) is still pending on his keys. Stage 1 built: marks, the board and the canvas are modules (`MorseAgent/Capabilities/`) behind `Capability` (`MorseModels/Capability.swift`); the prompt and the parser come from them, checked byte for byte against the prompts and 345 recorded replies from before (`evals/assistant/`)."
 ---
 
 # 38. The brain picks what to do inside a turn, from a registry of capabilities; show by inline tags, do by tool calls

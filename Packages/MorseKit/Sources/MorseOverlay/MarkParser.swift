@@ -39,7 +39,20 @@ public struct MarkParser: Sendable {
     /// Marks read, valid or not: for the logs, as counts.
     public private(set) var dropped = 0
 
-    public init() {}
+    /// Reads a tag's inside into a mark or a board tag, or nil when it's neither. The assistant
+    /// passes its registered show capabilities' readers (`ShowCapabilities.read`, ADR 0038).
+    private let read: @Sendable (String) -> Piece?
+
+    /// `read`: by default marks, then board and canvas tags.
+    public init(read: @escaping @Sendable (String) -> Piece? = MarkParser.marksAndTags) {
+        self.read = read
+    }
+
+    /// A mark, else a board or canvas tag.
+    @Sendable public static func marksAndTags(_ inside: String) -> Piece? {
+        if let mark = Mark(parsing: inside) { return .mark(mark) }
+        return Visual.Tag(parsing: inside).map(Piece.visual)
+    }
 
     /// More of the answer. Returns the text that's safe to speak and the marks, in order.
     public mutating func add(_ chunk: String) -> [Piece] {
@@ -85,12 +98,9 @@ public struct MarkParser: Sendable {
                 case .closing(let inside):
                     if character == "]" {
                         state = .text
-                        if let mark = Mark(parsing: inside) {
+                        if let piece = read(inside) {
                             flush()
-                            pieces.append(.mark(mark))
-                        } else if let tag = Visual.Tag(parsing: inside) {
-                            flush()
-                            pieces.append(.visual(tag))
+                            pieces.append(piece)
                         } else {
                             dropped += 1
                         }

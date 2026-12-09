@@ -27,7 +27,8 @@ public struct MarkedSentences: Sendable {
         var drawsNothing: Bool { marks.isEmpty && visuals.isEmpty }
     }
 
-    private var parser = MarkParser()
+    /// Knows the tags of every registered show capability (ADR 0038).
+    private var parser = MarkParser(read: ShowCapabilities.read)
     private var splitter = PageSplitter()
     /// Page read since the last `takePage`.
     private var page = ""

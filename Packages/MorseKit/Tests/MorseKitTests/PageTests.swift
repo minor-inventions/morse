@@ -176,7 +176,8 @@ final class FakePage: Page {
         let turn = AssistantTurn(
             assistant: Writer(pieces: Self.answer), voice: ears, output: Queue(), provider: "Fake",
             drawing: FakeDrawing(), board: FakeBoard(), page: page)
-        let answer = await playThrough(turn, Question(text: "q", screen: DrawingTurnTests.screen, canvas: true))
+        let answer = await playThrough(
+            turn, Question(text: "q", screen: DrawingTurnTests.screen, capabilities: .standard(cloud: true)))
         try await until { page.calls.last == .finish }
         #expect(page.calls.first == .open("Three databases"))
         let written = page.calls.compactMap { if case .write(let html) = $0 { html } else { nil } }.joined()
@@ -207,7 +208,7 @@ final class FakePage: Page {
         let page = FakePage()
         let turn = AssistantTurn(
             assistant: Writer(pieces: Self.answer), voice: Ears(), output: Queue(), provider: "Fake", page: page)
-        let running = Task { await turn.run(Question(text: "q", canvas: true)) }
+        let running = Task { await turn.run(Question(text: "q", capabilities: .standard(cloud: true))) }
         try await until { page.calls.contains(.open("Three databases")) }
         running.cancel()
         _ = await running.value
@@ -218,14 +219,16 @@ final class FakePage: Page {
 
     @Test("The prompt tells only canvas questions about the canvas")
     func prompt() {
-        #expect(AssistantPrompt.instructions(Question(text: "q")) == AssistantPrompt.system)
-        #expect(AssistantPrompt.instructions(Question(text: "q", canvas: true)).hasSuffix(AssistantPrompt.canvas()))
+        let local = AssistantPrompt.instructions(Question(text: "q", capabilities: .standard(cloud: false)))
+        let cloud = AssistantPrompt.instructions(Question(text: "q", capabilities: .standard(cloud: true)))
+        #expect(!local.contains(CanvasCapability.brief(page: AssistantPrompt.page)))
+        #expect(cloud.hasSuffix(CanvasCapability.brief(page: AssistantPrompt.page)))
     }
 
     @Test("A cloud brain gets the canvas in place of the board; a local one the board (ADR 0039)")
     func cloudOrLocal() {
-        let cloud = AssistantPrompt.instructions(Question(text: "q", canvas: true))
-        let local = AssistantPrompt.instructions(Question(text: "q"))
+        let cloud = AssistantPrompt.instructions(Question(text: "q", capabilities: .standard(cloud: true)))
+        let local = AssistantPrompt.instructions(Question(text: "q", capabilities: .standard(cloud: false)))
         #expect(cloud.hasPrefix(AssistantPrompt.core) && local.hasPrefix(AssistantPrompt.core))
         #expect(!cloud.contains("[[board"))
         #expect(!local.contains("[[canvas"))
@@ -234,12 +237,12 @@ final class FakePage: Page {
     @Test("The canvas brief states the panel's real size and everything the sanitizer takes out")
     func brief() {
         let page = BoardStyle.canvasPage
-        let brief = AssistantPrompt.canvas(page: page)
+        let brief = CanvasCapability.brief(page: page)
         #expect(brief.contains("\(Int(page.width)) points wide and at most \(Int(page.height)) tall"))
         #expect(!brief.contains("{width}") && !brief.contains("{height}"))
         // The size comes with the question, from the panel, not from the prompt.
         let asked = AssistantPrompt.instructions(
-            Question(text: "q", canvas: true, page: CGSize(width: 500, height: 300)))
+            Question(text: "q", capabilities: .standard(cloud: true), page: CGSize(width: 500, height: 300)))
         #expect(asked.contains("500 points wide and at most 300 tall"))
         // Every worked example's drawing, scaled to the page's width (width="100%"), fits its height.
         let boxes = brief.matches(of: /viewBox="0 0 (\d+) (\d+)" width="100%"/)
