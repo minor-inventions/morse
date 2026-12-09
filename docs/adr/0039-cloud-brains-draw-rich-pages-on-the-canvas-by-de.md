@@ -35,8 +35,9 @@ Not yet run when this was written; the PR adds the sheets once it has been.
    and which small models draw well. The switch is the one ADR 0036 already made
    (`Question.canvas`, true for a cloud brain).
 2. **The canvas brief is a full brief** (`AssistantPrompt.canvas`): how to write a page and
-   its steps; the exact contract (664 × 332 points of page under the title, text no smaller
-   than 13 points, no scrolling, clicks or script, 200,000 characters at most, under 6,000
+   its steps; the exact contract (the page area under the title, which the panel reports as
+   `BoardStyle.canvasPage` and the app passes with each question, so the brief never goes
+   stale when the panel changes; shorter pages are fine; text no smaller than 13 points, no scrolling, clicks or script, 200,000 characters at most, under 6,000
    best); color only from the panel's theme variables (`--fg`, `--muted`, `--accent`,
    `--line`, `--surface`, with the page's background left transparent as `--bg` is), so a
    page reads in light and dark mode; everything that works; everything the sanitizer takes
@@ -74,10 +75,10 @@ Not yet run when this was written; the PR adds the sheets once it has been.
 4. **Reduced motion:** the page's CSS animations and transitions are turned off and SMIL
    elements are taken out, so the page shows exactly as written; the brief tells the brain
    to write each element in its final look and animate toward it.
-5. **The panel stays as it is** (720 × 420, its look and place are another change's). A page
-   a little too big is scaled to fit, down to 85%. Rich pages are tight at 664 × 332: a
-   panel near 880 × 560 (824 × 472 of page) fit every worked example with room to spare when
-   tried here, and is the recommendation if the contact sheets show crowding.
+5. **The panel isn't changed here**: its size, look and place are another change's, and the
+   brief follows whatever `BoardStyle.canvasPage` says (664 × 332 when this was written). A
+   page a little too tall is scaled to fit, down to 85%. Rich pages are tight below about
+   640 points wide: every worked example also fit an 824 × 472 page with room to spare.
 
 No new network call, permission or dependency. The bench uses Savi's own keys, from the
 Keychain (read with `/usr/bin/security`; macOS may ask him once) or his environment, never

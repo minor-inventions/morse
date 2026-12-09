@@ -46,22 +46,28 @@ def swift_string(source, name):
 
 
 def prompts(ref=None):
-    """Morse's prompts per approach, from the working tree or a git revision (`--source`, for a
-    before and after). Since ADR 0039 a cloud brain gets the canvas in place of the board."""
-    if ref:
-        source = subprocess.run(["git", "-C", repo, "show", f"{ref}:{SOURCE}"], capture_output=True, text=True,
-                                check=True).stdout
-    else:
-        source = open(os.path.join(repo, SOURCE)).read()
+    """Morse's prompts per approach. This checkout's come from the app's own code
+    (`morse-marks --print-prompt`, built if needed), page size and all; another revision's
+    (`--source`, `--compare`, for a before) are read from its Swift source."""
+    if not ref:
+        kit = os.path.join(repo, "Packages", "MorseKit")
+        subprocess.run(["swift", "build", "--force-resolved-versions", "--product", "morse-marks"], cwd=kit,
+                       check=True, capture_output=True)
+        marks = os.path.join(kit, ".build", "debug", "morse-marks")
+        said = lambda kind: subprocess.run([marks, "--print-prompt", kind], capture_output=True, text=True,
+                                           check=True).stdout
+        return {"board": said("local"), "canvas": said("cloud")}
+    source = subprocess.run(["git", "-C", repo, "show", f"{ref}:{SOURCE}"], capture_output=True, text=True,
+                            check=True).stdout
     core = swift_string(source, "core")
     if core:
         return {"board": core + "\n\n" + swift_string(source, "board"),
-                "canvas": core + "\n\n" + swift_string(source, "canvas")}
+                "canvas": core + "\n\n" + swift_string(source, "canvasBrief")}
     system = swift_string(source, "system")
     return {"board": system, "canvas": system + "\n\n" + swift_string(source, "canvas")}
 
 
-PROMPTS = prompts()  # this checkout's, for --approach's choices
+PROMPTS = {"board": None, "canvas": None}  # the approaches, for --approach's choices
 MAX_TOKENS = {"board": 1024, "canvas": 4096}
 
 

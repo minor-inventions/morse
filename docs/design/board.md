@@ -84,7 +84,8 @@ drawn by the app's own painter at 30 fps. The line under the window is for revie
 
 With a cloud brain, the canvas replaces the board (ADR 0039): a page the brain designs in HTML
 and SVG whenever a picture helps. Local brains keep the board. Same place and
-panel, with a page area of 664 × 332 under the title. Pages color only with the panel's
+panel; the brain is told the page area the panel reports (`BoardStyle.canvasPage`) with
+each question, and shorter pages are fine. Pages color only with the panel's
 theme variables (`--fg`, `--muted`, `--accent`, `--line`, `--surface`) and leave their
 background transparent. The brain starts with `[[canvas "Title"]]`,
 says one or two sentences that answer in brief, writes the page in a code block, then walks

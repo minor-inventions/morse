@@ -219,7 +219,7 @@ final class FakePage: Page {
     @Test("The prompt tells only canvas questions about the canvas")
     func prompt() {
         #expect(AssistantPrompt.instructions(Question(text: "q")) == AssistantPrompt.system)
-        #expect(AssistantPrompt.instructions(Question(text: "q", canvas: true)).hasSuffix(AssistantPrompt.canvas))
+        #expect(AssistantPrompt.instructions(Question(text: "q", canvas: true)).hasSuffix(AssistantPrompt.canvas()))
     }
 
     @Test("A cloud brain gets the canvas in place of the board; a local one the board (ADR 0039)")
@@ -233,9 +233,21 @@ final class FakePage: Page {
 
     @Test("The canvas brief states the panel's real size and everything the sanitizer takes out")
     func brief() {
-        let brief = AssistantPrompt.canvas
         let page = BoardStyle.canvasPage
-        #expect(brief.contains("\(Int(page.width)) points wide and \(Int(page.height)) tall"))
+        let brief = AssistantPrompt.canvas(page: page)
+        #expect(brief.contains("\(Int(page.width)) points wide and at most \(Int(page.height)) tall"))
+        #expect(!brief.contains("{width}") && !brief.contains("{height}"))
+        // The size comes with the question, from the panel, not from the prompt.
+        let asked = AssistantPrompt.instructions(
+            Question(text: "q", canvas: true, page: CGSize(width: 500, height: 300)))
+        #expect(asked.contains("500 points wide and at most 300 tall"))
+        // Every worked example's drawing, scaled to the page's width (width="100%"), fits its height.
+        let boxes = brief.matches(of: /viewBox="0 0 (\d+) (\d+)" width="100%"/)
+        #expect(boxes.count == 2)
+        for box in boxes {
+            let (w, h) = (Double(box.1)!, Double(box.2)!)
+            #expect(h / w * page.width <= page.height, "a \(Int(w))×\(Int(h)) example is too tall for the page")
+        }
         #expect(
             brief.contains("Anything past \(PageStage.longest.formatted(.number.locale(Locale(identifier: "en_US"))))"))
         for stated in [

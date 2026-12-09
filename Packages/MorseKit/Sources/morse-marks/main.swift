@@ -357,6 +357,7 @@ func looks(mock: Mock, into folder: URL) throws {
 }
 
 let args = CommandLine.arguments
+printPromptIfAsked(args)
 guard args.count >= 2 else {
     print("usage: morse-marks <folder> [--looks | --stills <answers.jsonl> [--approach canvas]]")
     exit(2)

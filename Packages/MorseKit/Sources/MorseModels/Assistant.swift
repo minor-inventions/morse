@@ -22,11 +22,15 @@ public struct Question: Sendable, Equatable {
     public var screen: Screen?
     /// The brain may write a page for the canvas (ADR 0036): only strong cloud brains.
     public var canvas: Bool
+    /// The canvas's page area, as the panel has it (`BoardStyle.canvasPage`), told to the
+    /// brain; `AssistantPrompt.page` when the caller has no panel (tests, benches).
+    public var page: CGSize?
 
-    public init(text: String, screen: Screen? = nil, canvas: Bool = false) {
+    public init(text: String, screen: Screen? = nil, canvas: Bool = false, page: CGSize? = nil) {
         self.text = text
         self.screen = screen
         self.canvas = canvas
+        self.page = page
     }
 }
 
@@ -159,7 +163,7 @@ public enum AssistantPrompt {
     /// The canvas, for cloud brains (ADR 0036, 0039): a page the brain designs in HTML and SVG
     /// while Morse talks. Everything `PageSanitizer` takes out is listed here, so the brain
     /// never relies on something that won't show.
-    public static let canvas = """
+    public static let canvasBrief = """
         While you speak, you can also show a page on a canvas, like a presenter's slide: a \
         picture, diagram, chart or table you design yourself in HTML and SVG. Write one whenever a \
         picture helps the user understand: how something works, the steps of a process, parts and \
@@ -178,10 +182,11 @@ public enum AssistantPrompt {
         sentence must make sense on its own. The voice waits for the page before the steps, so \
         keep it lean: under 6,000 characters is good. Anything past 200,000 is cut.
 
-        The panel. Your page fills an area exactly 664 points wide and 332 tall, with your \
-        title shown above it in small letters: don't repeat the title. Nothing scrolls and nobody \
-        can click, hover or type, so design for that area. A page a little too big is shrunk to \
-        fit, down to 85 percent; past that it is cut off. Text is the system font, 15 points. \
+        The panel. Your page is {width} points wide and at most {height} tall, with your title \
+        shown above it in small letters: don't repeat the title. The panel fits itself to your \
+        page, so a shorter page is fine: use the height the picture needs. Nothing scrolls and \
+        nobody can click, hover or type. A page a little too tall is shrunk to fit, down to 85 \
+        percent; past that it is cut off. Text is the system font, 15 points. \
         Never use text smaller than 13 points.
 
         Colors. The panel follows the user's light or dark mode, so color only with these \
@@ -232,8 +237,9 @@ public enum AssistantPrompt {
         - Label everything: every box, axis, bar and line says what it is, and numbers carry \
         their units.
         - Leave room: padding inside boxes, nothing touching the edges, no text overlapping a \
-        shape or other text, nothing cut off. In SVG set a viewBox no wider than 664 and no \
-        taller than 332, with width="100%"; keep text well inside it, center labels with \
+        shape or other text, nothing cut off. In SVG set a viewBox and width="100%", which \
+        scales the drawing to the page's width, so keep the viewBox no taller for its width \
+        than the page is; keep text well inside it, center labels with \
         text-anchor="middle", and put long labels beside or under shapes rather than squeezed \
         inside them.
         - Put data-step on the parts your step sentences talk about, in the order you say them.
@@ -324,8 +330,17 @@ public enum AssistantPrompt {
         [[step 1]] SQLite needs no setup at all, while Postgres is a server you run. [[step 2]] SQLite lets one writer in at a time. [[step 3]] So start with SQLite, and move when more than one machine writes.
         """
 
+    /// The page area the brief states when a question carries none.
+    public static let page = CGSize(width: 640, height: 420)
+
+    /// The canvas brief for a page area.
+    public static func canvas(page: CGSize = page) -> String {
+        canvasBrief.replacingOccurrences(of: "{width}", with: String(Int(page.width)))
+            .replacingOccurrences(of: "{height}", with: String(Int(page.height)))
+    }
+
     /// The whole prompt for a cloud brain: the canvas in place of the board (ADR 0039).
-    public static let cloud = core + "\n\n" + canvas
+    public static func cloud(page: CGSize = page) -> String { core + "\n\n" + canvas(page: page) }
 
     /// The whole prompt for a brain on this Mac: the board, which builds in step with each
     /// sentence and which small models draw well (ADR 0036).
@@ -333,7 +348,7 @@ public enum AssistantPrompt {
 
     /// What the model is told for this question: the canvas only when it may write one.
     public static func instructions(_ question: Question) -> String {
-        question.canvas ? cloud : system
+        question.canvas ? cloud(page: question.page ?? page) : system
     }
 
     /// The user's message, with the screen first when there is one.

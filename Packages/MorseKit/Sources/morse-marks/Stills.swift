@@ -1,6 +1,7 @@
 import AppKit
 import MorseAgent
 import MorseCore
+import MorseModels
 import MorseOverlay
 import WebKit
 
@@ -177,4 +178,14 @@ func sheet(_ tiles: [(label: String, image: CGImage)], to url: URL) throws {
             })
     else { return }
     try png(image, to: url)
+}
+
+/// `morse-marks --print-prompt cloud|local`: the prompt a brain gets, as the app builds it,
+/// with the canvas's real page size, for the cloud bench (research/assistant/visuals/
+/// bench_cloud.py), so the bench never drifts from the app.
+func printPromptIfAsked(_ args: [String]) {
+    guard args.count == 3, args[1] == "--print-prompt" else { return }
+    let cloud = args[2] == "cloud"
+    print(AssistantPrompt.instructions(Question(text: "", canvas: cloud, page: BoardStyle.canvasPage)), terminator: "")
+    exit(0)
 }
