@@ -187,11 +187,13 @@ private final class Queue: AudioOutput {
         }
         // A `next()` that came before this sentence was queued starts it now: on a busy Mac
         // the test can move on before the turn has handed over the next piece.
-        let early = !first && ahead.withLock { count in
-            guard count > 0 else { return false }
-            count -= 1
-            return true
-        }
+        let early =
+            !first
+            && ahead.withLock { count in
+                guard count > 0 else { return false }
+                count -= 1
+                return true
+            }
         if first || early { started() } else { starts.withLock { $0.append(started) } }
     }
     /// `next()` calls that found nothing queued yet.
