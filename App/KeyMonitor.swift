@@ -1,21 +1,35 @@
 import AppKit
+import Carbon
 import KeyboardShortcuts
 import MorseKeys
 
 extension KeyboardShortcuts.Name {
-    /// The one dictation key, or the hold key when there are two.
+    /// Each action's one key, or its hold key when there are two
+    /// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md).
     static let dictate = Self("dictate")
     static let dictateTap = Self("dictateTap")
+    /// The assistant's keys, registered only while an assistant model is picked.
+    static let ask = Self("ask")
+    static let askTap = Self("askTap")
     /// Esc, registered only while Morse is listening, so it doesn't also
     /// reach the app in front.
     static let cancelListening = Self("cancelListening")
-    /// The assistant key, ⌥⇧Space, registered only while an assistant model is picked
-    /// (docs/adr/0024-the-way-a-request-starts-decides-dictation-or-as.md).
-    static let ask = Self("ask")
+
+    /// The name for `action`'s key in `role`.
+    static func of(_ action: Action, _ role: Trigger.Key) -> Self {
+        switch (action, role) {
+        case (.dictate, .tap): .dictateTap
+        case (.dictate, _): .dictate
+        case (.ask, .tap): .askTap
+        case (.ask, _): .ask
+        }
+    }
+
+    static let actionKeys: [Self] = [.dictate, .dictateTap, .ask, .askTap]
 }
 
-/// Watches for the dictation keys anywhere on the Mac and reports them as
-/// `Trigger` events.
+/// Watches for each action's keys anywhere on the Mac and reports them as `Trigger`
+/// events, with the action they belong to.
 ///
 /// Combinations (⌥Space) are system hotkeys: macOS hands them to Morse and
 /// the app in front never sees them. A lone modifier can't be a hotkey, so it's
@@ -23,40 +37,36 @@ extension KeyboardShortcuts.Name {
 /// lone key is set; the pill says so when it's missing). Monitors only watch: right ⌥ still reaches the front app.
 @MainActor
 final class KeyMonitor {
-    var onEvent: (Trigger.Event) -> Void = { _ in }
-    /// The assistant key went down (true) or up.
-    var onAsk: (Bool) -> Void = { _ in }
+    /// A key event, and the action whose key it was. Esc has no action: it goes to
+    /// whichever is listening.
+    var onEvent: (Trigger.Event, Action?) -> Void = { _, _ in }
 
     /// Ignore every key, while Settings records a new shortcut.
     var paused = false {
         didSet {
-            let names: [KeyboardShortcuts.Name] = [.dictate, .dictateTap, .cancelListening, .ask]
+            let names = KeyboardShortcuts.Name.actionKeys + [.cancelListening]
             paused ? KeyboardShortcuts.disable(names) : KeyboardShortcuts.enable(names)
         }
     }
 
-    private var lone: [Trigger.Key: LoneKey] = [:]
-    private var combos: [KeyboardShortcuts.Name: Trigger.Key] = [:]
+    /// One lone key per action and role.
+    private struct Role: Hashable {
+        let action: Action
+        let key: Trigger.Key
+    }
+
+    private var lone: [Role: LoneKey] = [:]
+    private var combos: [KeyboardShortcuts.Name: Role] = [:]
     private var monitors: [Any] = []
 
     init() {
-        for name in [KeyboardShortcuts.Name.dictate, .dictateTap] {
+        for name in KeyboardShortcuts.Name.actionKeys {
             KeyboardShortcuts.onKeyDown(for: name) { [weak self] in self?.combo(name, down: true) }
             KeyboardShortcuts.onKeyUp(for: name) { [weak self] in self?.combo(name, down: false) }
         }
         // Never left on from a previous run that quit while listening.
         KeyboardShortcuts.setShortcut(nil, for: .cancelListening)
-        KeyboardShortcuts.onKeyDown(for: .cancelListening) { [weak self] in self?.onEvent(.escape) }
-        KeyboardShortcuts.setShortcut(nil, for: .ask)
-        KeyboardShortcuts.onKeyDown(for: .ask) { [weak self] in self?.onAsk(true) }
-        KeyboardShortcuts.onKeyUp(for: .ask) { [weak self] in self?.onAsk(false) }
-    }
-
-    /// The assistant key: ⌥⇧Space while an assistant model is picked, nothing otherwise.
-    func useAsk(_ on: Bool) {
-        let key = Shortcut.askKey.hotkey
-        guard (KeyboardShortcuts.getShortcut(for: .ask) != nil) != on else { return }
-        KeyboardShortcuts.setShortcut(on ? key : nil, for: .ask)
+        KeyboardShortcuts.onKeyDown(for: .cancelListening) { [weak self] in self?.onEvent(.escape, nil) }
     }
 
     /// Watching every key and click is only needed for a lone modifier, to
@@ -89,19 +99,21 @@ final class KeyMonitor {
         }
     }
 
-    /// Start listening for `keys`, replacing whatever was set before.
-    func use(_ keys: KeyBindings) {
-        lone = [:]
-        combos = [:]
-        var unused: Set<KeyboardShortcuts.Name> = [.dictate, .dictateTap]
+    /// Start listening for `action`'s `keys`, replacing what it had before. Empty keys
+    /// (`KeyBindings(one: nil)`) turn the action's keys off.
+    func use(_ keys: KeyBindings, for action: Action) {
+        lone = lone.filter { $0.key.action != action }
+        combos = combos.filter { $0.value.action != action }
+        var unused: Set<KeyboardShortcuts.Name> = [.of(action, .main), .of(action, .tap)]
         for (role, shortcut) in keys.active {
+            let at = Role(action: action, key: role)
             switch shortcut {
             case .modifier(let key):
-                lone[role] = LoneKey(key)
+                lone[at] = LoneKey(key)
             case .combo:
-                let name: KeyboardShortcuts.Name = role == .tap ? .dictateTap : .dictate
+                let name = KeyboardShortcuts.Name.of(action, role)
                 KeyboardShortcuts.setShortcut(shortcut.hotkey, for: name)
-                combos[name] = role
+                combos[name] = at
                 unused.remove(name)
             }
         }
@@ -126,7 +138,7 @@ final class KeyMonitor {
     private func combo(_ name: KeyboardShortcuts.Name, down: Bool) {
         guard let role = combos[name] else { return }
         if down { otherInput() }
-        onEvent(down ? .down(role) : .up(role))
+        onEvent(down ? .down(role.key) : .up(role.key), role.action)
     }
 
     private func handle(_ event: NSEvent) {
@@ -137,9 +149,9 @@ final class KeyMonitor {
                 let change = key.modifiers(held)
                 lone[role] = key
                 switch change {
-                case .pressed: onEvent(.down(role))
-                case .released: onEvent(.up(role))
-                case .interrupted: onEvent(.interrupted(role))
+                case .pressed: onEvent(.down(role.key), role.action)
+                case .released: onEvent(.up(role.key), role.action)
+                case .interrupted: onEvent(.interrupted(role.key), role.action)
                 case nil: break
                 }
             }
@@ -153,7 +165,7 @@ final class KeyMonitor {
         for (role, var key) in lone {
             let change = key.otherInput()
             lone[role] = key
-            if change == .interrupted { onEvent(.interrupted(role)) }
+            if change == .interrupted { onEvent(.interrupted(role.key), role.action) }
         }
     }
 }
@@ -206,5 +218,31 @@ extension Modifiers {
         if contains(.shift) { flags.insert(.shift) }
         if contains(.command) { flags.insert(.command) }
         return flags
+    }
+}
+
+/// macOS's own shortcuts that are turned on (Spotlight, input sources, Mission Control…), so
+/// Settings can refuse them for Morse's keys. Read from the system's list: no permission,
+/// no prompt.
+enum SystemShortcuts {
+    static func enabled() -> Set<Shortcut> {
+        var list: Unmanaged<CFArray>?
+        guard CopySymbolicHotKeys(&list) == noErr,
+            let entries = list?.takeRetainedValue() as? [[String: Any]]
+        else { return [] }
+        var found = Set<Shortcut>()
+        for entry in entries {
+            guard (entry[kHISymbolicHotKeyEnabled] as? Bool) == true,
+                let code = entry[kHISymbolicHotKeyCode] as? Int, code != 0xFFFF,
+                let carbon = entry[kHISymbolicHotKeyModifiers] as? Int
+            else { continue }
+            var modifiers: Modifiers = []
+            if carbon & controlKey != 0 { modifiers.insert(.control) }
+            if carbon & optionKey != 0 { modifiers.insert(.option) }
+            if carbon & shiftKey != 0 { modifiers.insert(.shift) }
+            if carbon & cmdKey != 0 { modifiers.insert(.command) }
+            if let shortcut = Shortcut(key: code, modifiers: modifiers) { found.insert(shortcut) }
+        }
+        return found
     }
 }

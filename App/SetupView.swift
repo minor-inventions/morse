@@ -103,7 +103,7 @@ struct SetupView: View {
                 Spacer(minLength: 0)
                 ShortcutField(
                     shortcut: model.keys.separate ? $model.keys.hold : $model.keys.one, monitor: model.keyMonitor,
-                    minWidth: nil)
+                    refuse: model.refusal(for: .dictate), minWidth: nil)
             }
             .font(.system(size: 13))
             TextEditor(text: triedText())

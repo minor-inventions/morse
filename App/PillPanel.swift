@@ -19,6 +19,8 @@ final class PillPanel {
         var levels = [Double](repeating: 0, count: 7)
         /// The key to name when hovering, like ⌥Space.
         var key = ""
+        /// Listening for a question, not dictation: the voice bars carry the assistant's dot.
+        var asking = false
         /// When listening started, for the hands-free clock.
         var since = Date.now
         /// The pill's size as drawn, so only it takes clicks.
@@ -66,6 +68,12 @@ final class PillPanel {
     var key: String {
         get { model.key }
         set { if model.key != newValue { model.key = newValue } }
+    }
+
+    /// Listening for a question (ADR 0037).
+    var asking: Bool {
+        get { model.asking }
+        set { if model.asking != newValue { model.asking = newValue } }
     }
 
     init() {
