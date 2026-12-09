@@ -6,7 +6,7 @@ area: [ui, pipeline]
 supersedes: []
 extends: [0036]
 related: [0028, 0032, 0026]
-code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseOverlay/PageSanitizer.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, Packages/MorseKit/Sources/MorseOverlay/BoardStyle.swift, Packages/MorseKit/Sources/morse-marks/Stills.swift, research/assistant/visuals/bench_cloud.py, research/assistant/visuals/rich-canvas.sh]
+code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseModels/CanvasBrief.swift, Packages/MorseKit/Sources/MorseOverlay/PageSanitizer.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, Packages/MorseKit/Sources/MorseOverlay/BoardStyle.swift, Packages/MorseKit/Sources/morse-marks/Stills.swift, research/assistant/visuals/bench_cloud.py, research/assistant/visuals/rich-canvas.sh]
 ---
 
 # 39. Cloud brains draw rich pages on the canvas by default, in a wider sandbox that still loads and runs nothing

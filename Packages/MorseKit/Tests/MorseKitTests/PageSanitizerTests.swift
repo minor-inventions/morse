@@ -3,6 +3,7 @@ import Foundation
 import Testing
 import WebKit
 
+@testable import MorseModels
 @testable import MorseOverlay
 
 /// The canvas's shell in its real, locked-down web view, offscreen, for the sanitizer tests.
@@ -254,6 +255,22 @@ final class ShellPage: NSObject, WKNavigationDelegate {
         _ = try await page.run("document.getElementById('page').replaceChildren()")
         _ = try await page.shown("<div style='height: 2000px'>very tall</div>")
         #expect(try await page.value("document.getElementById('page').style.transform") == "scale(0.85)")
+    }
+
+    @Test("Every worked example in the canvas brief keeps all of its drawing through the sanitizer")
+    func examples() async throws {
+        let page = try await ShellPage.open()
+        let blocks = AssistantPrompt.canvas().components(separatedBy: "```html\n").dropFirst()
+            .map { $0.components(separatedBy: "\n```")[0] }
+        #expect(blocks.count == 5)
+        for html in blocks {
+            guard let svg = html.range(of: "<svg"), let end = html.range(of: "</svg>") else { continue }
+            let written = html[svg.lowerBound..<end.lowerBound].matches(of: /<[a-zA-Z]/).count - 1
+            #expect(written > 10)
+            _ = try await page.shown(html)
+            let kept = Int(try await page.value("document.querySelectorAll('#page svg *').length")) ?? 0
+            #expect(kept == written, "an example lost \(written - kept) of its \(written) SVG elements")
+        }
     }
 
     @Test("A lit step turns SVG text to the ink")
