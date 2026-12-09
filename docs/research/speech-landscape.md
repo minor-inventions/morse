@@ -369,23 +369,143 @@ Each cloud provider also needs, per ADR 0008/0012 style: a row in the ADR saying
 whom, the Keychain item, the network guard touching `docs/adr/`, and a `MorseModels` home for the
 network code (`just guards`).
 
-## 7. Measuring the clouds: what Savi can run later
+## 7. Measuring the clouds: what Savi runs
 
-Nothing cloud was measured here (no keys). `just speech-bench` already streams to Deepgram with a
-key from the Keychain; the same harness is the place for the rest. What to add, in this order,
-each a provider in `Tools/speech-bench` (an hour or two each, research code only):
+`just speech-bench --cloud` measures every provider ADR 0034 shortlisted, with Savi's own keys,
+before any of them ships. Nothing in the app changes. The adapters live in
+`Tools/speech-bench/CloudBench`, one per provider, written from each vendor's API docs as they
+read on 2026-12-08 (`research/speech-landscape/notes/cloud-apis.md`). None has been run
+against the real services yet: the first run is the test.
 
-| Run | What it answers | Cost on Savi's key |
+**Speech to text.** The 65 eval clips go to each provider the way a microphone would send them:
+streaming providers get the audio in real time and the "key release" message at the end of the
+clip (ElevenLabs `commit`, AssemblyAI `ForceEndpoint`, Deepgram `Finalize`, Soniox `finalize`);
+batch providers get the whole clip as one upload at the moment the clip ends. The clock runs from
+the end of the clip to the final text. Each transcript then goes through the same spelling, text
+rules and code-words stage as Parakeet's, and is scored the same way: word accuracy, code-word
+prompts right (out of 50), and the same with names around. Parakeet runs in the same session as
+the bar to beat. Key terms are the written forms of the words Parakeet's word checker listens
+for, sent wherever a provider takes them (Groq's Whisper doesn't).
+
+| Id | Provider and model | How it ends a clip |
 |---|---|---|
-| ElevenLabs Scribe v3 Live, `commit` at release, word list as key terms | Release → text and code words against Parakeet's 64 ms and 26/65 | under $0.10 |
-| AssemblyAI STT-3.7 Realtime, `ForceEndpoint` at release, key terms | same | under $0.10 |
-| Soniox v6, `finalize` at release, word list as context | same | under $0.05 |
-| OpenAI `gpt-transcribe`, batch upload at release, and as a Realtime committed turn | Is any OpenAI path under ~300 ms? | under $0.20 |
-| Groq Whisper turbo, batch | Fastest batch path, for the "accurate mode" question | under $0.05 |
-| Voices: ElevenLabs Flash v2.5 and v4 Turbo, Fish S3 Pro, Inworld TTS-2 Flash, Cartesia Sonic 3.6, one sentence at a time over each one's socket | Time to first audio from this Mac (all the published numbers are from US datacenters), and whether timings arrive with the audio | under $0.10 each |
+| `openai` | OpenAI `gpt-transcribe`, `/v1/audio/transcriptions` | one upload |
+| `groq` | Groq `whisper-large-v3-turbo`, same OpenAI shape | one upload |
+| `scribe` | ElevenLabs Scribe v3 | one upload, raw PCM |
+| `scribe-live` | ElevenLabs Scribe v3 Live | last chunk has `commit: true` |
+| `assemblyai` | AssemblyAI STT-3.7 Realtime (Agent model) | `ForceEndpoint` |
+| `assemblyai-batch` | AssemblyAI STT-3.7 | upload, submit, poll; deleted after |
+| `nova-3+keyterms` | Deepgram Nova-3 | `Finalize` |
+| `flux-close` | Deepgram Flux | `CloseStream` |
+| `soniox` | Soniox `stt-rt-v6` | `finalize` |
 
-Keys would go in the Keychain from Savi's own terminal, as `speech-providers.md` describes for
-Deepgram, never into a chat.
+**Voices.** The six assistant-style answers the local voices were measured on (§4), one request
+per answer, the way Morse's speaker asks for a sentence. The clock runs from the request to the
+first audio, and to the last byte. Every voice is asked for 24 kHz 16-bit PCM. Each answer's
+audio is transcribed back by Parakeet to count words that came out wrong, and saved twice: by
+name, and under a shuffled letter in `listen/` for a blind listen (the letters are matched to
+voices in `results.json`, `listenKey`). Fish's own `/v1/tts`, called the way the app calls it, is
+the baseline.
+
+| Id | Voice | Route |
+|---|---|---|
+| `fish` | Fish Audio S3 Pro (baseline) | `/v1/tts`, `latency: low` |
+| `fish-openai` | Fish Audio S3 Pro | the OpenAI-shaped `/compat/v1/audio/speech` |
+| `elevenlabs-flash` | ElevenLabs Flash v2.5 | HTTP stream |
+| `elevenlabs-v4-turbo` | ElevenLabs v4 Turbo | Text-to-Dialogue socket (the only place ElevenLabs serves it) |
+| `inworld`, `inworld-flash` | Inworld TTS-2, TTS-2 Flash | HTTP stream (NDJSON) |
+| `cartesia` | Cartesia Sonic 3.6 | server-sent events |
+| `speechify` | Speechify Simba 3.5 | HTTP stream |
+
+### Steps
+
+1. **Get the keys you want to test.** Any subset works; providers without a key are skipped.
+
+   | Provider | Where | Keychain account |
+   |---|---|---|
+   | OpenAI | https://platform.openai.com/api-keys | `openai` |
+   | Groq | https://console.groq.com/keys | `groq` |
+   | ElevenLabs (Scribe and voices) | https://elevenlabs.io/app/settings/api-keys | `elevenlabs` |
+   | AssemblyAI | https://www.assemblyai.com/dashboard/api-keys | `assemblyai` |
+   | Deepgram | https://console.deepgram.com/ | `deepgram` (already stored if you ran the Deepgram bench) |
+   | Soniox | https://console.soniox.com/ | `soniox` |
+   | Fish Audio | https://fish.audio/app/api-keys/ | `fish` |
+   | Inworld | https://platform.inworld.ai/ (API Keys; copy the "Basic (Base64)" key as it is) | `inworld` |
+   | Cartesia | https://play.cartesia.ai/keys | `cartesia` |
+   | Speechify | https://console.speechify.ai/api-keys | `speechify` |
+
+2. **Store each key in the Keychain, in your own terminal.** One command per provider; replace
+   the last word with the account from the table. `security` asks for the key, so it never
+   lands in your shell history or in a chat:
+
+   ```bash
+   security add-generic-password -U -s fyi.savi.morse.bench -a openai -w
+   ```
+
+   An environment variable works instead (`OPENAI_API_KEY`, `GROQ_API_KEY`,
+   `ELEVENLABS_API_KEY`, `ASSEMBLYAI_API_KEY`, `DEEPGRAM_API_KEY`, `SONIOX_API_KEY`,
+   `FISH_API_KEY`, `INWORLD_API_KEY`, `CARTESIA_API_KEY`, `SPEECHIFY_API_KEY`) and wins over
+   the Keychain. The bench reads Keychain items through `/usr/bin/security`, the tool that
+   stored them, so macOS doesn't ask for permission.
+
+3. **Turn on the privacy settings that exist** (the bench sets the per-request ones itself):
+   - Groq: Settings → Data Controls, zero data retention on.
+   - AssemblyAI: Dashboard → Data Controls, opt out of model training (paid accounts only).
+     The bench deletes each batch transcript as soon as it has the text.
+   - Deepgram: nothing; every request carries `mip_opt_out=true`.
+   - ElevenLabs: every request asks for `enable_logging=false` (Zero Retention), which
+     ElevenLabs gives only to enterprise accounts. If it's refused, the bench runs with logging
+     on and says so in the notes column; delete the history in ElevenLabs afterwards if you like.
+   - OpenAI and Soniox keep nothing from these calls by default. Fish, Cartesia, Inworld (below
+     its Developer plan) and Speechify offer no setting.
+
+4. **Run it** from the Morse checkout:
+
+   ```bash
+   just speech-bench --cloud
+   ```
+
+   It lists each provider with its estimated cost (or "skipped: no key"), the privacy notes for
+   the accounts it found, and asks `Run it? [y/N]`. Nothing is sent before you type `y`. With
+   every key the estimate is about $0.50 at list prices: 2 runs of the 65 clips (about 200 s of
+   audio) per speech provider, and 2 runs of the 6 answers per voice. Free credit on most of
+   these accounts covers it. It takes about 40 minutes with every provider, since the five streaming
+   ones send audio in real time.
+
+   To run fewer: `--speech openai,scribe-live` and `--voices fish,elevenlabs-flash` (or `none`).
+   `--runs` and `--voice-runs` change the repeats; `--no-keychain` uses environment variables
+   only; `--no-parakeet` skips the local baseline row.
+
+5. **Paste back** the two tables it prints at the end (also saved as `summary.md`). Everything
+   else stays on the Mac in `.build/speech-bench/cloud/<date and time>/`: `results.json` with
+   every run and transcript, the voice audio by name, and `listen/` for the blind listen.
+
+A provider whose first three clips (or answers) all fail is skipped for the rest of the run, so a
+bad key or a retired model costs a few cents at most. Errors are printed with any key cut out.
+
+For contributors: `cd Tools/speech-bench/CloudBench && swift test` runs every adapter against a
+fake server on 127.0.0.1 (request shape, streaming, errors, and that no key is ever printed).
+`SPEECH_BENCH_LOCAL_PORT=<port>` points the whole `--cloud` run at a local server instead of the
+providers, for a rehearsal with fake keys; it was rehearsed that way against a fake OpenAI
+route and a fake Fish route that speaks with `say`.
+
+### What to check on the first run
+
+These came from the docs but couldn't be confirmed without a key, and are the likeliest to need a
+one-line fix:
+
+- ElevenLabs: how its list fields go in a form and a query (the bench repeats `keyterms`), what
+  a non-enterprise account gets for `enable_logging=false`, and that the Eldrin voice
+  (`6WwXjDDEMyNmFG95zycZ`, George's replacement) works on the account's plan.
+- AssemblyAI: the upload and poll paths of the batch API; the `Begin` message says which model
+  the socket really ran, and the notes column shows it if it differs.
+- Speechify's `geffen_32` and Cartesia's Skylar voices, Inworld's "Ashley".
+- Short clips on Scribe v3 Live: its docs say processing starts after the first 2 s of audio,
+  and many eval clips are about 3 s.
+
+Not measured: OpenAI's own voices (shut down 2027-01-06) and OpenAI's Realtime committed-turn
+path for `gpt-transcribe` (24 kHz audio only, and that endpoint keeps 30 days for abuse
+monitoring).
 
 ## Sources
 
