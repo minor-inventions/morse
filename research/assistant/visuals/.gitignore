@@ -1,0 +1,4 @@
+.build/
+web/mermaid.min.js
+results/*/pictures/
+__pycache__/

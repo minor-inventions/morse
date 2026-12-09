@@ -1,0 +1,62 @@
+[
+ {
+  "name": "board-llm",
+  "approach": "board",
+  "question": "Can you explain how large language models work?",
+  "text": "[[board flow \"How a model answers\"]] [[node p \"Your words\"]] It starts by cutting your words into small pieces called tokens. [[node t \"Tokens\"]] [[edge p t]] Each token becomes a long list of numbers that captures what it means. [[node n \"Numbers\"]] [[edge t n \"embed\"]] Those numbers pass through dozens of layers that weigh every word against every other word. [[node l \"Layers\"]] [[edge n l \"attention\"]] Out of the last layer comes a guess at the most likely next token. [[node g \"Next token\"]] [[edge l g]] [[edge g t \"again\"]] That token is added to the text and the whole thing runs again, one token at a time, until the answer is done."
+ },
+ {
+  "name": "mermaid-llm",
+  "approach": "mermaid",
+  "question": "Can you explain how large language models work?",
+  "text": "```mermaid\nflowchart LR\n  p[Your words] --> t[Tokens]\n  t -->|embed| n[Numbers]\n  n -->|attention| l[Layers]\n  l --> g[Next token]\n  g -->|again| t\n```\n[[show p]] It starts by cutting your words into small pieces called tokens. [[show t]] Each token becomes a long list of numbers that captures what it means. [[show n]] Those numbers pass through dozens of layers that weigh every word against every other word. [[show l]] Out of the last layer comes a guess at the most likely next token. [[show g]] That token is added to the text and the whole thing runs again, one token at a time, until the answer is done."
+ },
+ {
+  "name": "svg-llm",
+  "approach": "svg",
+  "question": "Can you explain how large language models work?",
+  "text": "```svg\n<svg viewBox=\"0 0 720 420\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"system-ui\"><g data-step=\"1\"><rect x=\"20\" y=\"180\" width=\"120\" height=\"56\" rx=\"12\" fill=\"#2B2B2B\" stroke=\"#FFFFFF\" stroke-width=\"2\"/><text x=\"80\" y=\"214\" fill=\"#FFFFFF\" font-size=\"18\" text-anchor=\"middle\">Your words</text></g><g data-step=\"2\"><line x1=\"140\" y1=\"208\" x2=\"190\" y2=\"208\" stroke=\"#FFFFFF\" stroke-width=\"2.5\"/><rect x=\"195\" y=\"180\" width=\"110\" height=\"56\" rx=\"12\" fill=\"#2B2B2B\" stroke=\"#FFFFFF\" stroke-width=\"2\"/><text x=\"250\" y=\"214\" fill=\"#FFFFFF\" font-size=\"18\" text-anchor=\"middle\">Tokens</text></g><g data-step=\"3\"><line x1=\"305\" y1=\"208\" x2=\"355\" y2=\"208\" stroke=\"#FFFFFF\" stroke-width=\"2.5\"/><rect x=\"360\" y=\"180\" width=\"110\" height=\"56\" rx=\"12\" fill=\"#2B2B2B\" stroke=\"#FFFFFF\" stroke-width=\"2\"/><text x=\"415\" y=\"214\" fill=\"#FFFFFF\" font-size=\"18\" text-anchor=\"middle\">Numbers</text></g><g data-step=\"4\"><line x1=\"470\" y1=\"208\" x2=\"520\" y2=\"208\" stroke=\"#FFFFFF\" stroke-width=\"2.5\"/><rect x=\"525\" y=\"180\" width=\"110\" height=\"56\" rx=\"12\" fill=\"#2B2B2B\" stroke=\"#F05429\" stroke-width=\"3\"/><text x=\"580\" y=\"214\" fill=\"#FFFFFF\" font-size=\"18\" text-anchor=\"middle\">Layers</text></g><g data-step=\"5\"><line x1=\"580\" y1=\"236\" x2=\"580\" y2=\"300\" stroke=\"#FFFFFF\" stroke-width=\"2.5\"/><rect x=\"520\" y=\"300\" width=\"120\" height=\"56\" rx=\"12\" fill=\"#2B2B2B\" stroke=\"#FFFFFF\" stroke-width=\"2\"/><text x=\"580\" y=\"334\" fill=\"#FFFFFF\" font-size=\"18\" text-anchor=\"middle\">Next token</text><path d=\"M520 328 C 300 380, 250 300, 250 240\" fill=\"none\" stroke=\"#F05429\" stroke-width=\"2.5\"/><text x=\"360\" y=\"372\" fill=\"#F05429\" font-size=\"16\" text-anchor=\"middle\">again</text></g></svg>\n```\n[[step 1]] It starts by cutting your words into small pieces called tokens. [[step 2]] Each token becomes a long list of numbers that captures what it means. [[step 3]] Those numbers pass through dozens of layers that weigh every word against every other word. [[step 4]] Out of the last layer comes a guess at the most likely next token. [[step 5]] That token is added to the text and the whole thing runs again, one token at a time, until the answer is done."
+ },
+ {
+  "name": "board-databases",
+  "approach": "board",
+  "question": "Compare SQLite, Postgres and MongoDB for a small app.",
+  "text": "[[board compare \"For a small app\"]] [[columns \"SQLite\" \"Postgres\" \"MongoDB\"]] Here is how the three stack up. [[row \"Setup\" \"a single file\" \"a server to run\" \"a server or cloud\"]] SQLite is just a file in your app, while the other two need a server running somewhere. [[row \"Data\" \"tables\" \"tables\" \"documents\"]] SQLite and Postgres both store tables, and MongoDB stores loose documents. [[row \"Many users\" \"struggles\" \"built for it\" \"built for it\"]] Where SQLite struggles is lots of people writing at once. For a small app with one server, start with SQLite, and move to Postgres when it grows."
+ },
+ {
+  "name": "mermaid-databases",
+  "approach": "mermaid",
+  "question": "Compare SQLite, Postgres and MongoDB for a small app.",
+  "text": "```mermaid\nflowchart TD\n  a[Small app] --> s[SQLite: one file]\n  a --> p[Postgres: a server]\n  a --> m[MongoDB: documents]\n  s -->|grows| p\n```\nHere is how the three stack up. [[show s]] SQLite is just a file in your app, while the other two need a server running somewhere. [[show p]] Postgres stores tables like SQLite, but handles lots of people writing at once. [[show m]] MongoDB stores loose documents instead of tables. For a small app with one server, start with SQLite, and move to Postgres when it grows."
+ },
+ {
+  "name": "svg-databases",
+  "approach": "svg",
+  "question": "Compare SQLite, Postgres and MongoDB for a small app.",
+  "text": "```svg\n<svg viewBox=\"0 0 720 420\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"system-ui\"><g data-step=\"1\"><text x=\"230\" y=\"70\" fill=\"#F05429\" font-size=\"18\" font-weight=\"600\">SQLite</text><text x=\"390\" y=\"70\" fill=\"#F05429\" font-size=\"18\" font-weight=\"600\">Postgres</text><text x=\"550\" y=\"70\" fill=\"#F05429\" font-size=\"18\" font-weight=\"600\">MongoDB</text><line x1=\"40\" y1=\"88\" x2=\"690\" y2=\"88\" stroke=\"#FFFFFF\" stroke-opacity=\"0.3\"/></g><g data-step=\"2\"><text x=\"40\" y=\"130\" fill=\"#FFFFFF\" font-size=\"17\" opacity=\"0.6\">Setup</text><text x=\"230\" y=\"130\" fill=\"#FFFFFF\" font-size=\"17\">a file</text><text x=\"390\" y=\"130\" fill=\"#FFFFFF\" font-size=\"17\">a server</text><text x=\"550\" y=\"130\" fill=\"#FFFFFF\" font-size=\"17\">a server</text></g><g data-step=\"3\"><text x=\"40\" y=\"180\" fill=\"#FFFFFF\" font-size=\"17\" opacity=\"0.6\">Data</text><text x=\"230\" y=\"180\" fill=\"#FFFFFF\" font-size=\"17\">tables</text><text x=\"390\" y=\"180\" fill=\"#FFFFFF\" font-size=\"17\">tables</text><text x=\"550\" y=\"180\" fill=\"#FFFFFF\" font-size=\"17\">documents</text></g><g data-step=\"4\"><text x=\"40\" y=\"230\" fill=\"#FFFFFF\" font-size=\"17\" opacity=\"0.6\">Many users</text><text x=\"230\" y=\"230\" fill=\"#F05429\" font-size=\"17\">struggles</text><text x=\"390\" y=\"230\" fill=\"#FFFFFF\" font-size=\"17\">built for it</text><text x=\"550\" y=\"230\" fill=\"#FFFFFF\" font-size=\"17\">built for it</text></g></svg>\n```\n[[step 1]] Here is how the three stack up. [[step 2]] SQLite is just a file in your app, while the other two need a server running somewhere. [[step 3]] SQLite and Postgres both store tables, and MongoDB stores loose documents. [[step 4]] Where SQLite struggles is lots of people writing at once. For a small app with one server, start with SQLite, and move to Postgres when it grows."
+ },
+ {
+  "name": "board-space",
+  "approach": "board",
+  "question": "What's the timeline of the space race?",
+  "text": "[[board timeline \"The space race\"]] [[event \"1957\" \"Sputnik\"]] It began in 1957, when the Soviet Union put Sputnik, the first satellite, into orbit. [[event \"1961\" \"Gagarin\"]] In 1961 Yuri Gagarin became the first person in space. [[event \"1962\" \"Glenn orbits\"]] A year later John Glenn was the first American to orbit the Earth. [[event \"1965\" \"First spacewalk\"]] In 1965 Alexei Leonov stepped outside his capsule for the first spacewalk. [[event \"1969\" \"Moon landing\"]] And in 1969 Apollo 11 landed on the Moon, which is usually taken as the end of the race."
+ },
+ {
+  "name": "mermaid-space",
+  "approach": "mermaid",
+  "question": "What's the timeline of the space race?",
+  "text": "```mermaid\ntimeline\n  1957 : Sputnik\n  1961 : Gagarin\n  1962 : Glenn orbits\n  1965 : First spacewalk\n  1969 : Moon landing\n```\nIt began in 1957, when the Soviet Union put Sputnik, the first satellite, into orbit. In 1961 Yuri Gagarin became the first person in space. A year later John Glenn was the first American to orbit the Earth. In 1965 Alexei Leonov stepped outside his capsule for the first spacewalk. And in 1969 Apollo 11 landed on the Moon, which is usually taken as the end of the race."
+ },
+ {
+  "name": "svg-space",
+  "approach": "svg",
+  "question": "What's the timeline of the space race?",
+  "text": "```svg\n<svg viewBox=\"0 0 720 420\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"system-ui\"><line x1=\"40\" y1=\"210\" x2=\"680\" y2=\"210\" stroke=\"#FFFFFF\" stroke-opacity=\"0.5\" stroke-width=\"2\"/><g data-step=\"1\"><circle cx=\"80\" cy=\"210\" r=\"7\" fill=\"#FFFFFF\"/><text x=\"80\" y=\"250\" fill=\"#F05429\" font-size=\"20\" font-weight=\"700\" text-anchor=\"middle\">1957</text><text x=\"80\" y=\"180\" fill=\"#FFFFFF\" font-size=\"16\" text-anchor=\"middle\">Sputnik</text></g><g data-step=\"2\"><circle cx=\"220\" cy=\"210\" r=\"7\" fill=\"#FFFFFF\"/><text x=\"220\" y=\"180\" fill=\"#F05429\" font-size=\"20\" font-weight=\"700\" text-anchor=\"middle\">1961</text><text x=\"220\" y=\"250\" fill=\"#FFFFFF\" font-size=\"16\" text-anchor=\"middle\">Gagarin</text></g><g data-step=\"3\"><circle cx=\"360\" cy=\"210\" r=\"7\" fill=\"#FFFFFF\"/><text x=\"360\" y=\"250\" fill=\"#F05429\" font-size=\"20\" font-weight=\"700\" text-anchor=\"middle\">1962</text><text x=\"360\" y=\"180\" fill=\"#FFFFFF\" font-size=\"16\" text-anchor=\"middle\">Glenn orbits</text></g><g data-step=\"4\"><circle cx=\"500\" cy=\"210\" r=\"7\" fill=\"#FFFFFF\"/><text x=\"500\" y=\"180\" fill=\"#F05429\" font-size=\"20\" font-weight=\"700\" text-anchor=\"middle\">1965</text><text x=\"500\" y=\"250\" fill=\"#FFFFFF\" font-size=\"16\" text-anchor=\"middle\">First spacewalk</text></g><g data-step=\"5\"><circle cx=\"640\" cy=\"210\" r=\"7\" fill=\"#FFFFFF\"/><text x=\"640\" y=\"250\" fill=\"#F05429\" font-size=\"20\" font-weight=\"700\" text-anchor=\"middle\">1969</text><text x=\"640\" y=\"180\" fill=\"#FFFFFF\" font-size=\"16\" text-anchor=\"middle\">Moon landing</text></g></svg>\n```\n[[step 1]] It began in 1957, when the Soviet Union put Sputnik, the first satellite, into orbit. [[step 2]] In 1961 Yuri Gagarin became the first person in space. [[step 3]] A year later John Glenn was the first American to orbit the Earth. [[step 4]] In 1965 Alexei Leonov stepped outside his capsule for the first spacewalk. [[step 5]] And in 1969 Apollo 11 landed on the Moon, which is usually taken as the end of the race."
+ },
+ {
+  "name": "board-sales-screen",
+  "approach": "board",
+  "question": "Can you chart these numbers for me?",
+  "text": "[[board chart \"Quarterly sales\" \"thousand dollars\"]] [[bar \"Q1\" 410]] The year opened at four hundred and ten thousand. [[bar \"Q2\" 465]] The second quarter grew to four sixty five. [[bar \"Q3\" 390]] The third dipped to three ninety, the low point. [[bar \"Q4\" 620]] Then the fourth jumped to six twenty, the best quarter by far."
+ }
+]
