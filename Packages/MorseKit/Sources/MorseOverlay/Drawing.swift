@@ -75,6 +75,8 @@ public final class MarkStage: Drawing {
         let now = window == nil ? nil : windowNow()
         for case .draw(var placed) in marks {
             guard let moved = Placement.follow(placed.rect, from: window, to: now) else { continue }
+            let shift = CGVector(dx: moved.minX - placed.rect.minX, dy: moved.minY - placed.rect.minY)
+            placed.avoid = placed.avoid.map { $0.offsetBy(dx: shift.dx, dy: shift.dy) }
             placed.rect = moved
             shown = [placed]
             canvas.draw(shown)

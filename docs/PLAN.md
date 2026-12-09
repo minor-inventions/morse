@@ -41,6 +41,9 @@ stands; update it in the PR that changes it.
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
   as its sentence starts and gone 3 s after speaking ends (ADR 0028, `MorseOverlay`).
+  The model names what it means ("the Export button") and Morse finds it itself, in the
+  Accessibility list and then in text read off the window's picture, drawing nothing when
+  unsure (ADR 0032, `MorseLocator`; numbers in `docs/research/assistant-locator.md`).
 - **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
   0009, step 2), and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

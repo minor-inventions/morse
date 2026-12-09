@@ -4,6 +4,7 @@ import MorseContext
 import MorseCore
 import MorseInsert
 import MorseKeys
+import MorseLocator
 import MorseModels
 import MorseOverlay
 import MorsePipeline
@@ -15,6 +16,16 @@ import MorseVoice
 /// anything else, pointing at what it's talking about (ADR 0028). The stages live in
 /// MorseKit; this file starts them and stops them.
 extension AppModel {
+    /// Hidden switch: after each answer, save what Morse sent and how each mark was found
+    /// to `~/Library/Application Support/Morse/Debug/` (the newest 20), only on this Mac
+    /// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md):
+    /// `defaults write fyi.savi.morse assistantDebugSnapshots -bool YES`.
+    static let debugSnapshotsKey = "assistantDebugSnapshots"
+    /// Hidden switch: number the controls on the picture that's sent (Set-of-Mark). Off:
+    /// the benchmark found it doesn't help enough to pay for (docs/research/assistant-locator.md).
+    /// `defaults write fyi.savi.morse assistantNumberedPictures -bool YES`.
+    static let numberedPicturesKey = "assistantNumberedPictures"
+
     /// The assistant key's own trigger: hold or tap like the dictation key. The dictation
     /// key's trigger is set aside while it's in use (`handle` hands it back).
     func askKey(down: Bool) {
@@ -43,9 +54,11 @@ extension AppModel {
     func startLooking() {
         guard let front = frontApp, !passwordShowing(fresh: false) else { return screen = nil }
         let pictures = assistant.seesPictures
+        let numbered = AppDefaults.shared.bool(forKey: Self.numberedPicturesKey)
         screen = Task.detached {
             guard var seen = ScreenReader.read(front) else { return nil }
             if pictures, let pid = front.pid { seen.picture = await ScreenPicture.capture(pid: pid) }
+            if numbered { seen.numbered = NumberedPicture.draw(seen) }
             return seen
         }
     }
@@ -95,6 +108,7 @@ extension AppModel {
         let log = log
         let voice = voice
         let provider = assistant.destination
+        let pointing = AppDefaults.shared.bool(forKey: Self.debugSnapshotsKey) ? PointingLog() : nil
         answering = Task { [weak self] in
             let seen = await looking?.value
             // Sizes only, never what was on screen.
@@ -109,7 +123,7 @@ extension AppModel {
             let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
             self?.marks = stage
             let turn = AssistantTurn(
-                assistant: model, voice: voice, output: speaker, provider: provider, drawing: stage)
+                assistant: model, voice: voice, output: speaker, provider: provider, drawing: stage, log: pointing)
             let answer = await turn.run(Question(text: question, screen: seen), from: released) { event in
                 guard event == .speaking else { return }
                 Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }
@@ -124,6 +138,11 @@ extension AppModel {
             }
             self?.answered(
                 question, answer: answer, app: app, bundleID: bundleID, speaker: speaker, voiceHint: fallback)
+            if let pointing, seen != nil {
+                // Local only; the log line says that one was saved, never what's in it.
+                let saved = await DebugSnapshot.write(pointing) != nil
+                log.info("assistant: debug snapshot saved \(saved, privacy: .public)")
+            }
         }
     }
 

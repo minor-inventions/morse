@@ -67,9 +67,13 @@ say the wake phrase and "ask …" ("Hey Jarvis, ask what's on my screen"); a wak
 text field focused asks too. Morse reads the text of the window in front, sends it with your
 question, and speaks the answer as it streams in. While it talks, it can point at what it's
 talking about: a ring, an arrow, a highlight or a short note drawn over the real window, each
-appearing as the sentence about it starts and gone 3 seconds after Morse stops. The marks
-never take a click or a key, and they're never drawn near a password field
-([ADR 0028](docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md)). ⌥⇧Space, ⌥Space, Esc or the wake word stops
+appearing as the sentence about it starts and gone 3 seconds after Morse stops. The model
+names what it's pointing at ("the Export button", "Permission denied") and Morse finds it
+itself, in what Accessibility lists and in text it reads off the picture on your Mac; if
+it can't be sure, it draws nothing. The marks never take a click or a key, and they're
+never drawn near a password field
+([ADR 0028](docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md),
+[0032](docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md)). ⌥⇧Space, ⌥Space, Esc or the wake word stops
 it. The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
 until it's ready. Or pick Fish Audio under Voice and paste your own Fish Audio key: each
 sentence of the answer goes to Fish Audio as text to be spoken, in its default voice, one

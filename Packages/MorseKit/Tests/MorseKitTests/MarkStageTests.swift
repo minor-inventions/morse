@@ -4,6 +4,7 @@ import Testing
 
 @testable import MorseAgent
 @testable import MorseCore
+@testable import MorseLocator
 @testable import MorseModels
 @testable import MorseOverlay
 @testable import MorseVoice
@@ -305,6 +306,69 @@ private struct Writer: Assistant {
         _ = await running.value
         try await until { drawing.calls.last == .finish }
         #expect(drawing.calls.first == .show([.draw(Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20)))]))
+    }
+
+    /// Finds anything, after `delay`.
+    struct SlowResolver: Resolver {
+        let name = "slow"
+        let delay: Duration
+        func locate(_ reference: Reference, in scene: MorseLocator.Scene) async -> Located? {
+            try? await Task.sleep(for: delay)
+            return Located(CGRect(x: 10, y: 10, width: 40, height: 20), confidence: 1, resolver: name)
+        }
+    }
+
+    @Test("A mark found a moment after its sentence started is still drawn, while that sentence plays")
+    func lateButInTime() async throws {
+        let drawing = FakeDrawing()
+        let output = Queue()
+        let turn = AssistantTurn(
+            assistant: Writer(pieces: [#"Open the [[circle "File menu"]]File menu. Then Share."#]), voice: Ears(),
+            output: output, provider: "Fake", drawing: drawing,
+            locator: Locator(resolvers: [SlowResolver(delay: .milliseconds(150))], threshold: 0.7))
+        let running = Task { await turn.run(Question(text: "Where?", screen: Self.screen)) }
+        try await until { drawing.calls.count == 1 }
+        #expect(drawing.calls == [.show([.draw(Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20)))])])
+        output.next()
+        output.next()
+        let answer = await running.value
+        #expect(answer.marks == 1 && answer.droppedMarks == 0)
+    }
+
+    @Test("A mark found after its sentence is over is dropped, and the voice never waited for it")
+    func tooLate() async throws {
+        let drawing = FakeDrawing()
+        let output = Queue()
+        let ears = Ears()
+        let turn = AssistantTurn(
+            assistant: Writer(pieces: [#"Open the [[circle "File menu"]]File menu. Then Share."#]), voice: ears,
+            output: output, provider: "Fake", drawing: drawing,
+            locator: Locator(resolvers: [SlowResolver(delay: .milliseconds(400))], threshold: 0.7))
+        let running = Task { await turn.run(Question(text: "Where?", screen: Self.screen)) }
+        try await Task.sleep(for: .milliseconds(60))
+        // Both sentences went to the voice without waiting for the mark.
+        #expect(ears.said.withLock { $0 } == ["Open the File menu.", "Then Share."])
+        output.next()
+        output.next()
+        let answer = await running.value
+        try await Task.sleep(for: .milliseconds(450))
+        #expect(!drawing.calls.contains { if case .show = $0 { true } else { false } })
+        #expect(answer.marks == 0 && answer.droppedMarks == 1)
+    }
+
+    @Test("Nothing sure enough: nothing drawn")
+    func notSure() async throws {
+        let drawing = FakeDrawing()
+        let output = Queue()
+        let turn = AssistantTurn(
+            assistant: Writer(pieces: [#"It's the [[circle "Print button"]]Print button."#]), voice: Ears(),
+            output: output, provider: "Fake", drawing: drawing)
+        let running = Task { await turn.run(Question(text: "Where?", screen: Self.screen)) }
+        try await Task.sleep(for: .milliseconds(80))
+        output.next()
+        let answer = await running.value
+        #expect(!drawing.calls.contains { if case .show = $0 { true } else { false } })
+        #expect(answer.droppedMarks == 1)
     }
 
     @Test("With no screen, marks are dropped and still never spoken")

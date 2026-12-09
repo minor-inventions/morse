@@ -26,12 +26,23 @@ the pill that's talking. No other colours.
 
 | Mark | Drawn as |
 |---|---|
-| `point` | A 30 pt ruled arrow coming straight in from the side that faces the middle of the display, stopping 6 pt short. Not the dot-and-dash: stood on end it's Morse's `!` |
+| `point` | A 30 pt ruled arrow coming in from clear space, stopping 6 pt short. Not the dot-and-dash: stood on end it's Morse's `!` |
 | `circle` | A rounded ring 6 pt outside the element: a capsule round a button, a soft rectangle (16 pt corners) round anything bigger |
 | `highlight` | A wash of the ink at 16% over the element, 4 pt bigger, 6 pt corners |
 | `underline` | A ruled line 4 pt under the element |
-| `arrow` | A 96 pt ruled arrow from a capsule with the words, straight in like `point` |
-| `label` | The capsule with the words, 10 pt to the right of the element, or the left if there's no room |
+| `arrow` | A 96 pt ruled arrow from a capsule with the words, in from clear space like `point` |
+| `label` | The capsule with the words, 10 pt beside the element: right, else left, below or above, whichever covers least |
+
+## Where pointers and arrows come from
+
+`ArrowGeometry` picks the way in (ADR 0032). It tries eight: straight in to the middle of each
+edge, and diagonally to each corner. Each is scored by how much of the things around the
+target its shaft and capsule would cover: the target's own label, the field beside it, the
+next button. The way that covers least wins; straight beats diagonal, and the side facing
+the middle of the display beats the others, when they tie. Nothing goes off the display,
+and a capsule never sits on the target. Rings and washes hug the frame macOS gave, or the
+box text recognition gave for a line or a few words, with 6 pt (ring) or 4 pt (wash) of
+room. So "Permission denied" gets a ring round those two words, not the whole terminal.
 
 ## Motion
 
@@ -71,4 +82,7 @@ real parser, sentence cutter, checks and stage, and poses the app's own mark lay
 frame at 30 fps on the same curves. Each sentence lasts its length at 15 characters a
 second. The line under the window says what's being spoken; it's there for review only, the
 app shows no captions. Scenes: where's Settings (ring), how to export (pointer, highlight,
-note), share (arrow, underline), stopped with Esc, and Reduce Motion.
+note), share (arrow, underline), stopped with Esc, Reduce Motion, a table cell found by
+reading the picture (`read-off-the-picture`), and a thing that isn't there, so nothing is
+drawn (`not-sure-no-mark`). The answers use the description marks
+(`[[circle "Settings button"]]`) and go through the real locator.
