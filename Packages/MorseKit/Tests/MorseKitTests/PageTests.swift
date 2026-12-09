@@ -243,7 +243,7 @@ final class FakePage: Page {
         #expect(asked.contains("500 points wide and at most 300 tall"))
         // Every worked example's drawing, scaled to the page's width (width="100%"), fits its height.
         let boxes = brief.matches(of: /viewBox="0 0 (\d+) (\d+)" width="100%"/)
-        #expect(boxes.count == 2)
+        #expect(boxes.count == 4)
         for box in boxes {
             let (w, h) = (Double(box.1)!, Double(box.2)!)
             #expect(h / w * page.width <= page.height, "a \(Int(w))×\(Int(h)) example is too tall for the page")
@@ -258,14 +258,27 @@ final class FakePage: Page {
             #expect(brief.contains(stated), "the brief doesn't say \(stated)")
         }
         // Colors come only from the theme the shell defines, so a page reads in light and dark.
-        for name in ["--fg", "--muted", "--accent", "--line", "--surface", "--bg"] {
+        let hues = CanvasTheme.hueNames.map { "--\($0)" }
+        for name in ["--fg", "--muted", "--accent", "--line", "--surface", "--bg"] + hues {
             #expect(brief.contains("var(\(name))"), "the brief doesn't name \(name)")
             #expect(PageShell.html().contains("\(name):"), "the shell doesn't set \(name)")
         }
         #expect(brief.range(of: #"rgb\(|#[0-9a-fA-F]{3,6}\b"#, options: .regularExpression) == nil)
-        // The how-to and three worked examples, each written the way the brief asks.
-        #expect(brief.components(separatedBy: "[[canvas \"").count == 5)
-        #expect(brief.components(separatedBy: "```html").count == 5)
+        // The how-to and five worked examples, each written the way the brief asks.
+        #expect(brief.components(separatedBy: "[[canvas \"").count == 7)
+        #expect(brief.components(separatedBy: "```html").count == 7)
+        // Physical things are drawn as themselves, and at least three examples show how (ADR 0042).
+        #expect(brief.contains("Draw the thing itself"))
+        let physical = [
+            "How does a car run?", "How does a four-stroke engine work?", "How does a fridge keep food cold?",
+        ]
+        for asked in physical {
+            #expect(brief.contains("Asked \"\(asked)\""), "no worked example for \(asked)")
+        }
+        // Every color variable the brief uses is one the shell sets.
+        for used in brief.matches(of: /var\(--([a-z]+)\)/) {
+            #expect(PageShell.html().contains("--\(used.1):"), "the shell doesn't set --\(used.1)")
+        }
     }
 }
 
