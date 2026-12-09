@@ -1,0 +1,12 @@
+trusted: true
+Terminal elements    17  with frame    17  with text     4  depth   4      35 ms
+Finder elements     4  with frame     4  with text     4  depth   2       2 ms
+Notes elements    64  with frame    64  with text    35  depth   7      21 ms
+Google Chrome elements   265  with frame   265  with text   160  depth  18      38 ms
+Claude elements    15  with frame    15  with text     2  depth   7      10 ms
+Xcode elements    73  with frame    73  with text    25  depth   8      80 ms
+Messages elements    51  with frame    51  with text    35  depth   8      42 ms
+TextEdit elements    14  with frame    14  with text     6  depth   3      30 ms
+Mail elements    30  with frame    30  with text    17  depth   4      26 ms
+System Settings elements   182  with frame   182  with text    47  depth  11     106 ms
+Screen Studio elements    13  with frame    13  with text     2  depth   6      12 ms
