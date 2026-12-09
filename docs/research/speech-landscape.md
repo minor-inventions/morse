@@ -64,7 +64,7 @@ Savi picks; this is the evidence and a recommendation.
 | | Cloud speech-to-text | Cloud voice | Open models to add |
 |---|---|---|---|
 | 1 | **ElevenLabs Scribe v3 Live**: 2.86% WER at 81 ms (AA), commit on release, key terms mid-session; keeps data by default | **ElevenLabs** Flash v2.5 / v4 Turbo: #2–3 on the arena, ~195 ms measured, character timings; trains by default unless you opt out | **Phonon 31m** voice (Apache-2.0): 13 ms to first audio, in FluidAudio and mlx-audio-swift; next to Kokoro, picked by a blind listen |
-| 2 | **AssemblyAI STT-3.7 Realtime**: 3.22% at 101 ms, force-endpoint, 100 key terms included; keeps nothing once the account opts out of training | **Fish Audio S3 Pro** (being built): #4, $15 per million bytes, an OpenAI-compatible route; vendor latency only | **Parakeet Ultra** (or TDT v3) in FluidAudio (CC-BY-4.0): half the misheard code words at 38 ms; needs Nano's number rule and the word checker, then `just eval` |
+| 2 | **AssemblyAI STT-3.7 Realtime**: 3.22% at 101 ms, force-endpoint, 100 key terms included; keeps nothing once the account opts out of training | **Fish Audio S3 Pro** (shipped, ADR 0033): #4, $15 per million bytes, an OpenAI-compatible route; vendor latency only | **Parakeet Ultra** (or TDT v3) in FluidAudio (CC-BY-4.0): half the misheard code words at 38 ms; needs Nano's number rule and the word checker, then `just eval` |
 | 3 | **Deepgram Nova-3** (Flux for the assistant): measured here at 121 ms; the only per-request privacy flag; weakest accuracy of the fast group | **Inworld TTS-2 / Flash**: fastest measured (81–166 ms), cheapest, word + phoneme + viseme timings; mid-pack quality | **Pocket TTS** voice (CC-BY-4.0), already in FluidAudio: a second small streaming voice |
 | 4 | **Soniox v6**: 80 ms, $0.12/hour, never trains, real-time audio never stored; middling accuracy | **Cartesia Sonic 3.6**: keeps prosody across streamed sentences, word timings; 292 ms measured | **Moonshine v2 streaming** (MIT), only if showing words while you talk becomes a feature (measured: first words 0.85 s in) |
 | 5 | **OpenAI `gpt-transcribe`** through the OpenAI-compatible adapter: best code-entity score of any self-serve API, cheapest to build; batch, latency unmeasured | **Speechify Simba 3.5**: #6 at $10–15/M, speaks whole sentences with word marks; latency unmeasured | |
@@ -80,7 +80,7 @@ a measurement on Savi's keys (§7), because nothing public scores the fast provi
 
 | # | What | Direction | Why this place | Build cost |
 |---|---|---|---|---|
-| 0 | **Fish Audio** (in progress, `morse-voice-providers`) | Voice | First cloud voice; #4 on the arena at $15/M | Under way |
+| 0 | **Fish Audio** (shipped, ADR 0033) | Voice | First cloud voice; #4 on the arena at $15/M | Done |
 | 1 | **ElevenLabs voice** (Flash v2.5; v4 Turbo on its dialogue socket) | Voice | Named by Savi, top-3 quality, character timings for marks; the same key later does speech-to-text. Its protocol may also carry Fish's ElevenLabs-compatible route | New WebSocket adapter in `MorseModels` |
 | 2 | **Phonon 31m** local voice | Voice | Measured best open voice for streaming; no new dependency | FluidAudio model + pinned download (ADR 0014) |
 | 3 | **OpenAI-shaped `/v1/audio/transcriptions`** (OpenAI `gpt-transcribe`, Groq, Together) | Speech in | Cheapest cloud adapter; best self-serve code-entity score; OpenAI keys already in the Keychain; good for the assistant's question first | One HTTP adapter; batch latency to measure before dictation |
@@ -363,7 +363,7 @@ No LiveKit account was used.
 | `SpeechToText` (ADR 0012), local | Parakeet (FluidAudio, Core ML), Cohere Nano (mlx-audio-swift) | Any FluidAudio Parakeet-family model (Ultra, Phonon-2.5, v2, v3) is an `AsrModelVersion` case plus a pinned download (ADR 0014); any mlx-audio-swift model (Qwen3-ASR, Granite, Nemotron streaming) is a model id in the same package as Nano | Moonshine (its own Swift package, ONNX), WhisperKit, Kyutai |
 | `SpeechToText`, cloud | none (Deepgram only in `speech-bench`) | **OpenAI-shaped batch**: OpenAI, Groq, Together (one adapter, URLSession multipart, keys already in the Keychain for OpenAI) | Every streaming provider: one WebSocket adapter each (ElevenLabs, AssemblyAI, Deepgram, Soniox, Cartesia). Deepgram's protocol code exists in `Tools/speech-bench/Sources/speech-bench/Deepgram.swift` |
 | `TextToSpeech` (ADR 0027), local | Kokoro (FluidAudio) | FluidAudio's other voices (Pocket TTS, Phonon, Supertonic, Paradee); mlx-audio-swift's (Phonon, Pocket, Qwen3-TTS) | – |
-| `TextToSpeech`, cloud | Fish (being built) | **OpenAI-shaped `/v1/audio/speech`**: Fish's compatible route, AssemblyAI, local servers. OpenAI itself drops off 2027-01-06 | ElevenLabs WS (and maybe Fish's ElevenLabs-compatible route), Cartesia WS, Inworld, Speechify, Deepgram |
+| `TextToSpeech`, cloud | Fish (ADR 0033) | **OpenAI-shaped `/v1/audio/speech`**: Fish's compatible route, AssemblyAI, local servers. OpenAI itself drops off 2027-01-06 | ElevenLabs WS (and maybe Fish's ElevenLabs-compatible route), Cartesia WS, Inworld, Speechify, Deepgram |
 
 Each cloud provider also needs, per ADR 0008/0012 style: a row in the ADR saying what's sent to
 whom, the Keychain item, the network guard touching `docs/adr/`, and a `MorseModels` home for the

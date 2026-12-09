@@ -20,7 +20,7 @@ behind the local numbers: `research/speech-landscape/`.
 in both directions (speech in for dictation and the assistant's ears, a voice out for its
 answers), plus good open models that run on the Mac. Morse has seams for both: `SpeechToText`
 (ADR 0012) with Parakeet and Cohere Nano behind it, and `TextToSpeech` (ADR 0027) with Kokoro,
-and Fish Audio being added as the first cloud voice. The research on 2026-12-08 found:
+and Fish Audio added as the first cloud voice (ADR 0033). The research on 2026-12-08 found:
 
 - No cloud speech-to-text can beat Parakeet's 64 ms after release on this Mac: every cloud needs a
   round trip after the key comes up. The fastest accurate clouds finish 80–130 ms after speech on
