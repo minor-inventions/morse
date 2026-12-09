@@ -53,7 +53,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
-        NSMicrophoneUsageDescription: Morse listens only while you hold its key or have tapped it on, and turns your speech into text on this Mac.
+        NSMicrophoneUsageDescription: Morse listens while you hold its key or have tapped it on, or for its wake word if you turn that on, and turns your speech into text on this Mac.
         # Plain http only to servers on this Mac (Ollama at http://localhost:11434). Everything else stays https.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

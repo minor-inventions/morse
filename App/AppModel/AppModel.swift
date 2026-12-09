@@ -9,6 +9,7 @@ import MorseKeys
 import MorseModels
 import MorsePipeline
 import MorseSpeech
+import MorseWake
 import Observation
 
 /// Hold the dictation key and talk, or tap it to talk hands-free:
@@ -153,9 +154,33 @@ final class AppModel {
     /// How long key release → paste may wait for the project's words.
     static let longestContextWait: Duration = .milliseconds(100)
 
+    /// Settings → Keys: say the wake word to start dictating. Off by default (ADR 0018).
+    /// Listening keeps the mic open, so it only starts once the mic is allowed.
+    var wakeWord: Bool {
+        didSet {
+            guard wakeWord != oldValue else { return }
+            AppDefaults.shared.set(wakeWord, forKey: Self.wakeKey)
+            useWakeWord(asking: true)
+        }
+    }
+    /// The setting shows only with the test switch on (`AppModel+Wake.swift`).
+    let wakeTesting = AppDefaults.shared.bool(forKey: AppModel.wakeTestingKey)
+    /// Listens for the wake word while the setting is on: owns the mic then.
+    var wakeListener: WakeListener?
+    /// The wake that's about to start a dictation, and the one that started this one
+    /// (nil when the key did).
+    var pendingWake: Wake?
+    var woke: Wake?
+    /// When a dictation the wake word started is over (`DictationEnd`), and the loop feeding it.
+    var dictationEnd: DictationEnd?
+    var ending: Task<Void, Never>?
+    /// This dictation ended on "done" and a short pause, so that "done" is cut from its text.
+    var endedOnDone = false
+
     init() {
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
+        wakeWord = AppDefaults.shared.bool(forKey: Self.wakeKey)
         trigger = Trigger(.oneKey(lone: false))
         if keepHistory { recent = history.load() }
         keyMonitor.onEvent = { [weak self] event in self?.handle(event) }
@@ -191,6 +216,7 @@ final class AppModel {
             phase = .idle
             status = "Ready. \(howTo)"
             checkKeyAccess()
+            useWakeWord(asking: false)
         } else {
             fail(speechModels.failedCheck ? .modelDidntMatch : .modelFailed, detail: speechModels.failure)
         }

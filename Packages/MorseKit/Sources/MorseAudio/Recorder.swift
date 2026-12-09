@@ -38,6 +38,15 @@ public final class Recorder: @unchecked Sendable {
         var resampler: Resampler?
         /// Host time just after the last audio delivered.
         var heardUntil: UInt64 = 0
+        /// Chunks handed over inside the source's `start`, before the format is known:
+        /// the wake word's listener replays the moments before the phrase there.
+        var early = Early()
+    }
+
+    private struct Early: @unchecked Sendable {
+        // @unchecked: AVAudioPCMBuffer isn't Sendable. These are only touched under
+        // `take`'s lock, and the source never touches a chunk after handing it over.
+        var chunks: [(AVAudioPCMBuffer, UInt64)] = []
     }
 
     public init(mic: @escaping () -> any AudioSource = { Microphone() }) {
@@ -64,7 +73,7 @@ public final class Recorder: @unchecked Sendable {
             // The source hands each chunk over once and never touches it again.
             nonisolated(unsafe) let chunk = chunk
             take.withLock { take in
-                guard let resampler = take.resampler else { return }
+                guard let resampler = take.resampler else { return take.early.chunks.append((chunk, endTime)) }
                 take.samples.append(contentsOf: resampler.convert(chunk))
                 take.heardUntil = max(take.heardUntil, endTime)
             }
@@ -73,8 +82,15 @@ public final class Recorder: @unchecked Sendable {
             source.stop()
             throw RecorderError.unsupportedFormat
         }
-        // Set after start, under the lock: chunks before this are dropped (none come that fast).
-        take.withLock { $0.resampler = resampler }
+        // Set after start, under the lock; what came before it is converted now, in order.
+        take.withLock { take in
+            take.resampler = resampler
+            for (chunk, endTime) in take.early.chunks {
+                take.samples.append(contentsOf: resampler.convert(chunk))
+                take.heardUntil = max(take.heardUntil, endTime)
+            }
+            take.early = Early()
+        }
         self.source = source
         running = true
         log.debug("recording at \(format.sampleRate) Hz, \(format.channelCount) ch")
@@ -85,6 +101,13 @@ public final class Recorder: @unchecked Sendable {
     public func loudness(lastSeconds seconds: Double = 1) -> Float {
         let count = Int(Double(Audio.sampleRate) * seconds)
         return take.withLock { Audio.loudness(Array($0.samples.suffix(count))) }
+    }
+
+    /// A copy of the last `seconds` heard, leaving the take as it is. The wake word's
+    /// dictation reads it in a pause, to hear whether the last word was "done".
+    public func recent(seconds: Double) -> [Float] {
+        let count = Int(Double(Audio.sampleRate) * seconds)
+        return take.withLock { Array($0.samples.suffix(count)) }
     }
 
     /// Stops recording and returns everything heard since `start()`, up to now.
@@ -157,15 +180,16 @@ public final class Microphone: AudioSource, @unchecked Sendable {
     }
 }
 
-/// Converts chunks in any format to 16 kHz mono as they arrive.
-final class Resampler: @unchecked Sendable {
+/// Converts chunks in any format to 16 kHz mono as they arrive. Also used by the wake
+/// word's listener (MorseWake), which hears the mic the same way.
+public final class Resampler: @unchecked Sendable {
     // @unchecked: AVAudioConverter isn't Sendable. Recorder only uses it under
     // its take's lock, so one thread at a time.
     private let converter: AVAudioConverter
     private let output: AVAudioFormat
     private let ratio: Double
 
-    init?(from input: AVAudioFormat) {
+    public init?(from input: AVAudioFormat) {
         guard
             let output = AVAudioFormat(
                 commonFormat: .pcmFormatFloat32, sampleRate: Double(Audio.sampleRate), channels: 1,
@@ -177,7 +201,7 @@ final class Resampler: @unchecked Sendable {
         self.ratio = output.sampleRate / input.sampleRate
     }
 
-    func convert(_ chunk: AVAudioPCMBuffer) -> [Float] {
+    public func convert(_ chunk: AVAudioPCMBuffer) -> [Float] {
         // The converter calls this synchronously, inside `run`, so neither
         // escapes this call (some SDKs mark the block @Sendable).
         nonisolated(unsafe) var given = false
@@ -194,7 +218,7 @@ final class Resampler: @unchecked Sendable {
     }
 
     /// What the converter still holds: the last few ms of the take.
-    func flush() -> [Float] {
+    public func flush() -> [Float] {
         var all: [Float] = []
         while true {
             let more = run(capacity: 0) { _, status in

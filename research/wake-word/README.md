@@ -57,6 +57,41 @@ $PY -I research/wake-word/pauses.py
 `apple/apple-wake.swift` runs Apple's SpeechAnalyzer over the same clips. It wasn't run
 here (it might show a Speech Recognition prompt); its header says how to run it.
 
+## Training "hey Morse" with LiveKit WakeWord
+
+```bash
+research/wake-word/livekit/train.sh
+```
+Savi runs this one: it uses his LiveKit Cloud project (`savi-preview`), whose keys it loads
+from `lk app env -w` into its own environment and deletes at once; they're never printed.
+About 2,800 TTS clips go through LiveKit Inference (the phrase text, the hard negatives in
+`livekit/hey_morse.yaml`, everyday sentences, a held-out test set), then it trains on this
+Mac's GPU (~50 min in all on an M4 Pro). Writes `livekit/out/hey_morse.onnx`, `eval.json`
+(LiveKit's own held-out score) and `train.log`. `MORSE_TRAIN_DRY=1` stops before anything
+is sent. `livekit/prefetch.py` downloads what needs no account (encoders, noise, rooms).
+
+Then, against the same test set as every other row:
+
+```bash
+cp research/wake-word/livekit/out/hey_morse.onnx research/wake-word/.data/models/livekit/
+$PY -I research/wake-word/bench.py run lk-hey_morse
+$PY -I research/wake-word/bench.py live lk-hey_morse 300
+$PY -I research/wake-word/bench.py score 0.5 0.9 0.97
+```
+
+## The app's stage
+
+`stage/` runs the app's own wake word code (`MorseWake`) on prerecorded audio:
+
+```bash
+cd research/wake-word/stage && swift build -c release
+.build/release/wake-stage follow 0 0.2 0.35 0.5 0.7   # speech said straight after the phrase
+.build/release/wake-stage live 300                    # real-time CPU, energy, wakeups
+```
+`follow` has `say` speak "<phrase>, <sentence>" in the 13 test voices and checks the sentence
+comes through Parakeet whole, for each pre-roll. `MORSE_WAKE_MODEL=<onnx>
+MORSE_WAKE_PHRASE="hey morse"` swaps in another model.
+
 ## Files
 
 | File | What |
@@ -67,4 +102,6 @@ here (it might show a Speech Recognition prompt); its header says how to run it.
 | `train_oww.py` | A small "hey Morse" head on openWakeWord's embeddings, trained on the train voices |
 | `pauses.py` | Pauses inside LibriSpeech sentences, and how often stop words come up in speech |
 | `parakeet/` | Swift: Parakeet (through `MorseSpeech`) plus Silero VAD as a listener, and as a second-stage check |
+| `livekit/` | `train.sh` (Savi's one command), `hey_morse.yaml` (phrase and hard negatives), `prefetch.py`, pinned `requirements.txt` |
+| `stage/` | Swift: the app's `MorseWake` stage on recordings (`follow`, `live`) |
 | `apple/` | Swift: SpeechAnalyzer over the clips, for Savi to run |
