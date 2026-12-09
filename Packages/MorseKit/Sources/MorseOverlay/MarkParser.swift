@@ -2,8 +2,9 @@
 /// (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md). A mark is
 /// `[[` … `]]` on one line; one cut across two pieces of the stream is held until it
 /// closes. Anything that opens with `[[` and doesn't make a valid mark is dropped, not
-/// spoken: an unknown kind, a bad target, no `]]` before a line break or `longest`
-/// characters, or the answer ending first. A lone `[` is ordinary text.
+/// spoken: an unknown kind, a bad target, or the answer ending first. One that breaks a
+/// line or runs past `longest` characters is thrown away up to its `]]` (at most
+/// `longestSkip` characters). A lone `[` is ordinary text.
 public struct MarkParser: Sendable {
     /// What comes out, in the order it was written.
     public enum Piece: Sendable, Equatable {
@@ -22,7 +23,14 @@ public struct MarkParser: Sendable {
         case mark(String)
         /// Inside, and one `]` read.
         case closing(String)
+        /// A broken mark: everything up to its `]]` is thrown away, so no tail of it is
+        /// spoken. `count` characters so far; `bracket`: the last one was `]`.
+        case skipping(count: Int, bracket: Bool)
     }
+
+    /// The most a broken mark may swallow before what follows counts as text again, so a
+    /// stray `[[` can't silence the rest of an answer.
+    public static let longestSkip = 400
 
     private var state = State.text
     /// Marks read, valid or not: for the logs, as counts.
@@ -58,10 +66,18 @@ public struct MarkParser: Sendable {
                         state = .closing(inside)
                     } else if character.isNewline || inside.count >= Self.longest {
                         dropped += 1
-                        state = .text
-                        if character.isNewline { plain.append(character) }
+                        state = .skipping(count: inside.count + 1, bracket: false)
                     } else {
                         state = .mark(inside + String(character))
+                    }
+                case .skipping(let count, let bracket):
+                    if bracket, character == "]" {
+                        state = .text
+                    } else if count >= Self.longestSkip {
+                        state = .text
+                        again = true
+                    } else {
+                        state = .skipping(count: count + 1, bracket: character == "]")
                     }
                 case .closing(let inside):
                     if character == "]" {
@@ -87,7 +103,7 @@ public struct MarkParser: Sendable {
     public mutating func finish() -> [Piece] {
         defer { state = .text }
         switch state {
-        case .text: return []
+        case .text, .skipping: return []
         case .bracket: return [.text("[")]
         case .mark, .closing:
             dropped += 1

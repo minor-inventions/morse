@@ -36,7 +36,7 @@ final class FakeCanvas: Canvas {
     func stage(_ canvas: FakeCanvas, _ world: World = World(), linger: Duration = .milliseconds(60)) -> MarkStage {
         MarkStage(
             canvas: canvas, window: Self.window, windowNow: { world.window }, allowed: { world.allowed },
-            linger: linger)
+            linger: linger, check: .milliseconds(20))
     }
 
     @Test("One mark per sentence, and a new one replaces the last")
@@ -108,6 +108,30 @@ final class FakeCanvas: Canvas {
         world.window = nil
         stage.show([.draw(Self.b)])
         #expect(canvas.calls.count == 1)
+    }
+
+    @Test("A mark already up goes as soon as a password or another app comes to the front")
+    func passwordWhileShown() async throws {
+        let canvas = FakeCanvas()
+        let world = World()
+        let stage = stage(canvas, world)
+        stage.show([.draw(Self.a)])
+        world.allowed = false
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(canvas.calls == [.draw([Self.a]), .clear])
+    }
+
+    @Test("After speaking ends, a mark that can't be drawn doesn't keep the last one up")
+    func noStuckMark() async throws {
+        let canvas = FakeCanvas()
+        let world = World()
+        let stage = stage(canvas, world)
+        stage.show([.draw(Self.a)])
+        stage.finish()
+        world.window = nil
+        stage.show([.draw(Self.b)])
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(canvas.calls == [.draw([Self.a]), .fade])
     }
 
     @Test("When a password comes to the front, everything clears and nothing more is drawn")
@@ -262,6 +286,25 @@ private struct Writer: Assistant {
         try await Task.sleep(for: .milliseconds(300))
         #expect(drawing.calls.last == .clear)
         #expect(!drawing.calls.contains(.finish))
+    }
+
+    @Test("A mark written after the last word waits for what's queued to play, never jumping ahead")
+    func trailingMarkInOrder() async throws {
+        let drawing = FakeDrawing()
+        let output = Queue()
+        let turn = AssistantTurn(
+            assistant: Writer(pieces: ["Open the menu. ", "Then choose Export. [[circle 2]]"]), voice: Ears(),
+            output: output, provider: "Fake", drawing: drawing)
+        let running = Task { await turn.run(Question(text: "How?", screen: Self.screen)) }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(drawing.calls.isEmpty)
+        output.next()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(drawing.calls.isEmpty)
+        output.next()
+        _ = await running.value
+        try await until { drawing.calls.last == .finish }
+        #expect(drawing.calls.first == .show([.draw(Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20)))]))
     }
 
     @Test("With no screen, marks are dropped and still never spoken")

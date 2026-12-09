@@ -99,6 +99,13 @@ extension AppModel {
             let seen = await looking?.value
             // Sizes only, never what was on screen.
             log.info("assistant: looked at \(seen?.summary ?? "nothing", privacy: .public)")
+            // Only for the turn that's still current: one stopped while looking draws nothing.
+            guard !Task.isCancelled, self?.speaker === speaker else {
+                var stopped = AssistantTurn.Answer()
+                stopped.stopped = true
+                self?.answered(question, answer: stopped, app: app, bundleID: bundleID, speaker: speaker)
+                return
+            }
             let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
             self?.marks = stage
             let turn = AssistantTurn(

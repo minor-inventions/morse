@@ -10,6 +10,8 @@ import QuartzCore
 public final class OverlayCanvas: Canvas {
     private var panels: [CGRect: NSPanel] = [:]
     private var drawn: [DrawnMark] = []
+    /// Marks on their way out: a stop removes these at once too.
+    private var going: [ObjectIdentifier: DrawnMark] = [:]
     private let style: MarkStyle
     /// Reduce Motion, read when each mark is drawn; a setting for tests and the film.
     var reduceMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -44,16 +46,20 @@ public final class OverlayCanvas: Canvas {
     }
 
     public func clear() {
-        for mark in drawn { mark.root.removeFromSuperlayer() }
+        for mark in drawn + going.values { mark.root.removeFromSuperlayer() }
         drawn = []
+        going = [:]
         hideEmptyPanels()
     }
 
     private func leave(_ marks: [DrawnMark]) {
         for mark in marks {
+            let id = ObjectIdentifier(mark)
+            going[id] = mark
             mark.animateOut(reduceMotion: reduceMotion()) { [weak self] in
+                guard let self, self.going.removeValue(forKey: id) != nil else { return }
                 mark.root.removeFromSuperlayer()
-                self?.hideEmptyPanels()
+                self.hideEmptyPanels()
             }
         }
     }
@@ -66,7 +72,11 @@ public final class OverlayCanvas: Canvas {
     }
 
     private func panel(for display: Display) -> NSPanel {
-        if let panel = panels[display.frame] { return panel }
+        if let panel = panels[display.frame] {
+            // macOS may have moved it while its display was away.
+            if panel.frame != display.frame { panel.setFrame(display.frame, display: false) }
+            return panel
+        }
         // Displays changed: panels for ones that are gone go too.
         let current = Set(NSScreen.screens.map(\.frame))
         for (frame, panel) in panels where !current.contains(frame) {

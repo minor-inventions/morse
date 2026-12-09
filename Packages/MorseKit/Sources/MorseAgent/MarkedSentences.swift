@@ -6,7 +6,7 @@ import MorseVoice
 /// the text first (`MarkParser`), so no sentence ever holds markup. A mark belongs to the
 /// sentence of the first word written after it: the model puts each mark just before the
 /// words it goes with. Marks after the last word join the sentence still being written,
-/// or, if it was already sent to the voice, come out as an empty sentence, drawn at once.
+/// or, if it was already sent to the voice, come out as an empty sentence, drawn after it.
 public struct MarkedSentences: Sendable {
     public struct Sentence: Sendable, Equatable {
         /// What the voice says. Empty only for marks left at the very end.

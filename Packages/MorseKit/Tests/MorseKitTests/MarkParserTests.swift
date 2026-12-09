@@ -68,14 +68,17 @@ import Testing
         #expect(dropped == 1)
     }
 
-    @Test("An unclosed mark at the end, at a line break, or running on too long is dropped")
+    @Test("A mark unclosed at the end, broken across lines, or running on too long is dropped whole")
     func unclosed() {
         #expect(parse(["It's here [[circle 3"]).text == "It's here ")
-        let broken = parse(["Here [[circle 3\nNext line."])
-        #expect(broken.text == "Here \nNext line." && broken.marks.isEmpty && broken.dropped == 1)
-        let long = parse(["A [[" + String(repeating: "x", count: 400) + "]] b"])
-        #expect(!long.text.contains("xxx") || long.marks.isEmpty)
-        #expect(long.marks.isEmpty)
+        let broken = parse(["Here [[circle\n21]] next."])
+        #expect(broken.text == "Here  next." && broken.marks.isEmpty && broken.dropped == 1)
+        let words = String(repeating: "x", count: 170)
+        let long = parse(["A [[label 12 \"", words, "\"]] b"])
+        #expect(long.text == "A  b" && long.marks.isEmpty)
+        // A stray "[[" never closed only swallows so much; the rest is spoken.
+        let stray = parse(["Odd [[ " + String(repeating: "y", count: 600) + " end."])
+        #expect(stray.text.hasSuffix(" end.") && stray.text.count < 300)
     }
 
     @Test("Single brackets are ordinary text")

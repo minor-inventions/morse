@@ -134,6 +134,8 @@ public struct AssistantTurn: Sendable {
         _ sentences: AsyncStream<MarkedSentences.Sentence>, placement: Placement?, over: Stopped,
         start: ContinuousClock.Instant, answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
     ) async {
+        // The voice's sample rate, once it has spoken.
+        var rate: Double?
         for await sentence in sentences {
             guard !Task.isCancelled else { break }
             // Checked against what Morse saw: a mark that points at nothing is dropped here.
@@ -145,10 +147,17 @@ public struct AssistantTurn: Sendable {
             let draw = draw(marks, unless: over)
             let said = Speakable.text(sentence.text)
             if said.isEmpty {
-                draw()
+                // Marks written after the last word: drawn in turn, once what's queued has
+                // played (a one-sample silence behind it), or now if nothing has been.
+                if let rate {
+                    try? await output.play(SpokenAudio(samples: [0], sampleRate: rate), started: draw)
+                } else {
+                    draw()
+                }
                 continue
             }
             guard let audio = try? await voice.speak(said), !Task.isCancelled else { continue }
+            rate = audio.sampleRate
             guard (try? await output.play(audio, started: draw)) != nil else { continue }
             let first = answer.withLock { answer in
                 answer.sentences += 1

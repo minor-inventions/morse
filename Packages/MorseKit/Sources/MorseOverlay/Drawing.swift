@@ -42,6 +42,9 @@ public final class MarkStage: Drawing {
     private let allowed: @MainActor () -> Bool
     private let linger: Duration
     private var leaving: Task<Void, Never>?
+    private var watching: Task<Void, Never>?
+    /// How often a mark on screen checks it still may be.
+    private let check: Duration
     /// Speaking has ended: a mark still on its way is drawn, then leaves on time too.
     private var spoken = false
     /// What's on screen now, for tests.
@@ -49,8 +52,10 @@ public final class MarkStage: Drawing {
 
     public init(
         canvas: any Canvas, window: CGRect?, windowNow: @escaping @MainActor () -> CGRect?,
-        allowed: @escaping @MainActor () -> Bool, linger: Duration = MarkMotion.linger
+        allowed: @escaping @MainActor () -> Bool, linger: Duration = MarkMotion.linger,
+        check: Duration = .milliseconds(250)
     ) {
+        self.check = check
         self.canvas = canvas
         self.window = window
         self.windowNow = windowNow
@@ -73,8 +78,28 @@ public final class MarkStage: Drawing {
             placed.rect = moved
             shown = [placed]
             canvas.draw(shown)
-            if spoken { finish() }
-            return
+            watch()
+            break
+        }
+        // Speaking already ended: whatever is up still leaves on time.
+        if spoken { finish() }
+    }
+
+    /// While marks are up, checks a few times a second that they still may be: a password
+    /// field or password manager coming up, or another app coming to the front, clears them.
+    private func watch() {
+        guard watching == nil else { return }
+        let every = check
+        watching = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: every)
+                guard !Task.isCancelled, let self, !self.shown.isEmpty else { break }
+                if !self.allowed() {
+                    self.clear()
+                    break
+                }
+            }
+            self?.watching = nil
         }
     }
 
@@ -94,6 +119,8 @@ public final class MarkStage: Drawing {
     public func clear() {
         leaving?.cancel()
         leaving = nil
+        watching?.cancel()
+        watching = nil
         shown = []
         canvas.clear()
     }
