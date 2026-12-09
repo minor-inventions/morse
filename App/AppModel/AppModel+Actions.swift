@@ -42,6 +42,8 @@ extension AppModel {
                     if apps[name] == nil { apps[name] = item }
                 }
             }
+            // The Finder lives with the system's own parts, which aren't searched.
+            apps["Finder"] = apps["Finder"] ?? URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
             return apps
         }
 
