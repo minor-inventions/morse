@@ -93,13 +93,14 @@ final class FakePageCanvas: PageCanvas {
         stage.write("<p>a</p>")
         stage.write("<p>b</p>")
         #expect(canvas.calls == [.open("T")])
-        try await Task.sleep(for: .milliseconds(80))
+        // Two writes, one show, whenever the batch comes due (a busy machine may be late).
+        for _ in 0..<400 where canvas.calls.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
         #expect(canvas.calls == [.open("T"), .show("<p>a</p><p>b</p>")])
         stage.write("<p>c</p>")
         stage.light(1)
         #expect(canvas.calls.suffix(2) == [.show("<p>a</p><p>b</p><p>c</p>"), .light(1)])
         stage.finish()
-        try await Task.sleep(for: .milliseconds(80))
+        for _ in 0..<400 where canvas.calls.last != .fade { try await Task.sleep(for: .milliseconds(5)) }
         #expect(canvas.calls.last == .fade)
     }
 

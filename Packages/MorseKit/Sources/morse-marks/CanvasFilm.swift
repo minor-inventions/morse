@@ -35,7 +35,7 @@ let canvasScenes = [
 /// The web view's window, far off any display, never shown, so snapshots work.
 @MainActor
 final class OffscreenPage: NSObject, WKNavigationDelegate {
-    let web: WKWebView
+    let web: WKWebView  // guard-ok: film, ADR 0036
     private let window: NSWindow
     private var loaded: CheckedContinuation<Void, Never>?
 
@@ -58,7 +58,7 @@ final class OffscreenPage: NSObject, WKNavigationDelegate {
         }
     }
 
-    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {  // guard-ok: film, ADR 0036
         MainActor.assumeIsolated {
             loaded?.resume()
             loaded = nil
