@@ -31,11 +31,18 @@ public struct AssistantTurn: Sendable {
     public let locator: Locator
     /// Keeps every mark's trip for the debug snapshot; nil keeps nothing.
     public let log: PointingLog?
+    /// Gets the turn's last four stages: sent, first token, first sentence, first audio.
+    public let timeline: TurnTimeline?
+    /// Speak the first clause as soon as it's whole (`Sentences.firstClause`).
+    public let firstClause: Bool
 
     public init(
         assistant: any Assistant, voice: any TextToSpeech, output: any AudioOutput, provider: String,
-        drawing: (any Drawing)? = nil, locator: Locator = .standard, log: PointingLog? = nil
+        drawing: (any Drawing)? = nil, locator: Locator = .standard, log: PointingLog? = nil,
+        timeline: TurnTimeline? = nil, firstClause: Bool = true
     ) {
+        self.timeline = timeline
+        self.firstClause = firstClause
         self.assistant = assistant
         self.voice = voice
         self.output = output
@@ -124,12 +131,14 @@ public struct AssistantTurn: Sendable {
         _ question: Question, into feed: AsyncStream<Said>.Continuation, placement: Task<Placement?, Never>,
         start: ContinuousClock.Instant, answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
     ) async {
-        var cutter = MarkedSentences()
+        var cutter = MarkedSentences(firstClause: firstClause)
         let log = log
+        let timeline = timeline
         // Counts sentences the way `speak` does, so the log knows which ones drew.
         var said = 0
         func send(_ sentences: [MarkedSentences.Sentence]) {
             for sentence in sentences {
+                if !sentence.text.isEmpty { timeline?.mark(.firstSentence) }
                 said += 1
                 let index = said
                 answer.withLock { answer in
@@ -157,13 +166,17 @@ public struct AssistantTurn: Sendable {
         }
         defer { answer.withLock { $0.droppedMarks += cutter.dropped } }
         do {
+            timeline?.mark(.requestSent)
             for try await piece in assistant.answer(question) {
                 let first = answer.withLock { answer in
                     guard answer.firstText == nil, !piece.isEmpty else { return false }
                     answer.firstText = start.duration(to: .now)
                     return true
                 }
-                if first { events(.firstText) }
+                if first {
+                    timeline?.mark(.firstToken)
+                    events(.firstText)
+                }
                 send(cutter.add(piece))
             }
             send(cutter.finish())
@@ -213,6 +226,7 @@ public struct AssistantTurn: Sendable {
                     rate = audio.sampleRate
                     let nothing: @Sendable () -> Void = {}
                     try await output.play(audio, started: began ? nothing : draw)
+                    timeline?.mark(.firstAudio)
                     guard !began else { continue }
                     began = true
                     let first = answer.withLock { answer in

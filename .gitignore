@@ -39,3 +39,6 @@ research/wake-word/livekit/work/
 research/wake-word/livekit/out/
 research/wake-word/stage/.build/
 __pycache__/
+
+# turn-bench clip cache (research/turn-taking)
+research/turn-taking/.data/

@@ -206,6 +206,19 @@ final class AppModel {
     var ending: Task<Void, Never>?
     /// This dictation ended on "done" and a short pause, so that "done" is cut from its text.
     var endedOnDone = false
+    /// Hears whether a woken question is finished (Smart Turn, ADR 0035); loaded with the
+    /// wake word. Nil: woken turns end on today's 2 s rule.
+    var turnDetector: SmartTurn?
+    /// The woken dictation's transcript, made in pause `pause` while Morse waits to hear
+    /// whether the user is done: used at the end if they said nothing more.
+    var ahead: (pause: Int, text: Task<String?, Never>)?
+    /// The look at the screen and the brain's connection were started early for this turn.
+    var preparedToAnswer = false
+    /// This assistant turn's stages, for the one timing line (ADR 0035).
+    var turn: TurnTimeline?
+    /// A question sent in pause `pause`, before the turn's end was sure (ADR 0035): used if
+    /// the final question is the same, dropped if the user talks on.
+    var speculation: (pause: Int, question: String, early: Task<(answer: EarlyAnswer, seen: Screen?)?, Never>)?
 
     init() {
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)

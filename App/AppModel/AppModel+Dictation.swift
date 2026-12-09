@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import Carbon
 import MorseAudio
@@ -22,6 +23,12 @@ extension AppModel {
         let recorder = recorder
         // The wake word's listener has the mic while it's on: record from it, not a second time.
         var source = wakeSource()
+        // An assistant turn's timing line (ADR 0035): from the wake, or the key going down.
+        turn = assistant.isOn && start != .dictationKey ? TurnTimeline() : nil
+        preparedToAnswer = false
+        turn?.mark(.wake, at: woke.map { AVAudioTime.seconds(forHostTime: $0.at) } ?? TurnTimeline.now)
+        // The assistant key always asks: look and open the brain's connection while they talk.
+        if start == .assistantKey { prepareToAnswer() }
         #if DEBUG || LIVE_TEST
             if let feed = liveTestFeed {
                 liveTestFeed = nil
@@ -55,7 +62,6 @@ extension AppModel {
         // A wake start only: the keys decide on their own, so they skip the Accessibility calls.
         editableFocused = assistant.isOn && start == .wake ? FocusedField.isEditable() : true
         screen = nil
-        if start == .assistantKey { startLooking() }
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
         log.info(
             "front: \(self.frontBundleID ?? "none", privacy: .public) as \(self.place.rawValue, privacy: .public), password field \(self.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.secureInput, privacy: .public)"
@@ -91,6 +97,7 @@ extension AppModel {
 
     /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
     func cancel() {
+        dropSpeculation()
         guard phase == .listening else { return }
         let recorder = recorder
         audio.async { _ = recorder.stop() }
@@ -110,13 +117,18 @@ extension AppModel {
         phase = .working
         let recorder = recorder
         let edges = spokenEdges
+        turn?.mark(.lastSpeech, at: dictationEnd?.lastSpeech ?? TurnTimeline.now)
+        turn?.mark(.endDecided)
+        // The transcript made in this pause, if the user said nothing after it (ADR 0035).
+        let transcript = ahead.flatMap { $0.pause == dictationEnd?.pause ? $0.text : nil }
         audio.async { [weak self] in
             let heard = recorder.stop(trace: trace)
             let samples = trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
             let hop = ContinuousClock.now
             Task { @MainActor in
                 trace.add("to main", from: hop)
-                await self?.transcribe(samples, cut: heard.count - samples.count, edges: edges)
+                await self?.transcribe(
+                    samples, cut: heard.count - samples.count, edges: edges, transcript: await transcript?.value)
             }
         }
         dictationEnded()
@@ -138,7 +150,8 @@ extension AppModel {
 
     /// `cut`: samples trimmed off the end as quiet, for the log. `edges`: what a dictation
     /// the wake word started cuts off its text.
-    func transcribe(_ samples: [Float], cut: Int, edges: SpokenEdges? = nil) async {
+    /// `transcript`: what was already heard in these samples, in the pause before the end.
+    func transcribe(_ samples: [Float], cut: Int, edges: SpokenEdges? = nil, transcript: String? = nil) async {
         let trace = trace
         // Not working any more if the mic failed to start: keep that message.
         guard phase == .working, let pipeline = pipeline() else { return }
@@ -158,7 +171,13 @@ extension AppModel {
             let result = try await pipeline.run(
                 samples, context: context, mode: Mode(cleanup, secret: secret), trace: trace, edges: edges,
                 routing: Routing(start: start, editableFocused: editableFocused, assistantOn: assistant.isOn),
+                transcript: transcript,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted() } })
+            if case .ask = result.outcome {
+            } else {
+                turn = nil
+                dropSpeculation()
+            }
             switch result.outcome {
             case .skip(.micBlocked):
                 fail(.noSound)
@@ -169,6 +188,8 @@ extension AppModel {
                 phase = .idle
                 status = "Didn't catch any words."
             case .ask(let question):
+                turn?.mark(.transcribed)
+                turn?.mark(.routed)
                 ask(question)
             case .paste(let text):
                 await paste(
@@ -177,6 +198,7 @@ extension AppModel {
                     signals: result.cleanupSignals)
             }
         } catch {
+            dropSpeculation()
             fail(.transcribeFailed, detail: error.localizedDescription)
         }
     }

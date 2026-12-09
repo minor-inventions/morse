@@ -44,7 +44,7 @@ let package = Package(
                 "MorseCore", "MorseAudio", .product(name: "onnxruntime", package: "onnxruntime-swift-package-manager"),
             ],
             exclude: ["LiveKit/README.md"],
-            resources: [.copy("Resources/WakeWord")]),
+            resources: [.copy("Resources/WakeWord"), .copy("Resources/TurnEnd")]),
         // The assistant's voice and glue (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md).
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
         .target(
