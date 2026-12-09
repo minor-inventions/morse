@@ -1,7 +1,8 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-09
 deciders: [Savi]
+note: "Savi accepted call 1 on 2026-12-09 (canvas brief v3 with semantic colors first). Calls 2 and 3 (the image capability and its providers) are deferred until brief v3 is live; decision 2 stays a proposal until then. No paid bench runs for now: he tests live."
 area: [ui, pipeline, privacy]
 supersedes: []
 extends: [0039, 0038]
@@ -34,7 +35,7 @@ Only OpenAI streams partial images. FLUX.2 klein running on this Mac took
 about 23 s an image (1024 × 768, 4 steps, 9 GB of memory), and its labels were made-up
 words. Apple's `ImageCreator` is deprecated.
 
-**Decision.** (Proposed; Savi decides the calls below.)
+**Decision.** Decision 1 is accepted. Decision 2 is a proposal, deferred until brief v3 is live (see the note).
 
 1. **Canvas brief v3 (no new network call).**
    - A worked example that draws a physical thing: its outline, the parts where they sit,
@@ -91,7 +92,7 @@ words. Apple's `ImageCreator` is deprecated.
      download).
    - Recommendation on shape, not on the provider: one protocol and start with one provider
      Savi picks. The user picks among what's built.
-4. **Before deciding,** run `python3 -I research/assistant/rich-visuals/bench_images.py`
+4. **Before deciding** (skipped for now: Savi tests live instead), run `python3 -I research/assistant/rich-visuals/bench_images.py`
    (keys from the environment only; it prints the estimate, about $1.10 for every provider,
    and asks y/n) to see real first-pixel and final times on your keys.
 
