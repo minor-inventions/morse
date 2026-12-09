@@ -1,0 +1,123 @@
+{
+  "name": "fast",
+  "voices": [
+    "Samantha",
+    "Daniel",
+    "Karen"
+  ],
+  "rate": 300,
+  "prompts": [
+    {
+      "id": "app-model",
+      "say": "Open app model dot swift.",
+      "expected": "Open AppModel.swift.",
+      "codeWords": [
+        "AppModel.swift"
+      ]
+    },
+    {
+      "id": "pipeline",
+      "say": "Check pipeline dot swift for the bug.",
+      "expected": "Check Pipeline.swift for the bug.",
+      "codeWords": [
+        "Pipeline.swift"
+      ]
+    },
+    {
+      "id": "near-misses",
+      "say": "Read near misses dot swift first.",
+      "expected": "Read NearMisses.swift first.",
+      "codeWords": [
+        "NearMisses.swift"
+      ]
+    },
+    {
+      "id": "claude-code",
+      "say": "Look at claude code dot swift.",
+      "expected": "Look at ClaudeCode.swift.",
+      "codeWords": [
+        "ClaudeCode.swift"
+      ]
+    },
+    {
+      "id": "project-scanner",
+      "say": "Fix project scanner dot swift.",
+      "expected": "Fix ProjectScanner.swift.",
+      "codeWords": [
+        "ProjectScanner.swift"
+      ]
+    },
+    {
+      "id": "status-view",
+      "say": "Open status view dot swift.",
+      "expected": "Open StatusView.swift.",
+      "codeWords": [
+        "StatusView.swift"
+      ]
+    },
+    {
+      "id": "pill-panel",
+      "say": "The pill panel dot swift file is too long.",
+      "expected": "The PillPanel.swift file is too long.",
+      "codeWords": [
+        "PillPanel.swift"
+      ]
+    },
+    {
+      "id": "settings-view",
+      "say": "Split settings view dot swift.",
+      "expected": "Split SettingsView.swift.",
+      "codeWords": [
+        "SettingsView.swift"
+      ]
+    },
+    {
+      "id": "core-tests",
+      "say": "Run core tests dot swift again.",
+      "expected": "Run CoreTests.swift again.",
+      "codeWords": [
+        "CoreTests.swift"
+      ]
+    },
+    {
+      "id": "text-rules",
+      "say": "Add a rule to text rules dot swift.",
+      "expected": "Add a rule to TextRules.swift.",
+      "codeWords": [
+        "TextRules.swift"
+      ]
+    },
+    {
+      "id": "spoken-forms",
+      "say": "Spoken forms dot swift needs a test.",
+      "expected": "SpokenForms.swift needs a test.",
+      "codeWords": [
+        "SpokenForms.swift"
+      ]
+    },
+    {
+      "id": "parakeet-speech",
+      "say": "Open parakeet speech dot swift.",
+      "expected": "Open ParakeetSpeech.swift.",
+      "codeWords": [
+        "ParakeetSpeech.swift"
+      ]
+    },
+    {
+      "id": "key-monitor",
+      "say": "Debug key monitor dot swift.",
+      "expected": "Debug KeyMonitor.swift.",
+      "codeWords": [
+        "KeyMonitor.swift"
+      ]
+    },
+    {
+      "id": "history-file",
+      "say": "History file dot swift writes the history.",
+      "expected": "HistoryFile.swift writes the history.",
+      "codeWords": [
+        "HistoryFile.swift"
+      ]
+    }
+  ]
+}

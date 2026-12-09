@@ -29,15 +29,25 @@ public struct NearMisses: Sendable {
         let written: String
         /// How it's said, word by word; "dot" for a dot.
         let said: [String]
+
+        /// For a file said "<two words or more> dot <extension word>": how many words the
+        /// stem is, so a blurred "dot swift" can still be matched (`FileTails`). Not for a
+        /// member ("pillPanel.show"): only file extensions said as a word count.
+        var stemCount: Int? {
+            guard said.count >= 4, said[said.count - 2] == "dot", let ext = said.last,
+                NearMisses.fileExtensions.contains(ext), !said.dropLast(2).contains("dot")
+            else { return nil }
+            return said.count - 2
+        }
     }
 
-    private let names: [Name]
+    let names: [Name]
     /// Each said word, and the names it's in at which position. A match needs one word
     /// heard exactly, so only names sharing a word with the text are ever compared.
     private let byWord: [String: [(name: Int, position: Int)]]
     /// Code names a word list may already have written, as said: `AppModel` → "app model",
     /// so "AppModel dot switch" can still become `AppModel.swift`.
-    private let spelledAs: [String: [String]]
+    let spelledAs: [String: [String]]
 
     public init(names list: WordList) {
         var names: [Name] = []
@@ -81,7 +91,13 @@ public struct NearMisses: Sendable {
             !guarded.contains { span in
                 guard edit.range.overlaps(span) else { return false }
                 let inside = edit.range.lowerBound <= span.lowerBound && span.upperBound <= edit.range.upperBound
-                return !(inside && spelledAs[text.substring(with: NSRange(span))] != nil)
+                let spelled = text.substring(with: NSRange(span))
+                // A name the list started, or the extension it wrote (".swift") that the name ends in.
+                let finishes =
+                    spelledAs[spelled] != nil
+                    || (spelled.hasPrefix(".") && edit.replacement.hasSuffix(spelled)
+                        && edit.range.upperBound == span.upperBound)
+                return !(inside && finishes)
             }
         }
         var revision = revision
@@ -99,7 +115,8 @@ public struct NearMisses: Sendable {
         for (index, token) in tokens.enumerated() where !token.isDot {
             for (name, position) in byWord[token.word] ?? [] {
                 let start = index - position
-                guard start >= 0, start + names[name].said.count <= tokens.count else { continue }
+                // A file's "dot swift" can be heard as fewer words ("docs work"), so the end is checked later.
+                guard start >= 0 else { continue }
                 starts[start, default: []].insert(name)
             }
         }
@@ -107,18 +124,26 @@ public struct NearMisses: Sendable {
         var index = 0
         while index < tokens.count {
             let candidates = (starts[index] ?? []).map { names[$0] }
-            var matched = 0
-            for length in Set(candidates.map(\.said.count)).sorted(by: >) {
+            var match: (length: Int, written: String)?
+            for length in Set(candidates.map(\.said.count)).sorted(by: >) where index + length <= tokens.count {
                 let window = tokens[index..<(index + length)]
                 guard Self.isWhole(window), Self.isOneRun(window, in: units),
                     let written = Self.best(for: Array(window), among: candidates.filter { $0.said.count == length })
                 else { continue }
-                edits.append(
-                    Edit(range: window.first!.range.lowerBound..<window.last!.range.upperBound, replacement: written))
-                matched = length
+                match = (length, written)
                 break
             }
-            index += max(matched, 1)
+            // A file with its "dot swift" blurred wins over its stem alone ("app modal dots web").
+            if let tail = tailMatch(at: index, of: tokens, among: candidates, in: units),
+                tail.length > match?.length ?? 0
+            {
+                match = tail
+            }
+            if let match {
+                let range = tokens[index].range.lowerBound..<tokens[index + match.length - 1].range.upperBound
+                edits.append(Edit(range: range, replacement: match.written))
+            }
+            index += max(match?.length ?? 0, 1)
         }
         return edits
     }
@@ -143,10 +168,20 @@ public struct NearMisses: Sendable {
 
     /// How far `window` is from `name`, or nil if any word isn't close enough.
     static func cost(_ window: [Token], _ name: Name) -> Int? {
+        // "hop modal dot swift": with the file's extension heard right after a dot, the
+        // stem's words may miss by a little more (`FileTails.looseMiss`).
+        let loose =
+            name.stemCount != nil && window.count == name.said.count && window[window.count - 2].isDot
+            && window.last?.word == name.said.last
+        return cost(window, said: name.said, loose: loose)
+    }
+
+    /// How far `window` is from the words `said`, or nil if any word isn't close enough.
+    static func cost(_ window: [Token], said saidWords: [String], loose: Bool) -> Int? {
         var cost = 0
         var exactWords = 0
         for (position, token) in window.enumerated() {
-            let said = name.said[position]
+            let said = saidWords[position]
             if said == "dot" {
                 guard token.isDot else { return nil }
                 continue
@@ -157,10 +192,15 @@ public struct NearMisses: Sendable {
                 continue
             }
             // A word the list already wrote is exact or nothing.
-            guard token.part == nil else { return nil }
-            let afterDot = position > 0 && name.said[position - 1] == "dot"
-            guard let miss = missCost(token.word, said, key: token.key, afterDot: afterDot) else { return nil }
-            cost += miss
+            guard !token.listed else { return nil }
+            let afterDot = position > 0 && saidWords[position - 1] == "dot"
+            if let miss = missCost(token.word, said, key: token.key, afterDot: afterDot) {
+                cost += miss
+            } else if loose, let miss = looseMiss(token.word, said) {
+                cost += miss
+            } else {
+                return nil
+            }
         }
         guard exactWords >= 1 else { return nil }
         return cost
@@ -244,8 +284,10 @@ public struct NearMisses: Sendable {
         let range: Range<Int>
         /// A dot: said ("dot") or written between words ("modal.switch").
         let isDot: Bool
-        /// For a name a word list wrote (`AppModel`): which of its said words this is, of how many.
+        /// For a name written as one word (`AppModel`): which of its said words this is, of how many.
         var part: (index: Int, of: Int)? = nil
+        /// Whether a word list wrote it: then it's matched exactly or not at all.
+        var listed = false
     }
 
     /// Words, and a dot written between two words as a word of its own. A dot that ends a
@@ -269,7 +311,21 @@ public struct NearMisses: Sendable {
                         tokens.append(
                             Token(
                                 word: word, key: Self.key(word), range: start..<index, isDot: word == "dot",
-                                part: (part, said.count)))
+                                part: (part, said.count), listed: true))
+                    }
+                    continue
+                }
+                // A name the speech model or #91 joined but no list knows ("HopModal"): its parts,
+                // matched as words, all or none.
+                let parts = Self.camelParts(original).map { $0.lowercased() }
+                if parts.count > 1, parts.count <= 5, original.dropFirst().contains(where: \.isUppercase),
+                    parts.allSatisfy({ $0.allSatisfy(\.isLetter) })
+                {
+                    for (part, word) in parts.enumerated() {
+                        tokens.append(
+                            Token(
+                                word: word, key: Self.key(word), range: start..<index, isDot: false,
+                                part: (part, parts.count)))
                     }
                     continue
                 }

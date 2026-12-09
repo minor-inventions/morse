@@ -36,26 +36,54 @@ public actor ProjectWords {
 
 /// Looks up the project words for the app in front, when it's a terminal: the
 /// names in the project Claude Code is working on there, or else in the git
-/// repository a shell in it sits in.
+/// repository a shell in it sits in. In the Claude app, the projects its Code tab's
+/// sessions work in (ADR 0022).
 public struct ProjectLookup: Sendable {
     let finder: ClaudeCodeFinder
     let words: ProjectWords
     let isRepository: @Sendable (URL) -> Bool
+    let repository: @Sendable (URL) -> URL
+    let activity: SessionActivity
 
     public init(
         table: any ProcessTable = SystemProcesses(), words: ProjectWords = ProjectWords(),
-        isRepository: @escaping @Sendable (URL) -> Bool = ProjectScanner.isInRepository
+        isRepository: @escaping @Sendable (URL) -> Bool = ProjectScanner.isInRepository,
+        repository: @escaping @Sendable (URL) -> URL = ProjectScanner.mainRepository(of:),
+        activity: SessionActivity = SessionActivity()
     ) {
         finder = ClaudeCodeFinder(table: table)
         self.words = words
         self.isRepository = isRepository
+        self.repository = repository
+        self.activity = activity
+    }
+
+    /// Whether a project is looked up for `app` at all: a terminal, or the Claude app.
+    public static func looksUp(_ app: FrontApp) -> Bool {
+        ClaudeCodeFinder.isTerminal(app) || ClaudeCodeFinder.isClaudeApp(app)
     }
 
     /// The project's folder and words, or nil when the app in front isn't a terminal
-    /// with Claude Code running or a shell sitting in a repository.
+    /// with Claude Code running or a shell sitting in a repository, or the Claude app
+    /// with a Code session in one. In the Claude app, the most active project's folder
+    /// and the names of up to two projects, the most active one's winning.
     public func lookUp(_ app: FrontApp) async -> (folder: URL, words: WordList)? {
+        if ClaudeCodeFinder.isClaudeApp(app) {
+            let folders = await claudeAppFolders(app)
+            guard let first = folders.first else { return nil }
+            var names = WordList.empty
+            for folder in folders.reversed() { names = names.adding(await words.words(for: folder)) }
+            return (first, names)
+        }
         guard let folder = folder(for: app) else { return nil }
         return (folder, await words.words(for: folder))
+    }
+
+    /// Inside a git repository below the home folder, and outside the folders macOS guards.
+    func isScannable(_ folder: URL) -> Bool {
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        guard folder.standardizedFileURL.path.hasPrefix(home + "/") else { return false }
+        return !ProjectScanner.isProtected(folder) && isRepository(folder)
     }
 
     /// Claude Code's folder, else the newest shell's, if that's inside a git repository
@@ -63,8 +91,6 @@ public struct ProjectLookup: Sendable {
     func folder(for app: FrontApp) -> URL? {
         if let folder = finder.projectFolder(for: app) { return folder }
         guard let shell = finder.shellFolders(for: app).first(where: { _ in true }) else { return nil }
-        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
-        guard shell.standardizedFileURL.path.hasPrefix(home + "/") else { return nil }
-        return !ProjectScanner.isProtected(shell) && isRepository(shell) ? shell : nil
+        return isScannable(shell) ? shell : nil
     }
 }

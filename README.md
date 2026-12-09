@@ -27,9 +27,11 @@ modifier on its own as the key also needs Accessibility.
 
 **Your words.** Morse knows about 200 common developer words and writes "use effect" as
 `useEffect`. When the terminal in front is in a project (Claude Code is working there,
-or the prompt sits in a git repository), it also learns that project's file and function
-names, and in code apps the code names on screen near the cursor. When the speech model
-nearly hears one of those names ("app modal dot switch"), Morse writes the real name
+or the prompt sits in a git repository), or the Claude app is in front with Code sessions
+open, it also learns that project's file and function names (in the Claude app, the two
+projects whose sessions worked most recently), and in code apps the code names on screen
+near the cursor. When the speech model nearly hears one of those names ("app modal dot
+switch", or "app model docs work" said fast), Morse writes the real name
 (`AppModel.swift`). The names are kept in memory only, never saved or sent anywhere. Add your own in Settings → Words, or in
 `~/Library/Application Support/Morse/words.txt`, one per line, how you say it and how it's
 written:
