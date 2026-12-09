@@ -1,7 +1,8 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
 deciders: [Savi]
+note: "Savi hand-tested and accepted on 2026-12-09. The speculative start stays off (assistantEarlyQuestions) until he decides."
 area: [speech, performance, dependencies, network, privacy, pipeline]
 extends: [0018, 0020, 0024, 0025, 0026, 0027]
 related: [0006, 0016, 0023, 0031]
