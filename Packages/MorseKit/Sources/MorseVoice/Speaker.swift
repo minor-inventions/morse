@@ -8,10 +8,21 @@ public protocol AudioOutput: Sendable {
     /// Queues one sentence's audio to play after what's already queued. Returns once it's
     /// queued, not once it's played.
     func play(_ audio: SpokenAudio) async throws
+    /// The same, and `started` is called when this audio begins to play: at once when
+    /// nothing is playing, else when what's ahead of it ends. Marks are drawn then (ADR 0028).
+    func play(_ audio: SpokenAudio, started: @escaping @Sendable () -> Void) async throws
     /// Waits until everything queued has played, or `stop` was called.
     func drain() async
     /// Stops at once and drops whatever is queued.
     func stop() async
+}
+
+extension AudioOutput {
+    /// For outputs that can't tell: as soon as it's queued.
+    public func play(_ audio: SpokenAudio, started: @escaping @Sendable () -> Void) async throws {
+        try await play(audio)
+        started()
+    }
 }
 
 /// Plays sentences one after another through an `AVAudioEngine`, the voice's only route
@@ -25,6 +36,8 @@ public final class Speaker: AudioOutput {
     /// Sentences queued and not yet played.
     private var queued = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
+    /// For each sentence queued behind the one playing, in order: what to call when it starts.
+    private var starts: [@Sendable () -> Void] = []
     private var stopped = false
     /// `muted`: plays at zero volume, for timing the whole path without a sound.
     private let muted: Bool
@@ -34,6 +47,10 @@ public final class Speaker: AudioOutput {
     }
 
     public func play(_ audio: SpokenAudio) async throws {
+        try await play(audio, started: {})
+    }
+
+    public func play(_ audio: SpokenAudio, started: @escaping @Sendable () -> Void) async throws {
         guard !stopped, !audio.samples.isEmpty else { return }
         let format = try start(at: audio.sampleRate)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(audio.samples.count))
@@ -42,11 +59,14 @@ public final class Speaker: AudioOutput {
         audio.samples.withUnsafeBufferPointer { samples in
             buffer.floatChannelData![0].update(from: samples.baseAddress!, count: samples.count)
         }
+        let playsNow = queued == 0
+        if !playsNow { starts.append(started) }
         queued += 1
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
             Task { @MainActor in self?.played() }
         }
         if !player.isPlaying { player.play() }
+        if playsNow { started() }
     }
 
     /// Waits for everything queued to play, then lets the audio device go.
@@ -60,6 +80,7 @@ public final class Speaker: AudioOutput {
         player.stop()
         engine.stop()
         queued = 0
+        starts = []
         release()
     }
 
@@ -83,6 +104,8 @@ public final class Speaker: AudioOutput {
     private func played() {
         guard queued > 0 else { return }
         queued -= 1
+        // The one played has ended, so the next has begun.
+        if !starts.isEmpty { starts.removeFirst()() }
         if queued == 0 { release() }
     }
 

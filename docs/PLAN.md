@@ -35,14 +35,16 @@ stands; update it in the PR that changes it.
 - **Stage 2, show me, v1 (speak):** built, off until a brain is picked in Settings →
   Assistant (ADR 0023–0027). ⌥⇧Space or "<wake phrase>, ask …" asks about the front
   window; the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
-  Kokoro (Apple's voice until it downloads). Not yet: ducking, pointing (v2), the
-  whiteboard (v3, ADR 0028).
+  Kokoro (Apple's voice until it downloads). Not yet: ducking, the whiteboard (v3, ADR 0028).
+- **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
+  underlines or labels the things it's talking about in the window it read, each mark drawn
+  as its sentence starts and gone 3 s after speaking ends (ADR 0028, `MorseOverlay`).
 - **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
   0009, step 2), and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models
   are Swift data for now: `SpeechModel` and `CleanupProvider.all`), per-package `AGENTS.md`
   files (there's one `MorseKit` package with a target per area), `skills/`, issue forms, and
-  the `MorseOverlay` and `MorseServer` targets.
+  the `MorseServer` target.
 
 ## What the research says
 

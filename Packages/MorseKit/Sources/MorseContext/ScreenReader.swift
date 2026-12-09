@@ -26,7 +26,7 @@ public enum ScreenReader {
             return nil
         }
         let ends = ContinuousClock.now.advanced(by: limit)
-        var screen = Screen(app: front.name, title: string(window, kAXTitleAttribute))
+        var screen = Screen(app: front.name, title: string(window, kAXTitleAttribute), window: frame(of: window))
         var queue = [window]
         var characters = 0
         while !queue.isEmpty {
@@ -68,6 +68,18 @@ public enum ScreenReader {
         var seen: [String] = []
         for part in parts where !seen.contains(part) { seen.append(part) }
         return seen.joined(separator: " — ")
+    }
+
+    /// Where the front window of the app with `pid` is now, for marks to follow it (ADR 0028).
+    /// One Accessibility read; nil when there's no window or no Accessibility.
+    public static func windowFrame(pid: Int32) -> CGRect? {
+        guard AXIsProcessTrusted() else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.05)
+        guard let window = element(app, kAXFocusedWindowAttribute) ?? element(app, kAXMainWindowAttribute) else {
+            return nil
+        }
+        return frame(of: window)
     }
 
     static func children(of element: AXUIElement) -> [AXUIElement] {

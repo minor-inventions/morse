@@ -8,6 +8,7 @@ import MorseCore
 import MorseInsert
 import MorseKeys
 import MorseModels
+import MorseOverlay
 import MorsePipeline
 import MorseSpeech
 import MorseVoice
@@ -187,6 +188,10 @@ final class AppModel {
     /// The question being answered, and the speaker playing it: cancelled to stop.
     var answering: Task<Void, Never>?
     var speaker: Speaker?
+    /// Where the assistant's marks are drawn (ADR 0028): no window until the first mark,
+    /// and the marks of the answer being spoken.
+    let overlay = OverlayCanvas()
+    var marks: MarkStage?
     /// Kokoro once it's loaded (ADR 0027); Apple's voice until then.
     var kokoro: KokoroVoice?
     var loadingVoice: Task<Void, Never>?

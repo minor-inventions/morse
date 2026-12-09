@@ -1,18 +1,19 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
 deciders: [Savi]
 area: [ui, brand, privacy]
 supersedes: []
 extends: [0004, 0011]
 related: [0023, 0025, 0027]
-code: [docs/research/assistant.md, research/assistant/overlay/]
-note: "v2 and v3. Savi set the phases on 2026-12-09; the drawing calls are still open."
+code: [Packages/MorseKit/Sources/MorseOverlay/, Packages/MorseKit/Sources/MorseAgent/MarkedSentences.swift, Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift, Packages/MorseKit/Sources/morse-marks/, App/AppModel/AppModel+Assistant.swift, docs/design/marks.md, docs/research/assistant.md, research/assistant/overlay/]
+note: "Accepted for v2 (pointing) on 2026-12-09: Savi took calls 3 and 4 as recommended and left the look to the CTO. The whiteboard's details stay open for v3."
 ---
 
 # 28. Morse draws on the screen in a click-through overlay, from a small drawing protocol
 
-Status: **proposed**, with four calls for Savi. Research and a working prototype:
+Status: **accepted for v2** 2026-12-09; what v2 built is under Decided. The whiteboard
+(call 2, `node`/`edge`) stays proposed for v3. Research and a working prototype:
 [`docs/research/assistant.md`](../research/assistant.md) §6; `research/assistant/overlay/`.
 
 **Context.** Savi wants Morse to point, circle, highlight and annotate the real screen as
@@ -84,3 +85,43 @@ Geometry across displays (points, pixels, top-left vs bottom-left origins, diffe
 scales) is where bugs will hide; one tested `ScreenGeometry` type owns it. Revisit if
 people find marks distracting in daily use, or if Apple adds a system API for pointing at
 another app's UI.
+
+**Decided (2026-12-09), and built in v2.** Savi took the recommendations: marks leave 3 s
+after speaking ends (call 3), and pointing from pixels is only the fallback, only when the
+user turned on "Also send a picture of the window", never in a password manager (call 4). He
+left the look (call 1) to the CTO; the options and the pick are in
+[`docs/design/marks.md`](../design/marks.md): ruled like the mark, one warm ink with a white
+edge, words in the pill's capsule, no pointer flying between marks. What v2 does, and where
+it differs from the proposal above:
+
+- **A new target, `MorseOverlay`**, behind two protocols: `Drawing` (what the assistant turn
+  talks to: show a sentence's marks, finish, clear) and `Canvas` (what draws). v3's
+  whiteboard is another `Canvas` or `Drawing`. `ScreenGeometry` owns the coordinates;
+  `Placement` checks every mark.
+- **The protocol** is the one above minus the whiteboard: `point`, `circle`, `highlight`,
+  `underline`, `arrow`, `label`, `clear`, with an element number or `@x,y` in the picture's
+  pixels. `node` and `edge` are read and dropped until v3. A mark is parsed out of the stream
+  before anything is cut into sentences, so the voice never says one; anything that opens
+  with `[[` and isn't a valid mark (unknown kind, bad number, no `]]` before a line break or
+  160 characters, the answer ending) is dropped, not spoken. The system prompt teaches the
+  marks and asks for one or two an answer, never two in a sentence.
+- **Checks**: a number Morse didn't show, an element with no size or outside the window, a
+  password field or anything within 48 pt of one, and pixels without a picture or outside it
+  are all dropped. `highlight` and `underline` need an element's edges, so never pixels.
+- **Timing is per sentence, not per word**: a mark shows when the voice starts its sentence
+  (`AudioOutput.play(_:started:)`), since Kokoro gives no word timings. The thing is usually
+  named mid-sentence, so the mark still leads the word. At most one mark per sentence; a new
+  one replaces the last; all leave 3 s after speaking; a stop clears at once.
+- **Truth**: Morse re-reads the window's frame before each mark (one Accessibility call). If
+  it moved, the mark follows; if it changed size, closed, or another app or a password came
+  to the front, nothing more is drawn. Re-reading each element's own frame would mean
+  holding Accessibility elements for the whole turn; not done.
+- **Motion** is shorter than proposed, to match ADR 0031: strokes draw on in 260 ms, fills
+  and capsules fade in from 96% in 200 ms, everything leaves the way it came in 160 ms, all
+  ease-out; Reduce Motion fades only.
+- **The window**: one borderless, non-activating panel per display, created on the first
+  mark and ordered out when empty. It ignores the mouse, can't become key or main, sits at
+  the pill's level (above full-screen apps, below menus), joins every Space and is left out
+  of ⌘-Tab and Mission Control. Visible to the user's screenshots and screen sharing.
+- **Logs** get counts only: marks drawn and dropped.
+- **No new network call**: the marks ride in the same reply.

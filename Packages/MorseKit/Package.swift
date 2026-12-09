@@ -7,7 +7,7 @@ let package = Package(
     products: [
         .library(name: "MorseKit", targets: [
                 "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
-                "MorseCodeWords", "MorsePipeline", "MorseWake", "MorseVoice", "MorseAgent",
+                "MorseCodeWords", "MorsePipeline", "MorseWake", "MorseVoice", "MorseAgent", "MorseOverlay",
             ]),
         // For tools outside the app, like Tools/speech-bench. The app doesn't link it.
         .library(name: "MorseEval", targets: ["MorseEval"]),
@@ -38,7 +38,9 @@ let package = Package(
             resources: [.copy("Resources/WakeWord")]),
         // The assistant's voice and glue (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md).
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
-        .target(name: "MorseAgent", dependencies: ["MorseCore", "MorseModels", "MorseVoice"]),
+        .target(name: "MorseAgent", dependencies: ["MorseCore", "MorseModels", "MorseVoice", "MorseOverlay"]),
+        // Marks on the screen while Morse answers (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
+        .target(name: "MorseOverlay", dependencies: ["MorseCore"]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(
             name: "morse-eval",
@@ -47,11 +49,13 @@ let package = Package(
                 "MorseEval",
             ]),
         .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),
+        // Films marks over a mock window offscreen, for PRs (`just marks-film`).
+        .executableTarget(name: "morse-marks", dependencies: ["MorseCore", "MorseOverlay", "MorseAgent"]),
         .testTarget(
             name: "MorseKitTests",
             dependencies: [
                 "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
-                "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake", "MorseVoice", "MorseAgent",
+                "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake", "MorseVoice", "MorseAgent", "MorseOverlay",
             ]),
     ]
 )

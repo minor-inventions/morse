@@ -1,0 +1,149 @@
+import Testing
+
+@testable import MorseAgent
+@testable import MorseOverlay
+
+/// The drawing protocol as the model writes it (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
+@Suite struct MarkParserTests {
+    /// Runs `chunks` through a parser: the text it lets through, and the marks.
+    private func parse(_ chunks: [String]) -> (text: String, marks: [Mark], dropped: Int) {
+        var parser = MarkParser()
+        var text = ""
+        var marks: [Mark] = []
+        for piece in chunks.flatMap({ parser.add($0) }) + parser.finish() {
+            switch piece {
+            case .text(let words): text += words
+            case .mark(let mark): marks.append(mark)
+            }
+        }
+        return (text, marks, parser.dropped)
+    }
+
+    @Test("Every kind of mark is read, and none of it is left in the text")
+    func kinds() {
+        let answer = """
+            A [[point 3]]b [[circle 21]]c [[highlight #4]]d [[underline 5]]e \
+            [[arrow 12 "then Export"]]f [[label 7 “PDF or Word”]]g [[clear]]h [[circle: 9]]i [[point @640,212]]j
+            """
+        let (text, marks, dropped) = parse([answer])
+        #expect(text == "A b c d e f g h i j")
+        #expect(
+            marks == [
+                Mark(.point, .element(3)), Mark(.circle, .element(21)), Mark(.highlight, .element(4)),
+                Mark(.underline, .element(5)), Mark(.arrow, .element(12), text: "then Export"),
+                Mark(.label, .element(7), text: "PDF or Word"), Mark(.clear), Mark(.circle, .element(9)),
+                Mark(.point, .pixel(x: 640, y: 212)),
+            ])
+        #expect(dropped == 0)
+    }
+
+    @Test("A mark cut anywhere across the stream comes out whole, and never as text")
+    func streamedAtEveryCut() {
+        let answer = #"Open the menu [[arrow 12 "then Export"]] and pick PDF. It's [[circle 3]]here."#
+        let whole = parse([answer])
+        for cut in 1..<answer.count {
+            let index = answer.index(answer.startIndex, offsetBy: cut)
+            let split = parse([String(answer[..<index]), String(answer[index...])])
+            #expect(split.text == whole.text, "cut at \(cut)")
+            #expect(split.marks == whole.marks, "cut at \(cut)")
+        }
+        // One character at a time, as a slow stream might.
+        let trickle = parse(answer.map { String($0) })
+        #expect(trickle.text == whole.text && trickle.marks == whole.marks)
+        #expect(!whole.text.contains("[") && !whole.text.contains("]"))
+    }
+
+    @Test(
+        "Malformed marks are dropped, not spoken and not drawn",
+        arguments: [
+            "[[circle]]", "[[circle 0]]", "[[circle -3]]", "[[circle twelve]]", "[[circle 1.5]]", "[[wiggle 3]]",
+            "[[node t \"Tokens\"]]", "[[label 4]]", "[[circle 3 \"words\"]]", "[[arrow 3 \"unclosed]]",
+            "[[point @12]]", "[[point @-4,9]]", "[[point @x,y]]", "[[clear 3]]", "[[]]", "[[ ]]",
+            "[[circle 3 4 5 6]]", "[[circle ３]]",
+        ])
+    func malformed(_ mark: String) {
+        let (text, marks, dropped) = parse(["Look ", mark, " there."])
+        #expect(marks.isEmpty)
+        #expect(text == "Look  there.")
+        #expect(dropped == 1)
+    }
+
+    @Test("An unclosed mark at the end, at a line break, or running on too long is dropped")
+    func unclosed() {
+        #expect(parse(["It's here [[circle 3"]).text == "It's here ")
+        let broken = parse(["Here [[circle 3\nNext line."])
+        #expect(broken.text == "Here \nNext line." && broken.marks.isEmpty && broken.dropped == 1)
+        let long = parse(["A [[" + String(repeating: "x", count: 400) + "]] b"])
+        #expect(!long.text.contains("xxx") || long.marks.isEmpty)
+        #expect(long.marks.isEmpty)
+    }
+
+    @Test("Single brackets are ordinary text")
+    func singleBrackets() {
+        let (text, marks, _) = parse(["Arrays [like this] and a [", "b] and x[0] stay."])
+        #expect(text == "Arrays [like this] and a [b] and x[0] stay.")
+        #expect(marks.isEmpty)
+        #expect(parse(["Ends with ["]).text == "Ends with [")
+    }
+
+    @Test("A label's words are kept short")
+    func longLabel() {
+        let words = String(repeating: "word ", count: 20)
+        let mark = Mark(parsing: "label 3 \"\(words)\"")
+        #expect(mark?.text?.count == Mark.longestText)
+        #expect(mark?.text?.hasSuffix("…") == true)
+    }
+}
+
+@Suite struct MarkedSentencesTests {
+    private func run(_ chunks: [String]) -> [MarkedSentences.Sentence] {
+        var cutter = MarkedSentences()
+        return chunks.flatMap { cutter.add($0) } + cutter.finish()
+    }
+
+    @Test("Each mark goes with the sentence of the words after it")
+    func perSentence() {
+        let sentences = run([
+            "Settings is in the top right. [[circle 4]]Click the gear. Then ",
+            "choose [[arrow 9 \"Export\"]]Export as PDF.",
+        ])
+        #expect(
+            sentences == [
+                .init("Settings is in the top right."),
+                .init("Click the gear.", marks: [Mark(.circle, .element(4))]),
+                .init("Then choose Export as PDF.", marks: [Mark(.arrow, .element(9), text: "Export")]),
+            ])
+    }
+
+    @Test("A mark right after a full stop belongs to the next sentence, not the one that ended")
+    func afterFullStop() {
+        let sentences = run(["It's open.[[point 2]] The button ", "is blue."])
+        #expect(sentences.map(\.marks) == [[], [Mark(.point, .element(2))]])
+    }
+
+    @Test("Markup never reaches the voice, however the stream is cut")
+    func neverSpoken() {
+        let answer =
+            #"Open the File menu [[circle 3]]. Then [[arrow 12 "then Export"]]pick Export, and [[highlight 18]]this row. [[clear]]Done."#
+        for size in 1...12 {
+            var chunks: [String] = []
+            var rest = Substring(answer)
+            while !rest.isEmpty {
+                chunks.append(String(rest.prefix(size)))
+                rest = rest.dropFirst(size)
+            }
+            let sentences = run(chunks)
+            #expect(sentences.allSatisfy { !$0.text.contains("[") && !$0.text.contains("]") }, "chunks of \(size)")
+            #expect(sentences.map(\.text) == ["Open the File menu.", "Then pick Export, and this row.", "Done."])
+            #expect(sentences.flatMap(\.marks).count == 4)
+        }
+    }
+
+    @Test("Marks after the last word come out on their own, to be drawn at once")
+    func trailing() {
+        #expect(
+            run(["That's it. [[circle 2]]"]) == [.init("That's it."), .init("", marks: [Mark(.circle, .element(2))])])
+        #expect(run(["That's it [[circle 2]]"]) == [.init("That's it", marks: [Mark(.circle, .element(2))])])
+        #expect(run(["[[clear]]"]) == [.init("", marks: [Mark(.clear)])])
+    }
+}

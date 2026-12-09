@@ -5,13 +5,15 @@ import MorseCore
 import MorseInsert
 import MorseKeys
 import MorseModels
+import MorseOverlay
 import MorsePipeline
 import MorseSpeech
 import MorseVoice
 
-/// The assistant, v1 (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md):
+/// The assistant (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md):
 /// ⌥⇧Space, or the wake word and "ask", then a spoken answer about the front window or
-/// anything else. The stages live in MorseKit; this file starts them and stops them.
+/// anything else, pointing at what it's talking about (ADR 0028). The stages live in
+/// MorseKit; this file starts them and stops them.
 extension AppModel {
     /// The assistant key's own trigger: hold or tap like the dictation key. The dictation
     /// key's trigger is set aside while it's in use (`handle` hands it back).
@@ -85,26 +87,48 @@ extension AppModel {
         keyMonitor.catchEscape(true)
         let speaker = Speaker()
         self.speaker = speaker
-        let turn = AssistantTurn(
-            assistant: model, voice: voice, output: speaker, provider: assistant.destination)
+        marks?.clear()
         let released = released
         let app = frontName
         let bundleID = frontBundleID
+        let front = frontApp
         let log = log
+        let voice = voice
+        let provider = assistant.destination
         answering = Task { [weak self] in
             let seen = await looking?.value
             // Sizes only, never what was on screen.
             log.info("assistant: looked at \(seen?.summary ?? "nothing", privacy: .public)")
+            let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
+            self?.marks = stage
+            let turn = AssistantTurn(
+                assistant: model, voice: voice, output: speaker, provider: provider, drawing: stage)
             let answer = await turn.run(Question(text: question, screen: seen), from: released) { event in
                 guard event == .speaking else { return }
                 Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }
             }
             // Timings, counts and the error's kind: never the question or the answer.
             log.info(
-                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
+                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
             self?.answered(question, answer: answer, app: app, bundleID: bundleID, speaker: speaker)
         }
+    }
+
+    /// Draws this answer's marks over the window Morse looked at, while it stays in front,
+    /// where it was, and clear of passwords (ADR 0028).
+    func markStage(for seen: Screen, in front: FrontApp?) -> MarkStage? {
+        guard let pid = front?.pid else { return nil }
+        return MarkStage(
+            canvas: overlay, window: seen.window,
+            windowNow: { ScreenReader.windowFrame(pid: pid) },
+            allowed: {
+                let now = FrontApp.current()
+                guard now?.pid == pid else { return false }
+                return ScreenPrivacy.verdict(
+                    front: now, secureInput: SecureInput.isSecret(front: now), passwordField: FocusedField.isPassword())
+                    == .look
+            })
     }
 
     /// The answer is over, or was stopped: back to idle, and into history (ADR 0013, 0026).
@@ -129,6 +153,7 @@ extension AppModel {
     /// The key, Esc, a click or the wake word: stop talking at once.
     func stopAnswer() {
         answering?.cancel()
+        marks?.clear()
         let speaker = speaker
         Task { await speaker?.stop() }
         phase = .idle
