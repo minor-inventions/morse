@@ -4,7 +4,8 @@
 // (`DrawnMark`) posed frame by frame on the same curves the live overlay animates with,
 // and the answers go through the real parser, sentence cutter, placement and stage.
 //
-//   morse-marks <folder>          frames for every scene, then `scripts/marks-film.sh` makes GIFs
+//   morse-marks <folder> [scene]  frames for every scene (marks, then the board), or one;
+//                                 then `scripts/marks-film.sh` makes GIFs
 //   morse-marks <folder> --looks  the look options side by side, as PNGs
 import AppKit
 import MorseAgent
@@ -366,8 +367,12 @@ do {
     if args.contains("--looks") {
         try looks(mock: mock, into: folder)
     } else {
-        for scene in scenes {
+        let only = args.dropFirst(2).first { !$0.hasPrefix("--") }
+        for scene in scenes where only == nil || only == scene.name {
             try await film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
+        }
+        for scene in boardScenes where only == nil || only == scene.name {
+            try film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
         }
     }
 } catch {

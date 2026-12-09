@@ -192,6 +192,10 @@ final class AppModel {
     /// and the marks of the answer being spoken.
     let overlay = OverlayCanvas()
     var marks: MarkStage?
+    /// Where a new picture is drawn (ADR 0036): no window until the first piece, and the
+    /// board of the answer being spoken.
+    let boardOverlay = OverlayBoard()
+    var board: BoardStage?
     /// Kokoro once it's loaded (ADR 0027); Apple's voice until then.
     var kokoro: KokoroVoice?
     var loadingVoice: Task<Void, Never>?
