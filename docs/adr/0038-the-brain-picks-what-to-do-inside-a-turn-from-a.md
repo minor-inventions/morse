@@ -48,6 +48,11 @@ and ran them on this Mac:
   10 times in 66 and 13 in 30 (mostly web searches for plain facts, but also typing and
   clicking); with action tags the 8B did 5 times, copying the prompt's own examples ("type
   I'll be ten minutes late" for a joke).
+- **A prior agent project of Savi's reached the same shape in production:** a prompt built
+  from ordered sections, answer length taught in the prompt rather than routed, visuals from
+  a catalog that also generates their prompt section and checks their input, and asking
+  first declared per tool and enforced in one place (details in the research, no code or
+  text copied).
 - **Everyone else lets the model choose** and controls what it chooses from by phase or by
   search (LiveKit toolsets and handoffs, Pipecat Flows nodes, OpenAI `allowed_tools`,
   Anthropic tool search and Skills). Only pre-LLM assistants (Alexa skills) classified first.
@@ -75,6 +80,10 @@ and ran them on this Mac:
    those sections in a fixed order (always-on first, so prompt caches reuse the prefix), passes
    their tools, and hands each parsed tag or call to its stage. Show capabilities stay
    exclusive per answer (today's "first of a board, marks or a page wins"), as a registry rule.
+   A show capability's grammar generates its prompt section and its parser's tag names, held
+   together by a test. A Do capability declares traits (changes something, must ask,
+   undoable), enforced in one place before it runs; a declined action is final for the turn,
+   a done one isn't redone, and success is spoken only after the change is made.
 4. **The brain's seam becomes events.** `Assistant.answer` streams `.text` and
    `.toolCall(name, arguments)`, as ADR 0023 first planned. A brain whose adapter has no tool
    calling gets no Do capabilities.

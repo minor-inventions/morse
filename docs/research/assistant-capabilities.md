@@ -324,6 +324,52 @@ from by phase (handoffs, nodes, toolsets) or by search, not by classifying each 
 None of these has Morse's problem of drawing in step with speech; the closest is OpenAI's
 spoken preamble before a tool.
 
+## Lessons from a prior agent project
+
+A prior agent project (a text-and-visuals assistant, not public) faced the same question. Nothing
+from it is copied here; these are the patterns it settled on, in Morse's terms.
+
+- **The prompt is built from sections listed in a fixed order,** always-on ones first and
+  optional ones after, and the sections are the source of truth: nobody patches the prompt
+  after it's built. That's the registry's prompt assembly.
+- **How long or rich an answer is was taught in the prompt, not routed.** The prompt describes
+  a few kinds of request (a quick fact gets one sentence; an explanation gets a synthesis; a
+  request to change the workspace gets the change, then a line on what changed) with good and
+  bad examples. The project wrote down that this added no intent route and no separate mode.
+  Same conclusion as the measurements here, reached in production.
+- **One catalog drives the prompt, the checking and the drawing.** Its visuals come from a
+  catalog of parts; the prompt section describing them is generated from the catalog and a test
+  fails if the written prompt drifts from it. The same catalog checks what the model sent. Morse
+  keeps the board's tag names (`Visual.Tag.names`), its parser and its prompt paragraph by hand
+  in three places; in the registry, each show capability's grammar should generate its prompt
+  section and its parser's names, with a test holding them together.
+- **Drawing has no side effects, so a bad drawing costs one retry.** A rejected visual comes
+  back as an error naming the problem; the model fixes it once, and after a second failure
+  carries on in words. The prompt lists the shapes of answer that deserve a visual and those
+  that don't (a single number, a definition, an opinion), and the model never talks as if a
+  visual is showing unless it drew. Morse's board drops bad pieces silently and counts them;
+  the "never mention a picture that didn't draw" rule carries over to speech.
+- **A visual can carry an action as a button.** "Show me X" draws X with a button that would
+  add it to the workspace; nothing changes unless the user presses it. For Morse: a show
+  capability may offer a Do that only runs on the user's own click or "yes".
+- **Asking first is a property of the tool, checked in one place.** Each tool declares whether
+  it changes something and whether it must ask; one adapter enforces it before any handler runs
+  and returns a plain refusal the model can relay. Only a short, closed list of destructive
+  tools asks; the rest apply. Some ask every time, not once per session, when one approval
+  could otherwise let a later, different call through.
+- **A declined action is final for that turn.** The model must not try again, ask again, or
+  reach the same result another way; it says the change wasn't made. A successful action is
+  done: no redo. Several items go in one call with one approval, not one card each.
+- **Success is reported only after the change is committed,** and the approval finishes before
+  the change starts. Retries reuse an id derived from the tool call, so a repeated call lands
+  once.
+- **State the model sees about permissions comes from code.** The client sent only which view
+  it was on; the server worked out whether it was locked and told the tools. Morse's
+  availability checks work the same way: facts from the Mac, never from the model.
+- **Tool names never reach the user.** Asked what it can do, the agent describes capabilities
+  in plain words. Morse speaks every answer, so this matters more: a spoken "calling
+  open_app" would be a bug.
+
 ## Recommendation
 
 A hybrid: the brain decides, show by tags, do by tools, all through a registry.
@@ -342,6 +388,9 @@ A hybrid: the brain decides, show by tags, do by tools, all through a registry.
    - **Every effect is checked in code**, whatever the brain asked for: a closed list of what
      asks first (sends, buys, deletes, types into or presses something in another app), and
      everything else is undoable or harmless (opening an app, a timer, a search).
+   - **A declined action is final** for the turn (no retry, no other route to the same
+     change); a done action isn't redone; several items go in one call with one yes; success
+     is spoken only after the change is made.
    - **Actions reach a brain only when its evals say so.** Each Do capability has "must not
      act" cases; a brain (local model, or cloud provider and model) gets the capability only
      once it passes them. On today's numbers that rules out Qwen3.5-4B and Qwen3-VL-8B.
@@ -349,7 +398,10 @@ A hybrid: the brain decides, show by tags, do by tools, all through a registry.
    its tags or tools, the stage that plays it, an availability check and its eval cases. The
    turn asks the registry what's available, builds the prompt from those sections in a fixed
    order (always-on first, conditional last, so prompt caches keep the prefix), passes their
-   tools, and hands each parsed tag or call to its stage.
+   tools, and hands each parsed tag or call to its stage. A show capability's grammar generates
+   both its prompt section and its parser's tag names, and a test fails if they drift.
+   A Do capability declares traits (changes something, must ask, undoable) that the turn
+   enforces in one place.
 4. **Cache the prompt.** Ask Anthropic to cache the system prompt and tools (`cache_control`;
    1,300+ tokens is over its 512-token minimum) and keep the order stable so OpenAI's automatic
    cache and the local servers' prefix caches hit. That is the latency a router would have
