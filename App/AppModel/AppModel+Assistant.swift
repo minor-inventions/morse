@@ -118,7 +118,12 @@ extension AppModel {
             log.info(
                 "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
-            self?.answered(question, answer: answer, app: app, bundleID: bundleID, speaker: speaker)
+            // The cloud voice failed and this Mac's took over: said out loud, and kept in the status line.
+            let fallback = (turn.voice as? FallbackVoice).flatMap { voice in
+                voice.failure.map { FallbackVoice.hint($0, provider: voice.primary.name) }
+            }
+            self?.answered(
+                question, answer: answer, app: app, bundleID: bundleID, speaker: speaker, voiceHint: fallback)
         }
     }
 
@@ -140,13 +145,15 @@ extension AppModel {
 
     /// The answer is over, or was stopped: back to idle, and into history (ADR 0013, 0026).
     private func answered(
-        _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker
+        _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
+        voiceHint: String? = nil
     ) {
         // Only if this turn is still the current one: a new request may have started.
         if self.speaker === speaker {
             if phase == .looking || phase == .answering {
                 phase = .idle
-                status = answer.error.map { $0.spoken(provider: assistant.destination) } ?? "Ready. \(howTo)"
+                status =
+                    answer.error.map { $0.spoken(provider: assistant.destination) } ?? voiceHint ?? "Ready. \(howTo)"
                 keyMonitor.catchEscape(false)
             }
             answering = nil
@@ -169,7 +176,15 @@ extension AppModel {
     }
 
     /// Kokoro once it's ready, Apple's voice until then (ADR 0027).
-    var voice: any TextToSpeech { kokoro ?? appleVoice }
+    var macVoice: any TextToSpeech { kokoro ?? appleVoice }
+
+    /// The voice for one answer: the cloud voice the user picked, with this Mac's behind it
+    /// for when it fails (ADR 0033), or this Mac's when none is picked or its key is gone.
+    /// Reads the cloud voice's key from the Keychain, so it's made only when a question is asked.
+    var voice: any TextToSpeech {
+        guard let cloud = assistant.makeCloudVoice() else { return macVoice }
+        return FallbackVoice(cloud, else: macVoice)
+    }
 
     /// Loads Kokoro in the background, downloading it the first time (about 95 MB, from
     /// its pinned commit). The first sentence after loading is slow, so one is said silently.
@@ -192,7 +207,8 @@ extension AppModel {
     func say(_ line: String) {
         let speaker = Speaker()
         self.speaker = speaker  // so the key or Esc can stop it too
-        let voice = voice
+        // Always this Mac's: a line about why nothing was sent sends nothing either.
+        let voice = macVoice
         Task {
             guard let audio = try? await voice.speak(line) else { return }
             try? await speaker.play(audio)

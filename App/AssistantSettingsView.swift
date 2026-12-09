@@ -38,6 +38,7 @@ struct AssistantSettingsView: View {
                         "Morse reads the text in the front window when you ask, never while a password is on screen. A picture helps with charts and images, and needs Screen Recording."
                     )
                 }
+                VoiceSettingsSection(settings: settings)
             }
         }
         .formStyle(.grouped)
