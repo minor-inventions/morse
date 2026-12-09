@@ -60,12 +60,18 @@ where its model comes from, who owns the mic while it listens, and what audio is
   `SpokenEdges` cuts it and everything before it; when it mishears the phrase badly, those
   words stay in the text, which then goes where any dictation goes (paste, history,
   cleanup if on). Word timings from the speech model would let this cut by time instead.
-- **Ending.** `DictationEnd`: 2 s of quiet after talking; or a 0.7 s pause after which the
-  last ~2.5 s, transcribed on the Mac, end in "done"; or 4 s with nothing said after the
-  phrase (a false wake, or a change of mind). Quiet means below `Audio.quiet` or twice the
-  room's level before the phrase, whichever is higher. The key, the pill and Esc work as in
-  hands-free. A dictation that "done" ended drops that "done"; one ended by the 2 s pause or
-  the key keeps it ("The build is done.").
+- **Ending.** `DictationEnd`: 2 s of quiet after talking; or "done" said on its own (a
+  burst of speech under 1.2 s, after a gap of at least 0.3 s) followed by a 0.7 s pause, the
+  burst transcribed on the Mac and found to be that one word; or 4 s with nothing said after
+  the phrase (a false wake, or a change of mind). The first 0.3 s don't count as talking:
+  that's the replayed tail of the phrase. "The build is done" said in one breath doesn't end
+  early; it waits for the 2 s pause and keeps its "done". Quiet means below `Audio.quiet` or
+  twice the room's level before the phrase, whichever is higher. The key, the pill and Esc
+  work as in hands-free. A dictation that "done" ended drops that "done"; one ended by the
+  2 s pause or the key keeps it. The check shares the speech model with the dictation; the
+  model is an actor, so the two never run at once, and the dictation can wait at most for
+  one ~1 s clip. A key dictation in progress keeps its own mic: turning the setting on then
+  starts listening when it ends.
 - **Behind a test switch.** The setting shows only with
   `defaults write fyi.savi.morse wakeWordTesting -bool YES`, until Savi's voice test passes
   (fewer than 1 in 10 missed, fewer than one false wake a day: ADR 0018's bar).
