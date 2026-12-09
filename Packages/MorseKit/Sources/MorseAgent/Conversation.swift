@@ -50,8 +50,8 @@ public struct Conversation: Sendable {
     /// The next question, with the history. The screen goes only with the newest question;
     /// when its text is what was sent last turn, the brain is told it hasn't changed instead
     /// of getting it again, picture and all (`Question.screenUnchanged`).
-    public mutating func question(_ text: String, screen: Screen?, canvas: Bool) -> Question {
-        var question = Question(text: text, screen: screen, canvas: canvas)
+    public mutating func question(_ text: String, screen: Screen?, capabilities: Capabilities) -> Question {
+        var question = Question(text: text, screen: screen, capabilities: capabilities)
         question.history = history
         if let screen {
             question.screenUnchanged = screen.described == lastScreen

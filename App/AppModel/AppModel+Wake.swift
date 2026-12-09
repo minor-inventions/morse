@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import MorseAgent
 import MorseAudio
 import MorseContext
 import MorseCore
@@ -191,13 +192,15 @@ extension AppModel {
         else { return }
         if screen == nil { startLooking() }
         let looking = screen
-        let canvas = assistant.brain == .cloud
+        let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud)
         let early = Task { () -> (answer: EarlyAnswer, seen: Screen?)? in
             let seen = await looking?.value
             guard !Task.isCancelled else { return nil }
             return (
                 EarlyAnswer(
-                    model, question: Question(text: question, screen: seen, canvas: canvas, page: BoardStyle.canvasPage)
+                    model,
+                    question: Question(
+                        text: question, screen: seen, capabilities: capabilities, page: BoardStyle.canvasPage)
                 ), seen
             )
         }
