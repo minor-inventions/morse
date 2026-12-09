@@ -4,7 +4,7 @@ date: 2026-12-09
 deciders: [Savi]
 area: [privacy, speech, pipeline, ui, performance, network]
 supersedes: []
-extends: [0023, 0026, 0027, 0035, 0036]
+extends: [0023, 0026, 0027, 0035, 0036, 0037]
 related: [0013, 0018, 0020, 0024, 0025, 0031]
 code: [docs/research/multi-turn.md, research/multi-turn/]
 ---
@@ -33,6 +33,14 @@ heard most. Loudness-based barge-in fired on Morse's own echo several times a mi
 speakers even with a canceller, never with headphones; and it stopped for "mm-hmm" most of the
 time. Apple's voice processing can't be run on files, so its numbers wait for a hand test.
 
+ADR 0037 (saviii/morse#122) makes the wake word during an answer stop it and start a new
+question, so Morse saying the phrase can cut its own answer off. When it said "hey Jarvis",
+it woke itself in 2–3 of 8 answers on speakers, with or without the canceller, and in 1–3 of
+6 near misses ("Hey Travis"); never on headphones. With the canceller, a wake threshold of 0.8
+while Morse plays stopped all 20 self-wakes and kept 39–40 of 48 real "Hey Jarvis"
+interruptions at normal volume (28 when loud); without the canceller no threshold separates
+them.
+
 **Decision (proposed).**
 
 1. **A `Conversation` in memory only** (MorseAgent), from the wake or the key to the end:
@@ -50,8 +58,10 @@ time. Apple's voice processing can't be run on files, so its numbers wait for a 
 5. **A follow-up window after each answer** (Call 1): speech that starts in it is a turn of the
    same conversation if it passes, on the Mac, a level check against the user's own last turn,
    has words, and isn't only a backchannel; the brain may still answer `[[pass]]` (Call 7).
-6. **Interrupting**: the key and the wake word stop the answer **and listen**; Esc stops and
-   ends the conversation. Voice barge-in per Call 2: duck Morse, transcribe, stop on words that
+6. **Interrupting**: the key and the wake word stop the answer **and listen** (into the same
+   conversation); Esc stops and ends the conversation. Against self-wakes on speakers: the
+   wake word needs 0.8 while Morse plays, with the canceller on; a wake during a sentence that
+   says the phrase's last word is ignored; the prompt asks the brain not to say the phrase. Voice barge-in per Call 2: duck Morse, transcribe, stop on words that
    aren't a backchannel, resume after 1.5 s of none.
 7. **An echo canceller during a conversation only**: Apple's voice processing on an engine
    that plays and records together, on from the wake until the conversation ends, never for the

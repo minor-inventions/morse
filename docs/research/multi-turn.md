@@ -120,6 +120,53 @@ What it says:
   transcript check (one or two words, in a list) before stopping for good, with LiveKit's
   pause-and-resume so a false stop doesn't lose the answer.
 
+### 3.1 Morse waking itself
+
+saviii/morse#122 (ADR 0037) makes the wake word during an answer stop it and start a new
+question. So if Morse's own voice sets off the wake word, it cuts its own answer off and
+listens. `bargein.py selfwake` and `thresholds.py` measure that: ten answers in which Morse
+says the phrase ("Say hey Jarvis, then your question"), the name alone ("Jarvis is the
+assistant in the Iron Man films") or something near it ("Hey Travis, the meeting moved",
+"Hey, Jarvis Street is two blocks north"), each in both Morse voices, through the same echo
+paths.
+
+| | Clean (straight in) | Speakers, raw | Speakers, aec | Speakers, aec+res | Headphones |
+|---|---|---|---|---|---|
+| Says "hey Jarvis" (8) | 6 | 3 | 0–1 | 2 | 0 |
+| Says "Jarvis" alone (6) | 0 | 0 | 0 | 0 | 0 |
+| Near misses (6) | 0 | 2–3 | 1 | 2 | 0 |
+
+(Ranges are across the three speaker levels.) The ordinary answers in §3 never woke it; these
+do. The near misses never fire on clean audio but do through a room: the echo's reverb smears
+"Hey Travis" towards "hey Jarvis".
+
+Two guards tried:
+
+- **Only when someone else is loud enough** (the `gated` rule for 300 ms in the 1.5 s before
+  the wake): no help. Morse's leftover echo passes it as easily as a person does.
+- **A higher wake threshold while Morse plays.** Peak scores, all 20 self-wake clips against
+  48 "Hey Jarvis, …" interruptions:
+
+  | Threshold while Morse talks | −6 dB, aec+res | 0 dB, aec+res | +6 dB, aec+res | 0 dB, raw |
+  |---|---|---|---|---|
+  | 0.5 (today) | self 4/20, user 48/48 | self 4/20, user 47/48 | self 4/20, user 42/48 | self 5/20, user 13/48 |
+  | 0.7 | self 0/20, user 43/48 | self 1/20, user 40/48 | self 1/20, user 36/48 | self 1/20, user 2/48 |
+  | **0.8** | **self 0/20, user 39/48** | **self 0/20, user 40/48** | **self 0/20, user 28/48** | self 0/20, user 1/48 |
+  | 0.9 | self 0/20, user 32/48 | self 0/20, user 24/48 | self 0/20, user 9/48 | self 0/20, user 0/48 |
+
+  With a canceller, 0.8 removes every self-wake here and keeps 83% of real interruptions at
+  normal volume (58% at loud). Without one, any threshold that stops self-wakes also stops
+  the user. So on speakers the wake-word stop needs the canceller either way.
+
+Cheaper guards that need no audio at all, since Morse knows what it's saying:
+
+- The system prompt asks the brain not to say the wake phrase (to say "the wake phrase").
+- A wake heard while the sentence playing, or the one before it, contains the phrase's last
+  word ("Jarvis", later "Morse") is ignored. The key and Esc still work.
+
+When the phrase becomes "hey Morse" (ADR 0018), the second guard matters more: Morse will say
+its own name. This bench can't measure that until the model exists; rerun it then.
+
 ## 4. A design
 
 Four stages, each a small type in MorseKit with tests, plus the app glue.
@@ -187,9 +234,14 @@ A pure type, `BargeIn` (MorseWake), fed slices of loudness, the canceller's echo
 there is one, and wake-word hits, while Morse plays. It says `duck`, `stop`, `resume` or
 nothing.
 
-- **Always, as today**: the key, Esc or the wake word. Change: the key and the wake word now
-  **stop and listen** (the next turn of the same conversation, no second wake); Esc stops and
-  **ends** the conversation.
+- **Always**: the key, Esc or the wake word. The key and the wake word **stop and listen**
+  (#122 already does this for the wake word; here the new question joins the same
+  conversation); Esc stops and **ends** the conversation.
+- **Against self-wakes (§3.1)**: while Morse plays through speakers, the wake word needs 0.8
+  instead of 0.5, and only with the canceller on (without it, speakers keep today's 0.5 and
+  Morse may stop itself now and then); a wake during a sentence that says the phrase's last
+  word is ignored; the prompt asks the brain not to say the phrase. Headphones need none of
+  this.
 - **With voice barge-in on** (Call 2): speech that passes `gated` for 300 ms **ducks** Morse to
   a third of its volume and transcribes; words that aren't a backchannel stop it and start the
   user's turn; "stop" or "never mind" stop it and open the follow-up window; nothing within
@@ -304,7 +356,9 @@ Keeping the mic open after an answer is a privacy-visible change; 1, 2, 3 and 5 
 2. With a TV or a video playing across the room, and someone talking to him, let the window
    run out ten times: Morse answers none of it.
 3. MacBook speakers at his usual volume, then high: twenty answers with Apple's canceller on,
-   saying nothing. Count false stops. Then say "Hey Jarvis, stop" over ten answers.
+   saying nothing. Count false stops. Then say "Hey Jarvis, stop" over ten answers. Then ask
+   "what's the wake phrase?" and "who is Jarvis in Iron Man?" five times each: Morse must
+   finish every answer.
 4. Same on the Mac mini with its separate speakers and mic.
 5. "Thanks" after an answer ends it; the next question needs the wake word.
 6. A five-exchange conversation with the Anthropic brain: the log's first-token times for
@@ -321,7 +375,7 @@ Stages, each with tests:
 | `Conversation`, `Exchange`, trimming | `MorseAgent/Conversation.swift` | trimming by count and size, whole exchanges, the screen only on the newest, interrupted answers kept as heard |
 | `Question.history`; adapters send messages | `MorseModels` (Assistant.swift: one field; the two adapters' `body`) | request bodies with and without history; cache breakpoints placed; nothing else changes with an empty history |
 | `FollowUp` window rules, closers, backchannels | `MorseWake/FollowUp.swift`, `MorseCore/Closers.swift` | starts in the window or not; level margin; closers end; backchannels don't start a turn |
-| `BargeIn` rules | `MorseWake/BargeIn.swift` | duck, stop, resume on loudness series; wake hits; backchannel then resume |
+| `BargeIn` rules | `MorseWake/BargeIn.swift` | duck, stop, resume on loudness series; wake hits at 0.8 while playing; wakes during a sentence with the phrase ignored; backchannel then resume |
 | Answer as heard | `AssistantTurn` returns the sentences that started | stopped mid-answer keeps only what played |
 | Duplex audio with voice processing | `MorseAudio/Duplex.swift`, `MorseVoice/Speaker.swift` | fakes only in CI; hand tests 3–4 for the real thing |
 | Board continuity | `MorseOverlay/BoardStage`, `Visual.Builder` | pieces without a board tag add to the one up |
@@ -333,13 +387,14 @@ Shared files and who owns them: `Route.swift` and the wake/key split (`morse-inv
 The build needs one field on `Question`, two sentences in the system prompt, and
 `AssistantTurn` reporting what played.
 
-`morse-invocation` (ADR 0037, proposed) makes every woken turn a question and moves
+`morse-invocation` (ADR 0037, saviii/morse#122) makes every woken turn a question and moves
 `peek`/`isQuestion` out of `AppModel+Wake.swift`. That fits: a follow-up turn is always a
 question too, so it skips `Route` and goes straight to the conversation. The conversation's
-hooks into `AppModel+Wake.swift` are three: `heard()` during an answer (stop and listen instead
-of stop), the end of an answer (open the window), and a turn that starts in the window (the
-same `watchEnding`, with the window's start in place of the wake). Those wait for invocation's
-change to land first.
+hooks into `AppModel+Wake.swift` (as #122 leaves it) are three: `heard()` during an answer
+(#122 already stops and starts a new question; the new question joins the conversation, and
+the 0.8 threshold and the text guard apply while Morse plays), the end of an answer (open the
+window), and a turn that starts in the window (`watchEnding(background:)`, now internal, with
+the window's start in place of the wake). Phase 2 builds on #122, not on today's main.
 
 The voice barge-in and the canceller are the riskiest part and can ship after the rest:
 history, the window, closers and "stop and listen" don't need them.

@@ -321,7 +321,99 @@ def detect(out, estimate, wake, lead, phrase_has_wake=True):
     return found
 
 
+# Morse's own answers that say the wake phrase, or something close (saviii/morse#122: the wake
+# word during an answer stops it and starts a new question, so a self-wake costs the answer).
+SELF_WAKE = {
+    "says the phrase": [
+        "Say hey Jarvis, then your question. I'll answer out loud.",
+        "The wake phrase is hey Jarvis. You can change it in Settings.",
+        "Hey Jarvis works from any app. Then ask, and I look at the front window.",
+        "You said hey Jarvis twice, so I stopped and listened again.",
+    ],
+    "says the name": [
+        "Jarvis is the assistant in the Iron Man films. It runs Tony Stark's house.",
+        "The name Jarvis comes from an old English surname. It means a spear servant.",
+        "I'm called Jarvis here. The app itself is Morse.",
+    ],
+    "near misses": [
+        "Hey Travis, the meeting moved to three. That's what the message says.",
+        "Harvest season starts in late August. The jars fill by October.",
+        "Hey, Jarvis Street is two blocks north. Turn left at the bakery.",
+    ],
+}
+
+
+def gated_before(out, estimate, lead, t, window=1.5, need=3):
+    """At least `need` slices in the `window` s before `t` where the cleaned mic beat both the
+    room's rule and half the predicted echo: someone other than Morse was talking."""
+    level = speaking_level(out, lead)
+    lv = levels(out)
+    ok = (lv >= level) & (lv >= GATE * levels(estimate)[: len(lv)])
+    end = int(t * RATE / SLICE)
+    start = max(0, end - int(window * RATE / SLICE))
+    return int(ok[start:end].sum()) >= need
+
+
+def guarded_wakes(out, estimate, lead, wake):
+    """Wake hits while Morse talks, kept only when `gated_before` says a person was talking."""
+    hits = wake.fires(out)
+    if estimate is None:
+        return hits
+    return [t for t in hits if gated_before(out, estimate, lead, t)]
+
+
+def self_wake():
+    """Wake hits while Morse says the phrase itself, per condition. Each answer in both Morse voices."""
+    RESULTS.mkdir(exist_ok=True)
+    wake = Wake()
+    report = {"threshold": WAKE_THRESHOLD, "groups": {}}
+    for group, texts in SELF_WAKE.items():
+        clips = [(say(t, v), 7000 + i * 10 + j) for i, t in enumerate(texts) for j, v in enumerate(MORSE_VOICES)]
+        rows = {}
+        # What the detector hears with nothing in the way: Morse's voice straight in.
+        rows["clean (no speaker or room)"] = f"{sum(bool(wake.fires(a)) for a, _ in clips)}/{len(clips)}"
+        for name, cfg in SCENARIOS.items():
+            for how in ["raw", "aec", "aec+res"]:
+                if name == "headphones" and how != "raw":
+                    continue
+                woke = guarded = 0
+                for answer, seed in clips:
+                    mic, ref, _, _, lead = scene(answer, seed, cfg, None, 0)
+                    out, estimate = process(mic, ref, how)
+                    woke += bool(wake.fires(out))
+                    guarded += bool(guarded_wakes(out, estimate, lead, wake))
+                rows[f"{name}, {how}"] = f"{woke}/{len(clips)}" + (
+                    f", guarded {guarded}/{len(clips)}" if how != "raw" else "")
+        report["groups"][group] = rows
+        print(group, json.dumps(rows), flush=True)
+    # The guard mustn't cost real interruptions: "Hey Jarvis, …" said over every answer.
+    answers = [(say(t, v), i * 10 + j) for i, t in enumerate(ANSWERS) for j, v in enumerate(MORSE_VOICES)]
+    phrases = [p for p in INTERRUPTIONS if p.startswith("Hey Jarvis")]
+    kept = {}
+    for name, cfg in SCENARIOS.items():
+        if name == "headphones":
+            continue
+        for how in ["aec", "aec+res"]:
+            plain = guarded = n = 0
+            for idx, (answer, seed) in enumerate(answers):
+                for k, phrase in enumerate(phrases):
+                    user = say(phrase, USER_VOICES[(idx + k) % len(USER_VOICES)])
+                    mic, ref, onset, offset, lead = scene(answer, seed + 1000 * k, cfg, user, 0.35 * len(answer) / RATE)
+                    out, estimate = process(mic, ref, how)
+                    n += 1
+                    plain += any(onset <= t <= offset + 0.5 for t in wake.fires(out))
+                    guarded += any(onset <= t <= offset + 0.5 for t in guarded_wakes(out, estimate, lead, wake))
+            kept[f"{name}, {how}"] = f"plain {plain}/{n}, guarded {guarded}/{n}"
+            print(name, how, kept[f"{name}, {how}"], flush=True)
+    report["interruptions caught"] = kept
+    out = RESULTS / "selfwake.json"
+    out.write_text(json.dumps(report, indent=2) + "\n")
+    print("wrote", out)
+
+
 def main():
+    if "selfwake" in sys.argv[1:]:
+        return self_wake()
     RESULTS.mkdir(exist_ok=True)
     answers = [(say(text, voice), i * 10 + j) for i, text in enumerate(ANSWERS) for j, voice in enumerate(MORSE_VOICES)]
     if QUICK:
