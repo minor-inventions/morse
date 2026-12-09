@@ -23,8 +23,11 @@ public final class DrawnMark {
     public let placed: Placed
 
     /// `rect`: the target in this display's view coordinates (bottom-left origin).
-    /// `bounds`: the display's view.
-    public init(_ placed: Placed, at rect: CGRect, in bounds: CGRect, style: MarkStyle, scale: CGFloat) {
+    /// `bounds`: the display's view. `avoid`: what's beside the target, in the same
+    /// coordinates, for pointers, arrows and labels to keep off (`ArrowGeometry`).
+    public init(
+        _ placed: Placed, at rect: CGRect, in bounds: CGRect, avoid: [CGRect] = [], style: MarkStyle, scale: CGFloat
+    ) {
         self.placed = placed
         root.frame = bounds
         root.contentsScale = scale
@@ -32,10 +35,12 @@ public final class DrawnMark {
         case .circle: ring(around: rect, style: style)
         case .underline: underline(rect, style: style)
         case .highlight: wash(rect, style: style)
-        case .point: pointer(at: rect, in: bounds, style: style)
-        case .arrow: arrow(to: rect, text: placed.text, in: bounds, style: style, scale: scale)
+        case .point: pointer(at: rect, in: bounds, avoid: avoid, style: style)
+        case .arrow: arrow(to: rect, text: placed.text, in: bounds, avoid: avoid, style: style, scale: scale)
         case .label:
-            if let text = placed.text { label(text, beside: rect, in: bounds, style: style, scale: scale) }
+            if let text = placed.text {
+                label(text, beside: rect, in: bounds, avoid: avoid, style: style, scale: scale)
+            }
         case .clear: break
         }
     }
@@ -86,13 +91,12 @@ public final class DrawnMark {
         parts.append(.grow(layer, delay: 0))
     }
 
-    /// A short ruled pointer, coming in from the side that faces the middle of the display
-    /// and stopping just short of the target. Not the dot-and-dash: stood on end, that's
-    /// Morse's "!" (ADR 0011).
-    private func pointer(at rect: CGRect, in bounds: CGRect, style: MarkStyle) {
-        let (edge, out) = Self.approach(rect, in: bounds)
-        let tip = CGPoint(x: edge.x + out.dx * 6, y: edge.y + out.dy * 6)
-        let tail = CGPoint(x: tip.x + out.dx * 30, y: tip.y + out.dy * 30)
+    /// A short ruled pointer, coming in from clear space and stopping just short of the
+    /// target (`ArrowGeometry`). Not the dot-and-dash: stood on end, that's Morse's "!"
+    /// (ADR 0011).
+    private func pointer(at rect: CGRect, in bounds: CGRect, avoid: [CGRect], style: MarkStyle) {
+        let plan = ArrowGeometry.plan(to: rect, length: 30, avoid: avoid, bounds: bounds)
+        let (tip, tail, out) = (plan.tip, plan.tail, plan.out)
         let path = CGMutablePath()
         path.move(to: tail)
         path.addLine(to: tip)
@@ -127,55 +131,39 @@ public final class DrawnMark {
     }
 
     /// A ruled arrow from a capsule with the words (or from empty space) to the target.
-    private func arrow(to rect: CGRect, text: String?, in bounds: CGRect, style: MarkStyle, scale: CGFloat) {
-        let (edge, out) = Self.approach(rect, in: bounds)
-        let tip = CGPoint(x: edge.x + out.dx * 6, y: edge.y + out.dy * 6)
-        let start = CGPoint(x: tip.x + out.dx * 96, y: tip.y + out.dy * 96)
+    private func arrow(
+        to rect: CGRect, text: String?, in bounds: CGRect, avoid: [CGRect], style: MarkStyle, scale: CGFloat
+    ) {
+        let capsule = text.map { Self.capsule($0, style: style, scale: scale) }
+        let plan = ArrowGeometry.plan(
+            to: rect, length: 96, capsule: capsule?.bounds.size, avoid: avoid, bounds: bounds)
+        let (tip, start, out) = (plan.tip, plan.tail, plan.out)
         let shaft = CGMutablePath()
         shaft.move(to: start)
         shaft.addLine(to: tip)
         strokes(shaft, style: style)
         strokes(Self.head(at: tip, out: out, length: 11), style: style, delay: MarkMotion.headDelay)
-        if let text {
-            let capsule = Self.capsule(text, style: style, scale: scale)
-            // The capsule's nearest edge sits on the arrow's start.
-            let size = capsule.bounds.size
-            var center = CGPoint(
-                x: start.x + out.dx * (size.width / 2 + 4) * abs(out.dx),
-                y: start.y + out.dy * (size.height / 2 + 4))
-            if abs(out.dx) < 0.3 { center.x = start.x }
-            capsule.position = Self.inside(center, size: size, bounds: bounds)
+        if let capsule, let box = plan.capsule {
+            capsule.position = Self.inside(CGPoint(x: box.midX, y: box.midY), size: box.size, bounds: bounds)
             root.insertSublayer(capsule, at: 0)
             parts.insert(.grow(capsule, delay: 0), at: 0)
         }
     }
 
-    /// The words in the pill's capsule beside the target: right of it, else left.
-    private func label(_ text: String, beside rect: CGRect, in bounds: CGRect, style: MarkStyle, scale: CGFloat) {
+    /// The words in the pill's capsule beside the target, on the side with room: right,
+    /// left, below or above.
+    private func label(
+        _ text: String, beside rect: CGRect, in bounds: CGRect, avoid: [CGRect], style: MarkStyle, scale: CGFloat
+    ) {
         let capsule = Self.capsule(text, style: style, scale: scale)
         let size = capsule.bounds.size
-        let right = rect.maxX + 10 + size.width <= bounds.maxX - 8
-        let x = right ? rect.maxX + 10 + size.width / 2 : rect.minX - 10 - size.width / 2
-        capsule.position = Self.inside(CGPoint(x: x, y: rect.midY), size: size, bounds: bounds)
+        let box = ArrowGeometry.label(size, beside: rect, avoid: avoid, bounds: bounds)
+        capsule.position = Self.inside(CGPoint(x: box.midX, y: box.midY), size: size, bounds: bounds)
         root.addSublayer(capsule)
         parts.append(.grow(capsule, delay: 0))
     }
 
     // MARK: - Geometry
-
-    /// Where a pointer or arrow meets the target, and the way out from there: straight in
-    /// from the side that faces the middle of the display, at the middle of that edge, so
-    /// marks look ruled and land on the thing, not on its corner.
-    static func approach(_ rect: CGRect, in bounds: CGRect) -> (edge: CGPoint, out: CGVector) {
-        let dx = (bounds.midX - rect.midX) / max(bounds.width, 1)
-        let dy = (bounds.midY - rect.midY) / max(bounds.height, 1)
-        if abs(dx) > abs(dy) {
-            let out = CGVector(dx: dx >= 0 ? 1 : -1, dy: 0)
-            return (CGPoint(x: dx >= 0 ? rect.maxX : rect.minX, y: rect.midY), out)
-        }
-        let out = CGVector(dx: 0, dy: dy >= 0 ? 1 : -1)
-        return (CGPoint(x: rect.midX, y: dy >= 0 ? rect.maxY : rect.minY), out)
-    }
 
     /// A centre moved so a box of `size` stays 8 pt inside `bounds`.
     static func inside(_ center: CGPoint, size: CGSize, bounds: CGRect) -> CGPoint {

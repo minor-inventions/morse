@@ -38,6 +38,12 @@ public struct Screen: Sendable, Equatable {
     public var elements: [Element]
     /// One picture of the window, JPEG, when the user turned pictures on.
     public var picture: Data?
+    /// The copy of `picture` that's sent, with each control's number drawn on it
+    /// (Set-of-Mark, docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md), when that's
+    /// on. `picture` stays clean for reading text off it.
+    public var numbered: Data?
+    /// The picture the brain gets.
+    public var sentPicture: Data? { numbered ?? picture }
     /// The walk stopped early (time or size limit): there was more on screen.
     public var cut: Bool
 
@@ -103,8 +109,8 @@ public struct Screen: Sendable, Equatable {
             lines.append("[\(element.id)] \(element.role): \(element.label)")
         }
         if cut { lines.append("(There was more in the window than this.)") }
-        if let size = pictureSize {
-            lines.append("The picture of the window is \(Int(size.width)) × \(Int(size.height)) pixels.")
+        if numbered != nil {
+            lines.append("In the picture, each control's number is drawn in a small orange tag at its top-left corner.")
         }
         return lines.joined(separator: "\n")
     }

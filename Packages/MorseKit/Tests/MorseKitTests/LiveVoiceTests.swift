@@ -92,6 +92,14 @@ struct AnswerLatencyTests {
         // A model that starts at once and writes 50 tokens a second: Morse's own share.
         report("kokoro, instant model, 20 ms/token", try await measure(kokoro, first: .zero, gap: .milliseconds(20)))
         report("apple, instant model, 20 ms/token", try await measure(apple, first: .zero, gap: .milliseconds(20)))
+        // Fish Audio's path against a local server that answers at once: Morse's share of
+        // the cloud voice (request, PCM decode, fallback wrapper), not Fish's own time.
+        let fish = try FishAudioVoiceTests.audioServer(pieces: 20, gap: .milliseconds(20))
+        defer { fish.stop() }
+        let fishVoice = FallbackVoice(try await FishAudioVoiceTests.voice(fish), else: kokoro)
+        report(
+            "fish via local server, instant model, 20 ms/token",
+            try await measure(fishVoice, first: .zero, gap: .milliseconds(20)))
         // The same with a model that takes 500 ms to its first word.
         report(
             "kokoro, 500 ms first token", try await measure(kokoro, first: .milliseconds(500), gap: .milliseconds(20)))

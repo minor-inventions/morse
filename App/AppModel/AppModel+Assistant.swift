@@ -4,6 +4,7 @@ import MorseContext
 import MorseCore
 import MorseInsert
 import MorseKeys
+import MorseLocator
 import MorseModels
 import MorseOverlay
 import MorsePipeline
@@ -15,6 +16,16 @@ import MorseVoice
 /// anything else, pointing at what it's talking about (ADR 0028). The stages live in
 /// MorseKit; this file starts them and stops them.
 extension AppModel {
+    /// Hidden switch: after each answer, save what Morse sent and how each mark was found
+    /// to `~/Library/Application Support/Morse/Debug/` (the newest 20), only on this Mac
+    /// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md):
+    /// `defaults write fyi.savi.morse assistantDebugSnapshots -bool YES`.
+    static let debugSnapshotsKey = "assistantDebugSnapshots"
+    /// Hidden switch: number the controls on the picture that's sent (Set-of-Mark). Off:
+    /// the benchmark found it doesn't help enough to pay for (docs/research/assistant-locator.md).
+    /// `defaults write fyi.savi.morse assistantNumberedPictures -bool YES`.
+    static let numberedPicturesKey = "assistantNumberedPictures"
+
     /// The assistant key's own trigger: hold or tap like the dictation key. The dictation
     /// key's trigger is set aside while it's in use (`handle` hands it back).
     func askKey(down: Bool) {
@@ -43,9 +54,11 @@ extension AppModel {
     func startLooking() {
         guard let front = frontApp, !passwordShowing(fresh: false) else { return screen = nil }
         let pictures = assistant.seesPictures
+        let numbered = AppDefaults.shared.bool(forKey: Self.numberedPicturesKey)
         screen = Task.detached {
             guard var seen = ScreenReader.read(front) else { return nil }
             if pictures, let pid = front.pid { seen.picture = await ScreenPicture.capture(pid: pid) }
+            if numbered { seen.numbered = NumberedPicture.draw(seen) }
             return seen
         }
     }
@@ -95,6 +108,7 @@ extension AppModel {
         let log = log
         let voice = voice
         let provider = assistant.destination
+        let pointing = AppDefaults.shared.bool(forKey: Self.debugSnapshotsKey) ? PointingLog() : nil
         answering = Task { [weak self] in
             let seen = await looking?.value
             // Sizes only, never what was on screen.
@@ -109,7 +123,7 @@ extension AppModel {
             let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
             self?.marks = stage
             let turn = AssistantTurn(
-                assistant: model, voice: voice, output: speaker, provider: provider, drawing: stage)
+                assistant: model, voice: voice, output: speaker, provider: provider, drawing: stage, log: pointing)
             let answer = await turn.run(Question(text: question, screen: seen), from: released) { event in
                 guard event == .speaking else { return }
                 Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }
@@ -118,7 +132,17 @@ extension AppModel {
             log.info(
                 "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
-            self?.answered(question, answer: answer, app: app, bundleID: bundleID, speaker: speaker)
+            // The cloud voice failed and this Mac's took over: said out loud, and kept in the status line.
+            let fallback = (turn.voice as? FallbackVoice).flatMap { voice in
+                voice.failure.map { FallbackVoice.hint($0, provider: voice.primary.name) }
+            }
+            self?.answered(
+                question, answer: answer, app: app, bundleID: bundleID, speaker: speaker, voiceHint: fallback)
+            if let pointing, seen != nil {
+                // Local only; the log line says that one was saved, never what's in it.
+                let saved = await DebugSnapshot.write(pointing) != nil
+                log.info("assistant: debug snapshot saved \(saved, privacy: .public)")
+            }
         }
     }
 
@@ -140,13 +164,15 @@ extension AppModel {
 
     /// The answer is over, or was stopped: back to idle, and into history (ADR 0013, 0026).
     private func answered(
-        _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker
+        _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
+        voiceHint: String? = nil
     ) {
         // Only if this turn is still the current one: a new request may have started.
         if self.speaker === speaker {
             if phase == .looking || phase == .answering {
                 phase = .idle
-                status = answer.error.map { $0.spoken(provider: assistant.destination) } ?? "Ready. \(howTo)"
+                status =
+                    answer.error.map { $0.spoken(provider: assistant.destination) } ?? voiceHint ?? "Ready. \(howTo)"
                 keyMonitor.catchEscape(false)
             }
             answering = nil
@@ -169,7 +195,15 @@ extension AppModel {
     }
 
     /// Kokoro once it's ready, Apple's voice until then (ADR 0027).
-    var voice: any TextToSpeech { kokoro ?? appleVoice }
+    var macVoice: any TextToSpeech { kokoro ?? appleVoice }
+
+    /// The voice for one answer: the cloud voice the user picked, with this Mac's behind it
+    /// for when it fails (ADR 0033), or this Mac's when none is picked or its key is gone.
+    /// Reads the cloud voice's key from the Keychain, so it's made only when a question is asked.
+    var voice: any TextToSpeech {
+        guard let cloud = assistant.makeCloudVoice() else { return macVoice }
+        return FallbackVoice(cloud, else: macVoice)
+    }
 
     /// Loads Kokoro in the background, downloading it the first time (about 95 MB, from
     /// its pinned commit). The first sentence after loading is slow, so one is said silently.
@@ -192,7 +226,8 @@ extension AppModel {
     func say(_ line: String) {
         let speaker = Speaker()
         self.speaker = speaker  // so the key or Esc can stop it too
-        let voice = voice
+        // Always this Mac's: a line about why nothing was sent sends nothing either.
+        let voice = macVoice
         Task {
             guard let audio = try? await voice.speak(line) else { return }
             try? await speaker.play(audio)

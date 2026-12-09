@@ -67,11 +67,19 @@ say the wake phrase and "ask …" ("Hey Jarvis, ask what's on my screen"); a wak
 text field focused asks too. Morse reads the text of the window in front, sends it with your
 question, and speaks the answer as it streams in. While it talks, it can point at what it's
 talking about: a ring, an arrow, a highlight or a short note drawn over the real window, each
-appearing as the sentence about it starts and gone 3 seconds after Morse stops. The marks
-never take a click or a key, and they're never drawn near a password field
-([ADR 0028](docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md)). ⌥⇧Space, ⌥Space, Esc or the wake word stops
+appearing as the sentence about it starts and gone 3 seconds after Morse stops. The model
+names what it's pointing at ("the Export button", "Permission denied") and Morse finds it
+itself, in what Accessibility lists and in text it reads off the picture on your Mac; if
+it can't be sure, it draws nothing. The marks never take a click or a key, and they're
+never drawn near a password field
+([ADR 0028](docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md),
+[0032](docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md)). ⌥⇧Space, ⌥Space, Esc or the wake word stops
 it. The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
-until it's ready. "Also send a picture of the window" adds a screenshot to each question; it's off
+until it's ready. Or pick Fish Audio under Voice and paste your own Fish Audio key: each
+sentence of the answer goes to Fish Audio as text to be spoken, in its default voice, one
+of yours, or any voice ID from its library. If Fish Audio fails (a bad key, no network, out
+of credit), your Mac's voice says so in one line and finishes the answer
+([ADR 0033](docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md)). "Also send a picture of the window" adds a screenshot to each question; it's off
 by default and asks for Screen Recording only when you turn it on. With a password field or
 password manager in front, Morse reads and sends nothing. Questions and answers show in Home
 like dictations; what was on screen is never kept
@@ -97,7 +105,7 @@ It goes online for three things: downloading speech
 models (from a fixed version on Hugging Face, checked against hashes built into Morse,
 [ADR 0014](docs/adr/0014-pinned-model-downloads.md)), cleanup if you turn it on (text only, to the provider you picked), the assistant if you
 pick a cloud brain (your question and the window's text, plus the picture if you allowed it,
-to that provider), and a daily update check. No account, no subscription. The decisions behind each network call are in
+to that provider), the answer's text to Fish Audio if you picked it as the voice, and a daily update check. No account, no subscription. The decisions behind each network call are in
 [docs/adr](docs/adr/).
 
 **Something not working?** [docs/troubleshooting.md](docs/troubleshooting.md) covers permissions,

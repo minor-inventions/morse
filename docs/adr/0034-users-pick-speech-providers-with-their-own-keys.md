@@ -5,7 +5,7 @@ deciders: [Savi]
 area: [speech, network, privacy, dependencies]
 supersedes: []
 extends: [0012, 0027]
-related: [0008, 0014, 0021, 0026, 0030]
+related: [0008, 0014, 0021, 0026, 0030, 0033]
 code: [docs/research/speech-landscape.md, research/speech-landscape/, Tools/speech-bench/]
 ---
 

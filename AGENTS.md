@@ -64,15 +64,15 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | ↳ `MorseCodeWords` | The code-words stage: `AppModel.swift`, `SpeechToText`, `recorder.stop` from words heard right but written as English (ADR 0017), and near misses of the project's or screen's real names, a blurred "dot swift" too (ADR 0019, 0022) |
 | ↳ `MorseInsert` | Paste into the front app (the dictation stays on the clipboard; after a password, the old clipboard goes back), Accessibility check |
 | ↳ `MorseKeys` | Shortcuts, and hold-or-tap: key presses in, listen / finish / discard out |
-| ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), the assistant's brains (ADR 0026), model list, keys in the Keychain |
+| ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), the assistant's brains (ADR 0026), cloud voices (Fish Audio, ADR 0033), model list, keys in the Keychain |
 | ↳ `MorseWake` | The wake word: LiveKit WakeWord's detector on the mic, a 3 s rolling buffer, the hand-over to the recorder, and when a woken dictation ends (ADR 0020). Model in the bundle |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out, or a question for the assistant (`Route.swift`, ADR 0024). The app and `just eval` both run it |
-| ↳ `MorseVoice`, `MorseAgent` | The assistant (ADR 0023): sentences from a streamed answer, the speaker and Apple's voice; one turn from question to spoken answer, with each sentence's marks. Brains are in `MorseModels`, Kokoro in `MorseSpeech`, the screen in `MorseContext` |
-| ↳ `MorseOverlay` | The assistant's marks (ADR 0028): `[[circle 21]]` parsed out of the answer, checked against what Morse saw, timed to sentences, and drawn in a click-through panel per display. `morse-marks` films them offscreen |
+| ↳ `MorseVoice`, `MorseAgent` | The assistant (ADR 0023): sentences from a streamed answer, the speaker, Apple's voice and the fallback behind a cloud voice; one turn from question to spoken answer, with each sentence's marks. Brains are in `MorseModels`, Kokoro in `MorseSpeech`, the screen in `MorseContext` |
+| ↳ `MorseOverlay`, `MorseLocator` | The assistant's marks (ADR 0028, 0032): `[[circle "Export button"]]` parsed out of the answer; the locator finds the thing (Accessibility, then text read off the picture with Vision, each with a confidence, nothing drawn below it); timed to sentences and drawn in a click-through panel per display, arrows from clear space. `morse-marks` films them, `morse-locate` runs the benchmark |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
-| `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pill-film.sh` (the pill's videos), `pin-models.py` (re-pins the speech models, ADR 0014) |
+| `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `seed-packages.sh` (a fresh worktree borrows the package downloads another checkout has; `just gen` and `just check` run it), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pill-film.sh` (the pill's videos), `pin-models.py` (re-pins the speech models, ADR 0014) |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
-| `Tools/speech-bench/`, `research/` | Throwaway measuring tools (speech engines; `research/wake-word/` for the wake word, with `livekit/train.sh` to train it and `stage/` to bench the app's stage; `research/asr-cohere/` for Cohere Transcribe; `research/assistant/` for the assistant, with the drawing prototype), never linked into the app |
+| `Tools/speech-bench/`, `research/` | Throwaway measuring tools (speech engines; `research/wake-word/` for the wake word, with `livekit/train.sh` to train it and `stage/` to bench the app's stage; `research/asr-cohere/` for Cohere Transcribe; `research/assistant/` for the assistant, with the drawing prototype and `locator/`, the pointing benchmark), never linked into the app |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
 | `project.yml` | XcodeGen spec. `just gen` makes `Morse.xcodeproj`, which is not committed. **Never edit the .xcodeproj** |
 | `.agents/skills/` | Dev workflow skills (`.claude/skills` links here). Index: `.agents/skills/README.md` |
@@ -115,7 +115,7 @@ measured.
   or tapped on until tapped off (● shows the whole time), or the wake word turned on (the mic
   stays open; before the phrase, audio lives only in a 3 s rolling memory buffer, ADR 0020).
   What the user says stays on their Mac: history is kept locally (`docs/adr/0013-local-history.md`)
-  and dictated text never goes into logs. The only things that leave are the cleanup and assistant calls they
+  and dictated text never goes into logs. The only things that leave are the cleanup, assistant and cloud voice calls they
   turned on. No network calls except model downloads and providers the user chose. A new kind
   of network call needs an ADR in `docs/adr/` (`just network-guard` checks). Text Morse pastes
   is marked transient so clipboard managers skip it. One exception: `just record-evals` stores
