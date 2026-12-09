@@ -20,6 +20,11 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
+# Git runs hooks with GIT_DIR (and friends) set to this repo. Swift Package Manager's own git
+# calls inherit them and fail to check out packages ("unable to read tree") in a worktree
+# that hasn't resolved its packages yet. Nothing below needs them.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX
+
 if ! command -v just >/dev/null 2>&1; then
     echo "pre-push: \`just\` isn't installed (brew install just), so \`just check\` can't run. Push refused." >&2
     exit 1
