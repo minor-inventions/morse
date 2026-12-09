@@ -130,7 +130,8 @@ public final class OverlayPage: PageCanvas {
     }
 
     private func run(_ js: String) {
-        web?.evaluateJavaScript(js, in: nil, in: Self.world) { _ in }
+        // The same call the film proves works; the page itself runs no script.
+        web?.callAsyncJavaScript(js, arguments: [:], in: nil, in: Self.world) { _ in }
     }
 
     /// A string as a JavaScript literal.
