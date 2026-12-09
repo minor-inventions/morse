@@ -221,12 +221,86 @@ class Moonshine:
         }
 
 
+# Cohere Transcribe 2: read from research/asr-cohere/fetch.py's pinned, hash-checked copies,
+# never downloaded here. Named py:cohere-<hf|mlx>-<nano|2b>-<clean|verbatim>[-auto].
+COHERE = {
+    ("hf", "nano"): "CohereLabs/cohere-transcribe-2.0-nano/5c711e69110b7a9759876fe2e1ad4d831ab7bdc8",
+    ("hf", "2b"): "CohereLabs/cohere-transcribe-2.0/48365bd792a8542f8a833ee468c261106a9dc80d",
+    ("mlx", "nano"): "mlx-community/cohere-transcribe-2.0-nano-8bit/a672c2ff33b580749bd81473b4526a1a0b021e9f",
+    ("mlx", "2b"): "mlx-community/cohere-transcribe-2.0-8bit/062c60e1cbad7fdb2591235b569fb8ba6b709f8b",
+}
+
+
+def cohere_folder(runtime, size):
+    import os
+    from pathlib import Path
+
+    root = Path(os.environ.get("MORSE_CALLER_DIR", "."))
+    folder = root / ".build/speech-bench/models/pinned" / COHERE[(runtime, size)]
+    if not (folder / "config.json").exists():
+        raise FileNotFoundError(f"{folder}: run python3 -I research/asr-cohere/fetch.py {runtime}-{size}")
+    return str(folder)
+
+
+class CohereHF:
+    """The reference: transformers' own implementation (cohere_asr_v2), on the GPU (MPS)."""
+
+    def __init__(self, size, mode, language):
+        import torch
+        from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
+
+        folder = cohere_folder("hf", size)
+        self.torch = torch
+        self.mode, self.language = mode, language
+        self.processor = AutoProcessor.from_pretrained(folder)
+        self.model = AutoModelForSpeechSeq2Seq.from_pretrained(folder, device_map="mps", dtype=torch.float16)
+
+    def run(self, path, stream):
+        audio = read(path)
+        started = now()
+        inputs = self.processor.apply_transcription_request(
+            audio, language=self.language, transcript_mode=self.mode
+        ).to(self.model.device, dtype=self.model.dtype)
+        with self.torch.inference_mode():
+            out = self.model.generate(**inputs)
+        text = self.processor.decode(out, skip_special_tokens=True, audio_chunk_index=inputs["audio_chunk_index"])[0]
+        self.torch.mps.synchronize()
+        return {"text": text.strip(), "final_ms": ms(now() - started), "first_ms": None}
+
+
+class CohereMLX:
+    """mlx-audio's port, on the mlx-community 8-bit builds."""
+
+    def __init__(self, size, mode, language):
+        from mlx_audio.stt import load
+
+        self.mode, self.language = mode, language or "auto"
+        self.model = load(cohere_folder("mlx", size))
+
+    def run(self, path, stream):
+        audio = read(path)
+        started = now()
+        result = self.model.generate(audio, language=self.language, transcript_mode=self.mode, sample_rate=16000)
+        return {"text": result.text.strip(), "final_ms": ms(now() - started), "first_ms": None}
+
+
+def cohere(name):
+    """cohere-hf-nano-clean -> CohereHF("nano", "clean", "en"); a trailing -auto detects the language."""
+    parts = name.split("-")
+    runtime, size, mode = parts[1], parts[2], parts[3]
+    language = None if parts[-1] == "auto" else "en"
+    return {"hf": CohereHF, "mlx": CohereMLX}[runtime](size, mode, language)
+
+
 def main():
     name = sys.argv[1]
     stream = "--stream" in sys.argv
     base = name.removesuffix("-stream")
     try:
-        engine = {"qwen3-asr": Qwen, "voxtral": Voxtral, "moonshine": Moonshine}[base]()
+        if base.startswith("cohere-"):
+            engine = cohere(base)
+        else:
+            engine = {"qwen3-asr": Qwen, "voxtral": Voxtral, "moonshine": Moonshine}[base]()
     except Exception as error:  # noqa: BLE001 - report any load failure to the bench
         print(f"ERROR loading {name}: {error!r}", flush=True)
         return

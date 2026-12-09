@@ -8,3 +8,4 @@ soundfile==0.14.0
 moonshine-voice==0.1.6
 numpy==2.3.5
 accelerate==1.16.0
+mlx-audio==0.6.10
