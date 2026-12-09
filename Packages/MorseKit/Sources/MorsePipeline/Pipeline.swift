@@ -46,7 +46,8 @@ public struct Context: Sendable, Equatable {
 
 extension Context {
     /// What's in front, with the names in its project when it's a terminal
-    /// running Claude Code, and the code names around the cursor in a code
+    /// (Claude Code's folder or a shell's repository) or the Claude app (its Code
+    /// sessions' projects, ADR 0022), and the code names around the cursor in a code
     /// place. `nearby` reads that text (`NearbyText.read`); the caller passes nil
     /// in a password field or under secure input. Takes up to a project scan,
     /// so it's started on key down.
@@ -59,7 +60,7 @@ extension Context {
         let reading = Place.code.contains(context.place) ? nearby : nil
         let nearbyText = Task.detached { reading?().map(NearbyNames.words(in:)) }
         var project: WordList?
-        if let front, ClaudeCodeFinder.isTerminal(front) { project = await lookup.lookUp(front)?.words }
+        if let front, ProjectLookup.looksUp(front) { project = await lookup.lookUp(front)?.words }
         context.words = await nearbyText.value ?? .empty
         // The project's names win over what happens to be on screen.
         if let project { context.words = context.words.adding(project) }

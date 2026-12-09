@@ -27,7 +27,7 @@ private func names(files: [String] = [], symbols: [String] = []) -> WordList {
 }
 
 /// The Morse repository's own names, as the project scan finds them in a terminal at ~/morse.
-private let morseNames: WordList = {
+let morseNames: WordList = {
     let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
@@ -37,8 +37,8 @@ private let morseNames: WordList = {
 }()
 
 /// The spelling stage's list and the matcher for Morse's names, built once.
-private let morseList = WordList.starter.adding(morseNames)
-private let morseMatcher = NearMisses(names: morseNames)
+let morseList = WordList.starter.adding(morseNames)
+let morseMatcher = NearMisses(names: morseNames)
 
 @Suite struct NearMissesTests {
     @Test("Savi's example: in ~/morse, \"app modal dot switch\" is AppModel.swift")

@@ -37,11 +37,11 @@ struct Failure: Error, CustomStringConvertible {
     let description: String
 }
 
-/// Has macOS `say` speak the prompt into a 16 kHz mono WAV.
-func speak(_ text: String, voice: String, to url: URL) throws {
+/// Has macOS `say` speak the prompt into a 16 kHz mono WAV, at `rate` words a minute if set.
+func speak(_ text: String, voice: String, rate: Int? = nil, to url: URL) throws {
     let say = Process()
     say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-    say.arguments = ["-v", voice, "--data-format=LEF32@16000", "-o", url.path, text]
+    say.arguments = ["-v", voice] + (rate.map { ["-r", String($0)] } ?? []) + ["--data-format=LEF32@16000", "-o", url.path, text]
     try say.run()
     say.waitUntilExit()
     guard say.terminationStatus == 0 else { throw Failure(description: "say failed for voice \(voice)") }
@@ -51,7 +51,7 @@ func clip(for prompt: Prompt, at index: Int, in set: TestSet, setURL: URL, scrat
     if let recorded = set.clipURL(for: prompt, in: setURL) { return try Clip.read(recorded) }
     guard let text = prompt.say else { throw Failure(description: "\(prompt.id) has neither say nor audio") }
     let wav = scratch.appendingPathComponent("\(prompt.id).wav")
-    try speak(text, voice: set.voice(for: index), to: wav)
+    try speak(text, voice: set.voice(for: index), rate: set.rate, to: wav)
     return try Clip.read(wav)
 }
 

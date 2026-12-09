@@ -30,6 +30,7 @@ let cleanupSet = load("cleanup")
 let syntheticNames = load("synthetic-names")
 let holdoutNames = load("holdout-names")
 let proseNames = load("prose-names")
+let fastNames = load("fast-names")
 let live = load("live")
 let cleanup = cleanupSet?["cleanup"] as? [String: Any]
 
@@ -75,6 +76,10 @@ var metrics: [String: Double?] = [
     "syntheticNamesCodeWordsMisheard": number(syntheticNames, "codeWordsMisheard"),
     "holdoutNamesCodeWordsMisheard": number(holdoutNames, "codeWordsMisheard"),
     "proseNamesWERPercent": number(proseNames, "wordErrorRate").map { $0 * 100 },
+    // File names said fast, with the repo's names around (ADR 0022): prompts with one wrong.
+    "fastNamesCodeWordsWrong": number(fastNames, "prompts").flatMap { all in
+        number(fastNames, "codeWordsRight").map { all - $0 }
+    },
     "transcribeP95Ms": number(synthetic, "transcribeP95Milliseconds"),
     "gateMissed": number(cleanupSet, "gateMissed"),
     "cleanupAccuracyAfterPercent": number(cleanup, "accuracyAfter").map { $0 * 100 },
@@ -96,6 +101,7 @@ func pair(_ a: String, _ b: String, _ format: String = "%.0f") -> String {
     let (x, y) = (show(a, format), show(b, format))
     return x == "not run" && y == "not run" ? "not run" : "\(x) / \(y)"
 }
+metrics["fastPrompts"] = number(fastNames, "prompts")
 let date = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
 
 print("Speed row:")
@@ -114,6 +120,7 @@ print(
         + "\(show("syntheticCodeWordsWrong")) / \(show("holdoutCodeWordsWrong")) | \(show("proseWERPercent", "%.1f"))% | "
         + "\(pair("syntheticNamesCodeWordsMisheard", "holdoutNamesCodeWordsMisheard")) | "
         + "\(show("proseNamesWERPercent", "%.1f"))% | "
+        + "\(show("fastNamesCodeWordsWrong") == "not run" ? "not run" : "\(show("fastNamesCodeWordsWrong")) of \(show("fastPrompts"))") | "
         + "\(show("gateMissed")) | \(cleanupModel) | "
         + (cleanup == nil
             ? "not run | not run | not run |"
