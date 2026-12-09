@@ -41,7 +41,8 @@ struct Failure: Error, CustomStringConvertible {
 func speak(_ text: String, voice: String, rate: Int? = nil, to url: URL) throws {
     let say = Process()
     say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-    say.arguments = ["-v", voice] + (rate.map { ["-r", String($0)] } ?? []) + ["--data-format=LEF32@16000", "-o", url.path, text]
+    let speed = rate.map { ["-r", String($0)] } ?? []
+    say.arguments = ["-v", voice] + speed + ["--data-format=LEF32@16000", "-o", url.path, text]
     try say.run()
     say.waitUntilExit()
     guard say.terminationStatus == 0 else { throw Failure(description: "say failed for voice \(voice)") }
