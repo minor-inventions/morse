@@ -235,7 +235,7 @@ private struct Untouchable: SpeechToText {
         let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         let result = try await Pipeline(speech: Untouchable()).run(
             speech, context: Context(), mode: .dictate, edges: SpokenEdges(phrase: ["hey", "jarvis"]),
-            routing: Routing(start: .wake, editableFocused: true, assistantOn: true),
+            routing: Routing(start: .wake),
             transcript: "Hey Jarvis, ask how do LLMs work")
         #expect(result.outcome == .ask("How do LLMs work"))
     }
@@ -337,7 +337,7 @@ private final class Streaming: Assistant, Sendable {
     func sameQuestion() async throws {
         let pipeline = Pipeline(speech: Untouchable())
         let edges = SpokenEdges(phrase: ["hey", "jarvis"])
-        let routing = Routing(start: .wake, editableFocused: true, assistantOn: true)
+        let routing = Routing(start: .wake)
         let heard = "Hey Jarvis, ask what's this error?"
         let early = pipeline.route(heard, place: .prose, edges: edges, routing: routing)
         let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }

@@ -1,13 +1,13 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-09
 deciders: [Savi]
 area: [pipeline, ui, privacy]
-supersedes: []
+supersedes: [0024]
 extends: [0020, 0035]
-related: [0018, 0023, 0024, 0031]
+related: [0018, 0023, 0031]
 code: [Packages/MorseKit/Sources/MorsePipeline/Route.swift, Packages/MorseKit/Sources/MorseKeys/, App/KeyMonitor.swift, App/KeysSettings.swift, App/AppModel/AppModel+Wake.swift, App/AppModel/AppModel+Keys.swift, docs/research/invocation.md]
-note: "Proposed. Supersedes ADR 0024 once accepted (0024's frontmatter changes then)."
+note: "Savi accepted on 2026-12-09, all six calls as recommended, with one change: no one-time pill hint for the assistant key (minimal UI); the Assistant page names the key instead. Built in this PR."
 ---
 
 # 37. The wake word is the assistant's, and each action has its own key the user sets
@@ -25,7 +25,9 @@ them the same way: macOS (Dictation key vs Siri; "Hey Siri" never types), Wispr 
 (dictation key vs Command Mode key), Superwhisper (a key per mode). None routes a wake word
 by focus.
 
-**Decision (proposed; Savi's calls are listed at the end of the research doc).**
+**Decision.** Savi took all six recommendations on 2026-12-09 (calls listed at the end of
+the research doc), except the one-time pill hint: the Assistant settings page names the key
+instead.
 
 1. **How a request starts is the whole rule.** The dictation key always dictates. The
    assistant key and the wake word always ask. Nothing depends on focus or on the words; a
@@ -40,7 +42,8 @@ by focus.
 4. **A new shortcut is checked** by a pure `KeyConflicts` against the other action's keys and
    macOS's enabled hotkeys (`CopySymbolicHotKeys`, no prompt), and refused with one line
    naming the clash. Other apps' hotkeys can't be listed and go in troubleshooting.
-5. **Mid-turn:** the other action's key while listening switches the take (call 6); any key
+5. **Mid-turn:** the other action's key while listening switches the take (call 6), and
+   pressed again ends a hands-free take like a tap of the key that started it; any key
    during an answer stops it; "Hey Jarvis" during an answer stops it and listens for the
    next question.
 6. **Cues:** a question's voice bars carry the assistant's dot (a shape, not only a color),
@@ -52,7 +55,10 @@ by focus.
 Every woken turn is now a question, so the screen read and brain warm-up start at the wake
 (not after `peek` hears "ask"), Smart Turn judges every woken turn, and the "done" end word,
 which was for dictation, goes from woken turns. Tapped questions end on Smart Turn too
-(call 4).
+(call 4), so Smart Turn now loads whenever a brain is picked, not only with the wake word;
+without it they end on the 2 s pause or the key. Switching a tapped question to dictation
+stops that watch, so it ends on a tap as dictation always has; a woken take switched to
+dictation keeps the 2 s pause.
 
 **Consequences.** One sentence explains Morse: "Dictation is a key; the assistant is a
 voice or a key." A key dictation can never reach a model. The mic is open all day only for

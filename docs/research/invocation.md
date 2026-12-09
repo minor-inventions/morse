@@ -1,9 +1,10 @@
 # Starting Morse: one way in for dictation, one for the assistant
 
 Written 2026-12-09 for Savi's question: "Hey Jarvis" can start dictation and the dictation key
-can't start the assistant, which muddles the two. Proposed decision:
-[ADR 0037](../adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md). Nothing here is
-built yet. Product pages were read the same day; anything not on an official page is marked
+can't start the assistant, which muddles the two. Decision:
+[ADR 0037](../adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md), accepted by Savi
+on 2026-12-09 with all six calls as recommended, except the one-time pill hint in §5 (dropped:
+no hints). Product pages were read the same day; anything not on an official page is marked
 **(unverified)**.
 
 ## What happens today
@@ -138,8 +139,8 @@ pressed with it (`LoneKey`).
   can't work on first launch. Setup copy loses nothing and gains nothing.
 - **The assistant introduces itself when a brain is picked.** The Assistant page's line
   becomes: "Ask with ⌥⇧Space, or say “Hey Jarvis” when listening is on. Morse answers out
-  loud; press the key or Esc to stop it." Then the pill shows the first-run hint once, the
-  same way dictation's does: "Hold ⌥⇧Space and ask".
+  loud; press the key or Esc to stop it." A one-time pill hint was proposed here; Savi
+  dropped it (no hints), so the Assistant page naming the key is the introduction.
 - **Keys footer** for the assistant: "Hold the key to ask until you let go. Tap it to ask
   hands-free; Morse stops listening when you're done."
 - **Wake toggle footer**: "The orange mic dot stays on while Morse listens for it."

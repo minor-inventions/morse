@@ -108,28 +108,38 @@ private struct SettingsPage<Content: View>: View {
     }
 }
 
-/// The dictation keys: one that holds or taps, or a key for each.
 /// A button that shows a shortcut and records a new one: a combination like
 /// ⌃⇧D, or a modifier pressed and released on its own, like right ⌥.
 struct ShortcutField: View {
     @Binding var shortcut: Shortcut?
     let monitor: KeyMonitor
+    /// Why a new shortcut can't be used (the other action's key, one of macOS's), or nil.
+    var refuse: (Shortcut) -> String? = { _ in nil }
     /// Settings lines the fields up; the setup screen's narrow page doesn't.
     var minWidth: CGFloat? = 180
+    @State private var refusal: String?
     @State private var recording = false
     @State private var events: Any?
     @State private var modifiers = ModifierKey.allCases.map(LoneKey.init)
 
     var body: some View {
-        Button {
-            recording ? stop() : start()
-        } label: {
-            Text(
-                recording
-                    ? "Press a shortcut or a modifier…"
-                    : shortcut?.label ?? "Click to set"
-            )
-            .frame(minWidth: minWidth)
+        VStack(alignment: .trailing, spacing: 4) {
+            Button {
+                recording ? stop() : start()
+            } label: {
+                Text(
+                    recording
+                        ? "Press a shortcut or a modifier…"
+                        : shortcut?.label ?? "Click to set"
+                )
+                .frame(minWidth: minWidth)
+            }
+            if let refusal {
+                Text(refusal)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
         }
         .onDisappear(perform: stop)
         // Switching to another app mid-recording would leave dictation paused.
@@ -166,8 +176,7 @@ struct ShortcutField: View {
             if event.keyCode == 53 && Modifiers(event.modifierFlags).isEmpty {
                 stop()  // Esc: keep what was there
             } else if let combo = Shortcut(key: event.keyCode, flags: event.modifierFlags) {
-                shortcut = combo
-                stop()
+                set(combo)
             } else {
                 NSSound.beep()  // a plain letter would make that letter untypeable
             }
@@ -175,10 +184,28 @@ struct ShortcutField: View {
         }
         let held = ModifierKey.held(in: event.modifierFlags)
         for index in modifiers.indices where modifiers[index].modifiers(held) == .released {
-            shortcut = .modifier(modifiers[index].key)
-            stop()
+            set(.modifier(modifiers[index].key))
         }
         return false
+    }
+
+    /// Keeps `new`, or refuses it with a beep and one line for a few seconds.
+    private func set(_ new: Shortcut) {
+        stop()
+        guard let why = refuse(new) else {
+            refusal = nil
+            shortcut = new
+            return
+        }
+        NSSound.beep()
+        refusal = why
+        NSAccessibility.post(
+            element: NSApp as Any, notification: .announcementRequested,
+            userInfo: [.announcement: why, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            if refusal == why { refusal = nil }
+        }
     }
 }
 

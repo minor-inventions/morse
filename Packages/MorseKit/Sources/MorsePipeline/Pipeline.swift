@@ -198,9 +198,7 @@ public struct Pipeline: Sendable {
         let styled = speech.style.rules.isEmpty ? said : speech.style.apply(said, in: place).text
         let heard = edges?.apply(to: styled) ?? styled
         guard let routing else { return .dictate(heard) }
-        return Route.decide(
-            start: routing.start, heard: heard, editableFocused: routing.editableFocused,
-            assistantOn: routing.assistantOn)
+        return Route.decide(start: routing.start, heard: heard)
     }
 
     /// Seconds of silence after a transcript made in a pause.

@@ -65,7 +65,7 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | ↳ `MorseInsert` | Paste into the front app (the dictation stays on the clipboard; after a password, the old clipboard goes back), Accessibility check |
 | ↳ `MorseKeys` | Shortcuts, and hold-or-tap: key presses in, listen / finish / discard out |
 | ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), the assistant's brains (ADR 0026), cloud voices (Fish Audio, ADR 0033), model list, keys in the Keychain |
-| ↳ `MorseWake` | The wake word: LiveKit WakeWord's detector on the mic, a 3 s rolling buffer, the hand-over to the recorder, and when a woken dictation ends (ADR 0020): for a question, Smart Turn hears whether it's finished (ADR 0035). Both models in the bundle |
+| ↳ `MorseWake` | The wake word: LiveKit WakeWord's detector on the mic, a 3 s rolling buffer, the hand-over to the recorder, and when a woken question ends (ADR 0020): Smart Turn hears whether it's finished (ADR 0035). The wake word only asks, and listens only while a brain is picked (ADR 0037). Both models in the bundle |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out, or a question for the assistant (`Route.swift`, ADR 0024). The app and `just eval` both run it |
 | ↳ `MorseVoice`, `MorseAgent` | The assistant (ADR 0023): sentences from a streamed answer, the speaker, Apple's voice and the fallback behind a cloud voice; one turn from question to spoken answer, with each sentence's marks. Brains are in `MorseModels`, Kokoro and Phonon in `MorseSpeech`, the screen in `MorseContext` |
 | ↳ `MorseOverlay`, `MorseLocator` | The assistant's marks (ADR 0028, 0032): `[[circle "Export button"]]` parsed out of the answer; the locator finds the thing (Accessibility, then text read off the picture with Vision, each with a confidence, nothing drawn below it); timed to sentences and drawn in a click-through panel per display, arrows from clear space. `morse-marks` films them, `morse-locate` runs the benchmark |
@@ -112,7 +112,7 @@ measured.
   stop and propose a superseding ADR. Data leaving the Mac, storage, a dependency, a
   permission, an engine, a module boundary or release mechanics needs one: `docs/adr/README.md`.
 - **Privacy.** The mic and screen are used only while the user has asked: holding the key,
-  or tapped on until tapped off (● shows the whole time), or the wake word turned on (the mic
+  or tapped on until tapped off (● shows the whole time), or the wake word turned on with a brain picked (the mic
   stays open; before the phrase, audio lives only in a 3 s rolling memory buffer, ADR 0020).
   What the user says stays on their Mac: history is kept locally (`docs/adr/0013-local-history.md`)
   and dictated text never goes into logs. The only things that leave are the cleanup, assistant and cloud voice calls they

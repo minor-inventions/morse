@@ -437,8 +437,8 @@ in `docs/RELEASING.md`, "Moving the keys"; until then `just release` refuses to 
 
 ## 11. The assistant
 
-**What it does.** Off until the user picks a brain. When they ask (⌥⇧Space, or the wake
-phrase and "ask"), Morse reads the front window's Accessibility text (up to 300 elements and
+**What it does.** Off until the user picks a brain. When they ask (⌥⇧Space or the key
+they set, or the wake phrase, which only ever asks: ADR 0037), Morse reads the front window's Accessibility text (up to 300 elements and
 12,000 characters, `MorseContext/ScreenReader.swift`), adds one screenshot only if the user
 turned that on (`ScreenPicture.swift`), sends both with the question to the brain they
 picked, and speaks the streamed answer.
