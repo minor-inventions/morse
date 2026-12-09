@@ -1,0 +1,100 @@
+---
+status: proposed
+date: 2026-12-09
+deciders: [Savi]
+area: [privacy, speech, pipeline, ui, performance, network]
+supersedes: []
+extends: [0023, 0026, 0027, 0035, 0036]
+related: [0013, 0018, 0020, 0024, 0025, 0031]
+code: [docs/research/multi-turn.md, research/multi-turn/]
+---
+
+# 40. A conversation keeps a few turns in memory, listens briefly after each answer, and ends on a closer, a timeout or a new app
+
+Status: **proposed**. Nothing is built. Research:
+[`docs/research/multi-turn.md`](../research/multi-turn.md); the barge-in bench:
+`research/multi-turn/bargein.py` (recorded clips only, no microphone).
+
+**Context.** Every assistant answer is one turn: no memory of the last question, a follow-up
+needs the wake word or the key again (ADR 0027 call 4), and the key or the wake word during
+an answer only stops it. Savi wants back-and-forth: follow-ups, cutting in, and a clean end
+after which only the wake word starts again.
+
+Alexa and Google listen for 5–8 s after an answer, opt-in, with a light on, and end on "thank
+you" or "stop". ChatGPT and Gemini Live hold a session in an app the user opened, and keep only
+what was heard of an answer that was cut off; LiveKit Agents does the same, and resumes an
+answer when an interruption turns out to have no words.
+
+The bench played 24 of Morse's answers through a simulated laptop speaker, room and mic, with
+and without an echo canceller, and mixed in 144 interruptions and 48 backchannels per
+condition. Morse's own voice never set off the wake word. Without a canceller, the wake word
+missed nearly every "Hey Jarvis, stop" said over Morse at 0 dB echo and louder; with one it
+heard most. Loudness-based barge-in fired on Morse's own echo several times a minute on
+speakers even with a canceller, never with headphones; and it stopped for "mm-hmm" most of the
+time. Apple's voice processing can't be run on files, so its numbers wait for a hand test.
+
+**Decision (proposed).**
+
+1. **A `Conversation` in memory only** (MorseAgent), from the wake or the key to the end:
+   each question, and each answer **as heard** (the sentences that started playing, board tags
+   kept, marks dropped, "(interrupted)" when cut off). Never written to disk or logged; logs
+   keep counts and milliseconds. Local history (ADR 0013, 0026) is unchanged.
+2. **History to the brain** as user and assistant messages before the current question,
+   trimmed oldest first by whole exchanges (Call 4). `Question` gains `history`, empty by
+   default.
+3. **The screen goes only with the newest question**, read each turn as today; earlier screens
+   are never resent, and an unchanged screen is sent as one line instead.
+4. **Cache-friendly order**: frozen system prompt, then the history, then the current screen
+   and question. Anthropic gets explicit cache breakpoints after the system prompt and after
+   the last history message; OpenAI and local servers reuse the identical prefix on their own.
+5. **A follow-up window after each answer** (Call 1): speech that starts in it is a turn of the
+   same conversation if it passes, on the Mac, a level check against the user's own last turn,
+   has words, and isn't only a backchannel; the brain may still answer `[[pass]]` (Call 7).
+6. **Interrupting**: the key and the wake word stop the answer **and listen**; Esc stops and
+   ends the conversation. Voice barge-in per Call 2: duck Morse, transcribe, stop on words that
+   aren't a backchannel, resume after 1.5 s of none.
+7. **An echo canceller during a conversation only**: Apple's voice processing on an engine
+   that plays and records together, on from the wake until the conversation ends, never for the
+   all-day wake listener. It also gives ADR 0027's ducking. No new permission.
+8. **Ending**: the window passes; a closer ("thanks", "that's all", "never mind", "stop",
+   "goodbye") with no reply; `[[pass]]`; the front app changes during the window; a dictation
+   starts; Esc; 5 minutes idle or 20 exchanges. Then only the wake word or the key starts again,
+   with no memory of the last conversation.
+9. **Pictures** (Call 6): marks clear each turn; the board and canvas stay up while the
+   conversation is open, and a follow-up's pieces without a new `[[board]]` add to the board
+   that's up. ADR 0036's "leaves 3 s after the voice" becomes "3 s after the conversation
+   ends".
+10. **Stages, each with tests**: `Conversation`, `FollowUp`, `BargeIn`, `Closers`, a duplex
+    audio engine, and `AssistantTurn` reporting what played.
+
+**Network.** No new host or kind of call. Per question, the brain now also gets the earlier
+questions and answers of the same conversation (text only, never audio or old screens), to
+the provider the user picked. With the follow-up window, speech nobody addressed to Morse can
+reach the brain if it passes the checks in 5; the window is short and visible, and the same is
+true of a false wake today.
+
+**Calls for Savi** (details and trade-offs in the research, §5):
+
+1. Follow-up window: off · 5 s · **8 s** *(recommended)* · until a closer.
+2. Talking over Morse: key, Esc and the wake word, now stop-and-listen · **plus voice barge-in
+   with headphones, and the canceller during conversations so the wake word is heard over
+   Morse on speakers** *(recommended)* · voice barge-in on speakers too, after hand test 3.
+3. While the mic is open: **the pill keeps its shape with dimmed voice bars, no sound**
+   *(recommended)* · plus a tick when it opens · plus ticks when it opens and closes.
+4. History: 3 exchanges · **6, at most about 3,000 tokens** *(recommended)* · everything until
+   the end (20 at most).
+5. With the wake word off: **no open mic after a key-asked answer; pressing the key within the
+   window continues the conversation** *(recommended)* · open the mic for the window.
+6. Pictures: **stay up and extend while the conversation is open** *(recommended)* · clear
+   each turn.
+7. Speech in the window that isn't for Morse: decided on the Mac only · **on the Mac, then the
+   brain may `[[pass]]`** *(recommended)*.
+
+**Consequences.** Follow-ups and corrections take one breath instead of a wake and a question.
+Each request grows by the history (a few hundred tokens a turn, mostly cached). The mic's
+words can reach the brain for a few seconds after each answer, which is the change Savi has to
+accept or refuse; the orange dot is already on whenever the wake word is. Voice barge-in on
+speakers waits for Apple's canceller to pass a hand test, and the Mac mini's separate mic and
+speakers may never pass it. Revisit if hand test 2 shows Morse answering a TV or another
+person, if cached first tokens aren't faster, or if Apple's voice processing hurts Parakeet or
+Smart Turn.
