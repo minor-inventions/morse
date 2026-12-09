@@ -10,7 +10,7 @@ import Testing
 @testable import MorseOverlay
 
 /// The locator finds what the brain named, exactly, or says it isn't sure
-/// (docs/adr/0032-the-talker-talks-the-locator-locates.md).
+/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md).
 @Suite struct LocatorTests {
     static let window = CGRect(x: 100, y: 100, width: 800, height: 500)
 
@@ -109,8 +109,23 @@ import Testing
         #expect(found.rect.width < line.rect.width * 0.7)
         #expect(Self.window.contains(found.rect))
         // A whole line by its words; a line that isn't there, nothing.
-        #expect(await Locator.standard.locate(Reference("Could not read from remote repository"), in: scene).found != nil)
+        #expect(
+            await Locator.standard.locate(Reference("Could not read from remote repository"), in: scene).found != nil)
         #expect(await Locator.standard.locate(Reference("Connection refused"), in: scene).found == nil)
+    }
+
+    @Test("A few words inside a big text element, with its number: the line, not the whole element")
+    func numberOfAContainer() async throws {
+        let lines = ["$ git push origin main", "error: Permission denied (publickey)."]
+        let text = Screen.Element(
+            id: 1, role: "TextArea", label: lines.joined(separator: " "),
+            frame: Self.window.insetBy(dx: 10, dy: 10))
+        let screen = Screen(
+            app: "Terminal", window: Self.window, elements: [text], picture: Self.picture(lines, size: Self.window.size))
+        let scene = await Scene.prepare(screen)
+        let found = try #require(await Locator.standard.locate(Reference("git push origin main", element: 1), in: scene).found)
+        #expect(found.resolver == "text")
+        #expect(found.rect.height < 40)
     }
 
     @Test("Set-of-Mark: only controls get a number on the copy that's sent")
@@ -137,7 +152,8 @@ import Testing
         let placement = Placement(screen: screen)
         log.add(await placement.trace(Mark(.circle, .described("Export button", element: nil))))
         log.add(await placement.trace(Mark(.circle, .described("Print button", element: nil))))
-        let first = try #require(await DebugSnapshot.write(log, to: folder, keep: 2, now: Date(timeIntervalSince1970: 1)))
+        let first = try #require(
+            await DebugSnapshot.write(log, to: folder, keep: 2, now: Date(timeIntervalSince1970: 1)))
         let names = try FileManager.default.contentsOfDirectory(atPath: first.path).sorted()
         #expect(names == ["boxes.png", "picture.jpg", "snapshot.json"])
         let record = try JSONDecoder().decode(

@@ -4,8 +4,8 @@ import Testing
 
 @testable import MorseAgent
 @testable import MorseCore
-@testable import MorseModels
 @testable import MorseLocator
+@testable import MorseModels
 @testable import MorseOverlay
 @testable import MorseVoice
 

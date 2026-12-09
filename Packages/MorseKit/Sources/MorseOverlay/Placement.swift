@@ -4,7 +4,7 @@ import MorseLocator
 
 /// A mark checked against what Morse saw and turned into a place on screen
 /// (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md,
-/// docs/adr/0032-the-talker-talks-the-locator-locates.md). Never somewhere the `Locator`
+/// docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md). Never somewhere the `Locator`
 /// wasn't sure of, an element with no size, or anywhere near a password field.
 public struct Placed: Sendable, Equatable {
     public var kind: Mark.Kind

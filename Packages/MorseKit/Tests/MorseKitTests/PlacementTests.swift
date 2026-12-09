@@ -103,9 +103,11 @@ import Testing
     func avoid() async {
         var screen = Self.screen()
         screen.elements.append(
-            Screen.Element(id: 7, role: "StaticText", label: "Share with", frame: CGRect(x: 620, y: 100, width: 70, height: 24)))
+            Screen.Element(
+                id: 7, role: "StaticText", label: "Share with", frame: CGRect(x: 620, y: 100, width: 70, height: 24)))
         screen.elements.append(
-            Screen.Element(id: 8, role: "Toolbar", label: "Tools", frame: CGRect(x: 100, y: 90, width: 800, height: 44)))
+            Screen.Element(id: 8, role: "Toolbar", label: "Tools", frame: CGRect(x: 100, y: 90, width: 800, height: 44))
+        )
         let result = await Placement(screen: screen).place(Mark(.arrow, .element(1), text: "here"))
         guard case .draw(let placed) = result else {
             Issue.record("not drawn")

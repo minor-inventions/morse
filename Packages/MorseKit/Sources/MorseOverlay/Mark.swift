@@ -6,7 +6,7 @@ import MorseLocator
 /// (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md): `[[circle "Export button"]]`,
 /// `[[circle 12 "Export button"]]`, `[[arrow "Export button" "then Export"]]`, `[[clear]]`.
 /// The brain names things the way they show on screen and the `Locator` finds them
-/// (docs/adr/0032-the-talker-talks-the-locator-locates.md); v2's `[[circle 21]]` and
+/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md); v2's `[[circle 21]]` and
 /// `[[point @640,212]]` still parse.
 public struct Mark: Sendable, Equatable {
     public enum Kind: String, Sendable, CaseIterable {

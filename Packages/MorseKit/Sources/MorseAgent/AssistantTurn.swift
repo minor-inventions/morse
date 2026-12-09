@@ -14,7 +14,7 @@ import Synchronization
 /// marks are drawn as that sentence starts to play
 /// (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md). Each mark names a
 /// thing, and the `Locator` finds it while the voice is being made
-/// (docs/adr/0032-the-talker-talks-the-locator-locates.md): speech never waits for it, and
+/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md): speech never waits for it, and
 /// a mark found after its sentence is over is dropped.
 ///
 /// Stopping is cancelling the task running `run`: the request is dropped, nothing more is

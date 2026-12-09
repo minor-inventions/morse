@@ -39,7 +39,7 @@ public struct Screen: Sendable, Equatable {
     /// One picture of the window, JPEG, when the user turned pictures on.
     public var picture: Data?
     /// The copy of `picture` that's sent, with each control's number drawn on it
-    /// (Set-of-Mark, docs/adr/0032-the-talker-talks-the-locator-locates.md), when that's
+    /// (Set-of-Mark, docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md), when that's
     /// on. `picture` stays clean for reading text off it.
     public var numbered: Data?
     /// The picture the brain gets.

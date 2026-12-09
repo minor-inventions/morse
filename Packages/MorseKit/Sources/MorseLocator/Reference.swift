@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// What the brain pointed at, the way it named it in a mark
-/// (docs/adr/0032-the-talker-talks-the-locator-locates.md): `"Export button"`, maybe with
+/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md): `"Export button"`, maybe with
 /// the element number it saw the thing under, or, from v2's marks, a spot in the picture.
 /// The `Locator` turns it into a rect on screen, or nothing.
 public struct Reference: Sendable, Equatable {

@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// Where a pointer, an arrow and its words, or a label go round a target
-/// (docs/adr/0032-the-talker-talks-the-locator-locates.md): from clear space, at the
+/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md): from clear space, at the
 /// middle of an edge or a corner, never over the target and, where there's any choice,
 /// never over the things beside it, like its own label. Pure, so every rule is a test.
 /// Works in any one coordinate space; the overlay uses each display's own.
@@ -100,8 +100,10 @@ public enum ArrowGeometry {
         for step in 0..<steps {
             let t0 = CGFloat(step) / CGFloat(steps)
             let t1 = CGFloat(step + 1) / CGFloat(steps)
-            let a = CGPoint(x: plan.tip.x + (plan.tail.x - plan.tip.x) * t0, y: plan.tip.y + (plan.tail.y - plan.tip.y) * t0)
-            let b = CGPoint(x: plan.tip.x + (plan.tail.x - plan.tip.x) * t1, y: plan.tip.y + (plan.tail.y - plan.tip.y) * t1)
+            let a = CGPoint(
+                x: plan.tip.x + (plan.tail.x - plan.tip.x) * t0, y: plan.tip.y + (plan.tail.y - plan.tip.y) * t0)
+            let b = CGPoint(
+                x: plan.tip.x + (plan.tail.x - plan.tip.x) * t1, y: plan.tip.y + (plan.tail.y - plan.tip.y) * t1)
             let piece = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
                 .insetBy(dx: -shaftWidth / 2, dy: -shaftWidth / 2)
             total += avoid.reduce(0) { $0 + area($1.intersection(piece)) }

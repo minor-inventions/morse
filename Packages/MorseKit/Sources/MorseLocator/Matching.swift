@@ -7,7 +7,7 @@ public enum Matching {
     /// The kinds of thing a description can name ("the Export *button*"), and the
     /// Accessibility roles each covers.
     public enum Kind: String, Sendable, CaseIterable {
-        case button, field, checkbox, menu, tab, link, image, heading, text, row
+        case button, field, checkbox, menu, tab, link, image, heading, text, row, slider
 
         /// Words that name this kind.
         var words: Set<String> {
@@ -22,8 +22,12 @@ public enum Matching {
             case .heading: ["heading", "header", "title", "headline"]
             case .text: ["line", "message", "error", "warning", "label", "text", "sentence", "paragraph", "note"]
             case .row: ["row", "item", "entry", "file", "folder"]
+            case .slider: ["slider", "scrubber", "stepper", "knob"]
             }
         }
+
+        /// Kinds that are controls, which a label beside them names.
+        var isControl: Bool { [.button, .field, .checkbox, .menu, .slider].contains(self) }
 
         /// The roles (without "AX") this kind fits.
         var roles: Set<String> {
@@ -38,6 +42,7 @@ public enum Matching {
             case .heading: ["Heading", "StaticText"]
             case .text: ["StaticText", "TextArea", "TextField", "Cell", "Heading"]
             case .row: ["Row", "Cell", "StaticText", "OutlineRow"]
+            case .slider: ["Slider", "Incrementor", "ValueIndicator"]
             }
         }
     }
@@ -47,6 +52,9 @@ public enum Matching {
         "the", "a", "an", "of", "on", "in", "at", "to", "for", "that", "which", "says", "said", "saying", "reads",
         "labeled", "labelled", "called", "named", "titled", "with", "this", "here", "there", "its", "it", "one",
         "and", "near", "next", "top", "bottom", "left", "right", "corner", "under", "above", "below",
+        // Where something is, not what it is.
+        "sidebar", "toolbar", "column", "panel", "pane", "window", "page", "screen", "dialog", "list", "table",
+        "section",
     ]
 
     /// Folded words: lower case, no accents, split on anything not a letter or digit.

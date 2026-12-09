@@ -162,7 +162,8 @@ let scenes = [
     Scene(
         name: "where-is-settings",
         answer:
-            "[[circle \"Settings button\"]]Settings is the gear at the right end of the toolbar. Click it and the settings window opens."),
+            "[[circle \"Settings button\"]]Settings is the gear at the right end of the toolbar. Click it and the settings window opens."
+    ),
     Scene(
         name: "how-to-export",
         answer: """
@@ -268,7 +269,9 @@ func film(_ scene: Scene, mock: Mock, into folder: URL) async throws {
             let local = CGRect(
                 x: placed.rect.minX, y: size.height - placed.rect.maxY, width: placed.rect.width,
                 height: placed.rect.height)
-            let avoid = placed.avoid.map { CGRect(x: $0.minX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }
+            let avoid = placed.avoid.map {
+                CGRect(x: $0.minX, y: size.height - $0.maxY, width: $0.width, height: $0.height)
+            }
             let mark = DrawnMark(placed, at: local, in: bounds, avoid: avoid, style: scene.style, scale: scale)
             root.addSublayer(mark.root)
             marks.append((mark, call.at, nil, false))

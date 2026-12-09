@@ -15,6 +15,7 @@ Results from 2026-12-08 on the M4 Pro Mac mini are in `results/`.
 | `tts-apple/` | `AVSpeechSynthesizer.write` into buffers (nothing plays): first buffer and real-time factor | `xcrun swiftc -O tts-apple/main.swift -o /tmp/tts && /tmp/tts` |
 | `bench_tts.py` | An open-weight voice through `mlx-audio`, rendered to memory | `.venv/bin/pip install mlx-audio "misaki[en]"`, then `.venv/bin/python -I bench_tts.py mlx-community/Kokoro-82M-bf16 af_heart` |
 | `overlay/` | The drawing prototype: marks from a JSON plan or from an answer with inline marks (`[[circle 21]]`), rendered offscreen to a PNG or shown live in click-through panels over every display | see below |
+| `locator/` | The pointing benchmark: mock windows and ScreenSpot-Pro's macOS screens through Morse's locator, local models and OpenAI. Results and how to run it: [`docs/research/assistant-locator.md`](../../docs/research/assistant-locator.md) | `locator/README.md` |
 | `notes/` | The detailed research behind each section of the doc, with every source | — |
 
 Overlay:

@@ -152,30 +152,41 @@ import Testing
     }
 }
 
-/// Marks name things the way they show on screen (docs/adr/0032-the-talker-talks-the-locator-locates.md).
+/// Marks name things the way they show on screen (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md).
 @Suite struct DescribedMarkTests {
-    @Test("Descriptions, with or without a number, and arrows and labels with words", arguments: [
-        (#"circle "Export button""#, Mark(.circle, .described("Export button", element: nil))),
-        (#"circle 12 "Export button""#, Mark(.circle, .described("Export button", element: 12))),
-        (#"point #12 “Export”"#, Mark(.point, .described("Export", element: 12))),
-        (#"highlight "Permission denied""#, Mark(.highlight, .described("Permission denied", element: nil))),
-        (#"arrow "Export button" "then Export""#, Mark(.arrow, .described("Export button", element: nil), text: "then Export")),
-        (#"arrow 4 "Export button" "then Export""#, Mark(.arrow, .described("Export button", element: 4), text: "then Export")),
-        (#"arrow "Share button""#, Mark(.arrow, .described("Share button", element: nil))),
-        (#"label "Format" "PDF or Word""#, Mark(.label, .described("Format", element: nil), text: "PDF or Word")),
-        // v2's forms still read the same.
-        (#"arrow 12 "then Export""#, Mark(.arrow, .element(12), text: "then Export")),
-        (#"label 7 "PDF or Word""#, Mark(.label, .element(7), text: "PDF or Word")),
-        ("circle 21", Mark(.circle, .element(21))),
-        ("point @640,212", Mark(.point, .pixel(x: 640, y: 212))),
-    ])
+    @Test(
+        "Descriptions, with or without a number, and arrows and labels with words",
+        arguments: [
+            (#"circle "Export button""#, Mark(.circle, .described("Export button", element: nil))),
+            (#"circle 12 "Export button""#, Mark(.circle, .described("Export button", element: 12))),
+            (#"point #12 “Export”"#, Mark(.point, .described("Export", element: 12))),
+            (#"highlight "Permission denied""#, Mark(.highlight, .described("Permission denied", element: nil))),
+            (
+                #"arrow "Export button" "then Export""#,
+                Mark(.arrow, .described("Export button", element: nil), text: "then Export")
+            ),
+            (
+                #"arrow 4 "Export button" "then Export""#,
+                Mark(.arrow, .described("Export button", element: 4), text: "then Export")
+            ),
+            (#"arrow "Share button""#, Mark(.arrow, .described("Share button", element: nil))),
+            (#"label "Format" "PDF or Word""#, Mark(.label, .described("Format", element: nil), text: "PDF or Word")),
+            // v2's forms still read the same.
+            (#"arrow 12 "then Export""#, Mark(.arrow, .element(12), text: "then Export")),
+            (#"label 7 "PDF or Word""#, Mark(.label, .element(7), text: "PDF or Word")),
+            ("circle 21", Mark(.circle, .element(21))),
+            ("point @640,212", Mark(.point, .pixel(x: 640, y: 212))),
+        ])
     func parses(_ body: String, _ mark: Mark) {
         #expect(Mark(parsing: body) == mark)
     }
 
-    @Test("Malformed descriptions are dropped", arguments: [
-        #"label "Format""#, #"circle "a" "b""#, #"circle """#, #"circle "Export" junk"#, "circle Export button", #"arrow "a" "b" "c""#,
-    ])
+    @Test(
+        "Malformed descriptions are dropped",
+        arguments: [
+            #"label "Format""#, #"circle "a" "b""#, #"circle """#, #"circle "Export" junk"#, "circle Export button",
+            #"arrow "a" "b" "c""#,
+        ])
     func malformed(_ body: String) {
         #expect(Mark(parsing: body) == nil)
     }

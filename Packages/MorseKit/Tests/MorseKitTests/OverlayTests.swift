@@ -104,7 +104,8 @@ import Testing
             to: CGRect(x: 900, y: 380, width: 40, height: 40), length: 30, avoid: [], bounds: bounds)
         #expect(right.out == CGVector(dx: -1, dy: 0) && right.tip == CGPoint(x: 894, y: 400))
         // A toolbar button at the top (y up here): from below, at the middle of its bottom edge.
-        let top = ArrowGeometry.plan(to: CGRect(x: 700, y: 740, width: 70, height: 26), length: 30, avoid: [], bounds: bounds)
+        let top = ArrowGeometry.plan(
+            to: CGRect(x: 700, y: 740, width: 70, height: 26), length: 30, avoid: [], bounds: bounds)
         #expect(top.out == CGVector(dx: 0, dy: -1) && top.tip == CGPoint(x: 735, y: 734))
     }
 }

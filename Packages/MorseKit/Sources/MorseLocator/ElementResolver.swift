@@ -19,29 +19,81 @@ public struct ElementResolver: Resolver {
         let query = Matching.Query(reference.description)
         if query.isEmpty {
             guard let id = reference.element, let element = elements.first(where: { $0.id == id }) else { return nil }
-            return Located(element.frame.standardized, confidence: Self.numberOnly, resolver: name, matched: element.label)
+            return Located(
+                element.frame.standardized, confidence: Self.numberOnly, resolver: name, matched: element.label)
         }
         var guesses = Guesses()
         for element in elements {
             var score = Self.score(query, element)
-            if score > 0, element.id == reference.element { score += Self.numberAgrees }
+            // The number backs a description that names the element, not a few words inside
+            // a long one: a terminal's whole text is one element, and the line is better
+            // found by the text resolver.
+            if Self.match(query, element) >= 0.9, element.id == reference.element { score += Self.numberAgrees }
             guesses.add(element.frame.standardized, score, element.label)
+            // "The Name field": the words are a label's, the thing is the field beside it.
+            if score > 0, let control = Self.labelled(by: element, kinds: query.kinds, in: elements) {
+                var named =
+                    score - Matching.roleFit(element.role, kinds: query.kinds)
+                    + Matching.roleFit(control.role, kinds: query.kinds)
+                if control.id == reference.element { named += Self.numberAgrees }
+                guesses.add(control.frame.standardized, named, element.label)
+            }
         }
         return guesses.best(resolver: name)
     }
 
+    /// The control a piece of text labels: the nearest one of the named kind on its right
+    /// on the same row, or just under it, as forms lay them out. Nil when the description
+    /// named no control, or the text is itself one.
+    static func labelled(by label: Screen.Element, kinds: Set<Matching.Kind>, in elements: [Screen.Element])
+        -> Screen.Element?
+    {
+        let wanted = kinds.filter(\.isControl)
+        guard !wanted.isEmpty, label.role == "StaticText" || label.role == "Heading" else { return nil }
+        let text = label.frame.standardized
+        var best: (element: Screen.Element, distance: CGFloat)?
+        for element in elements where element.id != label.id {
+            guard wanted.contains(where: { $0.roles.contains(element.role) }) else { continue }
+            let frame = element.frame.standardized
+            let sameRow = abs(frame.midY - text.midY) <= max(frame.height, text.height) / 2
+            let right = frame.minX - text.maxX
+            let below = frame.minY - text.maxY
+            var distance: CGFloat?
+            if sameRow, right >= -4, right <= 400 { distance = right }
+            if below >= -2, below <= 40, abs(frame.minX - text.minX) <= 40 {
+                distance = min(distance ?? .infinity, below)
+            }
+            guard let distance, distance < (best?.distance ?? .infinity) else { continue }
+            best = (element, distance)
+        }
+        return best?.element
+    }
+
     static func score(_ query: Matching.Query, _ element: Screen.Element) -> Double {
+        let best = match(query, element)
+        guard best > 0 else { return 0 }
+        return best + Matching.roleFit(element.role, kinds: query.kinds)
+    }
+
+    /// Roles whose label is a body of text rather than a name.
+    static let holders: Set<String> = ["TextArea", "WebArea", "Group", "ScrollArea", "Unknown"]
+
+    /// How well the words match the label's best part, before its role counts.
+    static func match(_ query: Matching.Query, _ element: Screen.Element) -> Double {
+        let base = holders.contains(element.role) ? 0.5 : 0.6
         var best = 0.0
         let parts = element.label.components(separatedBy: " — ")
         for part in parts {
             // A partial match can't box only those words here: it scores by how much of the
-            // label it covers.
+            // label it covers. In an element that holds text (a terminal's, an editor's) it
+            // passes only when that's most of it: a few words in there are left to the text
+            // resolver, which boxes just them.
             let words = Matching.words(part)
             best = max(
-                best, Matching.score(query, against: words) { found, total in 0.6 + 0.3 * Double(found) / Double(total) })
+                best,
+                Matching.score(query, against: words) { found, total in base + 0.3 * Double(found) / Double(total) })
         }
-        guard best > 0 else { return 0 }
-        return best + Matching.roleFit(element.role, kinds: query.kinds)
+        return best
     }
 }
 
@@ -96,12 +148,15 @@ public struct SpotResolver: Resolver {
             !window.isEmpty, pixel.x < size.width, pixel.y < size.height
         else { return nil }
         let point = CGPoint(
-            x: window.minX + pixel.x * window.width / size.width, y: window.minY + pixel.y * window.height / size.height)
+            x: window.minX + pixel.x * window.width / size.width, y: window.minY + pixel.y * window.height / size.height
+        )
         // Only things that aren't most of the window: a spot inside a big pane says little.
         let limit = window.width * window.height / 6
         let candidates =
             scene.elements.map { ($0.frame.standardized, $0.label) } + scene.lines.map { ($0.rect, $0.text) }
-        let under = candidates.filter { $0.0.insetBy(dx: -4, dy: -4).contains(point) && $0.0.width * $0.0.height < limit }
+        let under = candidates.filter {
+            $0.0.insetBy(dx: -4, dy: -4).contains(point) && $0.0.width * $0.0.height < limit
+        }
         guard let smallest = under.min(by: { $0.0.width * $0.0.height < $1.0.width * $1.0.height }) else { return nil }
         return Located(smallest.0, confidence: Self.snapped, resolver: name, matched: smallest.1)
     }

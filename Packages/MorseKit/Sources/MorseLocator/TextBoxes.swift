@@ -32,7 +32,7 @@ public struct TextLine: Sendable, Equatable {
 
 /// On-device text recognition (Apple's Vision) on the picture Morse took of the window:
 /// exact boxes for text Accessibility can't place, like a terminal's lines, web pages in
-/// some apps, and text inside images (docs/adr/0032-the-talker-talks-the-locator-locates.md).
+/// some apps, and text inside images (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md).
 /// Nothing leaves the Mac.
 public enum TextRecognizer {
     /// The lines in `picture` (JPEG or PNG), in screen points for a window at `window`.
@@ -66,12 +66,57 @@ public enum TextRecognizer {
         for observation in request.results ?? [] {
             guard let candidate = observation.topCandidates(1).first else { continue }
             let string = candidate.string
+            // Each word as `Matching.words` cuts it, boxed by its own characters: "Model.swift:42"
+            // is three words with three boxes, though Vision calls it one.
             var words: [TextLine.Word] = []
-            string.enumerateSubstrings(in: string.startIndex..., options: .byWords) { word, range, _, _ in
-                guard let word, let box = try? candidate.boundingBox(for: range)?.boundingBox else { return }
-                for folded in Matching.words(word) { words.append(TextLine.Word(folded, screen(box))) }
+            for range in tokens(string) {
+                guard let box = try? candidate.boundingBox(for: range)?.boundingBox else { continue }
+                for folded in Matching.words(String(string[range])) { words.append(TextLine.Word(folded, screen(box))) }
             }
             lines.append(TextLine(string, screen(observation.boundingBox), words: words))
+        }
+        return joined(lines)
+    }
+
+    /// The ranges of the runs of letters and digits in `string`, the way `Matching.words`
+    /// splits it (apostrophes join).
+    static func tokens(_ string: String) -> [Range<String.Index>] {
+        var ranges: [Range<String.Index>] = []
+        var start: String.Index?
+        var index = string.startIndex
+        while index < string.endIndex {
+            let character = string[index]
+            let joins = character == "'" || character == "’"
+            if character.isLetter || character.isNumber || (joins && start != nil) {
+                if start == nil { start = index }
+            } else if let open = start {
+                ranges.append(open..<index)
+                start = nil
+            }
+            index = string.index(after: index)
+        }
+        if let open = start { ranges.append(open..<string.endIndex) }
+        return ranges
+    }
+
+    /// Pieces of one visual line put back together. Vision splits code and terminal text
+    /// into fragments ("struct" and "User {"), and a phrase across them must still match.
+    /// Pieces join when they share a row and the gap between them is under two line heights.
+    public static func joined(_ pieces: [TextLine]) -> [TextLine] {
+        var lines: [TextLine] = []
+        for piece in pieces.sorted(by: { ($0.rect.midY, $0.rect.minX) < ($1.rect.midY, $1.rect.minX) }) {
+            if let index = lines.lastIndex(where: { line in
+                let height = max(line.rect.height, piece.rect.height)
+                let overlap = min(line.rect.maxY, piece.rect.maxY) - max(line.rect.minY, piece.rect.minY)
+                let gap = piece.rect.minX - line.rect.maxX
+                return overlap >= 0.6 * min(line.rect.height, piece.rect.height) && gap >= -2 && gap <= 2 * height
+            }) {
+                lines[index].text += " " + piece.text
+                lines[index].rect = lines[index].rect.union(piece.rect)
+                lines[index].words += piece.words
+            } else {
+                lines.append(piece)
+            }
         }
         return lines
     }

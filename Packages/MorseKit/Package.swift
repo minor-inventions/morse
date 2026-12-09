@@ -52,7 +52,7 @@ let package = Package(
         // Marks on the screen while Morse answers (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
         .target(name: "MorseOverlay", dependencies: ["MorseCore", "MorseLocator"]),
         // Finds what a mark names on screen: Accessibility, then text read off the picture
-        // (docs/adr/0032-the-talker-talks-the-locator-locates.md).
+        // (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md).
         .target(name: "MorseLocator", dependencies: ["MorseCore"]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(
@@ -64,6 +64,8 @@ let package = Package(
         .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),
         // Films marks over a mock window offscreen, for PRs (`just marks-film`).
         .executableTarget(name: "morse-marks", dependencies: ["MorseCore", "MorseOverlay", "MorseAgent", "MorseLocator"]),
+        // The locator benchmark's runner (research/assistant/locator/).
+        .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseLocator"]),
         .testTarget(
             name: "MorseKitTests",
             dependencies: [
