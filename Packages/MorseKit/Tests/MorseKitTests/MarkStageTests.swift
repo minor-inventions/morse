@@ -24,7 +24,7 @@ final class FakeCanvas: Canvas {
 
 /// When marks appear and go (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
 @MainActor
-@Suite struct MarkStageTests {
+@Suite(.timeLimit(.minutes(1))) struct MarkStageTests {
     static let window = CGRect(x: 0, y: 0, width: 800, height: 600)
     static let a = Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20))
     static let b = Placed(.point, CGRect(x: 100, y: 10, width: 40, height: 20))
@@ -185,12 +185,21 @@ private final class Queue: AudioOutput {
             defer { count += 1 }
             return count == 0
         }
-        if first { started() } else { starts.withLock { $0.append(started) } }
+        // A `next()` that came before this sentence was queued starts it now: on a busy Mac
+        // the test can move on before the turn has handed over the next piece.
+        let early = !first && ahead.withLock { count in
+            guard count > 0 else { return false }
+            count -= 1
+            return true
+        }
+        if first || early { started() } else { starts.withLock { $0.append(started) } }
     }
-    /// The sentence playing ends; the next one starts.
+    /// `next()` calls that found nothing queued yet.
+    private let ahead = Mutex(0)
+    /// The sentence playing ends; the next one starts, now or as soon as it's queued.
     func next() {
         let start = starts.withLock { $0.isEmpty ? nil : $0.removeFirst() }
-        start?()
+        if let start { start() } else { ahead.withLock { $0 += 1 } }
     }
     /// Waits for every queued sentence to have started (or for `stop`, when `holds`).
     func drain() async {
@@ -228,7 +237,7 @@ private struct Writer: Assistant {
 
 /// The turn ties each sentence's marks to the moment that sentence starts playing.
 @MainActor
-@Suite struct DrawingTurnTests {
+@Suite(.timeLimit(.minutes(1))) struct DrawingTurnTests {
     static let screen = Screen(
         app: "Pages", window: CGRect(x: 0, y: 0, width: 800, height: 600),
         elements: [
