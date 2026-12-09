@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
-note: "Savi, 2026-12-08: decisions 1-3 as recommended (off by default, \"Hey Morse\", ends on a 2 s pause, \"done\" or the key). Decision 4: a model trained on \"hey Morse\"; which trainer is open until the license and LiveKit account question is settled and his voice is recorded."
+note: "Savi, 2026-12-08: decisions 1-3 as recommended (off by default, \"Hey Morse\", ends on a 2 s pause, \"done\" or the key). Decision 4: a model trained on \"hey Morse\"; LiveKit WakeWord (clean license; Savi opens the LiveKit Cloud account for training). Building waits for his account and his voice recordings."
 deciders: [Savi]
 area: [privacy, speech, permissions, performance]
 related: [0003, 0012, 0013, 0014]
