@@ -96,7 +96,7 @@ public struct WebSearchCapability: DoCapability {
         parameters: [.init("query", .string, "What to search for.")])
 
     /// Where searches go until Savi picks (ADR 0043, call 1). `%s` is the query.
-    public static let engine = "https://www.google.com/search?q=%s"  // network-ok: opened in the user's browser, never fetched
+    public static let engine = "https://www.google.com/search?q=%s"  // network-ok: the browser opens it
 
     public init() {}
 
