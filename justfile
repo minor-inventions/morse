@@ -22,6 +22,7 @@ setup:
 
 # Generate Morse.xcodeproj from project.yml
 gen:
+    scripts/seed-packages.sh
     xcodegen generate --quiet
 
 # After changing dependencies (Packages/MorseKit/Package.swift, or packages in
@@ -136,6 +137,7 @@ eval *args:
 # a key in the Keychain; `py:` models need the venv in Tools/speech-bench/python
 # (docs/research/speech-providers.md says how). `--providers parakeet` needs neither.
 speech-bench *args:
+    scripts/seed-packages.sh
     cd Tools/speech-bench && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run -c release speech-bench {{args}}
 
 # The next row for docs/quality/scoreboard.md, checked against docs/quality/budgets.json;
