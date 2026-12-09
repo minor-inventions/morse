@@ -1,0 +1,57 @@
+{"id": "mock-document-1", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [830.204081632653, 90.12244897959184], "ms": 3658.8518749922514, "reply": "[870, 32]"}
+{"id": "mock-document-2", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [773.0612244897959, 88.48979591836735], "ms": 3265.9209999255836, "reply": "[800, 30]"}
+{"id": "mock-document-3", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [342.0408163265306, 88.48979591836735], "ms": 3239.4827499520034, "reply": "[272, 30]"}
+{"id": "mock-document-4", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [725.7142857142857, 227.26530612244898], "ms": 3268.702083034441, "reply": "[742, 200]"}
+{"id": "mock-document-5", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [784.4897959183673, 188.0816326530612], "ms": 3265.737707959488, "reply": "[[814, 152]]"}
+{"id": "mock-document-6", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [320.0, 831.3469387755102], "ms": 3262.336957966909, "reply": "[245, 940]"}
+{"id": "mock-document-7", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [301.2244897959184, 233.79591836734693], "ms": 3287.9900000989437, "reply": "[222, 208]"}
+{"id": "mock-document-8", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [791.0204081632653, 290.1224489795918], "ms": 3268.3305421378464, "reply": "[822, 277]"}
+{"id": "mock-document-9", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [152.6530612244898, 224.81632653061226], "ms": 3241.672792006284, "reply": "[[40, 197]]"}
+{"id": "mock-document-10", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [1117.5510204081634, 90.12244897959184], "ms": 3268.03291705437, "reply": "[1222, 32]"}
+{"id": "mock-settings-1", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [527.3469387755101, 96.65306122448979], "ms": 3277.4965830612928, "reply": "[499, 40]"}
+{"id": "mock-settings-2", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [448.16326530612247, 165.22448979591837], "ms": 3317.860333947465, "reply": "[[402, 124]]"}
+{"id": "mock-settings-3", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [513.469387755102, 206.0408163265306], "ms": 3362.7687499392778, "reply": "[482, 174]"}
+{"id": "mock-settings-4", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [760.0, 471.3469387755102], "ms": 3394.3019579164684, "reply": "[[784, 499]]"}
+{"id": "mock-settings-5", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [408.9795918367347, 304.0], "ms": 3419.6154999081045, "reply": "[354, 294]"}
+{"id": "mock-settings-6", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [359.1836734693877, 831.3469387755102], "ms": 3452.6413332205266, "reply": "[293, 940]"}
+{"id": "mock-settings-7", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [883.265306122449, 831.3469387755102], "ms": 3447.1567082218826, "reply": "[935, 940]"}
+{"id": "mock-settings-8", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [813.0612244897959, 831.3469387755102], "ms": 3459.028791869059, "reply": "[849, 940]"}
+{"id": "mock-settings-9", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3343.7617088202387, "reply": "NONE"}
+{"id": "mock-terminal-1", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [219.59183673469386, 135.83673469387753], "ms": 3428.1690418720245, "reply": "[122, 88]"}
+{"id": "mock-terminal-2", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [219.59183673469386, 147.26530612244898], "ms": 3470.67299997434, "reply": "[122, 102]"}
+{"id": "mock-terminal-3", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [137.9591836734694, 274.61224489795916], "ms": 3423.8527501001954, "reply": "[22, 258]"}
+{"id": "mock-terminal-4", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [137.9591836734694, 274.61224489795916], "ms": 3623.4454580117017, "reply": "[22, 258]"}
+{"id": "mock-terminal-5", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [129.79591836734693, 294.2040816326531], "ms": 3521.757832961157, "reply": "[12, 282]"}
+{"id": "mock-terminal-6", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [129.79591836734693, 106.44897959183673], "ms": 3535.2694168686867, "reply": "[12, 52]"}
+{"id": "mock-terminal-7", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [224.48979591836735, 147.26530612244898], "ms": 3550.548166036606, "reply": "[128, 102]"}
+{"id": "mock-webpage-1", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [462.85714285714283, 604.4081632653061], "ms": 3714.687082916498, "reply": "[420, 662]"}
+{"id": "mock-webpage-2", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [554.2857142857142, 152.16326530612247], "ms": 3398.520375136286, "reply": "[532, 108]"}
+{"id": "mock-webpage-3", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [613.8775510204082, 152.9795918367347], "ms": 3405.671500135213, "reply": "[605, 109]"}
+{"id": "mock-webpage-4", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [864.4897959183673, 151.3469387755102], "ms": 3402.640959015116, "reply": "[912, 107]"}
+{"id": "mock-webpage-5", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [350.2040816326531, 294.2040816326531], "ms": 3395.40775003843, "reply": "[282, 282]"}
+{"id": "mock-webpage-6", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [255.51020408163265, 432.9795918367347], "ms": 3372.67562514171, "reply": "[166, 452]"}
+{"id": "mock-webpage-7", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [164.89795918367346, 86.04081632653062], "ms": 3348.5562498681247, "reply": "[55, 27]"}
+{"id": "mock-webpage-8", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [528.1632653061224, 88.48979591836735], "ms": 3352.7577908243984, "reply": "[500, 30]"}
+{"id": "mock-webpage-9", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3245.997166959569, "reply": "NONE"}
+{"id": "mock-dialog-1", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [637.5510204081633, 238.69387755102042], "ms": 3322.148208040744, "reply": "[634, 214]"}
+{"id": "mock-dialog-2", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [417.14285714285717, 238.69387755102042], "ms": 3335.968416184187, "reply": "[[364, 214]]"}
+{"id": "mock-dialog-3", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [570.6122448979592, 238.69387755102042], "ms": 3311.540207825601, "reply": "[552,214]"}
+{"id": "mock-dialog-4", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [528.1632653061224, 147.26530612244898], "ms": 3321.2503329850733, "reply": "[[500, 102]]"}
+{"id": "mock-files-1", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [301.2244897959184, 117.87755102040816], "ms": 3342.5453340169042, "reply": "[[222, 66]]"}
+{"id": "mock-files-2", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [301.2244897959184, 152.16326530612247], "ms": 3288.2422499824315, "reply": "[222, 108]"}
+{"id": "mock-files-3", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [709.3877551020408, 104.0], "ms": 3289.4542920403183, "reply": "[722, 49]"}
+{"id": "mock-files-4", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [554.2857142857142, 94.20408163265306], "ms": 3284.3412910588086, "reply": "[532, 37]"}
+{"id": "mock-files-5", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [129.79591836734693, 220.73469387755102], "ms": 3262.271124869585, "reply": "[12, 192]"}
+{"id": "mock-files-6", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3180.6587090250105, "reply": "NONE"}
+{"id": "mock-icons-1", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [762.4489795918367, 86.85714285714286], "ms": 3290.7384999562055, "reply": "[787, 28]"}
+{"id": "mock-icons-2", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [856.3265306122449, 86.85714285714286], "ms": 3330.671250121668, "reply": "[902, 28]"}
+{"id": "mock-icons-3", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [663.6734693877551, 86.85714285714286], "ms": 3322.4100000225008, "reply": "[666, 28]"}
+{"id": "mock-icons-4", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [615.5102040816327, 88.48979591836735], "ms": 3282.5509579852223, "reply": "[607, 30]"}
+{"id": "mock-icons-5", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [810.6122448979592, 86.85714285714286], "ms": 3267.6536249928176, "reply": "[846, 28]"}
+{"id": "mock-icons-6", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [711.8367346938776, 86.85714285714286], "ms": 3261.999167036265, "reply": "[725, 28]"}
+{"id": "mock-code-1", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [709.3877551020408, 272.9795918367347], "ms": 3299.909417051822, "reply": "[722, 256]"}
+{"id": "mock-code-2", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [224.48979591836735, 245.22448979591837], "ms": 3399.7300828341395, "reply": "[128, 222]"}
+{"id": "mock-code-3", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [1400.0, 326.85714285714283], "ms": 3344.375208951533, "reply": "[1568, 322]"}
+{"id": "mock-code-4", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [760.0, 465.6326530612245], "ms": 3315.6445829663426, "reply": "[784, 492]"}
+{"id": "mock-code-5", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [301.2244897959184, 163.59183673469386], "ms": 3381.0126250609756, "reply": "[222, 122]"}
+{"id": "mock-code-6", "contender": "pixels:Qwen3-VL-4B-Instruct-4bit", "point": [1400.0, 464.0], "ms": 3388.168499805033, "reply": "[1568, 490]"}

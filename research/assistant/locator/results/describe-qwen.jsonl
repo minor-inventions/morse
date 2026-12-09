@@ -1,0 +1,57 @@
+{"id": "mock-document-1", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3718.2928749825805, "reply": "[[point 3 \"Export\u2026\"]]"}
+{"id": "mock-document-2", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3654.983666026965, "reply": "\"Share\" [[point 2 \"Share button\"]]"}
+{"id": "mock-document-3", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3622.039917157963, "reply": "\"Search\" [[point 5 \"Search field\"]]"}
+{"id": "mock-document-4", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3693.0062498431653, "reply": "\"Include comments\" [[point 17 \"Include comments checkbox\"]]"}
+{"id": "mock-document-5", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3655.7473752181977, "reply": "[[point 16 \"Format: PDF\"]]"}
+{"id": "mock-document-6", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3692.6004169508815, "reply": "\"Delete draft\" [[point 20 \"Delete draft button\"]]"}
+{"id": "mock-document-7", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 4183.577083982527, "reply": "\"Churn fell to 2.1%\" is a bullet point in the Q3 summary section of the document. It is a list item within the main cont"}
+{"id": "mock-document-8", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3654.1650409344584, "reply": "\"Image quality\" [[point 18 \"Image quality\"]]"}
+{"id": "mock-document-9", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3845.6311668269336, "reply": "\"notes\" is a list item in the Projects sidebar, which is a type of navigation menu item. [[point 9 \"notes\"]]"}
+{"id": "mock-document-10", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3649.7907089069486, "reply": "\"Export...\" [[point 3 \"Export button\"]]"}
+{"id": "mock-settings-1", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3479.0608331095427, "reply": "[[point 2 \"Accounts\"]]"}
+{"id": "mock-settings-2", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3512.904333183542, "reply": "\"Name:\" [[point 4 \"Name:\"]]"}
+{"id": "mock-settings-3", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3497.1452089957893, "reply": "\"Email:\" [[point 6 \"Email:\"]]"}
+{"id": "mock-settings-4", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3464.2594170290977, "reply": "[[point 9 \"Appearance:\"]]"}
+{"id": "mock-settings-5", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3505.790375173092, "reply": "[[point 10 \"Launch at login\"]]"}
+{"id": "mock-settings-6", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3495.8550829906017, "reply": "[[point 12 \"Reset to Defaults\"]]"}
+{"id": "mock-settings-7", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3483.9940420351923, "reply": "[[point 14 \"Apply\"]]"}
+{"id": "mock-settings-8", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3473.285709042102, "reply": "[[point 13 \"Cancel\"]]"}
+{"id": "mock-settings-9", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3392.349333036691, "reply": "NONE"}
+{"id": "mock-terminal-1", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 4022.7968329563737, "reply": "\"Permission denied (publickey).\" is a line of text in the terminal output, part of the error message from the git comman"}
+{"id": "mock-terminal-2", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3798.177417134866, "reply": "\"fatal: Could not read from remote repository\" is a text error message in the terminal output. [[point 1 \"fatal: Could n"}
+{"id": "mock-terminal-3", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3861.823207931593, "reply": "\"cannot find 'recorder' in scope\" is a build error message from the Swift compiler, indicating a variable or function na"}
+{"id": "mock-terminal-4", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3862.3967091552913, "reply": "\"Sources/App/Model.swift:42:17: error: cannot find 'recorder' in scope\" is a build error message in the terminal output,"}
+{"id": "mock-terminal-5", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3771.063334075734, "reply": "\"error: build failed\" is a text label in the terminal output, part of the build error message. [[point 1 \"error: build f"}
+{"id": "mock-terminal-6", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3496.5507090091705, "reply": "[[point 1 \"git push origin main\"]]"}
+{"id": "mock-terminal-7", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3792.6479999441653, "reply": "\"Connection refused\" is not visible on the screen. The screen shows Git and Swift build errors, not a \"Connection refuse"}
+{"id": "mock-webpage-1", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3667.750791879371, "reply": "\"$12 per seat / month\" is a text label inside a pricing card for the \"Team\" plan. [[point 12 \"per seat / month\"]]"}
+{"id": "mock-webpage-2", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3603.608625009656, "reply": "\"acme.dev/pricing\" [[point 1 \"Back\" \"Reload this page\" \"TextField: acme.dev/pricing\"]]"}
+{"id": "mock-webpage-3", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3367.532166885212, "reply": "\"Docs\" [[point 1 \"Docs\"]]"}
+{"id": "mock-webpage-4", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3401.7444578930736, "reply": "\"Sign in\" [[point 12 \"Sign in\"]]"}
+{"id": "mock-webpage-5", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3470.716250129044, "reply": "\"Ship faster with Acme\" [[point 1 \"Ship faster with Acme\"]]"}
+{"id": "mock-webpage-6", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3429.0197920054197, "reply": "\"Start free trial\" [[point 1 \"Start free trial button\"]]"}
+{"id": "mock-webpage-7", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3432.1207092143595, "reply": "\"Reload this page\" [[point 2 \"Reload this page\"]]"}
+{"id": "mock-webpage-8", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3439.0998750459403, "reply": "\"acme.dev/pricing\" [[point 3 \"address bar\"]]"}
+{"id": "mock-webpage-9", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3272.572624962777, "reply": "NONE"}
+{"id": "mock-dialog-1", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3368.654458085075, "reply": "[[point 6 \"Save\"]]"}
+{"id": "mock-dialog-2", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3413.619374856353, "reply": "[[point 4 \"Don't Save\"]]"}
+{"id": "mock-dialog-3", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3390.1947080157697, "reply": "[[point 5 \"Cancel\"]]"}
+{"id": "mock-dialog-4", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3559.115207986906, "reply": "[[point 2 \"Do you want to save the changes you made to \u201cReport\u201d?\"]]"}
+{"id": "mock-files-1", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 4387.919415952638, "reply": "\"Invoice-2026-11.pdf\" is a cell in the table, specifically the first row under the \"Name\" column, and it is part of a ro"}
+{"id": "mock-files-2", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3860.50658300519, "reply": "\"Budget.xlsx\" is a Spreadsheet. [[point 12 \"Budget.xlsx\"]]"}
+{"id": "mock-files-3", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3812.30887491256, "reply": "\"Size\" [[point 3 \"Size\"]]"}
+{"id": "mock-files-4", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3802.896250039339, "reply": "\"Date Modified\" [[point 2 \"Date Modified\"]]"}
+{"id": "mock-files-5", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3803.720791824162, "reply": "\"Downloads\" [[point 34 \"Downloads\"]]"}
+{"id": "mock-files-6", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3680.083957966417, "reply": "NONE"}
+{"id": "mock-icons-1", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3410.1897089276463, "reply": "\"Settings\" [[point 4 \"Settings\"]]"}
+{"id": "mock-icons-2", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3403.801375068724, "reply": "[[point 6 \"Get Info\"]]"}
+{"id": "mock-icons-3", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3473.1852079275995, "reply": "\"Trash icon\" is a button [[point 2 \"Delete\"]]"}
+{"id": "mock-icons-4", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3397.3619588650763, "reply": "[[point 1 \"Add\"]]"}
+{"id": "mock-icons-5", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3390.875916928053, "reply": "[[point 5 \"Favorite\"]]"}
+{"id": "mock-icons-6", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3387.1590418275446, "reply": "[[point 3 \"Share\"]]"}
+{"id": "mock-code-1", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3664.586333092302, "reply": "\"Cannot convert value of type 'String' to expected argument type 'Int'\" is a red error message in the TextArea."}
+{"id": "mock-code-2", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3526.4493331778795, "reply": "[[point 1 \"func loadUser(id: String) -> User {\"]]"}
+{"id": "mock-code-3", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3398.1010420247912, "reply": "[[point 1 \"return user\"]]"}
+{"id": "mock-code-4", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3445.7668329123408, "reply": "\"Loader.swift\" [[point 4 \"Loader.swift\"]]"}
+{"id": "mock-code-5", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3451.054041972384, "reply": "\"struct User\" [[point 1 \"struct User\"]]"}
+{"id": "mock-code-6", "contender": "describe:Qwen3-VL-4B-Instruct-4bit", "point": null, "ms": 3586.167083121836, "reply": "\"Cannot convert value of type 'String' to expected argument type 'Int'\" [[point 1 \"Error message\"]]"}

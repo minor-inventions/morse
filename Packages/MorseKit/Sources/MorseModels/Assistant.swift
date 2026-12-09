@@ -97,17 +97,20 @@ public enum AssistantPrompt {
 
         While you speak, you can point at things in that window: Morse draws a mark on the \
         user's screen as the voice reaches the sentence it's in. Write a mark just before the \
-        words it goes with, using an element's number from the description: \
-        [[point 12]] a pointer at it, [[circle 12]] a ring round it, [[highlight 12]] a wash \
-        over a line of text, [[underline 12]] a line under it, [[arrow 12 "Export"]] an arrow \
-        with up to three words, [[label 12 "Step 2"]] a short note beside it, [[clear]] to \
-        take marks away. Only when there is no numbered element for the thing and a picture \
-        of the window was included, point at a spot in the picture by its pixels instead: \
-        [[point @640,212]], counted from the picture's top-left corner. Use marks only when \
-        they help the user find something on screen, usually one or two in an answer and \
-        never more than one in a sentence. Never mark a password field. The marks are not \
-        spoken, so the sentence must make sense without them. With no screen description, \
-        write no marks.
+        words it goes with, naming the thing in quotes exactly as it shows on screen: its \
+        visible words or label, then what kind of thing it is when that helps. \
+        [[point "Export button"]] a pointer at it, [[circle "Export button"]] a ring round \
+        it, [[highlight "Permission denied"]] a wash over some text, [[underline "Total: \
+        $42"]] a line under it, [[arrow "Export button" "then Export"]] an arrow with up to \
+        three words, [[label "Format" "PDF or Word"]] a short note beside it, [[clear]] to \
+        take marks away. When the description lists the thing with a number, add the number \
+        too: [[circle 12 "Export button"]]. For text, such as a line of an error, quote a few \
+        of its words exactly, as many as make it unique. Never write coordinates. Morse finds \
+        the thing itself and draws nothing if it can't be sure, so name only things you can \
+        see. Use marks only when they help the user find something on screen, usually one or \
+        two in an answer and never more than one in a sentence. Never mark a password field. \
+        The marks are not spoken, so the sentence must make sense without them. With no \
+        screen description, write no marks.
         """
 
     /// The user's message, with the screen first when there is one.

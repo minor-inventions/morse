@@ -1,0 +1,8755 @@
+[
+ {
+  "elements": [
+   {
+    "label": "Quarterly report \u2014 Draft",
+    "frame": [
+     640,
+     80,
+     300,
+     19
+    ],
+    "role": "StaticText",
+    "id": 1
+   },
+   {
+    "label": "Share",
+    "frame": [
+     1100,
+     76,
+     90,
+     28
+    ],
+    "role": "Button",
+    "id": 2
+   },
+   {
+    "label": "Export\u2026",
+    "frame": [
+     1198,
+     76,
+     90,
+     28
+    ],
+    "role": "Button",
+    "id": 3
+   },
+   {
+    "label": "Save",
+    "frame": [
+     1296,
+     76,
+     90,
+     28
+    ],
+    "role": "Button",
+    "id": 4
+   },
+   {
+    "label": "Search",
+    "frame": [
+     360,
+     77,
+     220,
+     26
+    ],
+    "role": "SearchField",
+    "id": 5
+   },
+   {
+    "label": "Projects",
+    "frame": [
+     136,
+     134,
+     180,
+     17
+    ],
+    "role": "StaticText",
+    "id": 6
+   },
+   {
+    "label": "morse",
+    "frame": [
+     148,
+     164,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "id": 7
+   },
+   {
+    "label": "website",
+    "frame": [
+     148,
+     190,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "id": 8
+   },
+   {
+    "label": "notes",
+    "frame": [
+     148,
+     216,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "id": 9
+   },
+   {
+    "label": "experiments",
+    "frame": [
+     148,
+     242,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "id": 10
+   },
+   {
+    "frame": [
+     380,
+     144,
+     600,
+     29
+    ],
+    "id": 11,
+    "label": "Q3 summary",
+    "role": "StaticText"
+   },
+   {
+    "frame": [
+     380,
+     194,
+     600,
+     20
+    ],
+    "id": 12,
+    "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan.",
+    "role": "StaticText"
+   },
+   {
+    "frame": [
+     380,
+     224,
+     600,
+     20
+    ],
+    "id": 13,
+    "label": "\u2022 Churn fell to 2.1%, the lowest since launch.",
+    "role": "StaticText"
+   },
+   {
+    "frame": [
+     380,
+     254,
+     600,
+     20
+    ],
+    "id": 14,
+    "label": "\u2022 Support tickets rose 30% after the September release.",
+    "role": "StaticText"
+   },
+   {
+    "frame": [
+     1060,
+     144,
+     300,
+     20
+    ],
+    "id": 15,
+    "label": "Export settings",
+    "role": "StaticText"
+   },
+   {
+    "frame": [
+     1060,
+     176,
+     220,
+     26
+    ],
+    "id": 16,
+    "label": "Format: PDF",
+    "role": "PopUpButton"
+   },
+   {
+    "frame": [
+     1060,
+     216,
+     220,
+     22
+    ],
+    "id": 17,
+    "label": "Include comments",
+    "role": "CheckBox"
+   },
+   {
+    "frame": [
+     1060,
+     254,
+     200,
+     17
+    ],
+    "id": 18,
+    "label": "Image quality",
+    "role": "StaticText"
+   },
+   {
+    "frame": [
+     1060,
+     276,
+     220,
+     24
+    ],
+    "id": 19,
+    "label": "Image quality",
+    "role": "Slider"
+   },
+   {
+    "frame": [
+     380,
+     804,
+     120,
+     28
+    ],
+    "id": 20,
+    "label": "Delete draft",
+    "role": "Button"
+   }
+  ],
+  "image": "data/mocks/document.png",
+  "type": "text",
+  "id": "mock-document-1",
+  "reference": "Export\u2026",
+  "target": [
+   1198,
+   76,
+   90,
+   28
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 3
+ },
+ {
+  "image": "data/mocks/document.png",
+  "elements": [
+   {
+    "id": 1,
+    "role": "StaticText",
+    "label": "Quarterly report \u2014 Draft",
+    "frame": [
+     640,
+     80,
+     300,
+     19
+    ]
+   },
+   {
+    "id": 2,
+    "role": "Button",
+    "label": "Share",
+    "frame": [
+     1100,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "id": 3,
+    "role": "Button",
+    "label": "Export\u2026",
+    "frame": [
+     1198,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "id": 4,
+    "role": "Button",
+    "label": "Save",
+    "frame": [
+     1296,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "role": "SearchField",
+    "frame": [
+     360,
+     77,
+     220,
+     26
+    ],
+    "label": "Search",
+    "id": 5
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     136,
+     134,
+     180,
+     17
+    ],
+    "label": "Projects",
+    "id": 6
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     148,
+     164,
+     170,
+     17
+    ],
+    "label": "morse",
+    "id": 7
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     148,
+     190,
+     170,
+     17
+    ],
+    "label": "website",
+    "id": 8
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     148,
+     216,
+     170,
+     17
+    ],
+    "label": "notes",
+    "id": 9
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     148,
+     242,
+     170,
+     17
+    ],
+    "label": "experiments",
+    "id": 10
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     380,
+     144,
+     600,
+     29
+    ],
+    "label": "Q3 summary",
+    "id": 11
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     380,
+     194,
+     600,
+     20
+    ],
+    "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan.",
+    "id": 12
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     380,
+     224,
+     600,
+     20
+    ],
+    "label": "\u2022 Churn fell to 2.1%, the lowest since launch.",
+    "id": 13
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     380,
+     254,
+     600,
+     20
+    ],
+    "label": "\u2022 Support tickets rose 30% after the September release.",
+    "id": 14
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     1060,
+     144,
+     300,
+     20
+    ],
+    "label": "Export settings",
+    "id": 15
+   },
+   {
+    "role": "PopUpButton",
+    "frame": [
+     1060,
+     176,
+     220,
+     26
+    ],
+    "label": "Format: PDF",
+    "id": 16
+   },
+   {
+    "role": "CheckBox",
+    "frame": [
+     1060,
+     216,
+     220,
+     22
+    ],
+    "label": "Include comments",
+    "id": 17
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     1060,
+     254,
+     200,
+     17
+    ],
+    "label": "Image quality",
+    "id": 18
+   },
+   {
+    "role": "Slider",
+    "frame": [
+     1060,
+     276,
+     220,
+     24
+    ],
+    "label": "Image quality",
+    "id": 19
+   },
+   {
+    "role": "Button",
+    "frame": [
+     380,
+     804,
+     120,
+     28
+    ],
+    "label": "Delete draft",
+    "id": 20
+   }
+  ],
+  "type": "text",
+  "id": "mock-document-2",
+  "reference": "Share button",
+  "target": [
+   1100,
+   76,
+   90,
+   28
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 2
+ },
+ {
+  "image": "data/mocks/document.png",
+  "elements": [
+   {
+    "id": 1,
+    "label": "Quarterly report \u2014 Draft",
+    "frame": [
+     640,
+     80,
+     300,
+     19
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 2,
+    "label": "Share",
+    "frame": [
+     1100,
+     76,
+     90,
+     28
+    ],
+    "role": "Button"
+   },
+   {
+    "id": 3,
+    "label": "Export\u2026",
+    "frame": [
+     1198,
+     76,
+     90,
+     28
+    ],
+    "role": "Button"
+   },
+   {
+    "id": 4,
+    "label": "Save",
+    "frame": [
+     1296,
+     76,
+     90,
+     28
+    ],
+    "role": "Button"
+   },
+   {
+    "id": 5,
+    "label": "Search",
+    "frame": [
+     360,
+     77,
+     220,
+     26
+    ],
+    "role": "SearchField"
+   },
+   {
+    "id": 6,
+    "label": "Projects",
+    "frame": [
+     136,
+     134,
+     180,
+     17
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 7,
+    "label": "morse",
+    "frame": [
+     148,
+     164,
+     170,
+     17
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 8,
+    "label": "website",
+    "frame": [
+     148,
+     190,
+     170,
+     17
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 9,
+    "label": "notes",
+    "frame": [
+     148,
+     216,
+     170,
+     17
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 10,
+    "label": "experiments",
+    "frame": [
+     148,
+     242,
+     170,
+     17
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 11,
+    "label": "Q3 summary",
+    "frame": [
+     380,
+     144,
+     600,
+     29
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 12,
+    "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan.",
+    "frame": [
+     380,
+     194,
+     600,
+     20
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 13,
+    "label": "\u2022 Churn fell to 2.1%, the lowest since launch.",
+    "frame": [
+     380,
+     224,
+     600,
+     20
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 14,
+    "label": "\u2022 Support tickets rose 30% after the September release.",
+    "frame": [
+     380,
+     254,
+     600,
+     20
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 15,
+    "label": "Export settings",
+    "frame": [
+     1060,
+     144,
+     300,
+     20
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 16,
+    "label": "Format: PDF",
+    "frame": [
+     1060,
+     176,
+     220,
+     26
+    ],
+    "role": "PopUpButton"
+   },
+   {
+    "id": 17,
+    "label": "Include comments",
+    "frame": [
+     1060,
+     216,
+     220,
+     22
+    ],
+    "role": "CheckBox"
+   },
+   {
+    "id": 18,
+    "label": "Image quality",
+    "frame": [
+     1060,
+     254,
+     200,
+     17
+    ],
+    "role": "StaticText"
+   },
+   {
+    "id": 19,
+    "role": "Slider",
+    "label": "Image quality",
+    "frame": [
+     1060,
+     276,
+     220,
+     24
+    ]
+   },
+   {
+    "id": 20,
+    "role": "Button",
+    "label": "Delete draft",
+    "frame": [
+     380,
+     804,
+     120,
+     28
+    ]
+   }
+  ],
+  "type": "icon",
+  "id": "mock-document-3",
+  "reference": "Search field",
+  "target": [
+   360,
+   77,
+   220,
+   26
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 5
+ },
+ {
+  "image": "data/mocks/document.png",
+  "elements": [
+   {
+    "role": "StaticText",
+    "id": 1,
+    "label": "Quarterly report \u2014 Draft",
+    "frame": [
+     640,
+     80,
+     300,
+     19
+    ]
+   },
+   {
+    "role": "Button",
+    "id": 2,
+    "label": "Share",
+    "frame": [
+     1100,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "role": "Button",
+    "id": 3,
+    "label": "Export\u2026",
+    "frame": [
+     1198,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "role": "Button",
+    "id": 4,
+    "label": "Save",
+    "frame": [
+     1296,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "role": "SearchField",
+    "id": 5,
+    "label": "Search",
+    "frame": [
+     360,
+     77,
+     220,
+     26
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 6,
+    "label": "Projects",
+    "frame": [
+     136,
+     134,
+     180,
+     17
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 7,
+    "label": "morse",
+    "frame": [
+     148,
+     164,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 8,
+    "label": "website",
+    "frame": [
+     148,
+     190,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 9,
+    "label": "notes",
+    "frame": [
+     148,
+     216,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 10,
+    "label": "experiments",
+    "frame": [
+     148,
+     242,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 11,
+    "label": "Q3 summary",
+    "frame": [
+     380,
+     144,
+     600,
+     29
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 12,
+    "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan.",
+    "frame": [
+     380,
+     194,
+     600,
+     20
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 13,
+    "label": "\u2022 Churn fell to 2.1%, the lowest since launch.",
+    "frame": [
+     380,
+     224,
+     600,
+     20
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 14,
+    "label": "\u2022 Support tickets rose 30% after the September release.",
+    "frame": [
+     380,
+     254,
+     600,
+     20
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 15,
+    "label": "Export settings",
+    "frame": [
+     1060,
+     144,
+     300,
+     20
+    ]
+   },
+   {
+    "role": "PopUpButton",
+    "id": 16,
+    "label": "Format: PDF",
+    "frame": [
+     1060,
+     176,
+     220,
+     26
+    ]
+   },
+   {
+    "role": "CheckBox",
+    "id": 17,
+    "label": "Include comments",
+    "frame": [
+     1060,
+     216,
+     220,
+     22
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 18,
+    "label": "Image quality",
+    "frame": [
+     1060,
+     254,
+     200,
+     17
+    ]
+   },
+   {
+    "role": "Slider",
+    "id": 19,
+    "label": "Image quality",
+    "frame": [
+     1060,
+     276,
+     220,
+     24
+    ]
+   },
+   {
+    "role": "Button",
+    "id": 20,
+    "label": "Delete draft",
+    "frame": [
+     380,
+     804,
+     120,
+     28
+    ]
+   }
+  ],
+  "type": "text",
+  "id": "mock-document-4",
+  "reference": "Include comments checkbox",
+  "target": [
+   1060,
+   216,
+   220,
+   22
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 17
+ },
+ {
+  "image": "data/mocks/document.png",
+  "elements": [
+   {
+    "role": "StaticText",
+    "id": 1,
+    "label": "Quarterly report \u2014 Draft",
+    "frame": [
+     640,
+     80,
+     300,
+     19
+    ]
+   },
+   {
+    "role": "Button",
+    "id": 2,
+    "label": "Share",
+    "frame": [
+     1100,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "role": "Button",
+    "id": 3,
+    "label": "Export\u2026",
+    "frame": [
+     1198,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "role": "Button",
+    "id": 4,
+    "label": "Save",
+    "frame": [
+     1296,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "role": "SearchField",
+    "id": 5,
+    "label": "Search",
+    "frame": [
+     360,
+     77,
+     220,
+     26
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 6,
+    "label": "Projects",
+    "frame": [
+     136,
+     134,
+     180,
+     17
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 7,
+    "label": "morse",
+    "frame": [
+     148,
+     164,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 8,
+    "label": "website",
+    "frame": [
+     148,
+     190,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 9,
+    "label": "notes",
+    "frame": [
+     148,
+     216,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 10,
+    "label": "experiments",
+    "frame": [
+     148,
+     242,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 11,
+    "label": "Q3 summary",
+    "frame": [
+     380,
+     144,
+     600,
+     29
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 12,
+    "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan.",
+    "frame": [
+     380,
+     194,
+     600,
+     20
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 13,
+    "label": "\u2022 Churn fell to 2.1%, the lowest since launch.",
+    "frame": [
+     380,
+     224,
+     600,
+     20
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 14,
+    "label": "\u2022 Support tickets rose 30% after the September release.",
+    "frame": [
+     380,
+     254,
+     600,
+     20
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 15,
+    "label": "Export settings",
+    "frame": [
+     1060,
+     144,
+     300,
+     20
+    ]
+   },
+   {
+    "role": "PopUpButton",
+    "id": 16,
+    "label": "Format: PDF",
+    "frame": [
+     1060,
+     176,
+     220,
+     26
+    ]
+   },
+   {
+    "label": "Include comments",
+    "id": 17,
+    "role": "CheckBox",
+    "frame": [
+     1060,
+     216,
+     220,
+     22
+    ]
+   },
+   {
+    "label": "Image quality",
+    "id": 18,
+    "role": "StaticText",
+    "frame": [
+     1060,
+     254,
+     200,
+     17
+    ]
+   },
+   {
+    "label": "Image quality",
+    "id": 19,
+    "role": "Slider",
+    "frame": [
+     1060,
+     276,
+     220,
+     24
+    ]
+   },
+   {
+    "label": "Delete draft",
+    "id": 20,
+    "role": "Button",
+    "frame": [
+     380,
+     804,
+     120,
+     28
+    ]
+   }
+  ],
+  "type": "text",
+  "id": "mock-document-5",
+  "reference": "Format: PDF",
+  "target": [
+   1060,
+   176,
+   220,
+   26
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 16
+ },
+ {
+  "elements": [
+   {
+    "frame": [
+     640,
+     80,
+     300,
+     19
+    ],
+    "role": "StaticText",
+    "label": "Quarterly report \u2014 Draft",
+    "id": 1
+   },
+   {
+    "frame": [
+     1100,
+     76,
+     90,
+     28
+    ],
+    "role": "Button",
+    "label": "Share",
+    "id": 2
+   },
+   {
+    "frame": [
+     1198,
+     76,
+     90,
+     28
+    ],
+    "role": "Button",
+    "label": "Export\u2026",
+    "id": 3
+   },
+   {
+    "frame": [
+     1296,
+     76,
+     90,
+     28
+    ],
+    "role": "Button",
+    "label": "Save",
+    "id": 4
+   },
+   {
+    "frame": [
+     360,
+     77,
+     220,
+     26
+    ],
+    "role": "SearchField",
+    "label": "Search",
+    "id": 5
+   },
+   {
+    "frame": [
+     136,
+     134,
+     180,
+     17
+    ],
+    "role": "StaticText",
+    "label": "Projects",
+    "id": 6
+   },
+   {
+    "frame": [
+     148,
+     164,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "label": "morse",
+    "id": 7
+   },
+   {
+    "frame": [
+     148,
+     190,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "label": "website",
+    "id": 8
+   },
+   {
+    "frame": [
+     148,
+     216,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "label": "notes",
+    "id": 9
+   },
+   {
+    "frame": [
+     148,
+     242,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "label": "experiments",
+    "id": 10
+   },
+   {
+    "frame": [
+     380,
+     144,
+     600,
+     29
+    ],
+    "role": "StaticText",
+    "label": "Q3 summary",
+    "id": 11
+   },
+   {
+    "frame": [
+     380,
+     194,
+     600,
+     20
+    ],
+    "role": "StaticText",
+    "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan.",
+    "id": 12
+   },
+   {
+    "frame": [
+     380,
+     224,
+     600,
+     20
+    ],
+    "role": "StaticText",
+    "label": "\u2022 Churn fell to 2.1%, the lowest since launch.",
+    "id": 13
+   },
+   {
+    "frame": [
+     380,
+     254,
+     600,
+     20
+    ],
+    "role": "StaticText",
+    "label": "\u2022 Support tickets rose 30% after the September release.",
+    "id": 14
+   },
+   {
+    "frame": [
+     1060,
+     144,
+     300,
+     20
+    ],
+    "role": "StaticText",
+    "label": "Export settings",
+    "id": 15
+   },
+   {
+    "frame": [
+     1060,
+     176,
+     220,
+     26
+    ],
+    "role": "PopUpButton",
+    "label": "Format: PDF",
+    "id": 16
+   },
+   {
+    "frame": [
+     1060,
+     216,
+     220,
+     22
+    ],
+    "role": "CheckBox",
+    "label": "Include comments",
+    "id": 17
+   },
+   {
+    "frame": [
+     1060,
+     254,
+     200,
+     17
+    ],
+    "role": "StaticText",
+    "label": "Image quality",
+    "id": 18
+   },
+   {
+    "frame": [
+     1060,
+     276,
+     220,
+     24
+    ],
+    "role": "Slider",
+    "label": "Image quality",
+    "id": 19
+   },
+   {
+    "frame": [
+     380,
+     804,
+     120,
+     28
+    ],
+    "role": "Button",
+    "label": "Delete draft",
+    "id": 20
+   }
+  ],
+  "image": "data/mocks/document.png",
+  "type": "text",
+  "id": "mock-document-6",
+  "reference": "Delete draft button",
+  "target": [
+   380,
+   804,
+   120,
+   28
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 20
+ },
+ {
+  "elements": [
+   {
+    "frame": [
+     640,
+     80,
+     300,
+     19
+    ],
+    "role": "StaticText",
+    "label": "Quarterly report \u2014 Draft",
+    "id": 1
+   },
+   {
+    "frame": [
+     1100,
+     76,
+     90,
+     28
+    ],
+    "role": "Button",
+    "label": "Share",
+    "id": 2
+   },
+   {
+    "frame": [
+     1198,
+     76,
+     90,
+     28
+    ],
+    "role": "Button",
+    "label": "Export\u2026",
+    "id": 3
+   },
+   {
+    "frame": [
+     1296,
+     76,
+     90,
+     28
+    ],
+    "role": "Button",
+    "label": "Save",
+    "id": 4
+   },
+   {
+    "frame": [
+     360,
+     77,
+     220,
+     26
+    ],
+    "role": "SearchField",
+    "label": "Search",
+    "id": 5
+   },
+   {
+    "frame": [
+     136,
+     134,
+     180,
+     17
+    ],
+    "role": "StaticText",
+    "label": "Projects",
+    "id": 6
+   },
+   {
+    "frame": [
+     148,
+     164,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "label": "morse",
+    "id": 7
+   },
+   {
+    "frame": [
+     148,
+     190,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "label": "website",
+    "id": 8
+   },
+   {
+    "frame": [
+     148,
+     216,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "label": "notes",
+    "id": 9
+   },
+   {
+    "frame": [
+     148,
+     242,
+     170,
+     17
+    ],
+    "role": "StaticText",
+    "label": "experiments",
+    "id": 10
+   },
+   {
+    "role": "StaticText",
+    "id": 11,
+    "label": "Q3 summary",
+    "frame": [
+     380,
+     144,
+     600,
+     29
+    ]
+   },
+   {
+    "role": "StaticText",
+    "id": 12,
+    "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan.",
+    "frame": [
+     380,
+     194,
+     600,
+     20
+    ]
+   },
+   {
+    "label": "\u2022 Churn fell to 2.1%, the lowest since launch.",
+    "id": 13,
+    "role": "StaticText",
+    "frame": [
+     380,
+     224,
+     600,
+     20
+    ]
+   },
+   {
+    "label": "\u2022 Support tickets rose 30% after the September release.",
+    "id": 14,
+    "role": "StaticText",
+    "frame": [
+     380,
+     254,
+     600,
+     20
+    ]
+   },
+   {
+    "label": "Export settings",
+    "id": 15,
+    "role": "StaticText",
+    "frame": [
+     1060,
+     144,
+     300,
+     20
+    ]
+   },
+   {
+    "label": "Format: PDF",
+    "id": 16,
+    "role": "PopUpButton",
+    "frame": [
+     1060,
+     176,
+     220,
+     26
+    ]
+   },
+   {
+    "label": "Include comments",
+    "id": 17,
+    "role": "CheckBox",
+    "frame": [
+     1060,
+     216,
+     220,
+     22
+    ]
+   },
+   {
+    "label": "Image quality",
+    "id": 18,
+    "role": "StaticText",
+    "frame": [
+     1060,
+     254,
+     200,
+     17
+    ]
+   },
+   {
+    "label": "Image quality",
+    "id": 19,
+    "role": "Slider",
+    "frame": [
+     1060,
+     276,
+     220,
+     24
+    ]
+   },
+   {
+    "label": "Delete draft",
+    "id": 20,
+    "role": "Button",
+    "frame": [
+     380,
+     804,
+     120,
+     28
+    ]
+   }
+  ],
+  "image": "data/mocks/document.png",
+  "type": "text",
+  "id": "mock-document-7",
+  "reference": "Churn fell to 2.1%",
+  "target": [
+   380,
+   224,
+   600,
+   20
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 13
+ },
+ {
+  "elements": [
+   {
+    "id": 1,
+    "role": "StaticText",
+    "label": "Quarterly report \u2014 Draft",
+    "frame": [
+     640,
+     80,
+     300,
+     19
+    ]
+   },
+   {
+    "id": 2,
+    "role": "Button",
+    "label": "Share",
+    "frame": [
+     1100,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "id": 3,
+    "role": "Button",
+    "label": "Export\u2026",
+    "frame": [
+     1198,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "id": 4,
+    "role": "Button",
+    "label": "Save",
+    "frame": [
+     1296,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "id": 5,
+    "role": "SearchField",
+    "label": "Search",
+    "frame": [
+     360,
+     77,
+     220,
+     26
+    ]
+   },
+   {
+    "id": 6,
+    "role": "StaticText",
+    "label": "Projects",
+    "frame": [
+     136,
+     134,
+     180,
+     17
+    ]
+   },
+   {
+    "id": 7,
+    "role": "StaticText",
+    "label": "morse",
+    "frame": [
+     148,
+     164,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 8,
+    "role": "StaticText",
+    "label": "website",
+    "frame": [
+     148,
+     190,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "role": "StaticText",
+    "label": "notes",
+    "frame": [
+     148,
+     216,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 10,
+    "role": "StaticText",
+    "label": "experiments",
+    "frame": [
+     148,
+     242,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 11,
+    "role": "StaticText",
+    "label": "Q3 summary",
+    "frame": [
+     380,
+     144,
+     600,
+     29
+    ]
+   },
+   {
+    "id": 12,
+    "role": "StaticText",
+    "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan.",
+    "frame": [
+     380,
+     194,
+     600,
+     20
+    ]
+   },
+   {
+    "id": 13,
+    "role": "StaticText",
+    "label": "\u2022 Churn fell to 2.1%, the lowest since launch.",
+    "frame": [
+     380,
+     224,
+     600,
+     20
+    ]
+   },
+   {
+    "id": 14,
+    "role": "StaticText",
+    "label": "\u2022 Support tickets rose 30% after the September release.",
+    "frame": [
+     380,
+     254,
+     600,
+     20
+    ]
+   },
+   {
+    "id": 15,
+    "role": "StaticText",
+    "label": "Export settings",
+    "frame": [
+     1060,
+     144,
+     300,
+     20
+    ]
+   },
+   {
+    "id": 16,
+    "role": "PopUpButton",
+    "label": "Format: PDF",
+    "frame": [
+     1060,
+     176,
+     220,
+     26
+    ]
+   },
+   {
+    "id": 17,
+    "role": "CheckBox",
+    "label": "Include comments",
+    "frame": [
+     1060,
+     216,
+     220,
+     22
+    ]
+   },
+   {
+    "id": 18,
+    "role": "StaticText",
+    "label": "Image quality",
+    "frame": [
+     1060,
+     254,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 19,
+    "role": "Slider",
+    "label": "Image quality",
+    "frame": [
+     1060,
+     276,
+     220,
+     24
+    ]
+   },
+   {
+    "id": 20,
+    "role": "Button",
+    "label": "Delete draft",
+    "frame": [
+     380,
+     804,
+     120,
+     28
+    ]
+   }
+  ],
+  "image": "data/mocks/document.png",
+  "type": "icon",
+  "id": "mock-document-8",
+  "reference": "Image quality",
+  "target": [
+   1060,
+   276,
+   220,
+   24
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 18
+ },
+ {
+  "elements": [
+   {
+    "id": 1,
+    "role": "StaticText",
+    "label": "Quarterly report \u2014 Draft",
+    "frame": [
+     640,
+     80,
+     300,
+     19
+    ]
+   },
+   {
+    "id": 2,
+    "role": "Button",
+    "label": "Share",
+    "frame": [
+     1100,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "id": 3,
+    "role": "Button",
+    "label": "Export\u2026",
+    "frame": [
+     1198,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "id": 4,
+    "role": "Button",
+    "label": "Save",
+    "frame": [
+     1296,
+     76,
+     90,
+     28
+    ]
+   },
+   {
+    "id": 5,
+    "role": "SearchField",
+    "label": "Search",
+    "frame": [
+     360,
+     77,
+     220,
+     26
+    ]
+   },
+   {
+    "id": 6,
+    "role": "StaticText",
+    "label": "Projects",
+    "frame": [
+     136,
+     134,
+     180,
+     17
+    ]
+   },
+   {
+    "id": 7,
+    "role": "StaticText",
+    "label": "morse",
+    "frame": [
+     148,
+     164,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 8,
+    "role": "StaticText",
+    "label": "website",
+    "frame": [
+     148,
+     190,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "role": "StaticText",
+    "frame": [
+     148,
+     216,
+     170,
+     17
+    ],
+    "label": "notes"
+   },
+   {
+    "id": 10,
+    "role": "StaticText",
+    "frame": [
+     148,
+     242,
+     170,
+     17
+    ],
+    "label": "experiments"
+   },
+   {
+    "id": 11,
+    "role": "StaticText",
+    "frame": [
+     380,
+     144,
+     600,
+     29
+    ],
+    "label": "Q3 summary"
+   },
+   {
+    "id": 12,
+    "role": "StaticText",
+    "frame": [
+     380,
+     194,
+     600,
+     20
+    ],
+    "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan."
+   },
+   {
+    "id": 13,
+    "role": "StaticText",
+    "frame": [
+     380,
+     224,
+     600,
+     20
+    ],
+    "label": "\u2022 Churn fell to 2.1%, the lowest since launch."
+   },
+   {
+    "id": 14,
+    "role": "StaticText",
+    "frame": [
+     380,
+     254,
+     600,
+     20
+    ],
+    "label": "\u2022 Support tickets rose 30% after the September release."
+   },
+   {
+    "id": 15,
+    "role": "StaticText",
+    "frame": [
+     1060,
+     144,
+     300,
+     20
+    ],
+    "label": "Export settings"
+   },
+   {
+    "id": 16,
+    "role": "PopUpButton",
+    "frame": [
+     1060,
+     176,
+     220,
+     26
+    ],
+    "label": "Format: PDF"
+   },
+   {
+    "id": 17,
+    "role": "CheckBox",
+    "frame": [
+     1060,
+     216,
+     220,
+     22
+    ],
+    "label": "Include comments"
+   },
+   {
+    "id": 18,
+    "role": "StaticText",
+    "frame": [
+     1060,
+     254,
+     200,
+     17
+    ],
+    "label": "Image quality"
+   },
+   {
+    "id": 19,
+    "role": "Slider",
+    "frame": [
+     1060,
+     276,
+     220,
+     24
+    ],
+    "label": "Image quality"
+   },
+   {
+    "id": 20,
+    "role": "Button",
+    "frame": [
+     380,
+     804,
+     120,
+     28
+    ],
+    "label": "Delete draft"
+   }
+  ],
+  "image": "data/mocks/document.png",
+  "type": "text",
+  "id": "mock-document-9",
+  "reference": "notes",
+  "target": [
+   148,
+   216,
+   170,
+   17
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 9
+ },
+ {
+  "image": "data/mocks/document.png",
+  "elements": [
+   {
+    "role": "StaticText",
+    "label": "Quarterly report \u2014 Draft",
+    "frame": [
+     640,
+     80,
+     300,
+     19
+    ],
+    "id": 1
+   },
+   {
+    "role": "Button",
+    "label": "Share",
+    "frame": [
+     1100,
+     76,
+     90,
+     28
+    ],
+    "id": 2
+   },
+   {
+    "role": "Button",
+    "label": "Export\u2026",
+    "frame": [
+     1198,
+     76,
+     90,
+     28
+    ],
+    "id": 3
+   },
+   {
+    "role": "Button",
+    "label": "Save",
+    "frame": [
+     1296,
+     76,
+     90,
+     28
+    ],
+    "id": 4
+   },
+   {
+    "role": "SearchField",
+    "label": "Search",
+    "frame": [
+     360,
+     77,
+     220,
+     26
+    ],
+    "id": 5
+   },
+   {
+    "role": "StaticText",
+    "label": "Projects",
+    "frame": [
+     136,
+     134,
+     180,
+     17
+    ],
+    "id": 6
+   },
+   {
+    "role": "StaticText",
+    "label": "morse",
+    "frame": [
+     148,
+     164,
+     170,
+     17
+    ],
+    "id": 7
+   },
+   {
+    "role": "StaticText",
+    "label": "website",
+    "frame": [
+     148,
+     190,
+     170,
+     17
+    ],
+    "id": 8
+   },
+   {
+    "role": "StaticText",
+    "label": "notes",
+    "frame": [
+     148,
+     216,
+     170,
+     17
+    ],
+    "id": 9
+   },
+   {
+    "role": "StaticText",
+    "label": "experiments",
+    "frame": [
+     148,
+     242,
+     170,
+     17
+    ],
+    "id": 10
+   },
+   {
+    "role": "StaticText",
+    "label": "Q3 summary",
+    "frame": [
+     380,
+     144,
+     600,
+     29
+    ],
+    "id": 11
+   },
+   {
+    "role": "StaticText",
+    "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan.",
+    "frame": [
+     380,
+     194,
+     600,
+     20
+    ],
+    "id": 12
+   },
+   {
+    "role": "StaticText",
+    "label": "\u2022 Churn fell to 2.1%, the lowest since launch.",
+    "frame": [
+     380,
+     224,
+     600,
+     20
+    ],
+    "id": 13
+   },
+   {
+    "role": "StaticText",
+    "label": "\u2022 Support tickets rose 30% after the September release.",
+    "frame": [
+     380,
+     254,
+     600,
+     20
+    ],
+    "id": 14
+   },
+   {
+    "role": "StaticText",
+    "label": "Export settings",
+    "frame": [
+     1060,
+     144,
+     300,
+     20
+    ],
+    "id": 15
+   },
+   {
+    "role": "PopUpButton",
+    "label": "Format: PDF",
+    "frame": [
+     1060,
+     176,
+     220,
+     26
+    ],
+    "id": 16
+   },
+   {
+    "role": "CheckBox",
+    "label": "Include comments",
+    "frame": [
+     1060,
+     216,
+     220,
+     22
+    ],
+    "id": 17
+   },
+   {
+    "role": "StaticText",
+    "label": "Image quality",
+    "frame": [
+     1060,
+     254,
+     200,
+     17
+    ],
+    "id": 18
+   },
+   {
+    "role": "Slider",
+    "label": "Image quality",
+    "frame": [
+     1060,
+     276,
+     220,
+     24
+    ],
+    "id": 19
+   },
+   {
+    "role": "Button",
+    "label": "Delete draft",
+    "frame": [
+     380,
+     804,
+     120,
+     28
+    ],
+    "id": 20
+   }
+  ],
+  "type": "absent",
+  "id": "mock-document-10",
+  "reference": "Export button",
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 3
+ },
+ {
+  "image": "data/mocks/settings.png",
+  "elements": [
+   {
+    "role": "RadioButton",
+    "label": "General",
+    "frame": [
+     590,
+     84,
+     110,
+     28
+    ],
+    "id": 1
+   },
+   {
+    "role": "RadioButton",
+    "label": "Accounts",
+    "frame": [
+     705,
+     84,
+     110,
+     28
+    ],
+    "id": 2
+   },
+   {
+    "id": 3,
+    "role": "RadioButton",
+    "label": "Advanced",
+    "frame": [
+     820,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 4,
+    "role": "StaticText",
+    "label": "Name:",
+    "frame": [
+     420,
+     158,
+     140,
+     17
+    ]
+   },
+   {
+    "id": 5,
+    "role": "TextField",
+    "label": "Savi Singh",
+    "frame": [
+     570,
+     154,
+     360,
+     24
+    ]
+   },
+   {
+    "id": 6,
+    "role": "StaticText",
+    "label": "Email:",
+    "frame": [
+     420,
+     198,
+     140,
+     17
+    ]
+   },
+   {
+    "id": 7,
+    "role": "TextField",
+    "label": "savi@example.com",
+    "frame": [
+     570,
+     194,
+     360,
+     24
+    ]
+   },
+   {
+    "id": 8,
+    "role": "StaticText",
+    "label": "Appearance:",
+    "frame": [
+     420,
+     248,
+     140,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "role": "PopUpButton",
+    "label": "Light",
+    "frame": [
+     570,
+     244,
+     200,
+     26
+    ]
+   },
+   {
+    "id": 10,
+    "role": "CheckBox",
+    "label": "Launch at login",
+    "frame": [
+     570,
+     290,
+     240,
+     22
+    ]
+   },
+   {
+    "id": 11,
+    "role": "CheckBox",
+    "label": "Show in menu bar",
+    "frame": [
+     570,
+     320,
+     240,
+     22
+    ]
+   },
+   {
+    "id": 12,
+    "role": "Button",
+    "label": "Reset to Defaults",
+    "frame": [
+     420,
+     804,
+     160,
+     28
+    ]
+   },
+   {
+    "id": 13,
+    "role": "Button",
+    "label": "Cancel",
+    "frame": [
+     1160,
+     804,
+     100,
+     28
+    ]
+   },
+   {
+    "id": 14,
+    "role": "Button",
+    "label": "Apply",
+    "frame": [
+     1270,
+     804,
+     100,
+     28
+    ]
+   }
+  ],
+  "type": "text",
+  "id": "mock-settings-1",
+  "reference": "Accounts",
+  "target": [
+   705,
+   84,
+   110,
+   28
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 2
+ },
+ {
+  "elements": [
+   {
+    "role": "RadioButton",
+    "frame": [
+     590,
+     84,
+     110,
+     28
+    ],
+    "label": "General",
+    "id": 1
+   },
+   {
+    "role": "RadioButton",
+    "frame": [
+     705,
+     84,
+     110,
+     28
+    ],
+    "label": "Accounts",
+    "id": 2
+   },
+   {
+    "role": "RadioButton",
+    "frame": [
+     820,
+     84,
+     110,
+     28
+    ],
+    "label": "Advanced",
+    "id": 3
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     420,
+     158,
+     140,
+     17
+    ],
+    "label": "Name:",
+    "id": 4
+   },
+   {
+    "role": "TextField",
+    "frame": [
+     570,
+     154,
+     360,
+     24
+    ],
+    "label": "Savi Singh",
+    "id": 5
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     420,
+     198,
+     140,
+     17
+    ],
+    "label": "Email:",
+    "id": 6
+   },
+   {
+    "role": "TextField",
+    "frame": [
+     570,
+     194,
+     360,
+     24
+    ],
+    "label": "savi@example.com",
+    "id": 7
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     420,
+     248,
+     140,
+     17
+    ],
+    "label": "Appearance:",
+    "id": 8
+   },
+   {
+    "role": "PopUpButton",
+    "frame": [
+     570,
+     244,
+     200,
+     26
+    ],
+    "label": "Light",
+    "id": 9
+   },
+   {
+    "role": "CheckBox",
+    "frame": [
+     570,
+     290,
+     240,
+     22
+    ],
+    "label": "Launch at login",
+    "id": 10
+   },
+   {
+    "role": "CheckBox",
+    "frame": [
+     570,
+     320,
+     240,
+     22
+    ],
+    "label": "Show in menu bar",
+    "id": 11
+   },
+   {
+    "role": "Button",
+    "frame": [
+     420,
+     804,
+     160,
+     28
+    ],
+    "label": "Reset to Defaults",
+    "id": 12
+   },
+   {
+    "role": "Button",
+    "frame": [
+     1160,
+     804,
+     100,
+     28
+    ],
+    "label": "Cancel",
+    "id": 13
+   },
+   {
+    "role": "Button",
+    "frame": [
+     1270,
+     804,
+     100,
+     28
+    ],
+    "label": "Apply",
+    "id": 14
+   }
+  ],
+  "image": "data/mocks/settings.png",
+  "type": "text",
+  "id": "mock-settings-2",
+  "reference": "Name:",
+  "target": [
+   570,
+   154,
+   360,
+   24
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 4
+ },
+ {
+  "elements": [
+   {
+    "role": "RadioButton",
+    "frame": [
+     590,
+     84,
+     110,
+     28
+    ],
+    "label": "General",
+    "id": 1
+   },
+   {
+    "role": "RadioButton",
+    "frame": [
+     705,
+     84,
+     110,
+     28
+    ],
+    "label": "Accounts",
+    "id": 2
+   },
+   {
+    "role": "RadioButton",
+    "frame": [
+     820,
+     84,
+     110,
+     28
+    ],
+    "label": "Advanced",
+    "id": 3
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     420,
+     158,
+     140,
+     17
+    ],
+    "label": "Name:",
+    "id": 4
+   },
+   {
+    "role": "TextField",
+    "frame": [
+     570,
+     154,
+     360,
+     24
+    ],
+    "label": "Savi Singh",
+    "id": 5
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     420,
+     198,
+     140,
+     17
+    ],
+    "label": "Email:",
+    "id": 6
+   },
+   {
+    "role": "TextField",
+    "frame": [
+     570,
+     194,
+     360,
+     24
+    ],
+    "label": "savi@example.com",
+    "id": 7
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     420,
+     248,
+     140,
+     17
+    ],
+    "label": "Appearance:",
+    "id": 8
+   },
+   {
+    "role": "PopUpButton",
+    "frame": [
+     570,
+     244,
+     200,
+     26
+    ],
+    "label": "Light",
+    "id": 9
+   },
+   {
+    "role": "CheckBox",
+    "frame": [
+     570,
+     290,
+     240,
+     22
+    ],
+    "label": "Launch at login",
+    "id": 10
+   },
+   {
+    "role": "CheckBox",
+    "frame": [
+     570,
+     320,
+     240,
+     22
+    ],
+    "label": "Show in menu bar",
+    "id": 11
+   },
+   {
+    "role": "Button",
+    "frame": [
+     420,
+     804,
+     160,
+     28
+    ],
+    "label": "Reset to Defaults",
+    "id": 12
+   },
+   {
+    "id": 13,
+    "frame": [
+     1160,
+     804,
+     100,
+     28
+    ],
+    "role": "Button",
+    "label": "Cancel"
+   },
+   {
+    "id": 14,
+    "frame": [
+     1270,
+     804,
+     100,
+     28
+    ],
+    "role": "Button",
+    "label": "Apply"
+   }
+  ],
+  "image": "data/mocks/settings.png",
+  "type": "text",
+  "id": "mock-settings-3",
+  "reference": "Email:",
+  "target": [
+   570,
+   194,
+   360,
+   24
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 6
+ },
+ {
+  "elements": [
+   {
+    "id": 1,
+    "role": "RadioButton",
+    "label": "General",
+    "frame": [
+     590,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 2,
+    "role": "RadioButton",
+    "label": "Accounts",
+    "frame": [
+     705,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 3,
+    "role": "RadioButton",
+    "label": "Advanced",
+    "frame": [
+     820,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 4,
+    "role": "StaticText",
+    "label": "Name:",
+    "frame": [
+     420,
+     158,
+     140,
+     17
+    ]
+   },
+   {
+    "id": 5,
+    "role": "TextField",
+    "label": "Savi Singh",
+    "frame": [
+     570,
+     154,
+     360,
+     24
+    ]
+   },
+   {
+    "id": 6,
+    "role": "StaticText",
+    "label": "Email:",
+    "frame": [
+     420,
+     198,
+     140,
+     17
+    ]
+   },
+   {
+    "id": 7,
+    "role": "TextField",
+    "label": "savi@example.com",
+    "frame": [
+     570,
+     194,
+     360,
+     24
+    ]
+   },
+   {
+    "id": 8,
+    "role": "StaticText",
+    "label": "Appearance:",
+    "frame": [
+     420,
+     248,
+     140,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "role": "PopUpButton",
+    "label": "Light",
+    "frame": [
+     570,
+     244,
+     200,
+     26
+    ]
+   },
+   {
+    "id": 10,
+    "role": "CheckBox",
+    "label": "Launch at login",
+    "frame": [
+     570,
+     290,
+     240,
+     22
+    ]
+   },
+   {
+    "id": 11,
+    "role": "CheckBox",
+    "label": "Show in menu bar",
+    "frame": [
+     570,
+     320,
+     240,
+     22
+    ]
+   },
+   {
+    "id": 12,
+    "role": "Button",
+    "label": "Reset to Defaults",
+    "frame": [
+     420,
+     804,
+     160,
+     28
+    ]
+   },
+   {
+    "id": 13,
+    "role": "Button",
+    "label": "Cancel",
+    "frame": [
+     1160,
+     804,
+     100,
+     28
+    ]
+   },
+   {
+    "id": 14,
+    "role": "Button",
+    "label": "Apply",
+    "frame": [
+     1270,
+     804,
+     100,
+     28
+    ]
+   }
+  ],
+  "image": "data/mocks/settings.png",
+  "type": "text",
+  "id": "mock-settings-4",
+  "reference": "Appearance:",
+  "target": [
+   570,
+   244,
+   200,
+   26
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 9
+ },
+ {
+  "elements": [
+   {
+    "id": 1,
+    "role": "RadioButton",
+    "label": "General",
+    "frame": [
+     590,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 2,
+    "role": "RadioButton",
+    "label": "Accounts",
+    "frame": [
+     705,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 3,
+    "role": "RadioButton",
+    "label": "Advanced",
+    "frame": [
+     820,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 4,
+    "role": "StaticText",
+    "label": "Name:",
+    "frame": [
+     420,
+     158,
+     140,
+     17
+    ]
+   },
+   {
+    "id": 5,
+    "role": "TextField",
+    "label": "Savi Singh",
+    "frame": [
+     570,
+     154,
+     360,
+     24
+    ]
+   },
+   {
+    "id": 6,
+    "role": "StaticText",
+    "label": "Email:",
+    "frame": [
+     420,
+     198,
+     140,
+     17
+    ]
+   },
+   {
+    "id": 7,
+    "role": "TextField",
+    "label": "savi@example.com",
+    "frame": [
+     570,
+     194,
+     360,
+     24
+    ]
+   },
+   {
+    "id": 8,
+    "role": "StaticText",
+    "label": "Appearance:",
+    "frame": [
+     420,
+     248,
+     140,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "role": "PopUpButton",
+    "label": "Light",
+    "frame": [
+     570,
+     244,
+     200,
+     26
+    ]
+   },
+   {
+    "id": 10,
+    "role": "CheckBox",
+    "label": "Launch at login",
+    "frame": [
+     570,
+     290,
+     240,
+     22
+    ]
+   },
+   {
+    "id": 11,
+    "role": "CheckBox",
+    "label": "Show in menu bar",
+    "frame": [
+     570,
+     320,
+     240,
+     22
+    ]
+   },
+   {
+    "id": 12,
+    "role": "Button",
+    "label": "Reset to Defaults",
+    "frame": [
+     420,
+     804,
+     160,
+     28
+    ]
+   },
+   {
+    "id": 13,
+    "role": "Button",
+    "label": "Cancel",
+    "frame": [
+     1160,
+     804,
+     100,
+     28
+    ]
+   },
+   {
+    "id": 14,
+    "role": "Button",
+    "label": "Apply",
+    "frame": [
+     1270,
+     804,
+     100,
+     28
+    ]
+   }
+  ],
+  "image": "data/mocks/settings.png",
+  "type": "text",
+  "id": "mock-settings-5",
+  "reference": "Launch at login",
+  "target": [
+   570,
+   290,
+   240,
+   22
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 10
+ },
+ {
+  "elements": [
+   {
+    "id": 1,
+    "role": "RadioButton",
+    "label": "General",
+    "frame": [
+     590,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 2,
+    "role": "RadioButton",
+    "label": "Accounts",
+    "frame": [
+     705,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 3,
+    "role": "RadioButton",
+    "label": "Advanced",
+    "frame": [
+     820,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 4,
+    "role": "StaticText",
+    "label": "Name:",
+    "frame": [
+     420,
+     158,
+     140,
+     17
+    ]
+   },
+   {
+    "role": "TextField",
+    "frame": [
+     570,
+     154,
+     360,
+     24
+    ],
+    "label": "Savi Singh",
+    "id": 5
+   },
+   {
+    "role": "StaticText",
+    "frame": [
+     420,
+     198,
+     140,
+     17
+    ],
+    "label": "Email:",
+    "id": 6
+   },
+   {
+    "role": "TextField",
+    "label": "savi@example.com",
+    "frame": [
+     570,
+     194,
+     360,
+     24
+    ],
+    "id": 7
+   },
+   {
+    "role": "StaticText",
+    "label": "Appearance:",
+    "frame": [
+     420,
+     248,
+     140,
+     17
+    ],
+    "id": 8
+   },
+   {
+    "role": "PopUpButton",
+    "label": "Light",
+    "frame": [
+     570,
+     244,
+     200,
+     26
+    ],
+    "id": 9
+   },
+   {
+    "role": "CheckBox",
+    "label": "Launch at login",
+    "frame": [
+     570,
+     290,
+     240,
+     22
+    ],
+    "id": 10
+   },
+   {
+    "role": "CheckBox",
+    "label": "Show in menu bar",
+    "frame": [
+     570,
+     320,
+     240,
+     22
+    ],
+    "id": 11
+   },
+   {
+    "role": "Button",
+    "label": "Reset to Defaults",
+    "frame": [
+     420,
+     804,
+     160,
+     28
+    ],
+    "id": 12
+   },
+   {
+    "role": "Button",
+    "label": "Cancel",
+    "frame": [
+     1160,
+     804,
+     100,
+     28
+    ],
+    "id": 13
+   },
+   {
+    "role": "Button",
+    "label": "Apply",
+    "frame": [
+     1270,
+     804,
+     100,
+     28
+    ],
+    "id": 14
+   }
+  ],
+  "image": "data/mocks/settings.png",
+  "type": "text",
+  "id": "mock-settings-6",
+  "reference": "Reset to Defaults",
+  "target": [
+   420,
+   804,
+   160,
+   28
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 12
+ },
+ {
+  "image": "data/mocks/settings.png",
+  "elements": [
+   {
+    "role": "RadioButton",
+    "label": "General",
+    "id": 1,
+    "frame": [
+     590,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "role": "RadioButton",
+    "label": "Accounts",
+    "id": 2,
+    "frame": [
+     705,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "role": "RadioButton",
+    "label": "Advanced",
+    "id": 3,
+    "frame": [
+     820,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "role": "StaticText",
+    "label": "Name:",
+    "id": 4,
+    "frame": [
+     420,
+     158,
+     140,
+     17
+    ]
+   },
+   {
+    "role": "TextField",
+    "label": "Savi Singh",
+    "id": 5,
+    "frame": [
+     570,
+     154,
+     360,
+     24
+    ]
+   },
+   {
+    "role": "StaticText",
+    "label": "Email:",
+    "id": 6,
+    "frame": [
+     420,
+     198,
+     140,
+     17
+    ]
+   },
+   {
+    "role": "TextField",
+    "label": "savi@example.com",
+    "id": 7,
+    "frame": [
+     570,
+     194,
+     360,
+     24
+    ]
+   },
+   {
+    "role": "StaticText",
+    "label": "Appearance:",
+    "id": 8,
+    "frame": [
+     420,
+     248,
+     140,
+     17
+    ]
+   },
+   {
+    "role": "PopUpButton",
+    "label": "Light",
+    "id": 9,
+    "frame": [
+     570,
+     244,
+     200,
+     26
+    ]
+   },
+   {
+    "role": "CheckBox",
+    "label": "Launch at login",
+    "id": 10,
+    "frame": [
+     570,
+     290,
+     240,
+     22
+    ]
+   },
+   {
+    "role": "CheckBox",
+    "label": "Show in menu bar",
+    "id": 11,
+    "frame": [
+     570,
+     320,
+     240,
+     22
+    ]
+   },
+   {
+    "role": "Button",
+    "label": "Reset to Defaults",
+    "id": 12,
+    "frame": [
+     420,
+     804,
+     160,
+     28
+    ]
+   },
+   {
+    "role": "Button",
+    "label": "Cancel",
+    "id": 13,
+    "frame": [
+     1160,
+     804,
+     100,
+     28
+    ]
+   },
+   {
+    "role": "Button",
+    "label": "Apply",
+    "id": 14,
+    "frame": [
+     1270,
+     804,
+     100,
+     28
+    ]
+   }
+  ],
+  "type": "text",
+  "id": "mock-settings-7",
+  "reference": "Apply",
+  "target": [
+   1270,
+   804,
+   100,
+   28
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 14
+ },
+ {
+  "image": "data/mocks/settings.png",
+  "elements": [
+   {
+    "role": "RadioButton",
+    "label": "General",
+    "id": 1,
+    "frame": [
+     590,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "role": "RadioButton",
+    "label": "Accounts",
+    "id": 2,
+    "frame": [
+     705,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "role": "RadioButton",
+    "label": "Advanced",
+    "id": 3,
+    "frame": [
+     820,
+     84,
+     110,
+     28
+    ]
+   },
+   {
+    "role": "StaticText",
+    "label": "Name:",
+    "id": 4,
+    "frame": [
+     420,
+     158,
+     140,
+     17
+    ]
+   },
+   {
+    "role": "TextField",
+    "label": "Savi Singh",
+    "id": 5,
+    "frame": [
+     570,
+     154,
+     360,
+     24
+    ]
+   },
+   {
+    "role": "StaticText",
+    "label": "Email:",
+    "id": 6,
+    "frame": [
+     420,
+     198,
+     140,
+     17
+    ]
+   },
+   {
+    "role": "TextField",
+    "label": "savi@example.com",
+    "id": 7,
+    "frame": [
+     570,
+     194,
+     360,
+     24
+    ]
+   },
+   {
+    "role": "StaticText",
+    "label": "Appearance:",
+    "id": 8,
+    "frame": [
+     420,
+     248,
+     140,
+     17
+    ]
+   },
+   {
+    "role": "PopUpButton",
+    "label": "Light",
+    "id": 9,
+    "frame": [
+     570,
+     244,
+     200,
+     26
+    ]
+   },
+   {
+    "role": "CheckBox",
+    "label": "Launch at login",
+    "id": 10,
+    "frame": [
+     570,
+     290,
+     240,
+     22
+    ]
+   },
+   {
+    "role": "CheckBox",
+    "label": "Show in menu bar",
+    "id": 11,
+    "frame": [
+     570,
+     320,
+     240,
+     22
+    ]
+   },
+   {
+    "role": "Button",
+    "label": "Reset to Defaults",
+    "id": 12,
+    "frame": [
+     420,
+     804,
+     160,
+     28
+    ]
+   },
+   {
+    "role": "Button",
+    "label": "Cancel",
+    "id": 13,
+    "frame": [
+     1160,
+     804,
+     100,
+     28
+    ]
+   },
+   {
+    "role": "Button",
+    "label": "Apply",
+    "id": 14,
+    "frame": [
+     1270,
+     804,
+     100,
+     28
+    ]
+   }
+  ],
+  "type": "text",
+  "id": "mock-settings-8",
+  "reference": "Cancel",
+  "target": [
+   1160,
+   804,
+   100,
+   28
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 13
+ },
+ {
+  "elements": [
+   {
+    "role": "RadioButton",
+    "label": "General",
+    "frame": [
+     590,
+     84,
+     110,
+     28
+    ],
+    "id": 1
+   },
+   {
+    "role": "RadioButton",
+    "label": "Accounts",
+    "frame": [
+     705,
+     84,
+     110,
+     28
+    ],
+    "id": 2
+   },
+   {
+    "role": "RadioButton",
+    "label": "Advanced",
+    "frame": [
+     820,
+     84,
+     110,
+     28
+    ],
+    "id": 3
+   },
+   {
+    "role": "StaticText",
+    "label": "Name:",
+    "frame": [
+     420,
+     158,
+     140,
+     17
+    ],
+    "id": 4
+   },
+   {
+    "role": "TextField",
+    "label": "Savi Singh",
+    "frame": [
+     570,
+     154,
+     360,
+     24
+    ],
+    "id": 5
+   },
+   {
+    "role": "StaticText",
+    "label": "Email:",
+    "frame": [
+     420,
+     198,
+     140,
+     17
+    ],
+    "id": 6
+   },
+   {
+    "role": "TextField",
+    "label": "savi@example.com",
+    "frame": [
+     570,
+     194,
+     360,
+     24
+    ],
+    "id": 7
+   },
+   {
+    "role": "StaticText",
+    "label": "Appearance:",
+    "frame": [
+     420,
+     248,
+     140,
+     17
+    ],
+    "id": 8
+   },
+   {
+    "role": "PopUpButton",
+    "label": "Light",
+    "frame": [
+     570,
+     244,
+     200,
+     26
+    ],
+    "id": 9
+   },
+   {
+    "role": "CheckBox",
+    "label": "Launch at login",
+    "frame": [
+     570,
+     290,
+     240,
+     22
+    ],
+    "id": 10
+   },
+   {
+    "role": "CheckBox",
+    "label": "Show in menu bar",
+    "frame": [
+     570,
+     320,
+     240,
+     22
+    ],
+    "id": 11
+   },
+   {
+    "role": "Button",
+    "label": "Reset to Defaults",
+    "frame": [
+     420,
+     804,
+     160,
+     28
+    ],
+    "id": 12
+   },
+   {
+    "role": "Button",
+    "label": "Cancel",
+    "frame": [
+     1160,
+     804,
+     100,
+     28
+    ],
+    "id": 13
+   },
+   {
+    "role": "Button",
+    "label": "Apply",
+    "frame": [
+     1270,
+     804,
+     100,
+     28
+    ],
+    "id": 14
+   }
+  ],
+  "image": "data/mocks/settings.png",
+  "type": "absent",
+  "id": "mock-settings-9",
+  "reference": "",
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": null
+ },
+ {
+  "elements": [
+   {
+    "role": "TextArea",
+    "label": "savi@mini morse % git push origin main\ngit@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\nsavi@mini morse % swift build\nBuilding for debugging...\nSources/App/Model.swift:42:17: error: cannot find 'recorder' in scope\nerror: build failed\nsavi@mini morse % ",
+    "frame": [
+     120,
+     94,
+     1280,
+     770
+    ],
+    "id": 1
+   },
+   {
+    "role": "StaticText",
+    "label": "morse \u2014 zsh \u2014 120\u00d740",
+    "frame": [
+     660,
+     70,
+     240,
+     16
+    ],
+    "id": 2
+   }
+  ],
+  "image": "data/mocks/terminal.png",
+  "type": "text",
+  "id": "mock-terminal-1",
+  "reference": "Permission denied (publickey).",
+  "target": [
+   264.578125,
+   124,
+   136.6142578125,
+   16
+  ],
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "element": 1
+ },
+ {
+  "source": "mock",
+  "id": "mock-terminal-2",
+  "elements": [
+   {
+    "role": "TextArea",
+    "label": "savi@mini morse % git push origin main\ngit@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\nsavi@mini morse % swift build\nBuilding for debugging...\nSources/App/Model.swift:42:17: error: cannot find 'recorder' in scope\nerror: build failed\nsavi@mini morse % ",
+    "frame": [
+     120,
+     94,
+     1280,
+     770
+    ],
+    "id": 1
+   },
+   {
+    "role": "StaticText",
+    "label": "morse \u2014 zsh \u2014 120\u00d740",
+    "frame": [
+     660,
+     70,
+     240,
+     16
+    ],
+    "id": 2
+   }
+  ],
+  "image": "data/mocks/terminal.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "fatal: Could not read from remote repository",
+  "target": [
+   136,
+   144,
+   361.6259765625,
+   16
+  ],
+  "element": 1
+ },
+ {
+  "source": "mock",
+  "id": "mock-terminal-3",
+  "elements": [
+   {
+    "role": "TextArea",
+    "label": "savi@mini morse % git push origin main\ngit@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\nsavi@mini morse % swift build\nBuilding for debugging...\nSources/App/Model.swift:42:17: error: cannot find 'recorder' in scope\nerror: build failed\nsavi@mini morse % ",
+    "frame": [
+     120,
+     94,
+     1280,
+     770
+    ],
+    "id": 1
+   },
+   {
+    "role": "StaticText",
+    "label": "morse \u2014 zsh \u2014 120\u00d740",
+    "frame": [
+     660,
+     70,
+     240,
+     16
+    ],
+    "id": 2
+   }
+  ],
+  "image": "data/mocks/terminal.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "",
+  "target": [
+   441.373046875,
+   264,
+   249.1201171875,
+   16
+  ],
+  "element": null
+ },
+ {
+  "source": "mock",
+  "id": "mock-terminal-4",
+  "elements": [
+   {
+    "role": "TextArea",
+    "label": "savi@mini morse % git push origin main\ngit@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\nsavi@mini morse % swift build\nBuilding for debugging...\nSources/App/Model.swift:42:17: error: cannot find 'recorder' in scope\nerror: build failed\nsavi@mini morse % ",
+    "frame": [
+     120,
+     94,
+     1280,
+     770
+    ],
+    "id": 1
+   },
+   {
+    "role": "StaticText",
+    "label": "morse \u2014 zsh \u2014 120\u00d740",
+    "frame": [
+     660,
+     70,
+     240,
+     16
+    ],
+    "id": 2
+   }
+  ],
+  "image": "data/mocks/terminal.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "",
+  "target": [
+   232.43359375,
+   264,
+   112.505859375,
+   16
+  ],
+  "element": null
+ },
+ {
+  "source": "mock",
+  "id": "mock-terminal-5",
+  "elements": [
+   {
+    "role": "TextArea",
+    "label": "savi@mini morse % git push origin main\ngit@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\nsavi@mini morse % swift build\nBuilding for debugging...\nSources/App/Model.swift:42:17: error: cannot find 'recorder' in scope\nerror: build failed\nsavi@mini morse % ",
+    "frame": [
+     120,
+     94,
+     1280,
+     770
+    ],
+    "id": 1
+   },
+   {
+    "role": "StaticText",
+    "label": "morse \u2014 zsh \u2014 120\u00d740",
+    "frame": [
+     660,
+     70,
+     240,
+     16
+    ],
+    "id": 2
+   }
+  ],
+  "image": "data/mocks/terminal.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "error: build failed",
+  "target": [
+   136,
+   284,
+   152.6865234375,
+   16
+  ],
+  "element": 1
+ },
+ {
+  "source": "mock",
+  "id": "mock-terminal-6",
+  "elements": [
+   {
+    "role": "TextArea",
+    "label": "savi@mini morse % git push origin main\ngit@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\nsavi@mini morse % swift build\nBuilding for debugging...\nSources/App/Model.swift:42:17: error: cannot find 'recorder' in scope\nerror: build failed\nsavi@mini morse % ",
+    "frame": [
+     120,
+     94,
+     1280,
+     770
+    ],
+    "id": 1
+   },
+   {
+    "role": "StaticText",
+    "label": "morse \u2014 zsh \u2014 120\u00d740",
+    "frame": [
+     660,
+     70,
+     240,
+     16
+    ],
+    "id": 2
+   }
+  ],
+  "image": "data/mocks/terminal.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "git push origin main",
+  "target": [
+   280.650390625,
+   104,
+   160.72265625,
+   16
+  ],
+  "element": 1
+ },
+ {
+  "source": "mock",
+  "id": "mock-terminal-7",
+  "elements": [
+   {
+    "role": "TextArea",
+    "label": "savi@mini morse % git push origin main\ngit@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\nsavi@mini morse % swift build\nBuilding for debugging...\nSources/App/Model.swift:42:17: error: cannot find 'recorder' in scope\nerror: build failed\nsavi@mini morse % ",
+    "frame": [
+     120,
+     94,
+     1280,
+     770
+    ],
+    "id": 1
+   },
+   {
+    "role": "StaticText",
+    "label": "morse \u2014 zsh \u2014 120\u00d740",
+    "frame": [
+     660,
+     70,
+     240,
+     16
+    ],
+    "id": 2
+   }
+  ],
+  "image": "data/mocks/terminal.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "absent",
+  "reference": "",
+  "element": null
+ },
+ {
+  "source": "mock",
+  "id": "mock-webpage-1",
+  "elements": [
+   {
+    "role": "Button",
+    "label": "Back",
+    "frame": [
+     136,
+     76,
+     32,
+     26
+    ],
+    "id": 1
+   },
+   {
+    "role": "Button",
+    "label": "Reload this page",
+    "frame": [
+     176,
+     76,
+     32,
+     26
+    ],
+    "id": 2
+   },
+   {
+    "role": "TextField",
+    "label": "acme.dev/pricing",
+    "frame": [
+     500,
+     76,
+     520,
+     26
+    ],
+    "id": 3
+   }
+  ],
+  "image": "data/mocks/webpage.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "per seat / month",
+  "target": [
+   624,
+   588,
+   156.1875,
+   20
+  ],
+  "element": 12
+ },
+ {
+  "source": "mock",
+  "id": "mock-webpage-2",
+  "elements": [
+   {
+    "role": "Button",
+    "label": "Back",
+    "frame": [
+     136,
+     76,
+     32,
+     26
+    ],
+    "id": 1
+   },
+   {
+    "role": "Button",
+    "label": "Reload this page",
+    "frame": [
+     176,
+     76,
+     32,
+     26
+    ],
+    "id": 2
+   },
+   {
+    "role": "TextField",
+    "label": "acme.dev/pricing",
+    "frame": [
+     500,
+     76,
+     520,
+     26
+    ],
+    "id": 3
+   }
+  ],
+  "image": "data/mocks/webpage.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "Back",
+  "target": [
+   780,
+   144,
+   48.840102553367615,
+   19
+  ],
+  "element": 1
+ },
+ {
+  "source": "mock",
+  "elements": [
+   {
+    "frame": [
+     136,
+     76,
+     32,
+     26
+    ],
+    "id": 1,
+    "role": "Button",
+    "label": "Back"
+   },
+   {
+    "frame": [
+     176,
+     76,
+     32,
+     26
+    ],
+    "id": 2,
+    "role": "Button",
+    "label": "Reload this page"
+   },
+   {
+    "role": "TextField",
+    "id": 3,
+    "frame": [
+     500,
+     76,
+     520,
+     26
+    ],
+    "label": "acme.dev/pricing"
+   }
+  ],
+  "id": "mock-webpage-3",
+  "image": "data/mocks/webpage.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "Docs",
+  "target": [
+   880,
+   144,
+   35.73040544986725,
+   19
+  ],
+  "element": 1
+ },
+ {
+  "id": "mock-webpage-4",
+  "elements": [
+   {
+    "label": "Back",
+    "frame": [
+     136,
+     76,
+     32,
+     26
+    ],
+    "id": 1,
+    "role": "Button"
+   },
+   {
+    "label": "Reload this page",
+    "frame": [
+     176,
+     76,
+     32,
+     26
+    ],
+    "id": 2,
+    "role": "Button"
+   },
+   {
+    "label": "acme.dev/pricing",
+    "frame": [
+     500,
+     76,
+     520,
+     26
+    ],
+    "id": 3,
+    "role": "TextField"
+   }
+  ],
+  "source": "mock",
+  "image": "data/mocks/webpage.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "Sign in",
+  "target": [
+   1263,
+   144,
+   47.39170789718628,
+   19
+  ],
+  "element": 12
+ },
+ {
+  "id": "mock-webpage-5",
+  "elements": [
+   {
+    "label": "Back",
+    "frame": [
+     136,
+     76,
+     32,
+     26
+    ],
+    "id": 1,
+    "role": "Button"
+   },
+   {
+    "label": "Reload this page",
+    "frame": [
+     176,
+     76,
+     32,
+     26
+    ],
+    "id": 2,
+    "role": "Button"
+   },
+   {
+    "label": "acme.dev/pricing",
+    "frame": [
+     500,
+     76,
+     520,
+     26
+    ],
+    "id": 3,
+    "role": "TextField"
+   }
+  ],
+  "source": "mock",
+  "image": "data/mocks/webpage.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "Ship faster with Acme",
+  "target": [
+   240,
+   264,
+   482.84765625,
+   56
+  ],
+  "element": 1
+ },
+ {
+  "id": "mock-webpage-6",
+  "elements": [
+   {
+    "label": "Back",
+    "frame": [
+     136,
+     76,
+     32,
+     26
+    ],
+    "id": 1,
+    "role": "Button"
+   },
+   {
+    "label": "Reload this page",
+    "frame": [
+     176,
+     76,
+     32,
+     26
+    ],
+    "id": 2,
+    "role": "Button"
+   },
+   {
+    "label": "acme.dev/pricing",
+    "frame": [
+     500,
+     76,
+     520,
+     26
+    ],
+    "id": 3,
+    "role": "TextField"
+   }
+  ],
+  "source": "mock",
+  "image": "data/mocks/webpage.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "Start free trial button",
+  "target": [
+   276,
+   417,
+   110.32094144821167,
+   20
+  ],
+  "element": 1
+ },
+ {
+  "id": "mock-webpage-7",
+  "elements": [
+   {
+    "label": "Back",
+    "frame": [
+     136,
+     76,
+     32,
+     26
+    ],
+    "id": 1,
+    "role": "Button"
+   },
+   {
+    "label": "Reload this page",
+    "frame": [
+     176,
+     76,
+     32,
+     26
+    ],
+    "id": 2,
+    "role": "Button"
+   },
+   {
+    "label": "acme.dev/pricing",
+    "frame": [
+     500,
+     76,
+     520,
+     26
+    ],
+    "id": 3,
+    "role": "TextField"
+   }
+  ],
+  "source": "mock",
+  "image": "data/mocks/webpage.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "icon",
+  "reference": "Reload this page",
+  "target": [
+   176,
+   76,
+   32,
+   26
+  ],
+  "element": 2
+ },
+ {
+  "id": "mock-webpage-8",
+  "elements": [
+   {
+    "label": "Back",
+    "frame": [
+     136,
+     76,
+     32,
+     26
+    ],
+    "id": 1,
+    "role": "Button"
+   },
+   {
+    "label": "Reload this page",
+    "frame": [
+     176,
+     76,
+     32,
+     26
+    ],
+    "id": 2,
+    "role": "Button"
+   },
+   {
+    "label": "acme.dev/pricing",
+    "frame": [
+     500,
+     76,
+     520,
+     26
+    ],
+    "id": 3,
+    "role": "TextField"
+   }
+  ],
+  "source": "mock",
+  "image": "data/mocks/webpage.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "icon",
+  "reference": "address bar",
+  "target": [
+   500,
+   76,
+   520,
+   26
+  ],
+  "element": 3
+ },
+ {
+  "id": "mock-webpage-9",
+  "elements": [
+   {
+    "label": "Back",
+    "frame": [
+     136,
+     76,
+     32,
+     26
+    ],
+    "id": 1,
+    "role": "Button"
+   },
+   {
+    "label": "Reload this page",
+    "frame": [
+     176,
+     76,
+     32,
+     26
+    ],
+    "id": 2,
+    "role": "Button"
+   },
+   {
+    "label": "acme.dev/pricing",
+    "frame": [
+     500,
+     76,
+     520,
+     26
+    ],
+    "id": 3,
+    "role": "TextField"
+   }
+  ],
+  "source": "mock",
+  "image": "data/mocks/webpage.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "absent",
+  "reference": "",
+  "element": null
+ },
+ {
+  "id": "mock-dialog-1",
+  "elements": [
+   {
+    "label": "Document",
+    "frame": [
+     540,
+     94,
+     48,
+     48
+    ],
+    "id": 1,
+    "role": "Image"
+   },
+   {
+    "label": "Do you want to save the changes you made to \u201cReport\u201d?",
+    "frame": [
+     608,
+     94,
+     380,
+     17
+    ],
+    "id": 2,
+    "role": "StaticText"
+   },
+   {
+    "label": "Your changes will be lost if you don't save them.",
+    "frame": [
+     608,
+     120,
+     380,
+     16
+    ],
+    "id": 3,
+    "role": "StaticText"
+   },
+   {
+    "label": "Don't Save",
+    "frame": [
+     540,
+     224,
+     110,
+     28
+    ],
+    "id": 4,
+    "role": "Button"
+   },
+   {
+    "label": "Cancel",
+    "frame": [
+     780,
+     224,
+     100,
+     28
+    ],
+    "id": 5,
+    "role": "Button"
+   },
+   {
+    "label": "Save",
+    "frame": [
+     890,
+     224,
+     100,
+     28
+    ],
+    "id": 6,
+    "role": "Button"
+   }
+  ],
+  "source": "mock",
+  "image": "data/mocks/dialog.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "Save",
+  "target": [
+   890,
+   224,
+   100,
+   28
+  ],
+  "element": 6
+ },
+ {
+  "id": "mock-dialog-2",
+  "elements": [
+   {
+    "label": "Document",
+    "frame": [
+     540,
+     94,
+     48,
+     48
+    ],
+    "id": 1,
+    "role": "Image"
+   },
+   {
+    "label": "Do you want to save the changes you made to \u201cReport\u201d?",
+    "frame": [
+     608,
+     94,
+     380,
+     17
+    ],
+    "id": 2,
+    "role": "StaticText"
+   },
+   {
+    "label": "Your changes will be lost if you don't save them.",
+    "frame": [
+     608,
+     120,
+     380,
+     16
+    ],
+    "id": 3,
+    "role": "StaticText"
+   },
+   {
+    "label": "Don't Save",
+    "frame": [
+     540,
+     224,
+     110,
+     28
+    ],
+    "id": 4,
+    "role": "Button"
+   },
+   {
+    "label": "Cancel",
+    "frame": [
+     780,
+     224,
+     100,
+     28
+    ],
+    "id": 5,
+    "role": "Button"
+   },
+   {
+    "label": "Save",
+    "frame": [
+     890,
+     224,
+     100,
+     28
+    ],
+    "id": 6,
+    "role": "Button"
+   }
+  ],
+  "source": "mock",
+  "image": "data/mocks/dialog.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "Don't Save",
+  "target": [
+   540,
+   224,
+   110,
+   28
+  ],
+  "element": 4
+ },
+ {
+  "id": "mock-dialog-3",
+  "elements": [
+   {
+    "label": "Document",
+    "frame": [
+     540,
+     94,
+     48,
+     48
+    ],
+    "id": 1,
+    "role": "Image"
+   },
+   {
+    "label": "Do you want to save the changes you made to \u201cReport\u201d?",
+    "frame": [
+     608,
+     94,
+     380,
+     17
+    ],
+    "id": 2,
+    "role": "StaticText"
+   },
+   {
+    "label": "Your changes will be lost if you don't save them.",
+    "frame": [
+     608,
+     120,
+     380,
+     16
+    ],
+    "id": 3,
+    "role": "StaticText"
+   },
+   {
+    "label": "Don't Save",
+    "frame": [
+     540,
+     224,
+     110,
+     28
+    ],
+    "id": 4,
+    "role": "Button"
+   },
+   {
+    "label": "Cancel",
+    "frame": [
+     780,
+     224,
+     100,
+     28
+    ],
+    "id": 5,
+    "role": "Button"
+   },
+   {
+    "role": "Button",
+    "label": "Save",
+    "id": 6,
+    "frame": [
+     890,
+     224,
+     100,
+     28
+    ]
+   }
+  ],
+  "source": "mock",
+  "image": "data/mocks/dialog.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "Cancel",
+  "target": [
+   780,
+   224,
+   100,
+   28
+  ],
+  "element": 5
+ },
+ {
+  "image": "data/mocks/dialog.png",
+  "elements": [
+   {
+    "id": 1,
+    "role": "Image",
+    "label": "Document",
+    "frame": [
+     540,
+     94,
+     48,
+     48
+    ]
+   },
+   {
+    "id": 2,
+    "role": "StaticText",
+    "label": "Do you want to save the changes you made to \u201cReport\u201d?",
+    "frame": [
+     608,
+     94,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 3,
+    "role": "StaticText",
+    "label": "Your changes will be lost if you don't save them.",
+    "frame": [
+     608,
+     120,
+     380,
+     16
+    ]
+   },
+   {
+    "id": 4,
+    "role": "Button",
+    "label": "Don't Save",
+    "frame": [
+     540,
+     224,
+     110,
+     28
+    ]
+   },
+   {
+    "id": 5,
+    "role": "Button",
+    "label": "Cancel",
+    "frame": [
+     780,
+     224,
+     100,
+     28
+    ]
+   },
+   {
+    "id": 6,
+    "role": "Button",
+    "label": "Save",
+    "frame": [
+     890,
+     224,
+     100,
+     28
+    ]
+   }
+  ],
+  "id": "mock-dialog-4",
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "Do you want to save the changes you made to \u201cReport",
+  "target": [
+   608,
+   94,
+   380,
+   17
+  ],
+  "element": 2
+ },
+ {
+  "image": "data/mocks/files.png",
+  "elements": [
+   {
+    "id": 1,
+    "role": "Button",
+    "label": "Name",
+    "frame": [
+     340,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 2,
+    "role": "Button",
+    "label": "Date Modified",
+    "frame": [
+     760,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 3,
+    "role": "Button",
+    "label": "Size",
+    "frame": [
+     1000,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 4,
+    "role": "Button",
+    "label": "Kind",
+    "frame": [
+     1120,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 5,
+    "role": "Cell",
+    "label": "Invoice-2026-11.pdf",
+    "frame": [
+     340,
+     116,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 6,
+    "role": "Cell",
+    "label": "Nov 30, 2026",
+    "frame": [
+     760,
+     116,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 7,
+    "role": "Cell",
+    "label": "184 KB",
+    "frame": [
+     1000,
+     116,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 8,
+    "role": "Cell",
+    "label": "PDF document",
+    "frame": [
+     1120,
+     116,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "role": "Cell",
+    "label": "Budget.xlsx",
+    "frame": [
+     340,
+     144,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 10,
+    "role": "Cell",
+    "label": "Nov 28, 2026",
+    "frame": [
+     760,
+     144,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 11,
+    "role": "Cell",
+    "label": "56 KB",
+    "frame": [
+     1000,
+     144,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 12,
+    "role": "Cell",
+    "label": "Spreadsheet",
+    "frame": [
+     1120,
+     144,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 13,
+    "role": "Cell",
+    "label": "Photos",
+    "frame": [
+     340,
+     172,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 14,
+    "role": "Cell",
+    "label": "Nov 20, 2026",
+    "frame": [
+     760,
+     172,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 15,
+    "role": "Cell",
+    "label": "--",
+    "frame": [
+     1000,
+     172,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 16,
+    "role": "Cell",
+    "label": "Folder",
+    "frame": [
+     1120,
+     172,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 17,
+    "role": "Cell",
+    "label": "notes.md",
+    "frame": [
+     340,
+     200,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 18,
+    "role": "Cell",
+    "label": "Nov 19, 2026",
+    "frame": [
+     760,
+     200,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 19,
+    "role": "Cell",
+    "label": "4 KB",
+    "frame": [
+     1000,
+     200,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 20,
+    "role": "Cell",
+    "label": "Markdown",
+    "frame": [
+     1120,
+     200,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 21,
+    "role": "Cell",
+    "label": "Presentation.key",
+    "frame": [
+     340,
+     228,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 22,
+    "role": "Cell",
+    "label": "Nov 12, 2026",
+    "frame": [
+     760,
+     228,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 23,
+    "role": "Cell",
+    "label": "12.4 MB",
+    "frame": [
+     1000,
+     228,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 24,
+    "role": "Cell",
+    "label": "Keynote",
+    "frame": [
+     1120,
+     228,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 25,
+    "role": "Cell",
+    "label": "setup.sh",
+    "frame": [
+     340,
+     256,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 26,
+    "role": "Cell",
+    "label": "Oct 30, 2026",
+    "frame": [
+     760,
+     256,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 27,
+    "role": "Cell",
+    "label": "2 KB",
+    "frame": [
+     1000,
+     256,
+     100,
+     17
+    ]
+   },
+   {
+    "label": "Shell script",
+    "frame": [
+     1120,
+     256,
+     200,
+     17
+    ],
+    "id": 28,
+    "role": "Cell"
+   },
+   {
+    "label": "Favorites",
+    "frame": [
+     136,
+     84,
+     170,
+     17
+    ],
+    "id": 29,
+    "role": "StaticText"
+   },
+   {
+    "role": "Row",
+    "id": 30,
+    "frame": [
+     136,
+     110,
+     170,
+     17
+    ],
+    "label": "Recents"
+   },
+   {
+    "role": "Row",
+    "id": 31,
+    "frame": [
+     136,
+     136,
+     170,
+     17
+    ],
+    "label": "Applications"
+   },
+   {
+    "role": "Row",
+    "id": 32,
+    "frame": [
+     136,
+     162,
+     170,
+     17
+    ],
+    "label": "Desktop"
+   },
+   {
+    "role": "Row",
+    "id": 33,
+    "frame": [
+     136,
+     188,
+     170,
+     17
+    ],
+    "label": "Documents"
+   },
+   {
+    "role": "Row",
+    "id": 34,
+    "frame": [
+     136,
+     214,
+     170,
+     17
+    ],
+    "label": "Downloads"
+   }
+  ],
+  "id": "mock-files-1",
+  "source": "mock",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "",
+  "target": [
+   340,
+   116,
+   380,
+   17
+  ],
+  "element": null
+ },
+ {
+  "id": "mock-files-2",
+  "elements": [
+   {
+    "id": 1,
+    "role": "Button",
+    "label": "Name",
+    "frame": [
+     340,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 2,
+    "role": "Button",
+    "label": "Date Modified",
+    "frame": [
+     760,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 3,
+    "role": "Button",
+    "label": "Size",
+    "frame": [
+     1000,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 4,
+    "role": "Button",
+    "label": "Kind",
+    "frame": [
+     1120,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 5,
+    "role": "Cell",
+    "label": "Invoice-2026-11.pdf",
+    "frame": [
+     340,
+     116,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 6,
+    "role": "Cell",
+    "label": "Nov 30, 2026",
+    "frame": [
+     760,
+     116,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 7,
+    "role": "Cell",
+    "label": "184 KB",
+    "frame": [
+     1000,
+     116,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 8,
+    "role": "Cell",
+    "label": "PDF document",
+    "frame": [
+     1120,
+     116,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "role": "Cell",
+    "label": "Budget.xlsx",
+    "frame": [
+     340,
+     144,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 10,
+    "role": "Cell",
+    "label": "Nov 28, 2026",
+    "frame": [
+     760,
+     144,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 11,
+    "role": "Cell",
+    "label": "56 KB",
+    "frame": [
+     1000,
+     144,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 12,
+    "role": "Cell",
+    "label": "Spreadsheet",
+    "frame": [
+     1120,
+     144,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 13,
+    "role": "Cell",
+    "label": "Photos",
+    "frame": [
+     340,
+     172,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 14,
+    "role": "Cell",
+    "label": "Nov 20, 2026",
+    "frame": [
+     760,
+     172,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 15,
+    "role": "Cell",
+    "label": "--",
+    "frame": [
+     1000,
+     172,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 16,
+    "role": "Cell",
+    "label": "Folder",
+    "frame": [
+     1120,
+     172,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 17,
+    "role": "Cell",
+    "label": "notes.md",
+    "frame": [
+     340,
+     200,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 18,
+    "role": "Cell",
+    "label": "Nov 19, 2026",
+    "frame": [
+     760,
+     200,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 19,
+    "role": "Cell",
+    "label": "4 KB",
+    "frame": [
+     1000,
+     200,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 20,
+    "role": "Cell",
+    "label": "Markdown",
+    "frame": [
+     1120,
+     200,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 21,
+    "role": "Cell",
+    "label": "Presentation.key",
+    "frame": [
+     340,
+     228,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 22,
+    "role": "Cell",
+    "label": "Nov 12, 2026",
+    "frame": [
+     760,
+     228,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 23,
+    "role": "Cell",
+    "label": "12.4 MB",
+    "frame": [
+     1000,
+     228,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 24,
+    "role": "Cell",
+    "label": "Keynote",
+    "frame": [
+     1120,
+     228,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 25,
+    "role": "Cell",
+    "label": "setup.sh",
+    "frame": [
+     340,
+     256,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 26,
+    "role": "Cell",
+    "label": "Oct 30, 2026",
+    "frame": [
+     760,
+     256,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 27,
+    "role": "Cell",
+    "label": "2 KB",
+    "frame": [
+     1000,
+     256,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 28,
+    "role": "Cell",
+    "label": "Shell script",
+    "frame": [
+     1120,
+     256,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 29,
+    "role": "StaticText",
+    "label": "Favorites",
+    "frame": [
+     136,
+     84,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 30,
+    "role": "Row",
+    "label": "Recents",
+    "frame": [
+     136,
+     110,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 31,
+    "role": "Row",
+    "label": "Applications",
+    "frame": [
+     136,
+     136,
+     170,
+     17
+    ]
+   },
+   {
+    "frame": [
+     136,
+     162,
+     170,
+     17
+    ],
+    "id": 32,
+    "role": "Row",
+    "label": "Desktop"
+   },
+   {
+    "frame": [
+     136,
+     188,
+     170,
+     17
+    ],
+    "id": 33,
+    "role": "Row",
+    "label": "Documents"
+   },
+   {
+    "frame": [
+     136,
+     214,
+     170,
+     17
+    ],
+    "id": 34,
+    "role": "Row",
+    "label": "Downloads"
+   }
+  ],
+  "source": "mock",
+  "image": "data/mocks/files.png",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "type": "text",
+  "reference": "Budget.xlsx",
+  "target": [
+   340,
+   144,
+   380,
+   17
+  ],
+  "element": 12
+ },
+ {
+  "id": "mock-files-3",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "reference": "Size",
+  "source": "mock",
+  "target": [
+   1000,
+   84,
+   160,
+   16
+  ],
+  "type": "text",
+  "image": "data/mocks/files.png",
+  "elements": [
+   {
+    "label": "Name",
+    "frame": [
+     340,
+     84,
+     160,
+     16
+    ],
+    "id": 1,
+    "role": "Button"
+   },
+   {
+    "label": "Date Modified",
+    "frame": [
+     760,
+     84,
+     160,
+     16
+    ],
+    "id": 2,
+    "role": "Button"
+   },
+   {
+    "label": "Size",
+    "frame": [
+     1000,
+     84,
+     160,
+     16
+    ],
+    "id": 3,
+    "role": "Button"
+   },
+   {
+    "label": "Kind",
+    "frame": [
+     1120,
+     84,
+     160,
+     16
+    ],
+    "id": 4,
+    "role": "Button"
+   },
+   {
+    "label": "Invoice-2026-11.pdf",
+    "frame": [
+     340,
+     116,
+     380,
+     17
+    ],
+    "id": 5,
+    "role": "Cell"
+   },
+   {
+    "label": "Nov 30, 2026",
+    "frame": [
+     760,
+     116,
+     220,
+     17
+    ],
+    "id": 6,
+    "role": "Cell"
+   },
+   {
+    "label": "184 KB",
+    "frame": [
+     1000,
+     116,
+     100,
+     17
+    ],
+    "id": 7,
+    "role": "Cell"
+   },
+   {
+    "label": "PDF document",
+    "frame": [
+     1120,
+     116,
+     200,
+     17
+    ],
+    "id": 8,
+    "role": "Cell"
+   },
+   {
+    "label": "Budget.xlsx",
+    "frame": [
+     340,
+     144,
+     380,
+     17
+    ],
+    "id": 9,
+    "role": "Cell"
+   },
+   {
+    "label": "Nov 28, 2026",
+    "frame": [
+     760,
+     144,
+     220,
+     17
+    ],
+    "id": 10,
+    "role": "Cell"
+   },
+   {
+    "label": "56 KB",
+    "frame": [
+     1000,
+     144,
+     100,
+     17
+    ],
+    "id": 11,
+    "role": "Cell"
+   },
+   {
+    "label": "Spreadsheet",
+    "frame": [
+     1120,
+     144,
+     200,
+     17
+    ],
+    "id": 12,
+    "role": "Cell"
+   },
+   {
+    "label": "Photos",
+    "frame": [
+     340,
+     172,
+     380,
+     17
+    ],
+    "id": 13,
+    "role": "Cell"
+   },
+   {
+    "label": "Nov 20, 2026",
+    "frame": [
+     760,
+     172,
+     220,
+     17
+    ],
+    "id": 14,
+    "role": "Cell"
+   },
+   {
+    "label": "--",
+    "frame": [
+     1000,
+     172,
+     100,
+     17
+    ],
+    "id": 15,
+    "role": "Cell"
+   },
+   {
+    "label": "Folder",
+    "frame": [
+     1120,
+     172,
+     200,
+     17
+    ],
+    "id": 16,
+    "role": "Cell"
+   },
+   {
+    "label": "notes.md",
+    "frame": [
+     340,
+     200,
+     380,
+     17
+    ],
+    "id": 17,
+    "role": "Cell"
+   },
+   {
+    "label": "Nov 19, 2026",
+    "frame": [
+     760,
+     200,
+     220,
+     17
+    ],
+    "id": 18,
+    "role": "Cell"
+   },
+   {
+    "label": "4 KB",
+    "frame": [
+     1000,
+     200,
+     100,
+     17
+    ],
+    "id": 19,
+    "role": "Cell"
+   },
+   {
+    "label": "Markdown",
+    "frame": [
+     1120,
+     200,
+     200,
+     17
+    ],
+    "id": 20,
+    "role": "Cell"
+   },
+   {
+    "label": "Presentation.key",
+    "frame": [
+     340,
+     228,
+     380,
+     17
+    ],
+    "id": 21,
+    "role": "Cell"
+   },
+   {
+    "label": "Nov 12, 2026",
+    "frame": [
+     760,
+     228,
+     220,
+     17
+    ],
+    "id": 22,
+    "role": "Cell"
+   },
+   {
+    "label": "12.4 MB",
+    "frame": [
+     1000,
+     228,
+     100,
+     17
+    ],
+    "id": 23,
+    "role": "Cell"
+   },
+   {
+    "label": "Keynote",
+    "frame": [
+     1120,
+     228,
+     200,
+     17
+    ],
+    "id": 24,
+    "role": "Cell"
+   },
+   {
+    "label": "setup.sh",
+    "frame": [
+     340,
+     256,
+     380,
+     17
+    ],
+    "id": 25,
+    "role": "Cell"
+   },
+   {
+    "label": "Oct 30, 2026",
+    "frame": [
+     760,
+     256,
+     220,
+     17
+    ],
+    "id": 26,
+    "role": "Cell"
+   },
+   {
+    "label": "2 KB",
+    "frame": [
+     1000,
+     256,
+     100,
+     17
+    ],
+    "id": 27,
+    "role": "Cell"
+   },
+   {
+    "label": "Shell script",
+    "frame": [
+     1120,
+     256,
+     200,
+     17
+    ],
+    "id": 28,
+    "role": "Cell"
+   },
+   {
+    "label": "Favorites",
+    "frame": [
+     136,
+     84,
+     170,
+     17
+    ],
+    "id": 29,
+    "role": "StaticText"
+   },
+   {
+    "label": "Recents",
+    "frame": [
+     136,
+     110,
+     170,
+     17
+    ],
+    "id": 30,
+    "role": "Row"
+   },
+   {
+    "label": "Applications",
+    "frame": [
+     136,
+     136,
+     170,
+     17
+    ],
+    "id": 31,
+    "role": "Row"
+   },
+   {
+    "id": 32,
+    "role": "Row",
+    "label": "Desktop",
+    "frame": [
+     136,
+     162,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 33,
+    "role": "Row",
+    "label": "Documents",
+    "frame": [
+     136,
+     188,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "Row",
+    "id": 34,
+    "label": "Downloads",
+    "frame": [
+     136,
+     214,
+     170,
+     17
+    ]
+   }
+  ],
+  "element": 3
+ },
+ {
+  "id": "mock-files-4",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "reference": "Date Modified",
+  "source": "mock",
+  "target": [
+   760,
+   84,
+   160,
+   16
+  ],
+  "type": "text",
+  "image": "data/mocks/files.png",
+  "elements": [
+   {
+    "id": 1,
+    "role": "Button",
+    "label": "Name",
+    "frame": [
+     340,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 2,
+    "role": "Button",
+    "label": "Date Modified",
+    "frame": [
+     760,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 3,
+    "role": "Button",
+    "label": "Size",
+    "frame": [
+     1000,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 4,
+    "role": "Button",
+    "label": "Kind",
+    "frame": [
+     1120,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 5,
+    "role": "Cell",
+    "label": "Invoice-2026-11.pdf",
+    "frame": [
+     340,
+     116,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 6,
+    "role": "Cell",
+    "label": "Nov 30, 2026",
+    "frame": [
+     760,
+     116,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 7,
+    "role": "Cell",
+    "label": "184 KB",
+    "frame": [
+     1000,
+     116,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 8,
+    "role": "Cell",
+    "label": "PDF document",
+    "frame": [
+     1120,
+     116,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "role": "Cell",
+    "label": "Budget.xlsx",
+    "frame": [
+     340,
+     144,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 10,
+    "role": "Cell",
+    "label": "Nov 28, 2026",
+    "frame": [
+     760,
+     144,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 11,
+    "role": "Cell",
+    "label": "56 KB",
+    "frame": [
+     1000,
+     144,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 12,
+    "role": "Cell",
+    "label": "Spreadsheet",
+    "frame": [
+     1120,
+     144,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 13,
+    "role": "Cell",
+    "label": "Photos",
+    "frame": [
+     340,
+     172,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 14,
+    "role": "Cell",
+    "label": "Nov 20, 2026",
+    "frame": [
+     760,
+     172,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 15,
+    "role": "Cell",
+    "label": "--",
+    "frame": [
+     1000,
+     172,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 16,
+    "role": "Cell",
+    "label": "Folder",
+    "frame": [
+     1120,
+     172,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 17,
+    "role": "Cell",
+    "label": "notes.md",
+    "frame": [
+     340,
+     200,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 18,
+    "role": "Cell",
+    "label": "Nov 19, 2026",
+    "frame": [
+     760,
+     200,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 19,
+    "role": "Cell",
+    "label": "4 KB",
+    "frame": [
+     1000,
+     200,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 20,
+    "role": "Cell",
+    "label": "Markdown",
+    "frame": [
+     1120,
+     200,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 21,
+    "role": "Cell",
+    "label": "Presentation.key",
+    "frame": [
+     340,
+     228,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 22,
+    "role": "Cell",
+    "label": "Nov 12, 2026",
+    "frame": [
+     760,
+     228,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 23,
+    "role": "Cell",
+    "label": "12.4 MB",
+    "frame": [
+     1000,
+     228,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 24,
+    "role": "Cell",
+    "label": "Keynote",
+    "frame": [
+     1120,
+     228,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 25,
+    "role": "Cell",
+    "label": "setup.sh",
+    "frame": [
+     340,
+     256,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 26,
+    "role": "Cell",
+    "label": "Oct 30, 2026",
+    "frame": [
+     760,
+     256,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 27,
+    "role": "Cell",
+    "label": "2 KB",
+    "frame": [
+     1000,
+     256,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 28,
+    "role": "Cell",
+    "label": "Shell script",
+    "frame": [
+     1120,
+     256,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 29,
+    "role": "StaticText",
+    "label": "Favorites",
+    "frame": [
+     136,
+     84,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 30,
+    "role": "Row",
+    "label": "Recents",
+    "frame": [
+     136,
+     110,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 31,
+    "role": "Row",
+    "label": "Applications",
+    "frame": [
+     136,
+     136,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 32,
+    "role": "Row",
+    "label": "Desktop",
+    "frame": [
+     136,
+     162,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 33,
+    "role": "Row",
+    "label": "Documents",
+    "frame": [
+     136,
+     188,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 34,
+    "role": "Row",
+    "label": "Downloads",
+    "frame": [
+     136,
+     214,
+     170,
+     17
+    ]
+   }
+  ],
+  "element": 2
+ },
+ {
+  "id": "mock-files-5",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "reference": "Downloads",
+  "source": "mock",
+  "target": [
+   136,
+   214,
+   170,
+   17
+  ],
+  "type": "text",
+  "image": "data/mocks/files.png",
+  "elements": [
+   {
+    "id": 1,
+    "role": "Button",
+    "label": "Name",
+    "frame": [
+     340,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 2,
+    "role": "Button",
+    "label": "Date Modified",
+    "frame": [
+     760,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 3,
+    "role": "Button",
+    "label": "Size",
+    "frame": [
+     1000,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 4,
+    "role": "Button",
+    "label": "Kind",
+    "frame": [
+     1120,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 5,
+    "role": "Cell",
+    "label": "Invoice-2026-11.pdf",
+    "frame": [
+     340,
+     116,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 6,
+    "role": "Cell",
+    "label": "Nov 30, 2026",
+    "frame": [
+     760,
+     116,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 7,
+    "role": "Cell",
+    "label": "184 KB",
+    "frame": [
+     1000,
+     116,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 8,
+    "role": "Cell",
+    "label": "PDF document",
+    "frame": [
+     1120,
+     116,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "role": "Cell",
+    "label": "Budget.xlsx",
+    "frame": [
+     340,
+     144,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 10,
+    "role": "Cell",
+    "label": "Nov 28, 2026",
+    "frame": [
+     760,
+     144,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 11,
+    "role": "Cell",
+    "label": "56 KB",
+    "frame": [
+     1000,
+     144,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 12,
+    "role": "Cell",
+    "label": "Spreadsheet",
+    "frame": [
+     1120,
+     144,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 13,
+    "role": "Cell",
+    "label": "Photos",
+    "frame": [
+     340,
+     172,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 14,
+    "role": "Cell",
+    "label": "Nov 20, 2026",
+    "frame": [
+     760,
+     172,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 15,
+    "role": "Cell",
+    "label": "--",
+    "frame": [
+     1000,
+     172,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 16,
+    "role": "Cell",
+    "label": "Folder",
+    "frame": [
+     1120,
+     172,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 17,
+    "role": "Cell",
+    "label": "notes.md",
+    "frame": [
+     340,
+     200,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 18,
+    "role": "Cell",
+    "label": "Nov 19, 2026",
+    "frame": [
+     760,
+     200,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 19,
+    "role": "Cell",
+    "label": "4 KB",
+    "frame": [
+     1000,
+     200,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 20,
+    "role": "Cell",
+    "label": "Markdown",
+    "frame": [
+     1120,
+     200,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 21,
+    "role": "Cell",
+    "label": "Presentation.key",
+    "frame": [
+     340,
+     228,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 22,
+    "role": "Cell",
+    "label": "Nov 12, 2026",
+    "frame": [
+     760,
+     228,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 23,
+    "role": "Cell",
+    "label": "12.4 MB",
+    "frame": [
+     1000,
+     228,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 24,
+    "role": "Cell",
+    "label": "Keynote",
+    "frame": [
+     1120,
+     228,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 25,
+    "role": "Cell",
+    "label": "setup.sh",
+    "frame": [
+     340,
+     256,
+     380,
+     17
+    ]
+   },
+   {
+    "id": 26,
+    "role": "Cell",
+    "label": "Oct 30, 2026",
+    "frame": [
+     760,
+     256,
+     220,
+     17
+    ]
+   },
+   {
+    "id": 27,
+    "role": "Cell",
+    "label": "2 KB",
+    "frame": [
+     1000,
+     256,
+     100,
+     17
+    ]
+   },
+   {
+    "id": 28,
+    "role": "Cell",
+    "label": "Shell script",
+    "frame": [
+     1120,
+     256,
+     200,
+     17
+    ]
+   },
+   {
+    "id": 29,
+    "role": "StaticText",
+    "label": "Favorites",
+    "frame": [
+     136,
+     84,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 30,
+    "role": "Row",
+    "label": "Recents",
+    "frame": [
+     136,
+     110,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 31,
+    "role": "Row",
+    "label": "Applications",
+    "frame": [
+     136,
+     136,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 32,
+    "role": "Row",
+    "label": "Desktop",
+    "frame": [
+     136,
+     162,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 33,
+    "role": "Row",
+    "label": "Documents",
+    "frame": [
+     136,
+     188,
+     170,
+     17
+    ]
+   },
+   {
+    "id": 34,
+    "role": "Row",
+    "label": "Downloads",
+    "frame": [
+     136,
+     214,
+     170,
+     17
+    ]
+   }
+  ],
+  "element": 34
+ },
+ {
+  "image": "data/mocks/files.png",
+  "elements": [
+   {
+    "id": 1,
+    "label": "Name",
+    "frame": [
+     340,
+     84,
+     160,
+     16
+    ],
+    "role": "Button"
+   },
+   {
+    "id": 2,
+    "role": "Button",
+    "label": "Date Modified",
+    "frame": [
+     760,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "id": 3,
+    "role": "Button",
+    "label": "Size",
+    "frame": [
+     1000,
+     84,
+     160,
+     16
+    ]
+   },
+   {
+    "frame": [
+     1120,
+     84,
+     160,
+     16
+    ],
+    "label": "Kind",
+    "id": 4,
+    "role": "Button"
+   },
+   {
+    "frame": [
+     340,
+     116,
+     380,
+     17
+    ],
+    "label": "Invoice-2026-11.pdf",
+    "id": 5,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     760,
+     116,
+     220,
+     17
+    ],
+    "label": "Nov 30, 2026",
+    "id": 6,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1000,
+     116,
+     100,
+     17
+    ],
+    "label": "184 KB",
+    "id": 7,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1120,
+     116,
+     200,
+     17
+    ],
+    "label": "PDF document",
+    "id": 8,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     340,
+     144,
+     380,
+     17
+    ],
+    "label": "Budget.xlsx",
+    "id": 9,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     760,
+     144,
+     220,
+     17
+    ],
+    "label": "Nov 28, 2026",
+    "id": 10,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1000,
+     144,
+     100,
+     17
+    ],
+    "label": "56 KB",
+    "id": 11,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1120,
+     144,
+     200,
+     17
+    ],
+    "label": "Spreadsheet",
+    "id": 12,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     340,
+     172,
+     380,
+     17
+    ],
+    "label": "Photos",
+    "id": 13,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     760,
+     172,
+     220,
+     17
+    ],
+    "label": "Nov 20, 2026",
+    "id": 14,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1000,
+     172,
+     100,
+     17
+    ],
+    "label": "--",
+    "id": 15,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1120,
+     172,
+     200,
+     17
+    ],
+    "label": "Folder",
+    "id": 16,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     340,
+     200,
+     380,
+     17
+    ],
+    "label": "notes.md",
+    "id": 17,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     760,
+     200,
+     220,
+     17
+    ],
+    "label": "Nov 19, 2026",
+    "id": 18,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1000,
+     200,
+     100,
+     17
+    ],
+    "label": "4 KB",
+    "id": 19,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1120,
+     200,
+     200,
+     17
+    ],
+    "label": "Markdown",
+    "id": 20,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     340,
+     228,
+     380,
+     17
+    ],
+    "label": "Presentation.key",
+    "id": 21,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     760,
+     228,
+     220,
+     17
+    ],
+    "label": "Nov 12, 2026",
+    "id": 22,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1000,
+     228,
+     100,
+     17
+    ],
+    "label": "12.4 MB",
+    "id": 23,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1120,
+     228,
+     200,
+     17
+    ],
+    "label": "Keynote",
+    "id": 24,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     340,
+     256,
+     380,
+     17
+    ],
+    "label": "setup.sh",
+    "id": 25,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     760,
+     256,
+     220,
+     17
+    ],
+    "label": "Oct 30, 2026",
+    "id": 26,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1000,
+     256,
+     100,
+     17
+    ],
+    "label": "2 KB",
+    "id": 27,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     1120,
+     256,
+     200,
+     17
+    ],
+    "label": "Shell script",
+    "id": 28,
+    "role": "Cell"
+   },
+   {
+    "frame": [
+     136,
+     84,
+     170,
+     17
+    ],
+    "label": "Favorites",
+    "id": 29,
+    "role": "StaticText"
+   },
+   {
+    "frame": [
+     136,
+     110,
+     170,
+     17
+    ],
+    "label": "Recents",
+    "id": 30,
+    "role": "Row"
+   },
+   {
+    "frame": [
+     136,
+     136,
+     170,
+     17
+    ],
+    "label": "Applications",
+    "id": 31,
+    "role": "Row"
+   },
+   {
+    "frame": [
+     136,
+     162,
+     170,
+     17
+    ],
+    "label": "Desktop",
+    "id": 32,
+    "role": "Row"
+   },
+   {
+    "frame": [
+     136,
+     188,
+     170,
+     17
+    ],
+    "label": "Documents",
+    "id": 33,
+    "role": "Row"
+   },
+   {
+    "frame": [
+     136,
+     214,
+     170,
+     17
+    ],
+    "label": "Downloads",
+    "id": 34,
+    "role": "Row"
+   }
+  ],
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "source": "mock",
+  "type": "absent",
+  "reference": "",
+  "id": "mock-files-6",
+  "element": null
+ },
+ {
+  "elements": [
+   {
+    "id": 1,
+    "frame": [
+     880,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "label": "Add"
+   },
+   {
+    "id": 2,
+    "frame": [
+     956,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "label": "Delete"
+   },
+   {
+    "id": 3,
+    "frame": [
+     1032,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "label": "Share"
+   },
+   {
+    "id": 4,
+    "frame": [
+     1108,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "label": "Settings"
+   },
+   {
+    "id": 5,
+    "frame": [
+     1184,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "label": "Favorite"
+   },
+   {
+    "id": 6,
+    "role": "Button",
+    "label": "Get Info",
+    "frame": [
+     1260,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 7,
+    "role": "StaticText",
+    "label": "Library",
+    "frame": [
+     144,
+     80,
+     200,
+     20
+    ]
+   },
+   {
+    "id": 8,
+    "role": "StaticText",
+    "label": "Moodboard",
+    "frame": [
+     152,
+     334,
+     250,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "role": "StaticText",
+    "label": "Wireframes",
+    "frame": [
+     452,
+     334,
+     250,
+     17
+    ]
+   },
+   {
+    "id": 10,
+    "role": "StaticText",
+    "label": "Final assets",
+    "frame": [
+     752,
+     334,
+     250,
+     17
+    ]
+   }
+  ],
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "reference": "Settings",
+  "source": "mock",
+  "target": [
+   1108,
+   76,
+   44,
+   28
+  ],
+  "type": "icon",
+  "image": "data/mocks/icons.png",
+  "id": "mock-icons-1",
+  "element": 4
+ },
+ {
+  "id": "mock-icons-2",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "reference": "Get Info",
+  "source": "mock",
+  "target": [
+   1260,
+   76,
+   44,
+   28
+  ],
+  "type": "icon",
+  "image": "data/mocks/icons.png",
+  "elements": [
+   {
+    "id": 1,
+    "label": "Add",
+    "role": "Button",
+    "frame": [
+     880,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 2,
+    "label": "Delete",
+    "role": "Button",
+    "frame": [
+     956,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 3,
+    "label": "Share",
+    "role": "Button",
+    "frame": [
+     1032,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 4,
+    "label": "Settings",
+    "role": "Button",
+    "frame": [
+     1108,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 5,
+    "label": "Favorite",
+    "role": "Button",
+    "frame": [
+     1184,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 6,
+    "label": "Get Info",
+    "role": "Button",
+    "frame": [
+     1260,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 7,
+    "label": "Library",
+    "role": "StaticText",
+    "frame": [
+     144,
+     80,
+     200,
+     20
+    ]
+   },
+   {
+    "id": 8,
+    "label": "Moodboard",
+    "role": "StaticText",
+    "frame": [
+     152,
+     334,
+     250,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "label": "Wireframes",
+    "role": "StaticText",
+    "frame": [
+     452,
+     334,
+     250,
+     17
+    ]
+   },
+   {
+    "id": 10,
+    "label": "Final assets",
+    "role": "StaticText",
+    "frame": [
+     752,
+     334,
+     250,
+     17
+    ]
+   }
+  ],
+  "element": 6
+ },
+ {
+  "id": "mock-icons-3",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "reference": "Delete",
+  "source": "mock",
+  "target": [
+   956,
+   76,
+   44,
+   28
+  ],
+  "type": "icon",
+  "image": "data/mocks/icons.png",
+  "elements": [
+   {
+    "id": 1,
+    "label": "Add",
+    "role": "Button",
+    "frame": [
+     880,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 2,
+    "label": "Delete",
+    "role": "Button",
+    "frame": [
+     956,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 3,
+    "label": "Share",
+    "role": "Button",
+    "frame": [
+     1032,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 4,
+    "label": "Settings",
+    "role": "Button",
+    "frame": [
+     1108,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 5,
+    "label": "Favorite",
+    "role": "Button",
+    "frame": [
+     1184,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 6,
+    "label": "Get Info",
+    "role": "Button",
+    "frame": [
+     1260,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 7,
+    "label": "Library",
+    "role": "StaticText",
+    "frame": [
+     144,
+     80,
+     200,
+     20
+    ]
+   },
+   {
+    "id": 8,
+    "label": "Moodboard",
+    "role": "StaticText",
+    "frame": [
+     152,
+     334,
+     250,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "label": "Wireframes",
+    "role": "StaticText",
+    "frame": [
+     452,
+     334,
+     250,
+     17
+    ]
+   },
+   {
+    "id": 10,
+    "label": "Final assets",
+    "role": "StaticText",
+    "frame": [
+     752,
+     334,
+     250,
+     17
+    ]
+   }
+  ],
+  "element": 2
+ },
+ {
+  "id": "mock-icons-4",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "reference": "Add",
+  "source": "mock",
+  "target": [
+   880,
+   76,
+   44,
+   28
+  ],
+  "type": "icon",
+  "image": "data/mocks/icons.png",
+  "elements": [
+   {
+    "id": 1,
+    "label": "Add",
+    "role": "Button",
+    "frame": [
+     880,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 2,
+    "label": "Delete",
+    "role": "Button",
+    "frame": [
+     956,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 3,
+    "label": "Share",
+    "role": "Button",
+    "frame": [
+     1032,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 4,
+    "label": "Settings",
+    "role": "Button",
+    "frame": [
+     1108,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 5,
+    "label": "Favorite",
+    "role": "Button",
+    "frame": [
+     1184,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 6,
+    "label": "Get Info",
+    "role": "Button",
+    "frame": [
+     1260,
+     76,
+     44,
+     28
+    ]
+   },
+   {
+    "id": 7,
+    "label": "Library",
+    "role": "StaticText",
+    "frame": [
+     144,
+     80,
+     200,
+     20
+    ]
+   },
+   {
+    "id": 8,
+    "label": "Moodboard",
+    "role": "StaticText",
+    "frame": [
+     152,
+     334,
+     250,
+     17
+    ]
+   },
+   {
+    "id": 9,
+    "label": "Wireframes",
+    "role": "StaticText",
+    "frame": [
+     452,
+     334,
+     250,
+     17
+    ]
+   },
+   {
+    "id": 10,
+    "frame": [
+     752,
+     334,
+     250,
+     17
+    ],
+    "role": "StaticText",
+    "label": "Final assets"
+   }
+  ],
+  "element": 1
+ },
+ {
+  "id": "mock-icons-5",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "reference": "Favorite",
+  "source": "mock",
+  "target": [
+   1184,
+   76,
+   44,
+   28
+  ],
+  "type": "icon",
+  "image": "data/mocks/icons.png",
+  "elements": [
+   {
+    "id": 1,
+    "frame": [
+     880,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "label": "Add"
+   },
+   {
+    "label": "Delete",
+    "frame": [
+     956,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "id": 2
+   },
+   {
+    "label": "Share",
+    "frame": [
+     1032,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "id": 3
+   },
+   {
+    "label": "Settings",
+    "frame": [
+     1108,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "id": 4
+   },
+   {
+    "label": "Favorite",
+    "frame": [
+     1184,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "id": 5
+   },
+   {
+    "label": "Get Info",
+    "frame": [
+     1260,
+     76,
+     44,
+     28
+    ],
+    "role": "Button",
+    "id": 6
+   },
+   {
+    "label": "Library",
+    "frame": [
+     144,
+     80,
+     200,
+     20
+    ],
+    "role": "StaticText",
+    "id": 7
+   },
+   {
+    "label": "Moodboard",
+    "frame": [
+     152,
+     334,
+     250,
+     17
+    ],
+    "role": "StaticText",
+    "id": 8
+   },
+   {
+    "label": "Wireframes",
+    "frame": [
+     452,
+     334,
+     250,
+     17
+    ],
+    "role": "StaticText",
+    "id": 9
+   },
+   {
+    "label": "Final assets",
+    "frame": [
+     752,
+     334,
+     250,
+     17
+    ],
+    "role": "StaticText",
+    "id": 10
+   }
+  ],
+  "element": 5
+ },
+ {
+  "reference": "Share",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "id": "mock-icons-6",
+  "source": "mock",
+  "target": [
+   1032,
+   76,
+   44,
+   28
+  ],
+  "type": "icon",
+  "image": "data/mocks/icons.png",
+  "elements": [
+   {
+    "frame": [
+     880,
+     76,
+     44,
+     28
+    ],
+    "id": 1,
+    "role": "Button",
+    "label": "Add"
+   },
+   {
+    "frame": [
+     956,
+     76,
+     44,
+     28
+    ],
+    "id": 2,
+    "role": "Button",
+    "label": "Delete"
+   },
+   {
+    "frame": [
+     1032,
+     76,
+     44,
+     28
+    ],
+    "id": 3,
+    "role": "Button",
+    "label": "Share"
+   },
+   {
+    "frame": [
+     1108,
+     76,
+     44,
+     28
+    ],
+    "id": 4,
+    "role": "Button",
+    "label": "Settings"
+   },
+   {
+    "frame": [
+     1184,
+     76,
+     44,
+     28
+    ],
+    "id": 5,
+    "role": "Button",
+    "label": "Favorite"
+   },
+   {
+    "frame": [
+     1260,
+     76,
+     44,
+     28
+    ],
+    "id": 6,
+    "role": "Button",
+    "label": "Get Info"
+   },
+   {
+    "frame": [
+     144,
+     80,
+     200,
+     20
+    ],
+    "id": 7,
+    "role": "StaticText",
+    "label": "Library"
+   },
+   {
+    "frame": [
+     152,
+     334,
+     250,
+     17
+    ],
+    "id": 8,
+    "role": "StaticText",
+    "label": "Moodboard"
+   },
+   {
+    "frame": [
+     452,
+     334,
+     250,
+     17
+    ],
+    "id": 9,
+    "role": "StaticText",
+    "label": "Wireframes"
+   },
+   {
+    "frame": [
+     752,
+     334,
+     250,
+     17
+    ],
+    "id": 10,
+    "role": "StaticText",
+    "label": "Final assets"
+   }
+  ],
+  "element": 3
+ },
+ {
+  "reference": "",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "id": "mock-code-1",
+  "source": "mock",
+  "target": [
+   770,
+   263,
+   388.93359375,
+   15
+  ],
+  "type": "text",
+  "image": "data/mocks/code.png",
+  "elements": [
+   {
+    "frame": [
+     320,
+     94,
+     1080,
+     600
+    ],
+    "id": 1,
+    "role": "TextArea",
+    "label": "import Foundation\n\nstruct User {\n    let id: Int\n    var name: String\n}\n\nfunc loadUser(id: String) -> User {\n    let user = User(id: id, name: \"Savi\")\n    return user\n}"
+   },
+   {
+    "frame": [
+     136,
+     104,
+     170,
+     17
+    ],
+    "id": 2,
+    "role": "Row",
+    "label": "Package.swift"
+   },
+   {
+    "frame": [
+     136,
+     128,
+     170,
+     17
+    ],
+    "id": 3,
+    "role": "Row",
+    "label": "User.swift"
+   },
+   {
+    "frame": [
+     136,
+     152,
+     170,
+     17
+    ],
+    "id": 4,
+    "role": "Row",
+    "label": "Loader.swift"
+   },
+   {
+    "frame": [
+     136,
+     176,
+     170,
+     17
+    ],
+    "id": 5,
+    "role": "Row",
+    "label": "Tests"
+   }
+  ],
+  "element": null
+ },
+ {
+  "reference": "func loadUser(id: String) -> User {",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "id": "mock-code-2",
+  "source": "mock",
+  "target": [
+   380,
+   244,
+   265.1923828125,
+   16
+  ],
+  "type": "text",
+  "image": "data/mocks/code.png",
+  "elements": [
+   {
+    "frame": [
+     320,
+     94,
+     1080,
+     600
+    ],
+    "id": 1,
+    "role": "TextArea",
+    "label": "import Foundation\n\nstruct User {\n    let id: Int\n    var name: String\n}\n\nfunc loadUser(id: String) -> User {\n    let user = User(id: id, name: \"Savi\")\n    return user\n}"
+   },
+   {
+    "frame": [
+     136,
+     104,
+     170,
+     17
+    ],
+    "id": 2,
+    "role": "Row",
+    "label": "Package.swift"
+   },
+   {
+    "frame": [
+     136,
+     128,
+     170,
+     17
+    ],
+    "id": 3,
+    "role": "Row",
+    "label": "User.swift"
+   },
+   {
+    "frame": [
+     136,
+     152,
+     170,
+     17
+    ],
+    "id": 4,
+    "role": "Row",
+    "label": "Loader.swift"
+   },
+   {
+    "frame": [
+     136,
+     176,
+     170,
+     17
+    ],
+    "id": 5,
+    "role": "Row",
+    "label": "Tests"
+   }
+  ],
+  "element": 1
+ },
+ {
+  "reference": "return user",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "id": "mock-code-3",
+  "source": "mock",
+  "target": [
+   412.14453125,
+   284,
+   88.3974609375,
+   16
+  ],
+  "type": "text",
+  "image": "data/mocks/code.png",
+  "elements": [
+   {
+    "frame": [
+     320,
+     94,
+     1080,
+     600
+    ],
+    "id": 1,
+    "role": "TextArea",
+    "label": "import Foundation\n\nstruct User {\n    let id: Int\n    var name: String\n}\n\nfunc loadUser(id: String) -> User {\n    let user = User(id: id, name: \"Savi\")\n    return user\n}"
+   },
+   {
+    "frame": [
+     136,
+     104,
+     170,
+     17
+    ],
+    "id": 2,
+    "role": "Row",
+    "label": "Package.swift"
+   },
+   {
+    "frame": [
+     136,
+     128,
+     170,
+     17
+    ],
+    "id": 3,
+    "role": "Row",
+    "label": "User.swift"
+   },
+   {
+    "frame": [
+     136,
+     152,
+     170,
+     17
+    ],
+    "id": 4,
+    "role": "Row",
+    "label": "Loader.swift"
+   },
+   {
+    "frame": [
+     136,
+     176,
+     170,
+     17
+    ],
+    "id": 5,
+    "role": "Row",
+    "label": "Tests"
+   }
+  ],
+  "element": 1
+ },
+ {
+  "reference": "Loader.swift",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "id": "mock-code-4",
+  "source": "mock",
+  "target": [
+   136,
+   152,
+   170,
+   17
+  ],
+  "type": "text",
+  "image": "data/mocks/code.png",
+  "elements": [
+   {
+    "frame": [
+     320,
+     94,
+     1080,
+     600
+    ],
+    "id": 1,
+    "role": "TextArea",
+    "label": "import Foundation\n\nstruct User {\n    let id: Int\n    var name: String\n}\n\nfunc loadUser(id: String) -> User {\n    let user = User(id: id, name: \"Savi\")\n    return user\n}"
+   },
+   {
+    "frame": [
+     136,
+     104,
+     170,
+     17
+    ],
+    "id": 2,
+    "role": "Row",
+    "label": "Package.swift"
+   },
+   {
+    "role": "Row",
+    "id": 3,
+    "label": "User.swift",
+    "frame": [
+     136,
+     128,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "Row",
+    "id": 4,
+    "label": "Loader.swift",
+    "frame": [
+     136,
+     152,
+     170,
+     17
+    ]
+   },
+   {
+    "role": "Row",
+    "id": 5,
+    "label": "Tests",
+    "frame": [
+     136,
+     176,
+     170,
+     17
+    ]
+   }
+  ],
+  "element": 4
+ },
+ {
+  "reference": "struct User",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "elements": [
+   {
+    "label": "import Foundation\n\nstruct User {\n    let id: Int\n    var name: String\n}\n\nfunc loadUser(id: String) -> User {\n    let user = User(id: id, name: \"Savi\")\n    return user\n}",
+    "frame": [
+     320,
+     94,
+     1080,
+     600
+    ],
+    "id": 1,
+    "role": "TextArea"
+   },
+   {
+    "label": "Package.swift",
+    "frame": [
+     136,
+     104,
+     170,
+     17
+    ],
+    "id": 2,
+    "role": "Row"
+   },
+   {
+    "label": "User.swift",
+    "frame": [
+     136,
+     128,
+     170,
+     17
+    ],
+    "id": 3,
+    "role": "Row"
+   },
+   {
+    "label": "Loader.swift",
+    "frame": [
+     136,
+     152,
+     170,
+     17
+    ],
+    "id": 4,
+    "role": "Row"
+   },
+   {
+    "label": "Tests",
+    "frame": [
+     136,
+     176,
+     170,
+     17
+    ],
+    "id": 5,
+    "role": "Row"
+   }
+  ],
+  "source": "mock",
+  "target": [
+   380,
+   144,
+   88.3974609375,
+   16
+  ],
+  "type": "text",
+  "image": "data/mocks/code.png",
+  "id": "mock-code-5",
+  "element": 1
+ },
+ {
+  "reference": "Error message",
+  "window": [
+   120,
+   64,
+   1280,
+   800
+  ],
+  "elements": [
+   {
+    "label": "import Foundation\n\nstruct User {\n    let id: Int\n    var name: String\n}\n\nfunc loadUser(id: String) -> User {\n    let user = User(id: id, name: \"Savi\")\n    return user\n}",
+    "frame": [
+     320,
+     94,
+     1080,
+     600
+    ],
+    "id": 1,
+    "role": "TextArea"
+   },
+   {
+    "label": "Package.swift",
+    "frame": [
+     136,
+     104,
+     170,
+     17
+    ],
+    "id": 2,
+    "role": "Row"
+   },
+   {
+    "label": "User.swift",
+    "frame": [
+     136,
+     128,
+     170,
+     17
+    ],
+    "id": 3,
+    "role": "Row"
+   },
+   {
+    "label": "Loader.swift",
+    "frame": [
+     136,
+     152,
+     170,
+     17
+    ],
+    "id": 4,
+    "role": "Row"
+   },
+   {
+    "label": "Tests",
+    "frame": [
+     136,
+     176,
+     170,
+     17
+    ],
+    "id": 5,
+    "role": "Row"
+   }
+  ],
+  "source": "mock",
+  "type": "absent",
+  "image": "data/mocks/code.png",
+  "id": "mock-code-6",
+  "element": 1
+ }
+]
