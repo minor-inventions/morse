@@ -1,0 +1,42 @@
+{
+ "delay 50 ms, 40 ppm": {
+  "false dips/min": 0.0,
+  "caught": "18/24",
+  "echo left dB re user": -55.5
+ },
+ "delay 50 ms, 200 ppm": {
+  "false dips/min": 0.0,
+  "caught": "18/24",
+  "echo left dB re user": -55.6
+ },
+ "delay 150 ms, 40 ppm": {
+  "false dips/min": 0.0,
+  "caught": "19/24",
+  "echo left dB re user": -55.3
+ },
+ "delay 150 ms, 200 ppm": {
+  "false dips/min": 0.0,
+  "caught": "21/24",
+  "echo left dB re user": -55.6
+ },
+ "delay 300 ms, 40 ppm": {
+  "false dips/min": 0.0,
+  "caught": "21/24",
+  "echo left dB re user": -55.5
+ },
+ "delay 300 ms, 200 ppm": {
+  "false dips/min": 0.0,
+  "caught": "20/24",
+  "echo left dB re user": -55.5
+ },
+ "delay 600 ms, 40 ppm": {
+  "false dips/min": 0.0,
+  "caught": "21/24",
+  "echo left dB re user": -55.4
+ },
+ "delay 600 ms, 200 ppm": {
+  "false dips/min": 0.0,
+  "caught": "23/24",
+  "echo left dB re user": -55.4
+ }
+}
