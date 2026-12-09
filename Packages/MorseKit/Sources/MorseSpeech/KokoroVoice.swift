@@ -34,12 +34,18 @@ public actor KokoroVoice: TextToSpeech {
     static func load(verifying: Bool) async throws -> KokoroVoice {
         ParakeetSpeech.pinDownloads()
         for (pinned, folder) in pins { pinned.adopt(folder) }
-        let manager = KokoroAneManager(defaultVoice: voice, directory: models)
         let started = ContinuousClock.now
-        try await manager.initialize()
+        // Downloaded (if needed) from the pinned commit, checked against Morse's hashes,
+        // and only then loaded: what `initialize` would fetch, fetched first.
+        let repository = try await KokoroAneResourceDownloader.ensureModels(variant: .english, directory: models)
+        _ = try await KokoroAneResourceDownloader.ensureVoicePack(voice, repoDirectory: repository)
+        try await KokoroAneResourceDownloader.ensureG2PAssets(directory: models)
+        _ = await KokoroAneResourceDownloader.ensureEnglishLexicon(directory: models)
         if verifying {
             for (pinned, folder) in pins { try pinned.verify(folder, model: "Kokoro") }
         }
+        let manager = KokoroAneManager(defaultVoice: voice, directory: models)
+        try await manager.initialize()
         log.info("Kokoro ready in \(started.duration(to: .now).milliseconds, privacy: .public) ms")
         return KokoroVoice(manager: manager)
     }

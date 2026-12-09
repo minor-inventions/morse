@@ -90,7 +90,7 @@ public struct Screen: Sendable, Equatable {
     public var described: String {
         var lines = ["App: \(app)"]
         if let title, !title.isEmpty { lines.append("Window: \(title)") }
-        lines.append("What's in the window, top to bottom:")
+        lines.append("What's in the window, outermost first:")
         for element in elements {
             lines.append("[\(element.id)] \(element.role): \(element.label)")
         }

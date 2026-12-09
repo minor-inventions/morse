@@ -49,9 +49,10 @@ public final class Speaker: AudioOutput {
         if !player.isPlaying { player.play() }
     }
 
+    /// Waits for everything queued to play, then lets the audio device go.
     public func drain() async {
-        guard queued > 0, !stopped else { return }
-        await withCheckedContinuation { waiting.append($0) }
+        if queued > 0, !stopped { await withCheckedContinuation { waiting.append($0) } }
+        if queued == 0 { engine.stop() }
     }
 
     public func stop() async {

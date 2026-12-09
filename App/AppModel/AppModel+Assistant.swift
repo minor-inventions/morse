@@ -39,9 +39,7 @@ extension AppModel {
     /// One look at the front window, off the main thread: Accessibility, then a picture
     /// when the user allowed pictures. Nothing when the window is private (ADR 0025).
     func startLooking() {
-        guard let front = frontApp,
-            ScreenPrivacy.verdict(front: front, secureInput: secureInput, passwordField: passwordField) == .look
-        else { return screen = nil }
+        guard let front = frontApp, !passwordShowing(fresh: false) else { return screen = nil }
         let pictures = assistant.seesPictures
         screen = Task.detached {
             guard var seen = ScreenReader.read(front) else { return nil }
@@ -50,13 +48,22 @@ extension AppModel {
         }
     }
 
+    /// ADR 0016's rules: secure input held by the app in front, a password field focused, or
+    /// a password manager in front. Then Morse reads and sends nothing. `fresh` reads the
+    /// first two again instead of using what key-down found.
+    func passwordShowing(fresh: Bool = true) -> Bool {
+        if fresh {
+            secureInput = SecureInput.isSecret(front: frontApp)
+            passwordField = FocusedField.isPassword()
+        }
+        return ScreenPrivacy.verdict(front: frontApp, secureInput: secureInput, passwordField: passwordField)
+            == .privateScreen
+    }
+
     /// The question is in (`Route` said so): look if not already looking, then answer out loud.
     func ask(_ question: String) {
-        let passwordShowing =
-            ScreenPrivacy.verdict(
-                front: frontApp, secureInput: secureInput || SecureInput.isSecret(front: frontApp),
-                passwordField: passwordField) == .privateScreen
-        guard !passwordShowing else {
+        // Checked again now: a woken question was transcribed after the facts were read.
+        guard !passwordShowing() else {
             // Nothing is sent, not even the question.
             log.info("assistant: private window in front, nothing sent")
             phase = .idle
@@ -152,6 +159,7 @@ extension AppModel {
     /// Says one short line that isn't an answer (why Morse didn't send anything).
     func say(_ line: String) {
         let speaker = Speaker()
+        self.speaker = speaker  // so the key or Esc can stop it too
         let voice = voice
         Task {
             guard let audio = try? await voice.speak(line) else { return }

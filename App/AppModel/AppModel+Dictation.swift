@@ -52,7 +52,8 @@ extension AppModel {
         secureInput = SecureInput.isSecret(front: front)
         passwordField = FocusedField.isPassword()
         // Only the router needs it (ADR 0024), and only with an assistant to route to.
-        editableFocused = assistant.isOn ? FocusedField.isEditable() : true
+        // A wake start only: the keys decide on their own, so they skip the Accessibility calls.
+        editableFocused = assistant.isOn && start == .wake ? FocusedField.isEditable() : true
         screen = nil
         if start == .assistantKey { startLooking() }
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
