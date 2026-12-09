@@ -1,0 +1,201 @@
+import Foundation
+import MorseContext
+import MorseCore
+import Testing
+
+@testable import MorseCodeWords
+
+/// The pipeline's text stages in order, with `names` as the context's words:
+/// spelling (starter list, then the names), near misses, rules, code words.
+private func written(_ text: String, names: WordList, in place: Place = .terminal) -> String {
+    let spelled = WordList.starter.adding(names).revise(text)
+    let matched = NearMisses(names: names).apply(to: spelled, in: place)
+    let ruled = TextRules.standard.apply(to: matched, in: place)
+    return CodeWords.standard.apply(to: ruled, in: place).text
+}
+
+/// The same, without the near-miss stage: what Morse wrote before it.
+private func writtenBefore(_ text: String, names: WordList, in place: Place = .terminal) -> String {
+    let spelled = WordList.starter.adding(names).revise(text)
+    let ruled = TextRules.standard.apply(to: spelled, in: place)
+    return CodeWords.standard.apply(to: ruled, in: place).text
+}
+
+/// Names as a project scan or the screen gives them.
+private func names(files: [String] = [], symbols: [String] = []) -> WordList {
+    SpokenForms.words(files: files, symbols: symbols)
+}
+
+/// The Morse repository's own names, as the project scan finds them in a terminal at ~/morse.
+private let morseNames: WordList = {
+    let root = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    var scanner = ProjectScanner()
+    scanner.timeLimit = .seconds(5)  // the whole repo, even on a busy Mac
+    return scanner.scan(root).words
+}()
+
+/// The spelling stage's list and the matcher for Morse's names, built once.
+private let morseList = WordList.starter.adding(morseNames)
+private let morseMatcher = NearMisses(names: morseNames)
+
+@Suite struct NearMissesTests {
+    @Test("Savi's example: in ~/morse, \"app modal dot switch\" is AppModel.swift")
+    func appModel() {
+        #expect(morseNames.entries.contains { $0.written == "AppModel.swift" })
+        #expect(written("Open app modal.switch", names: morseNames) == "Open AppModel.swift")
+        #expect(written("open app modal dot switch", names: morseNames) == "open AppModel.swift")
+        #expect(
+            written("open app model dot switch and read it", names: morseNames) == "open AppModel.swift and read it")
+    }
+
+    @Test(
+        "A close miss of a real name is written as that name",
+        arguments: [
+            ("the parapet speech actor should load once", "the ParakeetSpeech actor should load once"),
+            ("open the package dot just", "open the package.json"),
+            ("check the recordar tests", "check the RecorderTests"),
+            ("call recorder dot stop", "call recorder.stop"),
+        ])
+    func misses(heard: String, expected: String) {
+        let list = names(
+            files: ["package.json", "RecorderTests.swift"],
+            symbols: ["ParakeetSpeech", "Recorder", "recorder.stop"])
+        #expect(written(heard, names: list) == expected)
+    }
+
+    @Test("Names that aren't there are never written")
+    func onlyRealNames() {
+        // What #91 wrote, left as it was: the stage only writes names it was given.
+        #expect(written("open app modal dot switch", names: .empty) == "open app modal.switch")
+        let list = names(files: ["PillPanel.swift"])
+        #expect(written("open app modal dot switch", names: list) == "open app modal.switch")
+    }
+
+    @Test(
+        "One English word is never changed on its own, however close to a name",
+        arguments: ["the model", "a modal", "flip the switch", "the recorder broke", "a swift reply"])
+    func oneWord(sentence: String) {
+        let list = names(files: ["AppModel.swift", "Recorder.swift"], symbols: ["AppModel", "Recorder", "Model"])
+        #expect(written(sentence, names: list) == writtenBefore(sentence, names: list))
+    }
+
+    @Test(
+        "Every word missed is no match: at least one has to be heard right",
+        arguments: ["the next rule", "a next rules engine", "the apt modal"])
+    func needsAnAnchor(sentence: String) {
+        let list = names(symbols: ["TextRules", "AppModel"])
+        #expect(written(sentence, names: list) == sentence)
+    }
+
+    @Test(
+        "A plural or another ending is a different English word, not a mishearing",
+        arguments: ["the recent dictation was wrong", "the speech models are big", "it was recorded fine"])
+    func inflections(sentence: String) {
+        let list = names(symbols: ["RecentDictations", "SpeechModel", "RecorderFine"])
+        #expect(written(sentence, names: list) == writtenBefore(sentence, names: list))
+    }
+
+    @Test("Two names that match equally well are a tie, and a tie leaves the words")
+    func ties() {
+        let list = names(symbols: ["AppModel", "AppMedal"])
+        #expect(written("the app modal", names: list) == "the app modal")
+    }
+
+    @Test("Never across a sentence end, a comma or a line")
+    func oneRun() {
+        let list = names(symbols: ["AppModel"])
+        #expect(
+            written("I use that app. Modal windows annoy me.", names: list) == "I use that app. Modal windows annoy me."
+        )
+        #expect(written("the app, modal or not", names: list) == "the app, modal or not")
+        #expect(written("the app\nmodal", names: list) == "the app\nmodal")
+    }
+
+    @Test("The user's words win: what a word list wrote is never matched again")
+    func userWordsWin() {
+        let user = WordList(parsing: "app modal -> app_modal")
+        let list = names(symbols: ["AppModel"])
+        let spelled = WordList.starter.adding(list).adding(user).revise("the app modal")
+        #expect(NearMisses(names: list).apply(to: spelled, in: .terminal).text == "the app_modal")
+    }
+
+    @Test("Code words don't write inside a near miss afterwards")
+    func protectedFromRules() {
+        // Without protection, code-members would turn the dot into member access again.
+        let list = names(files: ["AppModel.swift"])
+        #expect(written("open app modal. switch now", names: list) == "open AppModel.swift now")
+    }
+
+    @Test("In prose apps nothing is matched")
+    func prose() {
+        let list = names(files: ["AppModel.swift"])
+        let spelled = Revision("open app modal dot switch")
+        #expect(NearMisses(names: list).apply(to: spelled, in: .prose) == spelled)
+    }
+
+    @Test("Changes name their source, never the words")
+    func changes() {
+        let list = names(files: ["AppModel.swift"])
+        let revision = NearMisses(names: list).apply(to: Revision("open app modal dot switch"), in: .terminal)
+        #expect(revision.counts == [TextRules.nearMiss: 1])
+    }
+
+    // MARK: - Ordinary English, with Morse's real names
+
+    /// Sentences with words a step from Morse's names: model and modal, switch and swift,
+    /// Morris and Morse, record and recorder.
+    static let traps = [
+        "The model looks modal on this screen.",
+        "Flip the switch and the lights come on.",
+        "Morris called about the app.",
+        "That app model is old, buy the new one.",
+        "Shift the meeting to Thursday.",
+        "The speech was great, the model was too.",
+        "Record the meeting so I can listen later.",
+        "My recorder broke during the concert.",
+        "Swiss cheese and sweet bread.",
+        "The paper parakeet sat on the shelf.",
+        "Text me the rules before the game.",
+        "The pill panel at the clinic was helpful.",
+        "We ran a key monitor test at the plant.",
+        "Hold the trigger and let go slowly.",
+        "Insert the card and wait for the beep.",
+        "The status view from the roof is lovely.",
+        "Our home view is the best on the street.",
+        "Can you send me the words settings for the toast?",
+        "The clean up crew arrives at nine.",
+        "Check the audio levels before the show.",
+        "The cleanup gate stays closed at night.",
+        "Mark the place on the map.",
+        "We set up the setup view for the launch party.",
+        "The update feed for the cows is in the barn.",
+        "Front app developers are hard to find.",
+        "The project scanner at the airport was slow.",
+    ]
+
+    // One test per place, not one per sentence: every case would wait on the one repo
+    // scan at once, holding the test threads the timing tests elsewhere need.
+    @Test("Ordinary sentences: near misses of Morse's names change nothing, in a terminal and a chat app")
+    func ordinary() {
+        for (place, sentences) in [
+            (Place.terminal, CodeWordsTests.ordinary + Self.traps), (.aiChat, CodeWordsTests.chat + Self.traps),
+        ] {
+            for sentence in sentences {
+                let spelled = morseList.revise(sentence)
+                let matched = morseMatcher.apply(to: spelled, in: place).text
+                #expect(matched == spelled.text, "\(place.rawValue): \(sentence)")
+            }
+        }
+    }
+
+    @Test("Matching against a whole project's names is quick")
+    func speed() {
+        let matcher = morseMatcher
+        let sentence = "open app modal dot switch and check the parapet speech actor, then run the tests again"
+        let started = ContinuousClock.now
+        for _ in 0..<20 { _ = matcher.apply(to: Revision(sentence), in: .terminal) }
+        #expect(started.duration(to: .now) / 20 < .milliseconds(20))
+    }
+}

@@ -15,17 +15,22 @@ stands; update it in the PR that changes it.
   off for this repo, so a pre-push hook running `just check` is the CI (`just setup`).
 - **Week 2, talk to AI tools:** shipped. Morse knows the front app and sorts it into terminal,
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
-  the terminal in front (#24), not yet in code editors. Word list and fixes (#20, #21, #22),
+  the terminal in front (#24), or when a shell prompt there sits in a git repository (ADR
+  0019), not yet in code editors. Word list and fixes (#20, #21, #22),
   optional cleanup with a provider picker (#20, #52, #55), speech model picker (#15), evals
   (#14). Code words heard right but written as English ("app model dot swift") get written
-  the way they're spelled in code places, using the code names near the cursor too (ADR 0017,
-  proposed).
+  the way they're spelled in code places, using the code names near the cursor too (ADR 0017).
+  Code words the model misheard ("app modal dot switch") are matched to a real name in the
+  project or on screen when one is close (ADR 0019, #92).
 - **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
   whether ten testers have it.
 - **Week 4, launch:** not started. The repo is still private.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
   pressed by character so Dvorak works, cleanup can't change numbers or negations, and `just check` flags new network calls without an ADR.
+- **Wake word:** decided (ADR 0018) and built in the app behind a test switch, off by
+  default (ADR 0020, `MorseWake`), on LiveKit's stock "hey Jarvis" model until "hey Morse" is
+  trained with Savi's LiveKit account. Ships to testers only after his voice test passes.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
   0009, step 2), and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

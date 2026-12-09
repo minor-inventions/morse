@@ -25,8 +25,8 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | `just test-e2e` | `say` speaks a prompt, Parakeet transcribes it, prints the time. Downloads ~400 MB once |
 | `just test-cleanup` | Cleanup against a real provider, with timings. Needs a key (env var or Settings); costs a fraction of a cent |
 | `just cleanup-timing` | Where cleanup's time goes against OpenAI (`models`, `spread`, `idle`, `beforeAfter`). Needs a key; fractions of a cent |
-| `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt; `--words <file>` adds a word list, `--project <folder>` adds a project's names, `--no-boost` skips the word checker. `--set evals/holdout.json` scores the held-out set (20 prompts no word list was written against); `--set evals/prose.json` checks everyday sentences come through unchanged, with rules on as in a terminal. `--set evals/cleanup.json` scores the cleanup gate: which dictations skip the model, and any messy one it let through. `--place terminal|editor|chat|prose` sets where the text goes (default: the set's, else terminal). `--no-code-words` skips that stage; `--nearby <file>` uses a file's code names as if on screen. Also prints how often each rule fired. `--json <file>` writes the summary for `just scoreboard`; `--cleanup` also scores replies from the cleanup model in Settings (key: `MORSE_CLEANUP_KEY`, else the Keychain) |
-| `just scoreboard` | The next row of `docs/quality/scoreboard.md`, checked against `docs/quality/budgets.json`; fails if a number is over. Alone: the eval sets. `--cleanup` adds cleanup quality and meaning-guard rejections (a key, fractions of a cent). `--live` adds release → paste, cold start, memory and idle energy (takes over the keyboard ~6 min; stops if secure input is on). The release skill runs both |
+| `just eval` | Synthetic test set through the real pipeline: code words right (x/30), word accuracy, ms per clip. `--all` shows every prompt; `--words <file>` adds a word list, `--project <folder>` adds a project's names, `--no-boost` skips the word checker. `--set evals/holdout.json` scores the held-out set (20 prompts no word list was written against); `--set evals/prose.json` checks everyday sentences come through unchanged, with rules on as in a terminal. `--set evals/cleanup.json` scores the cleanup gate: which dictations skip the model, and any messy one it let through. `--place terminal|editor|chat|prose` sets where the text goes (default: the set's, else terminal). `--no-code-words` skips that stage, `--no-near-misses` only its matching of misheard names (ADR 0019); `--nearby <file>` uses a file's code names as if on screen. Also prints how often each rule fired. `--json <file>` writes the summary for `just scoreboard`; `--cleanup` also scores replies from the cleanup model in Settings (key: `MORSE_CLEANUP_KEY`, else the Keychain) |
+| `just scoreboard` | The next row of `docs/quality/scoreboard.md`, checked against `docs/quality/budgets.json`; fails if a number is over. Alone: the eval sets, then three of them again with names around (`--project .`, a screen from `evals/screens/`). `--cleanup` adds cleanup quality and meaning-guard rejections (a key, fractions of a cent). `--live` adds release → paste, cold start, memory and idle energy (takes over the keyboard ~6 min; stops if secure input is on). The release skill runs both |
 | `just record-evals` | Record your own voice reading the test prompts, for `just eval --mine`. Clips stay in Application Support. `--redo <id>` records one again |
 | `just run` | Build and (re)launch the app. `just build` builds only; `just gen` only regenerates `Morse.xcodeproj` |
 | `just snapshots <folder>` | Debug build, then the popover, every Settings section and every pill state saved as PNGs, for PR evidence. `MORSE_SNAPSHOT_LISTEN=1` etc. after the folder (`App/Snapshots.swift`). Quits Morse when done |
@@ -37,8 +37,6 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | `just brand` | Redraw the mark (menu bar images, app icon, `docs/brand`) from `scripts/brand.swift` |
 | `just logs` | Stream the app's logs |
 | `just format` | Fix formatting |
-
-Prefer running one suite while iterating: `just test --filter <Name>`.
 
 **Several sessions share this Mac.** Each works in its own worktree, so:
 - `run`, `install`, `snapshots`, `live-test` and `live-test-release` take a lock for the
@@ -61,16 +59,17 @@ Prefer running one suite while iterating: `just test --filter <Name>`.
 | ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, word lists, text rules (`docs/adr/0005-text-stages.md`), logging |
 | ↳ `MorseAudio` | Mic capture, converted to 16 kHz mono as it arrives |
 | ↳ `MorseSpeech` | `SpeechToText` protocol and its engines (Parakeet via FluidAudio today) |
-| ↳ `MorseContext` | What the user is looking at: front app, the names in the project Claude Code runs in a terminal, and code names near the cursor in code places (ADR 0017); selection, screen later |
-| ↳ `MorseCodeWords` | The code-words stage after the rules: `AppModel.swift`, `SpeechToText`, `recorder.stop` from words heard right but written as English (ADR 0017) |
+| ↳ `MorseContext` | What the user is looking at: front app, the names in the project a terminal is in (Claude Code's folder or a shell's repository, ADR 0019), and code names near the cursor in code places (ADR 0017); selection, screen later |
+| ↳ `MorseCodeWords` | The code-words stage: `AppModel.swift`, `SpeechToText`, `recorder.stop` from words heard right but written as English (ADR 0017), and near misses of the project's or screen's real names (ADR 0019) |
 | ↳ `MorseInsert` | Paste into the front app (the dictation stays on the clipboard; after a password, the old clipboard goes back), Accessibility check |
 | ↳ `MorseKeys` | Shortcuts, and hold-or-tap: key presses in, listen / finish / discard out |
 | ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
+| ↳ `MorseWake` | The wake word: LiveKit WakeWord's detector on the mic, a 3 s rolling buffer, the hand-over to the recorder, and when a woken dictation ends (ADR 0020). Model in the bundle |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
 | `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pin-models.py` (re-pins the speech models, ADR 0014) |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
-| `Tools/speech-bench/`, `research/` | Throwaway measuring tools (speech engines; `research/wake-word/` for the wake word, `research/asr-cohere/` for Cohere Transcribe), never linked into the app |
+| `Tools/speech-bench/`, `research/` | Throwaway measuring tools (speech engines; `research/wake-word/` for the wake word, with `livekit/train.sh` to train it and `stage/` to bench the app's stage; `research/asr-cohere/` for Cohere Transcribe), never linked into the app |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
 | `project.yml` | XcodeGen spec. `just gen` makes `Morse.xcodeproj`, which is not committed. **Never edit the .xcodeproj** |
 | `.agents/skills/` | Dev workflow skills (`.claude/skills` links here). Index: `.agents/skills/README.md` |
@@ -113,15 +112,16 @@ measured.
   stop and propose a superseding ADR. Data leaving the Mac, storage, a dependency, a
   permission, an engine, a module boundary or release mechanics needs one: `docs/adr/README.md`.
 - **Privacy.** The mic and screen are used only while the user has asked: holding the key,
-  or tapped on until tapped off (● shows the whole time). What the user says stays on their
-  Mac: history is kept locally (`docs/adr/0013-local-history.md`) and dictated text never
-  goes into logs. The only thing that leaves is the cleanup call they turned on. No network
-  calls except model downloads and providers the user chose. A new kind of network call
-  needs an ADR in `docs/adr/` (`just network-guard` checks). Text Morse pastes is marked
-  transient so clipboard managers skip it. One exception:
-  `just record-evals` stores the user's voice on purpose (scripted test prompts, started by
-  them, kept in Application Support, never committed or sent anywhere). Network APIs live
-  only in `MorseModels` (checked by `just guards`).
+  or tapped on until tapped off (● shows the whole time), or the wake word turned on (the mic
+  stays open; before the phrase, audio lives only in a 3 s rolling memory buffer, ADR 0020).
+  What the user says stays on their Mac: history is kept locally (`docs/adr/0013-local-history.md`)
+  and dictated text never goes into logs. The only thing that leaves is the cleanup call they
+  turned on. No network calls except model downloads and providers the user chose. A new kind
+  of network call needs an ADR in `docs/adr/` (`just network-guard` checks). Text Morse pastes
+  is marked transient so clipboard managers skip it. One exception: `just record-evals` stores
+  the user's voice on purpose (scripted test prompts, started by them, kept in Application
+  Support, never committed or sent anywhere). Network APIs live only in `MorseModels`
+  (checked by `just guards`).
 - **Speed.** Measure key release → text pasted. Don't make it slower without saying so in
   the PR, with numbers.
 - **Silence never reaches a model.** Speech models invent words from silence ("You").

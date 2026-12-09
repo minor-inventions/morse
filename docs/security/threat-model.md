@@ -53,7 +53,9 @@ UI: Morse reads the front app and the kind of the focused field
 and AI chat apps it also reads up to 6,000 characters around the cursor at key-down, keeps
 only the code names in it for that one dictation, and never does in a password field or
 under the app's secure input (`NearbyText.swift`, ADR 0017). Everywhere else it never reads
-the field's contents. Input monitoring comes from
+the field's contents. Without Accessibility, when a terminal is in front, it also scans the
+project that terminal is in (Claude Code's folder, or a shell prompt's git repository, ADR
+0019) for file and declaration names, in memory, capped, never the files' other contents. Input monitoring comes from
 the global event monitor that tells a lone modifier key (Right ⌥) from a chord like ⌥e
 (`App/KeyMonitor.swift:62`). Together they are a keylogger and a remote control, so the
 question is what stops Morse, or code inside Morse, from being one.
@@ -426,7 +428,7 @@ you turned on.*
 | Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
-| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | — |
+| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent (ADR 0020). A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake pastes what's said after it, like a stray tap |
 | Network calls only for models, updates and cleanup | Holds: `just network-guard` and `just guards` | — |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update

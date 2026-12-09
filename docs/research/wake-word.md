@@ -153,7 +153,7 @@ plus "Morse" said alone.
 | Parakeet + "Morse" on the word list | none | 26.3% | 5% / 21% / 36% / 44% | 30.7% | 3.7 | 319 / 895 ms |
 | Porcupine | in Picovoice Console | not run | | | | |
 | Apple SpeechAnalyzer | none | not run (hand test 3) | | | | |
-| LiveKit WakeWord | via LiveKit Cloud | not run for "hey Morse" | | | | |
+| LiveKit WakeWord | via LiveKit Cloud | not trained yet (`research/wake-word/livekit/train.sh`, Savi's account) | | | | |
 
 "About 0": the small model fires as "Morse" ends, sometimes a few tens of milliseconds before
 the trimmed end of the clip (the p50 is −55 ms). Parakeet's numbers include its transcription
@@ -311,6 +311,50 @@ Things that would leak if built carelessly, for the eventual spec: no logging of
 detector heard (even "near-miss: hey Morris" is what the user said), no saving of audio
 around false wakes for "improving the model", and a false wake should paste nothing if
 nothing follows it.
+
+## The stage in the app
+
+Built after ADR 0018 was accepted: `MorseWake` (ADR 0020), measured with
+`research/wake-word/stage` on prerecorded audio only, with LiveKit's "hey Jarvis" standing in
+until "hey Morse" is trained.
+
+**Words said straight after the phrase.** `say` spoke "Hey Jarvis, <sentence>" in the 13 test
+voices, 10 sentences, with no gap and with a 300 ms gap (260 clips; the detector woke on 122
+of them, in line with the 33–47% it misses on `say` voices). The detector fired 0.16 s after
+the phrase ended at p50, 0.49 s at p90, counting the 100 ms the mic hands audio over in. The
+clip then starts some time before the wake, and goes through Parakeet and `SpokenEdges`:
+
+| Clip starts before the wake | First word of the sentence kept | Phrase left in the text | Word errors against the sentence |
+|---|---|---|---|
+| 0 s | 67.2% | 0% | 13.5% |
+| 0.2 s | 95.1% | 0% | 6.7% |
+| 0.5 s | 91.8% | 0% | 7.4% |
+| 1.0 s | 93.4% | 0% | 6.5% |
+| **1.5 s (built)** | **96.7%** | **0%** | **6.0%** |
+| 2.0 s | 96.7% | 0% | 5.8% |
+| *The sentence said alone, same voices* | | | *6.6%* |
+
+Starting at the wake loses the first word a third of the time. A short reach back keeps it
+but leaves a piece of the phrase that Parakeet writes as a stray word ("this", "harvest");
+reaching back far enough for the whole phrase lets Parakeet write "Hey Jarvis" and the stage
+cut it. The four first-word misses at 1.5 s were Parakeet mishearing the sentence ("Admiral
+conducted the list"), not lost audio.
+
+**What listening costs.** `wake-stage live 300`: `WakeListener` with a recording played as
+its mic in real time (the real mic never opened), 5 minutes of a quiet room, then 5 of
+LibriSpeech speech. This process only; `coreaudiod`'s share of real capture isn't in it.
+
+| | CPU | Energy | Wakeups/s | Memory footprint | False wakes |
+|---|---|---|---|---|---|
+| Quiet room | 1.96% | 19.8 mW | 11.9 | 131 MB | 0 |
+| Speech | 1.42% | 26.7 mW | 11.9 | 144 MB | 0 |
+| *LiveKit in Python, same audio (above)* | *3.85% / 3.77%* | *8.1 / 8.1 mW* | *12.5* | | |
+
+ONNX Runtime's defaults first gave 35% CPU and about 520 mW: its thread pool spins waiting
+for work between the 80 ms steps. One thread with spinning off (`ORTRuntime.sessionOptions`)
+brought it to the row above. The energy is still above Python's; where the rest goes is
+open. The app grows from 32 MB to 70 MB (Release, arm64): about 30 MB of ONNX Runtime,
+linked in, and the 7.4 MB model.
 
 ## Hand tests for Savi
 
