@@ -421,14 +421,93 @@ private let claudeBinary = "/Users/me/.local/share/claude/versions/2.1.309"
         #expect(ClaudeCodeFinder(table: table).projectFolder(for: iterm) == URL(fileURLWithPath: "/code/iterm"))
     }
 
-    @Test("A plain shell with no Claude Code gives nothing")
+    @Test("A plain shell with no Claude Code isn't Claude Code's folder, but is a shell folder")
     func noClaude() {
         let table = FakeProcesses(fakes: [
             process(100, parent: 1, "Terminal"),
-            process(102, parent: 100, "zsh", folder: "/code/morse"),
-            process(103, parent: 102, "vim", folder: "/code/morse"),
+            process(101, parent: 100, "login", executable: nil),
+            process(102, parent: 101, "-zsh", folder: "/code/morse"),
+            process(103, parent: 102, "vim", folder: "/code/morse/App"),
         ])
-        #expect(ClaudeCodeFinder(table: table).projectFolder(for: terminal) == nil)
+        let finder = ClaudeCodeFinder(table: table)
+        #expect(finder.projectFolder(for: terminal) == nil)
+        #expect(Array(finder.shellFolders(for: terminal)) == [URL(fileURLWithPath: "/code/morse")])
+    }
+
+    @Test("With several shells open, the one started last comes first")
+    func newestShell() {
+        let table = FakeProcesses(fakes: [
+            process(100, parent: 1, "Terminal"),
+            process(102, parent: 100, "zsh", started: 10, folder: "/code/old"),
+            process(104, parent: 100, "bash", started: 20, folder: "/code/new"),
+        ])
+        #expect(
+            Array(ClaudeCodeFinder(table: table).shellFolders(for: terminal)) == [
+                URL(fileURLWithPath: "/code/new"), URL(fileURLWithPath: "/code/old"),
+            ])
+    }
+
+    @Test("A terminal's shell folder is the project only when it's inside a repository below home")
+    func shellNeedsRepository() {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let app = home.appendingPathComponent("code/morse/App")
+        let table = FakeProcesses(fakes: [
+            process(100, parent: 1, "Terminal"),
+            process(102, parent: 100, "zsh", folder: app.path),
+        ])
+        let inRepo = ProjectLookup(table: table, isRepository: { _ in true })
+        #expect(inRepo.folder(for: terminal)?.path == app.path)
+        let notRepo = ProjectLookup(table: table, isRepository: { _ in false })
+        #expect(notRepo.folder(for: terminal) == nil)
+        let outside = FakeProcesses(fakes: [
+            process(100, parent: 1, "Terminal"),
+            process(102, parent: 100, "zsh", folder: "/tmp/repo"),
+        ])
+        #expect(ProjectLookup(table: outside, isRepository: { _ in true }).folder(for: terminal) == nil)
+    }
+
+    @Test("sh running a script isn't the user's shell")
+    func scriptShells() {
+        let table = FakeProcesses(fakes: [
+            process(100, parent: 1, "Terminal"),
+            process(102, parent: 100, "zsh", started: 10, folder: "/code/morse"),
+            process(103, parent: 102, "sh", started: 20, folder: "/code/morse/scripts"),
+        ])
+        #expect(
+            Array(ClaudeCodeFinder(table: table).shellFolders(for: terminal)) == [URL(fileURLWithPath: "/code/morse")])
+    }
+
+    @Test("Claude Code's folder wins over the shell it runs in")
+    func claudeWins() {
+        let table = FakeProcesses(fakes: [
+            process(100, parent: 1, "Terminal"),
+            process(102, parent: 100, "zsh", started: 30, folder: "/code/shell"),
+            process(103, parent: 100, "zsh", started: 10, folder: "/code"),
+            process(104, parent: 103, "claude", started: 11, executable: claudeBinary, folder: "/code/claude"),
+        ])
+        let lookup = ProjectLookup(table: table, isRepository: { _ in true })
+        #expect(lookup.folder(for: terminal) == URL(fileURLWithPath: "/code/claude"))
+    }
+
+    @Test(
+        "A shell in a folder macOS guards is never looked in", arguments: ["Documents/app", "Desktop", "Downloads/x"])
+    func protectedShell(folder: String) {
+        let path = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(folder).path
+        let table = FakeProcesses(fakes: [
+            process(100, parent: 1, "Terminal"),
+            process(102, parent: 100, "zsh", folder: path),
+        ])
+        #expect(ProjectLookup(table: table, isRepository: { _ in true }).folder(for: terminal) == nil)
+    }
+
+    @Test("A shell under an app that isn't a terminal gives nothing")
+    func shellInEditor() {
+        let table = FakeProcesses(fakes: [
+            process(100, parent: 1, "Cursor"),
+            process(101, parent: 100, "zsh", folder: "/code/x"),
+        ])
+        let cursor = FrontApp(name: "Cursor", bundleID: "com.todesktop.230313mzl4w4u92", pid: 100)
+        #expect(ProjectLookup(table: table, isRepository: { _ in true }).folder(for: cursor) == nil)
     }
 }
 

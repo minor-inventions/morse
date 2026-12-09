@@ -34,21 +34,37 @@ public actor ProjectWords {
     }
 }
 
-/// Looks up the project words for the app in front: the names in the project
-/// Claude Code is working on, when it's running in a terminal there.
+/// Looks up the project words for the app in front, when it's a terminal: the
+/// names in the project Claude Code is working on there, or else in the git
+/// repository a shell in it sits in.
 public struct ProjectLookup: Sendable {
     let finder: ClaudeCodeFinder
     let words: ProjectWords
+    let isRepository: @Sendable (URL) -> Bool
 
-    public init(table: any ProcessTable = SystemProcesses(), words: ProjectWords = ProjectWords()) {
+    public init(
+        table: any ProcessTable = SystemProcesses(), words: ProjectWords = ProjectWords(),
+        isRepository: @escaping @Sendable (URL) -> Bool = ProjectScanner.isInRepository
+    ) {
         finder = ClaudeCodeFinder(table: table)
         self.words = words
+        self.isRepository = isRepository
     }
 
-    /// The project's folder and words, or nil when the app in front isn't a
-    /// terminal running Claude Code.
+    /// The project's folder and words, or nil when the app in front isn't a terminal
+    /// with Claude Code running or a shell sitting in a repository.
     public func lookUp(_ app: FrontApp) async -> (folder: URL, words: WordList)? {
-        guard let folder = finder.projectFolder(for: app) else { return nil }
+        guard let folder = folder(for: app) else { return nil }
         return (folder, await words.words(for: folder))
+    }
+
+    /// Claude Code's folder, else the newest shell's, if that's inside a git repository
+    /// below the home folder: a prompt in ~, ~/Downloads or /tmp isn't scanned.
+    func folder(for app: FrontApp) -> URL? {
+        if let folder = finder.projectFolder(for: app) { return folder }
+        guard let shell = finder.shellFolders(for: app).first(where: { _ in true }) else { return nil }
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        guard shell.standardizedFileURL.path.hasPrefix(home + "/") else { return nil }
+        return !ProjectScanner.isProtected(shell) && isRepository(shell) ? shell : nil
     }
 }

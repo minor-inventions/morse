@@ -48,8 +48,6 @@ public struct ProjectScanner: Sendable {
         "cs", "scala", "php", "ex", "dart", "vue", "svelte",
     ]
 
-    /// The repository `folder` is in (the nearest folder above it with `.git`),
-    /// or `folder` itself when it's not in one.
     /// Folders macOS asks permission for before an app may read them. A
     /// project there is skipped rather than show the user a prompt.
     public static func isProtected(_ folder: URL) -> Bool {
@@ -61,6 +59,13 @@ public struct ProjectScanner: Sendable {
         return protected.contains { path == $0 || path.hasPrefix($0 + "/") }
     }
 
+    /// Whether `folder` is inside a git repository below the home folder.
+    @Sendable public static func isInRepository(_ folder: URL) -> Bool {
+        FileManager.default.fileExists(atPath: projectRoot(containing: folder).appendingPathComponent(".git").path)
+    }
+
+    /// The repository `folder` is in (the nearest folder above it with `.git`),
+    /// or `folder` itself when it's not in one.
     public static func projectRoot(containing folder: URL) -> URL {
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
         var candidate = folder.standardizedFileURL
