@@ -68,6 +68,8 @@ public struct AfterPhrase: Equatable, Sendable {
 public enum MicHealth: String, Sendable {
     case noAudio = "no audio"
     case digitalSilence = "only digital silence"
+    /// No mic at all (one failed to open); never while `use` swaps one for another.
+    case closed = "no mic open"
 
     public static let deadAfter = 3.0
 

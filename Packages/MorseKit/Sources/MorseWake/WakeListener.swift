@@ -27,27 +27,29 @@ public struct Wake: Sendable, Equatable {
 public final class WakeListener: @unchecked Sendable {
     // @unchecked: every `var` below is touched only under `lock`, except `resampler`,
     // `levels` and `detector` calls, which happen only on `queue`.
-    private let lock = NSLock()
-    private let queue = DispatchQueue(label: "fyi.savi.morse.wake", qos: .userInitiated)
+    let lock = NSLock()
+    let queue = DispatchQueue(label: "fyi.savi.morse.wake", qos: .userInitiated)
     private let detector: any WakeDetector
     private var threshold: Float
     private let makeMic: () -> any AudioSource
     /// In place of `makeMic`'s mic for now: the conversation's duplex engine (ADR 0040).
-    private var chosen: (any AudioSource)?
+    var chosen: (any AudioSource)?
     private let onWake: @Sendable (Wake) -> Void
-    private let log = Log.make("wake")
+    let log = Log.make("wake")
 
     /// Listening was asked for: the watchdog reopens the mic while this is true.
-    private var wanted = false
-    private var mic: (any AudioSource)?
-    private var format: AVAudioFormat?
-    private var buffer: RollingBuffer<AVAudioPCMBuffer>
+    var wanted = false
+    var mic: (any AudioSource)?
+    var format: AVAudioFormat?
+    var buffer: RollingBuffer<AVAudioPCMBuffer>
     private var detecting = false
-    private var handOff: HandOff?
-    private var lastHeard: UInt64 = 0
+    var handOff: HandOff?
+    var lastHeard: UInt64 = 0
     /// The last chunk that wasn't all exact zeros.
-    private var lastSound: UInt64 = 0
-    private var watchdog: DispatchSourceTimer?
+    var lastSound: UInt64 = 0
+    /// `use` is closing one mic and opening another: the watchdog leaves it alone.
+    var swapping = false
+    var watchdog: DispatchSourceTimer?
 
     /// The last few seconds' loudness, one value per chunk with its length: `loudness(last:)`.
     private var recent: [(seconds: Double, level: Float)] = []
@@ -168,32 +170,6 @@ public final class WakeListener: @unchecked Sendable {
         lock.withLock { self.threshold = threshold }
     }
 
-    /// Listens through `source` from now on (nil: the usual mic), closing the one in use.
-    /// Not while a dictation records from the listener: false then, and nothing changes. If
-    /// `source` won't start, the usual mic opens again and this returns false.
-    @discardableResult public func use(_ source: (any AudioSource)?) -> Bool {
-        let old: (any AudioSource)?? = lock.withLock {
-            guard wanted, handOff == nil, chosen !== source else { return nil }
-            chosen = source
-            defer { mic = nil }
-            format = nil
-            buffer.clear()
-            return .some(mic)
-        }
-        guard let old else { return false }
-        // Outside the lock, as in `stop()`.
-        old?.stop()
-        let opened: Bool = lock.withLock {
-            guard wanted, mic == nil else { return false }
-            if (try? openMic()) != nil { return true }
-            chosen = nil
-            try? openMic()
-            return false
-        }
-        queue.async { [self] in restDetector() }
-        return opened
-    }
-
     /// What the mic heard since host time `time`, at 16 kHz mono, from what's held (at most
     /// `keep` seconds): for hearing what was said over an answer (`BargeIn`). Nothing is kept.
     public func samples(since time: UInt64) -> [Float] {
@@ -205,7 +181,7 @@ public final class WakeListener: @unchecked Sendable {
     }
 
     /// Under `lock`.
-    private func openMic() throws {
+    func openMic() throws {
         let mic = chosen ?? makeMic()
         let format = try mic.start { [weak self] chunk, end in
             // The source hands each chunk over once and never touches it again.
@@ -279,60 +255,11 @@ public final class WakeListener: @unchecked Sendable {
     }
 
     /// On `queue`: the detector and level history start over.
-    private func restDetector() {
+    func restDetector() {
         detector.reset()
         levels = []
         lock.withLock { recent = [] }
         if let format = lock.withLock({ format }) { resampler = Resampler(from: format) }
-    }
-
-    /// The audio engine stops without a word when the input device changes (AirPods
-    /// connecting, a USB mic unplugged). No audio for 3 s while listening: open it again.
-    private func startWatchdog() {
-        let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(200))
-        timer.setEventHandler { [weak self] in self?.checkMic() }
-        lock.withLock {
-            watchdog?.cancel()
-            watchdog = timer
-        }
-        timer.resume()
-    }
-
-    private func checkMic() {
-        var why = MicHealth.noAudio
-        let stale: (any AudioSource)?? = lock.withLock {
-            guard wanted, handOff == nil else { return nil }
-            let now = mach_absolute_time()
-            if mic != nil {
-                guard
-                    let health = MicHealth.check(
-                        sinceChunk: AVAudioTime.seconds(forHostTime: now - lastHeard),
-                        sinceSound: AVAudioTime.seconds(forHostTime: now - lastSound))
-                else { return nil }
-                why = health
-            }
-            defer { mic = nil }
-            buffer.clear()
-            return .some(mic)
-        }
-        guard let stale else { return }
-        // Outside the lock, as in `stop()`.
-        stale?.stop()
-        let reopened: Bool = lock.withLock {
-            guard wanted, mic == nil else { return false }
-            do {
-                try openMic()
-                return true
-            } catch {
-                log.error("wake word: mic didn't reopen: \(error.localizedDescription, privacy: .public)")
-                return false  // tried again in a second
-            }
-        }
-        if reopened {
-            log.info("wake word: \(why.rawValue, privacy: .public) for 3 s, reopened the mic")
-            restDetector()
-        }
     }
 
     // MARK: - Hand-over
@@ -378,7 +305,7 @@ public final class WakeListener: @unchecked Sendable {
 }
 
 /// What `Recorder` records from while the wake word's listener has the mic.
-private final class HandOff: AudioSource, @unchecked Sendable {
+final class HandOff: AudioSource, @unchecked Sendable {
     // @unchecked: `deliver` is read and written only under the listener's lock.
     let from: UInt64
     /// Strong: the app may let go of the listener mid-dictation (setting turned off), and

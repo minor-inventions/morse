@@ -73,6 +73,20 @@ private final class Wakes: @unchecked Sendable {
     var list: [Wake] { lock.withLock { all } }
 }
 
+/// A shared engine that is slow to stop, like voice processing: `onStop` runs while it stops.
+private final class SlowEngine: AudioSource, @unchecked Sendable {
+    // @unchecked: used from the test's thread only.
+    let mic = FakeMic()
+    var onStop: () -> Void = {}
+    func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
+        try mic.start(deliver)
+    }
+    func stop() {
+        onStop()
+        mic.stop()
+    }
+}
+
 @Suite private struct WakeListenerTests {
     let mic = FakeMic()
     let detector = LoudDetector()
@@ -136,6 +150,28 @@ private final class Wakes: @unchecked Sendable {
         other.say(0.5)  // closed now
         await drain()
         #expect(wakes.list.isEmpty)
+    }
+
+    @Test("Handing the mic back: the watchdog firing mid-swap opens nothing, and the usual mic is live at once")
+    func handBackIsLive() async {
+        let engine = SlowEngine()
+        #expect(listener.use(engine))
+        var checkedMidSwap = false
+        let listener = listener
+        engine.onStop = {
+            listener.checkMic()  // the watchdog's tick, while the engine is still stopping
+            checkedMidSwap = true
+        }
+        #expect(listener.use(nil))
+        #expect(checkedMidSwap)
+        #expect(mic.opened == 2)  // opened once by `start`, once by the hand-back: not by the watchdog
+        #expect(listener.isListening)
+        for _ in 0..<10 { mic.say(0.02) }
+        let at = mic.say(0.5)
+        mic.say(0.5)
+        await drain()
+        #expect(wakes.list.count == 1)
+        #expect(wakes.list.first.map { $0.at >= at } == true)
     }
 
     @Test("While Morse plays, a wake needs a higher score; after, the usual one")
