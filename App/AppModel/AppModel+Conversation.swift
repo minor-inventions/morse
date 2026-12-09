@@ -20,6 +20,7 @@ extension AppModel {
         if let open = conversation, let why = open.over(at: now) { endConversation(why) }
         let fresh = Conversation(at: now)
         conversation = fresh
+        bargeInCount = BargeInCount()
         return fresh
     }
 
@@ -124,8 +125,9 @@ extension AppModel {
         board?.release()
         page?.release()
         // A reason and a count only.
+        let bargeIns = bargeInCount.summary
         log.info(
-            "conversation: ended (\(why.rawValue, privacy: .public)) after \(open.exchanges.count, privacy: .public) exchanges"
+            "conversation: ended (\(why.rawValue, privacy: .public)) after \(open.exchanges.count, privacy: .public) exchanges; barge-in \(bargeIns, privacy: .public)"
         )
     }
 }

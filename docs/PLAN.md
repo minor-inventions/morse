@@ -49,8 +49,8 @@ stands; update it in the PR that changes it.
   follow-up, and a closer, a new app or the window passing ends it; the key or the wake word
   over an answer stops it and listens; the board and page stay up while it lasts (ADR 0040,
   `Conversation`, `FollowUp`, `Closers`), with Apple's echo canceller for the length of a
-  conversation and voice barge-in with headphones (`Duplex`, `BargeIn`). Voice barge-in on
-  speakers waits for hand test 3.
+  conversation and voice barge-in (`Duplex`, `BargeIn`): with headphones, and on speakers
+  while the canceller runs, dipping first (Savi, 2026-12-09).
 - **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
   0009, step 2), and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

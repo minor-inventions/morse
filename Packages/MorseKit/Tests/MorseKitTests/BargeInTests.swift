@@ -42,3 +42,44 @@ import Testing
         #expect(SelfWake.whilePlaying > WakeModel.bundled.threshold)
     }
 }
+
+/// Dip first on speakers (ADR 0040, Savi 2026-12-09).
+@Suite struct SpeakerBargeInTests {
+    let playing = ["The meeting moved to Thursday at three.", "Want me to add it to your calendar?"]
+
+    @Test func wordsForMorseStopIt() {
+        #expect(BargeIn.verdict("Wait, which room is it in?", playing: playing) == .question)
+    }
+
+    @Test func closersStopAndWait() {
+        #expect(BargeIn.verdict("Stop.", playing: playing) == .closer)
+        #expect(BargeIn.verdict("never mind", playing: playing) == .closer)
+    }
+
+    @Test func backchannelsAndNothingGoOn() {
+        #expect(BargeIn.verdict("Mm-hmm.", playing: playing) == .backchannel)
+        #expect(BargeIn.verdict("", playing: playing) == .backchannel)
+    }
+
+    @Test func morsesOwnWordsHeardBackGoOn() {
+        #expect(BargeIn.verdict("moved to Thursday at three", playing: playing) == .echo)
+        #expect(BargeIn.verdict("add it to your calendar", playing: playing) == .echo)
+        // Headphones pass nothing playing: never echo.
+        #expect(BargeIn.verdict("add it to your calendar", playing: []) == .question)
+    }
+
+    @Test func echoFloorIsTheMedian() {
+        #expect(BargeIn.echo([]) == 0)
+        #expect(BargeIn.echo([0.01, 0.2, 0.012, 0.011, 0.013]) == 0.012)
+        // The gate starts at twice the echo.
+        #expect(BargeIn(background: BargeIn.echo([0.02, 0.02, 0.02])).speaking == 0.04)
+    }
+
+    @Test func countsReadAsOneLine() {
+        var count = BargeInCount()
+        count.dips = 3
+        count.resumes = 2
+        count.stops = 1
+        #expect(count.summary == "3 dips, 1 stops, 0 closers, 2 resumes, 0 backchannels, 0 echoes")
+    }
+}

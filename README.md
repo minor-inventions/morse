@@ -85,9 +85,11 @@ the voice bars dimmed), so you can follow up without the phrase; "thanks", "that
 wake word off, press ⌥⇧Space within those 8 seconds to follow up. A board or page stays up
 while the conversation lasts, and a follow-up can add to it. During a conversation Morse
 uses Apple's echo canceller (the same mic, no new permission; it also lowers other apps'
-sound while Morse talks), so the wake phrase is heard over its voice. With headphones on you
-can just talk over an answer: Morse lowers its voice, and if what you said is more than
-"mm-hmm" it stops and takes it as your next question
+sound while Morse talks), so the wake phrase is heard over its voice. You can also just talk
+over an answer: Morse lowers its voice, and if what you said is more than "mm-hmm" it stops
+and takes it as your next question ("stop" or "never mind" stop it and wait). If it was
+nothing, its voice comes back up after a moment. On speakers this works only while the echo
+canceller runs, and Morse ignores its own words heard back
 ([ADR 0040](docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md)). The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
 until it's ready. Under Voice → Model you can pick Phonon instead (about 170 MB, also on your
 Mac), which starts speaking sooner. Or pick Fish Audio under Voice and paste your own Fish Audio key: each

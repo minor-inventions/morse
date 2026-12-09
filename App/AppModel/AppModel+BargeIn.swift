@@ -65,16 +65,33 @@ extension AppModel {
         }
     }
 
-    /// Morse is about to talk: on speakers with the canceller on, its own voice mustn't wake it.
+    /// Hidden switch: false turns off cutting in by voice on speakers (dip first), in case it
+    /// misbehaves. Headphones aren't affected.
+    static let speakerBargeInKey = "assistantSpeakerBargeIn"
+
+    /// Morse is about to talk: on speakers with the canceller on, its own voice mustn't wake
+    /// it, and speech over it dips it first (ADR 0040). Without the canceller, speakers stay on
+    /// the wake word and the key.
     func answerStarting(_ speaker: Speaker) {
         let headphones = OutputDevice.isHeadphones
-        let cancelling = duplex != nil
+        let cancelling = duplex?.isRunning == true
         if cancelling, !headphones { wakeListener?.require(SelfWake.whilePlaying) }
+        let speakersOn = AppDefaults.shared.object(forKey: Self.speakerBargeInKey) as? Bool ?? true
+        let mode =
+            headphones
+            ? "voice"
+            : !cancelling
+                ? "ignored-because-speakers (no canceller), wake word or key only"
+                : speakersOn ? "dip first" : "ignored-because-speakers (switched off), wake word or key only"
         // Kinds only: what the user can cut in with on this output.
         log.info(
-            "barge-in: output \(OutputDevice.kind, privacy: .public), canceller \(cancelling, privacy: .public), \(headphones ? "voice" : "ignored-because-speakers, wake word or key only", privacy: .public)"
+            "barge-in: output \(OutputDevice.kind, privacy: .public), canceller \(cancelling, privacy: .public), \(mode, privacy: .public)"
         )
-        if headphones { watchBargeIn(speaker) }
+        if headphones {
+            watchBargeIn(speaker, speakers: false)
+        } else if cancelling, speakersOn {
+            watchBargeIn(speaker, speakers: true)
+        }
     }
 
     /// Morse stopped talking: the usual threshold, and no more listening for barge-in.
@@ -84,10 +101,15 @@ extension AppModel {
         wakeListener?.require(WakeModel.bundled.threshold)
     }
 
-    /// With headphones: the mic's loudness while Morse talks (`BargeIn`).
-    private func watchBargeIn(_ speaker: Speaker) {
+    /// The mic's loudness while Morse talks (`BargeIn`). On speakers, the first second of
+    /// the answer is only listened to, for the echo the canceller leaves; the gate starts above it.
+    private func watchBargeIn(_ speaker: Speaker, speakers: Bool) {
         guard let listener = wakeListener, listener.isListening else { return }
-        var rules = BargeIn(background: listener.background, userLevel: conversation?.userLevel)
+        let background = listener.background
+        let userLevel = conversation?.userLevel
+        var rules = speakers ? nil : BargeIn(background: background, userLevel: userLevel)
+        var echo: [Float] = []
+        var started: Double?
         bargeIn?.cancel()
         bargeIn = Task { [weak self] in
             while !Task.isCancelled {
@@ -95,14 +117,26 @@ extension AppModel {
                 guard let self, !Task.isCancelled, self.speaker === speaker else { return }
                 guard phase == .answering else { continue }
                 let now = ProcessInfo.processInfo.systemUptime
-                switch rules.heard(loudness: listener.loudness(last: 0.05), at: now) {
+                let level = listener.loudness(last: 0.05)
+                guard var current = rules else {
+                    echo.append(level)
+                    if now - (started ?? now) >= BargeIn.echoWindow {
+                        rules = BargeIn(background: max(background, BargeIn.echo(echo)), userLevel: userLevel)
+                    }
+                    if started == nil { started = now }
+                    continue
+                }
+                let action = current.heard(loudness: level, at: now)
+                rules = current
+                switch action {
                 case .duck:
-                    log.info("barge-in: duck")
+                    bargeInCount.dips += 1
                     speaker.duck(true)
                 case .resume:
-                    log.info("barge-in: resume")
+                    bargeInCount.resumes += 1
                     speaker.duck(false)
-                case .judge(let since): judgeBargeIn(since: now - since, listener: listener, speaker: speaker)
+                case .judge(let since):
+                    judgeBargeIn(since: now - since, listener: listener, speaker: speaker, speakers: speakers)
                 case nil: break
                 }
             }
@@ -112,7 +146,7 @@ extension AppModel {
     /// What was said over the answer, `ago` seconds since it began: transcribed on this Mac.
     /// Words stop the answer and become the next question; "stop" or "never mind" stop it
     /// and wait for one; "mm-hmm" or nothing lets it go on (the voice comes back up).
-    private func judgeBargeIn(since ago: Double, listener: WakeListener, speaker: Speaker) {
+    private func judgeBargeIn(since ago: Double, listener: WakeListener, speaker: Speaker, speakers: Bool) {
         let back = AVAudioTime.hostTime(forSeconds: ago)
         let now = mach_absolute_time()
         let samples = listener.samples(since: now > back ? now - back : 0)
@@ -125,18 +159,19 @@ extension AppModel {
             let context = await lookup?.value ?? Context()
             let text = (try? await pipeline.transcribe(samples, context: context)) ?? ""
             guard let self, self.speaker === speaker, phase == .answering else { return }
-            let kind = Closers.kind(text)
+            // On speakers, words that are Morse's own sentences heard back don't count.
+            let verdict = BargeIn.verdict(text, playing: speakers ? playing : [])
             // Which kind only, never what was said.
-            let verdict =
-                kind == .backchannel
-                ? "kept going (backchannel)" : kind == .closer ? "stop (closer)" : "stop (question)"
-            log.info("barge-in: \(verdict, privacy: .public)")
-            switch kind {
-            case .backchannel: return
+            log.info("barge-in: \(verdict.rawValue, privacy: .public)")
+            switch verdict {
+            case .backchannel: bargeInCount.backchannels += 1
+            case .echo: bargeInCount.echoes += 1
             case .closer:
+                bargeInCount.closers += 1
                 stopAnswer()
                 openWindow()
-            case nil:
+            case .question:
+                bargeInCount.stops += 1
                 stopAnswer()
                 followedUp(since: ProcessInfo.processInfo.systemUptime - began)
             }
