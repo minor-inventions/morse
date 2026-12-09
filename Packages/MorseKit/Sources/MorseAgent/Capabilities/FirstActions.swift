@@ -91,7 +91,8 @@ public struct WebSearchCapability: DoCapability {
     public let effects: Set<Effect> = [.opensBrowser]
     public let tool = ToolSpec(
         name: "search_web",
-        description: "Open a web search in the user's browser, for when they ask you to search or look something up online.",
+        description:
+            "Open a web search in the user's browser, for when they ask you to search or look something up online.",
         parameters: [.init("query", .string, "What to search for.")])
 
     /// Where searches go until Savi picks (ADR 0043, call 1). `%s` is the query.

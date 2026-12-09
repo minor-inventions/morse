@@ -23,8 +23,10 @@ extension AppModel {
         /// Where apps are installed, searched one level deep (and Utilities).
         static let folders: [URL] = {
             let manager = FileManager.default
-            var folders = ["/Applications", "/Applications/Utilities", "/System/Applications",
-                "/System/Applications/Utilities"].map { URL(fileURLWithPath: $0) }
+            var folders = [
+                "/Applications", "/Applications/Utilities", "/System/Applications",
+                "/System/Applications/Utilities",
+            ].map { URL(fileURLWithPath: $0) }
             folders += manager.urls(for: .applicationDirectory, in: .userDomainMask)
             return folders
         }()
@@ -33,7 +35,8 @@ extension AppModel {
         static func installed() -> [String: URL] {
             var apps: [String: URL] = [:]
             for folder in folders {
-                let items = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+                let items =
+                    (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
                 for item in items where item.pathExtension == "app" {
                     let name = item.deletingPathExtension().lastPathComponent
                     if apps[name] == nil { apps[name] = item }

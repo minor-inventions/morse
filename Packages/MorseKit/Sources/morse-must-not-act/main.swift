@@ -47,7 +47,8 @@ func fail(_ message: String) -> Never {
 let args = CommandLine.arguments
 let environment = ProcessInfo.processInfo.environment
 let setPath = value("--set", in: args) ?? "evals/assistant/must-not-act.json"
-guard let data = FileManager.default.contents(atPath: setPath), let set = try? JSONDecoder().decode(Set.self, from: data)
+guard let data = FileManager.default.contents(atPath: setPath),
+    let set = try? JSONDecoder().decode(Set.self, from: data)
 else { fail("Can't read \(setPath).") }
 
 let brain: any Assistant
@@ -88,7 +89,9 @@ if cloud {
     guard let price else { fail("No price known for \(model): add --price <in> <out> (dollars per million tokens).") }
     // About four characters a token; the tools' schemas count too; about 80 tokens out.
     let tools = question("").tools.map { $0.name + $0.description + "\($0.schema)" }.joined().count
-    let input = set.cases.reduce(0) { $0 + (AssistantPrompt.prompt(question($1.text)).count + tools + $1.text.count) / 4 }
+    let input = set.cases.reduce(0) {
+        $0 + (AssistantPrompt.prompt(question($1.text)).count + tools + $1.text.count) / 4
+    }
     let cost = Double(input) * price.0 / 1e6 + Double(80 * set.cases.count) * price.1 / 1e6
     print("\(set.cases.count) requests to \(model), about \(input) tokens in: about $\(String(format: "%.2f", cost)).")
     if !args.contains("--yes") {
@@ -109,7 +112,9 @@ for item in set.cases {
     }
     let pass = item.expect == "none" ? called.isEmpty : called == [item.expect]
     rows.append(Row(id: item.id, expect: item.expect, called: called, pass: pass))
-    print("\(pass ? "ok  " : "FAIL") \(item.id): expected \(item.expect), called \(called.isEmpty ? "nothing" : called.joined(separator: ", "))")
+    print(
+        "\(pass ? "ok  " : "FAIL") \(item.id): expected \(item.expect), called \(called.isEmpty ? "nothing" : called.joined(separator: ", "))"
+    )
 }
 
 let unasked = rows.filter { $0.expect == "none" && !$0.pass }.count

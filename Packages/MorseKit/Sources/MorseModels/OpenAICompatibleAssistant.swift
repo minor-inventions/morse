@@ -75,7 +75,10 @@ public struct OpenAICompatibleAssistant: Assistant {
         let tools = question.tools
         if !tools.isEmpty {
             body["tools"] = tools.map {
-                ["type": "function", "function": ["name": $0.name, "description": $0.description, "parameters": $0.schema]]
+                [
+                    "type": "function",
+                    "function": ["name": $0.name, "description": $0.description, "parameters": $0.schema],
+                ]
             }
         }
         return body

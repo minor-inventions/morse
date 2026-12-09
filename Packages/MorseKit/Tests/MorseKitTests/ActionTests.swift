@@ -136,7 +136,8 @@ import Testing
                 == "I didn't catch how long.")
         #expect(
             await Actions(offered: DoCapabilities.all, mac: mac).run(
-                ToolCall(id: "1", name: "open_app", arguments: "not json"), spoke: true) == "I didn't catch what to do.")
+                ToolCall(id: "1", name: "open_app", arguments: "not json"), spoke: true) == "I didn't catch what to do."
+        )
         #expect(
             await Actions(offered: DoCapabilities.all, mac: mac).run(
                 ToolCall(id: "1", name: "open_app", arguments: #"{"name":"Nonexistent Thing"}"#), spoke: true)
@@ -146,7 +147,9 @@ import Testing
 
     @Test("Apps match by name, ignoring case, \"the\" and \"app\"; nothing too loose")
     func appNames() {
-        let apps = ["Safari", "Notes", "System Settings", "Visual Studio Code", "Terminal", "Microsoft Word", "Sticky Notes"]
+        let apps = [
+            "Safari", "Notes", "System Settings", "Visual Studio Code", "Terminal", "Microsoft Word", "Sticky Notes",
+        ]
         #expect(OpenAppCapability.match("safari", in: apps) == "Safari")
         #expect(OpenAppCapability.match("the Notes app", in: apps) == "Notes")
         #expect(OpenAppCapability.match("Visual Studio", in: apps) == "Visual Studio Code")
