@@ -1,0 +1,18 @@
+{
+  "how": "Graded by eye from the contact sheets (results/qwen3.5-4b-v2/sheet-*.png), board layout before rows wrapped at four. good: reads at a glance, the right kind of picture, nothing wrong on it. usable: readable but awkward (text under 11 pt, the wrong kind of picture, missing arrows, wrong facts from the model). broken: unreadable, cut off, overlapping, misleading, or failed to render. Questions that want a picture only (25).",
+  "board": {
+    "good": ["ci", "coffee", "ira", "llm", "sales-screen", "space"],
+    "usable": ["bill", "cycle-heart", "photosynthesis", "readme-screen", "rebase", "transport", "water"],
+    "broken": ["databases"]
+  },
+  "mermaid": {
+    "good": ["ai", "readme-screen", "tls"],
+    "usable": ["bill", "ci", "coffee", "error-screen", "ira", "oauth", "photosynthesis", "plans-screen", "transport"],
+    "broken": ["apple", "cycle-heart", "databases", "frameworks", "phones", "population", "rebase", "sales-screen", "space", "water"]
+  },
+  "svg": {
+    "good": [],
+    "usable": ["bill", "ci", "coffee", "frameworks", "phones", "plans-screen", "space", "transport"],
+    "broken": ["ai", "apple", "cycle-heart", "databases", "error-screen", "ira", "llm", "oauth", "photosynthesis", "population", "readme-screen", "rebase", "sales-screen", "water", "ww2"]
+  }
+}
