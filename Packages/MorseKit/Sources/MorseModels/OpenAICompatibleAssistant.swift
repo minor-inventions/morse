@@ -46,9 +46,9 @@ public struct OpenAICompatibleAssistant: Assistant {
     }
 
     func body(_ question: Question) -> [String: Any] {
-        let text = AssistantPrompt.message(question)
+        let text = AssistantPrompt.said(question)
         var content: Any = text
-        if let picture = question.screen?.sentPicture {
+        if let picture = AssistantPrompt.picture(question) {
             content = [
                 ["type": "text", "text": text],
                 [
@@ -59,10 +59,9 @@ public struct OpenAICompatibleAssistant: Assistant {
         }
         var body: [String: Any] = [
             "model": model,
-            "messages": [
-                ["role": "system", "content": AssistantPrompt.instructions(question)],
-                ["role": "user", "content": content],
-            ],
+            // The same prefix every turn, which servers reuse on their own (ADR 0040).
+            "messages": [["role": "system", "content": AssistantPrompt.prompt(question)]]
+                + AssistantPrompt.history(question) + [["role": "user", "content": content]],
             "stream": true,
         ]
         if let reasoningEffort { body["reasoning_effort"] = reasoningEffort }

@@ -7,7 +7,7 @@ import Foundation
 /// A pump called the compressor…`. Morse lays the picture out and draws it.
 public enum Visual {
     /// The four kinds of picture.
-    public enum Kind: String, Sendable, CaseIterable {
+    public enum Kind: String, Sendable, Equatable, CaseIterable {
         /// Boxes joined by arrows: how things connect or happen in order.
         case flow
         /// Events along a line.
@@ -139,12 +139,15 @@ public enum Visual {
         public var title: String
         public var unit: String?
         public var pieces: [Piece]
+        /// A new board in a follow-up: it replaces the one that's up (ADR 0040).
+        public var fresh: Bool
 
-        public init(kind: Kind, title: String, unit: String? = nil, pieces: [Piece]) {
+        public init(kind: Kind, title: String, unit: String? = nil, pieces: [Piece], fresh: Bool = false) {
             self.kind = kind
             self.title = title
             self.unit = unit
             self.pieces = pieces
+            self.fresh = fresh
         }
     }
 
@@ -164,7 +167,11 @@ public enum Visual {
     /// Reads one answer's board tags sentence by sentence, keeps what fits the board and drops
     /// the rest, counted: a second board, pieces before the board or of the wrong kind, an
     /// edge to a box never drawn, a row before the columns, more than `most(kind)`.
-    public struct Builder: Sendable {
+    ///
+    /// In a conversation (ADR 0040) the next answer goes on with the last one's builder
+    /// (`carried()`): pieces add to the board that's up, with the same ids, and a new
+    /// `[[board]]` replaces it once.
+    public struct Builder: Sendable, Equatable {
         public private(set) var kind: Kind?
         public private(set) var title = ""
         public private(set) var unit: String?
@@ -175,15 +182,29 @@ public enum Visual {
         private var boxes = Set<String>()
         private var columns = 0
         private var count = 0
+        /// From an earlier answer: its own `[[board]]` may still replace this board.
+        private var carriedOver = false
+        /// This sentence opened a board over a carried one.
+        private var replaced = false
 
         public init() {}
+
+        /// This board, for the next answer of the same conversation.
+        public func carried() -> Builder {
+            var next = self
+            next.carriedOver = true
+            next.dropped = 0
+            next.kept = 0
+            return next
+        }
 
         /// What one sentence's tags add, or nil when they add nothing. Boxes come before
         /// arrows, so an arrow may name a box written after it in the same sentence.
         public mutating func add(_ tags: [Tag]) -> Step? {
+            replaced = false
             let pieces = pieces(tags)
             guard let kind, !pieces.isEmpty else { return nil }
-            return Step(kind: kind, title: title, unit: unit, pieces: pieces)
+            return Step(kind: kind, title: title, unit: unit, pieces: pieces, fresh: replaced)
         }
 
         mutating func pieces(_ tags: [Tag]) -> [Piece] {
@@ -194,7 +215,15 @@ public enum Visual {
                     if case .edge = $0 { true } else { false }
                 }
             for tag in ordered {
-                if case .board = tag, kind == nil {
+                if case .board = tag, carriedOver {
+                    // A follow-up draws a new picture: the old one goes as this one comes.
+                    let (dropped, kept) = (dropped, kept)
+                    self = Builder()
+                    (self.dropped, self.kept) = (dropped, kept)
+                    replaced = true
+                    pieces.removeAll()
+                    open(tag)
+                } else if case .board = tag, kind == nil {
                     open(tag)
                 } else if let piece = take(tag) {
                     pieces.append(piece)

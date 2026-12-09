@@ -93,6 +93,8 @@ extension AppModel {
 
     /// The question is in (`Route` said so): look if not already looking, then answer out loud.
     func ask(_ question: String) {
+        // "Thanks" or "mm-hmm" in a conversation: nothing to ask (ADR 0040).
+        if handledInConversation(question) { return dropSpeculation() }
         // Checked again now: a woken question was transcribed after the facts were read.
         // A question already sent in the pause (ADR 0035), if it's this one.
         let early = speculation.flatMap { $0.question == question ? $0.early : nil }
@@ -102,6 +104,7 @@ extension AppModel {
             Task { await early?.value?.answer.cancel() }
             // Nothing is sent, not even the question.
             log.info("assistant: private window in front, nothing sent")
+            endConversation(.failed)
             phase = .idle
             status = "Not while a password is on screen."
             return say(status)
@@ -121,9 +124,16 @@ extension AppModel {
         keyMonitor.catchEscape(true)
         let speaker = Speaker()
         self.speaker = speaker
+        // In a conversation the board and page stay up for this answer to add to (ADR 0040).
+        let continuing = conversation?.over(at: ProcessInfo.processInfo.systemUptime) == nil && conversation != nil
+        let joined = joinConversation()
         marks?.clear()
-        board?.clear()
-        page?.clear()
+        if !continuing {
+            board?.clear()
+            page?.clear()
+            board = nil
+            page = nil
+        }
         // The canvas only for cloud brains (ADR 0036); its block-everything rule is compiled
         // while the brain thinks.
         let canvas = assistant.brain == .cloud
@@ -154,19 +164,36 @@ extension AppModel {
             }
             let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
             self?.marks = stage
-            let board = self?.boardStage(over: seen?.window, of: front)
+            let board = self?.board ?? self?.boardStage(over: seen?.window, of: front)
+            board?.hold()
             self?.board = board
-            let page = canvas ? self?.pageStage(over: seen?.window, of: front) : nil
+            let page = canvas ? (self?.page ?? self?.pageStage(over: seen?.window, of: front)) : nil
+            page?.hold()
             self?.page = page
+            let asked =
+                self?.conversation?.question(question, screen: seen, canvas: canvas)
+                ?? Question(text: question, screen: seen, canvas: canvas)
             let turn = AssistantTurn(
                 assistant: prepared?.answer ?? model, voice: voice, output: speaker, provider: provider, drawing: stage,
                 board: board, page: page,
                 log: pointing,
-                timeline: timeline)
-            let answer = await turn.run(Question(text: question, screen: seen, canvas: canvas), from: released) {
-                event in
-                guard event == .speaking else { return }
-                Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }
+                timeline: timeline,
+                carried: AssistantTurn.Carried(
+                    board: continuing ? joined.board : nil, page: continuing && joined.page, keep: true))
+            // Counts only (ADR 0040).
+            if !asked.history.isEmpty {
+                log.info(
+                    "assistant: follow-up with \(asked.history.count, privacy: .public) earlier exchanges, screen unchanged \(asked.screenUnchanged, privacy: .public)"
+                )
+            }
+            let answer = await turn.run(asked, from: released) { event in
+                switch event {
+                case .speaking:
+                    Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }
+                case .sentence(let words):
+                    Task { @MainActor in self?.playing = Array(((self?.playing ?? []) + [words]).suffix(2)) }
+                case .firstText: break
+                }
             }
             // Timings, counts and the error's kind: never the question or the answer.
             log.info(
@@ -223,6 +250,7 @@ extension AppModel {
         _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
         voiceHint: String? = nil
     ) {
+        conversation?.add(question, answer, at: ProcessInfo.processInfo.systemUptime)
         // Only if this turn is still the current one: a new request may have started.
         if self.speaker === speaker {
             if phase == .looking || phase == .answering {
@@ -230,22 +258,35 @@ extension AppModel {
                 status =
                     answer.error.map { $0.spoken(provider: assistant.destination) } ?? voiceHint ?? "Ready. \(howTo)"
                 keyMonitor.catchEscape(false)
+                // Played to the end: listen for more. A pass or an error ends it (ADR 0040).
+                if answer.passed {
+                    endConversation(.passed)
+                } else if answer.error != nil {
+                    endConversation(.failed)
+                } else if !answer.stopped {
+                    openWindow()
+                }
             }
             answering = nil
             self.speaker = nil
+            playing = []
         }
         guard !answer.text.isEmpty else { return }
         recent.add(question, app: app, bundleID: bundleID, answer: answer.text)
         if keepHistory { saveHistory() }
     }
 
-    /// The key, Esc, a click or the wake word: stop talking at once.
-    func stopAnswer() {
+    /// The key, Esc, a click or the wake word: stop talking at once. The conversation and its
+    /// board stay for the next question unless `ending` (Esc, ADR 0040).
+    func stopAnswer(ending: Bool = false) {
         dropSpeculation()
         answering?.cancel()
         marks?.clear()
-        board?.clear()
-        page?.clear()
+        if ending { endConversation(.escape) }
+        if !keepsPictures {
+            board?.clear()
+            page?.clear()
+        }
         let speaker = speaker
         Task { await speaker?.stop() }
         phase = .idle

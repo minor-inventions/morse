@@ -44,6 +44,12 @@ stands; update it in the PR that changes it.
   The model names what it means ("the Export button") and Morse finds it itself, in the
   Accessibility list and then in text read off the window's picture, drawing nothing when
   unsure (ADR 0032, `MorseLocator`; numbers in `docs/research/assistant-locator.md`).
+- **Stage 2, conversations:** built. Questions one after another share the last six
+  exchanges in memory; with the wake word on, the mic listens 8 s after each answer for a
+  follow-up, and a closer, a new app or the window passing ends it; the key or the wake word
+  over an answer stops it and listens; the board and page stay up while it lasts (ADR 0040,
+  `Conversation`, `FollowUp`, `Closers`). Not yet: Apple's echo canceller and voice barge-in
+  with headphones (the second half of ADR 0040).
 - **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
   0009, step 2), and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

@@ -85,13 +85,18 @@ extension AppModel {
     /// clock, which go to the take under way). The action's trigger decides; then Morse does
     /// what it says.
     func handle(_ event: Trigger.Event, for action: Action? = nil) {
-        // While the assistant answers, a key, a click or Esc stops it.
+        // While the assistant answers, a key, a click or Esc stops it. A key then listens for
+        // the next question, a click waits for one, and Esc ends the conversation (ADR 0040).
         if phase == .looking || phase == .answering {
             switch event {
-            case .down, .click, .escape, .wake: stopAnswer()
-            default: break
+            case .down, .wake: stopAnswer()
+            case .click:
+                stopAnswer()
+                return openWindow()
+            case .escape: return stopAnswer(ending: true)
+            default: return
             }
-            return
+            guard phase == .idle else { return }
         }
         let listening = phase == .listening || trigger.isListening
         let action = action ?? (event == .wake ? .ask : event == .click && !listening ? .dictate : taking)
@@ -144,6 +149,7 @@ extension AppModel {
             endTappedQuestionWhenDone()
         } else {
             dropSpeculation()
+            endConversation(.dictation)
             // Tapped dictation ends on a tap, as always; a woken one keeps the 2 s pause.
             if woke == nil { stopWatchingEnding() }
         }

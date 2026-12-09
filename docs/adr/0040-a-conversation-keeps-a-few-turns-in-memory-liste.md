@@ -1,17 +1,20 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-09
 deciders: [Savi]
 area: [privacy, speech, pipeline, ui, performance, network]
 supersedes: []
 extends: [0023, 0026, 0027, 0035, 0036, 0037]
 related: [0013, 0018, 0020, 0024, 0025, 0031]
-code: [docs/research/multi-turn.md, research/multi-turn/]
+code: [Packages/MorseKit/Sources/MorseAgent/Conversation.swift, Packages/MorseKit/Sources/MorseWake/FollowUp.swift, Packages/MorseKit/Sources/MorseWake/SelfWake.swift, Packages/MorseKit/Sources/MorseCore/Closers.swift, Packages/MorseKit/Sources/MorseModels/Exchange.swift, App/AppModel/AppModel+Conversation.swift, docs/research/multi-turn.md, research/multi-turn/]
 ---
 
 # 40. A conversation keeps a few turns in memory, listens briefly after each answer, and ends on a closer, a timeout or a new app
 
-Status: **proposed**. Nothing is built. Research:
+Status: **accepted**. Savi, 2026-12-09: accepted all seven recommendations (the picks in
+bold under "Calls for Savi"). Built in two PRs: the conversation, the window, closers,
+stop-and-listen and the board carrying over first; Apple's canceller and voice barge-in
+second (decisions 6's threshold and voice barge-in, and 7). Research:
 [`docs/research/multi-turn.md`](../research/multi-turn.md); the barge-in bench:
 `research/multi-turn/bargein.py` (recorded clips only, no microphone).
 
@@ -41,7 +44,7 @@ while Morse plays stopped all 20 self-wakes and kept 39–40 of 48 real "Hey Jar
 interruptions at normal volume (28 when loud); without the canceller no threshold separates
 them.
 
-**Decision (proposed).**
+**Decision.**
 
 1. **A `Conversation` in memory only** (MorseAgent), from the wake or the key to the end:
    each question, and each answer **as heard** (the sentences that started playing, board tags
@@ -83,7 +86,8 @@ the provider the user picked. With the follow-up window, speech nobody addressed
 reach the brain if it passes the checks in 5; the window is short and visible, and the same is
 true of a false wake today.
 
-**Calls for Savi** (details and trade-offs in the research, §5):
+**Calls for Savi** (details and trade-offs in the research, §5). Decided 2026-12-09: the
+recommended option of each.
 
 1. Follow-up window: off · 5 s · **8 s** *(recommended)* · until a closer.
 2. Talking over Morse: key, Esc and the wake word, now stop-and-listen · **plus voice barge-in

@@ -11,6 +11,13 @@ public protocol Board: AnyObject, Sendable {
     func finish()
     /// Stopped: it goes at once.
     func clear()
+    /// An answer in the same conversation points with marks instead: the board leaves the
+    /// way it came, now (ADR 0040).
+    func fade()
+}
+
+extension Board {
+    public func fade() { clear() }
 }
 
 /// Where the board is drawn: a panel over the front window's display, the film, or a fake
@@ -27,7 +34,9 @@ public protocol BoardCanvas: AnyObject {
 
 /// The rules for when the board appears and goes: it appears with its first piece (a
 /// `[[board]]` tag alone shows nothing), grows a step per sentence, leaves `linger` after
-/// speaking ends, and a stop clears it at once. One board an answer.
+/// speaking ends, and a stop clears it at once. One board an answer. While a conversation is
+/// open (`holding`, ADR 0040) it stays after speaking, the next answer's pieces add to it, and
+/// a new `[[board]]` replaces it; it leaves `linger` after `release()`.
 @MainActor
 public final class BoardStage: Board {
     private let canvas: any BoardCanvas
@@ -37,6 +46,8 @@ public final class BoardStage: Board {
     private var spoken = false
     /// What's on the board, for tests.
     public private(set) var layout: BoardLayout?
+    /// A conversation is open: speaking ending doesn't take the board away.
+    public private(set) var holding = false
 
     public init(canvas: any BoardCanvas, linger: Duration = BoardMotion.linger) {
         self.canvas = canvas
@@ -44,6 +55,7 @@ public final class BoardStage: Board {
     }
 
     public func show(_ step: Visual.Step) {
+        if step.fresh { layout = nil }
         if layout == nil {
             guard step.pieces.contains(where: \.visible) else { return }
             layout = BoardLayout(kind: step.kind, title: step.title, unit: step.unit)
@@ -59,7 +71,7 @@ public final class BoardStage: Board {
     public func finish() {
         spoken = true
         leaving?.cancel()
-        guard layout != nil else { return }
+        guard layout != nil, !holding else { return }
         let linger = linger
         leaving = Task { [weak self] in
             try? await Task.sleep(for: linger)
@@ -74,5 +86,22 @@ public final class BoardStage: Board {
         leaving = nil
         layout = nil
         canvas.clear()
+    }
+
+    public func fade() {
+        leaving?.cancel()
+        leaving = nil
+        guard layout != nil else { return }
+        layout = nil
+        canvas.fade()
+    }
+
+    /// Stays up after speaking until `release()`.
+    public func hold() { holding = true }
+
+    /// The conversation is over: the board leaves `linger` after speaking, as alone.
+    public func release() {
+        holding = false
+        if spoken { finish() }
     }
 }

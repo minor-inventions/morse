@@ -109,7 +109,7 @@ private struct PillFace: View {
             .accessibilityLabel(Pill.lockMessage(app: app, key: model.key))
             .accessibilityHint("Click to talk to Morse")
         case .voice:
-            VoiceFace(model: model, handsFree: pill == .handsFree)
+            VoiceFace(model: model, handsFree: pill == .handsFree, waiting: pill == .followUp)
         case .dots:
             HStack(spacing: 8) {
                 WorkingDots()
@@ -157,6 +157,8 @@ private struct PillFace: View {
 private struct VoiceFace: View {
     let model: PillPanel.Model
     let handsFree: Bool
+    /// The follow-up window (ADR 0040): the bars dimmed, listening for more.
+    var waiting = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -168,6 +170,8 @@ private struct VoiceFace: View {
                     .transition(.pillFace(model.motion))
             }
             LevelBars(levels: model.levels)
+                .opacity(waiting ? 0.4 : 1)
+                .animation(.easeOut(duration: 0.2), value: waiting)
             if handsFree {
                 HStack(spacing: 8) {
                     TimelineView(.periodic(from: model.since, by: 1)) { context in
@@ -194,9 +198,11 @@ private struct VoiceFace: View {
         .frame(height: 30)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
-            model.asking
-                ? (handsFree ? "Morse is listening for a question hands-free" : "Morse is listening for a question")
-                : (handsFree ? "Morse is listening hands-free" : "Morse is listening"))
+            waiting
+                ? "Morse is listening for a follow-up"
+                : model.asking
+                    ? (handsFree ? "Morse is listening for a question hands-free" : "Morse is listening for a question")
+                    : (handsFree ? "Morse is listening hands-free" : "Morse is listening"))
     }
 }
 

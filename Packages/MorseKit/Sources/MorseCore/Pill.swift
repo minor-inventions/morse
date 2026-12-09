@@ -19,6 +19,9 @@ public enum Pill: Equatable, Sendable {
     case looking
     /// The assistant is speaking its answer. Click (or the key, or Esc) to stop.
     case answering
+    /// After an answer, the follow-up window (ADR 0040): talk and it's the next question. The
+    /// voice bars, dimmed; no sound.
+    case followUp
     /// Idle, but the front app (named, if known) has Secure Keyboard Entry on, so the
     /// dictation key can't reach Morse. Clicking still works.
     case locked(String?)
@@ -43,7 +46,7 @@ public enum Pill: Equatable, Sendable {
     }
 
     /// What the app is doing, in the app's own terms.
-    public enum Phase: Sendable { case loading, idle, listening, working, problem, looking, answering }
+    public enum Phase: Sendable { case loading, idle, listening, working, problem, looking, answering, followUp }
 
     /// `blockedBy` is set while keys are blocked: the front app's name, or "" if unknown.
     /// `download` is set while the speech model downloads for the first time. `hint`
@@ -59,6 +62,7 @@ public enum Pill: Equatable, Sendable {
         case .working: self = cleaningWith.map(Pill.cleaning) ?? .working
         case .looking: self = .looking
         case .answering: self = .answering
+        case .followUp: self = .followUp
         case .problem: self = problem.map(Pill.problem) ?? idle
         case .loading: self = download.map(Pill.download) ?? idle
         case .idle:
@@ -105,7 +109,7 @@ public enum Pill: Equatable, Sendable {
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
         case .handsFree, .problem, .hint, .looking, .answering: break
-        case .listening, .working, .cleaning, .download: return nil
+        case .listening, .working, .cleaning, .download, .followUp: return nil
         }
         return CGRect(
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)

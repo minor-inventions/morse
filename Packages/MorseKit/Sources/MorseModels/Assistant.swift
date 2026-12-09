@@ -15,6 +15,10 @@ public protocol Assistant: Sendable {
 
 /// One question for the assistant.
 public struct Question: Sendable, Equatable {
+    /// The conversation so far, oldest first (ADR 0040); empty for a first question.
+    public var history: [Exchange] = []
+    /// The screen's text is what went with the last question: one line goes instead of it.
+    public var screenUnchanged = false
     /// What the user said, after the wake phrase and "ask".
     public var text: String
     /// The front window, when Morse looked (`ScreenPrivacy` allowed it and a model is

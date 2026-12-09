@@ -75,8 +75,16 @@ itself, in what Accessibility lists and in text it reads off the picture on your
 it can't be sure, it draws nothing. The marks never take a click or a key, and they're
 never drawn near a password field
 ([ADR 0028](docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md),
-[0032](docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md)). ⌥⇧Space, ⌥Space, Esc or the wake word stops
-it; the wake word then listens for your next question. The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
+[0032](docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md)). ⌥⇧Space or the wake word stops
+it and listens for your next question; Esc stops it and ends the conversation.
+Questions asked one after another are a conversation: Morse remembers the last six questions
+and what you heard of its answers, in memory only, until the conversation ends. With the wake
+word on, the mic stays open for 8 seconds after each answer (the pill keeps its shape, with
+the voice bars dimmed), so you can follow up without the phrase; "thanks", "that's all" or
+"never mind" ends it with no reply, and so does switching to another app or waiting. With the
+wake word off, press ⌥⇧Space within those 8 seconds to follow up. A board or page stays up
+while the conversation lasts, and a follow-up can add to it
+([ADR 0040](docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md)). The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
 until it's ready. Under Voice → Model you can pick Phonon instead (about 170 MB, also on your
 Mac), which starts speaking sooner. Or pick Fish Audio under Voice and paste your own Fish Audio key: each
 sentence of the answer goes to Fish Audio as text to be spoken, in its default voice, one
@@ -115,7 +123,8 @@ It goes online for three things: downloading speech
 models (from a fixed version on Hugging Face, checked against hashes built into Morse,
 [ADR 0014](docs/adr/0014-pinned-model-downloads.md)), cleanup if you turn it on (text only, to the provider you picked), the assistant if you
 pick a cloud brain (your question and the window's text, plus the picture if you allowed it,
-to that provider), the answer's text to Fish Audio if you picked it as the voice, and a daily update check. No account, no subscription. The decisions behind each network call are in
+to that provider; in a conversation, also its earlier questions and answers as text, never
+earlier screens), the answer's text to Fish Audio if you picked it as the voice, and a daily update check. No account, no subscription. The decisions behind each network call are in
 [docs/adr](docs/adr/).
 
 **Something not working?** [docs/troubleshooting.md](docs/troubleshooting.md) covers permissions,

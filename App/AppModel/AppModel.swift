@@ -235,6 +235,17 @@ final class AppModel {
     /// A question sent in pause `pause`, before the turn's end was sure (ADR 0035): used if
     /// the final question is the same, dropped if the user talks on.
     var speculation: (pause: Int, question: String, early: Task<(answer: EarlyAnswer, seen: Screen?)?, Never>)?
+    /// The assistant's conversation (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md):
+    /// earlier questions and what was heard of their answers, in memory only, never logged.
+    var conversation: Conversation?
+    /// The follow-up window after an answer: speech in it is the next question.
+    var followUp: Task<Void, Never>?
+    /// The window is open with the mic listening: the pill shows it.
+    var waitingForMore = false
+    /// Host time the follow-up's speech began, for `wakeSource()` to record from.
+    var pendingFollowUp: UInt64?
+    /// The last two sentences Morse started saying, for `SelfWake`. Never logged.
+    var playing: [String] = []
 
     init() {
         let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
