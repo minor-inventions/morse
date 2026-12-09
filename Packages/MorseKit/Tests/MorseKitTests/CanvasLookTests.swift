@@ -18,6 +18,31 @@ import Testing
         }
     }
 
+    @Test("The six hues pass 4.5:1 on the frame over a white and a black desktop", arguments: [true, false])
+    func hues(dark: Bool) {
+        let theme: CanvasTheme = dark ? .dark : .light
+        #expect(theme.hues.count == CanvasTheme.hueNames.count)
+        for desktop in [RGBA(255, 255, 255), RGBA(0, 0, 0)] {
+            let frame = theme.card.over(desktop)
+            for (name, color) in zip(CanvasTheme.hueNames, theme.hues) {
+                #expect(color.a == 1, "\(name) must be solid")
+                #expect(color.contrast(frame) >= 4.5, "\(dark ? "dark" : "light") \(name) over \(desktop)")
+            }
+        }
+    }
+
+    @Test("The hues are told apart: 20° of hue or more from each other and the ink", arguments: [true, false])
+    func huesApart(dark: Bool) {
+        let theme: CanvasTheme = dark ? .dark : .light
+        let all = Array(zip(CanvasTheme.hueNames, theme.hues)) + [("accent", theme.accent)]
+        for (i, a) in all.enumerated() {
+            for b in all[(i + 1)...] {
+                let d = abs(a.1.hue - b.1.hue)
+                #expect(min(d, 360 - d) >= 20, "\(a.0) and \(b.0) are too close in \(dark ? "dark" : "light")")
+            }
+        }
+    }
+
     @Test("Light mode's ink is deeper than dark mode's, and both are Morse's orange")
     func ink() {
         #expect(CanvasTheme.light.accent.luminance < CanvasTheme.dark.accent.luminance)
@@ -60,6 +85,10 @@ import Testing
         for name in ["--fg", "--muted", "--accent", "--line", "--surface"] {
             #expect(html.contains("\(name): \(CanvasTheme.light.value(name))"))
             #expect(html.contains("\(name): \(CanvasTheme.dark.value(name))"))
+        }
+        for (index, name) in CanvasTheme.hueNames.enumerated() {
+            #expect(html.contains("--\(name): \(CanvasTheme.light.hues[index].css)"))
+            #expect(html.contains("--\(name): \(CanvasTheme.dark.hues[index].css)"))
         }
         #expect(html.contains("--bg: transparent"))
         #expect(html.contains("color-scheme: light dark") && html.contains("prefers-color-scheme: dark"))

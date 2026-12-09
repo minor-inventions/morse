@@ -3,8 +3,8 @@ import AppKit
 /// The colors of the board and the canvas, one set for light mode and one for dark (ADR 0036,
 /// docs/design/board.md). The panel itself is glass; what's written sits on the frame, a
 /// near-solid card, so its contrast doesn't depend on the wallpaper. The canvas page gets the
-/// same colors as CSS variables (`--fg`, `--muted`, `--accent`, `--line`, `--surface`, `--bg`),
-/// which pages the brain writes are told to use.
+/// same colors as CSS variables (`--fg`, `--muted`, `--accent`, `--line`, `--surface`, `--bg`,
+/// and the six hues `--red` … `--purple`), which pages the brain writes are told to use.
 public struct CanvasTheme: Sendable, Equatable {
     /// Text and strokes.
     public var fg: RGBA
@@ -20,17 +20,32 @@ public struct CanvasTheme: Sendable, Equatable {
     public var card: RGBA
     /// The canvas's dots, on the glass.
     public var dot: RGBA
+    /// Six hues for meaning on canvas pages (ADR 0042), in `hueNames` order: one per system or
+    /// kind of thing, the same everywhere on a page. Solid and 4.5:1 on the frame, so they can
+    /// carry text; pages tint fills with them through `color-mix`.
+    public var hues: [RGBA]
     public var dark: Bool
+
+    /// The hues' CSS names, without the `--`.
+    public static let hueNames = ["red", "amber", "green", "teal", "blue", "purple"]
 
     public static let light = CanvasTheme(
         fg: RGBA(29, 29, 31), muted: RGBA(94, 94, 100), accent: RGBA(194, 54, 16),
         line: RGBA(60, 60, 67, 0.16), surface: RGBA(118, 118, 128, 0.08), card: RGBA(255, 255, 255, 0.97),
-        dot: RGBA(0, 0, 0, 0.2), dark: false)
+        dot: RGBA(0, 0, 0, 0.2),
+        hues: [
+            RGBA(190, 18, 60), RGBA(151, 90, 0), RGBA(26, 127, 55), RGBA(11, 122, 117), RGBA(29, 95, 214),
+            RGBA(126, 58, 242),
+        ], dark: false)
 
     public static let dark = CanvasTheme(
         fg: RGBA(245, 245, 247), muted: RGBA(161, 161, 168), accent: RGBA(255, 112, 70),
         line: RGBA(255, 255, 255, 0.14), surface: RGBA(255, 255, 255, 0.07), card: RGBA(38, 38, 42, 0.97),
-        dot: RGBA(255, 255, 255, 0.2), dark: true)
+        dot: RGBA(255, 255, 255, 0.2),
+        hues: [
+            RGBA(251, 113, 133), RGBA(251, 191, 36), RGBA(74, 222, 128), RGBA(45, 212, 191), RGBA(96, 165, 250),
+            RGBA(196, 181, 253),
+        ], dark: true)
 
     /// The theme for an appearance: dark for any dark appearance, else light.
     @MainActor public static func matching(_ appearance: NSAppearance) -> CanvasTheme {
@@ -41,6 +56,7 @@ public struct CanvasTheme: Sendable, Equatable {
     public var css: String {
         "--fg: \(fg.css); --muted: \(muted.css); --accent: \(accent.css); --line: \(line.css); "
             + "--surface: \(surface.css); --bg: transparent; --card: \(card.css); --dot: \(dot.css);"
+            + zip(Self.hueNames, hues).map { " --\($0): \($1.css);" }.joined()
     }
 }
 
@@ -75,6 +91,20 @@ public struct RGBA: Sendable, Equatable {
             return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    }
+
+    /// The hue angle in degrees, 0–360 (HSL).
+    public var hue: Double {
+        let (r, g, b) = (r / 255, g / 255, b / 255)
+        let hi = max(r, g, b), lo = min(r, g, b), d = hi - lo
+        guard d > 0 else { return 0 }
+        let sector: Double
+        switch hi {
+        case r: sector = (g - b) / d + (g < b ? 6 : 0)
+        case g: sector = (b - r) / d + 2
+        default: sector = (r - g) / d + 4
+        }
+        return sector * 60
     }
 
     /// WCAG contrast ratio between two opaque colors.

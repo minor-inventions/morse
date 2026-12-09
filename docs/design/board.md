@@ -58,6 +58,19 @@ page, light or dark with the Mac and switching live when it changes.
 | Filled shapes (`--surface`) | 8% grey | 7% white |
 | Frame | white, 97% | `#26262A`, 97% |
 
+Canvas pages also get six hues for meaning (ADR 0042), one per part or system with a legend.
+Each is solid and passes 4.5:1 on the frame over pure white and pure black, and is at least
+20° of hue from the others and from the ink (`CanvasLookTests`):
+
+| | Light | Dark |
+|---|---|---|
+| `--red` | `#BE123C` | `#FB7185` |
+| `--amber` | `#975A00` | `#FBBF24` |
+| `--green` | `#1A7F37` | `#4ADE80` |
+| `--teal` | `#0B7A75` | `#2DD4BF` |
+| `--blue` | `#1D5FD6` | `#60A5FA` |
+| `--purple` | `#7E3AF2` | `#C4B5FD` |
+
 The canvas page gets the same colours as CSS variables, with `--bg` transparent: pages the
 brain writes use them and paint no background of their own. The old names `--ink`,
 `--chalk`, `--dim` and `--box` still work. Text on the frame passes 4.5:1 over pure white
@@ -117,12 +130,13 @@ and SVG whenever a picture helps. Local brains keep the board. Same place, same 
 and ink. The brain is told the page area the panel reports (`BoardStyle.canvasPage`, 664 pt
 wide and up to 420 tall) with each question; shorter pages are fine, as the panel is only as
 tall as the page needs. Pages color only with the panel's theme variables (`--fg`, `--muted`, `--accent`,
-`--line`, `--surface`) and leave their background transparent. The brain starts with
+`--line`, `--surface` and the six hues) and leave their background transparent. A physical thing
+is drawn as itself, cut open or from the side, with leader lines to its labels (ADR 0042). The brain starts with
 `[[canvas "Title"]]`, says one or two sentences that answer in brief, writes the page in a
 code block, then walks through it with `[[step 1]]`, `[[step 2]]` before the sentences that
 talk about each part. The brief it gets (`AssistantPrompt.canvas`) gives the contract, what's
-taken out, design rules and three worked examples (a flow, a worked calculation, a
-comparison).
+taken out, design rules and five worked examples (three that draw the thing itself: a car, an engine's
+four strokes and a fridge; a worked calculation; a comparison).
 
 | When | What shows |
 |---|---|
