@@ -47,6 +47,14 @@ import Testing
 @Suite struct SpeakerBargeInTests {
     let playing = ["The meeting moved to Thursday at three.", "Want me to add it to your calendar?"]
 
+    @Test("Behind the on-Mac canceller: the room's rule from the first slice, down to 0.004 (ADR 0044)")
+    func afterModel() {
+        #expect(BargeIn.afterModel(background: 0).speaking == 0.004)
+        #expect(BargeIn.afterModel(background: 0.01).speaking == 0.02)
+        // The user's usual level isn't used: the model lowers it while Morse talks.
+        #expect(BargeIn.afterModel(background: 0.001).speaking < BargeIn(userLevel: 0.13).speaking)
+    }
+
     @Test func wordsForMorseStopIt() {
         #expect(BargeIn.verdict("Wait, which room is it in?", playing: playing) == .question)
     }

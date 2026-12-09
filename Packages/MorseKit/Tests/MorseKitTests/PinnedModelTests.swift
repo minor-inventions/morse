@@ -97,7 +97,7 @@ struct PinnedModelTests {
     }
 
     @Test(
-        "Every FluidAudio model: the Parakeet choices, the word checker and the voices, pinned to the repo and folder FluidAudio uses"
+        "Every FluidAudio model: the Parakeet choices, the word checker, the voices and the echo canceller, pinned to the repo and folder FluidAudio uses"
     )
     func everyChoicePinned() throws {
         // Parakeet Ultra and Multilingual share one download.
@@ -116,6 +116,13 @@ struct PinnedModelTests {
                 .phonon, "FluidInference/pocket-tts-coreml",
                 String(PhononVoice.folder.path.split(separator: "Models/").last!)
             ))
+        // The echo canceller for conversations on speakers (ADR 0044): LocalVQE's 16 ms build.
+        pinnings.append(
+            (
+                .echoCanceller, "FluidInference/localvqe-coreml",
+                String(LocalVqeCanceller.folder.path.split(separator: "Models/").last!)
+            ))
+        #expect(PinnedModel.echoCanceller.files.keys.contains { $0.hasPrefix(LocalVqeCanceller.bundle + "/") })
         for (pinned, repo, folder) in pinnings {
             #expect(pinned.repo == repo)
             #expect(pinned.folder == folder)

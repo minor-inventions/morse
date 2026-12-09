@@ -168,6 +168,21 @@ extension PinnedModel {
             "vocab.json": .init(16086, "319d386eead79aadc80df9c3ecc8340d1a727efb7c02a8847eb940380dd61e1f"),
         ])
 
+    static let echoCanceller = PinnedModel(
+        repo: "FluidInference/localvqe-coreml", revision: "4205430781c240397073d6f7bf676fb4c732fc12",
+        folder: "localvqe",
+        files: [
+            "config.json": .init(64, "bb9f716bbabcca2956caecef50d0990621f1f1cb3680e8fc52336d04af295dc0"),
+            "localvqe-v1.2-1.3M-16ms.mlmodelc/analytics/coremldata.bin": .init(
+                243, "0e225fbf955fd44bf92d0e43f17c5e80ec21df2da2e83b0725e982479d2e015a"),
+            "localvqe-v1.2-1.3M-16ms.mlmodelc/coremldata.bin": .init(
+                3522, "8da3ff4db9396b06b3deff2ae1158502e4f88862660148842b03a2430a62bdef"),
+            "localvqe-v1.2-1.3M-16ms.mlmodelc/model.mil": .init(
+                316810, "af12ed04774f17e8c60e6d87315f7d33d3552018a47aa7b6f084360880373c0e"),
+            "localvqe-v1.2-1.3M-16ms.mlmodelc/weights/weight.bin": .init(
+                5189248, "1da2eb2865195ca42bed2733d23b3442ec8797a02208f98369ba43eed38ee829"),
+        ])
+
     static let cohereNano = PinnedModel(
         repo: "mlx-community/cohere-transcribe-2.0-nano-8bit", revision: "a672c2ff33b580749bd81473b4526a1a0b021e9f",
         folder: "cohere-transcribe-2.0-nano-8bit",

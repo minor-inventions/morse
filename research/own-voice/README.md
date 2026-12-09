@@ -1,6 +1,6 @@
 # Own-voice research
 
-Behind `docs/research/own-voice.md` and the proposed ADR that extends 0040: can Morse tell
+Behind `docs/research/own-voice.md` and ADR 0044, which extends 0040: can Morse tell
 its own voice, left over after the echo canceller, from the user talking over it?
 
 Recorded and rendered audio only. No microphone is opened, nothing is sent anywhere, and
@@ -30,3 +30,13 @@ Not measured: Apple's voice processing itself (it can't run on files; a linear c
 residual suppression stands in, scaled to leave the echo Savi's Mac logged), Voice
 Isolation (same reason), Fish Audio's cloud voice (no saved clips, and the bench never reads
 the keychain), real rooms with real speakers, and Savi's own voice.
+
+## Test clips
+
+`fixture.py` writes the recorded clips `EchoCancellerTests` runs on, into
+`Packages/MorseKit/Tests/MorseKitTests/Resources/Echo`, on this Mac only (audio never goes
+in the repo; the test is skipped where they aren't): one Kokoro answer as what Morse
+played, and its echo through monitor speakers on their own clock in a made-up room, with a
+LibriSpeech test-clean reader (CC BY 4.0, speaker 1089, "1089-134686-0001") cutting in.
+Needs `bench.py clips` first.
+

@@ -1,6 +1,6 @@
 # Morse hearing itself on speakers
 
-Behind the proposed ADR 0044, which extends ADR 0040. Bench: `research/own-voice/`
+Behind ADR 0044 (accepted 2026-12-09), which extends ADR 0040. Bench: `research/own-voice/`
 (recorded and rendered clips only; no microphone was opened).
 
 ## 1. The problem
@@ -154,6 +154,11 @@ it isn't in the table. What's known:
   in the UI would be a new prompt for a fix that isn't measured; not recommended.
 
 ## 5. Recommendation
+
+Savi took it as written (2026-12-09). What was built differs in three details, all in ADR
+0044: headphones keep Apple's canceller as before; the gate's floor behind the model is
+0.004, not 0.01, and the user's usual level isn't used; and the stage is `CancelledMic`
+(MorseAudio) with the model behind a protocol, `LocalVqeCanceller` in MorseSpeech.
 
 **Morse cancels its own echo on speakers with LocalVQE v1.2, on the plain mic, instead of
 Apple's voice processing, during conversations only.** Keep today's dip-first rules on its
