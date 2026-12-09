@@ -25,6 +25,14 @@ public struct BoardStyle: Sendable {
         box: CGColor(gray: 0.17, alpha: 1),
         smallestText: 11)
 
+    /// The room the canvas's page has under its title (ADR 0039), as the brain is told it:
+    /// the panel less its padding and the title line.
+    public static var canvasPage: CGSize {
+        CGSize(width: morse.size.width - 2 * pad, height: morse.size.height - 2 * pad - pageTitleRoom)
+    }
+    /// The canvas's title line and the space under it.
+    static let pageTitleRoom: CGFloat = 32
+
     /// Room round the picture inside the panel, and above it for the title.
     static let pad: CGFloat = 28
     static let titleRoom: CGFloat = 26
