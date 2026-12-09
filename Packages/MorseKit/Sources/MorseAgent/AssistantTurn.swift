@@ -45,13 +45,17 @@ public struct AssistantTurn: Sendable {
     public let timeline: TurnTimeline?
     /// Speak the first clause as soon as it's whole (`Sentences.firstClause`).
     public let firstClause: Bool
+    /// What the conversation's last answer left up (ADR 0040): its board, which this answer's
+    /// pieces add to, and whether its page is up for this answer's `[[step n]]`.
+    public let carried: Carried
 
     public init(
         assistant: any Assistant, voice: any TextToSpeech, output: any AudioOutput, provider: String,
         drawing: (any Drawing)? = nil, board: (any Board)? = nil, page: (any Page)? = nil, locator: Locator = .standard,
         log: PointingLog? = nil,
-        timeline: TurnTimeline? = nil, firstClause: Bool = true
+        timeline: TurnTimeline? = nil, firstClause: Bool = true, carried: Carried = Carried()
     ) {
+        self.carried = carried
         self.timeline = timeline
         self.firstClause = firstClause
         self.assistant = assistant
@@ -71,32 +75,8 @@ public struct AssistantTurn: Sendable {
         case firstText
         /// The first sentence started playing.
         case speaking
-    }
-
-    /// How it went. `text` is the whole answer as spoken, without marks (for history), never logged.
-    public struct Answer: Sendable, Equatable {
-        public var text = ""
-        /// From `start` to the model's first words, and to the first sentence queued to play.
-        public var firstText: Duration?
-        public var firstAudio: Duration?
-        public var sentences = 0
-        /// Marks sent to be drawn, and marks dropped: malformed, not found surely enough,
-        /// or found after their sentence was over. Counts only, for the logs.
-        public var marks = 0
-        public var droppedMarks = 0
-        /// Board pieces put up, and board tags dropped (malformed, not fitting the board, or
-        /// in an answer that pointed with marks first). Counts only.
-        public var boardPieces = 0
-        public var droppedBoard = 0
-        /// The canvas opened, and how much page it was given.
-        public var canvas = false
-        public var pageCharacters = 0
-        /// The model failed; what's in `text` was still spoken, then the error.
-        public var error: AssistantError?
-        /// Stopped by the user before the end.
-        public var stopped = false
-
-        public init() {}
+        /// A sentence started playing: its words, for the self-wake guard (ADR 0040). Never logged.
+        case sentence(String)
     }
 
     /// Asks, speaks, and returns when the last sentence has played or the turn was
@@ -135,8 +115,10 @@ public struct AssistantTurn: Sendable {
             feed.finish()
             Task { await output.stop() }
             if let drawing { Task { @MainActor in drawing.clear() } }
-            if let board { Task { @MainActor in board.clear() } }
             pages.stop()
+            // A conversation's pictures stay for the next question (ADR 0040).
+            guard !carried.keep else { return }
+            if let board { Task { @MainActor in board.clear() } }
             if let page { Task { @MainActor in page.clear() } }
         }
         return answer.withLock { answer in
@@ -167,8 +149,14 @@ public struct AssistantTurn: Sendable {
         start: ContinuousClock.Instant, answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
     ) async {
         var cutter = MarkedSentences(firstClause: firstClause)
-        var builder = Visual.Builder()
+        var builder = carried.board?.carried() ?? Visual.Builder()
         var drawn = Drawn.nothing
+        var raw = Raw()
+        defer {
+            answer.withLock { [builder, raw] in
+                $0.board = builder; $0.passed = raw.passed
+            }
+        }
         let log = log
         let timeline = timeline
         // Counts sentences the way `speak` does, so the log knows which ones drew.
@@ -197,8 +185,9 @@ public struct AssistantTurn: Sendable {
                 }
                 var said = Said(sentence: sentence)
                 let canvasTags = sentence.visuals.filter(\.isCanvas)
-                for case .step(let n) in canvasTags where drawn == .canvas { said.light = n }
-                if drawn != .canvas {
+                let lit = drawn == .canvas || (drawn == .nothing && carried.page && page != nil)
+                for case .step(let n) in canvasTags where lit { said.light = n }
+                if !lit {
                     answer.withLock {
                         $0.droppedBoard += canvasTags.filter { if case .step = $0 { true } else { false } }.count
                     }
@@ -225,6 +214,8 @@ public struct AssistantTurn: Sendable {
                 }
                 let marks = other ? [] : sentence.marks
                 if drawing != nil, !marks.isEmpty {
+                    // Pointing at the screen: the conversation's board goes (ADR 0040).
+                    if drawn == .nothing, carried.board?.kind != nil, let board { Task { @MainActor in board.fade() } }
                     drawn = .marks
                     said.marks = Task {
                         guard let placement = await placement.value else { return [] }
@@ -247,6 +238,7 @@ public struct AssistantTurn: Sendable {
         do {
             timeline?.mark(.requestSent)
             for try await piece in assistant.answer(question) {
+                raw.add(piece)
                 let first = answer.withLock { answer in
                     guard answer.firstText == nil, !piece.isEmpty else { return false }
                     answer.firstText = start.duration(to: .now)
@@ -272,7 +264,7 @@ public struct AssistantTurn: Sendable {
     /// its marks as it starts, or as soon as they're found while it's still playing.
     private func speak(
         _ sentences: AsyncStream<Said>, over: Stopped, pages: PageFeed, start: ContinuousClock.Instant,
-        answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
+        answer: borrowing Mutex<Answer>, events: @escaping @Sendable (Event) -> Void
     ) async {
         // The voice's sample rate, once it has spoken.
         var rate: Double?
@@ -282,9 +274,14 @@ public struct AssistantTurn: Sendable {
         for await said in sentences {
             guard !Task.isCancelled else { break }
             index += 1
+            playing.said(index, said.sentence)
             if let marks = said.marks { pending.append((index, marks, said.sentence.marks.count)) }
-            let draw = draw(said, sentence: index, playing: playing, pages: pages, unless: over)
+            let drawing = draw(said, sentence: index, playing: playing, pages: pages, unless: over)
             let said = Speakable.text(said.sentence.text)
+            let draw: @Sendable () -> Void = { [said] in
+                if !said.isEmpty { events(.sentence(said)) }
+                drawing()
+            }
             if said.isEmpty {
                 // Marks written after the last word: drawn in turn, once what's queued has
                 // played (a one-sample silence behind it), or now if nothing has been.
@@ -327,7 +324,10 @@ public struct AssistantTurn: Sendable {
         // is read, and that happens while the brain thinks.
         await playing.waitForDraws()
         playing.end()
-        answer.withLock { $0.boardPieces += playing.pieces }
+        answer.withLock { [heard = playing.heard] in
+            $0.boardPieces += playing.pieces
+            $0.heard = heard
+        }
         for (index, task, count) in pending {
             _ = await task.value
             let drawn = playing.drawn(index)
@@ -369,7 +369,7 @@ public struct AssistantTurn: Sendable {
                     })
             }
         }
-        guard let drawing else { return {} }
+        guard let drawing else { return { playing.started(index) } }
         let log = log
         return {
             playing.started(index)

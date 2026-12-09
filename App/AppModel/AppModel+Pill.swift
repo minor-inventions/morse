@@ -11,7 +11,7 @@ extension AppModel {
         let shown: Pill.Phase =
             switch phase {
             case .loading: .loading
-            case .idle: .idle
+            case .idle: waitingForMore ? .followUp : .idle
             case .listening: .listening
             case .working: .working
             case .problem: .problem
@@ -19,7 +19,7 @@ extension AppModel {
             case .answering: .answering
             }
         pill.key = keys.tapKey?.label ?? ""
-        pill.asking = phase == .listening && start.asks
+        pill.asking = (phase == .listening && start.asks) || (phase == .idle && waitingForMore)
         pill.show(
             Pill(
                 shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,

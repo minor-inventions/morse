@@ -31,6 +31,7 @@ extension AppModel {
 
         /// For `MORSE_SNAPSHOTS`: show a pill state with a made-up level, and the panel to capture.
         func snapshotPill(_ shown: Pill, level: Double) -> NSWindow {
+            pill.asking = shown == .followUp
             pill.show(shown)
             for step in 0..<7 { pill.level(level * [0.3, 0.7, 1, 0.75, 0.45, 0.8, 0.4][step]) }
             return pill.window

@@ -76,6 +76,13 @@ extension AppModel {
     /// The phrase was heard: start a question the way a tap of the assistant's key does. Said
     /// over an answer, it stops the answer and listens for the next question.
     func heard(_ wake: Wake) {
+        // Morse's own voice saying the phrase (ADR 0040): not the user.
+        if phase == .answering, SelfWake.isOwn(playing: playing, phrase: WakeModel.bundled.phrase) {
+            log.info("wake word: ignored, Morse was saying it")
+            wakeListener?.resume()
+            return
+        }
+        // Over an answer: stop it and listen for the next question of the conversation.
         if phase == .looking || phase == .answering { stopAnswer() }
         guard phase == .idle || phase == .problem, !dictateTrigger.isListening, !askTrigger.isListening else {
             wakeListener?.resume()
@@ -97,6 +104,7 @@ extension AppModel {
         woke = pendingWake
         pendingWake = nil
         guard let listener = wakeListener, listener.isListening else { return nil }
+        if let followUp = followUpSource(listener) { return followUp }
         guard let woke else { return listener.handOff(from: mach_absolute_time()) }
         let back = UInt64(AVAudioTime.hostTime(forSeconds: WakeListener.preRoll))
         watchEnding(background: woke.background)
@@ -175,7 +183,8 @@ extension AppModel {
     /// nothing private on screen). The answer is held until the end; if the user talks on,
     /// it's dropped (ADR 0035). The question is the one `ask` will get from this transcript.
     private func speculate(_ heard: String, pause: Int) {
-        guard speculation == nil, let pipeline = pipeline() else { return }
+        // A follow-up's question carries the conversation, which an early one doesn't.
+        guard speculation == nil, conversation == nil, let pipeline = pipeline() else { return }
         let routing = Routing(start: start)
         guard case .ask(let question) = pipeline.route(heard, place: place, edges: spokenEdges, routing: routing),
             !question.isEmpty, !passwordShowing(), let model = try? assistant.makeAssistant()

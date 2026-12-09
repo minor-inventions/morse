@@ -32,7 +32,9 @@ public protocol PageCanvas: AnyObject {
 }
 
 /// The rules for when the canvas shows and goes, like the board's: one an answer, leaves
-/// `linger` after speaking ends, a stop clears it at once. Writes are batched to at most one
+/// `linger` after speaking ends, a stop clears it at once. While a conversation is open
+/// (`holding`, ADR 0040) it stays after speaking; a later answer's sentences may light it, and
+/// a later answer's own page replaces it. Writes are batched to at most one
 /// update every `every`, so a fast stream doesn't redraw the page for every few characters.
 @MainActor
 public final class PageStage: Page {
@@ -43,6 +45,8 @@ public final class PageStage: Page {
     private var pending: Task<Void, Never>?
     private var spoken = false
     public private(set) var opened = false
+    /// A conversation is open: speaking ending doesn't take the page away.
+    public private(set) var holding = false
     /// The page so far, for tests.
     public private(set) var html = ""
     /// The most a page may be; anything past it is dropped.
@@ -55,8 +59,18 @@ public final class PageStage: Page {
     }
 
     public func open(_ title: String) {
+        if opened, spoken {
+            // A page from an earlier answer of the conversation: this one replaces it.
+            leaving?.cancel()
+            pending?.cancel()
+            pending = nil
+            html = ""
+            opened = false
+            canvas.clear()
+        }
         guard !opened else { return }
         opened = true
+        spoken = false
         canvas.open(title)
     }
 
@@ -82,7 +96,7 @@ public final class PageStage: Page {
     public func finish() {
         spoken = true
         leaving?.cancel()
-        guard opened else { return }
+        guard opened, !holding else { return flush() }
         flush()
         let linger = linger
         leaving = Task { [weak self] in
@@ -101,6 +115,15 @@ public final class PageStage: Page {
         opened = false
         html = ""
         canvas.clear()
+    }
+
+    /// Stays up after speaking until `release()`.
+    public func hold() { holding = true }
+
+    /// The conversation is over: the page leaves `linger` after speaking, as alone.
+    public func release() {
+        holding = false
+        if spoken { finish() }
     }
 
     /// Shows what's been written now, rather than at the next batch.

@@ -13,10 +13,30 @@ final class Playing: Sendable {
         var drawn: [Int: Int] = [:]
         var draws: [Task<Void, Never>] = []
         var pieces = 0
+        /// Each sentence as the history keeps it, and which ones started playing.
+        var sentences: [Int: String] = [:]
+        var started = Set<Int>()
     }
     private let state = Mutex(State())
 
-    func started(_ index: Int) { state.withLock { $0.current = max($0.current, index) } }
+    func started(_ index: Int) {
+        state.withLock {
+            $0.current = max($0.current, index)
+            $0.started.insert(index)
+        }
+    }
+    /// Sentence `index`, queued to play: its words and its board and canvas tags, no marks.
+    func said(_ index: Int, _ sentence: MarkedSentences.Sentence) {
+        let tags = sentence.visuals.map(\.written)
+        let text = (tags + [sentence.text]).filter { !$0.isEmpty }.joined(separator: " ")
+        state.withLock { $0.sentences[index] = text }
+    }
+    /// What the user heard: the sentences that started playing, in order (ADR 0040).
+    var heard: String {
+        state.withLock { state in
+            state.started.sorted().compactMap { state.sentences[$0] }.filter { !$0.isEmpty }.joined(separator: " ")
+        }
+    }
     func end() { state.withLock { $0.ended = true } }
     var isOver: Bool { state.withLock { $0.ended } }
     func addPieces(_ count: Int) { state.withLock { $0.pieces += count } }

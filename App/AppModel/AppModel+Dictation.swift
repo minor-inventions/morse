@@ -17,6 +17,8 @@ extension AppModel {
         guard micAllowed() else { return trigger.reset() }
         phase = .listening
         start = taking == .dictate ? .dictationKey : pendingWake != nil ? .wake : .assistantKey
+        // A dictation ends the assistant's conversation; a question joins it (ADR 0040).
+        if start.asks { closeWindow() } else { endConversation(.dictation) }
         lookUpContext()
         take += 1
         let take = take
@@ -101,6 +103,7 @@ extension AppModel {
         let recorder = recorder
         audio.async { _ = recorder.stop() }
         trigger.reset()
+        endConversation(.escape)
         phase = .idle
         dictationEnded()
         status = "Cancelled. \(howTo)"
@@ -183,13 +186,16 @@ extension AppModel {
             case .skip(.silence):
                 phase = .idle
                 status = "Didn't hear anything. \(howTo)"
+                openWindow()
             case .skip(.noWords):
                 phase = .idle
                 status = "Didn't catch any words."
+                openWindow()
             case .ask(let question):
                 turn?.mark(.transcribed)
                 turn?.mark(.routed)
                 ask(question)
+                noteUserLevel(samples)
             case .paste(let text):
                 await paste(
                     text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero,

@@ -45,6 +45,9 @@ public final class WakeListener: @unchecked Sendable {
     private var lastHeard: UInt64 = 0
     private var watchdog: DispatchSourceTimer?
 
+    /// The last few seconds' loudness, one value per chunk with its length: `loudness(last:)`.
+    private var recent: [(seconds: Double, level: Float)] = []
+
     private var resampler: Resampler?
     /// Loudness of the last couple of seconds, one value per chunk: `Wake.background`.
     private var levels: [Float] = []
@@ -73,6 +76,30 @@ public final class WakeListener: @unchecked Sendable {
     }
 
     public var isListening: Bool { lock.withLock { wanted && mic != nil } }
+
+    /// How loud the last `seconds` were (RMS of the chunks' levels), while the detector
+    /// listens; 0 when nothing was heard. For the follow-up window (`FollowUp`, ADR 0040).
+    public func loudness(last seconds: Double) -> Float {
+        lock.withLock {
+            var total = 0.0
+            var sum: Float = 0
+            var count = 0
+            for chunk in recent.reversed() where total < seconds {
+                total += chunk.seconds
+                sum += chunk.level * chunk.level
+                count += 1
+            }
+            return count == 0 ? 0 : (sum / Float(count)).squareRoot()
+        }
+    }
+
+    /// The room's level over the last couple of seconds, as `Wake.background` has it.
+    public var background: Float {
+        lock.withLock {
+            let sorted = recent.map(\.level).sorted()
+            return sorted.isEmpty ? 0 : sorted[sorted.count / 4]
+        }
+    }
 
     /// Seconds of audio held right now. Never more than `keep` plus one chunk.
     public var heldSeconds: Double { lock.withLock { buffer.seconds } }
@@ -174,7 +201,13 @@ public final class WakeListener: @unchecked Sendable {
     private func detect(in chunk: AVAudioPCMBuffer, end: UInt64) {
         guard let resampler else { return }
         let samples = resampler.convert(chunk)
-        levels.append(Audio.loudness(samples))
+        let level = Audio.loudness(samples)
+        levels.append(level)
+        let seconds = Double(samples.count) / Double(Audio.sampleRate)
+        lock.withLock {
+            recent.append((seconds, level))
+            if recent.count > 60 { recent.removeFirst(recent.count - 60) }
+        }
         if levels.count > 40 { levels.removeFirst(levels.count - 40) }
         let score: Float
         do {
@@ -201,6 +234,7 @@ public final class WakeListener: @unchecked Sendable {
     private func restDetector() {
         detector.reset()
         levels = []
+        lock.withLock { recent = [] }
         if let format = lock.withLock({ format }) { resampler = Resampler(from: format) }
     }
 

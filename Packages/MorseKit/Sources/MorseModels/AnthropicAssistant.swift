@@ -23,20 +23,21 @@ public struct AnthropicAssistant: Assistant {
 
     func body(_ question: Question) -> [String: Any] {
         var content: [[String: Any]] = []
-        if let picture = question.screen?.sentPicture {
+        if let picture = AssistantPrompt.picture(question) {
             content.append([
                 "type": "image",
                 "source": ["type": "base64", "media_type": "image/jpeg", "data": picture.base64EncodedString()],
             ])
         }
-        content.append(["type": "text", "text": AssistantPrompt.message(question)])
+        content.append(["type": "text", "text": AssistantPrompt.said(question)])
         var body: [String: Any] = [
             "model": model,
             // A spoken answer is a few sentences; this only stops a runaway one. A page for
             // the canvas needs more.
             "max_tokens": question.canvas ? 4096 : 1024,
-            "system": AssistantPrompt.instructions(question),
-            "messages": [["role": "user", "content": content]],
+            // Cached: the frozen prompt, then the conversation so far, then what's new (ADR 0040).
+            "system": [["type": "text", "text": AssistantPrompt.prompt(question), "cache_control": Self.cache]],
+            "messages": Self.history(question) + [["role": "user", "content": content]],
             "stream": true,
         ]
         // Fast to the first word: the listed models' cleanup settings (low effort, no thinking).
@@ -45,6 +46,17 @@ public struct AnthropicAssistant: Assistant {
             if let thinking = listed.thinking { body["thinking"] = ["type": thinking] }
         }
         return body
+    }
+
+    static let cache = ["type": "ephemeral"]
+
+    /// The earlier exchanges, with a cache breakpoint after the last one, so the next
+    /// question reads them from the cache (ADR 0040).
+    static func history(_ question: Question) -> [[String: Any]] {
+        var messages = AssistantPrompt.history(question)
+        guard let last = messages.indices.last, let text = messages[last]["content"] as? String else { return messages }
+        messages[last]["content"] = [["type": "text", "text": text, "cache_control": cache]]
+        return messages
     }
 
     @Sendable static func event(_ json: [String: Any]) throws -> StreamEvent? {
