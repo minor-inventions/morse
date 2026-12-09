@@ -31,8 +31,8 @@ Transcribing and a slow cleanup are both **dots**.
 ## Should it move at all?
 
 The motion rules say an action done from the keyboard a hundred times a day shouldn't
-animate, because the animation stands between you and what you asked for. The pill is the
-exception that proves the rule: nothing waits for it. The mic is recording from the moment
+animate, because the animation stands between you and what you asked for. Nothing waits
+for the pill. The mic is recording from the moment
 the key goes down, and the voice bars are live from the first frame. The pill is a
 status light, and its motion says where the state came from (the mark you were already
 looking at). So it moves, but fast: 150 to 240 ms, never more than 300, and always
