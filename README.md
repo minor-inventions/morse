@@ -84,6 +84,13 @@ by default and asks for Screen Recording only when you turn it on. With a passwo
 password manager in front, Morse reads and sends nothing. Questions and answers show in Home
 like dictations; what was on screen is never kept
 ([ADR 0023](docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md)–[0027](docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md)).
+A woken question doesn't wait out the 2-second pause dictation uses: a small model on your Mac
+(Pipecat's Smart Turn, 8.7 MB, in the app) listens to how you finished, and if it heard a
+finished question, Morse answers after half a second of quiet. A question that trails off
+("and um…") still gets the full 2 seconds. Once Morse hears "ask", it reads the screen and
+opens the connection to your cloud brain while you're still talking, and it starts speaking
+at the answer's first comma
+([ADR 0035](docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md)).
 
 **Privacy.** What you say stays on your Mac. The only things that leave are the cleanup call
 and the assistant's questions, if you turn them on. Morse listens only while you hold the key or have tapped it on, and your

@@ -2,8 +2,12 @@ import MorseCore
 
 /// When a dictation started by the wake word is over (docs/adr/0018-wake-word.md,
 /// decision 3): after a 2 s pause, or sooner when "done", said on its own after a
-/// short gap, is followed by a shorter pause. The dictation key and the pill end it at once, as they end hands-free;
-/// that's the trigger's job, not this.
+/// short gap, is followed by a shorter pause. With `judging` on (a question for the
+/// assistant, docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md), each
+/// pause is also put to an end-of-turn model after `judgeAfter`: when it hears a finished
+/// sentence, the turn ends at `quickPause`; when it doesn't ("and um…"), the 2 s rule
+/// stands. The dictation key and the pill end it at once, as they end hands-free; that's
+/// the trigger's job, not this.
 ///
 /// Pure and clock-free, like `Trigger`: the app sends how loud each slice of audio was,
 /// with its time, and what the last burst of speech said when asked.
@@ -12,6 +16,13 @@ public struct DictationEnd: Sendable {
         /// A short pause after a short burst of speech: transcribe the last `seconds` (the
         /// burst, with a margin) and send the text to `said` with this pause's number.
         case check(pause: Int, seconds: Double)
+        /// A short pause: ask the end-of-turn model whether the last `seconds` of audio end
+        /// a finished turn, and send its answer to `judged` with this pause's number.
+        case judge(pause: Int, seconds: Double)
+        /// The user has talked for `peekAfter`: enough to transcribe what's there and know
+        /// whether it's a question, so the assistant can start looking. Once per dictation,
+        /// and only with `judging` on.
+        case peek
         /// It's over. `SpokenEdges` cuts the "done" only if `said` ended it.
         case finish
     }
@@ -29,6 +40,20 @@ public struct DictationEnd: Sendable {
     /// Nothing said this long after the phrase: it was a false wake, or the user
     /// changed their mind. Longer than `pause`, so there's time to start.
     public static let firstWordWithin = 4.0
+    /// With `judging`: how long a pause lasts before the end-of-turn model is asked. Long
+    /// enough to be more than the gap between words, short enough that its answer is back
+    /// before `quickPause`.
+    public static let judgeAfter = 0.2
+    /// With `judging`: the pause that ends a turn the model heard as finished.
+    /// 0.6 s: at 0.5 s, 68 of 300 read passages ended at an inner pause; at 0.6 s, 43
+    /// (research/turn-taking, ADR 0035).
+    public static let quickPause = 0.6
+    /// Times are sums of 100 ms slices: 0.6 can come out as 0.5999…, a slice late.
+    static let slack = 1e-6
+    /// How much audio the end-of-turn model hears: Smart Turn's window.
+    public static let judgeWindow = 8.0
+    /// How long the user talks before the first `peek`.
+    public static let peekAfter = 1.0
     /// The first moments are the tail of the phrase itself (the recording reaches back
     /// to catch it whole), so they don't count as the user starting to talk.
     public static let phraseTail = 0.3
@@ -44,9 +69,23 @@ public struct DictationEnd: Sendable {
     /// Counts pauses, so an answer about an earlier one is ignored.
     private var pauses = 0
     private var checked = false
+    /// Put pauses to the end-of-turn model.
+    public let judging: Bool
+    /// The pause that ends a finished turn: `quickPause`, or another for the research bench.
+    public let finishedPause: Double
+    private var judgeAsked = false
+    /// The model heard this pause's speech as a finished turn.
+    private var complete = false
+    private var firstLoud: Double?
+    private var peeked = false
 
     /// `background`: how loud the room was before the phrase (`Wake.background`).
-    public init(started: Double, background: Float = 0) {
+    /// `judging`: ask the end-of-turn model at each pause (`judge`, `judged`).
+    public init(
+        started: Double, background: Float = 0, judging: Bool = false, finishedPause: Double = DictationEnd.quickPause
+    ) {
+        self.judging = judging
+        self.finishedPause = max(finishedPause, Self.judgeAfter)
         self.started = started
         self.lastLoud = started
         self.burst = started
@@ -57,21 +96,50 @@ public struct DictationEnd: Sendable {
     public mutating func heard(loudness: Float, at time: Double) -> Action? {
         if loudness >= speaking, time - started >= Self.phraseTail {
             if !talked || time - lastLoud >= Self.gapBefore { burst = time - 0.1 }
-            if !talked || checked { pauses += 1 }
+            if !talked || checked || judgeAsked { pauses += 1 }
             talked = true
             checked = false
+            judgeAsked = false
+            complete = false
             lastLoud = time
+            if firstLoud == nil { firstLoud = time }
+            if judging, !peeked, let firstLoud, time - firstLoud + Self.slack >= Self.peekAfter {
+                peeked = true
+                return .peek
+            }
             return nil
         }
         guard talked else { return time - started >= Self.firstWordWithin ? .finish : nil }
         let quietFor = time - lastLoud
         if quietFor >= Self.pause { return .finish }
+        if complete, quietFor + Self.slack >= finishedPause { return .finish }
+        if judging, !judgeAsked, quietFor + Self.slack >= Self.judgeAfter {
+            judgeAsked = true
+            return .judge(pause: pauses, seconds: Self.judgeWindow)
+        }
         if quietFor >= Self.donePause, !checked {
             checked = true
             guard lastLoud - burst <= Self.longestDone else { return nil }
             return .check(pause: pauses, seconds: time - burst + 0.2)
         }
         return nil
+    }
+
+    /// The number of the pause under way (or the next one, while the user talks): an answer
+    /// or a transcript made in pause `pause` still holds while this hasn't moved on.
+    public var pause: Int { pauses }
+
+    /// When the user last talked, or nil before they did: the start of the wait they feel.
+    public var lastSpeech: Double? { talked ? lastLoud : nil }
+
+    /// The end-of-turn model's answer about pause `pause`, as of `time`: `.finish` when it
+    /// heard a finished turn and the pause has already reached `finishedPause`; otherwise the
+    /// turn ends at `finishedPause` (from `heard`) if it was finished, or on the 2 s rule.
+    /// An answer about an earlier pause is ignored.
+    public mutating func judged(complete: Bool, pause: Int, at time: Double) -> Action? {
+        guard judging, pause == pauses, judgeAsked, complete else { return nil }
+        self.complete = true
+        return time - lastLoud + Self.slack >= finishedPause ? .finish : nil
     }
 
     /// What the speech model heard in the burst before pause `pause`: `.finish` when it

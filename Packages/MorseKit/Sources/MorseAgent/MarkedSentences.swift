@@ -20,13 +20,16 @@ public struct MarkedSentences: Sendable {
     }
 
     private var parser = MarkParser()
-    private var cutter = Sentences()
+    private var cutter: Sentences
     /// Marks read, waiting for the next word.
     private var waiting: [Mark] = []
     /// Marks for the sentence being written now.
     private var current: [Mark] = []
 
-    public init() {}
+    /// `firstClause`: the first piece may end at a clause break (`Sentences`).
+    public init(firstClause: Bool = false) {
+        cutter = Sentences(firstClause: firstClause)
+    }
 
     /// Marks that weren't valid and were dropped, for the logs.
     public var dropped: Int { parser.dropped }
