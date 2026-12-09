@@ -34,6 +34,7 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | `just release <version>` | Signed, notarized DMG and update feed for testers, in `.build/release/`. Uploads nothing. Needs Savi's certificate and keys, in the release keychain (`scripts/release-keychain.sh status`); asks for its password once. `--dry-run` works without. Steps: `docs/RELEASING.md` |
 | `just live-test` | No voice needed: Morse plays `say` recordings in place of the mic while a script holds Left ⌥ and reads TextEdit. Endings kept and release → paste, median and worst. `--quiet`, `--mode hold\|tap`, `--speakers` (real mic, quiet room), `--app <name>` (the focused field there; `--open scripts/qa/field.html` etc.), `--say <sentence>`; also checks what the clipboard holds after and the place Morse picked (`docs/qa/compat-matrix.md`). `just live-test-release` for an optimized build. `--cleanup` adds a cleanup-path group, `--idle N` measures idle CPU and energy, `--json <file>` writes numbers (with cold start and memory) for `just scoreboard`. Takes over the keyboard: only when the Mac is free |
 | `just speech-bench` | Research tool in `Tools/speech-bench`: the eval clips through Parakeet, other local models and Deepgram, release → text p50/p90, accuracy (with the scoreboard's split per stage), peak memory. `--providers`, `--runs`, `--json`. Deepgram needs a key in the Keychain; `py:` models need a venv; `cohere-*` models need `research/asr-cohere/fetch.py` first. Setup: `docs/research/speech-providers.md`, `docs/research/cohere-transcribe.md` |
+| `just marks-film <folder>` | The assistant's marks over a mock window, filmed offscreen: a GIF and MP4 per scene (`--looks`: the look options as PNGs). No permission, no app. Needs ffmpeg |
 | `just brand` | Redraw the mark (menu bar images, app icon, `docs/brand`) from `scripts/brand.swift` |
 | `just logs` | Stream the app's logs |
 | `just format` | Fix formatting |
@@ -55,7 +56,7 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | Path | What |
 |---|---|
 | `App/` | The thin app: menu bar mark, status popover, hotkey, recording and pasting (`AppModel/`, one file per job) |
-| `Packages/MorseKit/` | All logic, as Swift package targets, each testable without the app |
+| `Packages/MorseKit/` | All logic, as Swift package targets, each testable without the app (`MorseServer` gets made when its stage starts) |
 | ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, word lists, text rules (`docs/adr/0005-text-stages.md`), logging |
 | ↳ `MorseAudio` | Mic capture, converted to 16 kHz mono as it arrives |
 | ↳ `MorseSpeech` | `SpeechToText` protocol and its engines: Parakeet via FluidAudio, Cohere Nano via MLX (ADR 0030); `SpeechEngines` picks one per model |
@@ -66,7 +67,8 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), the assistant's brains (ADR 0026), model list, keys in the Keychain |
 | ↳ `MorseWake` | The wake word: LiveKit WakeWord's detector on the mic, a 3 s rolling buffer, the hand-over to the recorder, and when a woken dictation ends (ADR 0020). Model in the bundle |
 | ↳ `MorsePipeline` | Clip in, text to paste (or why not) out, or a question for the assistant (`Route.swift`, ADR 0024). The app and `just eval` both run it |
-| ↳ `MorseVoice`, `MorseAgent` | The assistant (ADR 0023): sentences from a streamed answer, the speaker and Apple's voice; one turn from question to spoken answer. Brains are in `MorseModels`, Kokoro in `MorseSpeech`, the screen in `MorseContext` |
+| ↳ `MorseVoice`, `MorseAgent` | The assistant (ADR 0023): sentences from a streamed answer, the speaker and Apple's voice; one turn from question to spoken answer, with each sentence's marks. Brains are in `MorseModels`, Kokoro in `MorseSpeech`, the screen in `MorseContext` |
+| ↳ `MorseOverlay` | The assistant's marks (ADR 0028): `[[circle 21]]` parsed out of the answer, checked against what Morse saw, timed to sentences, and drawn in a click-through panel per display. `morse-marks` films them offscreen |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
 | `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pill-film.sh` (the pill's videos), `pin-models.py` (re-pins the speech models, ADR 0014) |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
@@ -76,8 +78,6 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | `.agents/skills/` | Dev workflow skills (`.claude/skills` links here). Index: `.agents/skills/README.md` |
 | `docs/` | Plan, releasing, decisions (`docs/adr/`), research, the release scoreboard and its budgets (`docs/quality/`). Map of every doc: `docs/README.md` |
 | `SCOPE.md`, `.out-of-scope/` | What we're building now, and ideas we've said no to (with why) |
-
-Planned targets (`MorseOverlay`, `MorseServer`) get created when their stage starts, not before.
 
 ## How work happens
 
@@ -132,7 +132,8 @@ measured.
   allowed app imports are listed in `scripts/guards.sh`).
 - **Minimal UI.** The menu bar mark (a dot and a dash: waves listening, three dots working,
   `!` problem; `docs/adr/0011-visual-language.md`), the pill at the bottom of the screen
-  (`docs/adr/0004-bottom-pill.md`), and one small popover. No onboarding wizards, badges or toggles nobody asked for.
+  (`docs/adr/0004-bottom-pill.md`), one small popover, and the assistant's marks over the
+  screen while it answers (ADR 0028). No onboarding wizards, badges or toggles nobody asked for.
 - **Signing.** Builds are signed with Savi's Apple Development identity (team `7V37E9XS66`)
   so macOS keeps Microphone and Accessibility grants. If grants vanish, check signing first.
   Release keys live in `morse-release.keychain-db` (ADR 0015): agents never unlock, export or
@@ -141,8 +142,7 @@ measured.
   it's safe>` comment next to it (checked by `just guards`).
 - **Git.** Branch and PR for everything; a hook blocks pushes to `main` and force-pushes
   (`.claude/hooks/git-guardrails.sh`, tested by `scripts/test-guardrails.sh`). The pre-push
-  hook runs `just check`.
-  Plain commit messages, no `Co-Authored-By` trailers.
+  hook runs `just check`. Plain commit messages, no `Co-Authored-By` trailers.
 - **Writing** for people (README, PRs, release notes) goes through the `write-like-a-person`
   skill (user-level). Build logs go on savi.fyi via `debrief`; never mention job interviews.
 - **Keep this file under 150 lines.** Procedures belong in skills; rules that can be checked

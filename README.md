@@ -65,7 +65,11 @@ OpenAI or Anthropic with the same key cleanup uses, or a server on your Mac that
 OpenAI's API (such as `mlx_vlm.server` running Qwen3-VL-4B). Then press ⌥⇧Space and ask, or
 say the wake phrase and "ask …" ("Hey Jarvis, ask what's on my screen"); a wake word with no
 text field focused asks too. Morse reads the text of the window in front, sends it with your
-question, and speaks the answer as it streams in. ⌥⇧Space, ⌥Space, Esc or the wake word stops
+question, and speaks the answer as it streams in. While it talks, it can point at what it's
+talking about: a ring, an arrow, a highlight or a short note drawn over the real window, each
+appearing as the sentence about it starts and gone 3 seconds after Morse stops. The marks
+never take a click or a key, and they're never drawn near a password field
+([ADR 0028](docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md)). ⌥⇧Space, ⌥Space, Esc or the wake word stops
 it. The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
 until it's ready. "Also send a picture of the window" adds a screenshot to each question; it's off
 by default and asks for Screen Recording only when you turn it on. With a password field or

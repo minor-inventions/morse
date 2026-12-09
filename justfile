@@ -107,6 +107,11 @@ cleanup-timing test="beforeAfter":
 check *args:
     @scripts/check.sh {{args}}
 
+# The assistant's marks over a mock window, filmed offscreen: one GIF and MP4 per scene
+# in <folder>. `--looks` writes the look options as PNGs instead. No permission needed.
+marks-film folder *args:
+    scripts/marks-film.sh {{folder}} {{args}}
+
 # Fail if the change adds a URL or network API in App/ or Packages/ without touching
 # docs/adr/. Compares with origin/main. Escape: end the line with `// network-ok: <why>`.
 # Runs origin/main's copy of the script; `scripts/network-guard.sh` runs yours.

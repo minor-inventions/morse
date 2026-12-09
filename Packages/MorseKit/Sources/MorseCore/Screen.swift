@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 
 /// What Morse saw in the front window for one assistant question
 /// (docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md): the window's
@@ -31,15 +32,22 @@ public struct Screen: Sendable, Equatable {
     public var app: String
     /// The window's title, if it has one.
     public var title: String?
+    /// The window's frame, in the same points as each element's: where a picture's pixels
+    /// land on screen, and how far the window moved before a mark is drawn (ADR 0028).
+    public var window: CGRect?
     public var elements: [Element]
     /// One picture of the window, JPEG, when the user turned pictures on.
     public var picture: Data?
     /// The walk stopped early (time or size limit): there was more on screen.
     public var cut: Bool
 
-    public init(app: String, title: String? = nil, elements: [Element] = [], picture: Data? = nil, cut: Bool = false) {
+    public init(
+        app: String, title: String? = nil, window: CGRect? = nil, elements: [Element] = [], picture: Data? = nil,
+        cut: Bool = false
+    ) {
         self.app = app
         self.title = title
+        self.window = window
         self.elements = elements
         self.picture = picture
         self.cut = cut
@@ -95,7 +103,20 @@ public struct Screen: Sendable, Equatable {
             lines.append("[\(element.id)] \(element.role): \(element.label)")
         }
         if cut { lines.append("(There was more in the window than this.)") }
+        if let size = pictureSize {
+            lines.append("The picture of the window is \(Int(size.width)) × \(Int(size.height)) pixels.")
+        }
         return lines.joined(separator: "\n")
+    }
+
+    /// The picture's size in pixels, read from its header. Nil without a picture.
+    public var pictureSize: CGSize? {
+        guard let picture, let source = CGImageSourceCreateWithData(picture as CFData, nil),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
+        else { return nil }
+        return CGSize(width: width, height: height)
     }
 
     /// For logs: sizes only, never what was on screen.

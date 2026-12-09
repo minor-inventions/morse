@@ -14,7 +14,7 @@ against live in `.out-of-scope/`, one file each, with the reason.
 ## Next: stage 2, show me
 
 Ask about the screen, get a spoken answer and a cursor that points. Read-only. In phases:
-v1 speaks (built, off by default), v2 points, v3 draws on a whiteboard (ADR 0023).
+v1 speaks (built, off by default), v2 points (built), v3 draws on a whiteboard (ADR 0023, 0028).
 
 ## Not now
 
