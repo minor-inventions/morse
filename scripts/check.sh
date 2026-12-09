@@ -28,7 +28,8 @@ failed=()
 strip() { sed -E $'s/\x1b\\[[0-9;]*m//g; s/\x1b\\]8;;[^\x1b]*\x1b\\\\//g'; }
 
 # Our own warnings, one line each: path:line:col: warning: text.
-warnings_in() { strip <"$1" | grep -E "^$root/(App|Packages)/[^:]+:[0-9]+:[0-9]+: warning:" | sed "s|^$root/||" | sort -u; }
+# Packages' .build/ holds third-party checkouts (MLX and others): their warnings aren't ours.
+warnings_in() { strip <"$1" | grep -E "^$root/(App|Packages)/[^:]+:[0-9]+:[0-9]+: warning:" | grep -v "/\.build/" | sed "s|^$root/||" | sort -u; }
 
 # What to show from a failing stage's log, capped so it can't flood the screen.
 show() { # log, [filter regex]

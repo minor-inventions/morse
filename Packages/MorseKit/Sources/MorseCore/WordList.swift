@@ -83,11 +83,16 @@ public struct WordList: Hashable, Sendable {
         var out = ""
         var copied = text.startIndex  // text before this is already in `out`
         var index = 0
+        // Said words a model wrote as one ("PyTest" for "py test", "GHPR" for "g h p r"):
+        // only words with a capital inside, so English ("attest") is never read as code.
+        let joined = Dictionary(
+            sorted.filter { $0.said.count > 1 }.map { ($0.said.joined(), $0.entry) }, uniquingKeysWith: { a, _ in a })
         while index < words.count {
-            let found = sorted.lazy.compactMap { candidate in
-                Self.match(candidate.said, written: candidate.entry.written, at: index, in: words, text: text)
-                    .map { (candidate.entry, $0) }
-            }.first
+            let found =
+                sorted.lazy.compactMap { candidate in
+                    Self.match(candidate.said, written: candidate.entry.written, at: index, in: words, text: text)
+                        .map { (candidate.entry, $0) }
+                }.first ?? Self.joinedMatch(at: index, in: words, text: text, joined: joined)
             guard let (entry, match) = found, match.start >= copied else {
                 index += 1
                 continue
@@ -157,6 +162,61 @@ public struct WordList: Hashable, Sendable {
 
     private static func endsSentence(_ gap: Substring, before word: Word, in text: String) -> Bool {
         gap.contains(".") && gap.last?.isWhitespace == true && text[word.range.lowerBound].isUppercase
+    }
+
+    /// Said words a model ran together: one word with a capital inside ("PyTest" for "py
+    /// test", "GHPR" for "g h p r"), or a file name with nothing between its words
+    /// ("appmodel.swift" for "app model dot swift"). A lone lowercase word is never taken,
+    /// so English ("attest") isn't read as code. Not when it's already written the listed way.
+    private static func joinedMatch(at index: Int, in words: [Word], text: String, joined: [String: Entry])
+        -> (Entry, Match)?
+    {
+        // The word, then the words after it joined by a lone "." ("appmodel" "." "swift").
+        var key = words[index].text
+        var last = index
+        var candidates: [(key: String, last: Int)] = [(key, last)]
+        while last + 1 < words.count, text[words[last + 1].gapStart..<words[last + 1].range.lowerBound] == "." {
+            last += 1
+            key += "dot" + words[last].text
+            candidates.append((key, last))
+        }
+        for (key, last) in candidates.reversed() {
+            let range = words[index].range.lowerBound..<words[last].range.upperBound
+            let written = text[range]
+            if let entry = joined[key] {
+                guard last > index || written.dropFirst().contains(where: \.isUppercase), written != entry.written
+                else {
+                    continue
+                }
+                return (entry, Match(start: range.lowerBound, end: range.upperBound, next: last + 1))
+            }
+            // A file name with the word before it run on: "OpenStatusView.swift",
+            // "DebugkeyMonitor.swift". Split where a listed file name starts.
+            guard last > index, let (prefix, entry) = gluedFile(key, in: words[index], text: text, joined: joined)
+            else {
+                continue
+            }
+            let entryOut = Entry(said: entry.said, written: prefix + " " + entry.written)
+            return (entryOut, Match(start: range.lowerBound, end: range.upperBound, next: last + 1))
+        }
+        return nil
+    }
+
+    /// The word glued onto a listed file name at the start of `key`, as written, and that
+    /// file's entry. The word must be three letters or more, and the longest file name wins.
+    private static func gluedFile(_ key: String, in first: Word, text: String, joined: [String: Entry])
+        -> (String, Entry)?
+    {
+        let original = text[first.range]
+        guard first.text.count > 3 else { return nil }
+        for cut in 3..<first.text.count {
+            let rest = String(key.dropFirst(cut))
+            guard let entry = joined[rest], entry.written.contains(".") else { continue }
+            let prefix = original.prefix(cut)
+            guard prefix.allSatisfy(\.isLetter) else { return nil }
+            return (String(prefix), entry)
+        }
+        return nil
     }
 
     /// Whether `said` matches the transcript's words starting at word `first`.

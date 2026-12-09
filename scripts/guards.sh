@@ -7,7 +7,8 @@
 # 1. App/ imports no vendor SDK. Allowed: Apple's SDK, our own Morse* modules, and the
 #    named exceptions below. Apple's own engines (Speech, CoreML, FoundationModels) count
 #    as vendor SDKs here too: engines go behind SpeechToText or Cleanup in MorseKit.
-# 2. Only MorseSpeech imports FluidAudio.
+# 2. Only MorseSpeech imports a speech runtime: FluidAudio, or MLX and the packages that
+#    come with mlx-audio-swift (docs/adr/0030-cohere-nano-runs-on-mlx-in-morsespeech-as-a-spee.md).
 # 3. Network APIs appear only in MorseModels (App/ and the other MorseKit targets).
 # 4. Every `@unchecked Sendable` has a `// @unchecked: <why it's safe>` comment on the
 #    line above, the same line or the line below.
@@ -73,11 +74,12 @@ done < <(code_matches '^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]'
     "use it from a MorseKit target behind SpeechToText or Cleanup, and call that from the app. A new non-engine dependency the app truly needs goes in app_allowed_vendors in scripts/guards.sh, with why." \
     "${bad%$'\n'}"
 
-# 2. FluidAudio outside MorseSpeech
+# 2. Speech runtimes outside MorseSpeech
 others=()
 while IFS= read -r f; do [[ $f == Packages/MorseKit/Sources/MorseSpeech/* ]] || others+=("$f"); done < <(swift_files App Packages/MorseKit/Sources)
-bad=$(code_matches '^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]+([a-z]+[[:space:]]+)?FluidAudio\b' ${others[@]+"${others[@]}"})
-[[ -n "$bad" ]] && fail "FluidAudio is imported outside MorseSpeech. AGENTS.md: speech engines live in MorseSpeech, behind SpeechToText." \
+runtimes='FluidAudio|MLX[A-Za-z]*|Cmlx|HuggingFace|Hub|Transformers|Tokenizers'
+bad=$(code_matches "^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]+([a-z]+[[:space:]]+)?($runtimes)\\b" ${others[@]+"${others[@]}"})
+[[ -n "$bad" ]] && fail "a speech runtime (FluidAudio, MLX) is imported outside MorseSpeech. AGENTS.md: speech engines live in MorseSpeech, behind SpeechToText." \
     "move the code into Packages/MorseKit/Sources/MorseSpeech and expose what you need through SpeechToText or a MorseSpeech type." \
     "$bad"
 

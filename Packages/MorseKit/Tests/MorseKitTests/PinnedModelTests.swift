@@ -96,9 +96,13 @@ struct PinnedModelTests {
         #expect(!FileManager.default.fileExists(atPath: marker.path))
     }
 
-    @Test("Every speech model choice, the word checker and the voice are pinned to the repo and folder FluidAudio uses")
+    @Test(
+        "Every FluidAudio model: the Parakeet choices, the word checker and the voice, pinned to the repo and folder FluidAudio uses"
+    )
     func everyChoicePinned() throws {
-        var pinnings = try SpeechModel.all.map { try #require(ParakeetSpeech.pinning($0)) }
+        var pinnings = try SpeechModel.all.filter { $0.engine == .parakeet }.map {
+            try #require(ParakeetSpeech.pinning($0))
+        }
         pinnings.append(ParakeetSpeech.wordCheckerPinning)
         // Kokoro: its Core ML chain and its pronunciation files, from one repo.
         for (pinned, folder) in KokoroVoice.pins {
@@ -145,8 +149,9 @@ struct InstalledModelsTests {
     }
 }
 
-/// `MORSE_LIVE_MODELS=1 just test --filter PinnedDownload`: a real download from Hugging
-/// Face at the pinned commit (about 100 MB), checked against the hashes Morse ships.
+/// `MORSE_LIVE_MODELS=1 just test --filter PinnedDownload`: real downloads from Hugging
+/// Face at the pinned commits (about 100 MB, and 570 MB for Cohere Nano), checked against
+/// the hashes Morse ships.
 @Suite("Pinned download", .enabled(if: ProcessInfo.processInfo.environment["MORSE_LIVE_MODELS"] == "1"))
 struct PinnedDownloadTests {
     @Test("The word checker downloads from its pinned commit and matches every hash")
@@ -158,4 +163,23 @@ struct PinnedDownloadTests {
         let marker = parent.appendingPathComponent("parakeet-ctc-110m-coreml/.fluidaudio-revision")
         #expect(try String(contentsOf: marker, encoding: .utf8) == PinnedModel.wordChecker.revision + "\n")
     }
+
+    @Test("Cohere Nano downloads through Morse's own path, from its pinned commit, and loads")
+    func cohereNano() async throws {
+        let store = FileManager.default.temporaryDirectory.appendingPathComponent("morse-pinned-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: store) }
+        let steps = Steps()
+        let speech = try await CohereSpeech.load(store: store) { step in Task { await steps.add(step) } }
+        let folder = store.appendingPathComponent(PinnedModel.cohereNano.folder)
+        #expect(PinnedModel.cohereNano.mismatches(in: folder) == [])
+        #expect(CohereSpeech.wanted(.cohereNano, in: folder) == [])
+        #expect(speech.name == "Cohere Nano")
+        let seen = await steps.all
+        #expect(seen.contains { $0.downloading } && seen.contains { $0.fraction == 1 })
+    }
+}
+
+private actor Steps {
+    var all: [LoadStep] = []
+    func add(_ step: LoadStep) { all.append(step) }
 }

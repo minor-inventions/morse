@@ -16,11 +16,20 @@ let package = Package(
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
         // The wake word's model runs on ONNX Runtime (docs/adr/0020-wake-word-in-the-app.md).
         .package(url: "https://github.com/tryAGI/onnxruntime-swift-package-manager", exact: "1.24.2"),
+        // Cohere Transcribe 2 Nano runs on MLX (docs/adr/0030-cohere-nano-runs-on-mlx-in-morsespeech-as-a-spee.md). Exact
+        // versions: a model runtime only moves in a PR that measures it again.
+        .package(url: "https://github.com/Neywa-Labs/mlx-audio-swift.git", exact: "0.2.2"),
+        .package(url: "https://github.com/ml-explore/mlx-swift.git", exact: "0.33.1"),
     ],
     targets: [
         .target(name: "MorseCore", resources: [.copy("Resources/starter-words.txt")]),
         .target(name: "MorseAudio", dependencies: ["MorseCore"]),
-        .target(name: "MorseSpeech", dependencies: ["MorseCore", .product(name: "FluidAudio", package: "FluidAudio")]),
+        .target(
+            name: "MorseSpeech",
+            dependencies: [
+                "MorseCore", "MorseModels", .product(name: "FluidAudio", package: "FluidAudio"),
+                .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
+            ]),
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
         .target(name: "MorseInsert", dependencies: ["MorseCore"]),
         .target(name: "MorseKeys"),

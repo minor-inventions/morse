@@ -43,6 +43,31 @@ import Testing
         #expect(list.spell(heard) == expected)
     }
 
+    @Test(
+        "Said words a model ran together are matched too, but never a plain English word",
+        arguments: [
+            ("Run PyTest on it.", "Run pytest on it."),
+            ("Open it with GHPR create.", "Open it with gh pr create."),
+            ("Open appmodel.swift now.", "Open AppModel.swift now."),
+            ("Open AppModel.swift now.", "Open AppModel.swift now."),
+            ("I can attest to that.", "I can attest to that."),
+            ("The appmodel is fine.", "The appmodel is fine."),
+            ("OpenAppModel.swift now.", "Open AppModel.swift now."),
+            ("DebugappModel.swift.", "Debug AppModel.swift."),
+            ("Atappmodel.swift", "Atappmodel.swift"),
+        ])
+    func joined(heard: String, expected: String) {
+        let list = WordList(
+            parsing: """
+                py test -> pytest
+                g h p r -> gh pr
+                app model dot swift -> AppModel.swift
+                at test -> @Test
+                app model -> AppModel
+                """)
+        #expect(list.spell(heard) == expected)
+    }
+
     @Test("The longest match wins")
     func longestFirst() {
         let list = WordList(parsing: "app model -> AppModel\napp model dot swift -> AppModel.swift")

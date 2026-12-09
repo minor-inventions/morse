@@ -116,6 +116,15 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
     like `FluidAudio` in it, then dictate "fluid audio loads the model". It pastes
     `FluidAudio`, and the log's `context words:` count is above zero. In Notes, the same
     sentence stays as said.
+13. **Cohere Nano** (ADR 0030). Settings → Speech model → Cohere Nano; the pill shows the
+    download once (about 570 MB). Then, fast, "open app model dot swift" into the Claude app
+    and into Terminal with Claude Code in this repo: both paste `AppModel.swift`. An everyday
+    paragraph with numbers into Notes ("back in five minutes, call me at four thirty")
+    keeps them as words. Switch back to Parakeet Clean mid-way through a dictation: the
+    dictation still lands, and the next one is Parakeet's.
+
+The automated rows above ran with Parakeet Clean. Pasting and places don't depend on the
+speech model; only the text does, which `just scoreboard --model cohere-nano` covers.
 
 ## Re-running the automated rows
 
