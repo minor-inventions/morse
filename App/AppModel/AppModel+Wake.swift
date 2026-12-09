@@ -120,7 +120,7 @@ extension AppModel {
     }
 
     /// Transcribes the short burst before a pause, on this Mac, to hear whether it was
-    /// "done". `ParakeetSpeech` is an actor, so this and a dictation's own transcription
+    /// "done". Every speech engine is an actor, so this and a dictation's own transcription
     /// never run at once: at worst the dictation waits for this one (a clip of ~1 s).
     private func check(_ window: [Float], pause: Int) {
         // Silence never reaches a model.

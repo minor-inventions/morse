@@ -204,7 +204,11 @@ dictations, written after the paste, never for password fields or secure input
 
 **How it works.** FluidAudio downloads Parakeet (about 400 MB) and the CTC vocabulary model
 from `huggingface.co/FluidInference/...` on first use
-(`Packages/MorseKit/Sources/MorseSpeech/ParakeetSpeech.swift`). FluidAudio 0.18.4 lists the
+(`Packages/MorseKit/Sources/MorseSpeech/ParakeetSpeech.swift`). Cohere Nano (about 570 MB,
+only if the user picks it) is downloaded by Morse itself (`ModelDownload` in MorseModels),
+five files from `huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit` at a pinned
+commit, into `~/Library/Application Support/Morse/Models` (ADR 0030). It sends no token and
+no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). FluidAudio 0.18.4 lists the
 repo's files through the Hugging Face API and checks each downloaded file against the
 SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
 FluidAudio). Since ADR 0014, Morse also pins each repo to one commit and checks every file
@@ -222,10 +226,10 @@ deletes the folder and says so in the pill. Tests: `PinnedModelTests`, and the o
 still sent to Hugging Face if set.
 
 **Threats.**
-- **A poisoned model.** Someone who takes over the FluidInference Hugging Face org, or one
-  of its maintainers, pushes a new Parakeet. Every new Morse install, and every install
-  that re-downloads, gets it. A Core ML model isn't a program, but it's a large file parsed
-  by Core ML, so it could carry an exploit for a parser bug, or simply transcribe badly or
+- **A poisoned model.** Someone who takes over the FluidInference (or, for Cohere Nano,
+  mlx-community) Hugging Face org, or one of its maintainers, pushes a new model. Every new Morse install, and every install
+  that re-downloads, gets it. A Core ML model (or Cohere Nano's safetensors and JSON) isn't a
+  program, but it's a large file parsed in-process, so it could carry an exploit for a parser bug, or simply transcribe badly or
   on purpose wrong ("don't" heard as "do"). Likelihood low, impact high. **Fixed** by the
   pin and the shipped hashes: a changed model fails the check and isn't loaded.
 - **A changed model by accident.** A legitimate update on `main` changes behaviour under a
@@ -350,9 +354,10 @@ the app that was in front at key-down.
 
 ## 9. Dependencies and supply chain
 
-Three packages: **FluidAudio** (speech, `MorseSpeech` only, checked by `just guards`),
+Four packages: **FluidAudio** (speech, `MorseSpeech` only, checked by `just guards`),
+**mlx-audio-swift** with **mlx-swift** (Cohere Nano on the GPU, `MorseSpeech` only, ADR 0030),
 **Sparkle** (updates, the app only) and **KeyboardShortcuts** (hotkeys and the recorder,
-the app only). All three are pinned to exact commits in
+the app only). All are pinned to exact commits in
 `Packages/MorseKit/Package.resolved`; every build uses `--force-resolved-versions` or
 `-onlyUsePackageVersionsFromResolvedFile` (`justfile`; `scripts/release.sh` too since this PR: before, a release build could move Sparkle or KeyboardShortcuts to a newer version within `project.yml`'s `from:` range on its own), and `scripts/resolved-guard.sh` fails a
 branch that changes the pins without changing the dependencies. Sparkle's command-line tools
@@ -368,6 +373,14 @@ manifest.
   in Morse. Its logging can carry transcript text at debug level; Morse sets
   `AppLogger.minimumLevel = .warning` (`ParakeetSpeech.swift:41`), and FluidAudio's own
   logs are private in the unified log.
+- **mlx-audio-swift is larger still, and brand new for Cohere.** Its Cohere Transcribe 2
+  support shipped the day Morse pinned it (0.2.2), and it brings swift-transformers,
+  swift-huggingface (a Hugging Face client), zstd and others into the app: twelve new packages in
+  all. Morse loads Nano from a folder it checked itself (`fromModelDirectory`), never through
+  their download code, and `just guards` keeps every one of their modules out of anything but
+  `MorseSpeech`. Their network code is still linked in. mlx-audio prints a transcript only
+  when asked to (`verbose`), which Morse never does. Likelihood low, impact high, as for
+  FluidAudio; the same mitigation (exact pins, a PR that measures again to move them).
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
 - **No CI.** GitHub Actions is off and the pre-push hook is the gate, so checks run on the
   same Mac as the keys (section 10). Fine for checks; it means there's no second machine

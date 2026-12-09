@@ -2,16 +2,20 @@
 // `live-test --json` wrote, prints the next rows for docs/quality/scoreboard.md, and
 // checks every number against docs/quality/budgets.json. Exits 1 if any is over.
 //
-// Usage: swift scripts/scoreboard.swift <results folder> <version> <commit> <budgets.json>
+// Usage: swift scripts/scoreboard.swift <results folder> <version> <commit> <budgets.json> [<model id>]
+// A model other than parakeet-clean is named in the rows, and a budget's "models" entry for
+// it ({"models": {"cohere-nano": {"max": n, "why": "…"}}}) replaces that budget's limit.
 import Foundation
 
 let arguments = CommandLine.arguments
-guard arguments.count == 5 else {
-    print("Usage: scoreboard.swift <results folder> <version> <commit> <budgets.json>")
+guard arguments.count == 5 || arguments.count == 6 else {
+    print("Usage: scoreboard.swift <results folder> <version> <commit> <budgets.json> [<model id>]")
     exit(2)
 }
 let folder = URL(fileURLWithPath: arguments[1])
-let (version, commit) = (arguments[2], arguments[3])
+let model = arguments.count > 5 ? arguments[5] : "parakeet-clean"
+let modelName = (load("synthetic")?["model"] as? String) ?? model
+let (version, commit) = (arguments[2] + (model == "parakeet-clean" ? "" : " \(modelName)"), arguments[3])
 
 func load(_ name: String) -> [String: Any]? {
     guard let data = try? Data(contentsOf: folder.appendingPathComponent("\(name).json")) else { return nil }
@@ -141,7 +145,8 @@ else {
 var over: [String] = []
 var unmeasured: [String] = []
 for name in budgets.keys.sorted() {
-    let budget = budgets[name] ?? [:]
+    var budget = budgets[name] ?? [:]
+    if let mine = (budget["models"] as? [String: [String: Any]])?[model] { budget = mine }
     guard metrics.keys.contains(name) else {
         over.append("\(name): budgets.json names a number the scoreboard doesn't measure")
         continue

@@ -15,6 +15,9 @@ Morse lives in the menu bar as a dot and a dash. The dash waves while it listens
 three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
+Settings → Speech model also offers Cohere Nano, which keeps up better when you talk fast
+and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
+this Mac like Parakeet.
 
 **The key.** Hold ⌥Space and talk; let go and the text lands. Or tap it, talk hands-free, and
 tap again to finish. In Settings → Keys you can pick another key, including a modifier on its
@@ -95,6 +98,13 @@ brew install xcodegen just
 ```
 
 ```bash
+xcodebuild -downloadComponent MetalToolchain
+```
+
+The second is Apple's Metal compiler (about 840 MB), which builds the GPU code Cohere Nano
+runs on (MLX).
+
+```bash
 just setup
 just run
 ```
@@ -112,10 +122,10 @@ daily use run `just install`, which puts a Release build in /Applications.
 | `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, app build, no compiler warnings. Prints one line per step |
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just run` / `just install` | Debug build and launch / Release build into /Applications. One at a time per Mac: a second one waits |
-| `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed |
+| `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed. `--model cohere-nano` for the other engine |
 | `just scoreboard` | Speed and accuracy for the next release, checked against budgets. History in `docs/quality/scoreboard.md` |
 | `just speech-bench` | Compares speech engines (Parakeet, other local models, Deepgram) on the eval clips. Research only |
-| `just test-e2e` | `say` speaks a prompt and Parakeet transcribes it |
+| `just test-e2e` | `say` speaks a prompt and Parakeet and Cohere Nano transcribe it; also checks Cohere Nano's memory and speed |
 | `just live-test` | Drives the real app with recordings in place of the mic, into TextEdit or `--app <name>`. Takes over the keyboard. App results: [docs/qa/compat-matrix.md](docs/qa/compat-matrix.md) |
 | `just logs` | Streams the app's logs |
 | `just format` | Fixes formatting |
@@ -128,7 +138,9 @@ The full list, with flags, is in [AGENTS.md](AGENTS.md).
 ```
 key down  → record (16 kHz mono, MorseAudio)
 key up    → too quiet? stop here: silence never reaches a model
-          → Parakeet on the Neural Engine, listening for your words (MorseSpeech, FluidAudio)
+          → Parakeet on the Neural Engine, listening for your words (MorseSpeech, FluidAudio),
+            or Cohere Nano on the GPU if you picked it (MorseSpeech, MLX), its numbers
+            written back the way you said them ("2 minutes" → "two minutes")
           → spelling: starter words, project names, your words, your fixes
           → text rules like localhost:3000 (terminals, editors, AI chats only)
           → cleanup by your model, if it's on

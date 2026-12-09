@@ -12,6 +12,8 @@ build for the live numbers, with nothing else dictating. Rows from another Mac a
 
 | Version | Date | Commit | Release → paste, skip path (median / p95 ms) | Release → paste, cleanup path (median / p95 ms) | Cold start (ms) | Model open (ms) | Memory idle / dictating (MB) | Idle CPU (%) | Idle energy (mW) | Idle wakeups (/s) |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 0.3.6+ Cohere Nano | 2026-12-08 | `719e0fe`+ | not run | not run | not run | 962 | not run | not run | not run | not run |
+| 0.3.6+ Parakeet, same branch | 2026-12-08 | `719e0fe`+ | not run | not run | not run | 638 | not run | not run | not run | not run |
 | 0.3.5 | 2026-12-08 | `efa8859` | 220 / 254 | not measured (secure input was on) | 642 | 547 | 55 / 58 | 0.21 | 0.1 | 0 |
 | 0.3.4 | 2026-12-08 | `6b1d767` | pending live run | pending live run | pending live run | 372 | pending live run | pending live run | pending live run | pending live run |
 
@@ -21,11 +23,23 @@ Pairs are synthetic / holdout.
 
 | Version | WER (%) | WER outside code words (%) | Code words written wrong | Code words misheard | Code-word prompts wrong | WER prose | Misheard, names around | WER prose, names around | Fast file names wrong, names around | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.3.6+ Cohere Nano | 11.1 / 16.1 | 4.3 / 4.7 | 10 / 9 | 3 / 5 | 12 of 30 / 11 of 20 | 1.9% | 3 / 4 | 1.9% | 4 of 14 | 2 | not run | not run | not run | not run |
+| 0.3.6+ Parakeet, same branch | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | 3 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ fast file names | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | 3 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ near misses | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | not run | 1 | not run | not run | not run | not run |
 | 0.3.6+ code words | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.5 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | pending live run | pending live run | pending live run | pending live run |
+
+The two "0.3.6+ … same branch" rows are the branch that adds Cohere Nano as a second
+speech model (ADR 0030), on top of `719e0fe`, with `just scoreboard` and `just scoreboard
+--model cohere-nano`. Parakeet's numbers are the same as the row below it, so the new
+stages (Nano's style rules, run-together names in the word list) changed nothing for it.
+Nano mishears about half as many code words (3 / 5 against 6 / 10) and gets prose closer
+to what was said (1.9% against 3.8%), but its plain-English WER inside coding prompts is a
+point higher on the synthetic set (4.3% against 3.1%). Three Nano budgets differ from
+Parakeet's, each with its reason in `budgets.json`: model open (it checks 565 MB of hashes
+and warms up), fast file names (4 of 14) and gate missed (2).
 
 The "0.3.6+ fast file names" row is the branch that matches a blurred "dot swift" and
 reads the Claude app's Code-tab project (ADR 0022), measured with `just scoreboard` on top of

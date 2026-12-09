@@ -10,10 +10,13 @@ import MorseSpeech
 // `just eval`: runs a test set through the same pipeline the app uses and prints
 // how many prompts got every code word right, word accuracy, and speed.
 //
-//   morse-eval --set evals/synthetic.json [--all] [--place <place>] [--words <file>] [--project <folder>]
+//   morse-eval --set evals/synthetic.json [--model <id>] [--all] [--place <place>] [--words <file>] [--project <folder>]
 //              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
+// --model     the speech model, by its id in Settings: parakeet-clean (default),
+//             parakeet-verbatim, parakeet-multilingual or cohere-nano. Downloads it the
+//             way the app does if it isn't on the Mac yet.
 // --all       print every prompt, not just the misses.
 // --place     where the text goes, which decides the rules that run: terminal,
 //             editor, chat or prose. Default: the set's own place, else terminal.
@@ -77,6 +80,7 @@ func main() async throws {
     var nearMisses = true
     var place: Place?
     var jsonPath: String?
+    var model = SpeechModel.standard
     var cleaning = false
     while let argument = arguments.popFirst() {
         switch argument {
@@ -128,6 +132,12 @@ func main() async throws {
             guard let path = arguments.popFirst() else { throw Failure(description: "--json needs a file") }
             jsonPath = resolve(path).path
         case "--cleanup": cleaning = true
+        case "--model":
+            guard let id = arguments.popFirst(), let picked = SpeechModel(id: id) else {
+                let ids = SpeechModel.all.map(\.id).joined(separator: ", ")
+                throw Failure(description: "--model needs one of: \(ids)")
+            }
+            model = picked
         case "--mine":
             let mine = Recordings.standard
             guard mine.exists else {
@@ -137,7 +147,7 @@ func main() async throws {
         default:
             throw Failure(
                 description:
-                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --place <place>, --words <file>, --project <folder>, --nearby <file>, --no-words, --no-boost, --no-code-words, --no-near-misses, --json <file>, --cleanup."
+                    "Unknown option \(argument). Use --set <file.json>, --model <id>, --mine, --all, --place <place>, --words <file>, --project <folder>, --nearby <file>, --no-words, --no-boost, --no-code-words, --no-near-misses, --json <file>, --cleanup."
             )
         }
     }
@@ -157,7 +167,7 @@ func main() async throws {
 
     print("Loading the speech model…")
     let loadStarted = ContinuousClock.now
-    let speech = try await ParakeetSpeech.load(boosting: boosting)
+    let speech = try await SpeechEngines.load(model, boosting: boosting)
     let loadMilliseconds = loadStarted.duration(to: .now).milliseconds
     let cleanup = cleaning ? try await savedCleanup() : nil
     let pipeline = Pipeline(
@@ -168,7 +178,10 @@ func main() async throws {
     let context = Context(place: runPlace, words: (nearby ?? .empty).adding(project ?? .empty))
     let listed = pipeline.words(for: context)
     let checked =
-        boosting ? "word checker on, listening for \(ParakeetSpeech.boostTerms(for: listed).count)" : "word checker off"
+        model.engine != .parakeet
+        ? "no word checker"
+        : boosting
+            ? "word checker on, listening for \(ParakeetSpeech.boostTerms(for: listed).count)" : "word checker off"
     print(
         "Model: \(speech.name), loaded in \(loadMilliseconds) ms, \(listed.entries.count) listed words, \(checked), place: \(runPlace.rawValue)\n"
     )

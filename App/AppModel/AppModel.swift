@@ -111,7 +111,7 @@ final class AppModel {
         }
     }
 
-    let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: ParakeetSpeech.loader)
+    let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: SpeechEngines.loader)
     /// Settings → Cleanup: when it's on, every dictation is cleaned up by the
     /// user's chosen model before it's pasted.
     let cleanup = CleanupSettings(defaults: AppDefaults.shared)

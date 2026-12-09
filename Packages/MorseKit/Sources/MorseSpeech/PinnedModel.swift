@@ -23,13 +23,16 @@ public struct PinnedModel: Sendable, Equatable {
     public let repo: String
     /// The commit every file comes from.
     public let revision: String
-    /// The model's folder in FluidAudio's cache, `~/Library/Application Support/FluidAudio/Models`.
+    /// The model's folder in FluidAudio's cache, `~/Library/Application Support/FluidAudio/Models`,
+    /// or for `own` models in Morse's, `~/Library/Application Support/Morse/Models`.
     public let folder: String
     /// Every file the folder may hold, by path inside it.
     public let files: [String: File]
 
-    /// Every pinned model: the three Parakeet choices and the word checker.
+    /// Every model FluidAudio downloads: the three Parakeet choices and the word checker.
     public static let all: [PinnedModel] = [.clean, .verbatim, .multilingual, .wordChecker]
+    /// Every model Morse downloads itself (`ModelDownload`): Cohere Nano, for MLX.
+    public static let own: [PinnedModel] = [.cohereNano]
 
     /// The repositories and the commit to download each from, for FluidAudio's
     /// `ModelRegistry.revisionOverrides`.

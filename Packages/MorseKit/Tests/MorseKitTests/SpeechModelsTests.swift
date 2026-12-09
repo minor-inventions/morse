@@ -6,11 +6,15 @@ import Testing
 @testable import MorseSpeech
 
 @Suite struct SpeechModelCatalogTests {
-    @Test("The three Parakeet models are listed, Clean first and by default")
+    @Test("Three Parakeet models and Cohere Nano are listed; Parakeet Clean stays first and the default")
     func catalog() {
-        #expect(SpeechModel.all.map(\.name) == ["Parakeet Clean", "Parakeet Verbatim", "Parakeet Multilingual"])
+        #expect(
+            SpeechModel.all.map(\.name) == [
+                "Parakeet Clean", "Parakeet Verbatim", "Parakeet Multilingual", "Cohere Nano",
+            ])
         #expect(SpeechModel.standard == .clean)
         #expect(Set(SpeechModel.all.map(\.id)).count == SpeechModel.all.count)
+        #expect(SpeechModel(id: "cohere-nano") == .cohereNano)
         for model in SpeechModel.all {
             #expect(!model.purpose.isEmpty)
             #expect(model.megabytes > 100)
@@ -20,8 +24,12 @@ import Testing
     @Test("Every listed model has an engine that can load it")
     func everyModelIsLoadable() {
         for model in SpeechModel.all {
-            #expect(ParakeetSpeech.supports(model), "\(model.name)")
+            switch model.engine {
+            case .parakeet: #expect(ParakeetSpeech.supports(model), "\(model.name)")
+            case .cohere: #expect(model == .cohereNano, "\(model.name)")
+            }
         }
+        #expect(!ParakeetSpeech.supports(.cohereNano))
     }
 
     @Test func findsAModelBySavedID() {
@@ -84,6 +92,40 @@ import Testing
         #expect(models.engine?.name == "Parakeet Verbatim")
         #expect(models.active == .verbatim)
         #expect(models.loading == nil)
+    }
+
+    @Test("Switching engines mid-dictation: the dictation finishes on the old one, which is then let go")
+    func switchesEnginesMidDictation() async throws {
+        var parakeet = HeldEngine(name: "Parakeet Clean")
+        weak let released = parakeet
+        // Handed over once and forgotten, so only SpeechModels and the dictation hold it.
+        let first = Handover(parakeet)
+        let models = SpeechModels(defaults: defaults) { model, _ in
+            if model.engine == .parakeet, let engine = await first.take() { return engine }
+            return FakeEngine(name: model.name)
+        }
+        await models.start()
+        let engine = try #require(models.engine)
+
+        // A dictation is transcribing on Parakeet when the user picks Cohere Nano.
+        let dictation = Task { try await engine.transcribe([0.1]) }
+        await parakeet.waitUntilTranscribing()
+        await models.choose(.cohereNano)
+        #expect(models.active == .cohereNano)
+        #expect(models.engine?.name == "Cohere Nano")
+
+        await parakeet.finish()
+        #expect(try await dictation.value == "Parakeet Clean")
+        #expect(try await models.engine?.transcribe([0.1]) == "Cohere Nano")
+
+        // Nothing holds the old engine once its dictation is done: its memory goes.
+        _ = consume engine
+        parakeet = HeldEngine(name: "another")
+        #expect(released == nil)
+
+        // And back again.
+        await models.choose(.clean)
+        #expect(models.engine?.name == "Parakeet Clean")
     }
 
     @Test("Picking another model mid-download: the last pick wins")

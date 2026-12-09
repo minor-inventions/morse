@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scoreboard.sh [--live] [--cleanup] [--version X] [--out DIR]
+# scoreboard.sh [--live] [--cleanup] [--model ID] [--version X] [--out DIR]
 #
 # `just scoreboard`: the numbers for the next row of docs/quality/scoreboard.md, checked
 # against the budgets in docs/quality/budgets.json. Exits 1, loudly, if any is over.
@@ -14,6 +14,9 @@
 #   --live     also `just live-test-release`: release → paste on the skip and cleanup paths,
 #              cold start, memory, idle CPU and energy. Takes over the keyboard for about
 #              six minutes: only when the Mac is free. Then puts /Applications/Morse.app back.
+#   --model    the speech model, by its Settings id (default parakeet-clean). Rows for
+#              another model say which, and are checked against its budgets ("models" in
+#              budgets.json). --live measures whatever model the app has picked: pick it first.
 #   --version  the version the row is for (default: the last tag, plus "+" if HEAD isn't it).
 #   --out      where the raw JSON and logs go (default: .build/scoreboard/<time>).
 #
@@ -23,12 +26,14 @@ cd "$(dirname "$0")/.."
 
 live=0
 cleanup=0
+model=parakeet-clean
 version=""
 out=".build/scoreboard/$(date +%Y%m%d-%H%M%S)"
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --live) live=1 ;;
         --cleanup) cleanup=1 ;;
+        --model) model="${2:?--model needs a model id}"; shift ;;
         --version) version="${2:?--version needs a value}"; shift ;;
         --out) out="${2:?--out needs a folder}"; shift ;;
         *) echo "scoreboard: unknown option $1" >&2; exit 2 ;;
@@ -41,7 +46,7 @@ if [[ -z "$version" ]]; then
     [[ "$(git rev-list -n1 "$tag" 2>/dev/null)" == "$(git rev-parse HEAD)" ]] || version="$version+"
 fi
 mkdir -p "$out"
-echo "Scoreboard for $version at $(git rev-parse --short HEAD); raw results in $out"
+echo "Scoreboard for $version ($model) at $(git rev-parse --short HEAD); raw results in $out"
 
 step() {  # step <name> <command...>: runs quietly into $out/<name>.log, says how it went
     local name=$1
@@ -59,18 +64,18 @@ step() {  # step <name> <command...>: runs quietly into $out/<name>.log, says ho
 for set in synthetic holdout prose cleanup; do
     extra=()
     [[ "$set" == cleanup && $cleanup == 1 ]] && extra=(--cleanup)
-    step "$set" just eval --set "evals/$set.json" --json "$PWD/$out/$set.json" ${extra[@]+"${extra[@]}"}
+    step "$set" just eval --model "$model" --set "evals/$set.json" --json "$PWD/$out/$set.json" ${extra[@]+"${extra[@]}"}
 done
 # The same sets with names around them, as in real use (ADR 0019): the synthetic set's
 # prompts are about this repo, so its names stand in for a terminal at ~/morse; the
 # holdout's are about a web project, so a terminal screen from one stands in. Prose runs
 # with this repo's names too, to show they don't change everyday sentences.
-step "syn+names" just eval --set evals/synthetic.json --project . --json "$PWD/$out/synthetic-names.json"
-step "hold+names" just eval --set evals/holdout.json --nearby evals/screens/web-project.txt \
+step "syn+names" just eval --model "$model" --set evals/synthetic.json --project . --json "$PWD/$out/synthetic-names.json"
+step "hold+names" just eval --model "$model" --set evals/holdout.json --nearby evals/screens/web-project.txt \
     --json "$PWD/$out/holdout-names.json"
-step "prose+names" just eval --set evals/prose.json --project . --json "$PWD/$out/prose-names.json"
+step "prose+names" just eval --model "$model" --set evals/prose.json --project . --json "$PWD/$out/prose-names.json"
 # File names said fast (`say -r 300`), where "dot swift" blurs into "docs work" (ADR 0022).
-step "fast+names" just eval --set evals/fast.json --project . --json "$PWD/$out/fast-names.json"
+step "fast+names" just eval --model "$model" --set evals/fast.json --project . --json "$PWD/$out/fast-names.json"
 
 if [[ $live == 1 ]]; then
     installed_running=0
@@ -84,4 +89,4 @@ if [[ $live == 1 ]]; then
 fi
 
 echo
-swift scripts/scoreboard.swift "$out" "$version" "$(git rev-parse --short HEAD)" docs/quality/budgets.json
+swift scripts/scoreboard.swift "$out" "$version" "$(git rev-parse --short HEAD)" docs/quality/budgets.json "$model"

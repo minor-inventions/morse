@@ -22,7 +22,8 @@ stands; update it in the PR that changes it.
   the way they're spelled in code places, using the code names near the cursor too (ADR 0017).
   Code words the model misheard ("app modal dot switch") are matched to a real name in the
   project or on screen when one is close (ADR 0019, #92), also when a fast "dot swift"
-  blurs into "docs work" (ADR 0022).
+  blurs into "docs work" (ADR 0022). A second speech model, Cohere Nano on MLX, can be picked
+  in Settings for fast speech and code words; Parakeet stays the default (ADR 0030).
 - **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
   whether ten testers have it.
@@ -106,7 +107,7 @@ Every thinking part is a slot behind one small interface, picked by the user per
 
 | Slot | Local (no key) | Cloud options (user's own key) |
 |---|---|---|
-| Speech to text | Parakeet (FluidAudio), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
+| Speech to text | Parakeet (FluidAudio), Cohere Nano (MLX), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
 | Language model, per job: cleanup, answers, agent | A local model through Ollama or MLX | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
 | Text to speech | Kokoro, Apple voices | ElevenLabs, Cartesia, OpenAI |
 | Vision / computer use | Same as the language model | Same |

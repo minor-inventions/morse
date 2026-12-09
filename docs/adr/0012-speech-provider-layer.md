@@ -74,6 +74,9 @@ LiveKit doesn't run models. It moves audio between devices and people.
     (first words ~0.85 s in, 72 ms after release, official Swift package, misses more
     code words).
   Each is a download the user opts into; none changes the default.
+  Settled for one: **Cohere Transcribe 2 Nano**, on MLX, is a second local engine the user
+  can pick (ADR 0021, built in ADR 0030). It's the better hearer of code words and fast
+  speech, not a streaming one.
 
 **Consequences.** Each cloud engine costs the user a little per minute and needs their
 network. Cloud engines can't beat local on release → text from this Mac, so their case

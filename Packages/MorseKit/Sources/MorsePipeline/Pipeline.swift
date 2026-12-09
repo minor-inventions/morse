@@ -263,7 +263,10 @@ public struct Pipeline: Sendable {
         // places only ("local host3000" → localhost:3000), then code words
         // ("the speech to text protocol" → SpeechToText), then cleanup.
         let said = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
-        let heard = edges?.apply(to: said) ?? said
+        // The engine's own way of writing, made Morse's ("2 minutes" → "two minutes"), so
+        // every later stage sees what Parakeet would have written.
+        let styled = speech.style.rules.isEmpty ? said : speech.style.apply(said, in: context.place).text
+        let heard = edges?.apply(to: styled) ?? styled
         let spelled = trace.measure("spelling") { list.revise(heard) }
         let rulesStarted = ContinuousClock.now
         // Real names the model almost heard ("app modal dot switch" → AppModel.swift), from
