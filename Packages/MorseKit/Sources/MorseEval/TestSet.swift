@@ -10,12 +10,16 @@ public struct TestSet: Codable, Sendable {
     /// Where the prompts are said: "terminal", "editor", "chat" or "prose".
     /// Missing means terminal, since most sets are about code.
     public var place: String?
+    /// How fast `say` speaks, in words per minute (`say -r`). Missing means its default,
+    /// about 180; `evals/fast.json` uses 300, as people talk to a computer they know.
+    public var rate: Int?
 
-    public init(name: String, voices: [String], prompts: [Prompt], place: String? = nil) {
+    public init(name: String, voices: [String], prompts: [Prompt], place: String? = nil, rate: Int? = nil) {
         self.name = name
         self.voices = voices
         self.prompts = prompts
         self.place = place
+        self.rate = rate
     }
 
     public static func load(_ url: URL) throws -> TestSet {

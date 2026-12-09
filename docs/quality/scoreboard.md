@@ -19,12 +19,19 @@ build for the live numbers, with nothing else dictating. Rows from another Mac a
 
 Pairs are synthetic / holdout.
 
-| Version | WER (%) | WER outside code words (%) | Code words written wrong | Code words misheard | Code-word prompts wrong | WER prose | Misheard, names around | WER prose, names around | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0.3.6+ near misses | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | 1 | not run | not run | not run | not run |
-| 0.3.6+ code words | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | not run | not run | 1 | not run | not run | not run | not run |
-| 0.3.5 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | 1 | not run | not run | not run | not run |
-| 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | 1 | pending live run | pending live run | pending live run | pending live run |
+| Version | WER (%) | WER outside code words (%) | Code words written wrong | Code words misheard | Code-word prompts wrong | WER prose | Misheard, names around | WER prose, names around | Fast file names wrong, names around | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.3.6+ fast file names | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | 3 of 14 | 1 | not run | not run | not run | not run |
+| 0.3.6+ near misses | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | not run | 1 | not run | not run | not run | not run |
+| 0.3.6+ code words | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
+| 0.3.5 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
+| 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | pending live run | pending live run | pending live run | pending live run |
+
+The "0.3.6+ fast file names" row is the branch that matches a blurred "dot swift" and
+reads the Claude app's Code-tab project (ADR 0022), measured with `just scoreboard` on top of
+`3121cda`. Its new column runs `evals/fast.json`: 14 file names from this repo said by `say -r
+300`, with the repo's names around. With the new step switched off, 6 of 14 were wrong; with
+it, 3. Every other number matches the row below.
 
 The "0.3.6+ near misses" row is the branch that matches misheard code words to real names
 (ADR 0019), at `bbf1f84`, with `just scoreboard`. It adds two columns that run the sets with
