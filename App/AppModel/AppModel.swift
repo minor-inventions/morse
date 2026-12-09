@@ -246,6 +246,11 @@ final class AppModel {
     var pendingFollowUp: UInt64?
     /// The last two sentences Morse started saying, for `SelfWake`. Never logged.
     var playing: [String] = []
+    /// Apple's echo canceller for the length of a conversation, as the wake listener's mic
+    /// and the voice's way out (ADR 0040).
+    var duplex: Duplex?
+    /// Listening for the user talking over an answer, with headphones on.
+    var bargeIn: Task<Void, Never>?
 
     init() {
         let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)

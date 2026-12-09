@@ -119,6 +119,48 @@ private final class Wakes: @unchecked Sendable {
         #expect(wakes.list.count == 2)
     }
 
+    @Test("A conversation's mic takes over and gives back; the old one is closed, nothing held carries over")
+    func switchesMic() async {
+        for _ in 0..<5 { mic.say(0.02) }
+        let other = FakeMic()
+        #expect(listener.use(other))
+        #expect(listener.heldSeconds == 0)
+        mic.say(0.5)  // the old mic is closed: not heard
+        for _ in 0..<5 { other.say(0.05) }
+        await drain()
+        #expect(wakes.list.isEmpty)
+        #expect(abs(listener.loudness(last: 0.2) - Float(0.05 / 2.0.squareRoot())) < 0.005)
+        #expect(!listener.use(other))  // already in use
+        #expect(listener.use(nil))
+        #expect(mic.opened == 2)
+        other.say(0.5)  // closed now
+        await drain()
+        #expect(wakes.list.isEmpty)
+    }
+
+    @Test("While Morse plays, a wake needs a higher score; after, the usual one")
+    func threshold() async {
+        listener.require(1.5)
+        mic.say(0.5)
+        await drain()
+        #expect(wakes.list.isEmpty)
+        listener.require(0.5)
+        mic.say(0.5)
+        await drain()
+        #expect(wakes.list.count == 1)
+    }
+
+    @Test("What was said since a moment comes back at 16 kHz, from what's held")
+    func samplesSince() async {
+        mic.say(0.02)
+        let from = mic.say(0.02)
+        mic.say(0.3)
+        mic.say(0.3)
+        let samples = listener.samples(since: from)
+        #expect(abs(samples.count - 3_200) <= 64)
+        #expect(listener.samples(since: mic.say(0.02)).isEmpty)
+    }
+
     @Test("The recorder gets the audio from just before the phrase, then live audio, from the same mic")
     func handOver() async throws {
         for _ in 0..<5 { mic.say(0.02) }

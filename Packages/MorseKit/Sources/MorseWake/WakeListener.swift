@@ -30,8 +30,10 @@ public final class WakeListener: @unchecked Sendable {
     private let lock = NSLock()
     private let queue = DispatchQueue(label: "fyi.savi.morse.wake", qos: .userInitiated)
     private let detector: any WakeDetector
-    private let threshold: Float
+    private var threshold: Float
     private let makeMic: () -> any AudioSource
+    /// In place of `makeMic`'s mic for now: the conversation's duplex engine (ADR 0040).
+    private var chosen: (any AudioSource)?
     private let onWake: @Sendable (Wake) -> Void
     private let log = Log.make("wake")
 
@@ -158,9 +160,51 @@ public final class WakeListener: @unchecked Sendable {
 
     // MARK: - Mic
 
+    /// The score a wake needs from now on: higher while Morse plays through speakers with
+    /// the canceller on, so its own voice doesn't wake it (ADR 0040).
+    public func require(_ threshold: Float) {
+        lock.withLock { self.threshold = threshold }
+    }
+
+    /// Listens through `source` from now on (nil: the usual mic), closing the one in use.
+    /// Not while a dictation records from the listener: false then, and nothing changes. If
+    /// `source` won't start, the usual mic opens again and this returns false.
+    @discardableResult public func use(_ source: (any AudioSource)?) -> Bool {
+        let old: (any AudioSource)?? = lock.withLock {
+            guard wanted, handOff == nil, chosen !== source else { return nil }
+            chosen = source
+            defer { mic = nil }
+            format = nil
+            buffer.clear()
+            return .some(mic)
+        }
+        guard let old else { return false }
+        // Outside the lock, as in `stop()`.
+        old?.stop()
+        let opened: Bool = lock.withLock {
+            guard wanted, mic == nil else { return false }
+            if (try? openMic()) != nil { return true }
+            chosen = nil
+            try? openMic()
+            return false
+        }
+        queue.async { [self] in restDetector() }
+        return opened
+    }
+
+    /// What the mic heard since host time `time`, at 16 kHz mono, from what's held (at most
+    /// `keep` seconds): for hearing what was said over an answer (`BargeIn`). Nothing is kept.
+    public func samples(since time: UInt64) -> [Float] {
+        let (chunks, format): ([AVAudioPCMBuffer], AVAudioFormat?) = lock.withLock {
+            (buffer.since(time).map(\.chunk), format)
+        }
+        guard let format, let resampler = Resampler(from: format) else { return [] }
+        return chunks.flatMap { resampler.convert($0) } + resampler.flush()
+    }
+
     /// Under `lock`.
     private func openMic() throws {
-        let mic = makeMic()
+        let mic = chosen ?? makeMic()
         let format = try mic.start { [weak self] chunk, end in
             // The source hands each chunk over once and never touches it again.
             nonisolated(unsafe) let chunk = chunk
@@ -216,9 +260,8 @@ public final class WakeListener: @unchecked Sendable {
             log.error("wake word detector failed: \(error.localizedDescription, privacy: .public)")
             return
         }
-        guard score >= threshold else { return }
         let fire = lock.withLock {
-            guard detecting, handOff == nil else { return false }
+            guard score >= threshold, detecting, handOff == nil else { return false }
             detecting = false
             return true
         }

@@ -68,7 +68,7 @@ extension AppModel {
 
     /// Speech started in the window `ago` seconds back: it's the next question, recorded from
     /// just before it began. No tone: the user is already talking (call 3).
-    private func followedUp(since ago: Double) {
+    func followedUp(since ago: Double) {
         let back = AVAudioTime.hostTime(forSeconds: ago + FollowUp.reachBack)
         let now = mach_absolute_time()
         closeWindow()
@@ -118,6 +118,7 @@ extension AppModel {
         guard let open = conversation else { return }
         conversation = nil
         playing = []
+        stopCanceller()
         board?.release()
         page?.release()
         // A reason and a count only.

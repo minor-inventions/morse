@@ -6,7 +6,7 @@ area: [privacy, speech, pipeline, ui, performance, network]
 supersedes: []
 extends: [0023, 0026, 0027, 0035, 0036, 0037]
 related: [0013, 0018, 0020, 0024, 0025, 0031]
-code: [Packages/MorseKit/Sources/MorseAgent/Conversation.swift, Packages/MorseKit/Sources/MorseWake/FollowUp.swift, Packages/MorseKit/Sources/MorseWake/SelfWake.swift, Packages/MorseKit/Sources/MorseCore/Closers.swift, Packages/MorseKit/Sources/MorseModels/Exchange.swift, App/AppModel/AppModel+Conversation.swift, docs/research/multi-turn.md, research/multi-turn/]
+code: [Packages/MorseKit/Sources/MorseAgent/Conversation.swift, Packages/MorseKit/Sources/MorseWake/FollowUp.swift, Packages/MorseKit/Sources/MorseWake/SelfWake.swift, Packages/MorseKit/Sources/MorseCore/Closers.swift, Packages/MorseKit/Sources/MorseModels/Exchange.swift, Packages/MorseKit/Sources/MorseAudio/Duplex.swift, Packages/MorseKit/Sources/MorseAudio/OutputDevice.swift, Packages/MorseKit/Sources/MorseWake/BargeIn.swift, App/AppModel/AppModel+Conversation.swift, App/AppModel/AppModel+BargeIn.swift, docs/research/multi-turn.md, research/multi-turn/]
 ---
 
 # 40. A conversation keeps a few turns in memory, listens briefly after each answer, and ends on a closer, a timeout or a new app
@@ -14,7 +14,10 @@ code: [Packages/MorseKit/Sources/MorseAgent/Conversation.swift, Packages/MorseKi
 Status: **accepted**. Savi, 2026-12-09: accepted all seven recommendations (the picks in
 bold under "Calls for Savi"). Built in two PRs: the conversation, the window, closers,
 stop-and-listen and the board carrying over first; Apple's canceller and voice barge-in
-second (decisions 6's threshold and voice barge-in, and 7). Research:
+second (decisions 6's threshold and voice barge-in, and 7). The canceller starts at a
+conversation's first question rather than at the wake, because the wake listener's mic can't
+be swapped while the question records from it; it has a hidden off switch
+(`assistantEchoCanceller`) in case hand test 4 shows it hurting Parakeet or Smart Turn. Research:
 [`docs/research/multi-turn.md`](../research/multi-turn.md); the barge-in bench:
 `research/multi-turn/bargein.py` (recorded clips only, no microphone).
 
