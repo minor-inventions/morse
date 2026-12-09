@@ -263,7 +263,11 @@ final class ShellPage: NSObject, WKNavigationDelegate {
         _ = try await page.run("light(1)")
         _ = try await page.run(
             "document.head.insertAdjacentHTML('beforeend','<style>*{transition:none!important}</style>')")
-        #expect(
-            try await page.value("getComputedStyle(document.querySelector('#page text')).fill") == "rgb(240, 84, 41)")
+        // The theme's ink, light or dark with the appearance the test runs in.
+        let inks = [CanvasTheme.light.accent, CanvasTheme.dark.accent].map {
+            "rgb(\(Int($0.r)), \(Int($0.g)), \(Int($0.b)))"
+        }
+        let fill = try await page.value("getComputedStyle(document.querySelector('#page text')).fill")
+        #expect(inks.contains(fill), "fill \(fill)")
     }
 }

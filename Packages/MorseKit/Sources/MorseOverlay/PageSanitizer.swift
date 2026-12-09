@@ -30,7 +30,7 @@ enum PageSanitizer {
           "visibility","display","color","flood-color","flood-opacity","stdDeviation","dx","dy","startOffset",
           "viewBox","fx","fy","pathLength","rotate"]);
         // The shell's own ids and keyframes, which a page must not take over.
-        const reserved = new Set(["panel","title","loading","page"]);
+        const reserved = new Set(["panel","title","loading","page","grid","frame","cursor"]);
         const fragment = /^#[A-Za-z_][\w.:-]*$/;
         // url(…) only to a part of the page; nothing else that names a place to load from.
         function safeCSS(text) {

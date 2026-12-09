@@ -13,24 +13,25 @@ import WebKit
 ///   links, `on…` handlers and outside URLs are taken out.
 /// - Nothing is kept: no cookies or storage outlive the page.
 /// - The panel never takes a click, a key or focus, like the board's.
+///
+/// It looks like the board (docs/design/board.md): a glass panel, only as tall as the page
+/// needs, in the system's light or dark appearance as it changes.
 @MainActor
 public final class OverlayPage: PageCanvas {
-    private var panel: NSPanel?
+    private var panel: GlassPanel?
     private var web: WKWebView?  // guard-ok: sandboxed, ADR 0036
     private var ready = false
     /// Calls waiting for the shell to load.
     private var queued: [String] = []
     /// The front window when the question was asked, in Accessibility coordinates.
     public var window: CGRect?
-    private let style: BoardStyle
+    private var reduce = false
     private var leaving: Task<Void, Never>?
     private static let world = WKContentWorld.world(name: "morse")
     private static var rules: WKContentRuleList?
     private lazy var delegate = Loaded { [weak self] in self?.loaded() }
 
-    public init(style: BoardStyle = .morse) {
-        self.style = style
-    }
+    public init() {}
 
     /// Compiles the block-everything rule ahead of time, so opening isn't slowed by it.
     public static func prepare() async {
@@ -44,23 +45,18 @@ public final class OverlayPage: PageCanvas {
     public func open(_ title: String) {
         clear()
         let room = BoardStyle.shadowRoom
-        let size = CGSize(width: style.size.width + 2 * room, height: style.size.height + 2 * room)
+        let size = CGSize(
+            width: BoardStyle.morse.size.width + 2 * room, height: BoardStyle.morse.size.height + 2 * room)
         // Without the rule compiled, nothing is shown rather than a page that could load.
         guard let web = Self.makeWebView(size: size) else { return }
-        let screens = NSScreen.screens
-        let displays = screens.map { Display(frame: $0.frame, scale: $0.backingScaleFactor) }
-        let screen = window.flatMap { ScreenGeometry.display(for: $0, in: displays) }.map { screens[$0] }
-        let area = (screen ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-        let frame = CGRect(
-            x: area.midX - size.width / 2, y: area.midY - size.height / 2 + area.height * 0.04, width: size.width,
-            height: size.height)
-        let panel = OverlayCanvas.makePanel(frame: frame)
+        reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let panel = GlassPanel(
+            over: OverlayCanvas.area(for: window), height: BoardStyle.panelHeight(content: 0), content: web)
         web.navigationDelegate = delegate
-        panel.contentView = web
         ready = false
-        queued = ["open(\(Self.json(title)), \(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion))"]
-        web.loadHTMLString(PageShell.html(style: style), baseURL: nil)
-        panel.orderFrontRegardless()
+        queued = ["return open(\(Self.json(title)), \(reduce))"]
+        web.loadHTMLString(PageShell.html(), baseURL: nil)
+        panel.enter(reduceMotion: reduce)
         self.panel = panel
         self.web = web
     }
@@ -85,20 +81,23 @@ public final class OverlayPage: PageCanvas {
     }
 
     /// The shell page, for the film.
-    public static func shell(style: BoardStyle = .morse) -> String { PageShell.html(style: style) }
+    public static func shell() -> String { PageShell.html() }
 
     /// Runs one of the shell's functions in Morse's script world, for the film.
     public static func run(_ js: String, in web: WKWebView) async throws -> Any? {  // guard-ok: sandboxed, ADR 0036
         try await web.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: world)
     }
 
-    public func show(_ html: String) { call("show(\(Self.json(html)))") }
+    /// The panel's window on screen while it's open, for the film's live shots.
+    public var frameOnScreen: CGRect? { panel?.window.frame }
 
-    public func light(_ step: Int) { call("light(\(step))") }
+    public func show(_ html: String) { call("return show(\(Self.json(html)))") }
+
+    public func light(_ step: Int) { call("return light(\(step))") }
 
     public func fade() {
-        guard panel != nil else { return }
-        call("leave()")
+        guard let panel else { return }
+        panel.leave(reduceMotion: reduce)
         let gone = panel
         leaving = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(Int(BoardMotion.panelOut.duration * 1000) + 40))
@@ -110,7 +109,7 @@ public final class OverlayPage: PageCanvas {
     public func clear() {
         leaving?.cancel()
         leaving = nil
-        panel?.orderOut(nil)
+        panel?.close()
         web?.navigationDelegate = nil
         panel = nil
         web = nil
@@ -130,8 +129,14 @@ public final class OverlayPage: PageCanvas {
     }
 
     private func run(_ js: String) {
-        // The same call the film proves works; the page itself runs no script.
-        web?.callAsyncJavaScript(js, arguments: [:], in: nil, in: Self.world) { _ in }
+        // The same call the film proves works; the page itself runs no script. Each of the
+        // shell's functions answers with the panel's height for what's on the page now.
+        let gone = panel
+        web?.callAsyncJavaScript(js, arguments: [:], in: nil, in: Self.world) { [weak self] result in
+            guard let self, let panel = self.panel, panel === gone, case .success(let height as Double) = result
+            else { return }
+            panel.resize(CGFloat(height), animated: !self.reduce)
+        }
     }
 
     /// A string as a JavaScript literal.
