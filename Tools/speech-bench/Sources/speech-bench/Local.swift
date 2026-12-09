@@ -36,6 +36,15 @@ enum Memory {
         }
         return status == 0 ? Double(info.ri_lifetime_max_phys_footprint) / 1_048_576 : nil
     }
+
+    /// The memory the process has in use now (`phys_footprint`), in MB.
+    static func currentMegabytes(pid: pid_t) -> Double? {
+        var info = rusage_info_v4()
+        let status = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
+        }
+        return status == 0 ? Double(info.ri_phys_footprint) / 1_048_576 : nil
+    }
 }
 
 /// NVIDIA Nemotron 3.5 Transcribe Lite through FluidAudio: the full model's speech

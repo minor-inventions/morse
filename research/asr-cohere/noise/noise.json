@@ -1,0 +1,48 @@
+{
+  "name": "noise",
+  "voices": [],
+  "prompts": [
+    {
+      "id": "silence",
+      "audio": "silence.wav",
+      "expected": "",
+      "codeWords": []
+    },
+    {
+      "id": "hiss-under-gate",
+      "audio": "hiss-under-gate.wav",
+      "expected": "",
+      "codeWords": []
+    },
+    {
+      "id": "hiss",
+      "audio": "hiss.wav",
+      "expected": "",
+      "codeWords": []
+    },
+    {
+      "id": "hiss-loud",
+      "audio": "hiss-loud.wav",
+      "expected": "",
+      "codeWords": []
+    },
+    {
+      "id": "hum",
+      "audio": "hum.wav",
+      "expected": "",
+      "codeWords": []
+    },
+    {
+      "id": "rumble",
+      "audio": "rumble.wav",
+      "expected": "",
+      "codeWords": []
+    },
+    {
+      "id": "keyboard",
+      "audio": "keyboard.wav",
+      "expected": "",
+      "codeWords": []
+    }
+  ]
+}
