@@ -7,7 +7,7 @@ let package = Package(
     products: [
         .library(name: "MorseKit", targets: [
                 "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
-                "MorseCodeWords", "MorsePipeline", "MorseWake",
+                "MorseCodeWords", "MorsePipeline", "MorseWake", "MorseVoice", "MorseAgent",
             ]),
         // For tools outside the app, like Tools/speech-bench. The app doesn't link it.
         .library(name: "MorseEval", targets: ["MorseEval"]),
@@ -24,7 +24,7 @@ let package = Package(
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
         .target(name: "MorseInsert", dependencies: ["MorseCore"]),
         .target(name: "MorseKeys"),
-        .target(name: "MorseModels"),
+        .target(name: "MorseModels", dependencies: ["MorseCore"]),
         .target(name: "MorseCodeWords", dependencies: ["MorseCore"]),
         .target(
             name: "MorsePipeline",
@@ -36,6 +36,9 @@ let package = Package(
             ],
             exclude: ["LiveKit/README.md"],
             resources: [.copy("Resources/WakeWord")]),
+        // The assistant's voice and glue (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md).
+        .target(name: "MorseVoice", dependencies: ["MorseCore"]),
+        .target(name: "MorseAgent", dependencies: ["MorseCore", "MorseModels", "MorseVoice"]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(
             name: "morse-eval",
@@ -48,7 +51,7 @@ let package = Package(
             name: "MorseKitTests",
             dependencies: [
                 "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
-                "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake",
+                "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake", "MorseVoice", "MorseAgent",
             ]),
     ]
 )

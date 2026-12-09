@@ -172,9 +172,12 @@ extension HTTP {
         }
     }
 
-    static func request(_ url: URL, headers: [String: String], body: [String: Any]) throws -> URLRequest {
-        // The pipeline gives up sooner (4s); this only stops a request outliving it.
-        var request = URLRequest(url: url, timeoutInterval: 5)
+    /// `timeout`: how long the connection may sit with nothing arriving. Cleanup's pipeline
+    /// gives up sooner (4 s), so 5 s only stops a request outliving it.
+    static func request(
+        _ url: URL, headers: [String: String], body: [String: Any], timeout: TimeInterval = 5
+    ) throws -> URLRequest {
+        var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }

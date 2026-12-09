@@ -1,0 +1,94 @@
+@preconcurrency import AVFoundation
+import Foundation
+import MorseCore
+
+/// Where spoken audio goes. The real one plays through the Mac's output; tests use a fake
+/// that records what it was given.
+public protocol AudioOutput: Sendable {
+    /// Queues one sentence's audio to play after what's already queued. Returns once it's
+    /// queued, not once it's played.
+    func play(_ audio: SpokenAudio) async throws
+    /// Waits until everything queued has played, or `stop` was called.
+    func drain() async
+    /// Stops at once and drops whatever is queued.
+    func stop() async
+}
+
+/// Plays sentences one after another through an `AVAudioEngine`, the voice's only route
+/// out. Opens no microphone: the engine's input is never touched. Built for one answer
+/// and thrown away after it.
+@MainActor
+public final class Speaker: AudioOutput {
+    private let engine = AVAudioEngine()
+    private let player = AVAudioPlayerNode()
+    private var format: AVAudioFormat?
+    /// Sentences queued and not yet played.
+    private var queued = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var stopped = false
+    /// `muted`: plays at zero volume, for timing the whole path without a sound.
+    private let muted: Bool
+
+    public nonisolated init(muted: Bool = false) {
+        self.muted = muted
+    }
+
+    public func play(_ audio: SpokenAudio) async throws {
+        guard !stopped, !audio.samples.isEmpty else { return }
+        let format = try start(at: audio.sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(audio.samples.count))
+        else { return }
+        buffer.frameLength = buffer.frameCapacity
+        audio.samples.withUnsafeBufferPointer { samples in
+            buffer.floatChannelData![0].update(from: samples.baseAddress!, count: samples.count)
+        }
+        queued += 1
+        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            Task { @MainActor in self?.played() }
+        }
+        if !player.isPlaying { player.play() }
+    }
+
+    /// Waits for everything queued to play, then lets the audio device go.
+    public func drain() async {
+        if queued > 0, !stopped { await withCheckedContinuation { waiting.append($0) } }
+        if queued == 0 { engine.stop() }
+    }
+
+    public func stop() async {
+        stopped = true
+        player.stop()
+        engine.stop()
+        queued = 0
+        release()
+    }
+
+    /// The engine, running at the voice's rate. Mono float, connected straight to the
+    /// main mixer, which converts to the output device's format.
+    private func start(at sampleRate: Double) throws -> AVAudioFormat {
+        if let format, format.sampleRate == sampleRate, engine.isRunning { return format }
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
+            throw CocoaError(.featureUnsupported)
+        }
+        if self.format == nil { engine.attach(player) }
+        engine.disconnectNodeOutput(player)
+        engine.connect(player, to: engine.mainMixerNode, format: format)
+        engine.mainMixerNode.outputVolume = muted ? 0 : 1
+        engine.prepare()
+        try engine.start()
+        self.format = format
+        return format
+    }
+
+    private func played() {
+        guard queued > 0 else { return }
+        queued -= 1
+        if queued == 0 { release() }
+    }
+
+    private func release() {
+        let waiting = waiting
+        self.waiting = []
+        for continuation in waiting { continuation.resume() }
+    }
+}

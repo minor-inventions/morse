@@ -1,17 +1,18 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
 deciders: [Savi]
 area: [network, privacy, dependencies, performance]
 supersedes: []
 extends: [0003, 0008, 0013]
 related: [0009, 0023, 0025, 0027]
-code: [docs/research/assistant.md, research/assistant/bench_vlm.py, research/assistant/apple-model/, research/assistant/notes/brain.md]
+code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseModels/AssistantStream.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/OpenAICompatibleAssistant.swift, Packages/MorseKit/Sources/MorseModels/AnthropicAssistant.swift, docs/research/assistant.md, research/assistant/bench_vlm.py, research/assistant/apple-model/, research/assistant/notes/brain.md]
+note: "Savi, 2026-12-09: cascaded; OpenAI-compatible and Anthropic adapters; a local server rather than in-process; assistant turns in history. Built in v1, without Apple's on-device model."
 ---
 
 # 26. The assistant's model is a provider the user picks, and only the question and what Morse saw leave the Mac
 
-Status: **proposed**, with four calls for Savi. Research and numbers:
+Status: **accepted** 2026-12-09; Savi's calls and what v1 built are under Decided. Research and numbers:
 [`docs/research/assistant.md`](../research/assistant.md) §4 and §8;
 `research/assistant/notes/brain.md` (prices and sources).
 
@@ -36,7 +37,7 @@ Morse's arithmetic) run from about $0.0004 (Claude Haiku 5.5, GPT-6 Luna) throug
 for none of them at low effort; it has to be measured with one call each, which needs
 keys.
 
-**Decision (proposed).**
+**Decision.**
 
 - **The `Assistant` protocol (in `MorseModels`) is the only way to a model.** Adapters:
   Anthropic, OpenAI-compatible (which covers OpenAI, Gemini's compatible endpoint, Groq,
@@ -74,6 +75,23 @@ keys.
    under ADR 0013's rules.
    - Yes. *(recommended: same rules, same place; secrets never kept)*
    - No.
+
+**Decided (2026-12-09).** Savi took the recommendations: cascaded, the OpenAI-compatible and
+Anthropic adapters, a local server rather than an in-process model, assistant turns in history
+(question and answer, never the screen). Apple's on-device model is not built in v1. The
+assistant has its own Settings section ("Assistant"), with a brain: Off (the default), a cloud
+provider, or a server on this Mac. Network calls this adds, only when the user picks them:
+
+| Brain | Address | Key | Sends |
+|---|---|---|---|
+| OpenAI | `https://api.openai.com/v1/chat/completions` | The OpenAI key cleanup uses (same Keychain item) | Question, screen text, the picture when on |
+| Anthropic | `https://api.anthropic.com/v1/messages` | The Anthropic key cleanup uses | Same |
+| A server on this Mac | Typed, `http://127.0.0.1:8080/v1` by default, refused unless it is this Mac | None | Same, never leaves the Mac |
+
+Requests go through cleanup's ephemeral, no-redirect connection (ADR 0008) and stream the
+answer. Suggested models, editable: `gpt-6-luna` (reasoning effort as cleanup lists it),
+`claude-haiku-5-5` (thinking off), and `mlx-community/Qwen3-VL-4B-Instruct-4bit` locally. Logs
+keep timings and counts only, never the question, the screen or the answer.
 
 **Consequences.** Network guard: the assistant call is a new kind of call (new data: screen
 text and images), so its adapter's PR touches this ADR and ADR 0008's list. With a cloud

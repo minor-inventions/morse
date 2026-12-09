@@ -7,6 +7,7 @@ supersedes: []
 extends: [0004, 0011]
 related: [0023, 0025, 0027]
 code: [docs/research/assistant.md, research/assistant/overlay/]
+note: "v2 and v3. Savi set the phases on 2026-12-09; the drawing calls are still open."
 ---
 
 # 28. Morse draws on the screen in a click-through overlay, from a small drawing protocol

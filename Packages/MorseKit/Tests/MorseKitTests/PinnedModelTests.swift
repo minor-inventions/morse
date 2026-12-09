@@ -96,10 +96,15 @@ struct PinnedModelTests {
         #expect(!FileManager.default.fileExists(atPath: marker.path))
     }
 
-    @Test("Every speech model choice, and the word checker, is pinned to the repo and folder FluidAudio uses")
+    @Test("Every speech model choice, the word checker and the voice are pinned to the repo and folder FluidAudio uses")
     func everyChoicePinned() throws {
         var pinnings = try SpeechModel.all.map { try #require(ParakeetSpeech.pinning($0)) }
         pinnings.append(ParakeetSpeech.wordCheckerPinning)
+        // Kokoro: its Core ML chain and its pronunciation files, from one repo.
+        for (pinned, folder) in KokoroVoice.pins {
+            pinnings.append(
+                (pinned, "FluidInference/kokoro-82m-coreml", String(folder.path.split(separator: "Models/").last!)))
+        }
         for (pinned, repo, folder) in pinnings {
             #expect(pinned.repo == repo)
             #expect(pinned.folder == folder)

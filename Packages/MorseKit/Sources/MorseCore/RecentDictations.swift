@@ -12,13 +12,18 @@ public struct RecentDictations: Sendable, Equatable {
         /// That app's bundle ID, when macOS gave one: for its icon.
         public let bundleID: String?
         public let date: Date
+        /// For a question to the assistant: what it answered, and `text` is the question
+        /// (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md). Nil for a
+        /// dictation. Never what was on screen. Absent in files written before the assistant.
+        public let answer: String?
 
-        public init(id: Int, text: String, app: String, bundleID: String?, date: Date) {
+        public init(id: Int, text: String, app: String, bundleID: String?, date: Date, answer: String? = nil) {
             self.id = id
             self.text = text
             self.app = app
             self.bundleID = bundleID
             self.date = date
+            self.answer = answer
         }
 
         /// The text as one paragraph, for a row of one or two lines: line breaks and
@@ -70,9 +75,12 @@ public struct RecentDictations: Sendable, Equatable {
         prune(now: now)
     }
 
-    public mutating func add(_ text: String, app: String, bundleID: String? = nil, at date: Date = .now) {
+    /// `answer`: the assistant's answer, when `text` was a question to it.
+    public mutating func add(
+        _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil
+    ) {
         count += 1
-        entries.insert(Entry(id: count, text: text, app: app, bundleID: bundleID, date: date), at: 0)
+        entries.insert(Entry(id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer), at: 0)
         prune(now: date)
     }
 

@@ -86,7 +86,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
                 ("cleaning", .cleaning("Groq")), ("locked", .locked("Ghostty")),
                 ("downloading", .download(.downloading(0.42))), ("preparing", .download(.preparing)),
-                ("hint", .hint("⌥Space")),
+                ("hint", .hint("⌥Space")), ("looking", .looking), ("answering", .answering),
                 ("problem-paste", .problem(.pasteNotAllowed)),
                 ("problem-key", .problem(.keyNeedsAccessibility("Left ⌥"))), ("problem-mic", .problem(.noSound)),
                 ("problem-ask-mic", .problem(.askedForMic)), ("problem-mic-off", .problem(.micNotAllowed)),

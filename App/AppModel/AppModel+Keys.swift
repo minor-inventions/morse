@@ -23,6 +23,14 @@ extension AppModel {
 
     /// A key event or time passing: let the trigger decide, then do what it says.
     func handle(_ event: Trigger.Event) {
+        // While the assistant answers, the key, a click, Esc or the wake word stops it.
+        if phase == .looking || phase == .answering {
+            switch event {
+            case .down, .click, .escape, .wake: stopAnswer()
+            default: break
+            }
+            return
+        }
         let handsFree = trigger.isHandsFree
         let commands = trigger.handle(event, at: ProcessInfo.processInfo.systemUptime)
         if event != .sound(loud: true) && event != .sound(loud: false) {
@@ -38,6 +46,11 @@ extension AppModel {
         }
         if phase == .listening {
             status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
+        }
+        // The assistant key borrowed the trigger: hand it back once it's done listening.
+        if asking, trigger.state == .idle {
+            asking = false
+            trigger = Trigger(keys.layout)
         }
         keyMonitor.catchEscape(trigger.isListening)
         schedule()

@@ -57,8 +57,21 @@ Mac, or any server that speaks OpenAI's API. If the model is slow, Morse pastes 
 without it. It also pastes your text as heard if the model changed a number or dropped or
 added a "not" ([ADR 0005](docs/adr/0005-text-stages.md)).
 
-**Privacy.** What you say stays on your Mac. The only thing that leaves is the cleanup call,
-if you turn it on. Morse listens only while you hold the key or have tapped it on, and your
+**Ask about the screen (optional, off by default).** Settings → Assistant picks a brain:
+OpenAI or Anthropic with the same key cleanup uses, or a server on your Mac that speaks
+OpenAI's API (such as `mlx_vlm.server` running Qwen3-VL-4B). Then press ⌥⇧Space and ask, or
+say the wake phrase and "ask …" ("Hey Jarvis, ask what's on my screen"); a wake word with no
+text field focused asks too. Morse reads the text of the window in front, sends it with your
+question, and speaks the answer as it streams in. ⌥⇧Space, ⌥Space, Esc or the wake word stops
+it. The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
+until it's ready. "Also send a picture of the window" adds a screenshot to each question; it's off
+by default and asks for Screen Recording only when you turn it on. With a password field or
+password manager in front, Morse reads and sends nothing. Questions and answers show in Home
+like dictations; what was on screen is never kept
+([ADR 0023](docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md)–[0027](docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md)).
+
+**Privacy.** What you say stays on your Mac. The only things that leave are the cleanup call
+and the assistant's questions, if you turn them on. Morse listens only while you hold the key or have tapped it on, and your
 voice is never kept. The wake word (in testing, off unless you turn it on) is the exception:
 then the mic stays open and macOS shows its orange dot the whole time, and until you say the
 phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes
@@ -75,8 +88,9 @@ Universal Clipboard. A dictation into a password field doesn't stay: your clipbo
 before goes back.
 It goes online for three things: downloading speech
 models (from a fixed version on Hugging Face, checked against hashes built into Morse,
-[ADR 0014](docs/adr/0014-pinned-model-downloads.md)), cleanup if you turn it on (text only, to the provider you picked), and a daily update
-check. No account, no subscription. The decisions behind each network call are in
+[ADR 0014](docs/adr/0014-pinned-model-downloads.md)), cleanup if you turn it on (text only, to the provider you picked), the assistant if you
+pick a cloud brain (your question and the window's text, plus the picture if you allowed it,
+to that provider), and a daily update check. No account, no subscription. The decisions behind each network call are in
 [docs/adr](docs/adr/).
 
 **Something not working?** [docs/troubleshooting.md](docs/troubleshooting.md) covers permissions,

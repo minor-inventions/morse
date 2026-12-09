@@ -36,7 +36,7 @@ extension Pill {
         case .idle: hovering ? .key : .mark
         case .locked: hovering ? .lockNote : .lock
         case .listening, .handsFree: .voice
-        case .working, .cleaning: .dots
+        case .working, .cleaning, .looking, .answering: .dots
         case .problem: .problem
         case .hint: .hint
         case .download: .download

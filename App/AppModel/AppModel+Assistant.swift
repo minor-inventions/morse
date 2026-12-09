@@ -1,0 +1,170 @@
+import Foundation
+import MorseAgent
+import MorseContext
+import MorseCore
+import MorseInsert
+import MorseKeys
+import MorseModels
+import MorsePipeline
+import MorseSpeech
+import MorseVoice
+
+/// The assistant, v1 (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md):
+/// ⌥⇧Space, or the wake word and "ask", then a spoken answer about the front window or
+/// anything else. The stages live in MorseKit; this file starts them and stops them.
+extension AppModel {
+    /// The assistant key's own trigger: hold or tap like the dictation key. The dictation
+    /// key's trigger is set aside while it's in use (`handle` hands it back).
+    func askKey(down: Bool) {
+        if phase == .looking || phase == .answering {
+            if down { stopAnswer() }
+            return
+        }
+        if down, !asking {
+            guard phase == .idle || phase == .problem, !trigger.isListening else { return }
+            guard assistant.isOn else { return fail(.assistant("Pick a model for the assistant in Settings.")) }
+            asking = true
+            trigger = Trigger(.oneKey(lone: false))
+        }
+        guard asking else { return }
+        handle(down ? .down(.main) : .up(.main))
+    }
+
+    /// Registers ⌥⇧Space while a model is picked, so it reaches other apps when it's off.
+    func useAssistant() {
+        keyMonitor.useAsk(assistant.isOn)
+        if assistant.isOn { loadVoice() }
+    }
+
+    /// One look at the front window, off the main thread: Accessibility, then a picture
+    /// when the user allowed pictures. Nothing when the window is private (ADR 0025).
+    func startLooking() {
+        guard let front = frontApp, !passwordShowing(fresh: false) else { return screen = nil }
+        let pictures = assistant.seesPictures
+        screen = Task.detached {
+            guard var seen = ScreenReader.read(front) else { return nil }
+            if pictures, let pid = front.pid { seen.picture = await ScreenPicture.capture(pid: pid) }
+            return seen
+        }
+    }
+
+    /// ADR 0016's rules: secure input held by the app in front, a password field focused, or
+    /// a password manager in front. Then Morse reads and sends nothing. `fresh` reads the
+    /// first two again instead of using what key-down found.
+    func passwordShowing(fresh: Bool = true) -> Bool {
+        if fresh {
+            secureInput = SecureInput.isSecret(front: frontApp)
+            passwordField = FocusedField.isPassword()
+        }
+        return ScreenPrivacy.verdict(front: frontApp, secureInput: secureInput, passwordField: passwordField)
+            == .privateScreen
+    }
+
+    /// The question is in (`Route` said so): look if not already looking, then answer out loud.
+    func ask(_ question: String) {
+        // Checked again now: a woken question was transcribed after the facts were read.
+        guard !passwordShowing() else {
+            // Nothing is sent, not even the question.
+            log.info("assistant: private window in front, nothing sent")
+            phase = .idle
+            status = "Not while a password is on screen."
+            return say(status)
+        }
+        let model: any Assistant
+        do {
+            model = try assistant.makeAssistant()
+        } catch let error as AssistantError {
+            return fail(.assistant(error.spoken(provider: assistant.destination)))
+        } catch {
+            return fail(.assistant(error.localizedDescription))
+        }
+        if screen == nil { startLooking() }
+        let looking = screen
+        screen = nil
+        phase = .looking
+        keyMonitor.catchEscape(true)
+        let speaker = Speaker()
+        self.speaker = speaker
+        let turn = AssistantTurn(
+            assistant: model, voice: voice, output: speaker, provider: assistant.destination)
+        let released = released
+        let app = frontName
+        let bundleID = frontBundleID
+        let log = log
+        answering = Task { [weak self] in
+            let seen = await looking?.value
+            // Sizes only, never what was on screen.
+            log.info("assistant: looked at \(seen?.summary ?? "nothing", privacy: .public)")
+            let answer = await turn.run(Question(text: question, screen: seen), from: released) { event in
+                guard event == .speaking else { return }
+                Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }
+            }
+            // Timings, counts and the error's kind: never the question or the answer.
+            log.info(
+                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
+            )
+            self?.answered(question, answer: answer, app: app, bundleID: bundleID, speaker: speaker)
+        }
+    }
+
+    /// The answer is over, or was stopped: back to idle, and into history (ADR 0013, 0026).
+    private func answered(
+        _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker
+    ) {
+        // Only if this turn is still the current one: a new request may have started.
+        if self.speaker === speaker {
+            if phase == .looking || phase == .answering {
+                phase = .idle
+                status = answer.error.map { $0.spoken(provider: assistant.destination) } ?? "Ready. \(howTo)"
+                keyMonitor.catchEscape(false)
+            }
+            answering = nil
+            self.speaker = nil
+        }
+        guard !answer.text.isEmpty else { return }
+        recent.add(question, app: app, bundleID: bundleID, answer: answer.text)
+        if keepHistory { saveHistory() }
+    }
+
+    /// The key, Esc, a click or the wake word: stop talking at once.
+    func stopAnswer() {
+        answering?.cancel()
+        let speaker = speaker
+        Task { await speaker?.stop() }
+        phase = .idle
+        status = "Stopped. \(howTo)"
+        keyMonitor.catchEscape(false)
+    }
+
+    /// Kokoro once it's ready, Apple's voice until then (ADR 0027).
+    var voice: any TextToSpeech { kokoro ?? appleVoice }
+
+    /// Loads Kokoro in the background, downloading it the first time (about 95 MB, from
+    /// its pinned commit). The first sentence after loading is slow, so one is said silently.
+    func loadVoice() {
+        guard kokoro == nil, loadingVoice == nil, !AppDefaults.snapshotting else { return }
+        let log = log
+        loadingVoice = Task { [weak self] in
+            do {
+                let kokoro = try await KokoroVoice.load()
+                _ = try? await kokoro.speak("Morse is ready to answer your questions.")
+                self?.kokoro = kokoro
+            } catch {
+                log.error("Kokoro didn't load: \(error.localizedDescription, privacy: .public)")
+            }
+            self?.loadingVoice = nil
+        }
+    }
+
+    /// Says one short line that isn't an answer (why Morse didn't send anything).
+    func say(_ line: String) {
+        let speaker = Speaker()
+        self.speaker = speaker  // so the key or Esc can stop it too
+        let voice = voice
+        Task {
+            guard let audio = try? await voice.speak(line) else { return }
+            try? await speaker.play(audio)
+            await speaker.drain()
+        }
+    }
+}

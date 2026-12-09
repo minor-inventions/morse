@@ -22,6 +22,8 @@ public enum Problem: Equatable, Sendable {
     case transcribeFailed
     /// Cleanup needs the user, with the provider's own words (a refused key, no key).
     case cleanup(String)
+    /// The assistant isn't set up, or its model turned the request down, in its own words.
+    case assistant(String)
 
     /// Where the fix button goes.
     public enum Fix: Equatable, Sendable {
@@ -48,7 +50,7 @@ public enum Problem: Equatable, Sendable {
         case .modelFailed: "Couldn't load the speech model."
         case .modelDidntMatch: "The speech model download didn't match, so it wasn't used."
         case .transcribeFailed: "Couldn't transcribe that."
-        case .cleanup(let message): message
+        case .cleanup(let message), .assistant(let message): message
         }
     }
 
@@ -59,6 +61,7 @@ public enum Problem: Equatable, Sendable {
         case .noSound, .micNotAllowed: ("Open Settings", .systemSettings("Privacy_Microphone"))
         case .modelFailed, .modelDidntMatch: ("Settings…", .morseSettings("speech"))
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
+        case .assistant: ("Settings…", .morseSettings("assistant"))
         case .askedForMic, .micWontStart, .transcribeFailed: nil
         }
     }

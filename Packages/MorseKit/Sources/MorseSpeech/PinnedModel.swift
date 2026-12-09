@@ -28,8 +28,11 @@ public struct PinnedModel: Sendable, Equatable {
     /// Every file the folder may hold, by path inside it.
     public let files: [String: File]
 
-    /// Every pinned model: the three Parakeet choices and the word checker.
-    public static let all: [PinnedModel] = [.clean, .verbatim, .multilingual, .wordChecker]
+    /// Every pinned model: the three Parakeet choices, the word checker, and the
+    /// assistant's voice (Kokoro, and its pronunciation files).
+    public static let all: [PinnedModel] = [
+        .clean, .verbatim, .multilingual, .wordChecker, .kokoro, .kokoroPronunciation,
+    ]
 
     /// The repositories and the commit to download each from, for FluidAudio's
     /// `ModelRegistry.revisionOverrides`.
