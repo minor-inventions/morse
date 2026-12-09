@@ -24,6 +24,7 @@
   "holdoutCodeWordsWrong": { "max": 17, "why": "No more than 0.3.4's 17 of 20." },
   "syntheticNamesCodeWordsMisheard": { "max": 5, "why": "Misheard code words with this repo's names around, as in a terminal at ~/morse (ADR 0019): 5 before near misses were matched." },
   "holdoutNamesCodeWordsMisheard": { "max": 9, "why": "Misheard code words with a web project's terminal screen around (ADR 0019): 9 before near misses were matched." },
+  "fastNamesCodeWordsWrong": { "max": 3, "why": "File names said fast (`say -r 300`) with this repo's names around, where \"dot swift\" blurs (ADR 0022): 6 of 14 wrong before blurred endings were matched, 3 after." },
   "proseNamesWERPercent": { "max": 4.8, "why": "Everyday sentences with this repo's names around come through unchanged: the same limit as without them." },
   "proseWERPercent": { "max": 4.8, "why": "Everyday sentences come through unchanged: 0.3.4 plus one point." },
   "gateMissed": { "max": 1, "why": "Messy dictations the cleanup gate let through as they were." },

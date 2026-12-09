@@ -24,6 +24,12 @@ public protocol ProcessTable: Sendable {
     func executable(of pid: Int32) -> String?
     func arguments(of pid: Int32) -> [String]
     func workingDirectory(of pid: Int32) -> URL?
+    /// CPU time used so far, in the kernel's units: only compared with itself.
+    func cpuTime(of pid: Int32) -> UInt64?
+}
+
+extension ProcessTable {
+    public func cpuTime(of pid: Int32) -> UInt64? { nil }
 }
 
 /// The real process table, read from the kernel. Needs no permission for the
@@ -77,6 +83,13 @@ public struct SystemProcesses: ProcessTable {
             index += 1
         }
         return arguments
+    }
+
+    public func cpuTime(of pid: Int32) -> UInt64? {
+        var info = proc_taskinfo()
+        let size = Int32(MemoryLayout<proc_taskinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &info, size) == size else { return nil }
+        return info.pti_total_user + info.pti_total_system
     }
 
     public func workingDirectory(of pid: Int32) -> URL? {
