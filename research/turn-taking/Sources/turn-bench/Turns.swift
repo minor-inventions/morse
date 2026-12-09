@@ -109,15 +109,11 @@ func turns(voices: [String]) async throws {
         var peekReady: Double?
         if let peek = quick.peek {
             let (text, took) = try await transcribe(cut(recordingStart, Int(peek * Double(rate))))
-            if case .ask = Route.decide(
-                start: .wake, heard: edges.apply(to: text), editableFocused: true, assistantOn: true)
-            {
+            if case .ask = Route.decide(start: .wake, heard: edges.apply(to: text)) {
                 peekReady = peek + took
             }
         }
-        if case .dictate = Route.decide(
-            start: .wake, heard: edges.apply(to: todayText), editableFocused: true, assistantOn: true)
-        {
+        if case .dictate = Route.decide(start: .wake, heard: edges.apply(to: todayText)) {
             misrouted += 1
         }
         for change in Change.allCases {

@@ -34,8 +34,8 @@ stands; update it in the PR that changes it.
   default (ADR 0020, `MorseWake`), on LiveKit's stock "hey Jarvis" model until "hey Morse" is
   trained with Savi's LiveKit account. Ships to testers only after his voice test passes.
 - **Stage 2, show me, v1 (speak):** built, off until a brain is picked in Settings →
-  Assistant (ADR 0023–0027). ⌥⇧Space or "<wake phrase>, ask …" asks about the front
-  window; the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
+  Assistant (ADR 0023–0027). ⌥⇧Space (changeable) or the wake phrase asks about the front
+  window (the wake phrase only asks, ADR 0037); the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
   Kokoro or Phonon on this Mac (Apple's voice until it downloads, ADR 0034), or by Fish Audio with the user's own key (ADR
   0033, Kokoro takes over if it fails). Not yet: ducking, the whiteboard (v3, ADR 0028).
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,

@@ -3,27 +3,89 @@ import MorseCore
 import MorseInsert
 import MorseKeys
 
-/// The dictation keys: what they are, what they do, and whether they can be heard.
+/// The keys: dictation's and the assistant's, what each does, and whether they can be heard
+/// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md).
 extension AppModel {
     /// What to do, in a few words, for the popover.
     var howTo: String { keys.howTo { $0.label } }
+
+    /// The assistant's keys at launch. The first time, ⌥⇧Space, or none when dictation
+    /// already uses it, saved so it never changes under the user.
+    static func loadAskKeys(dictation: KeyBindings) -> KeyBindings {
+        let defaults = AppDefaults.shared
+        guard defaults.data(forKey: askKeysKey) != nil else {
+            let keys = KeyBindings.askDefault(dictation: dictation)
+            keys.save(to: defaults, key: askKeysKey)
+            return keys
+        }
+        return KeyBindings.load(from: defaults, key: askKeysKey, default: .ask)
+    }
+
+    /// Either action's keys changed in Settings.
+    func keysChanged(from old: KeyBindings, to new: KeyBindings) {
+        useKeys()
+        // Choosing a lone modifier: it's only heard with Accessibility. macOS
+        // shows nothing if it's already allowed. Never asked at launch, nor for
+        // the snapshot run's made-up keys.
+        if new.needsAccessibility && !old.needsAccessibility && !AppDefaults.snapshotting {
+            _ = Inserter.isAllowed(prompt: true)
+        }
+        // The old key's problem goes; the new keys are checked afresh.
+        if case .keyNeedsAccessibility = currentProblem { dismissProblem() }
+        keyAccess.reset()
+        checkKeyAccess()
+    }
+
+    /// The assistant's keys as Morse listens for them: none while no model is picked, and
+    /// none that dictation already has.
+    var heardAskKeys: KeyBindings {
+        guard assistant.isOn else { return KeyBindings(one: nil) }
+        return askKeys.without(keys.active.values)
+    }
+
+    /// Why `action` can't have a new shortcut, in a few words for under its field: it's the
+    /// other action's, or macOS's (ADR 0037). Nil when it's free.
+    func refusal(for action: Action) -> (Shortcut) -> String? {
+        { [weak self] shortcut in
+            guard let self else { return nil }
+            let keys: [Action: KeyBindings] = [.dictate: keys, .ask: askKeys]
+            return switch KeyClash.check(shortcut, for: action, keys: keys, system: SystemShortcuts.enabled()) {
+            case .other(.dictate): "That's the dictation key."
+            case .other(.ask): "That's the assistant key."
+            case .system: "macOS already uses \(shortcut.label)."
+            case nil: nil
+            }
+        }
+    }
 
     func useKeys() {
         cancel()
         timer?.cancel()
         keyMonitor.catchEscape(false)
-        trigger = Trigger(keys.layout)
-        keyMonitor.use(keys)
+        taking = .dictate
+        dictateTrigger = Trigger(keys.layout)
+        keyMonitor.use(keys, for: .dictate)
+        useAskKeys()
         if phase == .idle { status = "Ready. \(howTo)" }
         showPill()  // The hint names the key.
+    }
+
+    /// Listens for the assistant's keys, or stops, to match the keys and whether a model is
+    /// picked. A question being asked with them is cancelled first.
+    func useAskKeys() {
+        if taking == .ask, askTrigger.isListening { cancel() }
+        askTrigger = Trigger(heardAskKeys.layout)
+        keyMonitor.use(heardAskKeys, for: .ask)
     }
 
     /// The key to hold, as Home's empty line names it: "⌥Space".
     var holdKey: String? { keys.holdKey?.label }
 
-    /// A key event or time passing: let the trigger decide, then do what it says.
-    func handle(_ event: Trigger.Event) {
-        // While the assistant answers, the key, a click, Esc or the wake word stops it.
+    /// A key event or time passing, and whose key it was (nil: Esc, the pill, a pause or the
+    /// clock, which go to the take under way). The action's trigger decides; then Morse does
+    /// what it says.
+    func handle(_ event: Trigger.Event, for action: Action? = nil) {
+        // While the assistant answers, a key, a click or Esc stops it.
         if phase == .looking || phase == .answering {
             switch event {
             case .down, .click, .escape, .wake: stopAnswer()
@@ -31,10 +93,24 @@ extension AppModel {
             }
             return
         }
+        let listening = phase == .listening || trigger.isListening
+        let action = action ?? (event == .wake ? .ask : event == .click && !listening ? .dictate : taking)
+        if action != taking {
+            // The other action's key while a take listens: the take becomes the other kind.
+            // Pressed again once it has switched, it ends a hands-free take like a tap of the
+            // key that started it.
+            if listening {
+                guard case .down = event else { return }
+                if (action == .ask) != start.asks { return switchTake(to: action) }
+                return handle(.click)
+            }
+            trigger.reset()
+            taking = action
+        }
         let handsFree = trigger.isHandsFree
         let commands = trigger.handle(event, at: ProcessInfo.processInfo.systemUptime)
         if event != .sound(loud: true) && event != .sound(loud: false) {
-            let line = "\(event) → \(commands)"
+            let line = "\(action) \(event) → \(commands)"
             log.debug("key \(line, privacy: .public)")
         }
         for command in commands {
@@ -46,16 +122,40 @@ extension AppModel {
         }
         if phase == .listening {
             status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
-        }
-        // The assistant key borrowed the trigger: hand it back once it's done listening.
-        if asking, trigger.state == .idle {
-            asking = false
-            trigger = Trigger(keys.layout)
+            endTappedQuestionWhenDone()
         }
         keyMonitor.catchEscape(trigger.isListening)
         schedule()
         // Hands-free starts and stops while the phase stays "listening".
         showPill()
+    }
+
+    /// The other action's key while listening: what's being said becomes the other kind
+    /// (dictation or a question) and keeps going until it ends the way it started. Decided at
+    /// the end like any take, so it costs nothing but the press (ADR 0037).
+    func switchTake(to action: Action) {
+        let asks = action == .ask
+        guard asks != start.asks, !asks || assistant.isOn else { return }
+        start = asks ? (woke != nil ? .wake : .assistantKey) : .dictationKey
+        log.debug("key: take switched to \(action.rawValue, privacy: .public)")
+        if asks {
+            if turn == nil { turn = TurnTimeline() }
+            prepareToAnswer()
+            endTappedQuestionWhenDone()
+        } else {
+            dropSpeculation()
+            // Tapped dictation ends on a tap, as always; a woken one keeps the 2 s pause.
+            if woke == nil { stopWatchingEnding() }
+        }
+        announceStart()
+        showPill()
+    }
+
+    /// A question asked hands-free with the key ends when Smart Turn hears it finished, like a
+    /// woken one; tapping again still ends it at once (ADR 0037).
+    func endTappedQuestionWhenDone() {
+        guard start == .assistantKey, trigger.isHandsFree, dictationEnd == nil else { return }
+        watchEnding(background: 0)
     }
 
     /// Wakes the trigger at its deadline, and once a second while hands-free
@@ -78,7 +178,7 @@ extension AppModel {
     /// change and once a second; it only speaks when the answer changes, so ✕ sticks.
     func checkKeyAccess() {
         guard phase == .idle || phase == .problem else { return }
-        let lone = keys.loneKey
+        let lone = keys.loneKey ?? heardAskKeys.loneKey
         let allowed = lone == nil || Inserter.isAllowed(prompt: false)
         // Not over another problem: it's said once that one is dealt with.
         if !allowed && phase != .idle { return }

@@ -52,10 +52,12 @@ struct AssistantSettingsView: View {
         .onDisappear { save() }
     }
 
+    /// Names the assistant's key as set in Settings → Keys (ADR 0037).
     private var howToAsk: String {
-        let phrase = WakeModel.bundled.phrase.map { $0.capitalized }.joined(separator: " ")
-        return
-            "Ask with ⌥⇧Space, or \"\(phrase), ask …\" when the wake word is on. Morse answers out loud; press the key or Esc to stop it."
+        let key = model.askKeys.holdKey?.label ?? model.askKeys.tapKey?.label
+        let wake = model.wakeTesting ? ", or say “\(WakeModel.bundled.shown)” when listening is on in Keys" : ""
+        let start = key.map { "Ask with \($0)\(wake)." } ?? "Set a key to ask with in Keys\(wake)."
+        return start + " Morse answers out loud; press the key or Esc to stop it."
     }
 
     @ViewBuilder private var cloud: some View {

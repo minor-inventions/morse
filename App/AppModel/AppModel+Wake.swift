@@ -8,10 +8,11 @@ import MorseOverlay
 import MorsePipeline
 import MorseWake
 
-/// The wake word (docs/adr/0018-wake-word.md, docs/adr/0020-wake-word-in-the-app.md):
-/// say it and dictation starts as if the key were tapped; it ends on a 2 s pause, on
-/// "done" and a short pause, or on the key, the pill or Esc as hands-free always has. A
-/// question for the assistant ends sooner, once Smart Turn hears it finished (ADR 0035).
+/// The wake word (docs/adr/0018-wake-word.md, docs/adr/0020-wake-word-in-the-app.md): the
+/// assistant's, and only while a model is picked
+/// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md). Say it and a question
+/// starts as if the assistant's key were tapped; it ends once Smart Turn hears it finished
+/// (ADR 0035), on a 2 s pause, or on the key, the pill or Esc as hands-free always has.
 extension AppModel {
     /// Preferences key for the setting.
     static let wakeKey = "wakeWord"
@@ -23,7 +24,8 @@ extension AppModel {
     /// Starts or stops listening to match the setting. `asking`: the user just turned it
     /// on, so macOS may ask for the mic. Never asked at launch.
     func useWakeWord(asking: Bool) {
-        let wanted = wakeWord && wakeTesting && !AppDefaults.snapshotting && speechModels.engine != nil
+        let wanted =
+            wakeWord && wakeTesting && assistant.isOn && !AppDefaults.snapshotting && speechModels.engine != nil
         guard wanted else { return stopWakeWord() }
         // A key dictation has its own mic: start after it, not alongside (`dictationEnded`).
         guard wakeListener != nil || phase != .listening else { return }
@@ -71,18 +73,16 @@ extension AppModel {
         audio.async { listener.stop() }
     }
 
-    /// The phrase was heard: start a dictation the way a tap of the key does.
+    /// The phrase was heard: start a question the way a tap of the assistant's key does. Said
+    /// over an answer, it stops the answer and listens for the next question.
     func heard(_ wake: Wake) {
-        if phase == .looking || phase == .answering {
-            stopAnswer()
-            wakeListener?.resume()
-            return
-        }
-        guard phase == .idle || phase == .problem, !trigger.isListening else {
+        if phase == .looking || phase == .answering { stopAnswer() }
+        guard phase == .idle || phase == .problem, !dictateTrigger.isListening, !askTrigger.isListening else {
             wakeListener?.resume()
             return
         }
         pendingWake = wake
+        playWakeTone()
         handle(.wake)
         if phase != .listening {
             pendingWake = nil
@@ -96,7 +96,6 @@ extension AppModel {
     func wakeSource() -> (any AudioSource)? {
         woke = pendingWake
         pendingWake = nil
-        endedOnDone = false
         guard let listener = wakeListener, listener.isListening else { return nil }
         guard let woke else { return listener.handOff(from: mach_absolute_time()) }
         let back = UInt64(AVAudioTime.hostTime(forSeconds: WakeListener.preRoll))
@@ -104,16 +103,16 @@ extension AppModel {
         return listener.handOff(from: woke.at > back ? woke.at - back : 0)
     }
 
-    /// What this dictation cuts off its own text.
+    /// What this take cuts off its own text: the wake phrase.
     var spokenEdges: SpokenEdges? {
         guard woke != nil else { return nil }
-        return SpokenEdges(phrase: WakeModel.bundled.phrase, endWord: endedOnDone ? SpokenEdges.done : nil)
+        return SpokenEdges(phrase: WakeModel.bundled.phrase)
     }
 
-    /// Every 100 ms while a woken dictation listens: how loud the last slice was, for
-    /// `DictationEnd`. In a short pause after a short burst, the burst is transcribed on
-    /// this Mac to hear whether it was "done".
-    private func watchEnding(background: Float) {
+    /// Every 100 ms while a question listens hands-free (woken, or the assistant's key
+    /// tapped): how loud the last slice was, for `DictationEnd`, which asks Smart Turn at each
+    /// pause. `background`: the room's level before the wake phrase; 0 after a key.
+    func watchEnding(background: Float) {
         ending?.cancel()
         ahead = nil
         // Only with an assistant to ask: the model's quick end is for questions (ADR 0035).
@@ -131,32 +130,20 @@ extension AppModel {
                 // Talking again: the question sent early wasn't the whole question.
                 if let early = speculation, early.pause != end.pause { dropSpeculation() }
                 switch action {
-                case .finish: return endOnPause(done: false)
-                case .check(let pause, let seconds): check(recorder.recent(seconds: seconds), pause: pause)
+                case .finish: return endOnPause()
                 case .judge(let pause, let seconds): judge(recorder.recent(seconds: seconds), pause: pause)
-                case .peek: peek()
-                case nil: break
+                // "Done" ended dictation, and every woken take now asks (ADR 0037); the
+                // screen read and warm-up already started at the wake.
+                case .check, .peek, nil: break
                 }
             }
         }
     }
 
-    /// Transcribes the short burst before a pause, on this Mac, to hear whether it was
-    /// "done". Every speech engine is an actor, so this and a dictation's own transcription
-    /// never run at once: at worst the dictation waits for this one (a clip of ~1 s).
-    private func check(_ window: [Float], pause: Int) {
-        // Silence never reaches a model.
-        guard let engine = speechModels.engine, Audio.loudness(window) >= Audio.silence else { return }
-        Task { [weak self] in
-            let text = (try? await engine.transcribe(Audio.trimmingQuietEnd(window))) ?? ""
-            guard let self, phase == .listening, let end = dictationEnd else { return }
-            if end.said(text, pause: pause) == .finish { endOnPause(done: true) }
-        }
-    }
-
-    /// A short pause in a woken dictation: Smart Turn hears whether the user is done, and
-    /// meanwhile everything said so far is transcribed, so the text is ready if they are.
-    /// The turn ends at once only if it's done and the text is a question (ADR 0035).
+    /// A short pause in a question: Smart Turn hears whether the user is done, and meanwhile
+    /// everything said so far is transcribed, so the text is ready if they are. The turn ends
+    /// at once only if it's done, it's still a question (the dictation key can switch it), and
+    /// the words don't trail off (ADR 0035).
     private func judge(_ window: [Float], pause: Int) {
         guard let detector = turnDetector, Audio.loudness(window) >= Audio.silence else { return }
         let text = transcribeAhead(pause: pause)
@@ -165,8 +152,7 @@ extension AppModel {
             let finished = await Task.detached { try? detector.finished(window) }.value
             let heard = await text.value
             guard let self, phase == .listening, var end = dictationEnd, let finished else { return }
-            let question = heard.map(isQuestion) ?? false
-            if question { prepareToAnswer() }
+            let question = heard != nil && start.asks
             // Smart Turn hears the sound; the words can still say it isn't over ("… and um").
             let open = heard.map { OpenEnd.open(spokenEdges?.apply(to: $0) ?? $0) } ?? true
             // Scores and times only.
@@ -180,7 +166,7 @@ extension AppModel {
             if complete, action != .finish, let heard, AppDefaults.shared.bool(forKey: Self.earlyQuestionsKey) {
                 speculate(heard, pause: pause)
             }
-            if action == .finish { endOnPause(done: false) }
+            if action == .finish { endOnPause() }
         }
     }
 
@@ -190,7 +176,7 @@ extension AppModel {
     /// it's dropped (ADR 0035). The question is the one `ask` will get from this transcript.
     private func speculate(_ heard: String, pause: Int) {
         guard speculation == nil, let pipeline = pipeline() else { return }
-        let routing = Routing(start: start, editableFocused: editableFocused, assistantOn: assistant.isOn)
+        let routing = Routing(start: start)
         guard case .ask(let question) = pipeline.route(heard, place: place, edges: spokenEdges, routing: routing),
             !question.isEmpty, !passwordShowing(), let model = try? assistant.makeAssistant()
         else { return }
@@ -218,20 +204,9 @@ extension AppModel {
         Task { await early.value?.answer.cancel() }
     }
 
-    /// The user has talked for a second: if what's there so far is a question, start
-    /// looking at the screen and opening the brain's connection while they finish.
-    private func peek() {
-        guard assistant.isOn, !preparedToAnswer, let end = dictationEnd else { return }
-        let text = transcribeAhead(pause: end.pause, keep: false)
-        Task { [weak self] in
-            guard let heard = await text.value, let self, phase == .listening else { return }
-            if isQuestion(heard) { prepareToAnswer() }
-        }
-    }
-
     /// Transcribes everything recorded so far on this Mac, with the dictation's words.
-    /// `keep`: hold on to it as this pause's transcript, for `finish` to use.
-    private func transcribeAhead(pause: Int, keep: Bool = true) -> Task<String?, Never> {
+    /// Held as this pause's transcript, for `finish` to use.
+    private func transcribeAhead(pause: Int) -> Task<String?, Never> {
         let samples = recorder.recent(seconds: 600)
         let pipeline = pipeline()
         let lookup = context
@@ -240,36 +215,28 @@ extension AppModel {
             let context = await lookup?.value ?? Context()
             return try? await pipeline.transcribe(samples, context: context)
         }
-        if keep { ahead = (pause, task) }
+        ahead = (pause, task)
         return task
     }
 
-    /// Whether a woken transcript so far would go to the assistant (`Route`).
-    private func isQuestion(_ heard: String) -> Bool {
-        let text = spokenEdges?.apply(to: heard) ?? heard
-        if case .ask = Route.decide(
-            start: .wake, heard: text, editableFocused: editableFocused, assistantOn: assistant.isOn)
-        {
-            return true
-        }
-        return false
+    /// No more listening for the end of this take: the key ends it.
+    func stopWatchingEnding() {
+        ending?.cancel()
+        ending = nil
+        dictationEnd = nil
+        ahead = nil
     }
 
-    /// `done`: it ended because the last word was "done", which is then cut. After a
-    /// plain 2 s pause a final "done" is the user's ("The build is done.").
-    private func endOnPause(done: Bool) {
-        guard phase == .listening, woke != nil else { return }
-        endedOnDone = done
+    /// The question is over: Smart Turn heard it finished, or a long pause.
+    private func endOnPause() {
+        guard phase == .listening, dictationEnd != nil else { return }
         handle(.ended)
     }
 
     /// The dictation's recording is over, however it ended. Call after its `recorder.stop`
     /// is queued on `audio`, so a listener turned on meanwhile opens the mic after it closes.
     func dictationEnded() {
-        ending?.cancel()
-        ending = nil
-        dictationEnd = nil
-        ahead = nil
+        stopWatchingEnding()
         if wakeListener == nil { useWakeWord(asking: false) }
     }
 }
