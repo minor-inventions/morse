@@ -47,3 +47,29 @@ func pasted(
     case .skip: return ""
     }
 }
+
+/// One clip's transcript scored every way `just eval` and the scoreboard score it. Timings
+/// are left empty for the caller to fill.
+func score(_ transcript: String, provider: String, clip: Clip, starter: WordList, names: WordList?) async throws
+    -> Measurement
+{
+    // What Morse would paste: the same spelling and text rules, no cleanup.
+    let text = try await pasted(transcript, clip: clip, starter: starter, rules: .standard, codeWords: CodeWords.standard)
+    let ruled = try await pasted(transcript, clip: clip, starter: starter, rules: .standard, codeWords: .none)
+    let bare = try await pasted(transcript, clip: clip, starter: .empty, rules: .none, codeWords: .none)
+    let named: String? =
+        if let names {
+            try await pasted(
+                transcript, clip: clip, starter: starter, rules: .standard, codeWords: CodeWords.standard, names: names)
+        } else { nil }
+    let errors = Score.wordErrors(heard: text, expected: clip.prompt.expected)
+    let raw = Score.wordErrors(heard: transcript, expected: clip.prompt.say ?? "")
+    return Measurement(
+        provider: provider, clip: clip.prompt.id, set: clip.set, seconds: clip.seconds, connectMs: [], finalMs: [],
+        eagerMs: [], firstMs: [], failures: 0, unflagged: 0, transcript: transcript, pasted: text,
+        expected: clip.prompt.expected, rawWordErrors: raw.errors, rawWords: raw.words, wordErrors: errors.errors,
+        words: errors.words, missingCodeWords: Score.missingCodeWords(in: text, codeWords: clip.prompt.codeWords),
+        codeWords: clip.prompt.codeWords.count, raw: Split(bare, prompt: clip.prompt),
+        rules: Split(ruled, prompt: clip.prompt), full: Split(text, prompt: clip.prompt),
+        names: named.map { Split($0, prompt: clip.prompt) })
+}

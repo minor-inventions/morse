@@ -8,6 +8,11 @@ import Foundation
 /// go with it), or at a line break. Not at a decimal point ("3.5"), an initial ("U.S."),
 /// or a short abbreviation ("e.g.", "Mr."). A sentence that runs on past `longest`
 /// characters is cut at its last comma, so the voice never waits on a ramble.
+///
+/// With `firstClause`, the first piece of an answer may end sooner: at a comma, semicolon,
+/// colon or dash once it has `firstClauseWords` words, so the voice starts at the first
+/// natural break rather than waiting for the whole first sentence
+/// (docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md).
 public struct Sentences: Sendable {
     /// Past this many characters with no end in sight, cut at a comma or semicolon.
     public static let longest = 220
@@ -17,9 +22,18 @@ public struct Sentences: Sendable {
         "mr", "mrs", "ms", "dr", "prof", "st", "vs", "e.g", "i.e", "approx", "inc", "ltd",
     ]
 
-    private var pending = ""
+    /// The fewest words the first piece is cut at a clause break with: "Sure," alone is too
+    /// little to say, and a clause of five words or more reads as a phrase on its own.
+    public static let firstClauseWords = 5
 
-    public init() {}
+    private var pending = ""
+    private let firstClause: Bool
+    /// Nothing has been cut yet: the first piece may end at a clause break.
+    private var first = true
+
+    public init(firstClause: Bool = false) {
+        self.firstClause = firstClause
+    }
 
     /// More of the answer. Returns the sentences it finished, in order.
     public mutating func add(_ text: String) -> [String] {
@@ -28,7 +42,10 @@ public struct Sentences: Sendable {
         while let end = nextEnd() {
             let sentence = String(pending[..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
             pending = String(pending[end...])
-            if !sentence.isEmpty { done.append(sentence) }
+            if !sentence.isEmpty {
+                done.append(sentence)
+                first = false
+            }
         }
         return done
     }
@@ -56,7 +73,31 @@ public struct Sentences: Sendable {
             }
             index = text.index(after: index)
         }
+        if firstClause, first, let cut = clauseBreak(in: text) { return cut }
         return longCut(in: text)
+    }
+
+    /// The first clause break with enough words before it: ",", ";", ":" or a dash, then a space.
+    private func clauseBreak(in text: String) -> String.Index? {
+        var words = 0
+        var inWord = false
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
+            if character.isLetter || character.isNumber {
+                if !inWord { words += 1 }
+                inWord = true
+            } else if !"'’-".contains(character) {
+                inWord = false
+            }
+            if ",;:—–".contains(character), words >= Self.firstClauseWords {
+                let after = text.index(after: index)
+                guard after < text.endIndex else { return nil }  // wait: "1," might be "1,000"
+                if text[after].isWhitespace { return after }
+            }
+            index = text.index(after: index)
+        }
+        return nil
     }
 
     /// "e.g.", "Mr.", "U.S.": a period that ends a short word rather than a sentence.

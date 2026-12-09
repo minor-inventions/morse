@@ -202,6 +202,16 @@ public final class AssistantSettings {
         }
     }
 
+    /// Where the next question goes, for `Warmup`: the cloud provider's address, nil for
+    /// a server on this Mac (nothing to warm) or none picked. Reads no key.
+    public var warmupURL: URL? {
+        guard brain == .cloud else { return nil }
+        switch cloud {
+        case .anthropic: return AnthropicCleanup.endpoint
+        case .openAI: return OpenAICompatibleCleanup.openAI
+        }
+    }
+
     /// The assistant for the current choices, reading the key from the Keychain. Throws
     /// `AssistantError.notSetUp` saying what's missing.
     public func makeAssistant() throws -> any Assistant {

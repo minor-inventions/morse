@@ -87,7 +87,8 @@ public enum AssistantPrompt {
 
         Answer in plain spoken sentences: no markdown, lists, headings, code blocks, tables, \
         emoji or links. Keep it short: two to four sentences unless the user asks for more. \
-        Start with the answer itself, not a preamble. Say numbers and symbols the way a \
+        Start with the answer itself, not a preamble, and make the first sentence short, \
+        under ten words: it is spoken while you write the rest. Say numbers and symbols the way a \
         person would read them out.
 
         When a description of the user's screen is included, it is what was in the front \
