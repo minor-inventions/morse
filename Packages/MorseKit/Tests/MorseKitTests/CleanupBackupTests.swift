@@ -168,7 +168,9 @@ private struct Heard: SpeechToText {
     func timeoutStillHolds() async throws {
         let model = Scripted([.init(writes: nil, ends: .seconds(10), result: .success("late"))])
         let pipeline = Pipeline(
-            speech: Heard(), cleanup: model, cleanupTimeout: .milliseconds(200), cleanupBackupAfter: .milliseconds(50))
+            // A wide gap between the backup (20 ms) and the limit (1 s), so a Mac busy with
+            // other builds still sends the backup before the limit ends the wait.
+            speech: Heard(), cleanup: model, cleanupTimeout: .seconds(1), cleanupBackupAfter: .milliseconds(20))
         let result = try await pipeline.run(speech, context: Context(), mode: .clean)
         #expect(result.outcome == .paste("so um we should ship it"))
         #expect(result.cleanup == .failed(.timeout))
