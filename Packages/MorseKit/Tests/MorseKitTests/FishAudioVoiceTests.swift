@@ -10,7 +10,7 @@ import Testing
 /// Fish Audio's voice against a server on this Mac that answers like Fish's `/v1/tts`:
 /// raw 16-bit PCM in HTTP chunks (docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md).
 /// No request reaches Fish Audio.
-@Suite(.serialized) struct FishAudioVoiceTests {
+@Suite(.serialized, .timeLimit(.minutes(1))) struct FishAudioVoiceTests {
     static let key = "sk-fish-test-0123456789"
 
     /// `count` samples of 16-bit little-endian PCM, each `value`.
