@@ -60,7 +60,7 @@ public struct OpenAICompatibleAssistant: Assistant {
         var body: [String: Any] = [
             "model": model,
             "messages": [
-                ["role": "system", "content": AssistantPrompt.system],
+                ["role": "system", "content": AssistantPrompt.instructions(question)],
                 ["role": "user", "content": content],
             ],
             "stream": true,

@@ -5,7 +5,8 @@ Updated the same day: pinned model downloads (brief 3), and the clipboard (brief
 dictation now stays on the clipboard, and only a password's paste puts the old one back.
 Then the release keychain (brief 1, ADR 0015): the signing keys move out of the login
 keychain into one that locks itself. Updated 2026-12-09 for the assistant (section 11,
-ADR 0023–0027), and for cloud voices (section 11, ADR 0033).
+ADR 0023–0027), for cloud voices (section 11, ADR 0033), and for the canvas (section 11,
+ADR 0036).
 
 Morse hears the mic, can press keys in any app, writes to the clipboard, keeps a week of
 what you said on disk, holds API keys, downloads models and updates itself. This file says
@@ -474,6 +475,16 @@ picked, and speaks the streamed answer.
   question may follow. A woken dictation's audio is also transcribed in its pauses, on this
   Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there; nothing from
   either leaves the Mac or is logged beyond scores and times.
+- *The canvas* (ADR 0036). With a cloud brain, the answer may carry an HTML page that Morse
+  shows in a panel. A hostile page (from a hijacked provider, or prompt injection from the
+  screen) could try to load something to leak what's on it, run script, or look like a
+  system dialog. Mitigation (`MorseOverlay/OverlayPage.swift`, `PageShell.swift`): a
+  content rule blocks every request and the CSP allows no sources, so nothing loads or
+  leaves; page script is off, Morse's own runs in a separate world; scripts, frames, forms,
+  links, handlers and outside URLs are cleaned out before anything is shown; no storage
+  is kept; the panel is click-through, takes no focus and sits on Morse's own dark panel
+  with the brain's title. The worst left is a misleading picture while the answer is
+  spoken, gone 3 s after. Not offered to local brains.
 - *Logs and history.* Logs keep timings and counts, never the question, the screen or the
   answer. History keeps the question and answer like a dictation (ADR 0013), never the
   screen or the picture.

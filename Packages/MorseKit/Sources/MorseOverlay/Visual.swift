@@ -29,9 +29,24 @@ public enum Visual {
         case bar(label: String, value: Double)
         /// Puts the ink back on a box already drawn.
         case focus(id: String)
+        /// Opens the canvas: a page the brain writes in HTML, for strong cloud brains
+        /// (`Page`). The page follows in a code block.
+        case canvas(title: String)
+        /// Lights up the page's parts marked `data-step="n"`.
+        case step(Int)
 
         /// The tag names, so the mark parser knows these aren't broken marks.
-        public static let names: Set<String> = ["board", "node", "edge", "event", "columns", "row", "bar", "focus"]
+        public static let names: Set<String> = [
+            "board", "node", "edge", "event", "columns", "row", "bar", "focus", "canvas", "step",
+        ]
+
+        /// A tag for the canvas, not the board.
+        public var isCanvas: Bool {
+            switch self {
+            case .canvas, .step: true
+            default: false
+            }
+        }
 
         /// `[[…]]`'s inside, or nil when it isn't a board tag or is malformed. Lenient as marks
         /// are (curly quotes, `node: a`, a `$` or `%` or `,` in a number), strict otherwise.
@@ -76,6 +91,12 @@ public enum Visual {
                 let words = bare + quoted.dropFirst()
                 guard quoted.count >= 1, words.count == 1, let value = Self.number(words[0]) else { return nil }
                 self = .bar(label: quoted[0], value: value)
+            case "canvas":
+                guard bare.isEmpty, quoted.count == 1 else { return nil }
+                self = .canvas(title: quoted[0])
+            case "step":
+                guard quoted.isEmpty, bare.count == 1, let n = Int(bare[0]), (1...99).contains(n) else { return nil }
+                self = .step(n)
             default:  // focus
                 guard bare.count == 1, quoted.isEmpty else { return nil }
                 self = .focus(id: bare[0])

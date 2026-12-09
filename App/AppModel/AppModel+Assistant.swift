@@ -131,6 +131,11 @@ extension AppModel {
         self.speaker = speaker
         marks?.clear()
         board?.clear()
+        page?.clear()
+        // The canvas only for cloud brains (ADR 0036); its block-everything rule is compiled
+        // while the brain thinks.
+        let canvas = assistant.brain == .cloud
+        if canvas { Task { await OverlayPage.prepare() } }
         let released = released
         let app = frontName
         let bundleID = frontBundleID
@@ -159,18 +164,21 @@ extension AppModel {
             self?.marks = stage
             let board = self?.boardStage(over: seen?.window, of: front)
             self?.board = board
+            let page = canvas ? self?.pageStage(over: seen?.window, of: front) : nil
+            self?.page = page
             let turn = AssistantTurn(
                 assistant: prepared?.answer ?? model, voice: voice, output: speaker, provider: provider, drawing: stage,
-                board: board,
+                board: board, page: page,
                 log: pointing,
                 timeline: timeline)
-            let answer = await turn.run(Question(text: question, screen: seen), from: released) { event in
+            let answer = await turn.run(Question(text: question, screen: seen, canvas: canvas), from: released) {
+                event in
                 guard event == .speaking else { return }
                 Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }
             }
             // Timings, counts and the error's kind: never the question or the answer.
             log.info(
-                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
+                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), canvas \(answer.canvas, privacy: .public) (\(answer.pageCharacters, privacy: .public) characters), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
             // Stage names and milliseconds only (ADR 0035).
             if let timeline { log.info("\(timeline.summary, privacy: .public)") }
@@ -212,6 +220,12 @@ extension AppModel {
         return BoardStage(canvas: boardOverlay)
     }
 
+    /// The canvas for this answer, in the same place as the board (ADR 0036).
+    func pageStage(over window: CGRect?, of front: FrontApp?) -> PageStage {
+        pageOverlay.window = window ?? front?.pid.flatMap { ScreenReader.windowFrame(pid: $0) }
+        return PageStage(canvas: pageOverlay)
+    }
+
     /// The answer is over, or was stopped: back to idle, and into history (ADR 0013, 0026).
     private func answered(
         _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
@@ -239,6 +253,7 @@ extension AppModel {
         answering?.cancel()
         marks?.clear()
         board?.clear()
+        page?.clear()
         let speaker = speaker
         Task { await speaker?.stop() }
         phase = .idle

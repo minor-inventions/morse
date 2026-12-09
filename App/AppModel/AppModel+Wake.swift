@@ -195,10 +195,11 @@ extension AppModel {
         else { return }
         if screen == nil { startLooking() }
         let looking = screen
+        let canvas = assistant.brain == .cloud
         let early = Task { () -> (answer: EarlyAnswer, seen: Screen?)? in
             let seen = await looking?.value
             guard !Task.isCancelled else { return nil }
-            return (EarlyAnswer(model, question: Question(text: question, screen: seen)), seen)
+            return (EarlyAnswer(model, question: Question(text: question, screen: seen, canvas: canvas)), seen)
         }
         speculation = (pause, question, early)
         log.debug("assistant: question sent early")

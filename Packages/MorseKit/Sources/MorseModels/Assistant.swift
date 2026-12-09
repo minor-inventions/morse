@@ -20,10 +20,13 @@ public struct Question: Sendable, Equatable {
     /// The front window, when Morse looked (`ScreenPrivacy` allowed it and a model is
     /// picked). Nil sends no screen at all.
     public var screen: Screen?
+    /// The brain may write a page for the canvas (ADR 0036): only strong cloud brains.
+    public var canvas: Bool
 
-    public init(text: String, screen: Screen? = nil) {
+    public init(text: String, screen: Screen? = nil, canvas: Bool = false) {
         self.text = text
         self.screen = screen
+        self.canvas = canvas
     }
 }
 
@@ -148,6 +151,30 @@ public enum AssistantPrompt {
         inside, which pulls heat out of the food. [[edge i c "back again"]] Then it flows back \
         to the compressor and starts over.
         """
+
+    /// The canvas, for strong cloud brains (ADR 0036): a page written in HTML while Morse
+    /// talks, for what a board can't hold.
+    public static let canvas = """
+        When the question wants more than a board can hold, such as a detailed comparison, a \
+        diagram with many parts, a worked calculation or a short explainer the user will want \
+        to read, you may write a page instead of drawing a board. Most questions don't need \
+        one; never write a page for a simple fact, and never with a board or marks. To write \
+        one, start your answer with [[canvas "A short title"]], then one or two spoken \
+        sentences that answer the question in brief, then the page in a single ```html code \
+        block, then up to four more spoken sentences, each starting with [[step 1]], [[step \
+        2]] and so on, that walk through the page. Morse shows the page while it speaks the \
+        intro, and lights up the parts of the page marked data-step="1", data-step="2" as you \
+        reach them. The page is a fragment of plain HTML with inline styles and inline SVG: no \
+        scripts, links, forms, images from anywhere or external styles, which are all \
+        removed. It shows on a dark panel 720 by 420 points, so keep it to what fits without \
+        scrolling: light text on the dark background, at least 13 points. The code block is \
+        never spoken.
+        """
+
+    /// What the model is told for this question: the canvas only when it may write one.
+    public static func instructions(_ question: Question) -> String {
+        question.canvas ? system + "\n\n" + canvas : system
+    }
 
     /// The user's message, with the screen first when there is one.
     public static func message(_ question: Question) -> String {

@@ -18,7 +18,9 @@ import Synchronization
 /// a mark found after its sentence is over is dropped. Board tags ride the same stream
 /// and each sentence's new pieces go on the board as it starts
 /// (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md); an answer draws a
-/// board or marks, never both, whichever comes first.
+/// board or marks, never both, whichever comes first. A strong cloud brain may write a page
+/// for the canvas instead (`Page`): it opens the moment its tag is read, the page is written
+/// into it while the intro is spoken, and later sentences light up its parts.
 ///
 /// Stopping is cancelling the task running `run`: the request is dropped, nothing more is
 /// synthesized, the output stops and the marks go at once.
@@ -32,6 +34,9 @@ public struct AssistantTurn: Sendable {
     public let drawing: (any Drawing)?
     /// Where a new picture goes; nil draws none (its tags are still never spoken).
     public let board: (any Board)?
+    /// Where a page goes; nil shows none (the page is still never spoken). Only passed for
+    /// questions that may have one (`Question.canvas`).
+    public let page: (any Page)?
     /// What finds each mark's target.
     public let locator: Locator
     /// Keeps every mark's trip for the debug snapshot; nil keeps nothing.
@@ -43,7 +48,8 @@ public struct AssistantTurn: Sendable {
 
     public init(
         assistant: any Assistant, voice: any TextToSpeech, output: any AudioOutput, provider: String,
-        drawing: (any Drawing)? = nil, board: (any Board)? = nil, locator: Locator = .standard, log: PointingLog? = nil,
+        drawing: (any Drawing)? = nil, board: (any Board)? = nil, page: (any Page)? = nil, locator: Locator = .standard,
+        log: PointingLog? = nil,
         timeline: TurnTimeline? = nil, firstClause: Bool = true
     ) {
         self.timeline = timeline
@@ -54,6 +60,7 @@ public struct AssistantTurn: Sendable {
         self.provider = provider
         self.drawing = drawing
         self.board = board
+        self.page = page
         self.locator = locator
         self.log = log
     }
@@ -81,6 +88,9 @@ public struct AssistantTurn: Sendable {
         /// in an answer that pointed with marks first). Counts only.
         public var boardPieces = 0
         public var droppedBoard = 0
+        /// The canvas opened, and how much page it was given.
+        public var canvas = false
+        public var pageCharacters = 0
         /// The model failed; what's in `text` was still spoken, then the error.
         public var error: AssistantError?
         /// Stopped by the user before the end.
@@ -111,9 +121,13 @@ public struct AssistantTurn: Sendable {
             return Placement(scene: scene, locator: locator)
         }
         log?.screen(question.screen)
+        // The page's open, writes and lights reach the canvas in one queue, in order.
+        let pages = PageFeed(page: page)
         await withTaskCancellationHandler {
-            async let spoken: Void = speak(sentences, over: over, start: start, answer: answer, events: events)
-            await think(question, into: feed, placement: placement, start: start, answer: answer, events: events)
+            async let spoken: Void = speak(
+                sentences, over: over, pages: pages, start: start, answer: answer, events: events)
+            await think(
+                question, into: feed, pages: pages, placement: placement, start: start, answer: answer, events: events)
             feed.finish()
             await spoken
         } onCancel: {
@@ -122,6 +136,8 @@ public struct AssistantTurn: Sendable {
             Task { await output.stop() }
             if let drawing { Task { @MainActor in drawing.clear() } }
             if let board { Task { @MainActor in board.clear() } }
+            pages.stop()
+            if let page { Task { @MainActor in page.clear() } }
         }
         return answer.withLock { answer in
             if Task.isCancelled { answer.stopped = true }
@@ -136,15 +152,18 @@ public struct AssistantTurn: Sendable {
         var marks: Task<[Placement.Result], Never>?
         /// What it adds to the board.
         var step: Visual.Step?
+        /// The part of the page it lights up.
+        var light: Int?
     }
 
-    /// What an answer draws: the first of a board or marks wins.
-    enum Drawn { case nothing, marks, board }
+    /// What an answer draws: the first of a board, marks or a page wins.
+    enum Drawn { case nothing, marks, board, canvas }
 
     /// The model's answer, cut into sentences for `speak`. Each sentence's marks start
     /// being found the moment the sentence is whole, alongside its voice.
     private func think(
-        _ question: Question, into feed: AsyncStream<Said>.Continuation, placement: Task<Placement?, Never>,
+        _ question: Question, into feed: AsyncStream<Said>.Continuation, pages: PageFeed,
+        placement: Task<Placement?, Never>,
         start: ContinuousClock.Instant, answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
     ) async {
         var cutter = MarkedSentences(firstClause: firstClause)
@@ -154,7 +173,20 @@ public struct AssistantTurn: Sendable {
         let timeline = timeline
         // Counts sentences the way `speak` does, so the log knows which ones drew.
         var said = 0
+        // The canvas opens the moment its tag is read, and the page goes to it as written.
+        func write() {
+            if let title = cutter.takeCanvas(), page != nil, drawn == .nothing {
+                drawn = .canvas
+                answer.withLock { $0.canvas = true }
+                pages.yield(.open(title))
+            }
+            let html = cutter.takePage()
+            guard drawn == .canvas, !html.isEmpty else { return }
+            answer.withLock { $0.pageCharacters += html.count }
+            pages.yield(.write(html))
+        }
         func send(_ sentences: [MarkedSentences.Sentence]) {
+            write()
             for sentence in sentences {
                 if !sentence.text.isEmpty { timeline?.mark(.firstSentence) }
                 said += 1
@@ -164,9 +196,19 @@ public struct AssistantTurn: Sendable {
                     answer.text += answer.text.isEmpty ? sentence.text : " " + sentence.text
                 }
                 var said = Said(sentence: sentence)
-                if !sentence.visuals.isEmpty {
+                let canvasTags = sentence.visuals.filter(\.isCanvas)
+                for case .step(let n) in canvasTags where drawn == .canvas { said.light = n }
+                if drawn != .canvas {
+                    answer.withLock {
+                        $0.droppedBoard += canvasTags.filter { if case .step = $0 { true } else { false } }.count
+                    }
+                }
+                let boardTags = sentence.visuals.filter { !$0.isCanvas }
+                if drawn == .canvas, !boardTags.isEmpty {
+                    answer.withLock { $0.droppedBoard += boardTags.count }
+                } else if !boardTags.isEmpty {
                     let before = builder.dropped
-                    let step = builder.add(sentence.visuals)
+                    let step = builder.add(boardTags)
                     var dropped = builder.dropped - before
                     if let step, board != nil, drawn != .marks {
                         drawn = .board
@@ -176,11 +218,12 @@ public struct AssistantTurn: Sendable {
                     }
                     answer.withLock { $0.droppedBoard += dropped }
                 }
-                // A board is up: marks in the same answer are dropped.
-                if drawn == .board, !sentence.marks.isEmpty {
+                // A board or page is up: marks in the same answer are dropped.
+                let other = drawn == .board || drawn == .canvas
+                if other, !sentence.marks.isEmpty {
                     answer.withLock { [count = sentence.marks.count] in $0.droppedMarks += count }
                 }
-                let marks = drawn == .board ? [] : sentence.marks
+                let marks = other ? [] : sentence.marks
                 if drawing != nil, !marks.isEmpty {
                     drawn = .marks
                     said.marks = Task {
@@ -198,6 +241,7 @@ public struct AssistantTurn: Sendable {
                 }
                 feed.yield(said)
             }
+            write()
         }
         defer { answer.withLock { $0.droppedMarks += cutter.dropped } }
         do {
@@ -227,7 +271,7 @@ public struct AssistantTurn: Sendable {
     /// Speaks each sentence as it comes, synthesizing the next while one plays, and draws
     /// its marks as it starts, or as soon as they're found while it's still playing.
     private func speak(
-        _ sentences: AsyncStream<Said>, over: Stopped, start: ContinuousClock.Instant,
+        _ sentences: AsyncStream<Said>, over: Stopped, pages: PageFeed, start: ContinuousClock.Instant,
         answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
     ) async {
         // The voice's sample rate, once it has spoken.
@@ -239,7 +283,7 @@ public struct AssistantTurn: Sendable {
             guard !Task.isCancelled else { break }
             index += 1
             if let marks = said.marks { pending.append((index, marks, said.sentence.marks.count)) }
-            let draw = draw(said.marks, step: said.step, sentence: index, playing: playing, unless: over)
+            let draw = draw(said, sentence: index, playing: playing, pages: pages, unless: over)
             let said = Speakable.text(said.sentence.text)
             if said.isEmpty {
                 // Marks written after the last word: drawn in turn, once what's queued has
@@ -294,16 +338,26 @@ public struct AssistantTurn: Sendable {
         }
         if !Task.isCancelled, let drawing { await drawing.finish() }
         if !Task.isCancelled, let board { await board.finish() }
+        if !Task.isCancelled { pages.yield(.finish) }
+        pages.finish()
     }
 
     /// What to call when sentence `index` starts playing: put its pieces on the board, and
     /// draw its marks once found, as long as it's still the sentence playing and the turn
     /// wasn't stopped.
     private func draw(
-        _ marks: Task<[Placement.Result], Never>?, step: Visual.Step?, sentence index: Int, playing: Playing,
-        unless over: Stopped
+        _ said: Said, sentence index: Int, playing: Playing, pages: PageFeed, unless over: Stopped
     ) -> @Sendable () -> Void {
+        let marks = said.marks
+        let step = said.step
         let board = board
+        if let light = said.light {
+            return {
+                playing.started(index)
+                guard !over.isSet, !playing.isOver else { return }
+                pages.yield(.light(light))
+            }
+        }
         if let step, let board {
             return {
                 playing.started(index)
@@ -329,44 +383,4 @@ public struct AssistantTurn: Sendable {
                 })
         }
     }
-}
-
-/// Which sentence is playing, and which marks made it on screen.
-final class Playing: Sendable {
-    private struct State {
-        var current = 0
-        var ended = false
-        var drawn: [Int: Int] = [:]
-        var draws: [Task<Void, Never>] = []
-        var pieces = 0
-    }
-    private let state = Mutex(State())
-
-    func started(_ index: Int) { state.withLock { $0.current = max($0.current, index) } }
-    func end() { state.withLock { $0.ended = true } }
-    var isOver: Bool { state.withLock { $0.ended } }
-    func addPieces(_ count: Int) { state.withLock { $0.pieces += count } }
-    var pieces: Int { state.withLock { $0.pieces } }
-    /// Sentence `index` may draw `count` marks: only while it's the one playing. Checked
-    /// and recorded in one step, so `end()` can't slip between.
-    func claim(_ index: Int, count: Int) -> Bool {
-        state.withLock { state in
-            guard !state.ended, state.current == index else { return false }
-            state.drawn[index] = count
-            return true
-        }
-    }
-    func drawn(_ index: Int) -> Int { state.withLock { $0.drawn[index] ?? 0 } }
-    func add(_ draw: Task<Void, Never>) { state.withLock { $0.draws.append(draw) } }
-    /// Until every draw started so far has drawn or given up.
-    func waitForDraws() async {
-        for draw in state.withLock({ $0.draws }) { await draw.value }
-    }
-}
-
-/// Set once the turn is stopped, so a mark already on its way is never drawn after.
-private final class Stopped: Sendable {
-    private let flag = Mutex(false)
-    var isSet: Bool { flag.withLock { $0 } }
-    func set() { flag.withLock { $0 = true } }
 }
