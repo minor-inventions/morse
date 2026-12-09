@@ -25,6 +25,11 @@ extension AppModel {
     /// the benchmark found it doesn't help enough to pay for (docs/research/assistant-locator.md).
     /// `defaults write fyi.savi.morse assistantNumberedPictures -bool YES`.
     static let numberedPicturesKey = "assistantNumberedPictures"
+    /// Hidden switch, off until Savi decides (ADR 0035): send a woken question in the pause
+    /// where it's heard finished, 0.4 s before the turn ends, and drop it if he talks on.
+    /// About 0.3 s sooner; costs a thrown-away request when the pause wasn't the end.
+    /// `defaults write fyi.savi.morse assistantEarlyQuestions -bool YES`.
+    static let earlyQuestionsKey = "assistantEarlyQuestions"
 
     /// The assistant key's own trigger: hold or tap like the dictation key. The dictation
     /// key's trigger is set aside while it's in use (`handle` hands it back).
@@ -49,13 +54,32 @@ extension AppModel {
         if assistant.isOn { loadVoice() }
     }
 
+    /// A question is coming (the assistant key, or "ask" heard while the user talks): start
+    /// looking at the screen and open the connection to the brain now, so neither waits
+    /// until they stop (ADR 0035). The look keeps ADR 0016's checks, and `ask` checks again.
+    func prepareToAnswer() {
+        guard assistant.isOn, !preparedToAnswer else { return }
+        preparedToAnswer = true
+        if screen == nil { startLooking() }
+        guard let url = assistant.warmupURL else { return }
+        let log = log
+        Task.detached {
+            // A time only.
+            if let took = await Warmup.connect(to: url) {
+                log.info("assistant: connection open in \(took.milliseconds, privacy: .public) ms")
+            }
+        }
+    }
+
     /// One look at the front window, off the main thread: Accessibility, then a picture
     /// when the user allowed pictures. Nothing when the window is private (ADR 0025).
     func startLooking() {
         guard let front = frontApp, !passwordShowing(fresh: false) else { return screen = nil }
         let pictures = assistant.seesPictures
         let numbered = AppDefaults.shared.bool(forKey: Self.numberedPicturesKey)
+        let turn = turn
         screen = Task.detached {
+            defer { turn?.mark(.screenRead) }
             guard var seen = ScreenReader.read(front) else { return nil }
             if pictures, let pid = front.pid { seen.picture = await ScreenPicture.capture(pid: pid) }
             if numbered { seen.numbered = NumberedPicture.draw(seen) }
@@ -78,7 +102,12 @@ extension AppModel {
     /// The question is in (`Route` said so): look if not already looking, then answer out loud.
     func ask(_ question: String) {
         // Checked again now: a woken question was transcribed after the facts were read.
+        // A question already sent in the pause (ADR 0035), if it's this one.
+        let early = speculation.flatMap { $0.question == question ? $0.early : nil }
+        if early == nil { dropSpeculation() } else { speculation = nil }
         guard !passwordShowing() else {
+            early?.cancel()
+            Task { await early?.value?.answer.cancel() }
             // Nothing is sent, not even the question.
             log.info("assistant: private window in front, nothing sent")
             phase = .idle
@@ -109,8 +138,13 @@ extension AppModel {
         let voice = voice
         let provider = assistant.destination
         let pointing = AppDefaults.shared.bool(forKey: Self.debugSnapshotsKey) ? PointingLog() : nil
+        let timeline = turn
+        turn = nil
         answering = Task { [weak self] in
-            let seen = await looking?.value
+            let prepared = await early?.value
+            let seen: Screen?
+            if let prepared { seen = prepared.seen } else { seen = await looking?.value }
+            if let prepared { timeline?.mark(.requestSent, at: prepared.answer.sent) }
             // Sizes only, never what was on screen.
             log.info("assistant: looked at \(seen?.summary ?? "nothing", privacy: .public)")
             // Only for the turn that's still current: one stopped while looking draws nothing.
@@ -123,7 +157,9 @@ extension AppModel {
             let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
             self?.marks = stage
             let turn = AssistantTurn(
-                assistant: model, voice: voice, output: speaker, provider: provider, drawing: stage, log: pointing)
+                assistant: prepared?.answer ?? model, voice: voice, output: speaker, provider: provider, drawing: stage,
+                log: pointing,
+                timeline: timeline)
             let answer = await turn.run(Question(text: question, screen: seen), from: released) { event in
                 guard event == .speaking else { return }
                 Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }
@@ -132,6 +168,8 @@ extension AppModel {
             log.info(
                 "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
+            // Stage names and milliseconds only (ADR 0035).
+            if let timeline { log.info("\(timeline.summary, privacy: .public)") }
             // The cloud voice failed and this Mac's took over: said out loud, and kept in the status line.
             let fallback = (turn.voice as? FallbackVoice).flatMap { voice in
                 voice.failure.map { FallbackVoice.hint($0, provider: voice.primary.name) }
@@ -185,6 +223,7 @@ extension AppModel {
 
     /// The key, Esc, a click or the wake word: stop talking at once.
     func stopAnswer() {
+        dropSpeculation()
         answering?.cancel()
         marks?.clear()
         let speaker = speaker
