@@ -42,6 +42,8 @@ func pasted(
     let dictation = try await pipeline.run(clip.samples, context: Context(place: clip.place, words: names), mode: .dictate)
     switch dictation.outcome {
     case .paste(let text): return text
+    // Only the assistant's mode routes a question; `.dictate` never does.
+    case .ask(let text): return text
     case .skip: return ""
     }
 }
