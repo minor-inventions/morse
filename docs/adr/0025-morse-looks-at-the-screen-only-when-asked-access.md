@@ -76,8 +76,8 @@ captured continuously (Recall, Rewind) met a backlash.
 4. **The looking state's shape**: through `concept-loop`, with the overlay (ADR 0028).
 
 **Decided (2026-12-09).** Savi took calls 1–3 as recommended: the front window's
-Accessibility text by default (no new permission), a screenshot only when "Send a picture of
-the screen" is turned on (off by default; Screen Recording is asked for only when the user
+Accessibility text by default (no new permission), a screenshot only when "Also send a
+picture of the window" is turned on (off by default; Screen Recording is asked for only when the user
 turns it on), sent with every question while on. v1 reads at most 300 elements, 12,000
 characters and 150 ms of walking; password fields are named but never read; with secure input
 on or a password manager in front (ADR 0016) Morse says so and reads and sends nothing. The

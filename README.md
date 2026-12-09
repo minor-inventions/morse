@@ -64,7 +64,7 @@ say the wake phrase and "ask …" ("Hey Jarvis, ask what's on my screen"); a wak
 text field focused asks too. Morse reads the text of the window in front, sends it with your
 question, and speaks the answer as it streams in. ⌥⇧Space, ⌥Space, Esc or the wake word stops
 it. The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
-until it's ready. "Send a picture of the screen" adds a screenshot to each question; it's off
+until it's ready. "Also send a picture of the window" adds a screenshot to each question; it's off
 by default and asks for Screen Recording only when you turn it on. With a password field or
 password manager in front, Morse reads and sends nothing. Questions and answers show in Home
 like dictations; what was on screen is never kept
