@@ -19,7 +19,7 @@ work, and found ChatGPT's pictures much richer. The research
 - The car, the four-stroke engine and the drivetrain are **SVG the model wrote**, about
   3 KB each (the car is 2,950 characters: 4 paths, 15 rects, 9 circles, 7 labels), inside
   OpenAI's component layout ("GPT-6 with Intelligent UI", 2026-10-07).
-- Ten of the fifteen visuals are **real pictures**: twelve web image search results (the
+- Thirteen of the sixteen visuals are **pictures, not drawings**: twelve web image search results (the
   photos and the cutaway cars) and the fridge.
 
 ChatGPT's car SVG passes Morse's sanitizer and renders on the canvas unchanged. What keeps
@@ -31,7 +31,8 @@ legend.
 For painted pictures, the cloud providers today run from about 2 s (FLUX) and 4 s (Google's
 Nano Banana 2 Lite) to about 20 s (OpenAI gpt-image-2.5-flare), at $0.015 to $0.07 an image.
 Only OpenAI streams partial images. FLUX.2 klein running on this Mac took
-{LOCAL_ADR}, and labels came out poorly. Apple's `ImageCreator` is deprecated.
+about 23 s an image (1024 × 768, 4 steps, 9 GB of memory), and its labels were made-up
+words. Apple's `ImageCreator` is deprecated.
 
 **Decision.** (Proposed; Savi decides the calls below.)
 

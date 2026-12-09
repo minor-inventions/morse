@@ -53,7 +53,7 @@ through supported widgets"
 
 **What makes it feel rich**, in order of how much it matters, by eye:
 
-1. **Real pictures of real things.** Ten of the fifteen visuals are photos or a painted
+1. **Real pictures of real things.** Thirteen of the sixteen visuals are photos or a painted
    illustration. Morse's canvas can show neither.
 2. **Drawing the object, not boxes about it.** The car SVG is the car's silhouette with each
    part where it really sits, joined to its label by a leader line. Morse's brief asks for
@@ -68,9 +68,19 @@ through supported widgets"
 
 ## 2. ChatGPT's car, on Morse's canvas
 
-![ChatGPT's car SVG in Morse's canvas sandbox, as-is and themed](rich-visuals/morse-canvas-car.png)
+![ChatGPT's car SVG, unchanged, in Morse's canvas (dark mode, glass panel from ADR 0041)](rich-visuals/morse-canvas-car.png)
 
-{CAR_RENDER}
+ChatGPT's car SVG, unchanged, as a canvas answer, drawn by `morse-marks --stills` in the real
+locked-down web view with this branch's shell (main after #125). Every part survives the
+sanitizer: the paths, the arrow marker, the dashed fuel line and the labels. It reads well
+on the dark frame because its colours are mid-tones at low opacity. It uses fixed hex
+colours, though, which the brief forbids so that pages work in both modes.
+
+[A naive port to the five theme variables](rich-visuals/morse-canvas-car-themed.png) shows
+why the brief needs more colours. Mapping the tyres to `--fg` and the hubs to `--surface`
+turned the wheels white in dark mode, and everything that wasn't a system color went the
+same grey. A small semantic palette, solid per mode, fixes this without fixed colours
+(recommendation 1).
 
 ## 3. Options for Morse
 
@@ -96,7 +106,30 @@ middleman.
 
 ### Local generation on this Mac (M4 Pro, 24 GB)
 
-{LOCAL}
+Measured here, with nothing else running:
+
+- **Setup:** FLUX.2 klein 4B (Apache-2.0), 4-bit, 4 steps, 1024 × 768, through mflux 0.24
+  on MLX (`bench_local.sh`).
+- **Speed:** 22.5, 23.4 and 23.3 s per image, counted from launching the command, so each
+  includes about 4 s of loading the model. The 4 steps themselves take 18 s (4.6 s a step).
+  A model kept loaded would take about 18 s at this size and roughly a quarter of that at
+  512 × 384.
+- **Memory and disk:** peak 9.0 GB of memory, and a first download of several GB.
+
+| Fridge | Car | Four-stroke |
+|---|---|---|
+| ![](rich-visuals/local/flux2-klein-4b-0.jpg) | ![](rich-visuals/local/flux2-klein-4b-1.jpg) | ![](rich-visuals/local/flux2-klein-4b-2.jpg) |
+
+The look is fine; the words are not. The fridge's labels are made-up words ("Refiricator",
+"Ekevaito ia fieoes"). The car came out as a nice cutaway with no labels at all, and its
+parts sit in made-up places. A local model could serve as the *look* behind SVG labels the
+brain writes beside it. Even then, it's slower than a whole spoken answer, it needs 9 GB of
+memory while a local brain is also loaded, and Morse would have to ship a multi-GB download.
+It's not a default.
+
+Other published numbers on Apple silicon (not measured here): FLUX.1 schnell at 1024², 2
+steps, about 20 s on an M3 Max ([mflux](https://pypi.org/project/mflux/)); FLUX.2 klein 9B
+needs about 29 GB, too much for 24 GB.
 
 Apple's on-device `ImageCreator` (Image Playground) is out: it has three cartoon styles,
 avoids text, and Apple deprecated it in June 2026, with apps that use it breaking on macOS 27
@@ -155,7 +188,7 @@ Morse's case: a spoken answer of 10–25 s, a 664 × 420 page, light and dark.
 | + Image slot, Nano Banana 2 Lite | Close to the fridge | ≈ 4 s, all at once | ≈ $0.034 | New call to Google | Same |
 | + Image slot, FLUX 3.1 Fast | Good illustration, weaker labels | ≈ 2 s | ≈ $0.015 | New call to BFL | Same |
 | + Vector slot (Recraft, OpenAI 2.6 SVG) | Flat vector art | 10 s or more, no streaming | $0.08–0.12 | New call | Needs sanitizing like brain SVG; colors are fixed, not themed |
-| Local FLUX.2 klein | Decent illustration, poor labels | {LOCAL_SHORT} | Electricity | No new call | Same |
+| Local FLUX.2 klein | Decent illustration, poor labels | ~23 s measured (1024 × 768, model load included), no partials | Electricity | No new call | Same |
 | Image search | Real photos | < 1 s + fetch | Search API fees | New call + other people's images | `data:image` after Morse fetches it |
 
 ## 5. Recommendation
