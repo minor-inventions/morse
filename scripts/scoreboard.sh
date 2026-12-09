@@ -6,7 +6,8 @@
 #
 #   (always)   the four eval sets through the real pipeline: word error rate, code words,
 #              everyday sentences, the cleanup gate, model open time. No voice, no keyboard.
-#              Then three of them again with a project's names around them (ADR 0019).
+#              Then three of them again with a project's names around them (ADR 0019),
+#              and file names said fast with this repo's names around (ADR 0022).
 #   --cleanup  also sends the cleanup set's prompts to the cleanup model picked in Settings
 #              (a fraction of a cent): reply quality and how often the meaning guard throws
 #              a reply out. Key: MORSE_CLEANUP_KEY, else the Keychain (macOS asks once).
@@ -68,6 +69,8 @@ step "syn+names" just eval --set evals/synthetic.json --project . --json "$PWD/$
 step "hold+names" just eval --set evals/holdout.json --nearby evals/screens/web-project.txt \
     --json "$PWD/$out/holdout-names.json"
 step "prose+names" just eval --set evals/prose.json --project . --json "$PWD/$out/prose-names.json"
+# File names said fast (`say -r 300`), where "dot swift" blurs into "docs work" (ADR 0022).
+step "fast+names" just eval --set evals/fast.json --project . --json "$PWD/$out/fast-names.json"
 
 if [[ $live == 1 ]]; then
     installed_running=0

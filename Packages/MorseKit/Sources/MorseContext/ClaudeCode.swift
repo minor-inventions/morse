@@ -3,7 +3,7 @@ import MorseCore
 
 /// Finds the project the terminal in front is working in, from the process tree
 /// alone: no Accessibility, no reading the screen. Claude Code's folder first, else
-/// the folder a shell's prompt sits in.
+/// the folder a shell's prompt sits in. The Claude app's sessions: `ClaudeApp.swift`.
 public struct ClaudeCodeFinder: Sendable {
     let table: any ProcessTable
 
@@ -24,6 +24,7 @@ public struct ClaudeCodeFinder: Sendable {
     /// and which tab is showing can't be told from processes; the one started
     /// most recently is taken, as the likeliest one being used.
     public func projectFolder(for app: FrontApp) -> URL? {
+        guard Self.isTerminal(app) else { return nil }
         let (claudes, _) = search(app)
         for claude in claudes.sorted(by: { $0.started > $1.started }) {
             if let folder = table.workingDirectory(of: claude.pid) { return folder }
@@ -39,13 +40,13 @@ public struct ClaudeCodeFinder: Sendable {
     /// folder a plain prompt sits in ("~/morse $"), newest shell first. Which tab is
     /// showing can't be told from processes, so the newest is the likeliest one in use.
     public func shellFolders(for app: FrontApp) -> some Sequence<URL> {
-        let (_, shells) = search(app)
+        let (_, shells) = Self.isTerminal(app) ? search(app) : ([], [])
         return shells.sorted(by: { $0.started > $1.started }).lazy.compactMap { table.workingDirectory(of: $0.pid) }
     }
 
-    /// The Claude Code processes and the shells under `app`, if it's a terminal.
-    private func search(_ app: FrontApp) -> (claudes: [RunningProcess], shells: [RunningProcess]) {
-        guard Self.isTerminal(app), let pid = app.pid else { return ([], []) }
+    /// The Claude Code processes and the shells under `app`, if it's a terminal or the Claude app.
+    func search(_ app: FrontApp) -> (claudes: [RunningProcess], shells: [RunningProcess]) {
+        guard Self.isTerminal(app) || Self.isClaudeApp(app), let pid = app.pid else { return ([], []) }
         let helpers = app.bundleID.flatMap { Self.helpers[$0] } ?? []
         let processes = table.all()
         var children: [Int32: [RunningProcess]] = [:]
