@@ -219,7 +219,53 @@ final class FakePage: Page {
     @Test("The prompt tells only canvas questions about the canvas")
     func prompt() {
         #expect(AssistantPrompt.instructions(Question(text: "q")) == AssistantPrompt.system)
-        #expect(AssistantPrompt.instructions(Question(text: "q", canvas: true)).hasSuffix(AssistantPrompt.canvas))
+        #expect(AssistantPrompt.instructions(Question(text: "q", canvas: true)).hasSuffix(AssistantPrompt.canvas()))
+    }
+
+    @Test("A cloud brain gets the canvas in place of the board; a local one the board (ADR 0039)")
+    func cloudOrLocal() {
+        let cloud = AssistantPrompt.instructions(Question(text: "q", canvas: true))
+        let local = AssistantPrompt.instructions(Question(text: "q"))
+        #expect(cloud.hasPrefix(AssistantPrompt.core) && local.hasPrefix(AssistantPrompt.core))
+        #expect(!cloud.contains("[[board"))
+        #expect(!local.contains("[[canvas"))
+    }
+
+    @Test("The canvas brief states the panel's real size and everything the sanitizer takes out")
+    func brief() {
+        let page = BoardStyle.canvasPage
+        let brief = AssistantPrompt.canvas(page: page)
+        #expect(brief.contains("\(Int(page.width)) points wide and at most \(Int(page.height)) tall"))
+        #expect(!brief.contains("{width}") && !brief.contains("{height}"))
+        // The size comes with the question, from the panel, not from the prompt.
+        let asked = AssistantPrompt.instructions(
+            Question(text: "q", canvas: true, page: CGSize(width: 500, height: 300)))
+        #expect(asked.contains("500 points wide and at most 300 tall"))
+        // Every worked example's drawing, scaled to the page's width (width="100%"), fits its height.
+        let boxes = brief.matches(of: /viewBox="0 0 (\d+) (\d+)" width="100%"/)
+        #expect(boxes.count == 2)
+        for box in boxes {
+            let (w, h) = (Double(box.1)!, Double(box.2)!)
+            #expect(h / w * page.width <= page.height, "a \(Int(w))×\(Int(h)) example is too tall for the page")
+        }
+        #expect(
+            brief.contains("Anything past \(PageStage.longest.formatted(.number.locale(Locale(identifier: "en_US"))))"))
+        for stated in [
+            "no JavaScript", "javascript:", "feImage", "data:image", "url() to anything", "@import", "@font-face",
+            "image-set()", "backslash escapes", "panel, title, loading or page", "reduced motion", "13 points",
+            "data-step", "transparent",
+        ] {
+            #expect(brief.contains(stated), "the brief doesn't say \(stated)")
+        }
+        // Colors come only from the theme the shell defines, so a page reads in light and dark.
+        for name in ["--fg", "--muted", "--accent", "--line", "--surface", "--bg"] {
+            #expect(brief.contains("var(\(name))"), "the brief doesn't name \(name)")
+            #expect(PageShell.html(style: .morse).contains("\(name):"), "the shell doesn't set \(name)")
+        }
+        #expect(brief.range(of: #"rgb\(|#[0-9a-fA-F]{3,6}\b"#, options: .regularExpression) == nil)
+        // The how-to and three worked examples, each written the way the brief asks.
+        #expect(brief.components(separatedBy: "[[canvas \"").count == 5)
+        #expect(brief.components(separatedBy: "```html").count == 5)
     }
 }
 

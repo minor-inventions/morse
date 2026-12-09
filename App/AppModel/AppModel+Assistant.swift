@@ -171,7 +171,9 @@ extension AppModel {
                 board: board, page: page,
                 log: pointing,
                 timeline: timeline)
-            let answer = await turn.run(Question(text: question, screen: seen, canvas: canvas), from: released) {
+            let answer = await turn.run(
+                Question(text: question, screen: seen, canvas: canvas, page: BoardStyle.canvasPage), from: released
+            ) {
                 event in
                 guard event == .speaking else { return }
                 Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }
