@@ -1,0 +1,299 @@
+[
+ {
+  "id": 1,
+  "role": "text",
+  "label": "Projects",
+  "x": 16,
+  "y": 70,
+  "w": 180,
+  "h": 20
+ },
+ {
+  "id": 2,
+  "role": "text",
+  "label": "morse",
+  "x": 28,
+  "y": 100,
+  "w": 170,
+  "h": 20
+ },
+ {
+  "id": 3,
+  "role": "text",
+  "label": "website",
+  "x": 28,
+  "y": 126,
+  "w": 170,
+  "h": 20
+ },
+ {
+  "id": 4,
+  "role": "text",
+  "label": "notes",
+  "x": 28,
+  "y": 152,
+  "w": 170,
+  "h": 20
+ },
+ {
+  "id": 5,
+  "role": "text",
+  "label": "experiments",
+  "x": 28,
+  "y": 178,
+  "w": 170,
+  "h": 20
+ },
+ {
+  "id": 6,
+  "role": "text",
+  "label": "Tags",
+  "x": 16,
+  "y": 230,
+  "w": 180,
+  "h": 20
+ },
+ {
+  "id": 7,
+  "role": "text",
+  "label": "design",
+  "x": 28,
+  "y": 260,
+  "w": 170,
+  "h": 20
+ },
+ {
+  "id": 8,
+  "role": "text",
+  "label": "research",
+  "x": 28,
+  "y": 286,
+  "w": 170,
+  "h": 20
+ },
+ {
+  "id": 9,
+  "role": "text",
+  "label": "bugs",
+  "x": 28,
+  "y": 312,
+  "w": 170,
+  "h": 20
+ },
+ {
+  "id": 10,
+  "role": "text",
+  "label": "Quarterly report \u2014 Draft",
+  "x": 600,
+  "y": 14,
+  "w": 300,
+  "h": 22
+ },
+ {
+  "id": 11,
+  "role": "button",
+  "label": "Share",
+  "x": 1130,
+  "y": 12,
+  "w": 90,
+  "h": 28
+ },
+ {
+  "id": 12,
+  "role": "button",
+  "label": "Export\u2026",
+  "x": 1230,
+  "y": 12,
+  "w": 90,
+  "h": 28
+ },
+ {
+  "id": 13,
+  "role": "button",
+  "label": "Save",
+  "x": 1330,
+  "y": 12,
+  "w": 90,
+  "h": 28
+ },
+ {
+  "id": 14,
+  "role": "search field",
+  "label": "Search",
+  "x": 240,
+  "y": 14,
+  "w": 220,
+  "h": 26
+ },
+ {
+  "id": 15,
+  "role": "text",
+  "label": "Q3 summary",
+  "x": 260,
+  "y": 80,
+  "w": 600,
+  "h": 35
+ },
+ {
+  "id": 16,
+  "role": "text",
+  "label": "\u2022 Revenue grew 18% over Q2, driven by the new team plan.",
+  "x": 260,
+  "y": 130,
+  "w": 760,
+  "h": 24
+ },
+ {
+  "id": 17,
+  "role": "text",
+  "label": "\u2022 Churn fell to 2.1%, the lowest since launch.",
+  "x": 260,
+  "y": 160,
+  "w": 760,
+  "h": 24
+ },
+ {
+  "id": 18,
+  "role": "text",
+  "label": "\u2022 Support tickets rose 30% after the September release.",
+  "x": 260,
+  "y": 190,
+  "w": 760,
+  "h": 24
+ },
+ {
+  "id": 19,
+  "role": "text",
+  "label": "\u2022 Next quarter: ship offline mode and reduce ticket volume.",
+  "x": 260,
+  "y": 220,
+  "w": 760,
+  "h": 24
+ },
+ {
+  "id": 20,
+  "role": "text",
+  "label": "Export settings",
+  "x": 1100,
+  "y": 80,
+  "w": 300,
+  "h": 24
+ },
+ {
+  "id": 21,
+  "role": "popup",
+  "label": "Format: PDF",
+  "x": 1100,
+  "y": 114,
+  "w": 220,
+  "h": 26
+ },
+ {
+  "id": 22,
+  "role": "checkbox",
+  "label": "Include comments",
+  "x": 1100,
+  "y": 158,
+  "w": 220,
+  "h": 22
+ },
+ {
+  "id": 23,
+  "role": "checkbox",
+  "label": "Password protect",
+  "x": 1100,
+  "y": 188,
+  "w": 220,
+  "h": 22
+ },
+ {
+  "id": 24,
+  "role": "slider",
+  "label": "Image quality",
+  "x": 1100,
+  "y": 236,
+  "w": 220,
+  "h": 24
+ },
+ {
+  "id": 25,
+  "role": "text",
+  "label": "Image quality",
+  "x": 1100,
+  "y": 210,
+  "w": 200,
+  "h": 20
+ },
+ {
+  "id": 26,
+  "role": "text",
+  "label": "Revenue by month",
+  "x": 260,
+  "y": 300,
+  "w": 300,
+  "h": 24
+ },
+ {
+  "id": 27,
+  "role": "text",
+  "label": "Apr",
+  "x": 285,
+  "y": 604,
+  "w": 50,
+  "h": 20
+ },
+ {
+  "id": 28,
+  "role": "text",
+  "label": "May",
+  "x": 355,
+  "y": 604,
+  "w": 50,
+  "h": 20
+ },
+ {
+  "id": 29,
+  "role": "text",
+  "label": "Jun",
+  "x": 425,
+  "y": 604,
+  "w": 50,
+  "h": 20
+ },
+ {
+  "id": 30,
+  "role": "text",
+  "label": "Jul",
+  "x": 495,
+  "y": 604,
+  "w": 50,
+  "h": 20
+ },
+ {
+  "id": 31,
+  "role": "text",
+  "label": "Aug",
+  "x": 565,
+  "y": 604,
+  "w": 50,
+  "h": 20
+ },
+ {
+  "id": 32,
+  "role": "text",
+  "label": "Sep",
+  "x": 635,
+  "y": 604,
+  "w": 50,
+  "h": 20
+ },
+ {
+  "id": 33,
+  "role": "button",
+  "label": "Delete draft",
+  "x": 260,
+  "y": 820,
+  "w": 120,
+  "h": 28
+ }
+]

@@ -1,0 +1,49 @@
+{
+ "marks": [
+  {
+   "kind": "board",
+   "at": 0,
+   "nodes": [
+    {
+     "id": "text",
+     "text": "Your words"
+    },
+    {
+     "id": "tok",
+     "text": "Tokens"
+    },
+    {
+     "id": "net",
+     "text": "Transformer (attention layers)"
+    },
+    {
+     "id": "prob",
+     "text": "Next-token probabilities"
+    },
+    {
+     "id": "out",
+     "text": "Pick one, repeat"
+    }
+   ],
+   "edges": [
+    {
+     "from": "text",
+     "to": "tok",
+     "text": "split"
+    },
+    {
+     "from": "tok",
+     "to": "net"
+    },
+    {
+     "from": "net",
+     "to": "prob"
+    },
+    {
+     "from": "prob",
+     "to": "out"
+    }
+   ]
+  }
+ ]
+}

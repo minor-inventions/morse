@@ -69,7 +69,7 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
 | `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pin-models.py` (re-pins the speech models, ADR 0014) |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
-| `Tools/speech-bench/`, `research/` | Throwaway measuring tools (speech engines; `research/wake-word/` for the wake word, with `livekit/train.sh` to train it and `stage/` to bench the app's stage; `research/asr-cohere/` for Cohere Transcribe), never linked into the app |
+| `Tools/speech-bench/`, `research/` | Throwaway measuring tools (speech engines; `research/wake-word/` for the wake word, with `livekit/train.sh` to train it and `stage/` to bench the app's stage; `research/asr-cohere/` for Cohere Transcribe; `research/assistant/` for the assistant, with the drawing prototype), never linked into the app |
 | `evals/` | Test sets: what `say` speaks, the expected text, the code words that must be exact |
 | `project.yml` | XcodeGen spec. `just gen` makes `Morse.xcodeproj`, which is not committed. **Never edit the .xcodeproj** |
 | `.agents/skills/` | Dev workflow skills (`.claude/skills` links here). Index: `.agents/skills/README.md` |
