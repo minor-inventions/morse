@@ -303,6 +303,41 @@ prose set's expectations change, or a rule writes small numbers out in prose pla
 the code-words stage and rules would need a pass on Cohere's style (`PyTest`, `content-type`,
 "add published"), measured with `just eval` the same way #91 was.
 
+## In the app, through MLX in Swift (ADR 0030)
+
+Savi picked option 3 of ADR 0021. Nano now runs in Morse itself as `CohereSpeech`, on
+`mlx-audio-swift` 0.2.2 and `mlx-swift` 0.33.1, with the 8-bit MLX weights downloaded by
+Morse at a pinned commit. Measured on the same Mac mini, other sessions sharing it:
+
+| | Parakeet Clean | Cohere Nano, MLX in Swift |
+|---|---|---|
+| Transcribe a 5 s clip, 20 runs (p50 / p95) | 64 / 99 ms | 63 / 64 ms |
+| Model open: hashes checked, warmed up | 638 ms | 962–1,059 ms |
+| First GPU call on a fresh install | – | about 3.8 s (Metal compiles its shaders once; the warm-up in the open pays it) |
+| Memory over 300 dictations | flat | flat: 0.000 MB more per dictation |
+| Memory with the model loaded | – | about 660 MB more, back within ~2 s of switching away |
+
+MLX's buffer cache is capped at 128 MB: the same speed as no cap, where no cache at all
+made each call twice as slow. Swift was faster than the Python port measured above (39 /
+46 ms on 3 s clips there, 63 / 64 ms on 5 s clips here) once warm.
+
+Nano writes numbers as digits and some code as words run together. A style step
+(`TextRules.cohere`) puts it back into Parakeet's form before the other stages, and the
+word list now matches a listed phrase written as one word ("PyTest", "appmodel.swift") or
+glued onto the word before it ("OpenStatusView.swift"). With those, `just scoreboard`:
+
+| | Parakeet | Nano |
+|---|---|---|
+| WER, synthetic / holdout | 13.9 / 20.4% | 11.1 / 16.1% |
+| WER outside code words | 3.1 / 5.4% | 4.3 / 4.7% |
+| Code words misheard | 6 / 10 | 3 / 5 |
+| Prose WER | 3.8% | 1.9% |
+| Fast file names wrong, names around | 3 of 14 | 4 of 14 |
+
+Nano's four fast misses are words it heard differently ("clock code.swift" for
+ClaudeCode.swift, "near Mrs. Dot Swift", "PillPanel.width") or ran together
+("debugkey monitor.swift"); which ones change with the voice.
+
 ## Not done
 
 - Savi's own voice. Every number here is `say` audio, clean and accent-free. The mishearing
@@ -312,7 +347,8 @@ the code-words stage and rules would need a pass on Cohere's style (`PyTest`, `c
 - Fast speech is `say` and time-stretched `say`. A person talking fast also slurs and
   drops sounds, which neither does.
 - The leak wasn't chased into FluidAudio or reported there.
-- Live release → paste with Cohere wasn't measured; the app can't load it.
+- Live release → paste with Nano picked (`just live-test`) wasn't measured; the in-app
+  numbers above are from the pipeline without the app around it.
 
 ## Rerun
 

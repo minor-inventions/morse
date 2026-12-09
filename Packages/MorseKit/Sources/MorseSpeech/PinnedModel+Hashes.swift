@@ -272,4 +272,14 @@ extension PinnedModel {
             "us_lexicon_cache.json": .init(
                 10444631, "6b36ba313202227d6914ad32cd684a0304bd2757e9ec4158ea7bc36ec40e224e"),
         ])
+    static let cohereNano = PinnedModel(
+        repo: "mlx-community/cohere-transcribe-2.0-nano-8bit", revision: "a672c2ff33b580749bd81473b4526a1a0b021e9f",
+        folder: "cohere-transcribe-2.0-nano-8bit",
+        files: [
+            "config.json": .init(2422, "1d19bb6e8606415cc7471971fc8dd9fb06793167c2205a926584f1e98a73bc59"),
+            "model.safetensors": .init(564756357, "f2f6c7d47702ff49b4b17d94f1876d92e136d6abfd74cc2364ddf0769764790f"),
+            "processor_config.json": .init(1187, "c6b8badb39b4621af0348edf9c2fca088ff178d8b6e664933c5023ced493b773"),
+            "tokenizer.json": .init(1816684, "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5"),
+            "tokenizer_config.json": .init(4238, "9acb489676f6933e83f121cb0974d1f055b283dca5b7bf7c99cc647c7942abc3"),
+        ])
 }

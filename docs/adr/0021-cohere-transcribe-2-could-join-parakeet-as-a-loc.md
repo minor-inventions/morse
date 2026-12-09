@@ -1,6 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
+note: "Savi picked option 3 on 2026-12-09: Nano through MLX, opt-in; no 2B; Parakeet stays the default. Built in ADR 0030."
 deciders: [Savi]
 area: [speech, dependencies, performance]
 related: [0012, 0014, 0017, 0019]
@@ -9,7 +10,11 @@ code: [research/asr-cohere/, Tools/speech-bench/]
 
 # 21. Cohere Transcribe 2 could join Parakeet as a local speech engine; Savi picks which, if any
 
-Status: **proposed**. Nothing in the app changes. Evidence and method:
+Status: **accepted**, option 3 (Savi, 2026-12-09): Cohere Nano through MLX as a model users
+can pick, Parakeet still the default, no 2B for now. How it was built, the new dependencies
+and the numbers measured in the app's own Swift path:
+[ADR 0030](0030-cohere-nano-runs-on-mlx-in-morsespeech-as-a-spee.md). The rest of this
+record is the evidence as it stood when it was proposed. Evidence and method:
 [`docs/research/cohere-transcribe.md`](../research/cohere-transcribe.md); scripts to rerun
 it: `research/asr-cohere/`.
 

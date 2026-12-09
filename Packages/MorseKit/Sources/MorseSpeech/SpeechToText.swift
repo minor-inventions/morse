@@ -14,9 +14,15 @@ public protocol SpeechToText: Sendable {
     /// Gets ready to listen for `words`, so the next `transcribe` with the
     /// same list starts straight away. Called while the user is still talking.
     func prepare(words: WordList) async
+    /// Rules that turn the way this engine writes into the way Morse writes, run on
+    /// everything it hears before any other text stage, in every place. Parakeet's way is
+    /// Morse's, so it has none; Cohere writes "2 minutes" where Morse writes "two minutes".
+    var style: TextRules { get }
 }
 
 extension SpeechToText {
+    public var style: TextRules { .none }
+
     public func transcribe(_ samples: [Float], words: WordList) async throws -> String {
         try await transcribe(samples)
     }
