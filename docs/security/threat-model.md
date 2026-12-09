@@ -4,7 +4,8 @@ Date: 2026-12-08. Reviewed at commit `6b1d767` plus the fixes in the same PR (#7
 Updated the same day: pinned model downloads (brief 3), and the clipboard (brief 2): a
 dictation now stays on the clipboard, and only a password's paste puts the old one back.
 Then the release keychain (brief 1, ADR 0015): the signing keys move out of the login
-keychain into one that locks itself.
+keychain into one that locks itself. Updated 2026-12-09 for the assistant (section 11,
+ADR 0023–0027).
 
 Morse hears the mic, can press keys in any app, writes to the clipboard, keeps a week of
 what you said on disk, holds API keys, downloads models and updates itself. This file says
@@ -43,6 +44,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 8 | Secure input and password fields | Medium | Medium | Password-field text no longer goes to cleanup or stays on the clipboard; secure input counts only when the app in front holds it (ADR 0016) |
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
 | 10 | The release Mac and its keys | Medium | High | Later: signing keys move to a keychain that locks itself (ADR 0015), once Savi moves them |
+| 11 | The assistant: the screen to a model, answers out loud | Medium | Medium | New: built with the limits in section 11 |
 
 ## 1. Accessibility and input monitoring
 
@@ -418,6 +420,34 @@ in `docs/RELEASING.md`, "Moving the keys"; until then `just release` refuses to 
 - The notary profile stays put. It can't sign, but its app-specific password can read
   Savi's iCloud mail, contacts and calendars.
 
+## 11. The assistant
+
+**What it does.** Off until the user picks a brain. When they ask (⌥⇧Space, or the wake
+phrase and "ask"), Morse reads the front window's Accessibility text (up to 300 elements and
+12,000 characters, `MorseContext/ScreenReader.swift`), adds one screenshot only if the user
+turned that on (`ScreenPicture.swift`), sends both with the question to the brain they
+picked, and speaks the streamed answer.
+
+**Risks.**
+- *The screen goes to a cloud provider.* Whatever is in the front window (an email, a
+  document, a chat) goes with the question. Mitigation: off by default; only on a question
+  the user started; only the front window; a local brain keeps it on the Mac. The settings
+  footer says what's sent.
+- *Passwords on screen.* With secure input on or a password manager in front, Morse reads
+  and sends nothing and says so (`ScreenPrivacy.swift`, ADR 0016). Elsewhere, a password
+  field is named in the element list but its value is never read.
+- *Prompt injection from the screen.* A page can carry text written to steer the model. The
+  answer is only spoken and kept in history: never pasted, typed or acted on, so the worst
+  case is a wrong or rude answer. The system prompt marks screen text as content, not
+  instructions (`MorseModels/Assistant.swift`). This changes when v2 points and stage 3
+  acts; those need their own look.
+- *Keys and redirects.* The brain reuses the cleanup Keychain items, one per server, and the
+  same no-redirect, no-cookie connection (section 3). A local brain's address is refused
+  unless it is this Mac.
+- *Logs and history.* Logs keep timings and counts, never the question, the screen or the
+  answer. History keeps the question and answer like a dictation (ADR 0013), never the
+  screen or the picture.
+
 ## The privacy promise, checked against the code
 
 ADR 0013: *what you say stays on your Mac; the only thing that leaves is the cleanup call
@@ -431,7 +461,7 @@ you turned on.*
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent (ADR 0020). A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake pastes what's said after it, like a stray tap |
-| Network calls only for models, updates and cleanup | Holds: `just network-guard` and `just guards` | — |
+| Network calls only for models, updates and cleanup | Holds: `just network-guard` and `just guards` | The assistant, off by default, adds one call per question to the brain the user picked (ADR 0026) |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

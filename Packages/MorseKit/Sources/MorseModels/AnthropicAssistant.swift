@@ -1,0 +1,75 @@
+import Foundation
+
+/// The assistant through Anthropic's Messages API, with the key cleanup already keeps for
+/// Anthropic (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md).
+public struct AnthropicAssistant: Assistant {
+    public let model: String
+    private let key: String
+    private let http: any HTTP
+
+    public var name: String { CleanupProvider.anthropic.model(model)?.name ?? model }
+
+    public init(model: String, key: String, http: any HTTP = URLSession.cleanup) {
+        self.model = model
+        self.key = key
+        self.http = http
+    }
+
+    public func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
+        http.streamText(
+            AnthropicCleanup.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"],
+            body: body(question), timeout: OpenAICompatibleAssistant.timeout, event: Self.event, whole: Self.whole)
+    }
+
+    func body(_ question: Question) -> [String: Any] {
+        var content: [[String: Any]] = []
+        if let picture = question.screen?.picture {
+            content.append([
+                "type": "image",
+                "source": ["type": "base64", "media_type": "image/jpeg", "data": picture.base64EncodedString()],
+            ])
+        }
+        content.append(["type": "text", "text": AssistantPrompt.message(question)])
+        var body: [String: Any] = [
+            "model": model,
+            // A spoken answer is a few sentences; this only stops a runaway one.
+            "max_tokens": 1024,
+            "system": AssistantPrompt.system,
+            "messages": [["role": "user", "content": content]],
+            "stream": true,
+        ]
+        // Fast to the first word: the listed models' cleanup settings (low effort, no thinking).
+        if let listed = CleanupProvider.anthropic.model(model) {
+            if let effort = listed.effort { body["output_config"] = ["effort": effort] }
+            if let thinking = listed.thinking { body["thinking"] = ["type": thinking] }
+        }
+        return body
+    }
+
+    @Sendable static func event(_ json: [String: Any]) throws -> StreamEvent? {
+        switch json["type"] as? String {
+        case "content_block_delta":
+            let delta = json["delta"] as? [String: Any]
+            guard delta?["type"] as? String == "text_delta" else { return nil }
+            return StreamEvent(text: delta?["text"] as? String ?? "")
+        case "message_delta":
+            if (json["delta"] as? [String: Any])?["stop_reason"] as? String == "refusal" {
+                throw AssistantError.refused
+            }
+            return nil
+        case "message_stop":
+            return StreamEvent(ended: true)
+        case "error":
+            let kind = (json["error"] as? [String: Any])?["type"] as? String
+            throw kind == "overloaded_error" || kind == "rate_limit_error" ? AssistantError.busy : .cutOff
+        default:
+            return nil
+        }
+    }
+
+    @Sendable static func whole(_ reply: [String: Any]) throws -> String {
+        if reply["stop_reason"] as? String == "refusal" { throw AssistantError.refused }
+        let blocks = reply["content"] as? [[String: Any]] ?? []
+        return blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }.joined()
+    }
+}

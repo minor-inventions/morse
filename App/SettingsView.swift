@@ -7,7 +7,7 @@ import SwiftUI
 struct SettingsView: View {
     enum Section: String, CaseIterable, Identifiable {
         // "shortcuts" is the saved name of the Keys page: kept, so the window reopens there.
-        case home, shortcuts, speech, words, cleanup
+        case home, shortcuts, speech, words, cleanup, assistant
         var id: Self { self }
 
         var title: String {
@@ -17,6 +17,7 @@ struct SettingsView: View {
             case .speech: "Speech"
             case .words: "Words"
             case .cleanup: "Cleanup"
+            case .assistant: "Assistant"
             }
         }
 
@@ -27,6 +28,7 @@ struct SettingsView: View {
             case .speech: "waveform"
             case .words: "character.book.closed"
             case .cleanup: "wand.and.stars"
+            case .assistant: "bubble.left.and.text.bubble.right"
             }
         }
     }
@@ -62,6 +64,8 @@ struct SettingsView: View {
                 case .speech: SettingsPage(section.title) { SpeechModelSettings(models: model.speechModels) }
                 case .words: SettingsPage(section.title) { WordsSettings() }
                 case .cleanup: SettingsPage(section.title) { CleanupSettingsView(settings: model.cleanup) }
+                case .assistant:
+                    SettingsPage(section.title) { AssistantSettingsView(model: model, settings: model.assistant) }
                 }
             }
             .navigationTitle(section.title)

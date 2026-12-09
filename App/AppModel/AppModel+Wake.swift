@@ -64,6 +64,11 @@ extension AppModel {
 
     /// The phrase was heard: start a dictation the way a tap of the key does.
     func heard(_ wake: Wake) {
+        if phase == .looking || phase == .answering {
+            stopAnswer()
+            wakeListener?.resume()
+            return
+        }
         guard phase == .idle || phase == .problem, !trigger.isListening else {
             wakeListener?.resume()
             return

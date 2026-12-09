@@ -14,6 +14,8 @@ extension AppModel {
             case .listening: .listening
             case .working: .working
             case .problem: .problem
+            case .looking: .looking
+            case .answering: .answering
             }
         pill.key = keys.tapKey?.label ?? ""
         pill.show(

@@ -1,0 +1,77 @@
+import Foundation
+
+extension HTTP {
+    /// Posts `body` asking for a streamed reply and yields the reply's text as it arrives,
+    /// for the assistant, which speaks each sentence as soon as it's whole. Unlike
+    /// cleanup's `postStreaming`, a long answer is fine and half an answer is still worth
+    /// saying, so text is passed on at once and a reply cut off after some of it throws
+    /// `.cutOff` only at the end. Never logs bodies: they hold the question and the screen.
+    ///
+    /// `event` reads each server-sent event's JSON; `whole` reads a reply sent all at once
+    /// (some local servers ignore `stream`). Cancelling the task reading the stream cancels
+    /// the request.
+    func streamText(
+        _ url: URL, headers: [String: String], body: [String: Any], timeout: TimeInterval,
+        event: @escaping @Sendable ([String: Any]) throws -> StreamEvent?,
+        whole: @escaping @Sendable ([String: Any]) throws -> String
+    ) -> AsyncThrowingStream<String, any Error> {
+        let request: URLRequest
+        do {
+            request = try Self.request(url, headers: headers, body: body, timeout: timeout)
+        } catch {
+            return AsyncThrowingStream { $0.finish(throwing: AssistantError.cutOff) }
+        }
+        return AsyncThrowingStream { continuation in
+            let reading = Task {
+                do {
+                    try await read(request, into: continuation, event: event, whole: whole)
+                    continuation.finish()
+                } catch let error as URLError {
+                    continuation.finish(
+                        throwing: Task.isCancelled ? CancellationError() : AssistantError(CleanupError(error)))
+                } catch let error as CleanupError {
+                    continuation.finish(throwing: AssistantError(error))
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in reading.cancel() }
+        }
+    }
+
+    private func read(
+        _ request: URLRequest, into continuation: AsyncThrowingStream<String, any Error>.Continuation,
+        event: ([String: Any]) throws -> StreamEvent?, whole: ([String: Any]) throws -> String
+    ) async throws {
+        let (lines, response) = try await self.lines(request)
+        guard (200..<300).contains(response.statusCode) else {
+            var data = Data()
+            for try await line in lines { data.append(contentsOf: line.utf8) }
+            try Self.check(response.statusCode, data, refine: { _, _ in nil })
+            throw CleanupError.server(response.statusCode)
+        }
+        var streamed = false
+        var other = Data()
+        for try await line in lines {
+            guard line.hasPrefix("data:") else {
+                if !line.hasPrefix("event:"), !line.hasPrefix(":") { other.append(contentsOf: line.utf8) }
+                continue
+            }
+            streamed = true
+            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            if payload == "[DONE]" { return }
+            guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any],
+                let event = try event(json)
+            else { continue }
+            if !event.text.isEmpty { continuation.yield(event.text) }
+            if event.ended { return }
+        }
+        try Task.checkCancellation()
+        if streamed { throw AssistantError.cutOff }
+        guard let json = try? JSONSerialization.jsonObject(with: other) as? [String: Any] else {
+            throw AssistantError.cutOff
+        }
+        let reply = try whole(json)
+        if !reply.isEmpty { continuation.yield(reply) }
+    }
+}

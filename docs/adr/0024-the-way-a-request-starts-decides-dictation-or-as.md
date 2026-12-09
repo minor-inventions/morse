@@ -1,17 +1,18 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
 deciders: [Savi]
 area: [pipeline, privacy, ui]
 supersedes: []
 extends: [0018]
 related: [0005, 0013, 0023]
-code: [docs/research/assistant.md, research/assistant/notes/intent.md]
+code: [Packages/MorseKit/Sources/MorsePipeline/Route.swift, Packages/MorseKit/Sources/MorseContext/FocusedField.swift, App/KeyMonitor.swift, docs/research/assistant.md, research/assistant/notes/intent.md]
+note: "Savi, 2026-12-09: all three calls as recommended (⌥⇧Space and \"<wake phrase>, ask …\"; nothing focused means the assistant for woken requests; no guessing model). Built in v1, except the fix phrases and the shorter end-of-question pause."
 ---
 
 # 24. The way a request starts decides dictation or assistant, never a guess from the words alone
 
-Status: **proposed**, with three calls for Savi. Research:
+Status: **accepted** 2026-12-09; Savi's calls and what v1 built are under Decided. Research:
 [`docs/research/assistant.md`](../research/assistant.md) §2 and
 `research/assistant/notes/intent.md` (42 labelled examples, sources).
 
@@ -29,7 +30,7 @@ escape ("Type …"). The two mistakes don't cost the same: pasting a question co
 (Morse never presses Return); answering a dictation sends text to a cloud model the user
 didn't mean to send, and acting on one could be irreversible.
 
-**Decision (proposed).** A request is routed by, in order:
+**Decision.** A request is routed by, in order:
 
 1. **How it was started.** A second shortcut always means the assistant; ⌥Space always
    means dictation. After the wake word, a first word of **"ask"** means the assistant and
@@ -66,6 +67,14 @@ because a question is one sentence and every pause is added to the wait for the 
    - Not now; only as a suggestion that never acts, and only if the route eval shows it
      never turns a dictation into an assistant request. *(recommended)*
    - Yes, in v1.
+
+**Decided (2026-12-09).** Savi took all three recommendations. v1 builds:
+⌥⇧Space always asks (fixed in v1, registered only while the assistant has a brain);
+"<wake phrase>, ask …" asks, using the phrase of the bundled wake model, never a hard-coded
+"Morse"; a plain wake word with nothing editable focused asks, with a text field focused it
+dictates; ⌥Space and the plain wake word into a field stay dictation. "Type …" after the
+wake phrase forces dictation. With the assistant off, everything is dictation as before.
+Not yet built: the spoken fix phrases and the shorter end-of-question pause.
 
 **Consequences.** "Hey Morse, can you explain what's on the screen?" works while reading;
 in Claude Code it pastes, and "ask" or ⌥⇧Space is the way. One more shortcut to learn, and

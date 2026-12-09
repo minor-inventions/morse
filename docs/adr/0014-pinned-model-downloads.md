@@ -52,6 +52,7 @@ models already on the Mac.
 | Parakeet Clean, Parakeet Verbatim | `FluidInference/bark-3.0-coreml` | `73b0c0da665d` |
 | Parakeet Multilingual | `FluidInference/parakeet-ultra-coreml` | `95eaa59a39d4` |
 | Word checker (CTC 110M) | `FluidInference/parakeet-ctc-110m-coreml` | `accdafd8cf8a` |
+| Kokoro voice and its pronunciation files (assistant, ADR 0027) | `FluidInference/kokoro-82m-coreml` | `2a6fab11d9a5` |
 
 **Consequences.** A model update on Hugging Face reaches users only through a Morse
 release that moves the pin. FluidAudio bumps now need a re-pin when they change which files

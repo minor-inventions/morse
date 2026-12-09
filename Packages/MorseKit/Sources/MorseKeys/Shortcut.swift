@@ -61,6 +61,8 @@ public enum Shortcut: Codable, Hashable, Sendable {
     case modifier(ModifierKey)
 
     public static let optionSpace = Shortcut.combo(key: 49, modifiers: .option)
+    /// The assistant's key, ⌥⇧Space: dictation's key with ⇧ (ADR 0024).
+    public static let askKey = Shortcut.combo(key: 49, modifiers: [.option, .shift])
     /// A combination someone can set: it needs ⌃, ⌥ or ⌘. Without one, the
     /// key (or its capital, with ⇧) could no longer be typed.
     public init?(key: Int, modifiers: Modifiers) {

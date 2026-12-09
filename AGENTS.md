@@ -59,13 +59,14 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, word lists, text rules (`docs/adr/0005-text-stages.md`), logging |
 | ↳ `MorseAudio` | Mic capture, converted to 16 kHz mono as it arrives |
 | ↳ `MorseSpeech` | `SpeechToText` protocol and its engines (Parakeet via FluidAudio today) |
-| ↳ `MorseContext` | What the user is looking at: front app, the names in the project a terminal is in (Claude Code's folder or a shell's repository, ADR 0019) or the Claude app's Code sessions work in (ADR 0022), and code names near the cursor in code places (ADR 0017); selection, screen later |
+| ↳ `MorseContext` | What the user is looking at: front app, the names in the project a terminal is in (Claude Code's folder or a shell's repository, ADR 0019) or the Claude app's Code sessions work in (ADR 0022), and code names near the cursor in code places (ADR 0017); the front window's text and picture for the assistant (ADR 0025) |
 | ↳ `MorseCodeWords` | The code-words stage: `AppModel.swift`, `SpeechToText`, `recorder.stop` from words heard right but written as English (ADR 0017), and near misses of the project's or screen's real names, a blurred "dot swift" too (ADR 0019, 0022) |
 | ↳ `MorseInsert` | Paste into the front app (the dictation stays on the clipboard; after a password, the old clipboard goes back), Accessibility check |
 | ↳ `MorseKeys` | Shortcuts, and hold-or-tap: key presses in, listen / finish / discard out |
-| ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), model list, keys in the Keychain |
+| ↳ `MorseModels` | Language models the user picks: cleanup providers (Anthropic, OpenAI-compatible), the assistant's brains (ADR 0026), model list, keys in the Keychain |
 | ↳ `MorseWake` | The wake word: LiveKit WakeWord's detector on the mic, a 3 s rolling buffer, the hand-over to the recorder, and when a woken dictation ends (ADR 0020). Model in the bundle |
-| ↳ `MorsePipeline` | Clip in, text to paste (or why not) out. The app and `just eval` both run it |
+| ↳ `MorsePipeline` | Clip in, text to paste (or why not) out, or a question for the assistant (`Route.swift`, ADR 0024). The app and `just eval` both run it |
+| ↳ `MorseVoice`, `MorseAgent` | The assistant (ADR 0023): sentences from a streamed answer, the speaker and Apple's voice; one turn from question to spoken answer. Brains are in `MorseModels`, Kokoro in `MorseSpeech`, the screen in `MorseContext` |
 | ↳ `MorseEval`, `morse-eval`, `morse-record` | Scoring, the `just eval` runner, and `just record-evals` |
 | `scripts/` | `check.sh` (`just check`) and the checks it runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pin-models.py` (re-pins the speech models, ADR 0014) |
 | `.githooks/` | `pre-push`, which runs `just check`. `just setup` turns it on |
@@ -76,8 +77,7 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | `docs/` | Plan, releasing, decisions (`docs/adr/`), research, the release scoreboard and its budgets (`docs/quality/`). Map of every doc: `docs/README.md` |
 | `SCOPE.md`, `.out-of-scope/` | What we're building now, and ideas we've said no to (with why) |
 
-Planned targets (`MorseAgent`, `MorseVoice`, `MorseOverlay`, `MorseServer`) get
-created when their stage starts, not before.
+Planned targets (`MorseOverlay`, `MorseServer`) get created when their stage starts, not before.
 
 ## How work happens
 
@@ -115,7 +115,7 @@ measured.
   or tapped on until tapped off (● shows the whole time), or the wake word turned on (the mic
   stays open; before the phrase, audio lives only in a 3 s rolling memory buffer, ADR 0020).
   What the user says stays on their Mac: history is kept locally (`docs/adr/0013-local-history.md`)
-  and dictated text never goes into logs. The only thing that leaves is the cleanup call they
+  and dictated text never goes into logs. The only things that leave are the cleanup and assistant calls they
   turned on. No network calls except model downloads and providers the user chose. A new kind
   of network call needs an ADR in `docs/adr/` (`just network-guard` checks). Text Morse pastes
   is marked transient so clipboard managers skip it. One exception: `just record-evals` stores

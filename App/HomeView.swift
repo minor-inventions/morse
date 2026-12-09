@@ -131,6 +131,14 @@ private struct Row: View {
                     .lineSpacing(Look.readingLeading)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
+                // A question to the assistant: its answer under it.
+                if let answer = entry.answer {
+                    Text(answer)
+                        .font(Look.reading)
+                        .foregroundStyle(Look.quiet)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text(entry.app.isEmpty ? "Unknown app" : entry.app)
                     .font(.system(size: 12))
                     .foregroundStyle(Look.quiet)
