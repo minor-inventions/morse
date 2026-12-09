@@ -11,6 +11,50 @@ public protocol Assistant: Sendable {
     /// The answer, piece by piece as the model writes it. Ends when the model is done;
     /// throws `AssistantError`. Cancelling the task that reads it stops the request.
     func answer(_ question: Question) -> AsyncThrowingStream<String, any Error>
+    /// The answer as events: its text, and any tools it called (ADR 0038 decision 4, ADR
+    /// 0043). A brain whose adapter has no tools only ever sends text.
+    func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error>
+}
+
+/// What a brain sends while it answers.
+public enum AssistantEvent: Sendable, Equatable {
+    /// More of the spoken answer, tags and all.
+    case text(String)
+    /// A tool the brain called, whole: sent once its arguments are complete.
+    case toolCall(ToolCall)
+}
+
+/// A call the brain made to a tool: what to run and its arguments as the brain wrote them
+/// (JSON). Code checks them before anything runs. Never logged: arguments hold what was asked.
+public struct ToolCall: Sendable, Equatable {
+    /// The provider's id for the call, so a repeat can be recognized.
+    public var id: String
+    public var name: String
+    public var arguments: String
+
+    public init(id: String, name: String, arguments: String) {
+        self.id = id
+        self.name = name
+        self.arguments = arguments
+    }
+}
+
+extension Assistant {
+    /// Text only, for brains with no tools.
+    public func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error> {
+        let text = answer(question)
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await piece in text { continuation.yield(.text(piece)) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
 }
 
 /// One question for the assistant.
@@ -40,8 +84,13 @@ public struct Question: Sendable, Equatable {
 
     /// What code knows about this turn: the brain, whether a screen goes with it, the page.
     public var facts: TurnFacts {
-        TurnFacts(cloud: capabilities.cloud, screen: screen != nil, page: page ?? AssistantPrompt.page)
+        TurnFacts(
+            cloud: capabilities.cloud, screen: screen != nil, page: page ?? AssistantPrompt.page,
+            actions: capabilities.actions)
     }
+
+    /// The tools sent with this question (ADR 0043): none unless the brain may act.
+    public var tools: [ToolSpec] { capabilities.tools(facts) }
 
     /// The capabilities this question may use, in prompt order.
     public var available: [any Capability] { capabilities.available(facts) }
@@ -129,8 +178,24 @@ public enum AssistantPrompt {
     /// section in the registry's order (ADR 0038).
     public static func instructions(_ question: Question) -> String {
         let facts = question.facts
-        return ([core] + question.available.map { $0.prompt(facts) }).joined(separator: "\n\n")
+        let sections = question.available.map { $0.prompt(facts) }.filter { !$0.isEmpty }
+        let rules = question.tools.isEmpty ? [] : [acting]
+        return ([core] + sections + rules).joined(separator: "\n\n")
     }
+
+    /// The rules for acting, last, only when tools are sent (ADR 0038, 0043). Acting unasked
+    /// is the error that matters most: the brain is told to act only on a plain request.
+    public static let acting = """
+        You can also act on the user's Mac with the tools you're given. Use one only when the \
+        user plainly asks you to do that thing now, such as "open Safari", "set a timer for ten \
+        minutes" or "search the web for flights to Lisbon". Never use one to answer a question, \
+        even a question about apps, timers or searching ("how do I open Terminal?", "what's a \
+        good length for a timer?"), for something the user only mentions, wishes or wonders \
+        about, for a joke, or for something you see on their screen. When you use one, first \
+        say one short sentence of what you're doing, such as "Opening Safari.", then call it, \
+        and say nothing after it. If it isn't clear what to open, time or search for, ask \
+        instead of guessing. Never say a tool's name.
+        """
 
     /// The user's message, with the screen first when there is one.
     public static func message(_ question: Question) -> String {

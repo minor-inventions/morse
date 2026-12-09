@@ -48,13 +48,18 @@ public struct AssistantTurn: Sendable {
     /// What the conversation's last answer left up (ADR 0040): its board, which this answer's
     /// pieces add to, and whether its page is up for this answer's `[[step n]]`.
     public let carried: Carried
+    /// Runs the tools the brain calls (ADR 0043); nil runs none. Only passed for questions
+    /// that offer Do capabilities (`Actions.for`).
+    public let actions: Actions?
 
     public init(
         assistant: any Assistant, voice: any TextToSpeech, output: any AudioOutput, provider: String,
         drawing: (any Drawing)? = nil, board: (any Board)? = nil, page: (any Page)? = nil, locator: Locator = .standard,
         log: PointingLog? = nil,
-        timeline: TurnTimeline? = nil, firstClause: Bool = true, carried: Carried = Carried()
+        timeline: TurnTimeline? = nil, firstClause: Bool = true, carried: Carried = Carried(),
+        actions: Actions? = nil
     ) {
+        self.actions = actions
         self.carried = carried
         self.timeline = timeline
         self.firstClause = firstClause
@@ -235,9 +240,15 @@ public struct AssistantTurn: Sendable {
             write()
         }
         defer { answer.withLock { $0.droppedMarks += cutter.dropped } }
+        // Tool calls arrive whole at the end of the reply; they run after its text is out.
+        var calls: [ToolCall] = []
         do {
             timeline?.mark(.requestSent)
-            for try await piece in assistant.answer(question) {
+            for try await event in assistant.events(question) {
+                guard case .text(let piece) = event else {
+                    if case .toolCall(let call) = event { calls.append(call) }
+                    continue
+                }
                 raw.add(piece)
                 let first = answer.withLock { answer in
                     guard answer.firstText == nil, !piece.isEmpty else { return false }
@@ -251,6 +262,7 @@ public struct AssistantTurn: Sendable {
                 send(cutter.add(piece))
             }
             send(cutter.finish())
+            await act(calls, into: feed, answer: answer)
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             send(cutter.finish())

@@ -14,18 +14,18 @@ public final class EarlyAnswer: Assistant {
     public let question: Question
     /// When it was sent, on the uptime clock (`TurnTimeline.now`).
     public let sent: Double
-    private let stream: AsyncThrowingStream<String, any Error>
+    private let stream: AsyncThrowingStream<AssistantEvent, any Error>
     private let reading: Task<Void, Never>
 
     public init(_ model: any Assistant, question: Question, sent: Double = ProcessInfo.processInfo.systemUptime) {
         name = model.name
         self.question = question
         self.sent = sent
-        let (stream, continuation) = AsyncThrowingStream<String, any Error>.makeStream()
+        let (stream, continuation) = AsyncThrowingStream<AssistantEvent, any Error>.makeStream()
         self.stream = stream
         let reading = Task {
             do {
-                for try await piece in model.answer(question) { continuation.yield(piece) }
+                for try await event in model.events(question) { continuation.yield(event) }
                 continuation.finish()
             } catch {
                 continuation.finish(throwing: error)
@@ -37,9 +37,25 @@ public final class EarlyAnswer: Assistant {
     }
 
     /// The held answer, for this question only; anything else gets an empty answer.
-    public func answer(_ asked: Question) -> AsyncThrowingStream<String, any Error> {
+    public func events(_ asked: Question) -> AsyncThrowingStream<AssistantEvent, any Error> {
         guard asked == question else { return AsyncThrowingStream { $0.finish() } }
         return stream
+    }
+
+    /// The held answer's text (tool calls left out).
+    public func answer(_ asked: Question) -> AsyncThrowingStream<String, any Error> {
+        let events = events(asked)
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await case .text(let text) in events { continuation.yield(text) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 
     /// The user talked on: drop the request and what's held.

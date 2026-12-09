@@ -21,6 +21,13 @@ public struct AnthropicAssistant: Assistant {
             body: body(question), timeout: OpenAICompatibleAssistant.timeout, event: Self.event, whole: Self.whole)
     }
 
+    /// With the tools the question offers (ADR 0043).
+    public func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error> {
+        http.streamEvents(
+            AnthropicCleanup.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"],
+            body: body(question), timeout: OpenAICompatibleAssistant.timeout, event: Self.event, whole: Self.whole)
+    }
+
     func body(_ question: Question) -> [String: Any] {
         var content: [[String: Any]] = []
         if let picture = AssistantPrompt.picture(question) {
@@ -40,6 +47,11 @@ public struct AnthropicAssistant: Assistant {
             "messages": Self.history(question) + [["role": "user", "content": content]],
             "stream": true,
         ]
+        // Before the system prompt in the cached prefix, in the registry's fixed order.
+        let tools = question.tools
+        if !tools.isEmpty {
+            body["tools"] = tools.map { ["name": $0.name, "description": $0.description, "input_schema": $0.schema] }
+        }
         // Fast to the first word: the listed models' cleanup settings (low effort, no thinking).
         if let listed = CleanupProvider.anthropic.model(model) {
             if let effort = listed.effort { body["output_config"] = ["effort": effort] }
@@ -61,8 +73,16 @@ public struct AnthropicAssistant: Assistant {
 
     @Sendable static func event(_ json: [String: Any]) throws -> StreamEvent? {
         switch json["type"] as? String {
+        case "content_block_start":
+            let block = json["content_block"] as? [String: Any]
+            guard block?["type"] as? String == "tool_use", let index = json["index"] as? Int else { return nil }
+            return StreamEvent(
+                tools: [.start(index: index, id: block?["id"] as? String ?? "", name: block?["name"] as? String ?? "")])
         case "content_block_delta":
             let delta = json["delta"] as? [String: Any]
+            if delta?["type"] as? String == "input_json_delta", let index = json["index"] as? Int {
+                return StreamEvent(tools: [.arguments(index: index, delta?["partial_json"] as? String ?? "")])
+            }
             guard delta?["type"] as? String == "text_delta" else { return nil }
             return StreamEvent(text: delta?["text"] as? String ?? "")
         case "message_delta":

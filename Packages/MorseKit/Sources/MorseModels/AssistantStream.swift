@@ -15,6 +15,27 @@ extension HTTP {
         event: @escaping @Sendable ([String: Any]) throws -> StreamEvent?,
         whole: @escaping @Sendable ([String: Any]) throws -> String
     ) -> AsyncThrowingStream<String, any Error> {
+        let events = streamEvents(url, headers: headers, body: body, timeout: timeout, event: event, whole: whole)
+        return AsyncThrowingStream { continuation in
+            let reading = Task {
+                do {
+                    for try await case .text(let text) in events { continuation.yield(text) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in reading.cancel() }
+        }
+    }
+
+    /// `streamText`, with the tools the brain called (ADR 0043): each call comes out whole,
+    /// once the reply is over, in the order the brain made them.
+    func streamEvents(
+        _ url: URL, headers: [String: String], body: [String: Any], timeout: TimeInterval,
+        event: @escaping @Sendable ([String: Any]) throws -> StreamEvent?,
+        whole: @escaping @Sendable ([String: Any]) throws -> String
+    ) -> AsyncThrowingStream<AssistantEvent, any Error> {
         let request: URLRequest
         do {
             request = try Self.request(url, headers: headers, body: body, timeout: timeout)
@@ -40,7 +61,7 @@ extension HTTP {
     }
 
     private func read(
-        _ request: URLRequest, into continuation: AsyncThrowingStream<String, any Error>.Continuation,
+        _ request: URLRequest, into continuation: AsyncThrowingStream<AssistantEvent, any Error>.Continuation,
         event: ([String: Any]) throws -> StreamEvent?, whole: ([String: Any]) throws -> String
     ) async throws {
         let (lines, response) = try await self.lines(request)
@@ -52,6 +73,7 @@ extension HTTP {
         }
         var streamed = false
         var other = Data()
+        var calls = ToolCalls()
         for try await line in lines {
             guard line.hasPrefix("data:") else {
                 if !line.hasPrefix("event:"), !line.hasPrefix(":") { other.append(contentsOf: line.utf8) }
@@ -59,19 +81,59 @@ extension HTTP {
             }
             streamed = true
             let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-            if payload == "[DONE]" { return }
+            if payload == "[DONE]" {
+                for call in calls.whole { continuation.yield(.toolCall(call)) }
+                return
+            }
             guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any],
                 let event = try event(json)
             else { continue }
-            if !event.text.isEmpty { continuation.yield(event.text) }
-            if event.ended { return }
+            if !event.text.isEmpty { continuation.yield(.text(event.text)) }
+            for piece in event.tools { calls.add(piece) }
+            if event.ended {
+                for call in calls.whole { continuation.yield(.toolCall(call)) }
+                return
+            }
         }
         try Task.checkCancellation()
+        // A reply cut off before it ended: its tool calls may be half written, so none runs.
         if streamed { throw AssistantError.cutOff }
         guard let json = try? JSONSerialization.jsonObject(with: other) as? [String: Any] else {
             throw AssistantError.cutOff
         }
         let reply = try whole(json)
-        if !reply.isEmpty { continuation.yield(reply) }
+        if !reply.isEmpty { continuation.yield(.text(reply)) }
+    }
+}
+
+/// A piece of a tool call as it streams: its start (id and name) or more of its arguments.
+enum ToolPiece: Equatable {
+    case start(index: Int, id: String, name: String)
+    case arguments(index: Int, String)
+}
+
+/// Tool calls put together from their pieces, by the index the provider gives each.
+struct ToolCalls {
+    private var calls: [Int: ToolCall] = [:]
+
+    mutating func add(_ piece: ToolPiece) {
+        switch piece {
+        case .start(let index, let id, let name):
+            var call = calls[index] ?? ToolCall(id: "", name: "", arguments: "")
+            if !id.isEmpty { call.id = id }
+            if !name.isEmpty { call.name = name }
+            calls[index] = call
+        case .arguments(let index, let more):
+            calls[index, default: ToolCall(id: "", name: "", arguments: "")].arguments += more
+        }
+    }
+
+    /// The calls with a name, in order; empty arguments read as `{}`.
+    var whole: [ToolCall] {
+        calls.sorted { $0.key < $1.key }.map(\.value).filter { !$0.name.isEmpty }.map { call in
+            var call = call
+            if call.arguments.trimmingCharacters(in: .whitespaces).isEmpty { call.arguments = "{}" }
+            return call
+        }
     }
 }
