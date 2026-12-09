@@ -1,5 +1,5 @@
 {
-  "originHash" : "5b06546987511ec08e9cb49b6b214c8302e735434214277d84d0c1ed43652bb6",
+  "originHash" : "de3a74ae4da7fcf0bc1ca002a3b3902598ef6994f3036140f488809226d6bbab",
   "pins" : [
     {
       "identity" : "eventsource",
@@ -17,15 +17,6 @@
       "state" : {
         "revision" : "e0c6103bc87a88d25276cad491c86e757f58c865",
         "version" : "0.18.4"
-      }
-    },
-    {
-      "identity" : "keyboardshortcuts",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sindresorhus/KeyboardShortcuts",
-      "state" : {
-        "revision" : "1aef85578fdd4f9eaeeb8d53b7b4fc31bf08fe27",
-        "version" : "2.4.0"
       }
     },
     {
@@ -53,15 +44,6 @@
       "state" : {
         "revision" : "39ec45a96a53b3cacbef38a6fbf0fb27fa6d5369",
         "version" : "1.24.2"
-      }
-    },
-    {
-      "identity" : "sparkle",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sparkle-project/Sparkle",
-      "state" : {
-        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
-        "version" : "2.10.1"
       }
     },
     {

@@ -23,12 +23,17 @@ public final class SmartTurn: TurnDetector, @unchecked Sendable {
 
     /// The file in the app: `smart-turn-v3.2-cpu.onnx` from huggingface.co/pipecat-ai/smart-turn-v3
     /// at commit f766f81d, SHA-256 2bb02631…967e4f.
+    /// Nil if the file is missing from the bundle; then `init` throws and woken questions
+    /// keep the 2 s rule (ADR 0035's fallback) instead of the app crashing.
     public static let bundled = Bundle.module.url(
-        forResource: "smart-turn-v3.2-cpu", withExtension: "onnx", subdirectory: "TurnEnd")!
+        forResource: "smart-turn-v3.2-cpu", withExtension: "onnx", subdirectory: "TurnEnd")
+
+    public struct MissingModel: Error {}
 
     /// `threshold`: 0.7, above Pipecat's 0.5: fewer questions cut off for the same wait
     /// (research/turn-taking, ADR 0035).
-    public init(url: URL = SmartTurn.bundled, threshold: Float = 0.7) throws {
+    public init(url: URL? = SmartTurn.bundled, threshold: Float = 0.7) throws {
+        guard let url else { throw MissingModel() }
         self.threshold = threshold
         session = try ORTRuntime.wrap {
             try ORTSession(
