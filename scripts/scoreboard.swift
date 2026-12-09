@@ -27,6 +27,9 @@ let synthetic = load("synthetic")
 let holdout = load("holdout")
 let prose = load("prose")
 let cleanupSet = load("cleanup")
+let syntheticNames = load("synthetic-names")
+let holdoutNames = load("holdout-names")
+let proseNames = load("prose-names")
 let live = load("live")
 let cleanup = cleanupSet?["cleanup"] as? [String: Any]
 
@@ -68,6 +71,10 @@ var metrics: [String: Double?] = [
     "syntheticCodeWordsMisheard": number(synthetic, "codeWordsMisheard"),
     "holdoutCodeWordsMisheard": number(holdout, "codeWordsMisheard"),
     "proseWERPercent": number(prose, "wordErrorRate").map { $0 * 100 },
+    // With names around (ADR 0019): the repo's for synthetic and prose, a screen's for holdout.
+    "syntheticNamesCodeWordsMisheard": number(syntheticNames, "codeWordsMisheard"),
+    "holdoutNamesCodeWordsMisheard": number(holdoutNames, "codeWordsMisheard"),
+    "proseNamesWERPercent": number(proseNames, "wordErrorRate").map { $0 * 100 },
     "transcribeP95Ms": number(synthetic, "transcribeP95Milliseconds"),
     "gateMissed": number(cleanupSet, "gateMissed"),
     "cleanupAccuracyAfterPercent": number(cleanup, "accuracyAfter").map { $0 * 100 },
@@ -105,6 +112,8 @@ print(
         + "\(pair("syntheticCodeWordsWrittenWrong", "holdoutCodeWordsWrittenWrong")) | "
         + "\(pair("syntheticCodeWordsMisheard", "holdoutCodeWordsMisheard")) | "
         + "\(show("syntheticCodeWordsWrong")) / \(show("holdoutCodeWordsWrong")) | \(show("proseWERPercent", "%.1f"))% | "
+        + "\(pair("syntheticNamesCodeWordsMisheard", "holdoutNamesCodeWordsMisheard")) | "
+        + "\(show("proseNamesWERPercent", "%.1f"))% | "
         + "\(show("gateMissed")) | \(cleanupModel) | "
         + (cleanup == nil
             ? "not run | not run | not run |"

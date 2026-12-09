@@ -17,7 +17,7 @@ import MorseCore
 ///   leaves the words as said.
 /// It never writes over what a word list wrote (the user's and the project's exact
 /// matches), and records its edits as `nearMiss`, never the words.
-/// docs/adr/0019-code-words-the-speech-model-misheard-are-matched-to-real-names.md
+/// docs/adr/0019-misheard-code-words-are-matched-to-real-names-in.md
 public struct NearMisses: Sendable {
     /// The source its changes are recorded as. Later stages don't write inside them.
     public static let source = TextRules.nearMiss

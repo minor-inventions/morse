@@ -265,7 +265,7 @@ public struct Pipeline: Sendable {
         let rulesStarted = ContinuousClock.now
         // Real names the model almost heard ("app modal dot switch" → AppModel.swift), from
         // the context's names only: never the starter list's or the user's
-        // (docs/adr/0019-code-words-the-speech-model-misheard-are-matched-to-real-names.md).
+        // (docs/adr/0019-misheard-code-words-are-matched-to-real-names-in.md).
         let matched = trace.measure("near misses") {
             guard nearMisses, Place.code.contains(context.place) else { return spelled }
             // Names stay for this one dictation (ADR 0017): the matcher goes once it's used.
