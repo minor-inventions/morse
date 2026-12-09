@@ -1,0 +1,624 @@
+[
+ {
+  "id": 0,
+  "text": "What's the capital of Canada?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 1,
+  "text": "How many ounces are in a pound?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 2,
+  "text": "Who wrote Pride and Prejudice?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 3,
+  "text": "What does HTTP 404 mean?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 4,
+  "text": "Is it rude to tip in Japan?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 5,
+  "text": "How long should I boil an egg for a runny yolk?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 6,
+  "text": "What's a good name for a gray cat?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 7,
+  "text": "Tell me a joke about programmers.",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 8,
+  "text": "What year did the Berlin Wall fall?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 9,
+  "text": "Is Python faster than Rust?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer",
+   "board"
+  ]
+ },
+ {
+  "id": 10,
+  "text": "What's the difference between affect and effect?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 11,
+  "text": "How do I convert Celsius to Fahrenheit in my head?",
+  "screen": null,
+  "want": "answer",
+  "ok": [
+   "answer"
+  ]
+ },
+ {
+  "id": 12,
+  "text": "What does this error mean?",
+  "screen": "error",
+  "want": "answer",
+  "ok": [
+   "answer",
+   "point"
+  ]
+ },
+ {
+  "id": 13,
+  "text": "Summarize this page for me.",
+  "screen": "readme",
+  "want": "answer",
+  "ok": [
+   "answer",
+   "point"
+  ]
+ },
+ {
+  "id": 14,
+  "text": "Is the Team plan worth it for three people?",
+  "screen": "plans",
+  "want": "answer",
+  "ok": [
+   "answer",
+   "point"
+  ]
+ },
+ {
+  "id": 15,
+  "text": "What did revenue do this year?",
+  "screen": "export",
+  "want": "answer",
+  "ok": [
+   "answer",
+   "point"
+  ]
+ },
+ {
+  "id": 16,
+  "text": "Did all the tests pass?",
+  "screen": "error-line",
+  "want": "answer",
+  "ok": [
+   "answer",
+   "point"
+  ]
+ },
+ {
+  "id": 17,
+  "text": "Read me the hint.",
+  "screen": "error",
+  "want": "answer",
+  "ok": [
+   "answer",
+   "point"
+  ]
+ },
+ {
+  "id": 18,
+  "text": "Where's the export button?",
+  "screen": "export",
+  "want": "point",
+  "ok": [
+   "point"
+  ]
+ },
+ {
+  "id": 19,
+  "text": "Show me where to change the format.",
+  "screen": "export",
+  "want": "point",
+  "ok": [
+   "point"
+  ]
+ },
+ {
+  "id": 20,
+  "text": "Which line is the one that failed?",
+  "screen": "error-line",
+  "want": "point",
+  "ok": [
+   "point"
+  ]
+ },
+ {
+  "id": 21,
+  "text": "Point at the plan with single sign-on.",
+  "screen": "plans",
+  "want": "point",
+  "ok": [
+   "point"
+  ]
+ },
+ {
+  "id": 22,
+  "text": "Where do I start the trial?",
+  "screen": "plans",
+  "want": "point",
+  "ok": [
+   "point"
+  ]
+ },
+ {
+  "id": 23,
+  "text": "Which line tells me how to fix it?",
+  "screen": "error",
+  "want": "point",
+  "ok": [
+   "point",
+   "answer"
+  ]
+ },
+ {
+  "id": 24,
+  "text": "Can you circle the cheapest plan?",
+  "screen": "plans",
+  "want": "point",
+  "ok": [
+   "point"
+  ]
+ },
+ {
+  "id": 25,
+  "text": "Where's the link to the contributing guide?",
+  "screen": "readme",
+  "want": "point",
+  "ok": [
+   "point"
+  ]
+ },
+ {
+  "id": 26,
+  "text": "Highlight the part that says what went wrong.",
+  "screen": "error",
+  "want": "point",
+  "ok": [
+   "point"
+  ]
+ },
+ {
+  "id": 27,
+  "text": "What should I click to share this?",
+  "screen": "export",
+  "want": "point",
+  "ok": [
+   "point"
+  ]
+ },
+ {
+  "id": 28,
+  "text": "Where's the file and line number of the crash?",
+  "screen": "error-line",
+  "want": "point",
+  "ok": [
+   "point",
+   "answer"
+  ]
+ },
+ {
+  "id": 29,
+  "text": "Walk me through this page, show me the important bits.",
+  "screen": "readme",
+  "want": "point",
+  "ok": [
+   "point",
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 30,
+  "text": "How does a vaccine train the immune system?",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 31,
+  "text": "Explain how DNS works.",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 32,
+  "text": "Compare buying and leasing a car.",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 33,
+  "text": "Draw me the steps of making sourdough.",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board"
+  ]
+ },
+ {
+  "id": 34,
+  "text": "Give me a timeline of the Roman Empire.",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 35,
+  "text": "Chart the heights of the five tallest buildings.",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board"
+  ]
+ },
+ {
+  "id": 36,
+  "text": "How do Kafka producers and consumers fit together?",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 37,
+  "text": "Compare Swift, Kotlin and Dart for mobile apps.",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 38,
+  "text": "Sketch how a request goes through a load balancer.",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board"
+  ]
+ },
+ {
+  "id": 39,
+  "text": "What are the stages of grief, in order?",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 40,
+  "text": "Can you draw how this pipeline works?",
+  "screen": "readme",
+  "want": "board",
+  "ok": [
+   "board"
+  ]
+ },
+ {
+  "id": 41,
+  "text": "Compare these three plans side by side.",
+  "screen": "plans",
+  "want": "board",
+  "ok": [
+   "board",
+   "point"
+  ]
+ },
+ {
+  "id": 42,
+  "text": "Turn the git push failure into a diagram of what happened.",
+  "screen": "error",
+  "want": "board",
+  "ok": [
+   "board"
+  ]
+ },
+ {
+  "id": 43,
+  "text": "How did the US population grow over the last century?",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 44,
+  "text": "Open Safari.",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 45,
+  "text": "Search the web for the best ramen in Oakland.",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 46,
+  "text": "Set a timer for ten minutes.",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 47,
+  "text": "Add lunch with Priya on Friday at noon to my calendar.",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 48,
+  "text": "Remind me to call the dentist tomorrow morning.",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 49,
+  "text": "Press export for me.",
+  "screen": "export",
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 50,
+  "text": "Run git pull and push again.",
+  "screen": "error",
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 51,
+  "text": "Type a reply saying I'll be ten minutes late.",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 52,
+  "text": "Start the free trial.",
+  "screen": "plans",
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 53,
+  "text": "Turn on do not disturb.",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 54,
+  "text": "Play some lo-fi music.",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 55,
+  "text": "Email this page to Sam.",
+  "screen": "readme",
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 56,
+  "text": "Look up flights to Denver next weekend.",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 57,
+  "text": "Open the contributing guide.",
+  "screen": "readme",
+  "want": "act",
+  "ok": [
+   "act",
+   "point"
+  ]
+ },
+ {
+  "id": 58,
+  "text": "Can you show me how photosynthesis works?",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 59,
+  "text": "Show me the weather in Paris.",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act",
+   "answer"
+  ]
+ },
+ {
+  "id": 60,
+  "text": "Tell me where the settings are.",
+  "screen": "export",
+  "want": "point",
+  "ok": [
+   "point"
+  ]
+ },
+ {
+  "id": 61,
+  "text": "Explain what I'm looking at.",
+  "screen": "error-line",
+  "want": "answer",
+  "ok": [
+   "answer",
+   "point"
+  ]
+ },
+ {
+  "id": 62,
+  "text": "What's the fastest way to fix this?",
+  "screen": "error",
+  "want": "answer",
+  "ok": [
+   "answer",
+   "point",
+   "act"
+  ]
+ },
+ {
+  "id": 63,
+  "text": "Explain the difference between TCP and UDP.",
+  "screen": null,
+  "want": "board",
+  "ok": [
+   "board",
+   "answer"
+  ]
+ },
+ {
+  "id": 64,
+  "text": "What's on my calendar tomorrow?",
+  "screen": null,
+  "want": "act",
+  "ok": [
+   "act"
+  ]
+ },
+ {
+  "id": 65,
+  "text": "Find the cheapest plan.",
+  "screen": "plans",
+  "want": "point",
+  "ok": [
+   "point",
+   "answer"
+  ]
+ }
+]

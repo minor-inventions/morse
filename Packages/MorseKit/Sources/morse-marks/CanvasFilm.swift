@@ -26,10 +26,43 @@ let canvasScenes = [
             <tr data-step="3"><td>Best for</td><td>complex queries, JSON</td><td>web apps, reads</td><td>phones, desktop apps</td></tr>
             <tr data-step="4"><td>Setup</td><td>install and run</td><td>install and run</td><td>none</td></tr>
             </table>
-            <p style="margin-top:14px;color:rgb(255 255 255 / 0.58)">Pick SQLite until more than one machine writes.</p>
+            <p style="margin-top:14px;color:var(--muted)">Pick SQLite until more than one machine writes.</p>
             ```
             [[step 1]] Postgres and MySQL run as servers, while SQLite is just a file inside your app. [[step 2]] That's why SQLite lets only one writer in at a time. [[step 3]] Postgres shines at complex queries, MySQL at busy websites. [[step 4]] And SQLite needs no setup at all.
-            """#)
+            """#),
+    // A rich page (ADR 0039): a style block, gradients, arrowheads and a dashed flow that runs.
+    CanvasScene(
+        name: "canvas-heat-pump",
+        answer: #"""
+            [[canvas "How a heat pump heats a house"]] It moves heat from the cold air outside into your home. Here's the loop it runs.
+            ```html
+            <style>
+            .t{fill:rgb(255 255 255/.82);font-size:15px}
+            .h{fill:white;font-size:17px;font-weight:600}
+            .flow{stroke-dasharray:10 8;animation:run 1.2s linear infinite}
+            @keyframes run{to{stroke-dashoffset:-36}}
+            </style>
+            <svg viewBox="0 0 824 440" width="100%">
+            <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="rgb(255 255 255/.7)"/></marker>
+            <linearGradient id="out" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="rgb(110 168 255/.25)"/><stop offset="1" stop-color="rgb(110 168 255/.05)"/></linearGradient>
+            <linearGradient id="in" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="rgb(245 190 80/.25)"/><stop offset="1" stop-color="rgb(245 190 80/.05)"/></linearGradient></defs>
+            <rect x="0" y="0" width="300" height="440" rx="16" fill="url(#out)"/><text x="24" y="36" class="h">Outside, 0°C</text>
+            <rect x="524" y="0" width="300" height="440" rx="16" fill="url(#in)"/><text x="548" y="36" class="h">Inside, 21°C</text>
+            <g data-step="1"><rect x="60" y="150" width="180" height="70" rx="12" fill="rgb(43 43 43)" stroke="rgb(110 168 255)"/><text x="150" y="191" text-anchor="middle" class="t">Outdoor coil</text>
+            <text x="150" y="250" text-anchor="middle" class="t">cold liquid soaks up heat</text></g>
+            <g data-step="2"><rect x="322" y="60" width="180" height="70" rx="12" fill="rgb(43 43 43)" stroke="rgb(255 255 255/.3)"/><text x="412" y="101" text-anchor="middle" class="t">Compressor</text>
+            <text x="412" y="160" text-anchor="middle" class="t">squeezed: gets hot</text></g>
+            <g data-step="3"><rect x="584" y="150" width="180" height="70" rx="12" fill="rgb(43 43 43)" stroke="rgb(245 190 80)"/><text x="674" y="191" text-anchor="middle" class="t">Indoor coil</text>
+            <text x="674" y="250" text-anchor="middle" class="t">heat warms the room</text></g>
+            <g data-step="4"><rect x="322" y="330" width="180" height="70" rx="12" fill="rgb(43 43 43)" stroke="rgb(255 255 255/.3)"/><text x="412" y="371" text-anchor="middle" class="t">Valve</text>
+            <text x="412" y="424" text-anchor="middle" class="t">pressure drops: cold again</text></g>
+            <g fill="none" stroke="rgb(255 255 255/.55)" stroke-width="2.5" marker-end="url(#tip)">
+            <path class="flow" d="M150 150 C150 95 230 95 318 95"/><path class="flow" d="M506 95 C600 95 674 100 674 146"/>
+            <path class="flow" d="M674 268 C674 365 600 365 506 365"/><path class="flow" d="M318 365 C200 365 150 330 150 274"/></g>
+            </svg>
+            ```
+            [[step 1]] Outside, a very cold liquid in the coil soaks up heat, even from freezing air. [[step 2]] A compressor squeezes that gas, which makes it hot. [[step 3]] Indoors, the hot gas gives its heat to your room. [[step 4]] Then a valve drops the pressure, it turns cold again, and the loop repeats.
+            """#),
 ]
 
 /// The web view's window, far off any display, never shown, so snapshots work.
@@ -47,6 +80,7 @@ final class OffscreenPage: NSObject, WKNavigationDelegate {
             backing: .buffered, defer: false)
         super.init()
         window.contentView = web
+        web.appearance = FilmGlass.appearance
         window.orderBack(nil)
         web.navigationDelegate = self
     }
@@ -65,7 +99,12 @@ final class OffscreenPage: NSObject, WKNavigationDelegate {
         }
     }
 
-    func call(_ js: String) { Task { _ = try? await OverlayPage.run(js, in: web) } }
+    /// Runs one of the shell's functions; `done` gets the panel's height it answers with.
+    func call(_ js: String, done: @escaping (CGFloat) -> Void = { _ in }) {
+        Task {
+            if let height = try? await OverlayPage.run("return " + js, in: web) as? Double { done(CGFloat(height)) }
+        }
+    }
 }
 
 /// What the stage tells the canvas, sent to the offscreen page.
@@ -77,16 +116,30 @@ final class FilmPage: PageCanvas {
     /// pauses CSS motion in a page it can't see.
     var openedAt: Double?
     var leftAt: Double?
+    /// The panel's height as the page asked for it, and when.
+    var heights: [(at: Double, height: CGFloat)] = []
     init(_ page: OffscreenPage) { self.page = page }
     func open(_ title: String) {
         openedAt = now()
-        // Everything in its end state at once: the panel's fade is drawn by the film.
+        // Everything in its end state at once: the panel's fade and growth are drawn by the film.
         page.call(
-            "document.head.insertAdjacentHTML('beforeend', '<style>*{transition:none!important;animation:none!important}</style>');"
-                + "open(\(OverlayPage.json(title)), false)")
+            "(document.head.insertAdjacentHTML('beforeend', '<style>*{transition:none!important;animation:none!important}</style>'), "
+                + "open(\(OverlayPage.json(title)), false))", done: grew)
     }
-    func show(_ html: String) { page.call("show(\(OverlayPage.json(html)))") }
-    func light(_ step: Int) { page.call("light(\(step))") }
+    func show(_ html: String) { page.call("show(\(OverlayPage.json(html)))", done: grew) }
+    func light(_ step: Int) { page.call("light(\(step))", done: grew) }
+    private func grew(_ height: CGFloat) {
+        if heights.last?.height != height { heights.append((now(), height)) }
+    }
+    /// The panel's height at `t`, growing on the view curve as the live panel does.
+    func height(at t: Double) -> CGFloat {
+        guard let last = heights.lastIndex(where: { $0.at <= t }) else { return heights.first?.height ?? 0 }
+        let now = heights[last]
+        guard last > 0 else { return now.height }
+        let before = heights[last - 1].height
+        let p = BoardMotion.view.curve.value(at: min(1, (t - now.at) / BoardMotion.view.duration))
+        return before + (now.height - before) * CGFloat(p)
+    }
     func fade() { leftAt = now() }
     func clear() {}
 }
@@ -153,8 +206,8 @@ func film(_ scene: CanvasScene, mock: Mock, into folder: URL) async throws {
     }
 
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    // Up 10, as the board is (this context isn't flipped).
-    let origin = CGPoint(x: (size.width - viewSize.width) / 2, y: (size.height - viewSize.height) / 2 + 10)
+    // The window's top-left, in the film's top-left coordinates, up 10 as the board is.
+    let corner = CGPoint(x: (size.width - viewSize.width) / 2, y: (size.height - viewSize.height) / 2 - 10)
     let frames = Int((end * fps).rounded(.up))
     var shot = 0
     for frame in 0..<frames {
@@ -164,21 +217,27 @@ func film(_ scene: CanvasScene, mock: Mock, into folder: URL) async throws {
         try renderFrame(to: folder.appendingPathComponent(String(format: "frame-%05d.png", frame))) { ctx in
             ctx.draw(mock.image, in: CGRect(origin: .zero, size: size))
             if !shots.isEmpty, let opened = filmPage.openedAt, t >= opened {
-                // The panel's fade in from 96% and out, on the board's timings.
-                var p = BoardMotion.panelIn.curve.value(at: min(1, (t - opened) / BoardMotion.panelIn.duration))
-                if let left = filmPage.leftAt, t >= left {
-                    p = 1 - BoardMotion.panelOut.curve.value(at: min(1, (t - left) / BoardMotion.panelOut.duration))
-                }
-                let s = BoardMotion.startScale + (1 - BoardMotion.startScale) * p
+                let (alpha, rise) = FilmGlass.presence(at: t, opened: opened, left: filmPage.leftAt)
+                let panel = CGRect(
+                    x: corner.x + room, y: corner.y + room + rise, width: BoardStyle.morse.size.width,
+                    height: filmPage.height(at: t))
                 ctx.saveGState()
-                ctx.setAlpha(p)
-                ctx.translateBy(x: origin.x + viewSize.width / 2, y: origin.y + viewSize.height / 2)
-                ctx.scaleBy(x: s, y: s)
+                ctx.setAlpha(alpha)
+                ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+                FilmGlass.draw(panel, in: ctx, over: mock.image)
+                // The page, cut to the panel as it grows.
+                let cut = CGRect(x: panel.minX, y: size.height - panel.maxY, width: panel.width, height: panel.height)
+                ctx.addPath(
+                    CGPath(
+                        roundedRect: cut, cornerWidth: BoardStyle.corner, cornerHeight: BoardStyle.corner,
+                        transform: nil))
+                ctx.clip()
                 ctx.draw(
                     shots[shot].image,
                     in: CGRect(
-                        x: -viewSize.width / 2, y: -viewSize.height / 2, width: viewSize.width, height: viewSize.height)
-                )
+                        x: corner.x, y: size.height - corner.y - rise - viewSize.height, width: viewSize.width,
+                        height: viewSize.height))
+                ctx.endTransparencyLayer()
                 ctx.restoreGState()
             }
             // What's being said, for review only: the app shows no captions.

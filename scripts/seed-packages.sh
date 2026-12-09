@@ -4,6 +4,8 @@
 # crawl for hours). Copies with `cp -c` (APFS clones: instant, no extra disk). Only fills
 # places that are empty; the build still resolves to the pinned versions in Package.resolved,
 # so a copy that's a little behind just gets updated, not trusted. No network, no prompts.
+# Copied package state names the donor's folders; `rehome` points it back at this checkout,
+# so removing the donor later (scripts/reclaim-scan.sh) doesn't break this one's build.
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
@@ -54,3 +56,14 @@ for d in "${spm_dirs[@]}"; do
     done
     echo "seed-packages: $d from ${donor#"$HOME"/}"
 done
+
+# Package state stores absolute paths. Point every one that names another checkout's build
+# folders at this checkout's own copy. Runs every time, so it also repairs older seeds.
+rehome() {
+    local f
+    for f in "${xcode_dirs[@]/%//SourcePackages/workspace-state.json}" "${spm_dirs[@]/%//workspace-state.json}"; do
+        [ -f "$f" ] || continue
+        ROOT="$root" perl -pi -e 's#"[^"]*?(?=/(?:\.build/xcode[^/"]*/SourcePackages|Packages/MorseKit/\.build|Tools/speech-bench/\.build)/)#"$ENV{ROOT}#g' "$f"
+    done
+}
+rehome
