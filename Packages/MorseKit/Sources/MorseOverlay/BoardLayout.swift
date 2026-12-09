@@ -131,7 +131,8 @@ public struct BoardLayout: Sendable {
                     let rect = CGRect(
                         x: Self.labelColumn + CGFloat(index) * width, y: rowY, width: width, height: height)
                     items.append(
-                        Placed(item: .cell(rect: rect, text: cell, header: false, rule: false), step: step, order: order))
+                        Placed(
+                            item: .cell(rect: rect, text: cell, header: false, rule: false), step: step, order: order))
                 }
                 rowY += height
                 order += 1

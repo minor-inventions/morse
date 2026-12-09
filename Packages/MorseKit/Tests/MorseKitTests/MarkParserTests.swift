@@ -59,7 +59,8 @@ import Testing
         "Malformed marks are dropped, not spoken and not drawn",
         arguments: [
             "[[circle]]", "[[circle 0]]", "[[circle -3]]", "[[circle twelve]]", "[[circle 1.5]]", "[[wiggle 3]]",
-            "[[node t]]", "[[edge a]]", "[[board pie \"x\"]]", "[[label 4]]", "[[circle 3 \"a\" \"b\"]]", "[[arrow 3 \"unclosed]]",
+            "[[node t]]", "[[edge a]]", "[[board pie \"x\"]]", "[[label 4]]", "[[circle 3 \"a\" \"b\"]]",
+            "[[arrow 3 \"unclosed]]",
             "[[point @12]]", "[[point @-4,9]]", "[[point @x,y]]", "[[clear 3]]", "[[]]", "[[ ]]",
             "[[circle 3 4 5 6]]", "[[circle ３]]",
         ])

@@ -167,9 +167,11 @@ public enum Visual {
 
         mutating func pieces(_ tags: [Tag]) -> [Piece] {
             var pieces: [Piece] = []
-            let ordered = tags.filter { if case .edge = $0 { false } else { true } } + tags.filter {
-                if case .edge = $0 { true } else { false }
-            }
+            let ordered =
+                tags.filter { if case .edge = $0 { false } else { true } }
+                + tags.filter {
+                    if case .edge = $0 { true } else { false }
+                }
             for tag in ordered {
                 if case .board = tag, kind == nil {
                     open(tag)

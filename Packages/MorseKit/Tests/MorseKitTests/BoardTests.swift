@@ -10,15 +10,21 @@ import Testing
 @Suite struct VisualTagTests {
     @Test("Every board tag is read, leniently where models slip")
     func tags() {
-        #expect(Visual.Tag(parsing: #"board flow "How a fridge stays cold""#) == .board(.flow, title: "How a fridge stays cold", unit: nil))
-        #expect(Visual.Tag(parsing: #"board chart "Revenue" "million dollars""#) == .board(.chart, title: "Revenue", unit: "million dollars"))
+        #expect(
+            Visual.Tag(parsing: #"board flow "How a fridge stays cold""#)
+                == .board(.flow, title: "How a fridge stays cold", unit: nil))
+        #expect(
+            Visual.Tag(parsing: #"board chart "Revenue" "million dollars""#)
+                == .board(.chart, title: "Revenue", unit: "million dollars"))
         #expect(Visual.Tag(parsing: #"node: c “Compressor”"#) == .node(id: "c", label: "Compressor"))
         #expect(Visual.Tag(parsing: #"edge c o "hot gas""#) == .edge(from: "c", to: "o", label: "hot gas"))
         #expect(Visual.Tag(parsing: "edge c o") == .edge(from: "c", to: "o", label: nil))
         #expect(Visual.Tag(parsing: #"event "1957" "Sputnik""#) == .event(when: "1957", what: "Sputnik"))
         #expect(Visual.Tag(parsing: #"event 1969 "Apollo 11""#) == .event(when: "1969", what: "Apollo 11"))
         #expect(Visual.Tag(parsing: #"columns "SQLite" "Postgres""#) == .columns(["SQLite", "Postgres"]))
-        #expect(Visual.Tag(parsing: #"row "Setup" "a file" "a server""#) == .row(label: "Setup", cells: ["a file", "a server"]))
+        #expect(
+            Visual.Tag(parsing: #"row "Setup" "a file" "a server""#)
+                == .row(label: "Setup", cells: ["a file", "a server"]))
         #expect(Visual.Tag(parsing: #"bar "Q3" $1,500"#) == .bar(label: "Q3", value: 1500))
         #expect(Visual.Tag(parsing: #"bar "Q3" "18%""#) == .bar(label: "Q3", value: 18))
         #expect(Visual.Tag(parsing: "focus c") == .focus(id: "c"))
@@ -56,10 +62,14 @@ import Testing
         let first = builder.add([.board(.flow, title: "T", unit: nil), .node(id: "a", label: "A")])
         #expect(first == Visual.Step(kind: .flow, title: "T", pieces: [.node(id: "a", label: "A")]))
         // An edge may name a box written after it in the same sentence; not one never drawn.
-        let second = builder.add([.edge(from: "a", to: "b", label: "x"), .node(id: "b", label: "B"), .edge(from: "b", to: "z", label: nil)])
+        let second = builder.add([
+            .edge(from: "a", to: "b", label: "x"), .node(id: "b", label: "B"), .edge(from: "b", to: "z", label: nil),
+        ])
         #expect(second?.pieces == [.node(id: "b", label: "B"), .edge(from: "a", to: "b", label: "x")])
         // A second board, a row on a flow: dropped. A box drawn again is a focus.
-        let third = builder.add([.board(.chart, title: "", unit: nil), .row(label: "r", cells: ["c"]), .node(id: "a", label: "A")])
+        let third = builder.add([
+            .board(.chart, title: "", unit: nil), .row(label: "r", cells: ["c"]), .node(id: "a", label: "A"),
+        ])
         #expect(third?.pieces == [.focus(id: "a")])
         #expect(builder.dropped == 4)
     }
@@ -77,22 +87,29 @@ import Testing
     func table() {
         var builder = Visual.Builder()
         _ = builder.add([.board(.compare, title: "", unit: nil)])
-        #expect(builder.add([.row(label: "Setup", cells: ["a", "b"])])?.pieces == [.row(label: "Setup", cells: ["a", "b"])])
-        #expect(builder.add([.row(label: "Data", cells: ["x", "y", "z"])])?.pieces == [.row(label: "Data", cells: ["x", "y"])])
+        #expect(
+            builder.add([.row(label: "Setup", cells: ["a", "b"])])?.pieces == [.row(label: "Setup", cells: ["a", "b"])])
+        #expect(
+            builder.add([.row(label: "Data", cells: ["x", "y", "z"])])?.pieces == [
+                .row(label: "Data", cells: ["x", "y"])
+            ])
         #expect(builder.add([.columns(["one", "two"])]) == nil)  // too late
     }
 }
 
 /// Board tags come out of the spoken stream and go with their sentence, like marks.
 @Suite struct BoardSentencesTests {
-    @Test("Tags go with the sentence of the first word after them, and are never spoken; tags after the last word come out on their own")
+    @Test(
+        "Tags go with the sentence of the first word after them, and are never spoken; tags after the last word come out on their own"
+    )
     func sentences() {
         var cutter = MarkedSentences()
         let answer =
             #"[[board flow "Fridge"]] [[node c "Compressor"]] A pump squeezes gas. [[node o "Coils"]] [[edge c o]] The heat escapes. [[focus c]]"#
         let sentences = cutter.add(answer) + cutter.finish()
         #expect(sentences.map(\.text) == ["A pump squeezes gas.", "The heat escapes.", ""])
-        #expect(sentences[0].visuals == [.board(.flow, title: "Fridge", unit: nil), .node(id: "c", label: "Compressor")])
+        #expect(
+            sentences[0].visuals == [.board(.flow, title: "Fridge", unit: nil), .node(id: "c", label: "Compressor")])
         #expect(sentences[1].visuals == [.node(id: "o", label: "Coils"), .edge(from: "c", to: "o", label: nil)])
         #expect(sentences[2].visuals == [.focus(id: "c")])
         #expect(cutter.dropped == 0)
@@ -151,7 +168,9 @@ final class FakeBoardCanvas: BoardCanvas {
 @Suite struct BoardLookTests {
     @Test("Under 300 ms, ease-out, from 96%, out quicker than in")
     func motion() {
-        for timing in [BoardMotion.panelIn, BoardMotion.panelOut, BoardMotion.piece, BoardMotion.stroke, BoardMotion.view] {
+        for timing in [
+            BoardMotion.panelIn, BoardMotion.panelOut, BoardMotion.piece, BoardMotion.stroke, BoardMotion.view,
+        ] {
             #expect(timing.duration <= 0.3)
         }
         #expect(BoardMotion.panelIn.curve == .easeOut && BoardMotion.piece.curve == .easeOut)
@@ -168,12 +187,18 @@ final class FakeBoardCanvas: BoardCanvas {
         switch kind {
         case .flow:
             for i in 0..<n {
-                layout.add([.node(id: "\(i)", label: label)] + (i > 0 ? [.edge(from: "\(i - 1)", to: "\(i)", label: "next step")] : []))
+                layout.add(
+                    [.node(id: "\(i)", label: label)]
+                        + (i > 0 ? [.edge(from: "\(i - 1)", to: "\(i)", label: "next step")] : []))
             }
         case .timeline: for i in 0..<n { layout.add([.event(when: "19\(60 + i)", what: label)]) }
         case .compare:
             layout.add([.columns(Array(repeating: "Option", count: Visual.mostColumns))])
-            for _ in 0..<n { layout.add([.row(label: label, cells: Array(repeating: "a longer cell here", count: Visual.mostColumns))]) }
+            for _ in 0..<n {
+                layout.add([
+                    .row(label: label, cells: Array(repeating: "a longer cell here", count: Visual.mostColumns))
+                ])
+            }
         case .chart: for i in 0..<n { layout.add([.bar(label: "Q\(i)", value: Double(i + 1) * 10)]) }
         }
         return layout
@@ -193,7 +218,10 @@ final class FakeBoardCanvas: BoardCanvas {
         var layout = BoardLayout(kind: .flow, title: "")
         layout.add([.node(id: "a", label: "Your words")])
         let first = layout.items
-        layout.add([.node(id: "b", label: "Tokens"), .node(id: "c", label: "Numbers"), .edge(from: "a", to: "b", label: nil), .edge(from: "a", to: "c", label: nil)])
+        layout.add([
+            .node(id: "b", label: "Tokens"), .node(id: "c", label: "Numbers"), .edge(from: "a", to: "b", label: nil),
+            .edge(from: "a", to: "c", label: nil),
+        ])
         for i in 0..<5 { layout.add([.node(id: "x\(i)", label: "More")]) }
         #expect(Array(layout.items.prefix(first.count)) == first)
         let boxes = layout.items.compactMap { placed -> CGRect? in
@@ -252,7 +280,10 @@ final class FakeBoard: Board {
         let running = Task { await turn.run(Question(text: "How does a fridge work?")) }
         try await until { board.calls.count == 1 }
         try await Task.sleep(for: .milliseconds(50))
-        #expect(board.calls == [.show(Visual.Step(kind: .flow, title: "Fridge", pieces: [.node(id: "c", label: "Compressor")]))])
+        #expect(
+            board.calls == [
+                .show(Visual.Step(kind: .flow, title: "Fridge", pieces: [.node(id: "c", label: "Compressor")]))
+            ])
         output.next()
         try await until { board.calls.count == 2 }
         #expect(

@@ -71,7 +71,8 @@ struct BoardPieces {
             // Above the lane the arrow runs along.
             middle = CGPoint(x: (from.minX - Self.detour + to.midX) / 2, y: (to.maxY + from.minY) / 2 - 22 - 14)
         } else if abs(from.midY - to.midY) > 1 {
-            middle = CGPoint(x: from.midX + 0.7 * (to.midX - from.midX) + 56, y: from.midY + 0.7 * (to.midY - from.midY))
+            middle = CGPoint(
+                x: from.midX + 0.7 * (to.midX - from.midX) + 56, y: from.midY + 0.7 * (to.midY - from.midY))
         } else {
             middle = CGPoint(x: (from.midX + to.midX) / 2, y: min(from.minY, to.minY) - (back ? 46 : 14))
         }
@@ -92,7 +93,8 @@ struct BoardPieces {
         let whenBox = CGRect(x: at.x - 70, y: below ? at.y - 40 : at.y + 16, width: 140, height: 24)
         let whatBox = CGRect(x: at.x - 70, y: below ? at.y + 16 : at.y - 74, width: 140, height: 58)
         painter.text(when, in: whenBox, size: 17, color: color, weight: .bold, align: .center, alpha: p)
-        painter.text(what, in: whatBox, size: 15, color: .white, weight: .medium, align: .center, alpha: p, bottom: !below)
+        painter.text(
+            what, in: whatBox, size: 15, color: .white, weight: .medium, align: .center, alpha: p, bottom: !below)
     }
 
     /// The line events sit on, reaching each new one as it arrives.
