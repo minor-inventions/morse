@@ -30,11 +30,18 @@ public struct TextRules: Sendable {
     /// The source the spelling stage writes as. Rules never edit inside its spans.
     public static let spelling = "words"
 
+    /// The source near misses of real names are written as (`NearMisses` in
+    /// MorseCodeWords). Like the spelling stage's, rules never edit inside them.
+    public static let nearMiss = "code-near-miss"
+
+    /// Sources whose spans no rule writes inside.
+    public static let protected: Set<String> = [spelling, nearMiss]
+
     /// Runs the rules that apply in `place`, each on the text the one before it left.
     public func apply(to revision: Revision, in place: Place) -> Revision {
         var revision = revision
         for rule in rules where rule.places.contains(place) {
-            revision.apply(rule.edits(revision.text), as: rule.id, protecting: [Self.spelling])
+            revision.apply(rule.edits(revision.text), as: rule.id, protecting: Self.protected)
         }
         return revision
     }

@@ -11,7 +11,7 @@ import MorseSpeech
 // how many prompts got every code word right, word accuracy, and speed.
 //
 //   morse-eval --set evals/synthetic.json [--all] [--place <place>] [--words <file>] [--project <folder>]
-//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--mine] [--json <file>] [--cleanup]
+//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
 // --all       print every prompt, not just the misses.
@@ -26,6 +26,7 @@ import MorseSpeech
 // --no-words  no word list at all, not even the starter list.
 // --no-boost  apply word lists as text replacements only, without the word checker.
 // --no-code-words  skip the code-words stage, to see what it adds.
+// --no-near-misses skip matching near misses of the project's and the screen's names.
 // --mine      your own recordings from `just record-evals` instead (Application Support).
 // --json      also write the summary as JSON, for `just scoreboard`.
 // --cleanup   also send each prompt through the cleanup model picked in Morse's Settings
@@ -72,6 +73,7 @@ func main() async throws {
     var project: WordList?
     var nearby: WordList?
     var codeWords = true
+    var nearMisses = true
     var place: Place?
     var jsonPath: String?
     var cleaning = false
@@ -118,6 +120,7 @@ func main() async throws {
             print("Nearby text: \(NearbyNames.names(in: text).count) code names → \(list.entries.count) words")
             nearby = list
         case "--no-code-words": codeWords = false
+        case "--no-near-misses": nearMisses = false
         case "--no-words": (starter, words) = (.empty, .empty)
         case "--no-boost": boosting = false
         case "--json":
@@ -133,7 +136,7 @@ func main() async throws {
         default:
             throw Failure(
                 description:
-                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --place <place>, --words <file>, --project <folder>, --nearby <file>, --no-words, --no-boost, --no-code-words, --json <file>, --cleanup."
+                    "Unknown option \(argument). Use --set <file.json>, --mine, --all, --place <place>, --words <file>, --project <folder>, --nearby <file>, --no-words, --no-boost, --no-code-words, --no-near-misses, --json <file>, --cleanup."
             )
         }
     }
@@ -158,7 +161,7 @@ func main() async throws {
     let cleanup = cleaning ? try await savedCleanup() : nil
     let pipeline = Pipeline(
         speech: speech, starter: starter, words: words, cleanup: cleanup?.engine,
-        codeWords: codeWords ? CodeWords.standard : .none)
+        codeWords: codeWords ? CodeWords.standard : .none, nearMisses: nearMisses && codeWords)
     // Project and nearby words come in through the context, as in the app; the project's win.
     let runPlace = place ?? set.place.flatMap(Place.init(rawValue:)) ?? .terminal
     let context = Context(place: runPlace, words: (nearby ?? .empty).adding(project ?? .empty))
@@ -176,6 +179,7 @@ func main() async throws {
     var gate: [GateResult] = []
     var cleaned: [CleanupResult] = []
     for (prompt, samples) in zip(set.prompts, clips) {
+        await pipeline.prepare(context)  // as the app does at key-down: the near-miss matcher is built here
         let dictation = try await pipeline.run(samples, context: context, mode: .dictate)
         let heard: String
         switch dictation.outcome {

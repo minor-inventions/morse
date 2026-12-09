@@ -1,8 +1,9 @@
 import Foundation
 import MorseCore
 
-/// Finds the project Claude Code is working on in the terminal in front, from
-/// the process tree alone: no Accessibility, no reading the screen.
+/// Finds the project the terminal in front is working in, from the process tree
+/// alone: no Accessibility, no reading the screen. Claude Code's folder first, else
+/// the folder a shell's prompt sits in.
 public struct ClaudeCodeFinder: Sendable {
     let table: any ProcessTable
 
@@ -23,7 +24,28 @@ public struct ClaudeCodeFinder: Sendable {
     /// and which tab is showing can't be told from processes; the one started
     /// most recently is taken, as the likeliest one being used.
     public func projectFolder(for app: FrontApp) -> URL? {
-        guard Self.isTerminal(app), let pid = app.pid else { return nil }
+        let (claudes, _) = search(app)
+        for claude in claudes.sorted(by: { $0.started > $1.started }) {
+            if let folder = table.workingDirectory(of: claude.pid) { return folder }
+        }
+        return nil
+    }
+
+    /// Shells people type in, by the kernel's name for them ("-zsh" for a login shell).
+    /// Not `sh` or `dash`: those mostly run scripts (`just`, build steps) in other folders.
+    static let shells: Set<String> = ["zsh", "bash", "fish", "nu", "tcsh", "ksh", "xonsh", "elvish"]
+
+    /// The working folders of the shells running in `app`, if it's a terminal: the
+    /// folder a plain prompt sits in ("~/morse $"), newest shell first. Which tab is
+    /// showing can't be told from processes, so the newest is the likeliest one in use.
+    public func shellFolders(for app: FrontApp) -> some Sequence<URL> {
+        let (_, shells) = search(app)
+        return shells.sorted(by: { $0.started > $1.started }).lazy.compactMap { table.workingDirectory(of: $0.pid) }
+    }
+
+    /// The Claude Code processes and the shells under `app`, if it's a terminal.
+    private func search(_ app: FrontApp) -> (claudes: [RunningProcess], shells: [RunningProcess]) {
+        guard Self.isTerminal(app), let pid = app.pid else { return ([], []) }
         let helpers = app.bundleID.flatMap { Self.helpers[$0] } ?? []
         let processes = table.all()
         var children: [Int32: [RunningProcess]] = [:]
@@ -31,19 +53,22 @@ public struct ClaudeCodeFinder: Sendable {
 
         var roots = [pid]
         roots += processes.filter { process in helpers.contains { process.name.hasPrefix($0) } }.map(\.pid)
-        var found: [RunningProcess] = []
+        var claudes: [RunningProcess] = []
+        var shells: [RunningProcess] = []
         var queue = roots.map { ($0, 0) }
         var visited = Set(roots)
         while let (parent, depth) = queue.popLast() {
             guard depth < 16 else { continue }
             for child in children[parent] ?? [] where visited.insert(child.pid).inserted {
-                if isClaude(child) { found.append(child) } else { queue.append((child.pid, depth + 1)) }
+                if isClaude(child) {
+                    claudes.append(child)
+                    continue
+                }
+                if Self.shells.contains(String(child.name.drop(while: { $0 == "-" }))) { shells.append(child) }
+                queue.append((child.pid, depth + 1))
             }
         }
-        for claude in found.sorted(by: { $0.started > $1.started }) {
-            if let folder = table.workingDirectory(of: claude.pid) { return folder }
-        }
-        return nil
+        return (claudes, shells)
     }
 
     /// The native install runs as `…/claude/versions/<version>`; an npm install

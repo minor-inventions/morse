@@ -1,0 +1,19 @@
+~/code/storefront main* $ ls
+Dockerfile          README.md           docker-compose.yml  package.json        requirements.txt    tsconfig.json
+api                 index.html          node_modules        pnpm-lock.yaml      src                 vite.config.ts
+~/code/storefront main* $ git status
+On branch main
+Changes not staged for commit:
+  modified:   src/components/CartDrawer.tsx
+  modified:   src/hooks/useCart.ts
+  modified:   api/app/order_service.py
+  modified:   api/app/models.py
+Untracked files:
+  src/components/ProductCard.test.tsx
+~/code/storefront main* $ pnpm test
+ ✓ src/hooks/useCart.test.ts (6 tests) 41ms
+ ✓ src/components/ProductCard.test.tsx (4 tests) 88ms
+ ✗ src/components/CartDrawer.test.tsx > CartDrawer > closes on escape
+   TypeError: Cannot read properties of undefined (reading 'onClose')
+    at CartDrawer (src/components/CartDrawer.tsx:42:17)
+~/code/storefront main* $ 

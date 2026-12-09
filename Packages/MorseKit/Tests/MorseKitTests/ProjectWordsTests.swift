@@ -320,118 +320,6 @@ private struct Folder {
     }
 }
 
-// MARK: - Finding Claude Code in the terminal
-
-private struct FakeProcesses: ProcessTable {
-    struct Fake {
-        let process: RunningProcess
-        var executable: String?
-        var arguments: [String] = []
-        var folder: String?
-    }
-    let fakes: [Fake]
-
-    func all() -> [RunningProcess] { fakes.map(\.process) }
-    func executable(of pid: Int32) -> String? { fakes.first { $0.process.pid == pid }?.executable }
-    func arguments(of pid: Int32) -> [String] { fakes.first { $0.process.pid == pid }?.arguments ?? [] }
-    func workingDirectory(of pid: Int32) -> URL? {
-        fakes.first { $0.process.pid == pid }?.folder.map { URL(fileURLWithPath: $0) }
-    }
-}
-
-private func process(
-    _ pid: Int32, parent: Int32, _ name: String, started: TimeInterval = 0, executable: String? = nil,
-    arguments: [String] = [], folder: String? = nil
-) -> FakeProcesses.Fake {
-    FakeProcesses.Fake(
-        process: RunningProcess(pid: pid, parent: parent, name: name, started: Date(timeIntervalSince1970: started)),
-        executable: executable ?? "/bin/\(name)", arguments: arguments, folder: folder)
-}
-
-private let terminal = FrontApp(name: "Terminal", bundleID: "com.apple.Terminal", pid: 100)
-private let claudeBinary = "/Users/me/.local/share/claude/versions/2.1.309"
-
-@Suite struct ClaudeCodeFinderTests {
-    @Test("Claude Code under the front terminal gives its project folder")
-    func findsProject() {
-        let table = FakeProcesses(fakes: [
-            process(100, parent: 1, "Terminal"),
-            process(101, parent: 100, "login", executable: nil),
-            process(102, parent: 101, "zsh"),
-            process(
-                103, parent: 102, "2.1.309", executable: claudeBinary, arguments: ["claude"], folder: "/code/morse"),
-        ])
-        #expect(ClaudeCodeFinder(table: table).projectFolder(for: terminal) == URL(fileURLWithPath: "/code/morse"))
-    }
-
-    @Test("Claude Code installed with npm runs as node, and is found by its arguments")
-    func findsNodeInstall() {
-        let table = FakeProcesses(fakes: [
-            process(100, parent: 1, "Terminal"),
-            process(102, parent: 100, "zsh"),
-            process(
-                103, parent: 102, "node", executable: "/opt/homebrew/bin/node",
-                arguments: ["node", "/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js"],
-                folder: "/code/web"),
-        ])
-        #expect(ClaudeCodeFinder(table: table).projectFolder(for: terminal) == URL(fileURLWithPath: "/code/web"))
-    }
-
-    @Test("With several Claude Codes open, the one started last wins")
-    func newestWins() {
-        let table = FakeProcesses(fakes: [
-            process(100, parent: 1, "Terminal"),
-            process(102, parent: 100, "zsh"),
-            process(103, parent: 102, "claude", started: 10, executable: claudeBinary, folder: "/code/old"),
-            process(104, parent: 100, "zsh"),
-            process(105, parent: 104, "claude", started: 20, executable: claudeBinary, folder: "/code/new"),
-        ])
-        #expect(ClaudeCodeFinder(table: table).projectFolder(for: terminal) == URL(fileURLWithPath: "/code/new"))
-    }
-
-    @Test("Claude Code under another app doesn't count")
-    func otherAppsIgnored() {
-        let table = FakeProcesses(fakes: [
-            process(100, parent: 1, "Terminal"),
-            process(200, parent: 1, "Claude"),
-            process(201, parent: 200, "claude", executable: claudeBinary, folder: "/code/desktop"),
-        ])
-        #expect(ClaudeCodeFinder(table: table).projectFolder(for: terminal) == nil)
-    }
-
-    @Test("Apps that aren't terminals are never looked inside")
-    func notATerminal() {
-        let table = FakeProcesses(fakes: [
-            process(100, parent: 1, "Cursor"),
-            process(101, parent: 100, "claude", executable: claudeBinary, folder: "/code/x"),
-        ])
-        let cursor = FrontApp(name: "Cursor", bundleID: "com.todesktop.230313mzl4w4u92", pid: 100)
-        #expect(ClaudeCodeFinder(table: table).projectFolder(for: cursor) == nil)
-    }
-
-    @Test("iTerm2's shells hang off its server process, which counts as the terminal")
-    func iTermServer() {
-        let iterm = FrontApp(name: "iTerm2", bundleID: "com.googlecode.iterm2", pid: 300)
-        let table = FakeProcesses(fakes: [
-            process(300, parent: 1, "iTerm2"),
-            process(310, parent: 1, "iTermServer-3.5.0"),
-            process(311, parent: 310, "zsh"),
-            process(312, parent: 311, "claude", executable: claudeBinary, folder: "/code/iterm"),
-        ])
-        #expect(ClaudeCodeFinder(table: table).projectFolder(for: iterm) == URL(fileURLWithPath: "/code/iterm"))
-    }
-
-    @Test("A plain shell with no Claude Code gives nothing")
-    func noClaude() {
-        let table = FakeProcesses(fakes: [
-            process(100, parent: 1, "Terminal"),
-            process(102, parent: 100, "zsh", folder: "/code/morse"),
-            process(103, parent: 102, "vim", folder: "/code/morse"),
-        ])
-        #expect(ClaudeCodeFinder(table: table).projectFolder(for: terminal) == nil)
-    }
-}
-
 // MARK: - The pipeline seam
 
 private struct Heard: SpeechToText {
@@ -499,8 +387,8 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
             process(100, parent: 1, "Terminal"),
             process(101, parent: 100, "claude", executable: claudeBinary, folder: folder.url.path),
         ])
-        let context = await Context.lookUp(terminal, with: ProjectLookup(table: table))
-        #expect(context.frontApp == terminal)
+        let context = await Context.lookUp(finderTerminal, with: ProjectLookup(table: table))
+        #expect(context.frontApp == finderTerminal)
         #expect(context.words.entries.contains { $0.written == "AppModel.swift" })
     }
 
