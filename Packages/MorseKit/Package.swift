@@ -63,7 +63,8 @@ let package = Package(
             ]),
         .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),
         // Films marks over a mock window offscreen, for PRs (`just marks-film`).
-        .executableTarget(name: "morse-marks", dependencies: ["MorseCore", "MorseOverlay", "MorseAgent", "MorseLocator"]),
+        .executableTarget(
+            name: "morse-marks", dependencies: ["MorseCore", "MorseOverlay", "MorseAgent", "MorseLocator", "MorseModels"]),
         // The locator benchmark's runner (research/assistant/locator/).
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseLocator"]),
         .testTarget(

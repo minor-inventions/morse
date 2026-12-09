@@ -147,7 +147,7 @@ public struct BoardLayout: Sendable {
     var tableWidth: CGFloat { Self.labelColumn + CGFloat(max(columns, 1)) * Self.cellWidth(columns) }
 
     static func cellWidth(_ count: Int) -> CGFloat {
-        let room = BoardStyle.morse.size.width - 2 * BoardStyle.pad - labelColumn
+        let room = BoardStyle.content.width - labelColumn
         return max(110, min(200, room / CGFloat(max(count, 1))))
     }
 
@@ -164,8 +164,9 @@ public struct BoardLayout: Sendable {
         return CGSize(width: width, height: max(height, 46))
     }
 
-    /// What's drawn by step `step`, in board points: the view fits this. Tables keep room
-    /// for five rows and timelines for five events from the start, so what's drawn stays put.
+    /// What's drawn by step `step`, in board points: the view fits this. Timelines keep room
+    /// for five events from the start, so what's drawn stays put; tables grow down, and the
+    /// panel with them.
     public func bounds(through step: Int) -> CGRect {
         var area = CGRect.null
         var count = 0
@@ -186,8 +187,6 @@ public struct BoardLayout: Sendable {
         switch kind {
         case .chart:
             return CGRect(x: 0, y: -28, width: max(CGFloat(count), 3) * Self.barGap, height: Self.barHeight + 28 + 34)
-        case .compare where !area.isNull:
-            area = area.union(CGRect(x: 0, y: 0, width: area.width, height: 40 + 5 * 44))
         case .timeline where !area.isNull:
             area = area.union(CGRect(x: -70, y: -74, width: 4 * Self.eventGap + 140, height: 148))
         default: break

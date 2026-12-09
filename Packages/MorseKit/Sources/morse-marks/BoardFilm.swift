@@ -90,24 +90,44 @@ func film(_ scene: BoardScene, mock: Mock, into folder: URL) throws {
     let end = recorder.now + 0.6
     guard let layout = recorder.layout else { return }
     let painter = BoardPainter(
-        layout: layout, starts: recorder.starts, leaving: recorder.leaving, reduceMotion: scene.reduceMotion)
+        layout: layout, starts: recorder.starts, leaving: recorder.leaving, reduceMotion: scene.reduceMotion,
+        style: FilmGlass.style)
 
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let panel = CGRect(
-        x: (size.width - BoardStyle.morse.size.width) / 2, y: (size.height - BoardStyle.morse.size.height) / 2 - 10,
-        width: BoardStyle.morse.size.width, height: BoardStyle.morse.size.height)
+    // The panel's top-left at its largest, in top-left coordinates, up 10.
+    let corner = CGPoint(
+        x: (size.width - BoardStyle.morse.size.width) / 2, y: (size.height - BoardStyle.morse.size.height) / 2 - 10)
     let frames = Int((end * fps).rounded(.up))
     for frame in 0..<frames {
         let t = Double(frame) / fps
         let saying = spokenAt.first { t >= $0.start && t < $0.end }?.text
         try renderFrame(to: folder.appendingPathComponent(String(format: "frame-%05d.png", frame))) { ctx in
             ctx.draw(mock.image, in: CGRect(origin: .zero, size: size))
+            let shown = painter.starts.first.map { t >= $0 && !painter.gone(at: t) } ?? false
+            let (alpha, rise) = FilmGlass.presence(
+                at: t, opened: painter.starts.first ?? 0, left: scene.reduceMotion ? nil : painter.leaving)
+            if shown {
+                ctx.saveGState()
+                ctx.setAlpha(scene.reduceMotion ? 1 : alpha)
+                ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+                FilmGlass.draw(
+                    CGRect(
+                        x: corner.x, y: corner.y + rise, width: BoardStyle.morse.size.width,
+                        height: painter.panelHeight(at: t)), in: ctx, over: mock.image)
+                ctx.endTransparencyLayer()
+                ctx.restoreGState()
+            }
             // Flipped, as the live view is.
             ctx.saveGState()
             ctx.translateBy(x: 0, y: size.height)
             ctx.scaleBy(x: 1, y: -1)
             NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
-            painter.draw(in: ctx, frame: panel, at: t)
+            ctx.saveGState()
+            ctx.setAlpha(scene.reduceMotion ? 1 : alpha)
+            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            painter.draw(in: ctx, origin: CGPoint(x: corner.x, y: corner.y + rise), at: t)
+            ctx.endTransparencyLayer()
+            ctx.restoreGState()
             // What's being said, under the board: for review only, the app shows no captions.
             if let saying {
                 let words = NSAttributedString(

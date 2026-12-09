@@ -4,6 +4,7 @@ import MorseAudio
 import MorseContext
 import MorseCore
 import MorseModels
+import MorseOverlay
 import MorsePipeline
 import MorseWake
 
@@ -194,7 +195,11 @@ extension AppModel {
         let early = Task { () -> (answer: EarlyAnswer, seen: Screen?)? in
             let seen = await looking?.value
             guard !Task.isCancelled else { return nil }
-            return (EarlyAnswer(model, question: Question(text: question, screen: seen, canvas: canvas)), seen)
+            return (
+                EarlyAnswer(
+                    model, question: Question(text: question, screen: seen, canvas: canvas, page: BoardStyle.canvasPage)
+                ), seen
+            )
         }
         speculation = (pause, question, early)
         log.debug("assistant: question sent early")

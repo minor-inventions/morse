@@ -31,10 +31,38 @@ marks, whichever comes first, never both.
 
 ## The look
 
-The pill's near-black (12% grey), 720 × 420 pt with 20 pt corners and a soft shadow, a little
-above the middle of the display the front window is on, clear of the pill. Chalk-white boxes
-and arrows; whatever the voice is on now is in the marks' warm ink, `#F05429`. The title sits
-small and dim at the top left. One typeface, the system's, at 13–17 pt.
+Decision record 41 (it extends 36). A canvas on glass, the same for the board and the canvas
+page, light or dark with the Mac and switching live when it changes.
+
+- **The panel** is Liquid Glass (`NSGlassEffectView`; the popover material before macOS 26)
+  with the desktop showing through, 26 pt corners, a soft shadow outside the glass and no
+  title bar. It's 744 pt wide and only as tall as what's on it plus its frame, from 156 to
+  520 pt. Its largest size is centred a little above the middle of the display the front
+  window is on, clear of the pill. Its top never moves: it grows down.
+- **On the glass**: a dot grid every 20 pt, and the title small (12 pt semibold, full-strength
+  text) with a dot of ink at the top left, like a frame's name on a Figma canvas.
+- **The frame**: a near-solid card (97%) with 14 pt corners, 20 pt in from the panel's
+  sides and bottom, holding the picture with 20 pt round it. The picture has 664 × 420 pt
+  at most. While a canvas page loads, the frame is an empty dashed outline in ink.
+- **Morse's cursor**: a small arrow in ink with a white edge, at the bottom-right corner of
+  the newest piece (or the lit step), moving there on the drawer curve.
+- **Colours** (`CanvasTheme.swift`), solid so they keep their contrast on the frame over
+  any wallpaper:
+
+| | Light | Dark |
+|---|---|---|
+| Text, strokes (`--fg`) | `#1D1D1F` | `#F5F5F7` |
+| Labels, captions (`--muted`) | `#5E5E64` | `#A1A1A8` |
+| Ink, the step being spoken (`--accent`) | `#C23610` | `#FF7046` |
+| Rules (`--line`) | 16% grey-blue | 14% white |
+| Filled shapes (`--surface`) | 8% grey | 7% white |
+| Frame | white, 97% | `#26262A`, 97% |
+
+The canvas page gets the same colours as CSS variables, with `--bg` transparent: pages the
+brain writes use them and paint no background of their own. The old names `--ink`,
+`--chalk`, `--dim` and `--box` still work. Text on the frame passes 4.5:1 over pure white
+and pure black (`CanvasLookTests`). On the real glass the worst measured cases were the ink
+at 4.9:1 and the title on bare glass at 5.5:1. One typeface, the system's, at 12–17 pt.
 
 | Kind | Laid out as |
 |---|---|
@@ -43,9 +71,10 @@ small and dim at the top left. One typeface, the system's, at 13–17 pt.
 | compare | A table growing down, options across the top, rules between rows |
 | chart | Bars left to right with their numbers; when a bigger one arrives the others rescale together |
 
-Nothing drawn ever moves on the board. When a new piece needs room, the view widens on the
-pill's drawer curve, like a camera stepping back. Room for five rows or events is kept from
-the start, so tables and timelines don't drift as they fill.
+Nothing drawn ever moves on the board. The view fits the frame's width, top first. When a
+new piece needs room, the panel grows down and the view widens, both on the pill's drawer
+curve, like a camera stepping back. Tables grow down a row at a time; timelines keep room
+for five events from the start, so they don't drift as they fill.
 
 ## Motion
 
@@ -54,12 +83,13 @@ size, out the way it came and quicker.
 
 | What | How | Time |
 |---|---|---|
-| The panel | fades in from 96% with its first piece | 200 ms, ease-out |
+| The panel | fades in rising 10 pt with its first piece | 220 ms, ease-out |
+| The panel growing to fit | grows down; its top stays put | 300 ms, drawer curve |
 | A box, event, row or bar | fades in from 96%; a bar grows up from its base | 200 ms, ease-out |
 | An arrow or the timeline's line | draws on like a pen; the head follows | 260 ms, ease-out |
 | Pieces in one sentence | one after another, 120 ms apart, at most two steps | |
 | The view making room, bars rescaling | drawer curve | 300 ms |
-| Leaving | the panel fades out to 96% | 160 ms, ease-out |
+| Leaving | the panel fades out, dropping 10 pt | 160 ms, ease-out |
 | Reduce Motion | fades only: nothing draws on, grows, slides or rescales | 150 / 120 ms, ease |
 
 ## When
@@ -82,21 +112,37 @@ drawn by the app's own painter at 30 fps. The line under the window is for revie
 
 ## The canvas
 
-For strong cloud brains there's a second surface: a page the brain writes in HTML, for what
-a board can't hold (a detailed comparison, a worked calculation, a diagram with many parts).
-Same panel, same place, same dark fill and ink. The brain starts with
+With a cloud brain, the canvas replaces the board (ADR 0039): a page the brain designs in HTML
+and SVG whenever a picture helps. Local brains keep the board. Same place, same glass, frame
+and ink. The brain is told the page area the panel reports (`BoardStyle.canvasPage`, 664 pt
+wide and up to 420 tall) with each question; shorter pages are fine, as the panel is only as
+tall as the page needs. Pages color only with the panel's theme variables (`--fg`, `--muted`, `--accent`,
+`--line`, `--surface`) and leave their background transparent. The brain starts with
 `[[canvas "Title"]]`, says one or two sentences that answer in brief, writes the page in a
 code block, then walks through it with `[[step 1]]`, `[[step 2]]` before the sentences that
-talk about each part.
+talk about each part. The brief it gets (`AssistantPrompt.canvas`) gives the contract, what's
+taken out, design rules and three worked examples (a flow, a worked calculation, a
+comparison).
 
 | When | What shows |
 |---|---|
-| The `[[canvas]]` tag is read | The panel fades in from 96% with the title and three pulsing dots, before a word is spoken |
-| The intro is spoken | The page streams in top to bottom, each new part fading up 4 pt (200 ms ease-out); updates are batched to one every 100 ms |
-| A sentence with `[[step n]]` starts | The page's parts marked `data-step="n"` turn ink; the last ones go back to chalk |
+| The `[[canvas]]` tag is read | The panel fades in with the title and an empty dashed frame, Morse's cursor inside it, before a word is spoken |
+| The intro is spoken | The frame fills in; the page streams in top to bottom, each new part fading up 4 pt (200 ms ease-out), and the panel grows down to fit; updates are batched to one every 100 ms |
+| A sentence with `[[step n]]` starts | The page's parts marked `data-step="n"` turn ink (text, borders, SVG strokes and SVG text) and the cursor moves to them; the last ones go back to chalk |
+| The page is too big for the panel at its largest | It's scaled to fit, down to 85%; past that it's cut |
 | 3 s after the voice, or Esc | As the board |
 
-Reduce Motion: fades only. The sandbox is in ADR 0036 and the threat model, section 11. The
-film's `canvas-compare-databases` scene runs the real web view offscreen; WebKit pauses CSS
-motion in a page it can't see, so the film draws the panel's fade itself and the page's own
-parts appear without theirs.
+Reduce Motion: fades only, and the page's own CSS animations, transitions and SMIL are taken
+out, so it shows as written. The sandbox is in ADR 0036 and 0039 and the threat model,
+section 11. The film's `canvas-compare-databases` and `canvas-heat-pump` scenes run the real
+web view offscreen; WebKit pauses CSS motion in a page it can't see, so the film draws the
+panel's fade and growth itself and the page's own parts appear without theirs.
+`just marks-film <folder> --stills <answers.jsonl>` draws every answer of a bench run as a
+still, with a contact sheet.
+
+The film draws a stand-in for the glass (the mock behind, blurred and tinted), since only
+the window server draws the real one; `--light` films the light appearance. `morse-marks
+<folder> --live [wallpaper]` puts the real panels on screen for a second each, over a
+wallpaper, white and black in both appearances, and photographs them. It also switches
+from light to dark while a panel is open. It needs Screen Recording for the process
+running it, never asks for it, and stops if it isn't granted.

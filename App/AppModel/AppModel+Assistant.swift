@@ -173,9 +173,10 @@ extension AppModel {
             let page = canvas ? (self?.page ?? self?.pageStage(over: seen?.window, of: front)) : nil
             page?.hold()
             self?.page = page
-            let asked =
+            var asked =
                 self?.conversation?.question(question, screen: seen, canvas: canvas)
                 ?? Question(text: question, screen: seen, canvas: canvas)
+            asked.page = BoardStyle.canvasPage
             let turn = AssistantTurn(
                 assistant: prepared?.answer ?? model, voice: voice, output: speaker, provider: provider, drawing: stage,
                 board: board, page: page,

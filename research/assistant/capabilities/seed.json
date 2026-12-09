@@ -1,0 +1,46 @@
+{
+ "answer": [
+  "What's the boiling point of water?",
+  "Who painted the Mona Lisa?",
+  "How do you spell necessary?",
+  "What does this mean?",
+  "Translate good morning into Spanish.",
+  "Is coffee bad for you?",
+  "What time is it in London?",
+  "Summarize this for me.",
+  "What's this warning about?",
+  "Give me a quick fact about octopuses."
+ ],
+ "point": [
+  "Where is the save button?",
+  "Show me which field is wrong.",
+  "Point to the download link.",
+  "Which one of these is the error?",
+  "Where do I click to log in?",
+  "Circle the total.",
+  "Find the search box.",
+  "Which tab has the settings?"
+ ],
+ "board": [
+  "Explain how a car engine works.",
+  "Compare iPhone and Android.",
+  "Draw how the internet works.",
+  "Give me a timeline of the French Revolution.",
+  "Chart the GDP of the G7 countries.",
+  "How does a bill become a law?",
+  "What are the steps to bake bread?",
+  "Diagram how these services connect."
+ ],
+ "act": [
+  "Open Mail.",
+  "Search for cheap flights to Tokyo.",
+  "Set an alarm for 7 am.",
+  "Add a meeting with Alex on Monday.",
+  "Remind me to buy milk.",
+  "Click send.",
+  "Turn the volume down.",
+  "Write back that I'm on my way.",
+  "Play my focus playlist.",
+  "Quit Xcode."
+ ]
+}

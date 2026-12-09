@@ -1,24 +1,22 @@
 import AppKit
 import QuartzCore
 
-/// The board on screen: one borderless panel over the middle of the display the user is
-/// working on, shown only while there's a board (ADR 0036). Like the marks' overlay, it never
-/// takes a click, a key or focus, and sits on every Space. Drawn by `BoardPainter`, redrawn
-/// every frame only while something moves.
+/// The board on screen: one glass panel over the middle of the display the user is working
+/// on, shown only while there's a board, and only as tall as what's on it (ADR 0036,
+/// docs/design/board.md). Like the marks' overlay, it never takes a click, a key or focus, and
+/// sits on every Space. Drawn by `BoardPainter`, redrawn every frame only while something
+/// moves; it follows the system's light or dark appearance as it changes.
 @MainActor
 public final class OverlayBoard: BoardCanvas {
-    private var panel: NSPanel?
+    private var panel: GlassPanel?
     private var view: BoardView?
     /// The front window when the question was asked, in Accessibility coordinates: the board
     /// goes over the middle of its display. Set before each answer; nil uses the main display.
     public var window: CGRect?
-    private let style: BoardStyle
     /// Reduce Motion, read when a board opens; a setting for tests.
     var reduceMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    public init(style: BoardStyle = .morse) {
-        self.style = style
-    }
+    public init() {}
 
     public func show(_ layout: BoardLayout) {
         let now = CACurrentMediaTime()
@@ -32,42 +30,37 @@ public final class OverlayBoard: BoardCanvas {
         }
         // A new board: whatever was there goes at once.
         clear()
-        let room = BoardStyle.shadowRoom
-        let size = CGSize(width: style.size.width + 2 * room, height: style.size.height + 2 * room)
-        let screens = NSScreen.screens
-        let displays = screens.map { Display(frame: $0.frame, scale: $0.backingScaleFactor) }
-        let screen = window.flatMap { ScreenGeometry.display(for: $0, in: displays) }.map { screens[$0] }
-        let area = (screen ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-        // A little above the middle, clear of the pill at the bottom.
-        let frame = CGRect(
-            x: area.midX - size.width / 2, y: area.midY - size.height / 2 + area.height * 0.04, width: size.width,
-            height: size.height)
-        let panel = OverlayCanvas.makePanel(frame: frame)
-        let view = BoardView(
-            frame: CGRect(origin: .zero, size: size),
-            painter: BoardPainter(
-                layout: layout, starts: Array(repeating: now, count: layout.steps), reduceMotion: reduceMotion(),
-                style: style))
+        let reduce = reduceMotion()
+        let painter = BoardPainter(
+            layout: layout, starts: Array(repeating: now, count: layout.steps), reduceMotion: reduce,
+            style: .matching(NSApp.effectiveAppearance))
+        let view = BoardView(frame: .zero, painter: painter)
+        let panel = GlassPanel(
+            over: OverlayCanvas.area(for: window), height: painter.panelHeight(at: now), content: view)
+        view.panel = panel
         view.onGone = { [weak self, weak panel] in
             guard let self, let panel, self.panel === panel else { return }
             self.clear()
         }
-        panel.contentView = view
-        panel.orderFrontRegardless()
+        panel.enter(reduceMotion: reduce)
         self.panel = panel
         self.view = view
         view.animate()
     }
 
+    /// The panel's window on screen while it's open, for the film's live shots.
+    public var frameOnScreen: CGRect? { panel?.window.frame }
+
     public func fade() {
-        guard let view, view.painter.leaving == nil else { return }
+        guard let view, let panel, view.painter.leaving == nil else { return }
         view.painter.leaving = CACurrentMediaTime()
+        panel.leave(reduceMotion: view.painter.reduceMotion)
         view.animate()
     }
 
     public func clear() {
         view?.stop()
-        panel?.orderOut(nil)
+        panel?.close()
         panel = nil
         view = nil
     }
@@ -78,6 +71,7 @@ public final class OverlayBoard: BoardCanvas {
 final class BoardView: NSView {
     var painter: BoardPainter
     var onGone: (() -> Void)?
+    weak var panel: GlassPanel?
     private var link: CADisplayLink?
 
     init(frame: CGRect, painter: BoardPainter) {
@@ -105,8 +99,15 @@ final class BoardView: NSView {
         link = nil
     }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        painter.style = .matching(effectiveAppearance)
+        needsDisplay = true
+    }
+
     @objc private func tick() {
         let now = CACurrentMediaTime()
+        panel?.resize(painter.panelHeight(at: now), animated: false)
         needsDisplay = true
         if painter.gone(at: now) {
             stop()
@@ -120,6 +121,6 @@ final class BoardView: NSView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.clear(bounds)
         let room = BoardStyle.shadowRoom
-        painter.draw(in: ctx, frame: bounds.insetBy(dx: room, dy: room), at: CACurrentMediaTime())
+        painter.draw(in: ctx, origin: CGPoint(x: room, y: room), at: CACurrentMediaTime())
     }
 }
