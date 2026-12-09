@@ -185,6 +185,8 @@ func sheet(_ tiles: [(label: String, image: CGImage)], to url: URL) throws {
 func printPromptIfAsked(_ args: [String]) {
     guard args.count == 3, args[1] == "--print-prompt" else { return }
     let cloud = args[2] == "cloud"
-    print(AssistantPrompt.instructions(Question(text: "", capabilities: .standard(cloud: cloud), page: BoardStyle.canvasPage)), terminator: "")
+    print(
+        AssistantPrompt.instructions(
+            Question(text: "", capabilities: .standard(cloud: cloud), page: BoardStyle.canvasPage)), terminator: "")
     exit(0)
 }

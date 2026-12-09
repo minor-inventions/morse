@@ -198,7 +198,8 @@ extension AppModel {
             guard !Task.isCancelled else { return nil }
             return (
                 EarlyAnswer(
-                    model, question: Question(
+                    model,
+                    question: Question(
                         text: question, screen: seen, capabilities: capabilities, page: BoardStyle.canvasPage)
                 ), seen
             )

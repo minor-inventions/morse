@@ -176,7 +176,8 @@ final class FakePage: Page {
         let turn = AssistantTurn(
             assistant: Writer(pieces: Self.answer), voice: ears, output: Queue(), provider: "Fake",
             drawing: FakeDrawing(), board: FakeBoard(), page: page)
-        let answer = await playThrough(turn, Question(text: "q", screen: DrawingTurnTests.screen, capabilities: .standard(cloud: true)))
+        let answer = await playThrough(
+            turn, Question(text: "q", screen: DrawingTurnTests.screen, capabilities: .standard(cloud: true)))
         try await until { page.calls.last == .finish }
         #expect(page.calls.first == .open("Three databases"))
         let written = page.calls.compactMap { if case .write(let html) = $0 { html } else { nil } }.joined()
