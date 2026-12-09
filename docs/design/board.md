@@ -134,7 +134,7 @@ tall as the page needs. Pages color only with the panel's theme variables (`--fg
 is drawn as itself, cut open or from the side, with leader lines to its labels (ADR 0042). The brain starts with
 `[[canvas "Title"]]`, says one or two sentences that answer in brief, writes the page in a
 code block, then walks through it with `[[step 1]]`, `[[step 2]]` before the sentences that
-talk about each part. The brief it gets (`AssistantPrompt.canvas`) gives the contract, what's
+talk about each part. The brief it gets (`CanvasCapability.brief`) gives the contract, what's
 taken out, design rules and five worked examples (three that draw the thing itself: a car, an engine's
 four strokes and a fridge; a worked calculation; a comparison).
 

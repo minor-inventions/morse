@@ -1,10 +1,10 @@
 import Foundation
 
-extension AssistantPrompt {
+extension CanvasCapability {
     /// The canvas, for cloud brains (ADR 0036, 0039): a page the brain designs in HTML and SVG
     /// while Morse talks. Everything `PageSanitizer` takes out is listed here, so the brain
     /// never relies on something that won't show.
-    public static let canvasBrief = """
+    public static let template = """
         While you speak, you can also show a page on a canvas, like a presenter's slide: a \
         picture, diagram, chart or table you design yourself in HTML and SVG. Write one whenever a \
         picture helps the user understand: how something works, the steps of a process, parts and \

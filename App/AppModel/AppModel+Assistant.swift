@@ -137,9 +137,10 @@ extension AppModel {
             board = nil
             page = nil
         }
-        // The canvas only for cloud brains (ADR 0036); its block-everything rule is compiled
-        // while the brain thinks.
-        let canvas = assistant.brain == .cloud
+        // What the brain may use (ADR 0038): the canvas only for cloud brains (ADR 0036), and
+        // its block-everything rule is compiled while the brain thinks.
+        let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud)
+        let canvas = capabilities.offers("canvas", TurnFacts(cloud: capabilities.cloud))
         if canvas { Task { await OverlayPage.prepare() } }
         let released = released
         let app = frontName
@@ -174,8 +175,8 @@ extension AppModel {
             page?.hold()
             self?.page = page
             var asked =
-                self?.conversation?.question(question, screen: seen, canvas: canvas)
-                ?? Question(text: question, screen: seen, canvas: canvas)
+                self?.conversation?.question(question, screen: seen, capabilities: capabilities)
+                ?? Question(text: question, screen: seen, capabilities: capabilities)
             asked.page = BoardStyle.canvasPage
             let turn = AssistantTurn(
                 assistant: prepared?.answer ?? model, voice: voice, output: speaker, provider: provider, drawing: stage,

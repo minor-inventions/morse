@@ -3,6 +3,7 @@ import Foundation
 import Testing
 import WebKit
 
+@testable import MorseAgent
 @testable import MorseModels
 @testable import MorseOverlay
 
@@ -260,7 +261,7 @@ final class ShellPage: NSObject, WKNavigationDelegate {
     @Test("Every worked example in the canvas brief keeps all of its drawing through the sanitizer")
     func examples() async throws {
         let page = try await ShellPage.open()
-        let blocks = AssistantPrompt.canvas().components(separatedBy: "```html\n").dropFirst()
+        let blocks = CanvasCapability.brief(page: AssistantPrompt.page).components(separatedBy: "```html\n").dropFirst()
             .map { $0.components(separatedBy: "\n```")[0] }
         #expect(blocks.count == 5)
         for html in blocks {

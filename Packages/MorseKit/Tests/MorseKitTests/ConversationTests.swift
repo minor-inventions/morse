@@ -146,17 +146,17 @@ private final class StallingOutput: AudioOutput {
     func screen() {
         let screen = Screen(app: "Safari", title: "Pricing", elements: [])
         var conversation = Conversation(at: 0)
-        let first = conversation.question("What's this?", screen: screen, canvas: false)
+        let first = conversation.question("What's this?", screen: screen, capabilities: Capabilities())
         #expect(first.history.isEmpty && !first.screenUnchanged)
         conversation.add("What's this?", answer("A pricing page."), at: 1)
-        let second = conversation.question("Which is cheaper?", screen: screen, canvas: false)
+        let second = conversation.question("Which is cheaper?", screen: screen, capabilities: Capabilities())
         #expect(second.screenUnchanged)
         #expect(second.history == [Exchange(question: "What's this?", answer: "A pricing page.")])
         #expect(AssistantPrompt.said(second).hasPrefix("(The screen hasn't changed"))
         #expect(!AssistantPrompt.said(second).contains("<screen>"))
         var other = screen
         other.title = "Checkout"
-        #expect(!conversation.question("And now?", screen: other, canvas: false).screenUnchanged)
+        #expect(!conversation.question("And now?", screen: other, capabilities: Capabilities()).screenUnchanged)
     }
 
     @Test("Idle five minutes or twenty exchanges ends it")

@@ -6,7 +6,7 @@
 /// gradients, patterns, clips, masks, filters and text on a path, scoped `<style>` blocks,
 /// CSS and SMIL animation, `foreignObject`, and `data:` images. It's one layer of several:
 /// even what it misses can't load (the CSP, the block-everything rule) or run (JavaScript is
-/// off for page content). `AssistantPrompt.canvas` tells the brain exactly this list.
+/// off for page content). `CanvasCapability`'s brief tells the brain exactly this list.
 enum PageSanitizer {
     static let script = #"""
         const allowed = new Set(["DIV","SPAN","P","H1","H2","H3","H4","H5","H6","UL","OL","LI","DL","DT","DD",

@@ -19,12 +19,12 @@ import Testing
     /// What every kind of turn is told today, by name.
     static func prompts() -> [(String, String)] {
         [
-            ("local", AssistantPrompt.prompt(Question(text: ""))),
-            ("cloud", AssistantPrompt.prompt(Question(text: "", canvas: true))),
+            ("local", AssistantPrompt.prompt(Question(text: "", capabilities: .standard(cloud: false)))),
+            ("cloud", AssistantPrompt.prompt(Question(text: "", capabilities: .standard(cloud: true)))),
             (
                 "cloud-panel",
                 AssistantPrompt.prompt(
-                    Question(text: "", canvas: true, page: CGSize(width: 712, height: 468)))
+                    Question(text: "", capabilities: .standard(cloud: true), page: CGSize(width: 712, height: 468)))
             ),
         ]
     }
