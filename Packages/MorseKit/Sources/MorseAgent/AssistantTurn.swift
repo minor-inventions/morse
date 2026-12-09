@@ -86,9 +86,12 @@ public struct AssistantTurn: Sendable {
         // Text is read off the picture while the brain thinks.
         let locator = locator
         let screen = drawing == nil ? nil : question.screen
+        let log = log
         let placement = Task<Placement?, Never> {
             guard let screen else { return nil }
-            return Placement(scene: await Scene.prepare(screen), locator: locator)
+            let scene = await Scene.prepare(screen)
+            log?.scene(scene)
+            return Placement(scene: scene, locator: locator)
         }
         log?.screen(question.screen)
         await withTaskCancellationHandler {
@@ -123,8 +126,12 @@ public struct AssistantTurn: Sendable {
     ) async {
         var cutter = MarkedSentences()
         let log = log
+        // Counts sentences the way `speak` does, so the log knows which ones drew.
+        var said = 0
         func send(_ sentences: [MarkedSentences.Sentence]) {
             for sentence in sentences {
+                said += 1
+                let index = said
                 answer.withLock { answer in
                     guard !sentence.text.isEmpty else { return }
                     answer.text += answer.text.isEmpty ? sentence.text : " " + sentence.text
@@ -137,7 +144,7 @@ public struct AssistantTurn: Sendable {
                         var results: [Placement.Result] = []
                         for mark in marks {
                             let trace = await placement.trace(mark)
-                            log?.add(trace)
+                            log?.add(trace, sentence: index)
                             if let result = trace.result { results.append(result) }
                         }
                         return results
@@ -208,7 +215,11 @@ public struct AssistantTurn: Sendable {
             if first { events(.speaking) }
         }
         if !Task.isCancelled { await output.drain() }
-        // The last sentence is over: a mark still being found is too late.
+        // Every mark whose sentence started is drawn or dropped before the fade, so none
+        // appears after it and the counts are right. The last sentence's marks may land
+        // just after its voice ends: finding takes well under a millisecond once the text
+        // is read, and that happens while the brain thinks.
+        await playing.waitForDraws()
         playing.end()
         for (index, task, count) in pending {
             _ = await task.value
@@ -227,15 +238,17 @@ public struct AssistantTurn: Sendable {
         _ marks: Task<[Placement.Result], Never>?, sentence index: Int, playing: Playing, unless over: Stopped
     ) -> @Sendable () -> Void {
         guard let drawing else { return {} }
+        let log = log
         return {
             playing.started(index)
             guard let marks else { return }
-            Task { @MainActor in
-                let found = await marks.value
-                guard !over.isSet, !found.isEmpty, playing.isPlaying(index) else { return }
-                playing.didDraw(index, count: found.count)
-                drawing.show(found)
-            }
+            playing.add(
+                Task { @MainActor in
+                    let found = await marks.value
+                    guard !over.isSet, !found.isEmpty, playing.claim(index, count: found.count) else { return }
+                    drawing.show(found)
+                    log?.shown(index)
+                })
         }
     }
 }
@@ -246,14 +259,27 @@ final class Playing: Sendable {
         var current = 0
         var ended = false
         var drawn: [Int: Int] = [:]
+        var draws: [Task<Void, Never>] = []
     }
     private let state = Mutex(State())
 
     func started(_ index: Int) { state.withLock { $0.current = max($0.current, index) } }
     func end() { state.withLock { $0.ended = true } }
-    func isPlaying(_ index: Int) -> Bool { state.withLock { !$0.ended && $0.current == index } }
-    func didDraw(_ index: Int, count: Int) { state.withLock { $0.drawn[index] = count } }
+    /// Sentence `index` may draw `count` marks: only while it's the one playing. Checked
+    /// and recorded in one step, so `end()` can't slip between.
+    func claim(_ index: Int, count: Int) -> Bool {
+        state.withLock { state in
+            guard !state.ended, state.current == index else { return false }
+            state.drawn[index] = count
+            return true
+        }
+    }
     func drawn(_ index: Int) -> Int { state.withLock { $0.drawn[index] ?? 0 } }
+    func add(_ draw: Task<Void, Never>) { state.withLock { $0.draws.append(draw) } }
+    /// Until every draw started so far has drawn or given up.
+    func waitForDraws() async {
+        for draw in state.withLock({ $0.draws }) { await draw.value }
+    }
 }
 
 /// Set once the turn is stopped, so a mark already on its way is never drawn after.

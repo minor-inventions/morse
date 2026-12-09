@@ -135,6 +135,8 @@ public struct TextResolver: Resolver {
 /// v2's `[[point @640,212]]`: a spot in the picture, snapped to the smallest element or
 /// line of text under it. A spot on nothing is dropped: v2's misplaced arrows were spots
 /// a little off their target.
+/// The prompt no longer asks for spots, but a model still writes one now and then (they
+/// were in v2's prompt), and snapping it costs nothing.
 public struct SpotResolver: Resolver {
     public let name = "spot"
 

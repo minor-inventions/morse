@@ -143,7 +143,9 @@ import Testing
         #expect(screen.described.contains("number is drawn"))
     }
 
-    @Test("The debug snapshot keeps the picture, the boxes and every guess, and only the newest turns")
+    @Test(
+        "The debug snapshot keeps the picture, the boxes, every guess and only marks that reached the screen; the newest turns"
+    )
     func debugSnapshot() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "morse-debug-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -152,17 +154,22 @@ import Testing
         let log = PointingLog()
         log.screen(screen)
         let placement = Placement(screen: screen)
-        log.add(await placement.trace(Mark(.circle, .described("Export button", element: nil))))
-        log.add(await placement.trace(Mark(.circle, .described("Print button", element: nil))))
+        log.add(await placement.trace(Mark(.circle, .described("Export button", element: nil))), sentence: 1)
+        log.add(await placement.trace(Mark(.circle, .described("Print button", element: nil))), sentence: 1)
+        // Found, but its sentence was over before it could be drawn.
+        log.add(await placement.trace(Mark(.circle, .described("Share button", element: nil))), sentence: 2)
+        log.shown(1)
         let first = try #require(
             await DebugSnapshot.write(log, to: folder, keep: 2, now: Date(timeIntervalSince1970: 1)))
         let names = try FileManager.default.contentsOfDirectory(atPath: first.path).sorted()
         #expect(names == ["boxes.png", "picture.jpg", "snapshot.json"])
         let record = try JSONDecoder().decode(
             DebugSnapshot.Record.self, from: Data(contentsOf: first.appending(path: "snapshot.json")))
-        #expect(record.references.map(\.description) == ["Export button", "Print button"])
+        #expect(record.references.map(\.description) == ["Export button", "Print button", "Share button"])
         #expect(record.references[0].drawn?.rect == Self.screen.elements[1].frame)
         #expect(record.references[1].drawn == nil)
+        #expect(record.references[2].drawn == nil)
+        #expect(record.references[2].tried.first?.frame.rect == Self.screen.elements[0].frame)
         #expect(record.elements.count == 7)
         for second in 2...4 {
             _ = await DebugSnapshot.write(log, to: folder, keep: 2, now: Date(timeIntervalSince1970: Double(second)))

@@ -14,17 +14,29 @@ import UniformTypeIdentifiers
 public final class PointingLog: Sendable {
     private struct State {
         var screen: Screen?
-        var traces: [Placement.Trace] = []
+        var scene: Scene?
+        var traces: [(trace: Placement.Trace, sentence: Int)] = []
+        var shown: Set<Int> = []
     }
     private let state = Mutex(State())
 
     public init() {}
 
     func screen(_ screen: Screen?) { state.withLock { $0.screen = screen } }
-    func add(_ trace: Placement.Trace) { state.withLock { $0.traces.append(trace) } }
+    /// The scene the marks were found in, text already read, so the snapshot needn't read it again.
+    func scene(_ scene: Scene) { state.withLock { $0.scene = scene } }
+    /// One mark's trip; `sentence` counts from 1 in the order the answer said them.
+    func add(_ trace: Placement.Trace, sentence: Int = 0) {
+        state.withLock { $0.traces.append((trace, sentence)) }
+    }
+    /// Sentence `index`'s marks made it on screen (not dropped as too late or stopped).
+    func shown(_ index: Int) { _ = state.withLock { $0.shown.insert(index) } }
 
-    public var traces: [Placement.Trace] { state.withLock { $0.traces } }
+    public var traces: [Placement.Trace] { state.withLock { $0.traces.map(\.trace) } }
+    /// Whether each trace's mark actually reached the screen, in `traces` order.
+    public var reachedScreen: [Bool] { state.withLock { s in s.traces.map { s.shown.contains($0.sentence) } } }
     public var seen: Screen? { state.withLock { $0.screen } }
+    var found: Scene? { state.withLock { $0.scene } }
 }
 
 /// Writes a turn's `PointingLog` into a folder of its own: the picture sent, the picture
@@ -85,14 +97,18 @@ public enum DebugSnapshot {
         public var references: [Reference]
     }
 
-    /// The record for a log, reading text off the picture again so its boxes are in it.
+    /// The record for a log, with the text the turn read off the picture (read again only
+    /// if the turn never got that far).
     public static func record(_ log: PointingLog) async -> Record? {
         guard let screen = log.seen else { return nil }
-        let scene = await Scene.prepare(screen)
-        return record(scene: scene, traces: log.traces)
+        let scene: Scene
+        if let found = log.found { scene = found } else { scene = await Scene.prepare(screen) }
+        return record(scene: scene, traces: log.traces, reachedScreen: log.reachedScreen)
     }
 
-    public static func record(scene: Scene, traces: [Placement.Trace]) -> Record {
+    /// `reachedScreen`: whether each trace's mark was drawn; a placed mark whose sentence
+    /// was over, or whose turn was stopped, has no `drawn` box. Nil: all placed ones were.
+    public static func record(scene: Scene, traces: [Placement.Trace], reachedScreen: [Bool]? = nil) -> Record {
         let screen = scene.screen
         return Record(
             app: screen.app, window: screen.window.map(Record.Box.init),
@@ -101,10 +117,12 @@ public enum DebugSnapshot {
                 Record.Element(id: $0.id, role: $0.role, label: $0.label, frame: Record.Box($0.frame))
             },
             lines: scene.lines.map { Record.Line(text: $0.text, frame: Record.Box($0.rect)) },
-            references: traces.map { trace in
+            references: traces.enumerated().map { index, trace in
                 let reference = trace.mark.target?.reference ?? MorseLocator.Reference()
                 var drawn: Record.Box?
-                if case .draw(let placed) = trace.result { drawn = Record.Box(placed.rect) }
+                if case .draw(let placed) = trace.result, reachedScreen?[index] ?? true {
+                    drawn = Record.Box(placed.rect)
+                }
                 return Record.Reference(
                     kind: trace.mark.kind.rawValue, description: reference.description, element: reference.element,
                     pixel: reference.pixel.map { [$0.x, $0.y] }, words: trace.mark.text,

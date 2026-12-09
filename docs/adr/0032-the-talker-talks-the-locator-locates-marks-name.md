@@ -55,9 +55,16 @@ that weren't there. Numbering the controls on the picture (Set-of-Mark) did wors
 No new network call, permission or dependency: Vision is part of macOS, and the picture was
 already captured under ADR 0025.
 
-**Consequences.** On the mocks, marks are right or absent: 46 of 51 hit, none wrong, none
-for absent things; when the 4B model writes the descriptions, 39 hit and 5 are wrong (it
-named the wrong thing). Text recognition adds 80–250 ms per question, hidden behind the
+This changes two things ADR 0028 accepted for v2: its marks carried an element number or
+`@x,y` pixels (they still parse, but the prompt no longer asks for either), and its call 4,
+pointing from pixels as the fallback, becomes "a pixel spot only counts if it lands on a
+real element or line of text". The rest of 0028 (the overlay, the kinds of mark, timing to
+sentences) stands.
+
+**Consequences.** On the mocks, with the 4B model writing descriptions as Morse does, 39 of
+51 marks hit and 5 are wrong, each because the model named the wrong thing (12 wrong when
+the same model gave coordinates). Given correct descriptions the locator hit 46 and made no
+wrong marks, so a better brain makes it better. Text recognition adds 80–250 ms per question, hidden behind the
 brain's first token. Icon-only buttons with no Accessibility label (a bare trash can) get no
 mark: the locator can't read a picture of an icon. On real full-screen screenshots with
 task-style instructions and no Accessibility list (ScreenSpot-Pro), the locator alone finds

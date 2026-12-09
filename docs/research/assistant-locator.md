@@ -47,8 +47,8 @@ mark.
 
 | Contender | Hits | Wrong place | Drew for absent | Of marks drawn, wrong | Time per mark (p50 / p90) |
 |---|---|---|---|---|---|
-| **Locator** | **46 (90%)** | **0** | **0 of 6** | **0%** | 79 / 319 ms* |
-| Qwen describes, locator finds | 39 (76%) | 5 | 1 of 6 | 13% | 83 / 215 ms* |
+| **Qwen describes, locator finds** (how Morse runs) | **39 (76%)** | **5** | **1 of 6** | **13%** | 83 / 215 ms* |
+| Locator, given the benchmark's own descriptions | 46 (90%) | 0 | 0 of 6 | 0% | 79 / 319 ms* |
 | Qwen pixels, read as 0–1000 | 39 (76%) | 12 | 3 of 6 | 28% | 3.3 / 3.5 s |
 | Qwen pixels, read as asked | 4 (8%) | 47 | 3 of 6 | 93% | 3.3 / 3.5 s |
 | Set-of-Mark (Qwen) | 31 (61%) | 19 | 1 of 6 | 39% | 3.3 / 3.7 s |
@@ -97,10 +97,13 @@ than 1 right. The locator drew 5 marks and 3 were wrong; these instructions are 
 
 ## What we decided, and why
 
-- **The brain names things; the locator places them.** On the windows Morse actually
-  sees (with an Accessibility list), it was the only approach with zero wrong marks and zero
-  marks for absent things, and it's 40 times faster than asking a model. Savi's complaint was
-  wrong marks, and "no mark" is the failure we can live with.
+- **The brain names things; the locator places them.** With the model writing the
+  descriptions, as in Morse, 39 of 51 marks hit and 5 were wrong, against 12 wrong for the
+  same model giving coordinates. All 5 were the model naming the wrong thing (a field's
+  label instead of the field, another button); the locator placed exactly what it was told.
+  Given correct descriptions, the locator made no wrong marks and none for absent things,
+  so better brains make it better. It's also 40 times faster than asking a model where
+  things are. Savi's complaint was wrong marks, and "no mark" is the failure we can live with.
 - **No grounding model by default.** Holo2-4B closes the gap on icons, but it marked all 6
   absent things on the mocks and was wrong 2 times in 3 on real screenshots. It would also be
   a 3 GB download and 3.4 s per mark, by which time the sentence is usually over. The
