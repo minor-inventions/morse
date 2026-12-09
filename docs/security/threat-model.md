@@ -475,14 +475,18 @@ picked, and speaks the streamed answer.
   question may follow. A woken dictation's audio is also transcribed in its pauses, on this
   Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there; nothing from
   either leaves the Mac or is logged beyond scores and times.
-- *The canvas* (ADR 0036). With a cloud brain, the answer may carry an HTML page that Morse
+- *The canvas* (ADR 0036, 0039). With a cloud brain, the answer may carry an HTML page that Morse
   shows in a panel. A hostile page (from a hijacked provider, or prompt injection from the
   screen) could try to load something to leak what's on it, run script, or look like a
-  system dialog. Mitigation (`MorseOverlay/OverlayPage.swift`, `PageShell.swift`): a
-  content rule blocks every request and the CSP allows no sources, so nothing loads or
-  leaves; page script is off, Morse's own runs in a separate world; scripts, frames, forms,
-  links, handlers and outside URLs are cleaned out before anything is shown; no storage
-  is kept; the panel is click-through, takes no focus and sits on Morse's own dark panel
+  system dialog. Mitigation (`MorseOverlay/OverlayPage.swift`, `PageShell.swift`,
+  `PageSanitizer.swift`): a content rule blocks every request and the CSP allows no sources,
+  so nothing loads or leaves; page script is off, Morse's own runs in a separate world; the
+  sanitizer keeps an allowlist of elements that can't load or run anything (text, tables,
+  inline SVG with gradients, filters and SMIL, `foreignObject`, scoped `<style>`), and takes
+  out handlers, `javascript:` anywhere, links except `#id`, `url()` except `#id`, `@import`,
+  `@font-face`, `image-set()`, CSS escapes, SMIL aimed at links, handlers or styles, and
+  Morse's own ids and keyframes; style blocks are parsed by WebKit, checked rule by rule
+  and scoped to the page (`PageSanitizerTests` covers each); no storage is kept; the panel is click-through, takes no focus and sits on Morse's own dark panel
   with the brain's title. The worst left is a misleading picture while the answer is
   spoken, gone 3 s after. Not offered to local brains.
 - *Logs and history.* Logs keep timings and counts, never the question, the screen or the

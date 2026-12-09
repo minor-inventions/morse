@@ -1,57 +1,82 @@
-"""Runs the 30 questions through cloud brains with Morse's own prompt, twice each: as a
-local brain gets it (the board only) and as a cloud brain gets it (the board and the
-canvas, ADR 0036). Keeps when each piece of text arrived, like generate.py, so score.sh can
-score the board rows and the summary can time the canvas.
+"""Runs the 30 questions through cloud brains with Morse's own prompt: as a local brain gets
+it (the board) and as a cloud brain gets it (the canvas, ADR 0036 and 0039). Keeps when each
+piece of text arrived, like generate.py, so score.sh can score the board rows and the summary
+can time the canvas.
 
     python3 -m venv .venv && .venv/bin/pip install anthropic openai
-    ant auth login                      # or export ANTHROPIC_API_KEY=...
-    .venv/bin/python -I bench_cloud.py  # Claude Haiku, Sonnet and Opus 5.5
+    .venv/bin/python -I bench_cloud.py --keychain  # Claude Haiku, Sonnet and Opus 5.5
 
-    # Optionally OpenAI too, with its prices per million tokens (in, out) from its pricing page:
-    OPENAI_API_KEY=... .venv/bin/python -I bench_cloud.py --openai gpt-6.1-terra --openai-price 2 8
+    # ADR 0039's before and after, on the canvas prompt only, with OpenAI models too:
+    .venv/bin/python -I bench_cloud.py --keychain --approach canvas --claude claude-haiku-5-5 \
+        --openai gpt-6-luna --source e938bc5 --out results/cloud-rich/before
 
 Prints what it will cost first and asks y/n; nothing is sent before a yes. It calls the
-providers with your own keys, so it never runs in CI or from a build session. The prompt is
-read from Morse's source (MorseModels/Assistant.swift), so it's always what the app sends.
+providers with the user's own keys (`--keychain`: the ones saved in Morse's Settings, read
+with /usr/bin/security, which asks nothing; never printed), so it never runs in CI. The
+prompt is read from Morse's source (MorseModels/Assistant.swift), so it's what the app sends.
 """
-import argparse, json, os, re, sys, time
+import argparse, json, os, re, subprocess, sys, time
 
 here = os.path.dirname(os.path.abspath(__file__))
 repo = os.path.abspath(os.path.join(here, "..", "..", ".."))
 sys.path.insert(0, here)
 from prompts import message  # noqa: E402  Morse's user message: the screen first
 
-# Morse's own request settings per model (MorseModels/CleanupModel.swift), and Anthropic's
-# list prices per million tokens (input, output), December 2026.
+# Morse's own request settings per model (MorseModels/CleanupModel.swift), and list prices per
+# million tokens (input, output), December 2026 (research/assistant/notes/brain.md).
 CLAUDE = {
     "claude-haiku-5-5": dict(thinking="disabled", price=(0.10, 0.50)),
     "claude-sonnet-5-5": dict(thinking="between_tools", price=(2.00, 10.00)),
     "claude-opus-5-5": dict(thinking=None, price=(4.00, 20.00)),
 }
+OPENAI = {"gpt-6-luna": (0.10, 0.50), "gpt-6.1-terra": (1.00, 5.00)}
 # Output we expect at most, per row, for the estimate: an answer, or an answer and a page.
-EXPECT_OUT = {"board": 400, "canvas": 1800}
+EXPECT_OUT = {"board": 400, "canvas": 2500}
+SOURCE = "Packages/MorseKit/Sources/MorseModels/Assistant.swift"
 
 
 def swift_string(source, name):
     """A `static let <name> = \"\"\" ... \"\"\"` from Swift, as the app sees it."""
     m = re.search(r'static let ' + name + r' = """\n(.*?)\n\s*"""', source, re.S)
+    if not m:
+        return None
     lines = [line[8:] if line.startswith("        ") else line.lstrip() for line in m.group(1).split("\n")]
     text = "\n".join(lines)
     return re.sub(r"\\\n", "", text).replace("\\\\", "\\")
 
 
-source = open(os.path.join(repo, "Packages/MorseKit/Sources/MorseModels/Assistant.swift")).read()
-SYSTEM = swift_string(source, "system")
-CANVAS = swift_string(source, "canvas")
-PROMPTS = {"board": SYSTEM, "canvas": SYSTEM + "\n\n" + CANVAS}
+def prompts(ref=None):
+    """Morse's prompts per approach, from the working tree or a git revision (`--source`, for a
+    before and after). Since ADR 0039 a cloud brain gets the canvas in place of the board."""
+    if ref:
+        source = subprocess.run(["git", "-C", repo, "show", f"{ref}:{SOURCE}"], capture_output=True, text=True,
+                                check=True).stdout
+    else:
+        source = open(os.path.join(repo, SOURCE)).read()
+    core = swift_string(source, "core")
+    if core:
+        return {"board": core + "\n\n" + swift_string(source, "board"),
+                "canvas": core + "\n\n" + swift_string(source, "canvas")}
+    system = swift_string(source, "system")
+    return {"board": system, "canvas": system + "\n\n" + swift_string(source, "canvas")}
+
+
+PROMPTS = prompts()  # this checkout's, for --approach's choices
 MAX_TOKENS = {"board": 1024, "canvas": 4096}
 
 
-def estimate(models, questions):
+def keychain(account):
+    """A key Morse saved (Settings), read with /usr/bin/security, which asks nothing. Never printed."""
+    out = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", "fyi.savi.morse.cleanup", "-a",
+                          account, "-w"], capture_output=True, text=True)
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def estimate(models, questions, prompt_sets):
     rows = []
     for model, price in models:
         cost = 0.0
-        for approach, prompt in PROMPTS.items():
+        for approach, prompt in [pair for ps in prompt_sets for pair in ps.items()]:
             for q in questions:
                 tokens_in = (len(prompt) + len(message(q))) / 3.5
                 cost += tokens_in * price[0] / 1e6 + EXPECT_OUT[approach] * price[1] / 1e6
@@ -59,12 +84,12 @@ def estimate(models, questions):
     return rows
 
 
-def run_claude(model, approach, q):
+def run_claude(model, approach, q, system):
     import anthropic
 
     client = anthropic.Anthropic()
     kwargs = dict(
-        model=model, max_tokens=MAX_TOKENS[approach], system=PROMPTS[approach],
+        model=model, max_tokens=MAX_TOKENS[approach], system=system,
         messages=[{"role": "user", "content": message(q)}], output_config={"effort": "low"},
     )
     if CLAUDE[model]["thinking"]:
@@ -78,7 +103,7 @@ def run_claude(model, approach, q):
     return chunks, usage.input_tokens, usage.output_tokens
 
 
-def run_openai(model, approach, q):
+def run_openai(model, approach, q, system):
     import openai
 
     client = openai.OpenAI()
@@ -86,7 +111,7 @@ def run_openai(model, approach, q):
     chunks, usage = [], None
     stream = client.chat.completions.create(
         model=model, stream=True, stream_options={"include_usage": True}, reasoning_effort="none",
-        messages=[{"role": "system", "content": PROMPTS[approach]}, {"role": "user", "content": message(q)}],
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": message(q)}],
     )
     for event in stream:
         if event.usage:
@@ -123,42 +148,23 @@ def summarize(rows):
          "|---|---|---|---|---|---|---|"] + out)
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--claude", nargs="*", default=list(CLAUDE), help="Claude models (default: all three)")
-    parser.add_argument("--openai", nargs="*", default=[], help="OpenAI models, e.g. gpt-6.1-terra")
-    parser.add_argument("--openai-price", nargs=2, type=float, metavar=("IN", "OUT"), help="$ per million tokens")
-    parser.add_argument("--out", default=os.path.join(here, "results", "cloud"))
-    args = parser.parse_args()
-    if args.openai and not args.openai_price:
-        sys.exit("--openai needs --openai-price IN OUT from OpenAI's pricing page")
-
-    questions = json.load(open(os.path.join(here, "questions.json")))
-    models = [(m, CLAUDE[m]["price"], "claude") for m in args.claude]
-    models += [(m, tuple(args.openai_price), "openai") for m in args.openai]
-    rows = estimate([(m, p) for m, p, _ in models], questions)
-    print(f"{len(questions)} questions x 2 prompts x {len(models)} models = {len(questions) * 2 * len(models)} calls")
-    for model, cost in rows:
-        print(f"  {model}: about ${cost:.2f}")
-    print(f"  total: about ${sum(c for _, c in rows):.2f} (an upper estimate: pages cut short cost less)")
-    if input("Send them now, with your keys? [y/N] ").strip().lower() != "y":
-        sys.exit("Nothing sent.")
-
-    os.makedirs(args.out, exist_ok=True)
+def run_all(models, questions, prompt_set, out):
+    """Every question through every model with one set of prompts; resumes a run cut short."""
+    os.makedirs(out, exist_ok=True)
     grouped = {}
     for model, price, kind in models:
-        path = os.path.join(args.out, f"{model}.jsonl")
+        path = os.path.join(out, f"{model}.jsonl")
         done = {}
         if os.path.exists(path):
             done = {(r["approach"], r["id"]): r for r in map(json.loads, open(path))}
         with open(path, "a") as f:
-            for approach in PROMPTS:
+            for approach, system in prompt_set.items():
                 for q in questions:
                     row = done.get((approach, q["id"]))
                     if row is None:
                         run = run_claude if kind == "claude" else run_openai
                         try:
-                            chunks, tokens_in, tokens_out = run(model, approach, q)
+                            chunks, tokens_in, tokens_out = run(model, approach, q, system)
                         except Exception as error:  # one failure shouldn't lose the rest
                             print(model, approach, q["id"], "failed:", type(error).__name__, flush=True)
                             continue
@@ -167,13 +173,63 @@ def main():
                                "text": "".join(c[1] for c in chunks), "chunks": chunks, "cost": cost}
                         f.write(json.dumps(row) + "\n")
                         f.flush()
-                        print(model, approach, q["id"], chunks[-1][0] if chunks else 0, "ms", flush=True)
+                        print(os.path.basename(out), model, approach, q["id"], chunks[-1][0] if chunks else 0, "ms",
+                              flush=True)
                     grouped.setdefault((model, approach), []).append(row)
     table = summarize(grouped)
-    open(os.path.join(args.out, "summary.md"), "w").write(table + "\n")
+    open(os.path.join(out, "summary.md"), "w").write(table + "\n")
     print(table)
-    print(f"Spent ${sum(r['cost'] for g in grouped.values() for r in g):.2f}. Board rows score with "
-          f"./score.sh {args.out}/<model>.jsonl")
+    return sum(r["cost"] for g in grouped.values() for r in g)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--claude", nargs="*", default=list(CLAUDE), help="Claude models (default: all three)")
+    parser.add_argument("--openai", nargs="*", default=[], help="OpenAI models, e.g. gpt-6-luna")
+    parser.add_argument("--openai-price", nargs=2, type=float, metavar=("IN", "OUT"),
+                        help="$ per million tokens, for a model not in OPENAI")
+    parser.add_argument("--approach", choices=list(PROMPTS), help="only this prompt (default: both)")
+    parser.add_argument("--source", help="read Morse's prompt from this git revision, e.g. origin/main")
+    parser.add_argument("--compare", metavar="REF",
+                        help="a before and after: REF's prompt into <out>/before, this checkout's into <out>/after")
+    parser.add_argument("--keychain", action="store_true",
+                        help="keys not already in the environment come from Morse's Settings (read with "
+                             "/usr/bin/security; macOS may ask you to allow it once; never shown)")
+    parser.add_argument("--out", default=os.path.join(here, "results", "cloud"))
+    args = parser.parse_args()
+
+    def pick(prompt_set):
+        return {args.approach: prompt_set[args.approach]} if args.approach else prompt_set
+
+    if args.compare:
+        runs = [(pick(prompts(args.compare)), os.path.join(args.out, "before")),
+                (pick(prompts()), os.path.join(args.out, "after"))]
+    else:
+        runs = [(pick(prompts(args.source)), args.out)]
+    unpriced = [m for m in args.openai if m not in OPENAI]
+    if unpriced and not args.openai_price:
+        sys.exit(f"{unpriced} need --openai-price IN OUT from OpenAI's pricing page")
+
+    questions = json.load(open(os.path.join(here, "questions.json")))
+    models = [(m, CLAUDE[m]["price"], "claude") for m in args.claude]
+    models += [(m, OPENAI.get(m) or tuple(args.openai_price), "openai") for m in args.openai]
+    rows = estimate([(m, p) for m, p, _ in models], questions, [r[0] for r in runs])
+    calls = len(questions) * sum(len(r[0]) for r in runs) * len(models)
+    print(f"{len(questions)} questions x {sum(len(r[0]) for r in runs)} prompts x {len(models)} models = {calls} calls")
+    for model, cost in rows:
+        print(f"  {model}: about ${cost:.2f}")
+    print(f"  total: about ${sum(c for _, c in rows):.2f} (an upper estimate: pages cut short cost less)")
+    if input("Send them now, with your keys? [y/N] ").strip().lower() != "y":
+        sys.exit("Nothing sent.")
+    if args.keychain:
+        for env, account in [("ANTHROPIC_API_KEY", "anthropic"), ("OPENAI_API_KEY", "openai-compatible:api.openai.com")]:
+            if not os.environ.get(env):
+                key = keychain(account)
+                if key:
+                    os.environ[env] = key
+
+    spent = sum(run_all(models, questions, prompt_set, out) for prompt_set, out in runs)
+    print(f"Spent ${spent:.2f}. Board rows score with ./score.sh <out>/<model>.jsonl")
 
 
 if __name__ == "__main__":

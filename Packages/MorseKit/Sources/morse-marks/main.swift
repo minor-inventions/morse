@@ -358,7 +358,7 @@ func looks(mock: Mock, into folder: URL) throws {
 
 let args = CommandLine.arguments
 guard args.count >= 2 else {
-    print("usage: morse-marks <folder> [--looks]")
+    print("usage: morse-marks <folder> [--looks | --stills <answers.jsonl> [--approach canvas]]")
     exit(2)
 }
 let folder = URL(fileURLWithPath: args[1])
@@ -368,7 +368,10 @@ setvbuf(stdout, nil, _IONBF, 0)
 NSApplication.shared.setActivationPolicy(.prohibited)
 Task { @MainActor in
     do {
-        if args.contains("--looks") {
+        if let at = args.firstIndex(of: "--stills"), at + 1 < args.count {
+            let approach = args.firstIndex(of: "--approach").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+            try await stills(URL(fileURLWithPath: args[at + 1]), approach: approach, into: folder)
+        } else if args.contains("--looks") {
             try looks(mock: mock, into: folder)
         } else {
             let only = args.dropFirst(2).first { !$0.hasPrefix("--") }

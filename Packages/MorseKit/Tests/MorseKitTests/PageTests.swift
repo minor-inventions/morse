@@ -221,6 +221,40 @@ final class FakePage: Page {
         #expect(AssistantPrompt.instructions(Question(text: "q")) == AssistantPrompt.system)
         #expect(AssistantPrompt.instructions(Question(text: "q", canvas: true)).hasSuffix(AssistantPrompt.canvas))
     }
+
+    @Test("A cloud brain gets the canvas in place of the board; a local one the board (ADR 0039)")
+    func cloudOrLocal() {
+        let cloud = AssistantPrompt.instructions(Question(text: "q", canvas: true))
+        let local = AssistantPrompt.instructions(Question(text: "q"))
+        #expect(cloud.hasPrefix(AssistantPrompt.core) && local.hasPrefix(AssistantPrompt.core))
+        #expect(!cloud.contains("[[board"))
+        #expect(!local.contains("[[canvas"))
+    }
+
+    @Test("The canvas brief states the panel's real size and everything the sanitizer takes out")
+    func brief() {
+        let brief = AssistantPrompt.canvas
+        let page = BoardStyle.canvasPage
+        #expect(brief.contains("\(Int(page.width)) points wide and \(Int(page.height)) tall"))
+        #expect(
+            brief.contains("Anything past \(PageStage.longest.formatted(.number.locale(Locale(identifier: "en_US"))))"))
+        for stated in [
+            "no JavaScript", "javascript:", "feImage", "data:image", "url() to anything", "@import", "@font-face",
+            "image-set()", "backslash escapes", "panel, title, loading or page", "reduced motion", "13 points",
+            "data-step", "transparent",
+        ] {
+            #expect(brief.contains(stated), "the brief doesn't say \(stated)")
+        }
+        // Colors come only from the theme the shell defines, so a page reads in light and dark.
+        for name in ["--fg", "--muted", "--accent", "--line", "--surface", "--bg"] {
+            #expect(brief.contains("var(\(name))"), "the brief doesn't name \(name)")
+            #expect(PageShell.html(style: .morse).contains("\(name):"), "the shell doesn't set \(name)")
+        }
+        #expect(brief.range(of: #"rgb\(|#[0-9a-fA-F]{3,6}\b"#, options: .regularExpression) == nil)
+        // The how-to and three worked examples, each written the way the brief asks.
+        #expect(brief.components(separatedBy: "[[canvas \"").count == 5)
+        #expect(brief.components(separatedBy: "```html").count == 5)
+    }
 }
 
 /// The web panel's shell: what's allowed to load and run.

@@ -82,21 +82,28 @@ drawn by the app's own painter at 30 fps. The line under the window is for revie
 
 ## The canvas
 
-For strong cloud brains there's a second surface: a page the brain writes in HTML, for what
-a board can't hold (a detailed comparison, a worked calculation, a diagram with many parts).
-Same panel, same place, same dark fill and ink. The brain starts with
-`[[canvas "Title"]]`, says one or two sentences that answer in brief, writes the page in a
-code block, then walks through it with `[[step 1]]`, `[[step 2]]` before the sentences that
-talk about each part.
+With a cloud brain, the canvas replaces the board (ADR 0039): a page the brain designs in HTML
+and SVG whenever a picture helps. Local brains keep the board. Same place and
+panel, with a page area of 664 × 332 under the title. Pages color only with the panel's
+theme variables (`--fg`, `--muted`, `--accent`, `--line`, `--surface`) and leave their
+background transparent. The brain starts with `[[canvas "Title"]]`,
+says one or two sentences that answer in brief, writes the page in a code block, then walks
+through it with `[[step 1]]`, `[[step 2]]` before the sentences that talk about each part.
+The brief it gets (`AssistantPrompt.canvas`) gives the contract, what's taken out, design
+rules and three worked examples (a flow, a worked calculation, a comparison).
 
 | When | What shows |
 |---|---|
 | The `[[canvas]]` tag is read | The panel fades in from 96% with the title and three pulsing dots, before a word is spoken |
 | The intro is spoken | The page streams in top to bottom, each new part fading up 4 pt (200 ms ease-out); updates are batched to one every 100 ms |
-| A sentence with `[[step n]]` starts | The page's parts marked `data-step="n"` turn ink; the last ones go back to chalk |
+| A sentence with `[[step n]]` starts | The page's parts marked `data-step="n"` turn ink (text, borders, SVG strokes and SVG text); the last ones go back to chalk |
+| The page is a little too big | It's scaled to fit, down to 85%; past that it's cut |
 | 3 s after the voice, or Esc | As the board |
 
-Reduce Motion: fades only. The sandbox is in ADR 0036 and the threat model, section 11. The
-film's `canvas-compare-databases` scene runs the real web view offscreen; WebKit pauses CSS
-motion in a page it can't see, so the film draws the panel's fade itself and the page's own
-parts appear without theirs.
+Reduce Motion: fades only, and the page's own CSS animations, transitions and SMIL are taken
+out, so it shows as written. The sandbox is in ADR 0036 and 0039 and the threat model,
+section 11. The film's `canvas-compare-databases` and `canvas-heat-pump` scenes run the real
+web view offscreen; WebKit pauses CSS motion in a page it can't see, so the film draws the
+panel's fade itself and the page's own parts appear without theirs.
+`just marks-film <folder> --stills <answers.jsonl>` draws every answer of a bench run as a
+still, with a contact sheet.
