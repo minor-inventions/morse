@@ -6,6 +6,9 @@ public protocol HTTP: Sendable {
     /// The reply's lines as they arrive, for streamed (server-sent event)
     /// replies. Defaults to `send`, split into lines once it's all there.
     func lines(_ request: URLRequest) async throws -> (AsyncThrowingStream<String, any Error>, HTTPURLResponse)
+    /// The reply's bytes in pieces as they arrive, for streamed audio. A connection that
+    /// drops before the reply ends throws. Defaults to `send`, in one piece.
+    func chunks(_ request: URLRequest) async throws -> (AsyncThrowingStream<Data, any Error>, HTTPURLResponse)
 }
 
 extension HTTP {
@@ -16,6 +19,18 @@ extension HTTP {
         return (
             AsyncThrowingStream { continuation in
                 for line in lines { continuation.yield(line) }
+                continuation.finish()
+            }, response
+        )
+    }
+}
+
+extension HTTP {
+    public func chunks(_ request: URLRequest) async throws -> (AsyncThrowingStream<Data, any Error>, HTTPURLResponse) {
+        let (data, response) = try await send(request)
+        return (
+            AsyncThrowingStream { continuation in
+                continuation.yield(data)
                 continuation.finish()
             }, response
         )
@@ -63,6 +78,39 @@ extension URLSession: HTTP {
             let reader = Task {
                 do {
                     for try await line in bytes.lines { continuation.yield(line) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in reader.cancel() }
+        }
+        return (stream, http)
+    }
+}
+
+extension URLSession {
+    /// Bytes are handed on in pieces of at least this many (about 40 ms of 24 kHz speech),
+    /// and whatever is left at the end.
+    static let chunkSize = 2048
+
+    public func chunks(_ request: URLRequest) async throws -> (AsyncThrowingStream<Data, any Error>, HTTPURLResponse) {
+        let (bytes, response) = try await bytes(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        let stream = AsyncThrowingStream<Data, any Error> { continuation in
+            let reader = Task {
+                do {
+                    var piece = Data()
+                    piece.reserveCapacity(Self.chunkSize)
+                    for try await byte in bytes {
+                        piece.append(byte)
+                        if piece.count >= Self.chunkSize {
+                            continuation.yield(piece)
+                            piece = Data()
+                            piece.reserveCapacity(Self.chunkSize)
+                        }
+                    }
+                    if !piece.isEmpty { continuation.yield(piece) }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)

@@ -203,16 +203,29 @@ public struct AssistantTurn: Sendable {
                 }
                 continue
             }
-            guard let audio = try? await voice.speak(said), !Task.isCancelled else { continue }
-            rate = audio.sampleRate
-            guard (try? await output.play(audio, started: draw)) != nil else { continue }
-            let first = answer.withLock { answer in
-                answer.sentences += 1
-                guard answer.firstAudio == nil else { return false }
-                answer.firstAudio = start.duration(to: .now)
-                return true
+            // In pieces as the voice makes them (a cloud voice streams): the first plays at
+            // once, and the marks go with it.
+            var began = false
+            do {
+                for try await audio in voice.stream(said) {
+                    guard !Task.isCancelled else { break }
+                    guard !audio.samples.isEmpty else { continue }
+                    rate = audio.sampleRate
+                    let nothing: @Sendable () -> Void = {}
+                    try await output.play(audio, started: began ? nothing : draw)
+                    guard !began else { continue }
+                    began = true
+                    let first = answer.withLock { answer in
+                        answer.sentences += 1
+                        guard answer.firstAudio == nil else { return false }
+                        answer.firstAudio = start.duration(to: .now)
+                        return true
+                    }
+                    if first { events(.speaking) }
+                }
+            } catch {
+                continue
             }
-            if first { events(.speaking) }
         }
         if !Task.isCancelled { await output.drain() }
         // Every mark whose sentence started is drawn or dropped before the fade, so none

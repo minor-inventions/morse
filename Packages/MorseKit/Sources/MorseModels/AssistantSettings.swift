@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 import Observation
 
 /// What the user picked for the assistant in Settings: off, a cloud model, or a server on
@@ -58,6 +59,11 @@ public final class AssistantSettings {
     /// "Let the assistant see a picture of the window": off by default, and Screen
     /// Recording is asked for only when it's turned on.
     public var seesPictures: Bool { didSet { defaults.set(seesPictures, forKey: Keys.pictures) } }
+    /// Who speaks the answers: this Mac (Kokoro) by default, or a cloud voice with the
+    /// user's key (docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md).
+    public var voice: Voice { didSet { defaults.set(voice.rawValue, forKey: Keys.voice) } }
+    /// The Fish Audio voice's ID; blank is `FishAudioVoice.defaultVoice`.
+    public var fishVoice: String { didSet { defaults.set(fishVoice, forKey: Keys.fishVoice) } }
     /// Bumped when a key is saved, so views asking `hasKey` update.
     private var keysChanged = 0
 
@@ -68,6 +74,8 @@ public final class AssistantSettings {
         static let address = "assistantLocalAddress"
         static let localModel = "assistantLocalModel"
         static let pictures = "assistantPictures"
+        static let voice = "assistantVoice"
+        static let fishVoice = "assistantFishVoice"
     }
 
     private let defaults: UserDefaults
@@ -82,6 +90,8 @@ public final class AssistantSettings {
         localAddress = defaults.string(forKey: Keys.address) ?? Self.localAddress
         localModel = defaults.string(forKey: Keys.localModel) ?? Self.localModel
         seesPictures = defaults.bool(forKey: Keys.pictures)
+        voice = defaults.string(forKey: Keys.voice).flatMap(Voice.init(rawValue:)) ?? .mac
+        fishVoice = defaults.string(forKey: Keys.fishVoice) ?? ""
     }
 
     public var isOn: Bool { brain != .off }
@@ -109,6 +119,69 @@ public final class AssistantSettings {
         guard let account, !key.isEmpty else { return }
         try keys.setKey(key, for: account)
         keysChanged += 1
+    }
+
+    /// The voices to pick from. Each cloud one needs the user's own key; the next ones
+    /// (ElevenLabs, OpenAI, Cartesia) go here as cases, each with an adapter and an ADR row.
+    public enum Voice: String, CaseIterable, Sendable {
+        /// Kokoro on this Mac, Apple's voice while it downloads. Nothing leaves.
+        case mac
+        /// Fish Audio: each sentence's text goes to Fish Audio to be spoken.
+        case fishAudio
+
+        public var name: String {
+            switch self {
+            case .mac: "On this Mac"
+            case .fishAudio: "Fish Audio"
+            }
+        }
+
+        /// The Keychain item for its key, beside the cleanup and assistant keys.
+        var account: String? {
+            switch self {
+            case .mac: nil
+            case .fishAudio: "fish-audio"
+            }
+        }
+    }
+
+    /// Whether a key is saved for the picked cloud voice. Doesn't read it.
+    public var hasVoiceKey: Bool {
+        _ = keysChanged
+        return voice.account.map(keys.contains) ?? false
+    }
+
+    /// Saves a key for the picked cloud voice. Blank does nothing.
+    public func setVoiceKey(_ key: String) throws {
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let account = voice.account, !key.isEmpty else { return }
+        try keys.setKey(key, for: account)
+        keysChanged += 1
+    }
+
+    public func removeVoiceKey() throws {
+        guard let account = voice.account else { return }
+        try keys.setKey(nil, for: account)
+        keysChanged += 1
+    }
+
+    /// The cloud voice picked, with its key read from the Keychain, or nil to speak on this
+    /// Mac: when none is picked, or its key is missing.
+    public func makeCloudVoice(base: URL = FishAudioVoice.address, http: any HTTP = URLSession.cleanup)
+        -> (any TextToSpeech)?
+    {
+        switch voice {
+        case .mac: return nil
+        case .fishAudio:
+            guard let key = voice.account.flatMap(keys.key) else { return nil }
+            return FishAudioVoice(key: key, voiceID: fishVoice, base: base, http: http)
+        }
+    }
+
+    /// The voices in the user's own Fish Audio account, read with their key. Empty without one.
+    public func myFishVoices() async throws -> [FishAudioVoices.Voice] {
+        guard let key = Voice.fishAudio.account.flatMap(keys.key) else { return [] }
+        return try await FishAudioVoices.mine(key: key)
     }
 
     /// The local server, if the address is usable: plain http or https, on this Mac only.

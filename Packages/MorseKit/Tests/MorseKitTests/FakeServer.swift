@@ -9,20 +9,40 @@ final class FakeServer: Sendable {
     /// One piece of the reply's body, sent `after` the previous one.
     struct Piece: Sendable {
         var after: Duration
-        var text: String
+        var data: Data
+
+        init(after: Duration, text: String) {
+            self.after = after
+            data = Data(text.utf8)
+        }
+
+        init(after: Duration, data: Data) {
+            self.after = after
+            self.data = data
+        }
+    }
+
+    /// How the body is sent. `chunked`: in HTTP chunks, as Fish Audio streams audio, so a
+    /// reply that stops early (`cutOff`: the connection is reset) is seen as cut off.
+    struct Body: Sendable {
+        var type = "text/event-stream"
+        var chunked = false
+        var cutOff = false
     }
 
     private let listener: NWListener
     private let status: Int
     private let pieces: [Piece]
+    private let body: Body
     private let received = Mutex<[(head: String, body: Data)]>([])
 
-    init(status: Int = 200, pieces: [Piece]) throws {
+    init(status: Int = 200, pieces: [Piece], body: Body = Body()) throws {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         listener = try NWListener(using: parameters)
         self.status = status
         self.pieces = pieces
+        self.body = body
     }
 
     /// Server-sent events, one `data:` line per piece, each `after` apart.
@@ -89,16 +109,35 @@ final class FakeServer: Sendable {
 
     private func reply(on connection: NWConnection) async {
         let reason = status == 200 ? "OK" : "Error"
-        let type = status == 200 ? "text/event-stream" : "application/json"
-        send("HTTP/1.1 \(status) \(reason)\r\nContent-Type: \(type)\r\nConnection: close\r\n\r\n", on: connection)
+        let type = status == 200 ? body.type : "application/json"
+        let chunked = body.chunked ? "Transfer-Encoding: chunked\r\n" : ""
+        send(
+            "HTTP/1.1 \(status) \(reason)\r\nContent-Type: \(type)\r\n\(chunked)Connection: close\r\n\r\n",
+            on: connection)
         for piece in pieces {
             if piece.after > .zero { try? await Task.sleep(for: piece.after) }
-            send(piece.text, on: connection)
+            if body.chunked {
+                send(String(piece.data.count, radix: 16) + "\r\n", on: connection)
+                send(piece.data, on: connection)
+                send("\r\n", on: connection)
+            } else {
+                send(piece.data, on: connection)
+            }
         }
+        if body.cutOff {
+            // Dropped, not closed: the connection is reset mid-reply.
+            try? await Task.sleep(for: .milliseconds(20))
+            return connection.forceCancel()
+        }
+        if body.chunked { send("0\r\n\r\n", on: connection) }
         connection.send(content: nil, isComplete: true, completion: .contentProcessed { _ in connection.cancel() })
     }
 
     private func send(_ text: String, on connection: NWConnection) {
-        connection.send(content: Data(text.utf8), completion: .idempotent)
+        send(Data(text.utf8), on: connection)
+    }
+
+    private func send(_ data: Data, on connection: NWConnection) {
+        connection.send(content: data, completion: .idempotent)
     }
 }

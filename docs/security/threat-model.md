@@ -5,7 +5,7 @@ Updated the same day: pinned model downloads (brief 3), and the clipboard (brief
 dictation now stays on the clipboard, and only a password's paste puts the old one back.
 Then the release keychain (brief 1, ADR 0015): the signing keys move out of the login
 keychain into one that locks itself. Updated 2026-12-09 for the assistant (section 11,
-ADR 0023–0027).
+ADR 0023–0027), and for cloud voices (section 11, ADR 0033).
 
 Morse hears the mic, can press keys in any app, writes to the clipboard, keeps a week of
 what you said on disk, holds API keys, downloads models and updates itself. This file says
@@ -457,6 +457,13 @@ picked, and speaks the streamed answer.
 - *Keys and redirects.* The brain reuses the cleanup Keychain items, one per server, and the
   same no-redirect, no-cookie connection (section 3). A local brain's address is refused
   unless it is this Mac.
+- *A cloud voice.* With Fish Audio picked as the voice (off by default; needs the user's
+  own key), each sentence of the answer goes to `api.fish.audio` as text, with the voice's
+  ID: never the question, the screen or audio. Same Keychain service, its own item
+  (`fish-audio`), the same no-redirect, no-cookie connection, made only in `MorseModels`
+  (`FishAudioVoice.swift`). Errors are `VoiceError` cases, never the server's message, so a
+  reply quoting the key can't reach a log or the screen (`FishAudioVoiceTests`). If Fish
+  fails, this Mac's voice finishes the answer; a hostile Fish could only speak wrong audio.
 - *Logs and history.* Logs keep timings and counts, never the question, the screen or the
   answer. History keeps the question and answer like a dictation (ADR 0013), never the
   screen or the picture.
@@ -474,7 +481,7 @@ you turned on.*
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent (ADR 0020). A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake pastes what's said after it, like a stray tap |
-| Network calls only for models, updates and cleanup | Holds: `just network-guard` and `just guards` | The assistant, off by default, adds one call per question to the brain the user picked (ADR 0026) |
+| Network calls only for models, updates and cleanup | Holds: `just network-guard` and `just guards` | The assistant, off by default, adds one call per question to the brain the user picked (ADR 0026), and one per spoken sentence to Fish Audio if the user picked it as the voice (ADR 0033) |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps
