@@ -284,6 +284,36 @@ class CohereMLX:
         return {"text": result.text.strip(), "final_ms": ms(now() - started), "first_ms": None}
 
 
+MLX_MODELS = {
+    # name: (mlx-community repo, revision, generate() keyword arguments). docs/research/speech-landscape.md
+    "parakeet-v3": ("mlx-community/parakeet-tdt-0.6b-v3", "ed2b7e8c15f9aaa0b5772e2efb986255eaef7e15", {}),
+    "parakeet-v2": ("mlx-community/parakeet-tdt-0.6b-v2", "8ae155301e23d820d82aa60d24817c900e69e487", {}),
+    "qwen3-asr-0.6b": ("mlx-community/Qwen3-ASR-0.6B-8bit", "89e96d92ba34aca20b3e29fb10cc284097d1219f", {"language": "English"}),
+    "qwen3-asr-1.7b": ("mlx-community/Qwen3-ASR-1.7B-8bit", "a8379a2e2f9e313c9292cdf1af4055ab56d50d55", {"language": "English"}),
+    "granite-1b": ("mlx-community/granite-4.0-1b-speech-8bit", "5ed3098fb331d0131cb2aeafdbacc19841359736", {}),
+}
+
+
+class MLX:
+    """Any mlx-audio speech model from MLX_MODELS, batch: starts at release, like Parakeet."""
+
+    def __init__(self, key):
+        from mlx_audio.stt import load
+
+        repo, revision, self.kwargs = MLX_MODELS[key]
+        # The repo name, not the snapshot folder: mlx-audio reads the model type from it.
+        self.model = load(repo, revision=revision)
+
+    def run(self, path, stream):
+        import mlx.core as mx
+
+        audio = mx.array(read(path))
+        started = now()
+        result = self.model.generate(audio, **self.kwargs)
+        text = result.text if hasattr(result, "text") else str(result)
+        return {"text": text.strip(), "final_ms": ms(now() - started), "first_ms": None}
+
+
 def cohere(name):
     """cohere-hf-nano-clean -> CohereHF("nano", "clean", "en"); a trailing -auto detects the language."""
     parts = name.split("-")
@@ -299,6 +329,8 @@ def main():
     try:
         if base.startswith("cohere-"):
             engine = cohere(base)
+        elif base.startswith("mlx-"):
+            engine = MLX(base.removeprefix("mlx-"))
         else:
             engine = {"qwen3-asr": Qwen, "voxtral": Voxtral, "moonshine": Moonshine}[base]()
     except Exception as error:  # noqa: BLE001 - report any load failure to the bench
