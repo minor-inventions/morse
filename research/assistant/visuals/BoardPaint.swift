@@ -268,7 +268,11 @@ struct BoardPainter {
             case .arrow(let from, let to, let label, let back):
                 arrow(ctx, from: from, to: to, back: back, progress: a, color: current ? Look.ink : Look.chalk.withAlphaComponent(0.8))
                 if let label {
-                    let mid = CGPoint(x: (from.midX + to.midX) / 2, y: back ? min(from.minY, to.minY) - 46 : min(from.minY, to.minY) - 14)
+                    // Same row: above the arrow (higher for a curved back edge). Across rows: beside the
+                    // line, nearer its head, clear of the elbows that run between the rows.
+                    let mid = abs(from.midY - to.midY) > 1
+                        ? CGPoint(x: from.midX + 0.7 * (to.midX - from.midX) + 56, y: from.midY + 0.7 * (to.midY - from.midY))
+                        : CGPoint(x: (from.midX + to.midX) / 2, y: back ? min(from.minY, to.minY) - 46 : min(from.minY, to.minY) - 14)
                     text(label, in: CGRect(x: mid.x - 70, y: mid.y - 10, width: 140, height: 20), size: 12, color: Look.dim,
                          weight: .medium, align: .center, alpha: Look.out(Double(t - starts[p.sentence] - 200) / 200))
                 }

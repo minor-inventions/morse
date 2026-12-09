@@ -265,6 +265,10 @@ five-box chain begins as one small box at the left. Its timeline and table-like 
 be revealed in steps at all. SVG reveals step by step after a silence while the picture is
 written.
 
+One gap shows in the board's LLM film: a flow that wraps to a second row and then loops back
+draws its loop arrow across the wrap's elbow. Routing arrows around each other is work the
+real layout would need.
+
 ## What the spike found that wasn't obvious
 
 - **A worked example is the difference between a picture that builds and one that appears.**
