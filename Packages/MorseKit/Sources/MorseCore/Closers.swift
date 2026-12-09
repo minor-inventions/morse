@@ -66,7 +66,7 @@ public enum Closers {
     }
 
     /// Lowercased words, punctuation off the ends ("Thanks!" → "thanks"), curly apostrophes straight.
-    static func words(_ text: String) -> [String] {
+    public static func words(_ text: String) -> [String] {
         text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
             .split(whereSeparator: { $0.isWhitespace || $0 == "," })
             .map { $0.trimmingCharacters(in: .punctuationCharacters.subtracting(CharacterSet(charactersIn: "'-"))) }

@@ -73,6 +73,20 @@ private final class Wakes: @unchecked Sendable {
     var list: [Wake] { lock.withLock { all } }
 }
 
+/// A shared engine that is slow to stop, like voice processing: `onStop` runs while it stops.
+private final class SlowEngine: AudioSource, @unchecked Sendable {
+    // @unchecked: used from the test's thread only.
+    let mic = FakeMic()
+    var onStop: () -> Void = {}
+    func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
+        try mic.start(deliver)
+    }
+    func stop() {
+        onStop()
+        mic.stop()
+    }
+}
+
 @Suite private struct WakeListenerTests {
     let mic = FakeMic()
     let detector = LoudDetector()
@@ -117,6 +131,83 @@ private final class Wakes: @unchecked Sendable {
         mic.say(0.5)
         await drain()
         #expect(wakes.list.count == 2)
+    }
+
+    @Test("A conversation's mic takes over and gives back; the old one is closed, nothing held carries over")
+    func switchesMic() async {
+        for _ in 0..<5 { mic.say(0.02) }
+        let other = FakeMic()
+        #expect(listener.use(other))
+        #expect(listener.heldSeconds == 0)
+        mic.say(0.5)  // the old mic is closed: not heard
+        for _ in 0..<5 { other.say(0.05) }
+        await drain()
+        #expect(wakes.list.isEmpty)
+        #expect(abs(listener.loudness(last: 0.2) - Float(0.05 / 2.0.squareRoot())) < 0.005)
+        #expect(!listener.use(other))  // already in use
+        #expect(listener.use(nil))
+        #expect(mic.opened == 2)
+        other.say(0.5)  // closed now
+        await drain()
+        #expect(wakes.list.isEmpty)
+    }
+
+    @Test("Handing the mic back: the watchdog firing mid-swap opens nothing, and the usual mic is live at once")
+    func handBackIsLive() async {
+        let engine = SlowEngine()
+        #expect(listener.use(engine))
+        var checkedMidSwap = false
+        let listener = listener
+        engine.onStop = {
+            listener.checkMic()  // the watchdog's tick, while the engine is still stopping
+            checkedMidSwap = true
+        }
+        #expect(listener.use(nil))
+        #expect(checkedMidSwap)
+        #expect(mic.opened == 2)  // opened once by `start`, once by the hand-back: not by the watchdog
+        #expect(listener.isListening)
+        for _ in 0..<10 { mic.say(0.02) }
+        let at = mic.say(0.5)
+        mic.say(0.5)
+        await drain()
+        #expect(wakes.list.count == 1)
+        #expect(wakes.list.first.map { $0.at >= at } == true)
+    }
+
+    @Test("A mic that sends only zeros for 2 s is noticed; any sound and it isn't")
+    func onlyZeros() async {
+        for _ in 0..<15 { mic.say(0) }
+        await drain()
+        #expect(!listener.heardOnlyZeros(for: 2))  // 1.5 s so far
+        for _ in 0..<6 { mic.say(0) }
+        await drain()
+        #expect(listener.heardOnlyZeros(for: 2))
+        mic.say(0.001)
+        await drain()
+        #expect(!listener.heardOnlyZeros(for: 2))
+    }
+
+    @Test("While Morse plays, a wake needs a higher score; after, the usual one")
+    func threshold() async {
+        listener.require(1.5)
+        mic.say(0.5)
+        await drain()
+        #expect(wakes.list.isEmpty)
+        listener.require(0.5)
+        mic.say(0.5)
+        await drain()
+        #expect(wakes.list.count == 1)
+    }
+
+    @Test("What was said since a moment comes back at 16 kHz, from what's held")
+    func samplesSince() async {
+        mic.say(0.02)
+        let from = mic.say(0.02)
+        mic.say(0.3)
+        mic.say(0.3)
+        let samples = listener.samples(since: from)
+        #expect(abs(samples.count - 3_200) <= 64)
+        #expect(listener.samples(since: mic.say(0.02)).isEmpty)
     }
 
     @Test("The recorder gets the audio from just before the phrase, then live audio, from the same mic")

@@ -6,7 +6,7 @@ area: [privacy, speech, pipeline, ui, performance, network]
 supersedes: []
 extends: [0023, 0026, 0027, 0035, 0036, 0037]
 related: [0013, 0018, 0020, 0024, 0025, 0031]
-code: [Packages/MorseKit/Sources/MorseAgent/Conversation.swift, Packages/MorseKit/Sources/MorseWake/FollowUp.swift, Packages/MorseKit/Sources/MorseWake/SelfWake.swift, Packages/MorseKit/Sources/MorseCore/Closers.swift, Packages/MorseKit/Sources/MorseModels/Exchange.swift, App/AppModel/AppModel+Conversation.swift, docs/research/multi-turn.md, research/multi-turn/]
+code: [Packages/MorseKit/Sources/MorseAgent/Conversation.swift, Packages/MorseKit/Sources/MorseWake/FollowUp.swift, Packages/MorseKit/Sources/MorseWake/SelfWake.swift, Packages/MorseKit/Sources/MorseCore/Closers.swift, Packages/MorseKit/Sources/MorseModels/Exchange.swift, Packages/MorseKit/Sources/MorseAudio/Duplex.swift, Packages/MorseKit/Sources/MorseAudio/OutputDevice.swift, Packages/MorseKit/Sources/MorseWake/BargeIn.swift, Packages/MorseKit/Sources/MorseWake/BargeIn+Speakers.swift, App/AppModel/AppModel+Conversation.swift, App/AppModel/AppModel+BargeIn.swift, docs/research/multi-turn.md, research/multi-turn/]
 ---
 
 # 40. A conversation keeps a few turns in memory, listens briefly after each answer, and ends on a closer, a timeout or a new app
@@ -14,7 +14,18 @@ code: [Packages/MorseKit/Sources/MorseAgent/Conversation.swift, Packages/MorseKi
 Status: **accepted**. Savi, 2026-12-09: accepted all seven recommendations (the picks in
 bold under "Calls for Savi"). Built in two PRs: the conversation, the window, closers,
 stop-and-listen and the board carrying over first; Apple's canceller and voice barge-in
-second (decisions 6's threshold and voice barge-in, and 7). Research:
+second (decisions 6's threshold and voice barge-in, and 7). The canceller starts at a
+conversation's first question rather than at the wake, because the wake listener's mic can't
+be swapped while the question records from it; it has a hidden off switch
+(`assistantEchoCanceller`) in case hand test 4 shows it hurting Parakeet or Smart Turn. Savi chose dip-first barge-in on speakers on 2026-12-09, after the live test showed the
+canceller running on his display speakers and USB mic: on speakers, only while the canceller
+runs, speech above the echo it leaves (measured in each answer's first second) dips Morse to
+a third; the transcript stops it only for words that aren't a backchannel, a closer or Morse's
+own sentences heard back; "stop" and "never mind" stop it and open the window; 1.5 s with
+nothing and it comes back up. Without the canceller, speakers stay on the wake word and the
+key. The 0.8 wake threshold and the self-wake guard stay. Each conversation's end logs its
+dips, stops, closers, resumes (false dips), backchannels and echoes; a hidden switch
+(`assistantSpeakerBargeIn`) turns the speaker mode off. Research:
 [`docs/research/multi-turn.md`](../research/multi-turn.md); the barge-in bench:
 `research/multi-turn/bargein.py` (recorded clips only, no microphone).
 
@@ -108,7 +119,7 @@ recommended option of each.
 Each request grows by the history (a few hundred tokens a turn, mostly cached). The mic's
 words can reach the brain for a few seconds after each answer, which is the change Savi has to
 accept or refuse; the orange dot is already on whenever the wake word is. Voice barge-in on
-speakers waits for Apple's canceller to pass a hand test, and the Mac mini's separate mic and
-speakers may never pass it. Revisit if hand test 2 shows Morse answering a TV or another
+speakers dips first, so a false trigger costs a 1.5 s dip, not the answer; its false-dip
+rate is read from the log. Revisit if hand test 2 shows Morse answering a TV or another
 person, if cached first tokens aren't faster, or if Apple's voice processing hurts Parakeet or
 Smart Turn.

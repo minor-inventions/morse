@@ -48,8 +48,9 @@ stands; update it in the PR that changes it.
   exchanges in memory; with the wake word on, the mic listens 8 s after each answer for a
   follow-up, and a closer, a new app or the window passing ends it; the key or the wake word
   over an answer stops it and listens; the board and page stay up while it lasts (ADR 0040,
-  `Conversation`, `FollowUp`, `Closers`). Not yet: Apple's echo canceller and voice barge-in
-  with headphones (the second half of ADR 0040).
+  `Conversation`, `FollowUp`, `Closers`), with Apple's echo canceller for the length of a
+  conversation and voice barge-in (`Duplex`, `BargeIn`): with headphones, and on speakers
+  while the canceller runs, dipping first (Savi, 2026-12-09).
 - **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
   0009, step 2), and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

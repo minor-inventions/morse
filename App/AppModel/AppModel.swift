@@ -219,6 +219,10 @@ final class AppModel {
     /// (nil when the key did).
     var pendingWake: Wake?
     var woke: Wake?
+    /// For `logUnanswered`: the take's levels after the phrase, and whether it ended with
+    /// nobody talking.
+    var afterPhrase: AfterPhrase?
+    var nothingSaid = false
     /// When a dictation the wake word started is over (`DictationEnd`), and the loop feeding it.
     var dictationEnd: DictationEnd?
     var ending: Task<Void, Never>?
@@ -246,6 +250,19 @@ final class AppModel {
     var pendingFollowUp: UInt64?
     /// The last two sentences Morse started saying, for `SelfWake`. Never logged.
     var playing: [String] = []
+    /// Apple's echo canceller for the length of a conversation, as the wake listener's mic
+    /// and the voice's way out (ADR 0040).
+    var duplex: Duplex?
+    /// Watches the canceller's mic for silence (`watchCanceller`).
+    var cancellerWatch: Task<Void, Never>?
+    /// The canceller's mic went silent once: not used again until Morse restarts.
+    var cancellerSilent = false
+    /// What barge-in did in this conversation, logged when it ends.
+    var bargeInCount = BargeInCount()
+    /// Done once the canceller has started or failed to; answers wait for it before they play.
+    var cancellerReady: Task<Bool, Never>?
+    /// Listening for the user talking over an answer, with headphones on.
+    var bargeIn: Task<Void, Never>?
 
     init() {
         let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)

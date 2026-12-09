@@ -359,8 +359,9 @@ struct Writer: Assistant {
             output: output, provider: "Fake", drawing: drawing,
             locator: Locator(resolvers: [SlowResolver(delay: .milliseconds(400))], threshold: 0.7))
         let running = Task { await turn.run(Question(text: "Where?", screen: Self.screen)) }
-        try await Task.sleep(for: .milliseconds(60))
-        // Both sentences went to the voice without waiting for the mark.
+        // Both sentences go to the voice without waiting for the mark (waited for, not slept
+        // for: a fixed sleep failed on a busy Mac).
+        try await until { ears.said.withLock { $0 }.count == 2 }
         #expect(ears.said.withLock { $0 } == ["Open the File menu.", "Then Share."])
         output.next()
         output.next()

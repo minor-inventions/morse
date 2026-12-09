@@ -6,6 +6,10 @@ import Foundation
 /// or the one before it (the detector hears a moment late), says the phrase's last word is
 /// Morse's own and is ignored. The prompt asks the brain never to say it.
 public enum SelfWake {
+    /// The score a wake needs while Morse plays through speakers with the canceller on:
+    /// stopped all 20 self-wakes in the bench and kept 39–40 of 48 real ones (research §3.1).
+    public static let whilePlaying: Float = 0.8
+
     /// `playing`: the sentences started so far, newest last. `phrase`: the wake phrase's words.
     public static func isOwn(playing: [String], phrase: [String]) -> Bool {
         guard let last = phrase.last?.lowercased() else { return false }

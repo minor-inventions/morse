@@ -122,7 +122,10 @@ extension AppModel {
         screen = nil
         phase = .looking
         keyMonitor.catchEscape(true)
-        let speaker = Speaker()
+        // The canceller from a conversation's first question (ADR 0040); the voice goes out
+        // through it once it's running.
+        startCanceller()
+        let speaker = makeSpeaker()
         self.speaker = speaker
         // In a conversation the board and page stay up for this answer to add to (ADR 0040).
         let continuing = conversation?.over(at: ProcessInfo.processInfo.systemUptime) == nil && conversation != nil
@@ -190,7 +193,11 @@ extension AppModel {
             let answer = await turn.run(asked, from: released) { event in
                 switch event {
                 case .speaking:
-                    Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }
+                    Task { @MainActor in
+                        guard self?.phase == .looking else { return }
+                        self?.phase = .answering
+                        self?.answerStarting(speaker)
+                    }
                 case .sentence(let words):
                     Task { @MainActor in self?.playing = Array(((self?.playing ?? []) + [words]).suffix(2)) }
                 case .firstText: break
@@ -271,6 +278,7 @@ extension AppModel {
             answering = nil
             self.speaker = nil
             playing = []
+            answerEnded()
         }
         guard !answer.text.isEmpty else { return }
         recent.add(question, app: app, bundleID: bundleID, answer: answer.text)
@@ -288,6 +296,7 @@ extension AppModel {
             board?.clear()
             page?.clear()
         }
+        answerEnded()
         let speaker = speaker
         Task { await speaker?.stop() }
         phase = .idle

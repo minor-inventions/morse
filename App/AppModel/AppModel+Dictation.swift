@@ -5,6 +5,7 @@ import MorseAudio
 import MorseContext
 import MorseCore
 import MorsePipeline
+import MorseWake
 
 /// One dictation: open the mic, look up what's in front, close the mic, transcribe.
 extension AppModel {
@@ -123,12 +124,18 @@ extension AppModel {
         turn?.mark(.endDecided)
         // The transcript made in this pause, if the user said nothing after it (ADR 0035).
         let transcript = ahead.flatMap { $0.pause == dictationEnd?.pause ? $0.text : nil }
+        // For the log if nothing comes of it: whether anyone talked after the phrase, and how
+        // loud the recording was after it (levels only).
+        nothingSaid = dictationEnd.map { $0.lastSpeech == nil } ?? false
+        let phraseEnd = woke == nil ? 0 : Int(WakeListener.preRoll * Double(Audio.sampleRate))
         audio.async { [weak self] in
             let heard = recorder.stop(trace: trace)
+            let after = AfterPhrase(heard, start: phraseEnd)
             let samples = trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
             let hop = ContinuousClock.now
             Task { @MainActor in
                 trace.add("to main", from: hop)
+                self?.afterPhrase = after
                 await self?.transcribe(
                     samples, cut: heard.count - samples.count, edges: edges, transcript: await transcript?.value)
             }
@@ -180,6 +187,7 @@ extension AppModel {
                 turn = nil
                 dropSpeculation()
             }
+            if case .skip(let why) = result.outcome, why != .micBlocked { logUnanswered(silence: why == .silence) }
             switch result.outcome {
             case .skip(.micBlocked):
                 fail(.noSound)
@@ -206,5 +214,17 @@ extension AppModel {
             dropSpeculation()
             fail(.transcribeFailed, detail: error.localizedDescription)
         }
+    }
+
+    /// A take that ended with nothing pasted and nothing asked: why, and how loud the
+    /// recording was after the phrase. A reason and levels only.
+    func logUnanswered(silence: Bool) {
+        let after = afterPhrase
+        let why = Unanswered.reason(silence: silence, after: after, nothingSaid: nothingSaid)
+        let kind = start.asks ? "question" : "dictation"
+        let levels = after?.summary ?? "no levels"
+        log.info(
+            "\(kind, privacy: .public): nothing came of it (\(why.rawValue, privacy: .public)); \(levels, privacy: .public)"
+        )
     }
 }

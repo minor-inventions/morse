@@ -189,12 +189,23 @@ public final class Resampler: @unchecked Sendable {
     private let output: AVAudioFormat
     private let ratio: Double
 
+    /// Picks one channel itself before converting (`Audio.loudestChannel`): converting a
+    /// discrete multi-channel mic straight to mono gives silence.
+    private let picksChannel: Bool
+
     public init?(from input: AVAudioFormat) {
+        picksChannel = input.channelCount > 1 && input.commonFormat == .pcmFormatFloat32
+        let source =
+            picksChannel
+            ? AVAudioFormat(
+                commonFormat: .pcmFormatFloat32, sampleRate: input.sampleRate, channels: 1, interleaved: false)
+            : input
         guard
+            let source,
             let output = AVAudioFormat(
                 commonFormat: .pcmFormatFloat32, sampleRate: Double(Audio.sampleRate), channels: 1,
                 interleaved: false),
-            let converter = AVAudioConverter(from: input, to: output)
+            let converter = AVAudioConverter(from: source, to: output)
         else { return nil }
         self.converter = converter
         self.output = output
@@ -205,7 +216,7 @@ public final class Resampler: @unchecked Sendable {
         // The converter calls this synchronously, inside `run`, so neither
         // escapes this call (some SDKs mark the block @Sendable).
         nonisolated(unsafe) var given = false
-        nonisolated(unsafe) let chunk = chunk
+        nonisolated(unsafe) let chunk = picksChannel ? Audio.loudestChannel(chunk) ?? chunk : chunk
         return run(capacity: Double(chunk.frameLength) * ratio) { _, status in
             if given {
                 status.pointee = .noDataNow

@@ -20,6 +20,7 @@ extension AppModel {
         if let open = conversation, let why = open.over(at: now) { endConversation(why) }
         let fresh = Conversation(at: now)
         conversation = fresh
+        bargeInCount = BargeInCount()
         return fresh
     }
 
@@ -68,7 +69,7 @@ extension AppModel {
 
     /// Speech started in the window `ago` seconds back: it's the next question, recorded from
     /// just before it began. No tone: the user is already talking (call 3).
-    private func followedUp(since ago: Double) {
+    func followedUp(since ago: Double) {
         let back = AVAudioTime.hostTime(forSeconds: ago + FollowUp.reachBack)
         let now = mach_absolute_time()
         closeWindow()
@@ -103,6 +104,8 @@ extension AppModel {
             endConversation(.closer)
             status = "Ready. \(howTo)"
         case .backchannel:
+            // A kind only.
+            log.info("conversation: backchannel, nothing asked")
             openWindow()
         }
         return true
@@ -118,11 +121,13 @@ extension AppModel {
         guard let open = conversation else { return }
         conversation = nil
         playing = []
+        stopCanceller()
         board?.release()
         page?.release()
         // A reason and a count only.
+        let bargeIns = bargeInCount.summary
         log.info(
-            "conversation: ended (\(why.rawValue, privacy: .public)) after \(open.exchanges.count, privacy: .public) exchanges"
+            "conversation: ended (\(why.rawValue, privacy: .public)) after \(open.exchanges.count, privacy: .public) exchanges; barge-in \(bargeIns, privacy: .public)"
         )
     }
 }
