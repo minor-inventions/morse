@@ -20,6 +20,21 @@ public enum OutputDevice {
         }
     }
 
+    /// What kind of output it is, for the log: "headphones", "bluetooth", "usb", "built-in
+    /// speakers", "display" (HDMI or DisplayPort, a monitor's speakers), "airplay" or "other".
+    public static var kind: String {
+        guard let device = defaultOutput else { return "none" }
+        switch transport(device) {
+        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: return "bluetooth"
+        case kAudioDeviceTransportTypeUSB: return "usb"
+        case kAudioDeviceTransportTypeBuiltIn:
+            return dataSource(device) == headphoneJack ? "headphones" : "built-in speakers"
+        case kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort: return "display"
+        case kAudioDeviceTransportTypeAirPlay: return "airplay"
+        default: return "other"
+        }
+    }
+
     /// The built-in output's data source with headphones plugged in: 'hdpn'.
     static let headphoneJack: UInt32 = 0x6864_706E
 

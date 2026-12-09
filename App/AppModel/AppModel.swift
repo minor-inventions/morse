@@ -249,6 +249,8 @@ final class AppModel {
     /// Apple's echo canceller for the length of a conversation, as the wake listener's mic
     /// and the voice's way out (ADR 0040).
     var duplex: Duplex?
+    /// Done once the canceller has started or failed to; answers wait for it before they play.
+    var cancellerReady: Task<Bool, Never>?
     /// Listening for the user talking over an answer, with headphones on.
     var bargeIn: Task<Void, Never>?
 

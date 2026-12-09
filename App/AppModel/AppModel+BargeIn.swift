@@ -21,7 +21,7 @@ extension AppModel {
     /// The voice's way out for this answer: through the canceller's engine while it's on.
     func makeSpeaker() -> Speaker {
         guard let duplex else { return Speaker() }
-        return Speaker(through: { rate in try duplex.voice(at: rate) })
+        return Speaker(through: { rate in try duplex.voice(at: rate) }, ready: cancellerReady)
     }
 
     /// At a conversation's first question: the wake listener's mic becomes the canceller's
@@ -34,11 +34,19 @@ extension AppModel {
         let duplex = Duplex()
         self.duplex = duplex
         let log = log
-        audio.async { [weak self] in
-            let on = listener.use(duplex)
-            // Yes or no only.
-            log.info("conversation: echo canceller on \(on, privacy: .public)")
-            if !on { Task { @MainActor in if self?.duplex === duplex { self?.duplex = nil } } }
+        let audio = audio
+        let device = OutputDevice.kind
+        cancellerReady = Task { [weak self] in
+            let on = await withCheckedContinuation { done in
+                audio.async { done.resume(returning: listener.use(duplex)) }
+            }
+            // A yes or no, a reason with an error code, and the kind of output: nothing heard.
+            let why = on ? "running" : duplex.failure ?? "the listener was busy recording"
+            log.info(
+                "conversation: echo canceller on \(on, privacy: .public) (\(why, privacy: .public)), output \(device, privacy: .public)"
+            )
+            if !on, self?.duplex === duplex { self?.duplex = nil }
+            return on
         }
     }
 
@@ -46,6 +54,7 @@ extension AppModel {
     func stopCanceller() {
         bargeIn?.cancel()
         bargeIn = nil
+        cancellerReady = nil
         guard duplex != nil else { return }
         duplex = nil
         let listener = wakeListener
@@ -59,7 +68,12 @@ extension AppModel {
     /// Morse is about to talk: on speakers with the canceller on, its own voice mustn't wake it.
     func answerStarting(_ speaker: Speaker) {
         let headphones = OutputDevice.isHeadphones
-        if duplex != nil, !headphones { wakeListener?.require(SelfWake.whilePlaying) }
+        let cancelling = duplex != nil
+        if cancelling, !headphones { wakeListener?.require(SelfWake.whilePlaying) }
+        // Kinds only: what the user can cut in with on this output.
+        log.info(
+            "barge-in: output \(OutputDevice.kind, privacy: .public), canceller \(cancelling, privacy: .public), \(headphones ? "voice" : "ignored-because-speakers, wake word or key only", privacy: .public)"
+        )
         if headphones { watchBargeIn(speaker) }
     }
 
@@ -82,8 +96,12 @@ extension AppModel {
                 guard phase == .answering else { continue }
                 let now = ProcessInfo.processInfo.systemUptime
                 switch rules.heard(loudness: listener.loudness(last: 0.05), at: now) {
-                case .duck: speaker.duck(true)
-                case .resume: speaker.duck(false)
+                case .duck:
+                    log.info("barge-in: duck")
+                    speaker.duck(true)
+                case .resume:
+                    log.info("barge-in: resume")
+                    speaker.duck(false)
                 case .judge(let since): judgeBargeIn(since: now - since, listener: listener, speaker: speaker)
                 case nil: break
                 }
@@ -109,7 +127,9 @@ extension AppModel {
             guard let self, self.speaker === speaker, phase == .answering else { return }
             let kind = Closers.kind(text)
             // Which kind only, never what was said.
-            let verdict = kind == .backchannel ? "backchannel" : kind == .closer ? "closer" : "question"
+            let verdict =
+                kind == .backchannel
+                ? "kept going (backchannel)" : kind == .closer ? "stop (closer)" : "stop (question)"
             log.info("barge-in: \(verdict, privacy: .public)")
             switch kind {
             case .backchannel: return

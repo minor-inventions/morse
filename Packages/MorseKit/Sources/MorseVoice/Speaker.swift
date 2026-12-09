@@ -44,6 +44,9 @@ public final class Speaker: AudioOutput {
     /// Playing through `route`'s engine, which isn't ours to stop.
     private var shared = false
     private let route: VoiceRoute?
+    /// Done once `route`'s engine has started or failed to: the first sentence waits for it,
+    /// so the whole answer goes out one way.
+    private let ready: Task<Bool, Never>?
     private var format: AVAudioFormat?
     /// Sentences queued and not yet played.
     private var queued = 0
@@ -54,9 +57,10 @@ public final class Speaker: AudioOutput {
     /// `muted`: plays at zero volume, for timing the whole path without a sound.
     private let muted: Bool
 
-    public nonisolated init(muted: Bool = false, through route: VoiceRoute? = nil) {
+    public nonisolated init(muted: Bool = false, through route: VoiceRoute? = nil, ready: Task<Bool, Never>? = nil) {
         self.muted = muted
         self.route = route
+        self.ready = ready
     }
 
     /// Someone may be talking over the answer (ADR 0040): a third of the volume, or back.
@@ -70,6 +74,8 @@ public final class Speaker: AudioOutput {
 
     public func play(_ audio: SpokenAudio, started: @escaping @Sendable () -> Void) async throws {
         guard !stopped, !audio.samples.isEmpty else { return }
+        if format == nil, let ready { _ = await ready.value }
+        guard !stopped else { return }
         let format = try start(at: audio.sampleRate)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(audio.samples.count))
         else { return }

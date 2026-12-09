@@ -19,6 +19,9 @@ public final class Duplex: AudioSource, @unchecked Sendable {
     private let player = AVAudioPlayerNode()
     private var running = false
     private var voiceFormat: AVAudioFormat?
+    /// Why the last start failed, for the log: a stage and an error code, nothing heard.
+    public var failure: String? { lock.withLock { lastFailure } }
+    private var lastFailure: String?
     private let log = Log.make("audio")
 
     public init() {
@@ -33,17 +36,30 @@ public final class Duplex: AudioSource, @unchecked Sendable {
     public func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
         try lock.withLock {
             let input = engine.inputNode
-            try input.setVoiceProcessingEnabled(true)
+            do {
+                try input.setVoiceProcessingEnabled(true)
+            } catch {
+                lastFailure = "voice processing \((error as NSError).code)"
+                throw error
+            }
             if #available(macOS 14.0, *) {
                 input.voiceProcessingOtherAudioDuckingConfiguration = .init(
                     enableAdvancedDucking: true, duckingLevel: .default)
             }
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else {
+                lastFailure = "no mic"
                 try? input.setVoiceProcessingEnabled(false)
                 throw RecorderError.noMicrophone
             }
             let rate = format.sampleRate
+            // Voice processing needs its input and output at one rate. A USB mic at 48 kHz with
+            // a monitor's speakers at 44.1 kHz fails to start with -10875 unless the output
+            // side is run at the mic's rate (the engine converts for the device).
+            let device = engine.outputNode.outputFormat(forBus: 0)
+            if let mixed = AVAudioFormat(standardFormatWithSampleRate: rate, channels: max(1, device.channelCount)) {
+                engine.connect(engine.mainMixerNode, to: engine.outputNode, format: mixed)
+            }
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { chunk, when in
                 let start = when.isHostTimeValid ? when.hostTime : mach_absolute_time()
                 deliver(chunk, start + AVAudioTime.hostTime(forSeconds: Double(chunk.frameLength) / rate))
@@ -55,10 +71,13 @@ public final class Duplex: AudioSource, @unchecked Sendable {
             do {
                 try engine.start()
             } catch {
+                lastFailure =
+                    "engine \((error as NSError).code), mic \(Int(rate)) Hz, output \(Int(device.sampleRate)) Hz"
                 input.removeTap(onBus: 0)
                 try? input.setVoiceProcessingEnabled(false)
                 throw error
             }
+            lastFailure = nil
             running = true
             // A format only.
             log.info(
