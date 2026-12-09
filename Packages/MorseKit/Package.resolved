@@ -1,5 +1,5 @@
 {
-  "originHash" : "805bf7c7aaf89e3249c875de2aa3c4357d659e495442feeb70382d4d74830514",
+  "originHash" : "bb18d71e733505496a48be08077a03441fe1a201b80022ff29e64a183859b182",
   "pins" : [
     {
       "identity" : "fluidaudio",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "1aef85578fdd4f9eaeeb8d53b7b4fc31bf08fe27",
         "version" : "2.4.0"
+      }
+    },
+    {
+      "identity" : "onnxruntime-swift-package-manager",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tryAGI/onnxruntime-swift-package-manager",
+      "state" : {
+        "revision" : "39ec45a96a53b3cacbef38a6fbf0fb27fa6d5369",
+        "version" : "1.24.2"
       }
     },
     {

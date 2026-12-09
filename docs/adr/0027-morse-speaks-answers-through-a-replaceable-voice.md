@@ -5,7 +5,7 @@ deciders: [Savi]
 area: [speech, dependencies, privacy, performance]
 supersedes: []
 extends: [0012]
-related: [0018, 0023, 0026]
+related: [0018, 0020, 0023, 0026]
 code: [docs/research/assistant.md, research/assistant/tts-apple/, research/assistant/bench_tts.py, research/assistant/notes/speech-out.md]
 ---
 
