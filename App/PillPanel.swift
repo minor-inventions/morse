@@ -11,11 +11,12 @@ import SwiftUI
 final class PillPanel {
     /// What the view draws. Changed only through this class.
     @Observable final class Model {
-        var pill = Pill.idle
+        /// What's shown, whether the pointer is over it, and the moment after a paste.
+        var stage = PillStage()
+        /// How the last change moves (docs/design/pill-motion.md).
+        var motion = Pill.Motion.of(.none, reduceMotion: false)
         /// Recent voice levels, 0...1, oldest first: seven bars.
         var levels = [Double](repeating: 0, count: 7)
-        /// The pointer is over the idle line.
-        var hovering = false
         /// The key to name when hovering, like ⌥Space.
         var key = ""
         /// When listening started, for the hands-free clock.
@@ -34,12 +35,16 @@ final class PillPanel {
     /// Room around the pill for its shadow. The window is this much bigger than
     /// the largest pill, and the pill sits at its bottom center.
     /// Tall enough for a problem that takes two lines.
-    private static let size = CGSize(width: 520, height: 72)
+    static let size = CGSize(width: 520, height: 72)
 
     private let model = Model()
     private let panel: NSPanel
     private var observers: [NSObjectProtocol] = []
     private var mouse: [Any] = []
+    /// The next change to idle is because the text was just pasted.
+    private var landNext = false
+    /// Dims the bright mark after a paste.
+    private var settling: Task<Void, Never>?
 
     /// Clicking the pill: start talking hands-free, or finish.
     var onClick: () -> Void {
@@ -126,15 +131,49 @@ final class PillPanel {
     }
 
     func show(_ pill: Pill) {
-        guard pill != model.pill else { return }
-        let wasListening = model.pill == .listening || model.pill == .handsFree
+        let landed = landNext && pill == .idle
+        landNext = false
+        guard pill != model.stage.pill else { return }
+        let wasListening = model.stage.face == .voice
         if pill == .listening || pill == .handsFree, !wasListening {
             model.levels = model.levels.map { _ in 0 }
             model.since = .now
         }
-        model.pill = pill
+        var stage = model.stage
+        let move = stage.show(pill, landed: landed)
+        apply(move, stage)
+        if stage.landed { settleLater() }
         place()
         pointerMoved()
+    }
+
+    /// The text was just pasted: the next change to idle keeps the dark capsule a moment,
+    /// with the mark bright, so you see it landed.
+    func landed() { landNext = true }
+
+    /// Puts `stage` on screen the way `move` says (docs/design/pill-motion.md).
+    private func apply(_ move: Pill.Move, _ stage: PillStage) {
+        let motion = Pill.Motion.of(move, reduceMotion: reduceMotion)
+        model.motion = motion
+        withAnimation(motion.shape?.animation) { model.stage = stage }
+    }
+
+    private func settleLater() {
+        settling?.cancel()
+        settling = Task { [weak self] in
+            try? await Task.sleep(for: Pill.landedFor * Self.slowdown)
+            guard let self, !Task.isCancelled else { return }
+            var stage = model.stage
+            let move = stage.settle()
+            if move != .none { apply(move, stage) }
+        }
+    }
+
+    private var reduceMotion: Bool {
+        #if DEBUG
+            if let reduceOverride { return reduceOverride }
+        #endif
+        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     #if DEBUG
@@ -143,10 +182,22 @@ final class PillPanel {
         /// For `MORSE_SNAPSHOTS`: draw the hover state, whatever the pointer does.
         func hover(_ on: Bool) {
             hoverOverride = on ? true : nil
-            model.hovering = on
+            setHovering(on)
         }
         private var hoverOverride: Bool?
+        /// For `MORSE_SNAPSHOT_FILM`: Reduce Motion on or off, whatever the Mac's setting.
+        var reduceOverride: Bool?
+        /// For `MORSE_SNAPSHOT_FILM`: every animation this many times slower, to look at closely.
+        static var slowdown = 1.0
+    #else
+        static let slowdown = 1.0
     #endif
+
+    private func setHovering(_ on: Bool) {
+        var stage = model.stage
+        let move = stage.hover(on)
+        if move != .none { apply(move, stage) }
+    }
 
     /// The latest voice level, 0...1. The bars scroll left as levels come in.
     func level(_ level: Double) {
@@ -164,21 +215,13 @@ final class PillPanel {
     /// The pill takes the mouse only where it can be clicked: the idle line (to start
     /// talking) and hands-free (to finish). Everywhere else, clicks pass through.
     private func pointerMoved() {
-        let area = Pill.clickArea(model.pill, panel: panel.frame, drawn: model.drawn)
+        let area = Pill.clickArea(model.stage.pill, panel: panel.frame, drawn: model.drawn)
         let over = area?.contains(NSEvent.mouseLocation) ?? false
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
-        let hovering: Bool
-        switch model.pill {
-        case .idle, .locked: hovering = over
-        default: hovering = false
-        }
         #if DEBUG
-            if let hoverOverride {
-                model.hovering = hoverOverride
-                return
-            }
+            if hoverOverride != nil { return }
         #endif
-        if model.hovering != hovering { model.hovering = hovering }
+        setHovering(over)
     }
 }
 
@@ -209,216 +252,6 @@ private final class PillHost<Content: View>: NSHostingView<Content> {
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
         onPointer()
-    }
-}
-
-/// Draws one `Pill` state, bottom-centered in the panel.
-struct PillView: View {
-    let model: PillPanel.Model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack {
-            Spacer(minLength: 0)
-            pill
-                .onGeometryChange(for: CGSize.self, of: \.size) { model.drawn = $0 }
-                .padding(.bottom, Pill.shadowRoom)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Size changes are quick and quiet; they happen on every dictation.
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: shape)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.hovering)
-    }
-
-    /// What changes the pill's shape. Download progress ticks many times a second,
-    /// so it doesn't animate.
-    private var shape: Pill {
-        if case .download(.downloading) = model.pill { return .download(.downloading(0)) }
-        return model.pill
-    }
-
-    @ViewBuilder private var pill: some View {
-        switch model.pill {
-        case .idle where model.hovering:
-            Button(action: model.click) {
-                Text(model.key)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .padding(.horizontal, 14)
-                    .frame(height: 30)
-                    .background(HUD())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Talk to Morse")
-        case .locked(let app) where model.hovering:
-            Button(action: model.click) {
-                HStack(spacing: 8) {
-                    Image(systemName: "lock.fill").font(.system(size: 10))
-                    Text(Pill.lockMessage(app: app, key: model.key)).font(.system(size: 12)).lineLimit(1)
-                }
-                .foregroundStyle(.white.opacity(0.85))
-                .padding(.horizontal, 12)
-                .frame(height: 30)
-                .background(HUD())
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: 500)
-            .accessibilityLabel(Pill.lockMessage(app: app, key: model.key))
-            .accessibilityHint("Click to talk to Morse")
-        case .locked:
-            Image(systemName: "lock.fill")
-                .font(.system(size: 9))
-                .foregroundStyle(.black.opacity(0.7))
-                .frame(width: 30, height: 20)
-                .background(
-                    Capsule().fill(.white.opacity(0.35))
-                        .overlay(Capsule().strokeBorder(.black.opacity(0.15), lineWidth: 0.5))
-                )
-                .accessibilityLabel("Morse can't hear its key in this app")
-        case .idle:
-            // The mark, faint (decision record 11).
-            Mark.idle.view(height: 8)
-                .foregroundStyle(.white.opacity(0.65))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    Capsule()
-                        .fill(.black.opacity(0.28))
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
-                )
-                .accessibilityLabel("Morse")
-        case .listening:
-            LevelBars(levels: model.levels)
-                .padding(.horizontal, 12)
-                .frame(height: 30)
-                .background(HUD())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Morse is listening")
-        case .handsFree:
-            HStack(spacing: 8) {
-                LevelBars(levels: model.levels)
-                TimelineView(.periodic(from: model.since, by: 1)) { context in
-                    Text(Pill.clock(context.date.timeIntervalSince(model.since)))
-                        .font(.system(size: 12).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.8))
-                }
-                Button(action: model.click) {
-                    RoundedRectangle(cornerRadius: 1.5)
-                        .fill(.white)
-                        .frame(width: 7, height: 7)
-                        .frame(width: 20, height: 20)
-                        .background(Circle().fill(.white.opacity(0.16)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Finish")
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 5)
-            .frame(height: 30)
-            .background(HUD())
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Morse is listening hands-free")
-        case .problem(let problem):
-            HStack(spacing: 8) {
-                // The ! sits in the mark's full 22 pt box; trim the empty sides.
-                Mark.problem.view(height: 12).foregroundStyle(.white)
-                    .padding(.horizontal, -4)
-                    .accessibilityHidden(true)
-                // Two lines rather than cut off mid-sentence.
-                Text(problem.message)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .truncationMode(.tail)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let fix = problem.fix {
-                    Button(action: model.fix) {
-                        Text(fix.label)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .frame(height: 22)
-                            .background(Capsule().fill(Color.accentColor))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-                Button(action: model.dismiss) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .frame(width: 20, height: 20)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss")
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 6)
-            .padding(.vertical, 6)
-            .frame(minHeight: 34)
-            .background(HUD())
-            .frame(maxWidth: 500)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(problem.message)
-        case .hint(let key):
-            Button(action: model.click) {
-                Text(Pill.hintMessage(key: key))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .padding(.horizontal, 14)
-                    .frame(height: 30)
-                    .background(HUD())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Pill.hintMessage(key: key))
-            .accessibilityHint("Click to talk to Morse")
-        case .download(let download):
-            HStack(spacing: 8) {
-                Text(download.message)
-                    .font(.system(size: 12).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.85))
-                if case .downloading(let fraction) = download {
-                    Capsule()
-                        .fill(.white.opacity(0.2))
-                        .frame(width: 48, height: 3)
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(.white).frame(width: 48 * min(1, max(0, fraction)), height: 3)
-                        }
-                }
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 30)
-            .background(HUD())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(download.message)
-        case .working:
-            WorkingDots()
-                .padding(.horizontal, 14)
-                .frame(height: 30)
-                .background(HUD())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Morse is working")
-        case .looking, .answering:
-            AnswerPill(answering: model.pill == .answering, stop: model.click)
-        case .cleaning(let provider):
-            HStack(spacing: 8) {
-                WorkingDots()
-                Text(Pill.cleaningMessage(provider: provider))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 30)
-            .background(HUD())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Pill.cleaningMessage(provider: provider))
-        }
     }
 }
 
