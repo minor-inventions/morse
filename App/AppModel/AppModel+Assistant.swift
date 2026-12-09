@@ -10,9 +10,10 @@ import MorseOverlay
 import MorsePipeline
 import MorseSpeech
 import MorseVoice
+import MorseWake
 
 /// The assistant (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md):
-/// ⌥⇧Space, or the wake word and "ask", then a spoken answer about the front window or
+/// the assistant's key (⌥⇧Space unless changed) or the wake word, then a spoken answer about the front window or
 /// anything else, pointing at what it's talking about (ADR 0028). The stages live in
 /// MorseKit; this file starts them and stops them.
 extension AppModel {
@@ -31,27 +32,18 @@ extension AppModel {
     /// `defaults write fyi.savi.morse assistantEarlyQuestions -bool YES`.
     static let earlyQuestionsKey = "assistantEarlyQuestions"
 
-    /// The assistant key's own trigger: hold or tap like the dictation key. The dictation
-    /// key's trigger is set aside while it's in use (`handle` hands it back).
-    func askKey(down: Bool) {
-        if phase == .looking || phase == .answering {
-            if down { stopAnswer() }
-            return
-        }
-        if down, !asking {
-            guard phase == .idle || phase == .problem, !trigger.isListening else { return }
-            guard assistant.isOn else { return fail(.assistant("Pick a model for the assistant in Settings.")) }
-            asking = true
-            trigger = Trigger(.oneKey(lone: false))
-        }
-        guard asking else { return }
-        handle(down ? .down(.main) : .up(.main))
-    }
-
-    /// Registers ⌥⇧Space while a model is picked, so it reaches other apps when it's off.
+    /// Listens for the assistant's keys and the wake word only while a model is picked
+    /// (ADR 0037): with the assistant off, ⌥⇧Space reaches other apps and the mic stays closed.
     func useAssistant() {
-        keyMonitor.useAsk(assistant.isOn)
-        if assistant.isOn { loadVoice() }
+        if assistant.isOn {
+            loadVoice()
+            // Tapped questions end on Smart Turn too, wake word or not. Best effort: without
+            // it, they end on the 2 s pause or the key.
+            if turnDetector == nil { turnDetector = try? SmartTurn() }
+        }
+        useAskKeys()
+        useWakeWord(asking: false)
+        checkKeyAccess()  // A lone assistant key needs Accessibility only while it's heard.
     }
 
     /// A question is coming (the assistant key, or "ask" heard while the user talks): start
@@ -171,7 +163,9 @@ extension AppModel {
                 board: board, page: page,
                 log: pointing,
                 timeline: timeline)
-            let answer = await turn.run(Question(text: question, screen: seen, canvas: canvas), from: released) {
+            let answer = await turn.run(
+                Question(text: question, screen: seen, canvas: canvas, page: BoardStyle.canvasPage), from: released
+            ) {
                 event in
                 guard event == .speaking else { return }
                 Task { @MainActor in if self?.phase == .looking { self?.phase = .answering } }

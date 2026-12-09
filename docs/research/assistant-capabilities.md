@@ -4,7 +4,7 @@ Researched and measured 2026-12-09 on Savi's Mac mini (Apple M4 Pro, 24 GB, macO
 microphone was opened, no screen was captured and no cloud model was called: the brains are
 two local models (Qwen3.5-4B and Qwen3-VL-8B, 4-bit, MLX, text only), the routers are Apple's
 frameworks on this Mac, and the screens are text mocks. The cloud run is prepared for Savi
-(about $1.15, his keys). The decision this feeds:
+(about $1.15, his keys). Savi accepted the three recommendations on 2026-12-09. The decision:
 [ADR 0038](../adr/0038-the-brain-picks-what-to-do-inside-a-turn-from-a.md). Scripts, data and
 raw results: [`research/assistant/capabilities/`](../../research/assistant/capabilities/README.md).
 
@@ -24,8 +24,7 @@ That is three questions, and they have different answers:
 3. **How the code holds it:** one big prompt and one parser, or a module per capability?
 
 Whether a request is dictation or a question at all is settled before any of this, by how it
-starts (ADR 0024; the invocation work gives the wake word to the assistant only and separate
-keys). This document is about what happens inside an assistant turn.
+starts (ADR 0037: the wake word is the assistant's, and each mode has its own key). This document is about what happens inside an assistant turn.
 
 ## The short version
 
@@ -57,7 +56,7 @@ keys). This document is about what happens inside an assistant turn.
 
 ## How it works today
 
-- **Routing** is by how the request started (`MorsePipeline/Route.swift`, ADR 0024), never by
+- **Routing** is by how the request started (`MorsePipeline/Route.swift`, ADR 0037), never by
   meaning.
 - **One prompt for everything** (`MorseModels/Assistant.swift`, `AssistantPrompt.system`):
   speech rules (187 tokens with Qwen's tokenizer), marks (299), the board with a worked

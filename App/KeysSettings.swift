@@ -2,30 +2,17 @@ import MorseKeys
 import MorseWake
 import SwiftUI
 
-/// Settings → Keys: the dictation keys, and the wake word (behind a test switch until
-/// Savi's voice test passes; docs/adr/0020-wake-word-in-the-app.md).
+/// Settings → Keys: how to start each thing. Dictation's keys, then the assistant's keys and
+/// its wake word (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md). The wake
+/// word shows only behind its test switch, until Savi's voice test passes (ADR 0020).
 struct ShortcutsSettings: View {
     @Bindable var model: AppModel
 
     var body: some View {
         Form {
             Section {
-                Picker("Keys", selection: separate) {
-                    Text("One key").tag(false)
-                    Text("Separate keys for hold and tap").tag(true)
-                }
-                if model.keys.separate {
-                    LabeledContent("Hold to talk") {
-                        ShortcutField(shortcut: $model.keys.hold, monitor: model.keyMonitor)
-                    }
-                    LabeledContent("Tap to start and stop") {
-                        ShortcutField(shortcut: $model.keys.tap, monitor: model.keyMonitor)
-                    }
-                } else {
-                    LabeledContent("Dictate") {
-                        ShortcutField(shortcut: $model.keys.one, monitor: model.keyMonitor)
-                    }
-                }
+                ActionKeys(
+                    keys: $model.keys, name: "Dictate", monitor: model.keyMonitor, refuse: model.refusal(for: .dictate))
             } header: {
                 Text("Dictation")
             } footer: {
@@ -38,7 +25,7 @@ struct ShortcutsSettings: View {
                     Text(
                         "A modifier like right ⌥ works on its own, and still types ⌥ characters. Hands-free: Esc cancels, and 2 minutes of silence stops it."
                     )
-                    if model.keys.usesFunctionKey {
+                    if model.keys.usesFunctionKey || model.askKeys.usesFunctionKey {
                         Text(
                             "To stop macOS using 🌐 Fn too, set \"Press 🌐 key to\" to \"Do Nothing\" in System Settings → Keyboard."
                         )
@@ -47,29 +34,70 @@ struct ShortcutsSettings: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             }
-            if model.wakeTesting {
-                Section {
-                    Toggle("Say “\(WakeModel.bundled.shown)” to start dictating", isOn: $model.wakeWord)
-                } header: {
-                    Text("Wake word")
-                } footer: {
-                    Text("The orange mic dot stays on while Morse listens for it.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+            Section {
+                ActionKeys(
+                    keys: $model.askKeys, name: "Ask", monitor: model.keyMonitor, refuse: model.refusal(for: .ask))
+                if model.wakeTesting {
+                    Toggle("Listen for “\(WakeModel.bundled.shown)”", isOn: $model.wakeWord)
                 }
+            } header: {
+                Text("Assistant")
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    if model.assistant.isOn {
+                        Text(
+                            "Hold the key to ask until you let go. Tap it to ask hands-free: Morse stops listening when you're done."
+                        )
+                        if model.wakeTesting {
+                            Text("The orange mic dot stays on while Morse listens for it.")
+                        }
+                    } else {
+                        Text("Pick a model in Assistant to use these.")
+                    }
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
+            .disabled(!model.assistant.isOn)
         }
         .formStyle(.grouped)
     }
+}
 
-    /// Switching to two keys starts with the one key as the hold key, so
-    /// dictation keeps working while the tap key is set.
+/// One action's keys: one that holds or taps, or separate keys for each.
+private struct ActionKeys: View {
+    @Binding var keys: KeyBindings
+    let name: String
+    let monitor: KeyMonitor
+    let refuse: (Shortcut) -> String?
+
+    var body: some View {
+        Picker("Keys", selection: separate) {
+            Text("One key").tag(false)
+            Text("Separate keys for hold and tap").tag(true)
+        }
+        if keys.separate {
+            LabeledContent("Hold to talk") {
+                ShortcutField(shortcut: $keys.hold, monitor: monitor, refuse: refuse)
+            }
+            LabeledContent("Tap to start and stop") {
+                ShortcutField(shortcut: $keys.tap, monitor: monitor, refuse: refuse)
+            }
+        } else {
+            LabeledContent(name) {
+                ShortcutField(shortcut: $keys.one, monitor: monitor, refuse: refuse)
+            }
+        }
+    }
+
+    /// Switching to two keys starts with the one key as the hold key, so the action keeps
+    /// working while the tap key is set.
     private var separate: Binding<Bool> {
         Binding(
-            get: { model.keys.separate },
+            get: { keys.separate },
             set: { separate in
-                if separate && model.keys.hold == nil { model.keys.hold = model.keys.one }
-                model.keys.separate = separate
+                if separate && keys.hold == nil { keys.hold = keys.one }
+                keys.separate = separate
             })
     }
 }

@@ -39,7 +39,12 @@ was given to.
   every app but the one in front. Password fields turn it on while they have focus.
   Terminal's Secure Keyboard Entry (Terminal menu) and some password managers turn it on
   for as long as they run. Click out of the password field, or turn the setting off.
-- **A shortcut clash.** If another app uses ⌥Space, pick another key in Settings → Keys.
+- **A shortcut clash.** If another app uses ⌥Space (ChatGPT's companion window does, and
+  launchers like Alfred or Raycast often do) or ⌥⇧Space, pick another key in Settings → Keys.
+  Morse refuses a key macOS itself uses or the other action already has, but it can't see
+  other apps' shortcuts: if a key does nothing, another app probably holds it.
+- **⌥⇧Space does nothing.** The assistant's keys and its wake word work only while a brain
+  is picked in Settings → Assistant.
 
 ## The text didn't paste
 

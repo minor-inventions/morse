@@ -1,12 +1,13 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-09
 deciders: [Savi]
 area: [pipeline, performance, privacy]
 supersedes: []
-extends: [0023, 0024, 0036]
-related: [0016, 0025, 0026, 0028, 0032, 0035]
+extends: [0023, 0036, 0037]
+related: [0016, 0025, 0026, 0028, 0032, 0035, 0039]
 code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseAgent/, Packages/MorseKit/Sources/MorseOverlay/MarkParser.swift, Packages/MorseKit/Sources/MorseOverlay/Visual.swift, docs/research/assistant-capabilities.md, research/assistant/capabilities/]
+note: "Savi accepted on 2026-12-09, all three calls as recommended: the brain decides (show by tags, do by tools, a registry); actions only for brains that pass the must-not-act evals, so cloud only for now; sending, buying, deleting or typing into another app asks first, opening an app, a timer and a search don't. The cloud must-not-act run (bench_cloud.py) is still pending on his keys. Not built yet."
 ---
 
 # 38. The brain picks what to do inside a turn, from a registry of capabilities; show by inline tags, do by tool calls
@@ -19,7 +20,7 @@ one parser and one turn know by name. Gating is scattered (the canvas by `brain 
 the app; marks by a sentence in the prompt). Adding the canvas touched six files. Savi asked
 whether capabilities should be tools the brain picks, or whether a classifier should pick an
 intent first. Whether a request is for the assistant at all stays with how it started (ADR
-0024 and the invocation work); this ADR is about what happens inside a turn.
+0037); this ADR is about what happens inside a turn.
 
 The research ([`docs/research/assistant-capabilities.md`](../research/assistant-capabilities.md),
 `research/assistant/capabilities/`) labelled 66 assistant requests (answer, point, board, act)

@@ -29,7 +29,40 @@ let canvasScenes = [
             <p style="margin-top:14px;color:rgb(255 255 255 / 0.58)">Pick SQLite until more than one machine writes.</p>
             ```
             [[step 1]] Postgres and MySQL run as servers, while SQLite is just a file inside your app. [[step 2]] That's why SQLite lets only one writer in at a time. [[step 3]] Postgres shines at complex queries, MySQL at busy websites. [[step 4]] And SQLite needs no setup at all.
-            """#)
+            """#),
+    // A rich page (ADR 0039): a style block, gradients, arrowheads and a dashed flow that runs.
+    CanvasScene(
+        name: "canvas-heat-pump",
+        answer: #"""
+            [[canvas "How a heat pump heats a house"]] It moves heat from the cold air outside into your home. Here's the loop it runs.
+            ```html
+            <style>
+            .t{fill:rgb(255 255 255/.82);font-size:15px}
+            .h{fill:white;font-size:17px;font-weight:600}
+            .flow{stroke-dasharray:10 8;animation:run 1.2s linear infinite}
+            @keyframes run{to{stroke-dashoffset:-36}}
+            </style>
+            <svg viewBox="0 0 824 440" width="100%">
+            <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="rgb(255 255 255/.7)"/></marker>
+            <linearGradient id="out" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="rgb(110 168 255/.25)"/><stop offset="1" stop-color="rgb(110 168 255/.05)"/></linearGradient>
+            <linearGradient id="in" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="rgb(245 190 80/.25)"/><stop offset="1" stop-color="rgb(245 190 80/.05)"/></linearGradient></defs>
+            <rect x="0" y="0" width="300" height="440" rx="16" fill="url(#out)"/><text x="24" y="36" class="h">Outside, 0°C</text>
+            <rect x="524" y="0" width="300" height="440" rx="16" fill="url(#in)"/><text x="548" y="36" class="h">Inside, 21°C</text>
+            <g data-step="1"><rect x="60" y="150" width="180" height="70" rx="12" fill="rgb(43 43 43)" stroke="rgb(110 168 255)"/><text x="150" y="191" text-anchor="middle" class="t">Outdoor coil</text>
+            <text x="150" y="250" text-anchor="middle" class="t">cold liquid soaks up heat</text></g>
+            <g data-step="2"><rect x="322" y="60" width="180" height="70" rx="12" fill="rgb(43 43 43)" stroke="rgb(255 255 255/.3)"/><text x="412" y="101" text-anchor="middle" class="t">Compressor</text>
+            <text x="412" y="160" text-anchor="middle" class="t">squeezed: gets hot</text></g>
+            <g data-step="3"><rect x="584" y="150" width="180" height="70" rx="12" fill="rgb(43 43 43)" stroke="rgb(245 190 80)"/><text x="674" y="191" text-anchor="middle" class="t">Indoor coil</text>
+            <text x="674" y="250" text-anchor="middle" class="t">heat warms the room</text></g>
+            <g data-step="4"><rect x="322" y="330" width="180" height="70" rx="12" fill="rgb(43 43 43)" stroke="rgb(255 255 255/.3)"/><text x="412" y="371" text-anchor="middle" class="t">Valve</text>
+            <text x="412" y="424" text-anchor="middle" class="t">pressure drops: cold again</text></g>
+            <g fill="none" stroke="rgb(255 255 255/.55)" stroke-width="2.5" marker-end="url(#tip)">
+            <path class="flow" d="M150 150 C150 95 230 95 318 95"/><path class="flow" d="M506 95 C600 95 674 100 674 146"/>
+            <path class="flow" d="M674 268 C674 365 600 365 506 365"/><path class="flow" d="M318 365 C200 365 150 330 150 274"/></g>
+            </svg>
+            ```
+            [[step 1]] Outside, a very cold liquid in the coil soaks up heat, even from freezing air. [[step 2]] A compressor squeezes that gas, which makes it hot. [[step 3]] Indoors, the hot gas gives its heat to your room. [[step 4]] Then a valve drops the pressure, it turns cold again, and the loop repeats.
+            """#),
 ]
 
 /// The web view's window, far off any display, never shown, so snapshots work.

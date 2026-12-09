@@ -16,7 +16,7 @@ extension AppModel {
         guard phase == .idle || phase == .problem else { return trigger.reset() }
         guard micAllowed() else { return trigger.reset() }
         phase = .listening
-        start = asking ? .assistantKey : pendingWake != nil ? .wake : .dictationKey
+        start = taking == .dictate ? .dictationKey : pendingWake != nil ? .wake : .assistantKey
         lookUpContext()
         take += 1
         let take = take
@@ -24,11 +24,13 @@ extension AppModel {
         // The wake word's listener has the mic while it's on: record from it, not a second time.
         var source = wakeSource()
         // An assistant turn's timing line (ADR 0035): from the wake, or the key going down.
-        turn = assistant.isOn && start != .dictationKey ? TurnTimeline() : nil
+        turn = assistant.isOn && start.asks ? TurnTimeline() : nil
         preparedToAnswer = false
         turn?.mark(.wake, at: woke.map { AVAudioTime.seconds(forHostTime: $0.at) } ?? TurnTimeline.now)
-        // The assistant key always asks: look and open the brain's connection while they talk.
-        if start == .assistantKey { prepareToAnswer() }
+        // The assistant's key and the wake word always ask: look and open the brain's
+        // connection while they talk (ADR 0037).
+        if start.asks { prepareToAnswer() }
+        announceStart()
         #if DEBUG || LIVE_TEST
             if let feed = liveTestFeed {
                 liveTestFeed = nil
@@ -58,9 +60,6 @@ extension AppModel {
         let secureInputOn = IsSecureEventInputEnabled()
         secureInput = SecureInput.isSecret(front: front)
         passwordField = FocusedField.isPassword()
-        // Only the router needs it (ADR 0024), and only with an assistant to route to.
-        // A wake start only: the keys decide on their own, so they skip the Accessibility calls.
-        editableFocused = assistant.isOn && start == .wake ? FocusedField.isEditable() : true
         screen = nil
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
         log.info(
@@ -170,7 +169,7 @@ extension AppModel {
             if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
             let result = try await pipeline.run(
                 samples, context: context, mode: Mode(cleanup, secret: secret), trace: trace, edges: edges,
-                routing: Routing(start: start, editableFocused: editableFocused, assistantOn: assistant.isOn),
+                routing: Routing(start: start),
                 transcript: transcript,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted() } })
             if case .ask = result.outcome {
