@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import MorseLocator
 import MorseModels
 import MorseOverlay
 import MorseVoice
@@ -11,7 +12,10 @@ import Synchronization
 /// Think (`Assistant`), Speak (`TextToSpeech`, `AudioOutput`) and Draw (`Drawing`): the
 /// marks ride in the same stream, come out before anything is spoken, and each sentence's
 /// marks are drawn as that sentence starts to play
-/// (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
+/// (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md). Each mark names a
+/// thing, and the `Locator` finds it while the voice is being made
+/// (docs/adr/0032-the-talker-talks-the-locator-locates.md): speech never waits for it, and
+/// a mark found after its sentence is over is dropped.
 ///
 /// Stopping is cancelling the task running `run`: the request is dropped, nothing more is
 /// synthesized, the output stops and the marks go at once.
@@ -23,16 +27,22 @@ public struct AssistantTurn: Sendable {
     public let provider: String
     /// Where marks go; nil draws nothing (the marks are still never spoken).
     public let drawing: (any Drawing)?
+    /// What finds each mark's target.
+    public let locator: Locator
+    /// Keeps every mark's trip for the debug snapshot; nil keeps nothing.
+    public let log: PointingLog?
 
     public init(
         assistant: any Assistant, voice: any TextToSpeech, output: any AudioOutput, provider: String,
-        drawing: (any Drawing)? = nil
+        drawing: (any Drawing)? = nil, locator: Locator = .standard, log: PointingLog? = nil
     ) {
         self.assistant = assistant
         self.voice = voice
         self.output = output
         self.provider = provider
         self.drawing = drawing
+        self.locator = locator
+        self.log = log
     }
 
     /// Moments the app shows: the pill goes from looking to answering at `.speaking`.
@@ -50,8 +60,8 @@ public struct AssistantTurn: Sendable {
         public var firstText: Duration?
         public var firstAudio: Duration?
         public var sentences = 0
-        /// Marks sent to be drawn, and marks dropped: malformed, or pointing at nothing
-        /// Morse showed. Counts only, for the logs.
+        /// Marks sent to be drawn, and marks dropped: malformed, not found surely enough,
+        /// or found after their sentence was over. Counts only, for the logs.
         public var marks = 0
         public var droppedMarks = 0
         /// The model failed; what's in `text` was still spoken, then the error.
@@ -69,15 +79,21 @@ public struct AssistantTurn: Sendable {
         events: @escaping @Sendable (Event) -> Void = { _ in }
     ) async -> Answer {
         let answer = Mutex(Answer())
-        let (sentences, feed) = AsyncStream<MarkedSentences.Sentence>.makeStream()
+        let (sentences, feed) = AsyncStream<Said>.makeStream()
         let output = output
         let drawing = drawing
         let over = Stopped()
-        let placement = question.screen.map(Placement.init)
+        // Text is read off the picture while the brain thinks.
+        let locator = locator
+        let screen = drawing == nil ? nil : question.screen
+        let placement = Task<Placement?, Never> {
+            guard let screen else { return nil }
+            return Placement(scene: await Scene.prepare(screen), locator: locator)
+        }
+        log?.screen(question.screen)
         await withTaskCancellationHandler {
-            async let spoken: Void = speak(
-                sentences, placement: placement, over: over, start: start, answer: answer, events: events)
-            await think(question, into: feed, start: start, answer: answer, events: events)
+            async let spoken: Void = speak(sentences, over: over, start: start, answer: answer, events: events)
+            await think(question, into: feed, placement: placement, start: start, answer: answer, events: events)
             feed.finish()
             await spoken
         } onCancel: {
@@ -92,19 +108,44 @@ public struct AssistantTurn: Sendable {
         }
     }
 
-    /// The model's answer, cut into sentences for `speak`.
+    /// A sentence to speak, and its marks being found.
+    struct Said: Sendable {
+        var sentence: MarkedSentences.Sentence
+        /// Where its marks go, once found; nil with no marks or nothing to draw on.
+        var marks: Task<[Placement.Result], Never>?
+    }
+
+    /// The model's answer, cut into sentences for `speak`. Each sentence's marks start
+    /// being found the moment the sentence is whole, alongside its voice.
     private func think(
-        _ question: Question, into feed: AsyncStream<MarkedSentences.Sentence>.Continuation,
+        _ question: Question, into feed: AsyncStream<Said>.Continuation, placement: Task<Placement?, Never>,
         start: ContinuousClock.Instant, answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
     ) async {
         var cutter = MarkedSentences()
+        let log = log
         func send(_ sentences: [MarkedSentences.Sentence]) {
             for sentence in sentences {
                 answer.withLock { answer in
                     guard !sentence.text.isEmpty else { return }
                     answer.text += answer.text.isEmpty ? sentence.text : " " + sentence.text
                 }
-                feed.yield(sentence)
+                var said = Said(sentence: sentence)
+                let marks = sentence.marks
+                if drawing != nil, !marks.isEmpty {
+                    said.marks = Task {
+                        guard let placement = await placement.value else { return [] }
+                        var results: [Placement.Result] = []
+                        for mark in marks {
+                            let trace = await placement.trace(mark)
+                            log?.add(trace)
+                            if let result = trace.result { results.append(result) }
+                        }
+                        return results
+                    }
+                } else {
+                    answer.withLock { $0.droppedMarks += marks.count }
+                }
+                feed.yield(said)
             }
         }
         defer { answer.withLock { $0.droppedMarks += cutter.dropped } }
@@ -124,28 +165,27 @@ public struct AssistantTurn: Sendable {
             send(cutter.finish())
             let failure = error as? AssistantError ?? .cutOff
             answer.withLock { $0.error = failure }
-            feed.yield(MarkedSentences.Sentence(failure.spoken(provider: provider)))
+            feed.yield(Said(sentence: MarkedSentences.Sentence(failure.spoken(provider: provider))))
         }
     }
 
     /// Speaks each sentence as it comes, synthesizing the next while one plays, and draws
-    /// its marks as it starts.
+    /// its marks as it starts, or as soon as they're found while it's still playing.
     private func speak(
-        _ sentences: AsyncStream<MarkedSentences.Sentence>, placement: Placement?, over: Stopped,
-        start: ContinuousClock.Instant, answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
+        _ sentences: AsyncStream<Said>, over: Stopped, start: ContinuousClock.Instant,
+        answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
     ) async {
         // The voice's sample rate, once it has spoken.
         var rate: Double?
-        for await sentence in sentences {
+        let playing = Playing()
+        var pending: [(index: Int, task: Task<[Placement.Result], Never>, count: Int)] = []
+        var index = 0
+        for await said in sentences {
             guard !Task.isCancelled else { break }
-            // Checked against what Morse saw: a mark that points at nothing is dropped here.
-            let marks = drawing == nil ? [] : sentence.marks.compactMap { placement?.place($0) }
-            answer.withLock { answer in
-                answer.marks += marks.count
-                answer.droppedMarks += sentence.marks.count - marks.count
-            }
-            let draw = draw(marks, unless: over)
-            let said = Speakable.text(sentence.text)
+            index += 1
+            if let marks = said.marks { pending.append((index, marks, said.sentence.marks.count)) }
+            let draw = draw(said.marks, sentence: index, playing: playing, unless: over)
+            let said = Speakable.text(said.sentence.text)
             if said.isEmpty {
                 // Marks written after the last word: drawn in turn, once what's queued has
                 // played (a one-sample silence behind it), or now if nothing has been.
@@ -168,20 +208,52 @@ public struct AssistantTurn: Sendable {
             if first { events(.speaking) }
         }
         if !Task.isCancelled { await output.drain() }
+        // The last sentence is over: a mark still being found is too late.
+        playing.end()
+        for (index, task, count) in pending {
+            _ = await task.value
+            let drawn = playing.drawn(index)
+            answer.withLock { answer in
+                answer.marks += drawn
+                answer.droppedMarks += count - drawn
+            }
+        }
         if !Task.isCancelled, let drawing { await drawing.finish() }
     }
 
-    /// What to call when a sentence starts playing: draw its marks, unless the turn was
-    /// stopped in the meantime.
-    private func draw(_ marks: [Placement.Result], unless over: Stopped) -> @Sendable () -> Void {
-        guard let drawing, !marks.isEmpty else { return {} }
+    /// What to call when sentence `index` starts playing: draw its marks once found, as
+    /// long as it's still the sentence playing and the turn wasn't stopped.
+    private func draw(
+        _ marks: Task<[Placement.Result], Never>?, sentence index: Int, playing: Playing, unless over: Stopped
+    ) -> @Sendable () -> Void {
+        guard let drawing else { return {} }
         return {
+            playing.started(index)
+            guard let marks else { return }
             Task { @MainActor in
-                guard !over.isSet else { return }
-                drawing.show(marks)
+                let found = await marks.value
+                guard !over.isSet, !found.isEmpty, playing.isPlaying(index) else { return }
+                playing.didDraw(index, count: found.count)
+                drawing.show(found)
             }
         }
     }
+}
+
+/// Which sentence is playing, and which marks made it on screen.
+final class Playing: Sendable {
+    private struct State {
+        var current = 0
+        var ended = false
+        var drawn: [Int: Int] = [:]
+    }
+    private let state = Mutex(State())
+
+    func started(_ index: Int) { state.withLock { $0.current = max($0.current, index) } }
+    func end() { state.withLock { $0.ended = true } }
+    func isPlaying(_ index: Int) -> Bool { state.withLock { !$0.ended && $0.current == index } }
+    func didDraw(_ index: Int, count: Int) { state.withLock { $0.drawn[index] = count } }
+    func drawn(_ index: Int) -> Int { state.withLock { $0.drawn[index] ?? 0 } }
 }
 
 /// Set once the turn is stopped, so a mark already on its way is never drawn after.

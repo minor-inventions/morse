@@ -9,6 +9,7 @@
 import AppKit
 import MorseAgent
 import MorseCore
+import MorseLocator
 import MorseOverlay
 import QuartzCore
 
@@ -161,27 +162,36 @@ let scenes = [
     Scene(
         name: "where-is-settings",
         answer:
-            "[[circle 3]]Settings is the gear at the right end of the toolbar. Click it and the settings window opens."),
+            "[[circle \"Settings button\"]]Settings is the gear at the right end of the toolbar. Click it and the settings window opens."),
     Scene(
         name: "how-to-export",
         answer: """
-            [[point 2]]Click Export in the toolbar. [[highlight 9]]It saves the whole report, this table too. \
-            [[label 4 "PDF or Word"]]Then pick the format from the Format menu.
+            [[point "Export button"]]Click Export in the toolbar. [[highlight 9 "Totals table"]]It saves the whole report, \
+            this table too. [[label "Format" "PDF or Word"]]Then pick the format from the Format menu.
             """),
     Scene(
         name: "arrow",
         answer:
-            #"[[arrow 1 "Share"]]To send it to someone, use Share, next to Export. [[underline 5]]The title goes along as the subject."#
+            #"[[arrow "Share button" "Share"]]To send it to someone, use Share, next to Export. [[underline "Quarterly report"]]The title goes along as the subject."#
     ),
     Scene(
         name: "stopped-with-esc",
-        answer: "[[point 2]]Click Export in the toolbar. [[highlight 9]]It saves the whole report, this table too.",
+        answer:
+            "[[point \"Export button\"]]Click Export in the toolbar. [[highlight \"Totals table\"]]It saves the whole report, this table too.",
         stopAt: 1.6),
     Scene(
         name: "reduce-motion",
         answer:
-            "[[circle 3]]Settings is the gear at the right end of the toolbar. Click it and the settings window opens.",
+            "[[circle \"Settings button\"]]Settings is the gear at the right end of the toolbar. Click it and the settings window opens.",
         reduceMotion: true),
+    // A table cell Accessibility didn't list: found by reading the picture.
+    Scene(
+        name: "read-off-the-picture",
+        answer: #"[[circle "$1.5M"]]Q3 brought in 1.5 million. [[underline "$1.7M"]]Q4 was the best quarter, at 1.7."#),
+    // Something that isn't on screen: nothing is drawn.
+    Scene(
+        name: "not-sure-no-mark",
+        answer: #"[[circle "Print button"]]There's no Print button in this window; use File, then Print."#),
 ]
 
 /// What happens when, on the film's clock.
@@ -202,14 +212,17 @@ final class Recorder: Canvas {
 }
 
 @MainActor
-func film(_ scene: Scene, mock: Mock, into folder: URL) throws {
+func film(_ scene: Scene, mock: Mock, into folder: URL) async throws {
     var cutter = MarkedSentences()
     let sentences = cutter.add(scene.answer) + cutter.finish()
-    let screen = Screen(app: "Pages", window: mock.window, elements: mock.elements)
-    let placement = Placement(screen: screen)
+    // The whole mock is the "window", so its picture maps onto it point for point.
+    let whole = CGRect(origin: .zero, size: size)
+    let picture = NSBitmapImageRep(cgImage: mock.image).representation(using: .jpeg, properties: [:])
+    let screen = Screen(app: "Pages", window: whole, elements: mock.elements, picture: picture)
+    let placement = Placement(scene: await MorseLocator.Scene.prepare(screen))
     let recorder = Recorder()
     let stage = MarkStage(
-        canvas: recorder, window: mock.window, windowNow: { mock.window }, allowed: { true }, linger: .seconds(3600))
+        canvas: recorder, window: nil, windowNow: { nil }, allowed: { true }, linger: .seconds(3600))
     // The voice starts 0.6 s in; each sentence takes its length at the speaking rate.
     var clock = 0.6
     var spokenAt: [(start: Double, end: Double, text: String)] = []
@@ -217,7 +230,9 @@ func film(_ scene: Scene, mock: Mock, into folder: URL) throws {
         let length = Double(sentence.text.count) / charactersPerSecond + 0.25
         if let stop = scene.stopAt, clock >= stop { break }
         recorder.now = clock
-        stage.show(sentence.marks.compactMap { placement.place($0) })
+        var placed: [Placement.Result] = []
+        for mark in sentence.marks { if let result = await placement.place(mark) { placed.append(result) } }
+        stage.show(placed)
         spokenAt.append((clock, clock + length, sentence.text))
         clock += length
     }
@@ -253,7 +268,8 @@ func film(_ scene: Scene, mock: Mock, into folder: URL) throws {
             let local = CGRect(
                 x: placed.rect.minX, y: size.height - placed.rect.maxY, width: placed.rect.width,
                 height: placed.rect.height)
-            let mark = DrawnMark(placed, at: local, in: bounds, style: scene.style, scale: scale)
+            let avoid = placed.avoid.map { CGRect(x: $0.minX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }
+            let mark = DrawnMark(placed, at: local, in: bounds, avoid: avoid, style: scene.style, scale: scale)
             root.addSublayer(mark.root)
             marks.append((mark, call.at, nil, false))
         }
@@ -336,24 +352,22 @@ func looks(mock: Mock, into folder: URL) throws {
     }
 }
 
-MainActor.assumeIsolated {
-    let args = CommandLine.arguments
-    guard args.count >= 2 else {
-        print("usage: morse-marks <folder> [--looks]")
-        exit(2)
-    }
-    let folder = URL(fileURLWithPath: args[1])
-    let mock = Mock()
-    do {
-        if args.contains("--looks") {
-            try looks(mock: mock, into: folder)
-        } else {
-            for scene in scenes {
-                try film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
-            }
+let args = CommandLine.arguments
+guard args.count >= 2 else {
+    print("usage: morse-marks <folder> [--looks]")
+    exit(2)
+}
+let folder = URL(fileURLWithPath: args[1])
+let mock = Mock()
+do {
+    if args.contains("--looks") {
+        try looks(mock: mock, into: folder)
+    } else {
+        for scene in scenes {
+            try await film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
         }
-    } catch {
-        print("marks-film: \(error.localizedDescription)")
-        exit(1)
     }
+} catch {
+    print("marks-film: \(error.localizedDescription)")
+    exit(1)
 }

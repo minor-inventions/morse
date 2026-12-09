@@ -48,7 +48,7 @@ public struct OpenAICompatibleAssistant: Assistant {
     func body(_ question: Question) -> [String: Any] {
         let text = AssistantPrompt.message(question)
         var content: Any = text
-        if let picture = question.screen?.picture {
+        if let picture = question.screen?.sentPicture {
             content = [
                 ["type": "text", "text": text],
                 [

@@ -1,6 +1,7 @@
 import Testing
 
 @testable import MorseAgent
+@testable import MorseLocator
 @testable import MorseOverlay
 
 /// The drawing protocol as the model writes it (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
@@ -57,7 +58,7 @@ import Testing
         "Malformed marks are dropped, not spoken and not drawn",
         arguments: [
             "[[circle]]", "[[circle 0]]", "[[circle -3]]", "[[circle twelve]]", "[[circle 1.5]]", "[[wiggle 3]]",
-            "[[node t \"Tokens\"]]", "[[label 4]]", "[[circle 3 \"words\"]]", "[[arrow 3 \"unclosed]]",
+            "[[node t \"Tokens\"]]", "[[label 4]]", "[[circle 3 \"a\" \"b\"]]", "[[arrow 3 \"unclosed]]",
             "[[point @12]]", "[[point @-4,9]]", "[[point @x,y]]", "[[clear 3]]", "[[]]", "[[ ]]",
             "[[circle 3 4 5 6]]", "[[circle ３]]",
         ])
@@ -148,5 +149,46 @@ import Testing
             run(["That's it. [[circle 2]]"]) == [.init("That's it."), .init("", marks: [Mark(.circle, .element(2))])])
         #expect(run(["That's it [[circle 2]]"]) == [.init("That's it", marks: [Mark(.circle, .element(2))])])
         #expect(run(["[[clear]]"]) == [.init("", marks: [Mark(.clear)])])
+    }
+}
+
+/// Marks name things the way they show on screen (docs/adr/0032-the-talker-talks-the-locator-locates.md).
+@Suite struct DescribedMarkTests {
+    @Test("Descriptions, with or without a number, and arrows and labels with words", arguments: [
+        (#"circle "Export button""#, Mark(.circle, .described("Export button", element: nil))),
+        (#"circle 12 "Export button""#, Mark(.circle, .described("Export button", element: 12))),
+        (#"point #12 “Export”"#, Mark(.point, .described("Export", element: 12))),
+        (#"highlight "Permission denied""#, Mark(.highlight, .described("Permission denied", element: nil))),
+        (#"arrow "Export button" "then Export""#, Mark(.arrow, .described("Export button", element: nil), text: "then Export")),
+        (#"arrow 4 "Export button" "then Export""#, Mark(.arrow, .described("Export button", element: 4), text: "then Export")),
+        (#"arrow "Share button""#, Mark(.arrow, .described("Share button", element: nil))),
+        (#"label "Format" "PDF or Word""#, Mark(.label, .described("Format", element: nil), text: "PDF or Word")),
+        // v2's forms still read the same.
+        (#"arrow 12 "then Export""#, Mark(.arrow, .element(12), text: "then Export")),
+        (#"label 7 "PDF or Word""#, Mark(.label, .element(7), text: "PDF or Word")),
+        ("circle 21", Mark(.circle, .element(21))),
+        ("point @640,212", Mark(.point, .pixel(x: 640, y: 212))),
+    ])
+    func parses(_ body: String, _ mark: Mark) {
+        #expect(Mark(parsing: body) == mark)
+    }
+
+    @Test("Malformed descriptions are dropped", arguments: [
+        #"label "Format""#, #"circle "a" "b""#, #"circle """#, #"circle "Export" junk"#, "circle Export button", #"arrow "a" "b" "c""#,
+    ])
+    func malformed(_ body: String) {
+        #expect(Mark(parsing: body) == nil)
+    }
+
+    @Test("A description is cut to a sane length, and turns into a reference for the locator")
+    func reference() {
+        let long = String(repeating: "word ", count: 60)
+        let mark = Mark(parsing: "circle \"\(long)\"")
+        guard case .described(let text, _) = mark?.target else {
+            Issue.record("not described")
+            return
+        }
+        #expect(text.count == Mark.longestDescription)
+        #expect(Mark.Target.described("Export", element: 3).reference == Reference("Export", element: 3))
     }
 }

@@ -32,7 +32,8 @@ public final class OverlayCanvas: Canvas {
             guard let host = panel.contentView?.layer else { continue }
             let bounds = CGRect(origin: .zero, size: display.frame.size)
             let local = ScreenGeometry.local(placed.rect, on: display, displays: displays)
-            let mark = DrawnMark(placed, at: local, in: bounds, style: style, scale: display.scale)
+            let avoid = placed.avoid.map { ScreenGeometry.local($0, on: display, displays: displays) }
+            let mark = DrawnMark(placed, at: local, in: bounds, avoid: avoid, style: style, scale: display.scale)
             host.addSublayer(mark.root)
             mark.animateIn(reduceMotion: reduceMotion())
             drawn.append(mark)

@@ -97,13 +97,14 @@ import Testing
         }.max() ?? 0
     }
 
-    @Test("Pointers and arrows come straight in from the side facing the middle of the display")
+    @Test("Pointers come straight in from the side facing the middle when nothing is in the way")
     func approach() {
         let bounds = CGRect(x: 0, y: 0, width: 1000, height: 800)
-        let right = DrawnMark.approach(CGRect(x: 900, y: 380, width: 40, height: 40), in: bounds)
-        #expect(right.out == CGVector(dx: -1, dy: 0) && right.edge == CGPoint(x: 900, y: 400))
-        // A toolbar button at the top: from below, at the middle of its bottom edge.
-        let top = DrawnMark.approach(CGRect(x: 700, y: 740, width: 70, height: 26), in: bounds)
-        #expect(top.out == CGVector(dx: 0, dy: -1) && top.edge == CGPoint(x: 735, y: 740))
+        let right = ArrowGeometry.plan(
+            to: CGRect(x: 900, y: 380, width: 40, height: 40), length: 30, avoid: [], bounds: bounds)
+        #expect(right.out == CGVector(dx: -1, dy: 0) && right.tip == CGPoint(x: 894, y: 400))
+        // A toolbar button at the top (y up here): from below, at the middle of its bottom edge.
+        let top = ArrowGeometry.plan(to: CGRect(x: 700, y: 740, width: 70, height: 26), length: 30, avoid: [], bounds: bounds)
+        #expect(top.out == CGVector(dx: 0, dy: -1) && top.tip == CGPoint(x: 735, y: 734))
     }
 }

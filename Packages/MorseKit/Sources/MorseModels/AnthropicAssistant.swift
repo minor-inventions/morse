@@ -23,7 +23,7 @@ public struct AnthropicAssistant: Assistant {
 
     func body(_ question: Question) -> [String: Any] {
         var content: [[String: Any]] = []
-        if let picture = question.screen?.picture {
+        if let picture = question.screen?.sentPicture {
             content.append([
                 "type": "image",
                 "source": ["type": "base64", "media_type": "image/jpeg", "data": picture.base64EncodedString()],
