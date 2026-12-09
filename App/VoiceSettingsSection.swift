@@ -1,8 +1,9 @@
+import MorseCore
 import MorseModels
 import SwiftUI
 
-/// Settings → Assistant → Voice: who speaks the answers. On this Mac (Kokoro) by default,
-/// or Fish Audio with the user's own key, and which of its voices
+/// Settings → Assistant → Voice: who speaks the answers. On this Mac by default (Kokoro, or
+/// Phonon, ADR 0034), or Fish Audio with the user's own key, and which of its voices
 /// (docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md).
 struct VoiceSettingsSection: View {
     @Bindable var settings: AssistantSettings
@@ -16,6 +17,11 @@ struct VoiceSettingsSection: View {
         SwiftUI.Section {
             Picker("Voice", selection: $settings.voice) {
                 ForEach(AssistantSettings.Voice.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+            if settings.voice == .mac {
+                Picker("Model", selection: $settings.localVoice) {
+                    ForEach(LocalVoice.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
             }
             if settings.voice == .fishAudio { fish }
         } footer: {

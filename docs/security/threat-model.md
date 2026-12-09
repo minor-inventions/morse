@@ -214,7 +214,8 @@ no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). 
 repo's files through the Hugging Face API and checks each downloaded file against the
 SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
 FluidAudio). Since ADR 0014, Morse also pins each repo to one commit and checks every file
-against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`).
+against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`, and
+the voices' in `PinnedModel+VoiceHashes.swift`: Kokoro and Phonon, ADR 0034).
 
 **Is integrity checked?** Yes, against hashes the server can't change. Before ADR 0014 it
 was checked only against corruption: the hashes came from the same server as the files, and

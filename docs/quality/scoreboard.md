@@ -23,6 +23,8 @@ Pairs are synthetic / holdout.
 
 | Version | WER (%) | WER outside code words (%) | Code words written wrong | Code words misheard | Code-word prompts wrong | WER prose | Misheard, names around | WER prose, names around | Fast file names wrong, names around | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.3.6+ Parakeet Ultra (trial) | 12.0 / 13.4 | 1.8 / 3.1 | 13 / 8 | 4 / 6 | 15 of 30 / 12 of 20 | 1.9% | 3 / 6 | 1.9% | 2 of 14 | 1 | not run | not run | not run | not run |
+| 0.3.6+ Parakeet, Ultra's branch | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | 3 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ Cohere Nano | 11.1 / 16.1 | 4.3 / 4.7 | 10 / 9 | 3 / 5 | 12 of 30 / 11 of 20 | 1.9% | 3 / 4 | 1.9% | 4 of 14 | 2 | not run | not run | not run | not run |
 | 0.3.6+ Parakeet, same branch | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | 3 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ fast file names | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | 3 of 14 | 1 | not run | not run | not run | not run |
@@ -30,6 +32,13 @@ Pairs are synthetic / holdout.
 | 0.3.6+ code words | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.5 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | pending live run | pending live run | pending live run | pending live run |
+
+The two Ultra rows are the branch that adds Parakeet Ultra as an English trial (ADR 0034),
+on `7250e90`, with `just scoreboard --model parakeet-ultra` and `just scoreboard`; model open
+599 against 682 ms. Parakeet Clean's row is unchanged. Ultra hears better (WER, misheard code
+words, prose, fast names) but writes more heard-right code words wrong (13 / 8 against 9 / 5):
+it glues or hyphenates what Parakeet writes as separate words ("appmodel.swift", "npm
+rundev"), which Morse's code-word rules were built on. So it stays an option, not the default.
 
 The two "0.3.6+ … same branch" rows are the branch that adds Cohere Nano as a second
 speech model (ADR 0030), on top of `719e0fe`, with `just scoreboard` and `just scoreboard

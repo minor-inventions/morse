@@ -233,8 +233,8 @@ extension AppModel {
         keyMonitor.catchEscape(false)
     }
 
-    /// Kokoro once it's ready, Apple's voice until then (ADR 0027).
-    var macVoice: any TextToSpeech { kokoro ?? appleVoice }
+    /// The picked voice on this Mac once it's ready, Apple's voice until then (ADR 0027, 0034).
+    var macVoice: any TextToSpeech { localVoice?.voice ?? appleVoice }
 
     /// The voice for one answer: the cloud voice the user picked, with this Mac's behind it
     /// for when it fails (ADR 0033), or this Mac's when none is picked or its key is gone.
@@ -244,20 +244,24 @@ extension AppModel {
         return FallbackVoice(cloud, else: macVoice)
     }
 
-    /// Loads Kokoro in the background, downloading it the first time (about 95 MB, from
-    /// its pinned commit). The first sentence after loading is slow, so one is said silently.
+    /// Loads the picked voice on this Mac (Kokoro or Phonon) in the background, downloading it
+    /// the first time from its pinned commit. The first sentence after loading is slow, so one
+    /// is said silently. Called again when the pick changes; the old voice speaks until then.
     func loadVoice() {
-        guard kokoro == nil, loadingVoice == nil, !AppDefaults.snapshotting else { return }
+        let pick = assistant.localVoice
+        guard localVoice?.pick != pick, loadingVoice == nil, !AppDefaults.snapshotting else { return }
         let log = log
         loadingVoice = Task { [weak self] in
             do {
-                let kokoro = try await KokoroVoice.load()
-                _ = try? await kokoro.speak("Morse is ready to answer your questions.")
-                self?.kokoro = kokoro
+                let voice = try await LocalVoices.load(pick)
+                _ = try? await voice.speak("Morse is ready to answer your questions.")
+                self?.localVoice = (voice, pick)
             } catch {
-                log.error("Kokoro didn't load: \(error.localizedDescription, privacy: .public)")
+                log.error("\(pick.name, privacy: .public) didn't load: \(error.localizedDescription, privacy: .public)")
             }
             self?.loadingVoice = nil
+            // Picked again while this one loaded.
+            if self?.assistant.localVoice != pick { self?.loadVoice() }
         }
     }
 

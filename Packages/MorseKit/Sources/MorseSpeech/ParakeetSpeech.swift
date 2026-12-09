@@ -11,6 +11,9 @@ import MorseCore
 /// listed word fits the audio better than what Parakeet heard, and swaps it in.
 public actor ParakeetSpeech: SpeechToText {
     public nonisolated let name: String
+    /// How this model writes, turned into Morse's way (`SpeechToText.style`). Parakeet
+    /// Clean's way is Morse's; Ultra writes numbers as digits, as Cohere does.
+    public nonisolated let style: TextRules
     private let manager: AsrManager
     private let decoderLayers: Int
     /// The word checker's model. Nil if boosting is off or it failed to load.
@@ -19,8 +22,9 @@ public actor ParakeetSpeech: SpeechToText {
     private var boosting: (terms: [String], session: VocabularyBoostingSession?)?
     private static let log = Log.make("speech")
 
-    private init(name: String, manager: AsrManager, decoderLayers: Int, ctcModels: CtcModels?) {
+    private init(name: String, style: TextRules, manager: AsrManager, decoderLayers: Int, ctcModels: CtcModels?) {
         self.name = name
+        self.style = style
         self.manager = manager
         self.decoderLayers = decoderLayers
         self.ctcModels = ctcModels
@@ -68,7 +72,8 @@ public actor ParakeetSpeech: SpeechToText {
                     "word checker didn't load: \(error.localizedDescription, privacy: .public)")
             }
         }
-        return ParakeetSpeech(name: model.name, manager: manager, decoderLayers: layers, ctcModels: ctcModels)
+        return ParakeetSpeech(
+            name: model.name, style: style(of: model), manager: manager, decoderLayers: layers, ctcModels: ctcModels)
     }
 
     /// Every model download comes from Hugging Face itself (not a mirror named in the
@@ -161,9 +166,16 @@ public actor ParakeetSpeech: SpeechToText {
         switch model {
         case .clean: .bark3Clean
         case .verbatim: .bark3
-        case .multilingual: .ultra
+        case .multilingual, .ultra: .ultra
         default: nil
         }
+    }
+
+    /// Ultra writes "2 minutes" and "8%" where Morse writes what was said, like Cohere
+    /// (ADR 0030), so the English entry puts them back. Multilingual keeps its digits: the
+    /// rules write English words.
+    static func style(of model: SpeechModel) -> TextRules {
+        model == .ultra ? .ultra : .none
     }
 
     struct Unsupported: LocalizedError {

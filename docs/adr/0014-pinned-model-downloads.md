@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-08
 deciders: [Savi]
 area: [network, dependencies, speech]
-code: [Packages/MorseKit/Sources/MorseSpeech/PinnedModel.swift, Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift, Packages/MorseKit/Sources/MorseSpeech/SpeechModels.swift, scripts/pin-models.py]
+code: [Packages/MorseKit/Sources/MorseSpeech/PinnedModel.swift, Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift, Packages/MorseKit/Sources/MorseSpeech/PinnedModel+VoiceHashes.swift, Packages/MorseKit/Sources/MorseSpeech/SpeechModels.swift, scripts/pin-models.py]
 ---
 
 # 14. Speech models come from a fixed commit, checked against hashes Morse ships
@@ -25,7 +25,8 @@ review (`docs/security/threat-model.md`, section 5). The environment variables
   never `main`, through FluidAudio's `ModelRegistry.revisionOverrides`. The registry is
   set to `https://huggingface.co` in code, so the environment can't move it.
 - **Morse's own hashes.** The size and SHA-256 of every file in each model ship inside
-  Morse (`Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift`). After a download,
+  Morse (`Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift`, and the voices'
+  in `PinnedModel+VoiceHashes.swift`). After a download,
   and on every load, each file in the model's folder is checked against them before the
   model is loaded: about 0.2 to 0.4 s per model on an M-series Mac, off the dictation path.
   A file Morse doesn't know, a link, or a file whose size or hash differs fails the check.
@@ -50,9 +51,10 @@ models already on the Mac.
 | Model | Repository | Commit |
 |---|---|---|
 | Parakeet Clean, Parakeet Verbatim | `FluidInference/bark-3.0-coreml` | `73b0c0da665d` |
-| Parakeet Multilingual | `FluidInference/parakeet-ultra-coreml` | `95eaa59a39d4` |
+| Parakeet Multilingual, Parakeet Ultra (the same files, ADR 0034) | `FluidInference/parakeet-ultra-coreml` | `95eaa59a39d4` |
 | Word checker (CTC 110M) | `FluidInference/parakeet-ctc-110m-coreml` | `accdafd8cf8a` |
 | Kokoro voice and its pronunciation files (assistant, ADR 0027) | `FluidInference/kokoro-82m-coreml` | `2a6fab11d9a5` |
+| Phonon 31m voice, the `phonon/phonon-31m-en` pack (assistant, ADR 0034) | `FluidInference/pocket-tts-coreml` | `c2e998e269e4` |
 
 **Consequences.** A model update on Hugging Face reaches users only through a Morse
 release that moves the pin. FluidAudio bumps now need a re-pin when they change which files

@@ -1,4 +1,5 @@
 import MorseContext
+import MorseCore
 import MorseModels
 import MorseWake
 import SwiftUI
@@ -43,6 +44,7 @@ struct AssistantSettingsView: View {
         }
         .formStyle(.grouped)
         .onChange(of: settings.brain) { model.useAssistant() }
+        .onChange(of: settings.localVoice) { model.useAssistant() }
         .onChange(of: settings.seesPictures) { _, on in
             // Asked only now, when the user turns pictures on.
             if on, !ScreenPicture.isAllowed { ScreenPicture.askToAllow() }

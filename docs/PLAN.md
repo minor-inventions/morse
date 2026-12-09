@@ -36,7 +36,7 @@ stands; update it in the PR that changes it.
 - **Stage 2, show me, v1 (speak):** built, off until a brain is picked in Settings →
   Assistant (ADR 0023–0027). ⌥⇧Space or "<wake phrase>, ask …" asks about the front
   window; the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
-  Kokoro (Apple's voice until it downloads), or by Fish Audio with the user's own key (ADR
+  Kokoro or Phonon on this Mac (Apple's voice until it downloads, ADR 0034), or by Fish Audio with the user's own key (ADR
   0033, Kokoro takes over if it fails). Not yet: ducking, the whiteboard (v3, ADR 0028).
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
@@ -120,7 +120,7 @@ Every thinking part is a slot behind one small interface, picked by the user per
 |---|---|---|
 | Speech to text | Parakeet (FluidAudio), Cohere Nano (MLX), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
 | Language model, per job: cleanup, answers, agent | A local model through Ollama or MLX | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
-| Text to speech | Kokoro, Apple voices | ElevenLabs, Cartesia, OpenAI |
+| Text to speech | Kokoro, Phonon, Apple voices | ElevenLabs, Cartesia, OpenAI |
 | Vision / computer use | Same as the language model | Same |
 
 - **Models are data.** `registry/models.json` lists every model and what it can do (vision,

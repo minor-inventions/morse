@@ -30,6 +30,20 @@ extension TextToSpeech {
     }
 }
 
+/// The voices that run on this Mac, for the user to pick between (ADR 0034). Kokoro is the
+/// default until a blind listen says otherwise. Saved by raw value: never rename one.
+public enum LocalVoice: String, CaseIterable, Sendable {
+    case kokoro
+    case phonon
+
+    public var name: String {
+        switch self {
+        case .kokoro: "Kokoro"
+        case .phonon: "Phonon"
+        }
+    }
+}
+
 /// Why a voice couldn't speak. A voice that fails mid-answer hands over to the voice on
 /// this Mac (`FallbackVoice`), which says one of these in a few words. Never holds the
 /// key, the text or the server's own message.
