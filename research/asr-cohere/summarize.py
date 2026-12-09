@@ -132,7 +132,53 @@ def misses(runs, name="full"):
     return "\n".join(out)
 
 
+VARIANTS = (("normal", "normal, 3.3 words/s"), ("t130", "1.3x tempo, 4.3"), ("r280", "say -r 280, 4.9"),
+            ("t150", "1.5x tempo, 5.0"), ("r350", "say -r 350, 5.9"))
+
+
+def fast_table(folder):
+    """Normal vs fast speech, per model: research/asr-cohere/fast.py's sets, run with --names.
+    The normal rows come from <folder>/../names/<model>.json (the main run, replayed)."""
+    folder = Path(folder)
+    lines = [
+        "Pairs are synthetic / holdout. WER and misheard: what Morse pastes; prompts wrong: with names around.",
+        "",
+        "| Model | Speech | WER (%) | Code words misheard | Code words written wrong | Prompts wrong, names around |",
+        "|---|---|---|---|---|---|",
+    ]
+    quotes = []
+    for path in sorted(folder.glob("*.json")):
+        fast = json.loads(path.read_text())
+        normal = json.loads((folder.parent / "names" / path.name).read_text())
+        model = path.stem
+        for variant, label in VARIANTS:
+            cells = []
+            for metric in ("wer", "misheard", "written", "wrong"):
+                pair = []
+                for set_ in ("synthetic", "holdout"):
+                    if variant == "normal":
+                        rows = [r for r in normal if r["set"] == set_]
+                    else:
+                        rows = [r for r in fast if r["set"] == f"{set_}-{variant}"]
+                    full, named = stage(rows, "full"), stage(rows, "names")
+                    pair.append(
+                        {"wer": f"{full['wer']:.1f}", "misheard": str(full["misheard"]),
+                         "written": str(full["written"]), "wrong": str(named["prompts_wrong"])}[metric])
+                cells.append(" / ".join(pair))
+            lines.append(f"| {model} | {label} | " + " | ".join(cells) + " |")
+            pick = normal if variant == "normal" else fast
+            for r in pick:
+                if r["clip"] == "app-model" and r["set"] in ("synthetic", f"synthetic-{variant}"):
+                    quotes.append(f"| {model} | {label} | {r['transcript']} | {r['names']['text']} |")
+    lines += ["", "\"Open app model dot swift and read the finish function.\" at each speed:", "",
+              "| Model | Speech | Model wrote | Morse pastes (names around) |", "|---|---|---|---|"] + quotes
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
+    if "--fast" in sys.argv:
+        print(fast_table(sys.argv[sys.argv.index("--fast") + 1]))
+        sys.exit()
     folder = sys.argv[1] if len(sys.argv) > 1 else ".build/cohere-runs"
     runs = load(folder)
     if not all(r.get("names") for d in runs.values() for r in d):

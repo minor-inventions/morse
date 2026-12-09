@@ -90,10 +90,14 @@ struct Replay: LocalEngine {
     init(json: URL) throws {
         struct Row: Decodable {
             let clip: String
+            let set: String
             let transcript: String
         }
+        // By prompt id for `say` clips, and by "<set>-<id>" for recorded variants (fast.py).
         let rows = try JSONDecoder().decode([Row].self, from: Data(contentsOf: json))
-        transcripts = Dictionary(rows.map { ($0.clip, $0.transcript) }, uniquingKeysWith: { first, _ in first })
+        transcripts = Dictionary(
+            rows.flatMap { [($0.clip, $0.transcript), ("\($0.set)-\($0.clip)", $0.transcript)] },
+            uniquingKeysWith: { first, _ in first })
     }
 
     func run(samples: [Float], wav: URL) async throws -> LocalRun {

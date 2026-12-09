@@ -1,0 +1,179 @@
+{
+  "name": "holdout-r350",
+  "voices": [],
+  "prompts": [
+    {
+      "id": "git-rebase",
+      "expected": "Run git rebase -i on main before you push.",
+      "codeWords": [
+        "git rebase -i"
+      ],
+      "audio": "holdout-r350-git-rebase.wav"
+    },
+    {
+      "id": "git-cherry-pick",
+      "expected": "Do a git cherry-pick of that commit, then git stash pop.",
+      "codeWords": [
+        "git cherry-pick",
+        "git stash pop"
+      ],
+      "audio": "holdout-r350-git-cherry-pick.wav"
+    },
+    {
+      "id": "pnpm-add",
+      "expected": "Run pnpm add -D vitest in the web package.",
+      "codeWords": [
+        "pnpm add -D",
+        "vitest"
+      ],
+      "audio": "holdout-r350-pnpm-add.wav"
+    },
+    {
+      "id": "cargo-release",
+      "expected": "Build it with cargo build --release and check the binary size.",
+      "codeWords": [
+        "cargo build --release"
+      ],
+      "audio": "holdout-r350-cargo-release.wav"
+    },
+    {
+      "id": "pip-requirements",
+      "expected": "Run pip install -r requirements.txt inside the venv.",
+      "codeWords": [
+        "pip install -r",
+        "requirements.txt"
+      ],
+      "audio": "holdout-r350-pip-requirements.wav"
+    },
+    {
+      "id": "docker-compose",
+      "expected": "Edit the Dockerfile, then run docker compose up -d.",
+      "codeWords": [
+        "Dockerfile",
+        "docker compose up -d"
+      ],
+      "audio": "holdout-r350-docker-compose.wav"
+    },
+    {
+      "id": "kubectl-pods",
+      "expected": "Use kubectl get pods -n staging to see what crashed.",
+      "codeWords": [
+        "kubectl get pods -n"
+      ],
+      "audio": "holdout-r350-kubectl-pods.wav"
+    },
+    {
+      "id": "curl-post",
+      "expected": "Hit it with curl -X POST on localhost:5000.",
+      "codeWords": [
+        "curl -X POST",
+        "localhost:5000"
+      ],
+      "audio": "holdout-r350-curl-post.wav"
+    },
+    {
+      "id": "ssh-key",
+      "expected": "SSH into the box with -i id_rsa.",
+      "codeWords": [
+        "ssh",
+        "id_rsa"
+      ],
+      "audio": "holdout-r350-ssh-key.wav"
+    },
+    {
+      "id": "python-property",
+      "expected": "Add @property to the name method and @dataclass to the class.",
+      "codeWords": [
+        "@property",
+        "@dataclass"
+      ],
+      "audio": "holdout-r350-python-property.wav"
+    },
+    {
+      "id": "tsconfig-strict",
+      "expected": "Turn on strict in tsconfig.json and fix the type errors.",
+      "codeWords": [
+        "tsconfig.json"
+      ],
+      "audio": "holdout-r350-tsconfig-strict.wav"
+    },
+    {
+      "id": "node-env",
+      "expected": "Set NODE_ENV to production in the deploy script.",
+      "codeWords": [
+        "NODE_ENV"
+      ],
+      "audio": "holdout-r350-node-env.wav"
+    },
+    {
+      "id": "react-onchange-ref",
+      "expected": "Pass an onChange prop to the input and keep a useRef for focus.",
+      "codeWords": [
+        "onChange",
+        "useRef"
+      ],
+      "audio": "holdout-r350-react-onchange-ref.wav"
+    },
+    {
+      "id": "swift-published",
+      "expected": "Mark it @Published in the view model and use @StateObject in the view.",
+      "codeWords": [
+        "@Published",
+        "@StateObject"
+      ],
+      "audio": "holdout-r350-swift-published.wav"
+    },
+    {
+      "id": "rust-derive",
+      "expected": "Put #[derive(Debug)] on the struct and drop the unwrap.",
+      "codeWords": [
+        "#[derive(Debug)]"
+      ],
+      "audio": "holdout-r350-rust-derive.wav"
+    },
+    {
+      "id": "go-mod-tidy",
+      "expected": "Run go mod tidy, then go test ./...",
+      "codeWords": [
+        "go mod tidy",
+        "go test ./..."
+      ],
+      "audio": "holdout-r350-go-mod-tidy.wav"
+    },
+    {
+      "id": "gitignore-node-modules",
+      "expected": "Add node_modules to the .gitignore file.",
+      "codeWords": [
+        "node_modules",
+        ".gitignore"
+      ],
+      "audio": "holdout-r350-gitignore-node-modules.wav"
+    },
+    {
+      "id": "http-404-header",
+      "expected": "Return a 404 and set the Content-Type header to JSON.",
+      "codeWords": [
+        "404",
+        "Content-Type"
+      ],
+      "audio": "holdout-r350-http-404-header.wav"
+    },
+    {
+      "id": "jest-watch",
+      "expected": "Run jest --watch and fix the failing snapshot.",
+      "codeWords": [
+        "jest --watch"
+      ],
+      "audio": "holdout-r350-jest-watch.wav"
+    },
+    {
+      "id": "vite-dev-port",
+      "expected": "Use the dev script in package.json, then open localhost:5173.",
+      "codeWords": [
+        "package.json",
+        "localhost:5173"
+      ],
+      "audio": "holdout-r350-vite-dev-port.wav"
+    }
+  ]
+}

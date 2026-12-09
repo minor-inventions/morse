@@ -1,0 +1,257 @@
+{
+  "name": "synthetic-r350",
+  "voices": [],
+  "prompts": [
+    {
+      "id": "use-effect",
+      "expected": "Refactor the useEffect hook so it only runs on mount.",
+      "codeWords": [
+        "useEffect"
+      ],
+      "audio": "synthetic-r350-use-effect.wav"
+    },
+    {
+      "id": "app-model",
+      "expected": "Open AppModel.swift and read the finish function.",
+      "codeWords": [
+        "AppModel.swift"
+      ],
+      "audio": "synthetic-r350-app-model.wav"
+    },
+    {
+      "id": "just-check",
+      "expected": "Run just check before you commit.",
+      "codeWords": [
+        "just check"
+      ],
+      "audio": "synthetic-r350-just-check.wav"
+    },
+    {
+      "id": "transcript-clean",
+      "expected": "Add a test for Transcript.clean in CoreTests.swift.",
+      "codeWords": [
+        "Transcript.clean",
+        "CoreTests.swift"
+      ],
+      "audio": "synthetic-r350-transcript-clean.wav"
+    },
+    {
+      "id": "parakeet-speech",
+      "expected": "The ParakeetSpeech actor should load the model once.",
+      "codeWords": [
+        "ParakeetSpeech"
+      ],
+      "audio": "synthetic-r350-parakeet-speech.wav"
+    },
+    {
+      "id": "speech-to-text",
+      "expected": "Make the SpeechToText protocol return a result instead of a string.",
+      "codeWords": [
+        "SpeechToText"
+      ],
+      "audio": "synthetic-r350-speech-to-text.wav"
+    },
+    {
+      "id": "audio-loudness",
+      "expected": "Check Audio.loudness before anything reaches the model.",
+      "codeWords": [
+        "Audio.loudness"
+      ],
+      "audio": "synthetic-r350-audio-loudness.wav"
+    },
+    {
+      "id": "inserter",
+      "expected": "Move the clipboard restore out of the Inserter enum.",
+      "codeWords": [
+        "Inserter"
+      ],
+      "audio": "synthetic-r350-inserter.wav"
+    },
+    {
+      "id": "use-state",
+      "expected": "Use a useState hook for the loading flag.",
+      "codeWords": [
+        "useState"
+      ],
+      "audio": "synthetic-r350-use-state.wav"
+    },
+    {
+      "id": "project-yml",
+      "expected": "Edit project.yml, not the Xcode project.",
+      "codeWords": [
+        "project.yml"
+      ],
+      "audio": "synthetic-r350-project-yml.wav"
+    },
+    {
+      "id": "npm",
+      "expected": "Run npm install and then npm run dev.",
+      "codeWords": [
+        "npm install",
+        "npm run dev"
+      ],
+      "audio": "synthetic-r350-npm.wav"
+    },
+    {
+      "id": "gh-pr",
+      "expected": "Push the branch and open it with gh pr create.",
+      "codeWords": [
+        "gh pr create"
+      ],
+      "audio": "synthetic-r350-gh-pr.wav"
+    },
+    {
+      "id": "get-user-by-id",
+      "expected": "Rename the getUserById function to fetchUser.",
+      "codeWords": [
+        "getUserById",
+        "fetchUser"
+      ],
+      "audio": "synthetic-r350-get-user-by-id.wav"
+    },
+    {
+      "id": "on-key-up",
+      "expected": "The KeyboardShortcuts package calls onKeyUp too late.",
+      "codeWords": [
+        "KeyboardShortcuts",
+        "onKeyUp"
+      ],
+      "audio": "synthetic-r350-on-key-up.wav"
+    },
+    {
+      "id": "subsystem",
+      "expected": "Log it under the subsystem fyi.savi.morse.",
+      "codeWords": [
+        "fyi.savi.morse"
+      ],
+      "audio": "synthetic-r350-subsystem.wav"
+    },
+    {
+      "id": "main-actor",
+      "expected": "Mark the class with @MainActor.",
+      "codeWords": [
+        "@MainActor"
+      ],
+      "audio": "synthetic-r350-main-actor.wav"
+    },
+    {
+      "id": "sendable",
+      "expected": "Swift 6 strict concurrency says the type isn't Sendable.",
+      "codeWords": [
+        "Sendable"
+      ],
+      "audio": "synthetic-r350-sendable.wav"
+    },
+    {
+      "id": "index-tsx",
+      "expected": "Fix the type error in index.tsx.",
+      "codeWords": [
+        "index.tsx"
+      ],
+      "audio": "synthetic-r350-index-tsx.wav"
+    },
+    {
+      "id": "xcodegen",
+      "expected": "Install it with brew install xcodegen.",
+      "codeWords": [
+        "brew install xcodegen"
+      ],
+      "audio": "synthetic-r350-xcodegen.wav"
+    },
+    {
+      "id": "agents-md",
+      "expected": "Read the README.md and AGENTS.md first.",
+      "codeWords": [
+        "README.md",
+        "AGENTS.md"
+      ],
+      "audio": "synthetic-r350-agents-md.wav"
+    },
+    {
+      "id": "git-status",
+      "expected": "Run git status and then git diff.",
+      "codeWords": [
+        "git status",
+        "git diff"
+      ],
+      "audio": "synthetic-r350-git-status.wav"
+    },
+    {
+      "id": "recorder-stop",
+      "expected": "Call recorder.stop when the key comes up.",
+      "codeWords": [
+        "recorder.stop"
+      ],
+      "audio": "synthetic-r350-recorder-stop.wav"
+    },
+    {
+      "id": "json-parse",
+      "expected": "Parse the body with JSON.parse and check the statusCode.",
+      "codeWords": [
+        "JSON.parse",
+        "statusCode"
+      ],
+      "audio": "synthetic-r350-json-parse.wav"
+    },
+    {
+      "id": "api-key",
+      "expected": "Put API_KEY in the .env file.",
+      "codeWords": [
+        "API_KEY",
+        ".env"
+      ],
+      "audio": "synthetic-r350-api-key.wav"
+    },
+    {
+      "id": "swift-testing",
+      "expected": "Write it with the @Test macro and #expect.",
+      "codeWords": [
+        "@Test",
+        "#expect"
+      ],
+      "audio": "synthetic-r350-swift-testing.wav"
+    },
+    {
+      "id": "fluid-audio",
+      "expected": "FluidAudio downloads the model on first run.",
+      "codeWords": [
+        "FluidAudio"
+      ],
+      "audio": "synthetic-r350-fluid-audio.wav"
+    },
+    {
+      "id": "class-name",
+      "expected": "Set the className to flex and gap-4.",
+      "codeWords": [
+        "className",
+        "gap-4"
+      ],
+      "audio": "synthetic-r350-class-name.wav"
+    },
+    {
+      "id": "pytest",
+      "expected": "Run pytest on test_pipeline.py.",
+      "codeWords": [
+        "pytest",
+        "test_pipeline.py"
+      ],
+      "audio": "synthetic-r350-pytest.wav"
+    },
+    {
+      "id": "localhost",
+      "expected": "Kill the dev server on localhost:3000.",
+      "codeWords": [
+        "localhost:3000"
+      ],
+      "audio": "synthetic-r350-localhost.wav"
+    },
+    {
+      "id": "status-view",
+      "expected": "Change the menu bar mark in StatusView.swift.",
+      "codeWords": [
+        "StatusView.swift"
+      ],
+      "audio": "synthetic-r350-status-view.wav"
+    }
+  ]
+}

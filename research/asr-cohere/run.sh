@@ -36,5 +36,15 @@ for provider in "${providers[@]}"; do
     name=${provider#py:}
     just speech-bench --providers "replay:$out/$name.json" --runs 1 --names --json "$out/names/$name.json" | tail -1
 done
+# Fast speech: `say` at 280 and 350 wpm, and 1.3x / 1.5x time-stretched, with names around.
+python3 -I research/asr-cohere/fast.py
+fast=()
+for set in research/asr-cohere/fast/*.json; do fast+=(--set "$set"); done
+mkdir -p "$out/fast"
+for provider in "${providers[@]}"; do
+    name=${provider#py:}
+    just speech-bench --providers "$provider" --runs 1 --names "${fast[@]}" --json "$out/fast/$name.json" | tail -1
+done
 python3 -I research/asr-cohere/summarize.py "$out"
 python3 -I research/asr-cohere/summarize.py "$out/names"
+python3 -I research/asr-cohere/summarize.py --fast "$out/fast"

@@ -181,6 +181,7 @@ func main() async throws {
 
     let starter = WordList.starter
     // The names around each set when `--names`, as `just scoreboard` runs them (scripts/scoreboard.sh).
+    // A variant set ("synthetic-r280") gets its base set's names.
     var namesBySet: [String: WordList] = [:]
     if withNames {
         let repo = resolve(".")
@@ -278,7 +279,7 @@ func main() async throws {
                 transcript, clip: clip, starter: starter, rules: .standard, codeWords: .none)
             let bare = try await pasted(transcript, clip: clip, starter: .empty, rules: .none, codeWords: .none)
             let named: String? =
-                if let names = namesBySet[clip.set] {
+                if let names = namesBySet[String(clip.set.prefix { $0 != "-" })] {
                     try await pasted(
                         transcript, clip: clip, starter: starter, rules: .standard, codeWords: CodeWords.standard,
                         names: names)

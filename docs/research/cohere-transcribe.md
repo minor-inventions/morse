@@ -23,6 +23,10 @@ rerun all of it: `research/asr-cohere/`.
   from the names on screen or in the project. With names around, prompts wrong: Parakeet
   9 of 30 / 11 of 20, Nano 9 / 12, 2B 10 / 12. Misheard still drops (Parakeet 5 / 8, Nano
   3 / 4, 2B 2 / 2), but Parakeet's word checker and the matcher close most of the gap.
+- **Fast speech is where Cohere pulls ahead.** At `say -r 350` (5.9 words a second,
+  against 3.3 normally), Parakeet's misheard code words go from 6 / 10 to 14 / 21 and
+  prompts wrong with names around from 9 / 11 to 17 / 18. Nano: 3 / 5 → 4 / 6 and
+  9 / 12 → 11 / 12. 2B: 2 / 2 → 2 / 5 and 10 / 12 → 10 / 10. Details under "Fast speech".
 - **Overall WER drops** (synthetic / holdout, what Morse pastes): Parakeet 13.9 / 20.4,
   Nano 12.0 / 17.2, 2B 9.7 / 15.1.
 - **Everyday sentences get worse, almost all from numbers.** Prose WER: Parakeet 3.8%,
@@ -161,6 +165,62 @@ on those 20: Parakeet 31.4%, Nano clean 36.0%, 2B clean 36.0%, the gap mostly fr
 for "four hundred and twenty dollars". On the 20 dictations that need no cleanup, Cohere
 was a little better (1.2% against 2.0%).
 
+## Fast speech
+
+Savi reported that "open app model dot swift" said fast comes out differently each time
+and the near-miss matcher can't fix it. `research/asr-cohere/fast.py` makes four fast
+versions of the synthetic and holdout clips: `say` at 280 and 350 words per minute, and
+the normal clips sped up 1.3× and 1.5× with ffmpeg's `atempo`, which keeps the pitch. Normal
+`say` here is 3.3 words a second; the fast versions are 4.3 to 5.9. Each model ran once per
+clip. Pairs are synthetic / holdout; WER, misheard and written wrong are what Morse pastes,
+prompts wrong is with names around.
+
+| Model | Speech (words/s) | WER (%) | Code words misheard | Written wrong | Prompts wrong, names around |
+|---|---|---|---|---|---|
+| Parakeet | normal (3.3) | 13.9 / 20.4 | 6 / 10 | 9 / 5 | 9 / 11 |
+| Parakeet | 1.3× tempo (4.3) | 16.2 / 33.9 | 8 / 15 | 11 / 7 | 10 / 16 |
+| Parakeet | `say -r 280` (4.9) | 22.7 / 24.2 | 12 / 18 | 10 / 3 | 14 / 15 |
+| Parakeet | 1.5× tempo (5.0) | 19.9 / 30.1 | 11 / 19 | 9 / 2 | 15 / 16 |
+| Parakeet | `say -r 350` (5.9) | 34.3 / 40.3 | 14 / 21 | 11 / 7 | 17 / 18 |
+| Nano | normal (3.3) | 12.0 / 17.2 | 3 / 5 | 12 / 12 | 9 / 12 |
+| Nano | 1.3× tempo (4.3) | 12.0 / 17.2 | 3 / 7 | 13 / 9 | 10 / 13 |
+| Nano | `say -r 280` (4.9) | 11.6 / 14.5 | 2 / 6 | 14 / 9 | 10 / 12 |
+| Nano | 1.5× tempo (5.0) | 13.0 / 17.7 | 2 / 7 | 14 / 10 | 10 / 14 |
+| Nano | `say -r 350` (5.9) | 14.4 / 16.1 | 4 / 6 | 14 / 9 | 11 / 12 |
+| 2B | normal (3.3) | 9.7 / 15.1 | 2 / 2 | 13 / 13 | 10 / 12 |
+| 2B | 1.3× tempo (4.3) | 10.6 / 14.5 | 1 / 5 | 15 / 10 | 10 / 12 |
+| 2B | `say -r 280` (4.9) | 11.1 / 14.0 | 2 / 3 | 14 / 11 | 10 / 11 |
+| 2B | 1.5× tempo (5.0) | 11.1 / 17.2 | 1 / 5 | 15 / 12 | 10 / 14 |
+| 2B | `say -r 350` (5.9) | 11.6 / 12.9 | 2 / 5 | 14 / 8 | 10 / 10 |
+
+Nano and 2B are the Core ML runs. MLX's rows differ from these by at most two words or one
+prompt.
+
+Parakeet's WER more than doubles at the fastest rate, and its misheard code words rise at
+every fast rate and more than double at 350. Cohere's WER moves by two or three points and its misheard
+count by a few words. The near-miss matcher can't make up the difference for Parakeet:
+with names around it still gets 17 of 30 synthetic prompts wrong at 5.9 words a second.
+
+The prompt Savi named, "Open app model dot swift and read the finish function.":
+
+| Speech | Parakeet wrote | Nano wrote | 2B wrote |
+|---|---|---|---|
+| normal | open app model. swift and read the finish function. | Open app model.swift and read the finish function. | Open appmodel.swift and read the finish function. |
+| 1.3× tempo | Open app model. swift data read the finish function. | Open appmodel.swift and read the finish function. | same as normal |
+| `say -r 280` | Open app model. swift data read the finish function. | same as normal | same |
+| 1.5× tempo | Open app model. swift and read the finish function. | same as normal | same |
+| `say -r 350` | Open up model. swift data read the finish function. | same as normal | same |
+
+Parakeet's version changes with the rate ("and" → "data", "app" → "up"), and at 350 Morse
+pastes "Open up model. SwiftData read…". Cohere's barely changes. One gap shows on the
+Morse side: when Cohere writes `appmodel.swift` as one lowercase word (2B always, Nano at
+1.3×), Morse pastes `Appmodel.swift`, not `AppModel.swift`, even with the repo's names
+around. That's a fix for the near-miss matcher, whatever engine runs.
+
+`say` is deterministic, so this measures speaking rate, not run-to-run variation: the same
+clip gives the same text every time with every model here. Savi's "differently each time"
+is real speech varying between takes, which `say` can't reproduce.
+
 ## Speed, memory, size
 
 Transcription time is from handing the clip over to getting text back, which is all of
@@ -249,6 +309,8 @@ the code-words stage and rules would need a pass on Cohere's style (`PyTest`, `c
   gain is the claim most worth checking with `just record-evals` recordings.
 - GGUF (CrispASR) wasn't run: it means building a C++ project or running a downloaded
   binary, and it wouldn't change the picture unless it beats Core ML on speed.
+- Fast speech is `say` and time-stretched `say`. A person talking fast also slurs and
+  drops sounds, which neither does.
 - The leak wasn't chased into FluidAudio or reported there.
 - Live release → paste with Cohere wasn't measured; the app can't load it.
 

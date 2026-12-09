@@ -38,7 +38,12 @@ What that says:
 - With a project's names around, as in real use, prompts wrong are a tie: Parakeet 9 / 11,
   Nano 9 / 12, 2B 10 / 12. Morse's near-miss matching (ADR 0019) and Parakeet's word
   checker already catch most of what Parakeet mishears when the names are there.
-- Whole prompts barely improve, because Cohere writes code words in its own style
+- Fast speech is the exception. At 5.9 words a second (`say -r 350`, against 3.3
+  normally), prompts wrong with names around: Parakeet 17 / 18, Nano 11 / 12, 2B 10 / 10.
+  Parakeet's misheard code words more than double (6 / 10 → 14 / 21); Cohere's barely move
+  (Nano 4 / 6, 2B 2 / 5). Savi has seen this: "open app model dot swift" said fast comes out
+  differently, and the near-miss matcher can't fix it.
+- Whole prompts barely improve at normal speed, because Cohere writes code words in its own style
   ("PyTest", "content-type", "GHPR create") and Morse's rules were tuned on Parakeet's. Most
   of Cohere's remaining misses are written wrong, which Morse's own stages can fix.
 - Prose gets worse only because Cohere writes numbers as digits ("2 minutes", "$420").
@@ -72,9 +77,11 @@ GGUF (CrispASR, C++) wasn't measured and isn't listed: it brings a C++ build int
 for no measured gain over the other two.
 
 **Recommendation (not a decision).** Option 1 now, with option 2 as the next step once its
-three preconditions are met, and option 5 never without the scoreboard. The hearing gain
-is real, but on these sets it doesn't turn into more prompts right: with names around it's
-a tie, and Parakeet is twice as fast through the runtime we already ship.
+three preconditions are met, and option 5 never without the scoreboard. At normal
+speed the hearing gain doesn't turn into more prompts right (with names around it's a
+tie), and Parakeet is twice as fast through the runtime we already ship. Fast speech is the
+strongest case for Cohere: if Savi dictates fast, Nano is worth moving up, and his own
+recordings at his own pace would show it.
 Before building anything, two cheap checks would settle the most: run `just record-evals`
 recordings through `research/asr-cohere/run.sh` (the gain is measured on `say` voices
 only), and report the memory leak to FluidAudio. If the MLX Swift port turns out as fast as
