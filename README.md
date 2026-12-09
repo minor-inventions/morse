@@ -150,7 +150,7 @@ daily use run `just install`, which puts a Release build in /Applications.
 | `just run` / `just install` | Debug build and launch / Release build into /Applications. One at a time per Mac: a second one waits |
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed. `--model cohere-nano` for the other engine |
 | `just scoreboard` | Speed and accuracy for the next release, checked against budgets. History in `docs/quality/scoreboard.md` |
-| `just speech-bench` | Compares speech engines (Parakeet, other local models, Deepgram) on the eval clips. Research only |
+| `just speech-bench` | Compares speech engines (Parakeet, other local models, Deepgram) on the eval clips. `--cloud` measures the cloud speech providers and voices with your own keys, after showing the cost. Research only |
 | `just test-e2e` | `say` speaks a prompt and Parakeet and Cohere Nano transcribe it; also checks Cohere Nano's memory and speed |
 | `just live-test` | Drives the real app with recordings in place of the mic, into TextEdit or `--app <name>`. Takes over the keyboard. App results: [docs/qa/compat-matrix.md](docs/qa/compat-matrix.md) |
 | `just logs` | Streams the app's logs |

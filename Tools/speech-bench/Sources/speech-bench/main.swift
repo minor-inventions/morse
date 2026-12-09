@@ -1,3 +1,4 @@
+import CloudBench
 import Foundation
 import MorseCodeWords
 import MorseContext
@@ -5,7 +6,6 @@ import MorseCore
 import MorseEval
 import MorsePipeline
 import MorseSpeech
-import Security
 
 // speech-bench: the same clips through local Parakeet and Deepgram's streaming API.
 //
@@ -78,6 +78,8 @@ struct Measurement: Codable {
     /// Peak memory of the process the model ran in, in MB (the bench's own ~30 MB included
     /// for engines that run inside it).
     var peakMb: Double?
+    /// Cloud runs: anything a provider said about a run (a privacy flag refused, a late final).
+    var notes: [String]?
 }
 
 func resolve(_ path: String) -> URL {
@@ -95,18 +97,53 @@ func speak(_ text: String, voice: String, to url: URL) throws {
     guard say.terminationStatus == 0 else { throw Failure(description: "say failed for voice \(voice)") }
 }
 
+/// Env var first, then the Keychain item, read through `/usr/bin/security` (no prompt).
 func deepgramKey() -> String? {
-    if let key = ProcessInfo.processInfo.environment["DEEPGRAM_API_KEY"], !key.isEmpty { return key }
-    let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "fyi.savi.morse.bench",
-        kSecAttrAccount as String: "deepgram",
-        kSecReturnData as String: true,
-        kSecMatchLimit as String: kSecMatchLimitOne,
-    ]
-    var item: CFTypeRef?
-    guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
-    return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    Keys().key(account: Accounts.deepgram.id, env: Accounts.deepgram.env)
+}
+
+/// The eval sets' clips, spoken by `say` the way `just eval` makes them (or a prompt's own
+/// recording when it has one).
+func loadClips(_ setPaths: [String], limit: Int) throws -> [Clip] {
+    var clips: [Clip] = []
+    for path in setPaths {
+        let url = resolve(path)
+        let set = try TestSet.load(url)
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("speech-bench/\(set.name)")
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        let place = set.place.flatMap(Place.init(rawValue:)) ?? .terminal
+        for (index, prompt) in set.prompts.enumerated().prefix(limit) {
+            var wav = scratch.appendingPathComponent("\(prompt.id).wav")
+            if let recorded = set.clipURL(for: prompt, in: url) {
+                wav = recorded
+            } else if let text = prompt.say {
+                if !FileManager.default.fileExists(atPath: wav.path) {
+                    try speak(text, voice: set.voice(for: index), to: wav)
+                }
+            } else {
+                continue
+            }
+            clips.append(Clip(set: set.name, wav: wav, prompt: prompt, place: place, samples: try MorseEval.Clip.read(wav)))
+        }
+    }
+    return clips
+}
+
+/// The names around each set, as `just scoreboard` runs them (scripts/scoreboard.sh): this
+/// repo's names for synthetic and prose, a web project's screen for holdout.
+func namesAround() throws -> [String: WordList] {
+    let repo = resolve(".")
+    let project = ProjectScanner().scan(ProjectScanner.projectRoot(containing: repo)).words
+    let screen = try String(contentsOf: resolve("evals/screens/web-project.txt"), encoding: .utf8)
+    return ["synthetic": project, "prose": project, "holdout": NearbyNames.words(in: screen)]
+}
+
+/// Key terms for cloud providers: the written form of the same words Parakeet's word checker
+/// listens for.
+func keyterms(for starter: WordList) -> [String] {
+    Array(Set(ParakeetSpeech.boostTerms(for: starter).compactMap { said in
+        starter.entries.last { $0.said == said }?.written
+    })).sorted()
 }
 
 func percentile(_ values: [Double], _ p: Double) -> Double? {
@@ -130,6 +167,9 @@ func format(_ value: Double?) -> String { value.map { String(format: "%.0f", $0)
 let local: Set<String> = ["parakeet", "parakeet-plain", "nemotron-lite", "whisper-turbo", "whisper-turbo-632mb"]
 
 func main() async throws {
+    if CommandLine.arguments.contains("--cloud") {
+        return try await cloud(Array(CommandLine.arguments.dropFirst()))
+    }
     var arguments = CommandLine.arguments.dropFirst()
     var setPaths: [String] = []
     var runs = 5
@@ -154,42 +194,14 @@ func main() async throws {
         throw Failure(description: "Unknown provider \(provider)")
     }
 
-    // Clips, spoken by `say` the way `just eval` makes them.
-    var clips: [Clip] = []
-    for path in setPaths {
-        let url = resolve(path)
-        let set = try TestSet.load(url)
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("speech-bench/\(set.name)")
-        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        let place = set.place.flatMap(Place.init(rawValue:)) ?? .terminal
-        for (index, prompt) in set.prompts.enumerated().prefix(limit) {
-            // A recorded clip (`audio`) when the prompt has one, as `just eval` does.
-            var wav = scratch.appendingPathComponent("\(prompt.id).wav")
-            if let recorded = set.clipURL(for: prompt, in: url) {
-                wav = recorded
-            } else if let text = prompt.say {
-                if !FileManager.default.fileExists(atPath: wav.path) {
-                    try speak(text, voice: set.voice(for: index), to: wav)
-                }
-            } else {
-                continue
-            }
-            clips.append(Clip(set: set.name, wav: wav, prompt: prompt, place: place, samples: try MorseEval.Clip.read(wav)))
-        }
-    }
+    let clips = try loadClips(setPaths, limit: limit)
     let total = clips.map(\.seconds).reduce(0, +)
     print("\(clips.count) clips, \(String(format: "%.0f", total)) s of audio, \(runs) runs each\n")
 
     let starter = WordList.starter
     // The names around each set when `--names`, as `just scoreboard` runs them (scripts/scoreboard.sh).
     // A variant set ("synthetic-r280") gets its base set's names.
-    var namesBySet: [String: WordList] = [:]
-    if withNames {
-        let repo = resolve(".")
-        let project = ProjectScanner().scan(ProjectScanner.projectRoot(containing: repo)).words
-        let screen = try String(contentsOf: resolve("evals/screens/web-project.txt"), encoding: .utf8)
-        namesBySet = ["synthetic": project, "prose": project, "holdout": NearbyNames.words(in: screen)]
-    }
+    let namesBySet = withNames ? try namesAround() : [:]
     var key: String?
     if providers.contains(where: { Deepgram.Model(rawValue: $0) != nil }) {
         key = deepgramKey()
@@ -243,9 +255,7 @@ func main() async throws {
         }
         let model = Deepgram.Model(rawValue: provider)
         // Keyterms: the written form of the same words Parakeet's word checker listens for.
-        let keyterms = Array(Set(ParakeetSpeech.boostTerms(for: starter).compactMap { said in
-            starter.entries.last { $0.said == said }?.written
-        })).sorted()
+        let keyterms = keyterms(for: starter)
 
         for clip in clips {
             var finals: [Double] = []
@@ -264,7 +274,7 @@ func main() async throws {
                         if run == 0 { transcript = result.text }
                     } else if let model, let key {
                         let result = try await Deepgram(key: key, model: model, keyterms: keyterms)
-                            .transcribe(clip.samples)
+                            .run(clip.samples)
                         connects.append(ms(result.connect))
                         if let final = result.final { finals.append(ms(final)) } else { failures += 1 }
                         if result.unflagged { unflagged += 1 }
@@ -276,33 +286,22 @@ func main() async throws {
                     print("  \(clip.prompt.id) run \(run + 1): \(error)")
                 }
             }
-            // What Morse would paste: the same spelling and text rules, no cleanup.
-            let text = try await pasted(
-                transcript, clip: clip, starter: starter, rules: .standard, codeWords: CodeWords.standard)
-            let ruled = try await pasted(
-                transcript, clip: clip, starter: starter, rules: .standard, codeWords: .none)
-            let bare = try await pasted(transcript, clip: clip, starter: .empty, rules: .none, codeWords: .none)
-            let named: String? =
-                if let names = namesBySet[String(clip.set.prefix { $0 != "-" })] {
-                    try await pasted(
-                        transcript, clip: clip, starter: starter, rules: .standard, codeWords: CodeWords.standard,
-                        names: names)
-                } else { nil }
-            let errors = Score.wordErrors(heard: text, expected: clip.prompt.expected)
-            let raw = Score.wordErrors(heard: transcript, expected: clip.prompt.say ?? "")
-            let missing = Score.missingCodeWords(in: text, codeWords: clip.prompt.codeWords)
-            measurements.append(
-                Measurement(
-                    provider: provider, clip: clip.prompt.id, set: clip.set, seconds: clip.seconds,
-                    connectMs: connects, finalMs: finals, eagerMs: eagers, firstMs: firsts, failures: failures,
-                    unflagged: unflagged, transcript: transcript, pasted: text, expected: clip.prompt.expected,
-                    rawWordErrors: raw.errors, rawWords: raw.words, wordErrors: errors.errors, words: errors.words, missingCodeWords: missing,
-                    codeWords: clip.prompt.codeWords.count,
-                    raw: Split(bare, prompt: clip.prompt), rules: Split(ruled, prompt: clip.prompt),
-                    full: Split(text, prompt: clip.prompt), names: named.map { Split($0, prompt: clip.prompt) }, loadMs: loadMs, firstRunMs: firstRunMs))
+            var measurement = try await score(
+                transcript, provider: provider, clip: clip, starter: starter,
+                names: namesBySet[String(clip.set.prefix { $0 != "-" })])
+            measurement.connectMs = connects
+            measurement.finalMs = finals
+            measurement.eagerMs = eagers
+            measurement.firstMs = firsts
+            measurement.failures = failures
+            measurement.unflagged = unflagged
+            measurement.loadMs = loadMs
+            measurement.firstRunMs = firstRunMs
+            measurements.append(measurement)
+            let missing = measurement.missingCodeWords
             print(
                 "  \(clip.prompt.id): p50 \(format(percentile(finals, 0.5))) ms, "
-                    + "\(errors.errors)/\(errors.words) words wrong\(missing.isEmpty ? "" : ", missed \(missing.joined(separator: ", "))")"
+                    + "\(measurement.wordErrors)/\(measurement.words) words wrong\(missing.isEmpty ? "" : ", missed \(missing.joined(separator: ", "))")"
             )
         }
         if engine != nil {
