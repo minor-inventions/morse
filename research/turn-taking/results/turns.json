@@ -1,0 +1,73 @@
+{
+  "clips" : 48,
+  "coldMs" : 166,
+  "rows" : [
+    {
+      "change" : "Today",
+      "end" : 2000,
+      "firstAudio" : 3845,
+      "firstAudioP90" : 4070,
+      "firstSentence" : 3552,
+      "firstToken" : 3211,
+      "screen" : 2245,
+      "sent" : 2245,
+      "transcribed" : 2045
+    },
+    {
+      "change" : "+ end-of-turn model",
+      "end" : 600,
+      "firstAudio" : 2450,
+      "firstAudioP90" : 3719,
+      "firstSentence" : 2156,
+      "firstToken" : 1810,
+      "screen" : 844,
+      "sent" : 844,
+      "transcribed" : 644
+    },
+    {
+      "change" : "+ transcript made in the pause",
+      "end" : 600,
+      "firstAudio" : 2406,
+      "firstAudioP90" : 3665,
+      "firstSentence" : 2112,
+      "firstToken" : 1766,
+      "screen" : 800,
+      "sent" : 800,
+      "transcribed" : 600
+    },
+    {
+      "change" : "+ look and warm up once \"ask\" is heard",
+      "end" : 600,
+      "firstAudio" : 2039,
+      "firstAudioP90" : 3298,
+      "firstSentence" : 1746,
+      "firstToken" : 1400,
+      "screen" : -161,
+      "sent" : 600,
+      "transcribed" : 600
+    },
+    {
+      "change" : "+ speak the first clause",
+      "end" : 600,
+      "firstAudio" : 1717,
+      "firstAudioP90" : 3034,
+      "firstSentence" : 1583,
+      "firstToken" : 1400,
+      "screen" : -161,
+      "sent" : 600,
+      "transcribed" : 600
+    },
+    {
+      "change" : "+ send at the judged pause (speculative)",
+      "end" : 600,
+      "firstAudio" : 1444,
+      "firstAudioP90" : 3034,
+      "firstSentence" : 1285,
+      "firstToken" : 1100,
+      "screen" : -161,
+      "sent" : 300,
+      "transcribed" : 600
+    }
+  ],
+  "ttftMs" : 800
+}

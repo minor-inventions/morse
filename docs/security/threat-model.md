@@ -465,6 +465,15 @@ picked, and speaks the streamed answer.
   (`FishAudioVoice.swift`). Errors are `VoiceError` cases, never the server's message, so a
   reply quoting the key can't reach a log or the screen (`FishAudioVoiceTests`). If Fish
   fails, this Mac's voice finishes the answer; a hostile Fish could only speak wrong audio.
+- *Starting early* (ADR 0035). Once Morse knows a question is coming (the assistant key
+  down, or "ask" heard in a transcript made on this Mac while the user is still talking),
+  it reads the screen then rather than after the end, with the same ADR 0016 checks, and
+  checks them again before anything is sent. It also sends one `HEAD` to the picked cloud
+  brain's root (`MorseModels/Warmup.swift`) to open the connection: no key, no question, no
+  screen, no cookie, https only, never for a local brain. The provider learns only that a
+  question may follow. A woken dictation's audio is also transcribed in its pauses, on this
+  Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there; nothing from
+  either leaves the Mac or is logged beyond scores and times.
 - *Logs and history.* Logs keep timings and counts, never the question, the screen or the
   answer. History keeps the question and answer like a dictation (ADR 0013), never the
   screen or the picture.

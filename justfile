@@ -136,6 +136,8 @@ eval *args:
 # streaming API: end of audio → final text (p50/p90), accuracy, peak memory. Deepgram needs
 # a key in the Keychain; `py:` models need the venv in Tools/speech-bench/python
 # (docs/research/speech-providers.md says how). `--providers parakeet` needs neither.
+# `--cloud`: the cloud speech providers and voices of ADR 0034 with your keys, after showing
+# the cost and asking y/n (docs/research/speech-landscape.md §7).
 speech-bench *args:
     scripts/seed-packages.sh
     cd Tools/speech-bench && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run -c release speech-bench {{args}}
