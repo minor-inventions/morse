@@ -322,6 +322,23 @@ private final class Wakes: @unchecked Sendable {
         #expect(wakes.list.count == 2)
     }
 
+    @Test("Turned off mid-dictation: the dictation keeps its audio, then the mic closes and nothing is held")
+    func stopDuringDictation() async throws {
+        let now = mic.say(0.02)
+        let recorder = Recorder(mic: { fatalError("the recorder must not open a mic of its own") })
+        try recorder.start(from: listener.handOff(from: now))
+        mic.say(0.1)
+        listener.stop()
+        #expect(!listener.isListening)
+        mic.say(0.1)  // the dictation still hears this
+        #expect(abs(recorder.stop().count - 3_200) <= 64)
+        #expect(listener.heldSeconds == 0)
+        mic.say(0.5)  // the mic is closed: nothing arrives, nothing wakes
+        await drain()
+        #expect(listener.heldSeconds == 0)
+        #expect(wakes.list.isEmpty)
+    }
+
     @Test("Stopping while the mic is handing over a chunk doesn't hang")
     func stopWhileDelivering() async throws {
         // A real mic: stopping waits for the chunk being delivered, which takes the listener's lock.

@@ -31,7 +31,13 @@ mkdir -p "$out" "$work"
 
 say_step() { printf '\n== %s\n' "$1" | tee -a "$log"; }
 # Progress only: drops the HTTP chatter of the downloads.
-progress() { grep --line-buffered -v "HTTP Request" || true; }
+# Also blanks the keys and any auth header, should a tool ever print one on an error.
+progress() {
+    grep --line-buffered -v -i -e "HTTP Request" -e "authorization" -e "bearer" |
+        awk 'function blank(t) { while (t != "" && (i = index($0, t)) > 0)
+                $0 = substr($0, 1, i - 1) "[redacted]" substr($0, i + length(t)) }
+            { blank(ENVIRON["LIVEKIT_API_KEY"]); blank(ENVIRON["LIVEKIT_API_SECRET"]); print; fflush() }' || true
+}
 
 if [[ ! -x "$venv/bin/livekit-wakeword" ]]; then
     say_step "Setting up Python (once)"
@@ -43,7 +49,7 @@ fi
 say_step "Downloading noise, rooms and encoders (cached after the first run)"
 "$venv/bin/python" -I "$here/prefetch.py" 2>&1 | progress | tee -a "$log"
 
-say_step "Getting the LiveKit project's keys for $project (kept in memory only)"
+say_step "Getting the LiveKit project's keys for $project (in a private temporary folder, deleted at once)"
 secrets=$(mktemp -d)
 trap 'rm -rf "$secrets"' EXIT INT TERM
 chmod 700 "$secrets"

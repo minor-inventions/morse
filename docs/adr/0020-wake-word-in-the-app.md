@@ -48,16 +48,23 @@ where its model comes from, who owns the mic while it listens, and what audio is
   which replays the buffer from 1.5 s before the moment the phrase was heard, then passes
   live audio. That takes in the whole phrase, which Parakeet writes out and `SpokenEdges`
   cuts: on `say` voices, the word said straight after the phrase survived 97% of the time
-  this way, against 67% when the recording started at the wake. The detector rests until the dictation ends. If no audio arrives for 3 s
-  (the input device changed), the listener reopens the mic.
+  this way, against 67% when the recording started at the wake. The detector rests until
+  the dictation ends. If no audio arrives for 3 s (the input device changed), the listener
+  reopens the mic. Turning the setting off mid-dictation lets that dictation finish first.
 - **What's held before the phrase**: the last 2 s of mic audio, in memory, oldest dropped
   first; emptied when listening stops and after every dictation. Nothing is written, logged
-  or sent. The log gets a line per wake with its score, never audio or words.
+  or sent. The log gets a line per wake with its score, never audio or words. The one way
+  held audio goes further: a woken dictation starts 1.5 s back, so it can take in up to
+  about a second said just before the phrase. When Parakeet writes the phrase out,
+  `SpokenEdges` cuts it and everything before it; when it mishears the phrase badly, those
+  words stay in the text, which then goes where any dictation goes (paste, history,
+  cleanup if on). Word timings from the speech model would let this cut by time instead.
 - **Ending.** `DictationEnd`: 2 s of quiet after talking; or a 0.7 s pause after which the
   last ~2.5 s, transcribed on the Mac, end in "done"; or 4 s with nothing said after the
   phrase (a false wake, or a change of mind). Quiet means below `Audio.quiet` or twice the
   room's level before the phrase, whichever is higher. The key, the pill and Esc work as in
-  hands-free. A pause-ended dictation drops a closing "done"; a key-ended one keeps it.
+  hands-free. A dictation that "done" ended drops that "done"; one ended by the 2 s pause or
+  the key keeps it ("The build is done.").
 - **Behind a test switch.** The setting shows only with
   `defaults write fyi.savi.morse wakeWordTesting -bool YES`, until Savi's voice test passes
   (fewer than 1 in 10 missed, fewer than one false wake a day: ADR 0018's bar).

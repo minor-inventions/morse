@@ -2,7 +2,7 @@ import Foundation
 
 /// What a dictation started by the wake word cuts off its own text: what's left of the
 /// phrase at the start ("…Morse, open the file"), and "done" at the end when the
-/// dictation ended on a pause (docs/adr/0018-wake-word.md, decision 3).
+/// dictation ended on it (docs/adr/0018-wake-word.md, decision 3).
 ///
 /// The clip starts a little before the wake word was heard, so no word said straight
 /// after it is lost (`WakeListener.preRoll`); the tail of the phrase that comes with it
@@ -10,7 +10,7 @@ import Foundation
 public struct SpokenEdges: Sendable, Equatable {
     /// The wake phrase's words, lowercased: ["hey", "morse"]. Empty cuts nothing at the start.
     public var phrase: [String]
-    /// Cut when it's the last word: "done", for a dictation that ended on a pause.
+    /// Cut when it's the last word: "done", for a dictation that "done" and a pause ended.
     /// Nil after the key or the pill ended it: the user said "done" on purpose then.
     public var endWord: String?
 

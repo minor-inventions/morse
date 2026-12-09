@@ -57,7 +57,9 @@ if you turn it on. Morse listens only while you hold the key or have tapped it o
 voice is never kept. The wake word (in testing, off unless you turn it on) is the exception:
 then the mic stays open and macOS shows its orange dot the whole time, and until you say the
 phrase Morse holds only the last 2 seconds, in memory, overwritten as it goes
-([ADR 0020](docs/adr/0020-wake-word-in-the-app.md)). Home lists what you said in the last 7 days (up to 500 dictations), in
+([ADR 0020](docs/adr/0020-wake-word-in-the-app.md)). A woken dictation starts from 1.5
+seconds back so the phrase is caught whole; the phrase and anything before it are cut from
+the text, unless the phrase was misheard. Home lists what you said in the last 7 days (up to 500 dictations), in
 a file on this Mac; switch it off or clear it there. Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you

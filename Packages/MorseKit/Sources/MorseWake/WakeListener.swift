@@ -70,7 +70,7 @@ public final class WakeListener: @unchecked Sendable {
         self.buffer = RollingBuffer(keep: keep)
     }
 
-    public var isListening: Bool { lock.withLock { mic != nil } }
+    public var isListening: Bool { lock.withLock { wanted && mic != nil } }
 
     /// Seconds of audio held right now. Never more than `keep` plus one chunk.
     public var heldSeconds: Double { lock.withLock { buffer.seconds } }
@@ -86,12 +86,25 @@ public final class WakeListener: @unchecked Sendable {
         startWatchdog()
     }
 
-    /// Closes the mic and forgets everything held. A dictation in progress loses its audio.
+    /// Closes the mic and forgets everything held. A dictation recording from `handOff`
+    /// keeps the mic until it's done; then it closes.
     public func stop() {
         let mic: (any AudioSource)? = lock.withLock {
             wanted = false
             watchdog?.cancel()
             watchdog = nil
+            detecting = false
+            guard handOff == nil else { return nil }
+            return closeMic()
+        }
+        // Outside the lock: stopping waits for a chunk on its way, whose delivery takes the lock.
+        mic?.stop()
+        queue.async { [self] in restDetector() }
+    }
+
+    /// Under `lock`: forgets the mic and everything held, and returns the mic to stop
+    /// outside the lock.
+    private func closeMic() -> (any AudioSource)? {
             defer { self.mic = nil }
             format = nil
             handOff?.deliver = nil
@@ -99,10 +112,6 @@ public final class WakeListener: @unchecked Sendable {
             buffer.clear()
             detecting = false
             return self.mic
-        }
-        // Outside the lock: stopping waits for a chunk on its way, whose delivery takes the lock.
-        mic?.stop()
-        queue.async { [self] in restDetector() }
     }
 
     /// Listens for the phrase again after a wake that started nothing.
@@ -255,17 +264,24 @@ public final class WakeListener: @unchecked Sendable {
     }
 
     fileprivate func detach(_ handOff: HandOff) {
-        let wasCurrent = lock.withLock {
+        let (wasCurrent, closing): (Bool, (any AudioSource)?) = lock.withLock {
             handOff.deliver = nil
-            guard self.handOff === handOff else { return false }
+            guard self.handOff === handOff else { return (false, nil) }
             self.handOff = nil
             buffer.clear()
-            detecting = mic != nil
-            return true
+            // Turned off while this dictation recorded: the mic closes now it's done.
+            guard wanted else { return (true, closeMic()) }
+            return (true, nil)
         }
+        closing?.stop()
         guard wasCurrent else { return }
-        // Wait out a detection already queued, so the next one starts from a clean state.
-        queue.sync { restDetector() }
+        // Not waited for: this runs as a key dictation ends, on the way to the paste. The
+        // detector queue is serial, so a detection already queued finishes (and is ignored,
+        // `detecting` is false) before the reset; listening starts again after it.
+        queue.async { [self] in
+            restDetector()
+            lock.withLock { detecting = wanted && mic != nil && self.handOff == nil }
+        }
     }
 }
 
@@ -273,7 +289,9 @@ public final class WakeListener: @unchecked Sendable {
 private final class HandOff: AudioSource, @unchecked Sendable {
     // @unchecked: `deliver` is read and written only under the listener's lock.
     let from: UInt64
-    weak var listener: WakeListener?
+    /// Strong: the app may let go of the listener mid-dictation (setting turned off), and
+    /// the mic must stay until this dictation is done. Released in `stop`.
+    let listener: WakeListener
     var deliver: (@Sendable (AVAudioPCMBuffer, UInt64) -> Void)?
 
     init(listener: WakeListener, from: UInt64) {
@@ -282,9 +300,8 @@ private final class HandOff: AudioSource, @unchecked Sendable {
     }
 
     func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
-        guard let listener else { throw RecorderError.noMicrophone }
-        return try listener.attach(self, deliver: deliver)
+        try listener.attach(self, deliver: deliver)
     }
 
-    func stop() { listener?.detach(self) }
+    func stop() { listener.detach(self) }
 }

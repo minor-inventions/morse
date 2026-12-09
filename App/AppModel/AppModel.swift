@@ -174,8 +174,8 @@ final class AppModel {
     /// When a dictation the wake word started is over (`DictationEnd`), and the loop feeding it.
     var dictationEnd: DictationEnd?
     var ending: Task<Void, Never>?
-    /// This dictation ended on a pause, so a closing "done" is cut from its text.
-    var endedOnPause = false
+    /// This dictation ended on "done" and a short pause, so that "done" is cut from its text.
+    var endedOnDone = false
 
     init() {
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)

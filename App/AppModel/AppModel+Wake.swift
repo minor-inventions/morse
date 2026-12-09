@@ -80,7 +80,7 @@ extension AppModel {
     func wakeSource() -> (any AudioSource)? {
         woke = pendingWake
         pendingWake = nil
-        endedOnPause = false
+        endedOnDone = false
         guard let listener = wakeListener, listener.isListening else { return nil }
         guard let woke else { return listener.handOff(from: mach_absolute_time()) }
         let back = UInt64(AVAudioTime.hostTime(forSeconds: WakeListener.preRoll))
@@ -91,7 +91,7 @@ extension AppModel {
     /// What this dictation cuts off its own text.
     var spokenEdges: SpokenEdges? {
         guard woke != nil else { return nil }
-        return SpokenEdges(phrase: WakeModel.bundled.phrase, endWord: endedOnPause ? SpokenEdges.done : nil)
+        return SpokenEdges(phrase: WakeModel.bundled.phrase, endWord: endedOnDone ? SpokenEdges.done : nil)
     }
 
     /// Every 100 ms while a woken dictation listens: how loud the last slice was, for
@@ -109,7 +109,7 @@ extension AppModel {
                     loudness: recorder.loudness(lastSeconds: 0.1), at: ProcessInfo.processInfo.systemUptime)
                 dictationEnd = end
                 switch action {
-                case .finish: return endOnPause()
+                case .finish: return endOnPause(done: false)
                 case .checkLastWord(let pause): checkLastWord(recorder.recent(seconds: 2.5), pause: pause)
                 case nil: break
                 }
@@ -123,13 +123,15 @@ extension AppModel {
         Task { [weak self] in
             let text = (try? await engine.transcribe(Audio.trimmingQuietEnd(window))) ?? ""
             guard let self, phase == .listening, let end = dictationEnd else { return }
-            if end.lastWord(DictationEnd.lastWord(of: text), pause: pause) == .finish { endOnPause() }
+            if end.lastWord(DictationEnd.lastWord(of: text), pause: pause) == .finish { endOnPause(done: true) }
         }
     }
 
-    private func endOnPause() {
+    /// `done`: it ended because the last word was "done", which is then cut. After a
+    /// plain 2 s pause a final "done" is the user's ("The build is done.").
+    private func endOnPause(done: Bool) {
         guard phase == .listening, woke != nil else { return }
-        endedOnPause = true
+        endedOnDone = done
         handle(.ended)
     }
 
