@@ -62,7 +62,8 @@ def parse_pixels(text):
 
 
 def parse_number(text):
-    m = re.search(r"\[\[\s*point\s+#?(\d+)", text) or re.fullmatch(r"\s*#?(\d+)\s*", text)
+    # Small models drop a bracket: "[3]" and "3" count as well as [[point 3]].
+    m = re.search(r"\[\[\s*point\s+#?(\d+)", text) or re.fullmatch(r"\s*\[*\s*#?(\d+)\s*\]*\s*", text)
     return int(m.group(1)) if m else None
 
 

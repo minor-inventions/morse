@@ -52,10 +52,22 @@ for scene in scenes:
             if p:
                 x, y = px(*p)
                 draw.ellipse([x - 7, y - 7, x + 7, y + 7], fill=(40, 110, 240), outline="white", width=2)
-        mark = "✓" if loc.get("point") and t and t[0] <= loc["point"][0] <= t[0] + t[2] and t[1] <= loc["point"][1] <= t[1] + t[3] else ("held back" if not loc.get("point") else "✗")
-        legend.append(f"“{c['reference']}”: locator {mark}")
-    y = image.height - 22 * len(legend) - 12
-    draw.rectangle([0, y - 8, 520, image.height], fill=(255, 255, 255))
+        def verdict(p):
+            if not p:
+                return "held back" + (" ✓" if not t else "")
+            return "✓" if t and t[0] <= p[0] <= t[0] + t[2] and t[1] <= p[1] <= t[1] + t[3] else "✗"
+
+        other = "".join(f", model's own point {verdict(preds[n].get(c['id'], {}).get('point'))}" for n in names[1:])
+        where = "" if t else " (not on screen)"
+        legend.append(f"“{c['reference']}”{where}: locator {verdict(loc.get('point'))}{other}")
+    # The legend goes under the picture, so it hides nothing.
+    full = Image.new("RGB", (image.width, image.height + 22 * len(legend) + 50), (255, 255, 255))
+    full.paste(image, (0, 0))
+    image, draw = full, ImageDraw.Draw(full)
+    y = image.height - 22 * len(legend) - 30
+    draw.text((12, y), "Green box: the true target. Orange ring: the locator's mark. Blue dot: the model's own point.",
+              fill=(90, 90, 90), font=font)
+    y += 26
     for line in legend:
         draw.text((12, y), line, fill=(20, 20, 20), font=font)
         y += 22

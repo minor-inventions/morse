@@ -121,9 +121,11 @@ import Testing
             id: 1, role: "TextArea", label: lines.joined(separator: " "),
             frame: Self.window.insetBy(dx: 10, dy: 10))
         let screen = Screen(
-            app: "Terminal", window: Self.window, elements: [text], picture: Self.picture(lines, size: Self.window.size))
+            app: "Terminal", window: Self.window, elements: [text], picture: Self.picture(lines, size: Self.window.size)
+        )
         let scene = await Scene.prepare(screen)
-        let found = try #require(await Locator.standard.locate(Reference("git push origin main", element: 1), in: scene).found)
+        let found = try #require(
+            await Locator.standard.locate(Reference("git push origin main", element: 1), in: scene).found)
         #expect(found.resolver == "text")
         #expect(found.rect.height < 40)
     }

@@ -26,6 +26,7 @@ top-left origin, as Accessibility gives them. `data/` is ignored by git.
 | `numbered:<model>` | Set-of-Mark: the brain names the number drawn on a control (mocks only: needs the element list) | same |
 | `<model> describes, locator finds` | v3 as built: the brain names the thing in a mark, the locator finds it | same |
 | `grounder:<model>` | A GUI grounding model's click point (Holo2-4B, Apache-2.0) | here |
+| `locator, then <model>` | The locator, and the grounding model only where it held back (`combine.py`) | here |
 | `computer:<model>` | OpenAI's computer-use tool: its click, executed nowhere | `bench_cloud.py` |
 
 A hit is a mark whose centre is inside the true box. A wrong mark is any other mark, including

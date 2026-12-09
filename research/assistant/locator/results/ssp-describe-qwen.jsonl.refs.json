@@ -1,0 +1,1367 @@
+[
+ {
+  "id": "ssp-000",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/000.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Cancel",
+  "type": "text",
+  "target": [
+   1825,
+   818,
+   78,
+   22
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-001",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/001.png",
+  "window": [
+   0,
+   0,
+   2992,
+   1870
+  ],
+  "elements": null,
+  "reference": "Stop Sharing",
+  "type": "text",
+  "target": [
+   1576,
+   1759,
+   94,
+   28
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-002",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/002.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "Pause the music.",
+  "type": "icon",
+  "target": [
+   4473,
+   174,
+   29,
+   36
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-003",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/003.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "change alarm sound to Funky",
+  "type": "text",
+  "target": [
+   4232,
+   1202,
+   93,
+   22
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-004",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/004.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Launchpad",
+  "type": "icon",
+  "target": [
+   1159,
+   2157,
+   56,
+   60
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-005",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/005.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Zoom Workplace",
+  "type": "text",
+  "target": [
+   1249,
+   1428,
+   36,
+   35
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-006",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/006.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Cityscape",
+  "type": "text",
+  "target": [
+   894,
+   1154,
+   76,
+   19
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-007",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/007.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "System Settings",
+  "type": "text",
+  "target": [
+   1390,
+   909,
+   202,
+   31
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-008",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/008.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Finder",
+  "type": "icon",
+  "target": [
+   1033,
+   1258,
+   19,
+   23
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-009",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/009.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Upgrade plan",
+  "type": "text",
+  "target": [
+   1109,
+   211,
+   100,
+   25
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-010",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/010.png",
+  "window": [
+   0,
+   0,
+   2560,
+   1600
+  ],
+  "elements": null,
+  "reference": "Application",
+  "type": "icon",
+  "target": [
+   1186,
+   782,
+   17,
+   18
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-011",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/011.png",
+  "window": [
+   0,
+   0,
+   2560,
+   1600
+  ],
+  "elements": null,
+  "reference": "Export button",
+  "type": "text",
+  "target": [
+   1223,
+   708,
+   111,
+   136
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-012",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/012.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "KENYA",
+  "type": "icon",
+  "target": [
+   5070,
+   2609,
+   21,
+   18
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-013",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/013.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "WiFi Settings",
+  "type": "icon",
+  "target": [
+   3195,
+   20,
+   24,
+   25
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-014",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/014.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "Cancel Downloading",
+  "type": "icon",
+  "target": [
+   3200,
+   983,
+   21,
+   25
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-015",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/015.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Lap",
+  "type": "text",
+  "target": [
+   1519,
+   1232,
+   155,
+   34
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-016",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/016.png",
+  "window": [
+   0,
+   0,
+   2992,
+   1870
+  ],
+  "elements": null,
+  "reference": "Page number indicator",
+  "type": "icon",
+  "target": [
+   1479,
+   876,
+   25,
+   20
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-017",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/017.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "add a recepient",
+  "type": "icon",
+  "target": [
+   3426,
+   1395,
+   22,
+   21
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-018",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/018.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Desktop",
+  "type": "icon",
+  "target": [
+   3359,
+   966,
+   19,
+   19
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-019",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/019.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Add to favourite",
+  "type": "icon",
+  "target": [
+   2330,
+   544,
+   16,
+   15
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-020",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/020.png",
+  "window": [
+   0,
+   0,
+   2992,
+   1870
+  ],
+  "elements": null,
+  "reference": "Clear all",
+  "type": "text",
+  "target": [
+   1679,
+   1003,
+   88,
+   38
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-021",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/021.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Show More",
+  "type": "text",
+  "target": [
+   1850,
+   1575,
+   66,
+   21
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-022",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/022.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Switch to chatgpt",
+  "type": "text",
+  "target": [
+   923,
+   116,
+   69,
+   26
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-023",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/023.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Cancel",
+  "type": "text",
+  "target": [
+   2667,
+   557,
+   80,
+   24
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-024",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/024.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Trash",
+  "type": "text",
+  "target": [
+   1640,
+   801,
+   256,
+   23
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-025",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/025.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Snap to Grid",
+  "type": "text",
+  "target": [
+   1214,
+   1753,
+   130,
+   19
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-026",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/026.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Advanced...",
+  "type": "text",
+  "target": [
+   1388,
+   1787,
+   91,
+   25
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-027",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/027.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Keep in Dock",
+  "type": "text",
+  "target": [
+   2169,
+   2028,
+   111,
+   21
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-028",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/028.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Quit",
+  "type": "text",
+  "target": [
+   1944,
+   2105,
+   167,
+   18
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-029",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/029.png",
+  "window": [
+   0,
+   0,
+   2992,
+   1870
+  ],
+  "elements": null,
+  "reference": "rotate the pdf",
+  "type": "icon",
+  "target": [
+   1532,
+   975,
+   27,
+   25
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-030",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/030.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Terminal",
+  "type": "icon",
+  "target": [
+   3379,
+   336,
+   28,
+   18
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-031",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/031.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Scrollshot",
+  "type": "text",
+  "target": [
+   1101,
+   16,
+   120,
+   28
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-032",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/032.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Finder",
+  "type": "text",
+  "target": [
+   1144,
+   604,
+   154,
+   1094
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-033",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/033.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "New",
+  "type": "text",
+  "target": [
+   2621,
+   1731,
+   32,
+   43
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-034",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/034.png",
+  "window": [
+   0,
+   0,
+   2992,
+   1870
+  ],
+  "elements": null,
+  "reference": "Relaunch to update",
+  "type": "icon",
+  "target": [
+   49,
+   37,
+   17,
+   16
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-035",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/035.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "LayoutLM: Pre-training of Text and Layout for Document Image Understanding",
+  "type": "icon",
+  "target": [
+   2205,
+   110,
+   15,
+   34
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-036",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/036.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Sharing & Permissions",
+  "type": "text",
+  "target": [
+   240,
+   720,
+   143,
+   17
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-037",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/037.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Export button",
+  "type": "text",
+  "target": [
+   1638,
+   2103,
+   301,
+   21
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-038",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/038.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Compress 'papers'",
+  "type": "text",
+  "target": [
+   3171,
+   417,
+   199,
+   21
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-039",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/039.png",
+  "window": [
+   0,
+   0,
+   2992,
+   1870
+  ],
+  "elements": null,
+  "reference": "PDF Page Preview",
+  "type": "icon",
+  "target": [
+   336,
+   895,
+   34,
+   33
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-040",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/040.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Export button",
+  "type": "icon",
+  "target": [
+   1088,
+   804,
+   11,
+   17
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-041",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/041.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "Mac in the browser",
+  "type": "text",
+  "target": [
+   2743,
+   122,
+   29,
+   32
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-042",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/042.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Agree",
+  "type": "text",
+  "target": [
+   1824,
+   1192,
+   92,
+   23
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-043",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/043.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "Rhombus",
+  "type": "icon",
+  "target": [
+   3153,
+   1397,
+   50,
+   50
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-044",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/044.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "",
+  "type": "icon",
+  "target": [
+   2347,
+   1018,
+   21,
+   21
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-045",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/045.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Export button",
+  "type": "text",
+  "target": [
+   3147,
+   1223,
+   130,
+   93
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-046",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/046.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Show indicators for open applications",
+  "type": "icon",
+  "target": [
+   2040,
+   1244,
+   29,
+   20
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-047",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/047.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Replace",
+  "type": "text",
+  "target": [
+   1400,
+   454,
+   90,
+   19
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-048",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/048.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "New to Mac?",
+  "type": "text",
+  "target": [
+   280,
+   260,
+   237,
+   22
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-049",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/049.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "how to connect to ssh in vscode?",
+  "type": "icon",
+  "target": [
+   751,
+   185,
+   28,
+   27
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-050",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/050.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Appearance",
+  "type": "text",
+  "target": [
+   2159,
+   493,
+   72,
+   66
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-051",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/051.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "3D Map",
+  "type": "text",
+  "target": [
+   837,
+   124,
+   26,
+   18
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-052",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/052.png",
+  "window": [
+   0,
+   0,
+   2560,
+   1600
+  ],
+  "elements": null,
+  "reference": "Open",
+  "type": "text",
+  "target": [
+   1281,
+   558,
+   114,
+   31
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-053",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/053.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Use as",
+  "type": "text",
+  "target": [
+   1296,
+   437,
+   124,
+   107
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-054",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/054.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Open",
+  "type": "text",
+  "target": [
+   1614,
+   720,
+   228,
+   27
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-055",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/055.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Other",
+  "type": "text",
+  "target": [
+   986,
+   1766,
+   111,
+   147
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-056",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/056.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "minimize the terminal",
+  "type": "icon",
+  "target": [
+   887,
+   207,
+   17,
+   18
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-057",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/057.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "",
+  "type": "text",
+  "target": [
+   1613,
+   745,
+   229,
+   29
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-058",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/058.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "New meeting",
+  "type": "text",
+  "target": [
+   461,
+   1653,
+   103,
+   126
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-059",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/059.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Export button",
+  "type": "icon",
+  "target": [
+   2044,
+   604,
+   24,
+   23
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-060",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/060.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "Export button",
+  "type": "text",
+  "target": [
+   1074,
+   1490,
+   148,
+   25
+  ],
+  "element": 12
+ },
+ {
+  "id": "ssp-061",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/061.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "New version available",
+  "type": "text",
+  "target": [
+   1330,
+   1476,
+   80,
+   22
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-062",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/062.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "VMware Fusion",
+  "type": "text",
+  "target": [
+   2311,
+   953,
+   112,
+   148
+  ],
+  "element": null
+ },
+ {
+  "id": "ssp-063",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/063.png",
+  "window": [
+   0,
+   0,
+   3456,
+   2234
+  ],
+  "elements": null,
+  "reference": "WeChat Notifications",
+  "type": "text",
+  "target": [
+   3097,
+   87,
+   342,
+   70
+  ],
+  "element": 1
+ },
+ {
+  "id": "ssp-064",
+  "source": "screenspot-pro",
+  "image": "data/screenspot-pro/small/064.png",
+  "window": [
+   0,
+   0,
+   6016,
+   3384
+  ],
+  "elements": null,
+  "reference": "Most Wikipedia in Chinese",
+  "type": "text",
+  "target": [
+   3380,
+   221,
+   32,
+   21
+  ],
+  "element": 1
+ }
+]
