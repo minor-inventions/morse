@@ -5,7 +5,8 @@ against live in `.out-of-scope/`, one file each, with the reason.
 
 ## Now: stage 1, talk to your AI tools
 
-- Hold-to-talk dictation that pastes into the front app, fast, on-device.
+- Hold-to-talk dictation that pastes into the front app, fast, on-device. Or say "Hey
+  Morse", off by default (ADR 0018).
 - Knows which app you're in; in a code editor, spells the project's file and function names.
 - Pick your own models: local by default, your own API keys for cloud.
 - Signed download, auto-update, a landing page.

@@ -19,7 +19,8 @@ extension AppModel {
         take += 1
         let take = take
         let recorder = recorder
-        var source: (any AudioSource)?
+        // The wake word's listener has the mic while it's on: record from it, not a second time.
+        var source = wakeSource()
         #if DEBUG || LIVE_TEST
             if let feed = liveTestFeed {
                 liveTestFeed = nil
@@ -84,6 +85,7 @@ extension AppModel {
     /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
     func cancel() {
         guard phase == .listening else { return }
+        stopWatchingEnding()
         let recorder = recorder
         audio.async { _ = recorder.stop() }
         trigger.reset()
@@ -95,17 +97,19 @@ extension AppModel {
     /// the two minutes that stopped it) is cut first: silence never reaches a model.
     func finish(trimQuiet: Bool) {
         guard phase == .listening else { return }
+        stopWatchingEnding()
         let trace = Trace()
         self.trace = trace
         phase = .working
         let recorder = recorder
+        let edges = spokenEdges
         audio.async { [weak self] in
             let heard = recorder.stop(trace: trace)
             let samples = trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
             let hop = ContinuousClock.now
             Task { @MainActor in
                 trace.add("to main", from: hop)
-                await self?.transcribe(samples, cut: heard.count - samples.count)
+                await self?.transcribe(samples, cut: heard.count - samples.count, edges: edges)
             }
         }
     }
@@ -124,8 +128,9 @@ extension AppModel {
         }
     }
 
-    /// `cut`: samples trimmed off the end as quiet, for the log.
-    func transcribe(_ samples: [Float], cut: Int) async {
+    /// `cut`: samples trimmed off the end as quiet, for the log. `edges`: what a dictation
+    /// the wake word started cuts off its text.
+    func transcribe(_ samples: [Float], cut: Int, edges: SpokenEdges? = nil) async {
         let trace = trace
         // Not working any more if the mic failed to start: keep that message.
         guard phase == .working, let pipeline = pipeline() else { return }
@@ -143,7 +148,7 @@ extension AppModel {
             let secret = secureInput || passwordField || SecureInput.isSecret(front: frontApp)
             if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
             let result = try await pipeline.run(
-                samples, context: context, mode: Mode(cleanup, secret: secret), trace: trace,
+                samples, context: context, mode: Mode(cleanup, secret: secret), trace: trace, edges: edges,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted() } })
             switch result.outcome {
             case .skip(.micBlocked):

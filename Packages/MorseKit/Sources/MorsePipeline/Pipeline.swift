@@ -216,8 +216,9 @@ public struct Pipeline: Sendable {
     /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
     /// gets a span for each stage.
     /// `cleaningStarted` is called once, as the text goes to the cleanup model.
+    /// `edges`: what a wake-word dictation cuts off its own text, before any other stage.
     public func run(
-        _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil,
+        _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil, edges: SpokenEdges? = nil,
         cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         let trace = trace ?? Trace()
@@ -237,7 +238,8 @@ public struct Pipeline: Sendable {
         // AppModel.swift), then rules fix what no list can hold, in code
         // places only ("local host3000" → localhost:3000), then code words
         // ("the speech to text protocol" → SpeechToText), then cleanup.
-        let heard = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
+        let said = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
+        let heard = edges?.apply(to: said) ?? said
         let spelled = trace.measure("spelling") { list.revise(heard) }
         let rulesStarted = ContinuousClock.now
         let ruled = trace.measure("rules") { rules.apply(to: spelled, in: context.place) }
