@@ -20,6 +20,8 @@ extension AppModel {
     func useWakeWord(asking: Bool) {
         let wanted = wakeWord && wakeTesting && !AppDefaults.snapshotting && speechModels.engine != nil
         guard wanted else { return stopWakeWord() }
+        // A key dictation has its own mic: start after it, not alongside (`dictationEnded`).
+        guard wakeListener != nil || phase != .listening else { return }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             break
@@ -95,8 +97,8 @@ extension AppModel {
     }
 
     /// Every 100 ms while a woken dictation listens: how loud the last slice was, for
-    /// `DictationEnd`. In a short pause, the last couple of seconds are transcribed on
-    /// this Mac to hear whether the last word was "done".
+    /// `DictationEnd`. In a short pause after a short burst, the burst is transcribed on
+    /// this Mac to hear whether it was "done".
     private func watchEnding(background: Float) {
         ending?.cancel()
         dictationEnd = DictationEnd(started: ProcessInfo.processInfo.systemUptime, background: background)
@@ -110,20 +112,23 @@ extension AppModel {
                 dictationEnd = end
                 switch action {
                 case .finish: return endOnPause(done: false)
-                case .checkLastWord(let pause): checkLastWord(recorder.recent(seconds: 2.5), pause: pause)
+                case .check(let pause, let seconds): check(recorder.recent(seconds: seconds), pause: pause)
                 case nil: break
                 }
             }
         }
     }
 
-    private func checkLastWord(_ window: [Float], pause: Int) {
+    /// Transcribes the short burst before a pause, on this Mac, to hear whether it was
+    /// "done". `ParakeetSpeech` is an actor, so this and a dictation's own transcription
+    /// never run at once: at worst the dictation waits for this one (a clip of ~1 s).
+    private func check(_ window: [Float], pause: Int) {
         // Silence never reaches a model.
         guard let engine = speechModels.engine, Audio.loudness(window) >= Audio.silence else { return }
         Task { [weak self] in
             let text = (try? await engine.transcribe(Audio.trimmingQuietEnd(window))) ?? ""
             guard let self, phase == .listening, let end = dictationEnd else { return }
-            if end.lastWord(DictationEnd.lastWord(of: text), pause: pause) == .finish { endOnPause(done: true) }
+            if end.said(text, pause: pause) == .finish { endOnPause(done: true) }
         }
     }
 
@@ -135,10 +140,12 @@ extension AppModel {
         handle(.ended)
     }
 
-    /// The dictation is over, however it ended.
-    func stopWatchingEnding() {
+    /// The dictation's recording is over, however it ended. Call after its `recorder.stop`
+    /// is queued on `audio`, so a listener turned on meanwhile opens the mic after it closes.
+    func dictationEnded() {
         ending?.cancel()
         ending = nil
         dictationEnd = nil
+        if wakeListener == nil { useWakeWord(asking: false) }
     }
 }

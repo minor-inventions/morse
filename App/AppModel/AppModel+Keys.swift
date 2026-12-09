@@ -37,10 +37,7 @@ extension AppModel {
             }
         }
         if phase == .listening {
-            status =
-                woke != nil
-                ? "Listening. Pause or say “done” to finish, Esc to cancel."
-                : trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
+            status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
         }
         keyMonitor.catchEscape(trigger.isListening)
         schedule()

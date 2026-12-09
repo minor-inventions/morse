@@ -51,8 +51,9 @@ where its model comes from, who owns the mic while it listens, and what audio is
   this way, against 67% when the recording started at the wake. The detector rests until
   the dictation ends. If no audio arrives for 3 s (the input device changed), the listener
   reopens the mic. Turning the setting off mid-dictation lets that dictation finish first.
-- **What's held before the phrase**: the last 2 s of mic audio, in memory, oldest dropped
-  first; emptied when listening stops and after every dictation. Nothing is written, logged
+- **What's held before the phrase**: the last 3 s of mic audio, in memory, oldest dropped
+  first. ADR 0018 said about 2 s; the extra second is slack behind the 1.5 s replay, so a
+  late detection or a busy main thread can't cost the word after the phrase; emptied when listening stops and after every dictation. Nothing is written, logged
   or sent. The log gets a line per wake with its score, never audio or words. The one way
   held audio goes further: a woken dictation starts 1.5 s back, so it can take in up to
   about a second said just before the phrase. When Parakeet writes the phrase out,

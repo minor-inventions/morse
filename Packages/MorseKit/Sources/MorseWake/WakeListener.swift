@@ -49,8 +49,10 @@ public final class WakeListener: @unchecked Sendable {
     /// Loudness of the last couple of seconds, one value per chunk: `Wake.background`.
     private var levels: [Float] = []
 
-    /// How much audio is held, in seconds (ADR 0018: "about 2 s").
-    public static let keep = 2.0
+    /// How much audio is held, in seconds. ADR 0018 said about 2 s; 3 s leaves 1.5 s of
+    /// slack behind `preRoll` for a late detection or a busy main thread, so the start of
+    /// the phrase, and the word after it, are always still there (ADR 0020).
+    public static let keep = 3.0
     /// How far before the moment the phrase was heard a dictation starts: far enough back
     /// to take in the whole phrase, which Parakeet then writes out and `SpokenEdges` cuts.
     /// Measured (research/wake-word/stage, `follow`): with no reach back, the word said
@@ -105,13 +107,13 @@ public final class WakeListener: @unchecked Sendable {
     /// Under `lock`: forgets the mic and everything held, and returns the mic to stop
     /// outside the lock.
     private func closeMic() -> (any AudioSource)? {
-            defer { self.mic = nil }
-            format = nil
-            handOff?.deliver = nil
-            handOff = nil
-            buffer.clear()
-            detecting = false
-            return self.mic
+        defer { self.mic = nil }
+        format = nil
+        handOff?.deliver = nil
+        handOff = nil
+        buffer.clear()
+        detecting = false
+        return self.mic
     }
 
     /// Listens for the phrase again after a wake that started nothing.

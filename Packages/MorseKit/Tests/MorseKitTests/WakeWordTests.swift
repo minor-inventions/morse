@@ -10,8 +10,8 @@ import Testing
 @testable import MorseWake
 
 // The wake word (docs/adr/0018-wake-word.md, docs/adr/0020-wake-word-in-the-app.md):
-// the ending rules, the rolling buffer, the hand-over to the recorder, and that no audio
-// is kept. None of these open the microphone: a fake mic hands over chunks the test makes.
+// the ending rules, the text cut from a woken dictation, and the trigger. The listener
+// and its buffer are in WakeListenerTests.swift.
 
 // MARK: - Ending
 
@@ -26,27 +26,47 @@ import Testing
         return nil
     }
 
-    @Test("Talk, then 2 s of quiet: it's over, 2 s after the last word")
+    func pause(of action: DictationEnd.Action) -> Int? {
+        if case .check(let pause, _) = action { pause } else { nil }
+    }
+
+    @Test("Talk, then 2 s of quiet: it's over, 2 s after the last word, and a sentence isn't checked for \"done\"")
     func pauseEnds() throws {
         var end = DictationEnd(started: 0)
         #expect(feed(&end, loud: true, from: 0, to: 3) == nil)
-        let (check, _) = try #require(feed(&end, loud: false, from: 3, to: 3.75))
-        #expect(check == .checkLastWord(pause: 1))
-        // The last word wasn't "done": it keeps listening until the 2 s are up.
-        #expect(end.lastWord("file.", pause: 1) == nil)
-        let (action, at) = try #require(feed(&end, loud: false, from: 3.7, to: 6))
+        // 2.7 s of speech in one breath: too long to be "done" alone, so no check.
+        let (action, at) = try #require(feed(&end, loud: false, from: 3, to: 6))
         #expect(action == .finish)
         #expect(abs(at - 5.0) < 0.05)
     }
 
-    @Test("\"Done\" then a short pause ends it without waiting the 2 s", arguments: ["done", "Done.", "done!"])
+    @Test(
+        "\"Done\" on its own after a gap, then a short pause, ends it without waiting the 2 s",
+        arguments: ["done", "Done.", "done!"])
     func doneEnds(word: String) throws {
         var end = DictationEnd(started: 0)
-        _ = feed(&end, loud: true, from: 0, to: 2)
-        let (check, at) = try #require(feed(&end, loud: false, from: 2, to: 3))
-        #expect(check == .checkLastWord(pause: 1))
-        #expect(abs(at - 2.7) < 0.05)
-        #expect(end.lastWord(word, pause: 1) == .finish)
+        _ = feed(&end, loud: true, from: 0, to: 2)  // "Send it to Bob."
+        _ = feed(&end, loud: false, from: 2, to: 2.5)  // a breath
+        _ = feed(&end, loud: true, from: 2.5, to: 2.9)  // "done"
+        let (check, at) = try #require(feed(&end, loud: false, from: 2.9, to: 4))
+        let pause = try #require(pause(of: check)); guard case .check(_, let seconds) = check else { return }
+        #expect(abs(at - 3.6) < 0.05)
+        // Only "done" is transcribed: the burst since the breath, with a margin.
+        #expect(seconds > 1.0 && seconds < 1.4)
+        #expect(end.said(word, pause: pause) == .finish)
+    }
+
+    @Test("\"The build is done\" said in one breath doesn't end it early; the 2 s pause does")
+    func doneInASentence() throws {
+        var end = DictationEnd(started: 0)
+        _ = feed(&end, loud: true, from: 0, to: 0.9)  // a short sentence: "build's done"
+        let (check, _) = try #require(feed(&end, loud: false, from: 0.9, to: 2))
+        let pause = try #require(pause(of: check))
+        // The model hears the whole burst, not only "done": it doesn't end.
+        #expect(end.said("Build's done.", pause: pause) == nil)
+        let (action, at) = try #require(feed(&end, loud: false, from: 1.6, to: 4))
+        #expect(action == .finish)
+        #expect(abs(at - 2.9) < 0.05)
     }
 
     @Test("A thinking pause shorter than 2 s doesn't end it, and a late answer about it is ignored")
@@ -54,13 +74,13 @@ import Testing
         var end = DictationEnd(started: 0)
         _ = feed(&end, loud: true, from: 0, to: 1)
         let (check, _) = try #require(feed(&end, loud: false, from: 1, to: 2.5))
-        #expect(check == .checkLastWord(pause: 1))
+        #expect(pause(of: check) == 1)
         #expect(feed(&end, loud: false, from: 1.8, to: 2.9) == nil)  // 1.9 s of quiet
         #expect(feed(&end, loud: true, from: 2.9, to: 4) == nil)  // talking again
-        // "done" said mid-sentence, before the pause: the answer comes too late to count.
-        #expect(end.lastWord("done", pause: 1) == nil)
+        // "done" said before the pause: the answer comes too late to count.
+        #expect(end.said("done", pause: 1) == nil)
         let (next, _) = try #require(feed(&end, loud: false, from: 4, to: 5))
-        #expect(next == .checkLastWord(pause: 2))
+        #expect(pause(of: next) == 2)
     }
 
     @Test("Saying nothing after the phrase gives up after 4 s, not 2")
@@ -69,6 +89,15 @@ import Testing
         let (action, at) = try #require(feed(&end, loud: false, from: 10, to: 20))
         #expect(action == .finish)
         #expect(abs(at - 14) < 0.05)
+    }
+
+    @Test("The phrase's own tail, replayed at the start, isn't the user starting to talk")
+    func phraseTail() throws {
+        var end = DictationEnd(started: 0)
+        #expect(feed(&end, loud: true, from: 0, to: 0.2) == nil)  // "…vis" from the replay
+        let (action, at) = try #require(feed(&end, loud: false, from: 0.2, to: 6))
+        #expect(action == .finish)
+        #expect(abs(at - 4) < 0.05)  // the 4 s rule, not the 2 s one
     }
 
     @Test("In a noisy room, a pause is quiet compared to the room, not to silence")
@@ -182,200 +211,5 @@ private struct Reply: SpeechToText {
         var woken = Trigger(.oneKey(lone: false))
         _ = woken.handle(.wake, at: 0)
         #expect(woken.handle(.escape, at: 1) == [.discard])
-    }
-}
-
-// MARK: - Buffer and listener
-
-@Suite struct RollingBufferTests {
-    @Test("Holds the last 2 s at most (plus one chunk), oldest dropped first")
-    func bounded() {
-        var buffer = RollingBuffer<Int>(keep: 2)
-        for index in 0..<100 { buffer.append(index, end: UInt64(index + 1), seconds: 0.1) }
-        #expect(buffer.seconds <= 2.1 + 1e-9)
-        #expect(buffer.entries.map(\.chunk) == Array(80..<100))
-        #expect(buffer.since(95).map(\.chunk) == [95, 96, 97, 98, 99])
-        buffer.clear()
-        #expect(buffer.entries.isEmpty && buffer.seconds == 0)
-    }
-}
-
-/// A microphone the test speaks into: `say` hands over 100 ms of 48 kHz audio.
-private final class FakeMic: AudioSource, @unchecked Sendable {
-    // @unchecked: tests call `say` from one thread, after `start` returns.
-    let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
-    private var deliver: (@Sendable (AVAudioPCMBuffer, UInt64) -> Void)?
-    private(set) var opened = 0
-    private(set) var time: UInt64 = 1_000
-
-    func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
-        opened += 1
-        self.deliver = deliver
-        return format
-    }
-
-    func stop() { deliver = nil }
-
-    /// 100 ms at `level` (a tone; 0 is silence). Returns the chunk's end time.
-    @discardableResult
-    func say(_ level: Float) -> UInt64 {
-        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4800)!
-        buffer.frameLength = 4800
-        for index in 0..<4800 { buffer.floatChannelData![0][index] = level * Float(sin(Double(index) / 7)) }
-        time += 100
-        deliver?(buffer, time)
-        return time
-    }
-}
-
-/// Wakes on any 16 kHz audio louder than 0.3; counts what it was fed.
-private final class LoudDetector: WakeDetector, @unchecked Sendable {
-    // @unchecked: called only on the listener's queue; tests read after `drain`.
-    private(set) var fed = 0
-    private(set) var resets = 0
-    func score(_ samples: [Float]) throws -> Float {
-        fed += samples.count
-        return Audio.loudness(samples) > 0.3 ? 1 : 0
-    }
-    func reset() { resets += 1 }
-}
-
-private final class Wakes: @unchecked Sendable {
-    // @unchecked: guarded by `lock`.
-    private let lock = NSLock()
-    private var all: [Wake] = []
-    func add(_ wake: Wake) { lock.withLock { all.append(wake) } }
-    var list: [Wake] { lock.withLock { all } }
-}
-
-@Suite private struct WakeListenerTests {
-    let mic = FakeMic()
-    let detector = LoudDetector()
-    let wakes = Wakes()
-    let listener: WakeListener
-
-    init() throws {
-        let mic = mic
-        let wakes = wakes
-        listener = WakeListener(detector: detector, threshold: 0.5, mic: { mic }, onWake: { wakes.add($0) })
-        try listener.start()
-    }
-
-    /// Waits for the listener's detection queue to catch up.
-    func drain() async { try? await Task.sleep(for: .milliseconds(150)) }
-
-    @Test("Before the phrase, only the last 2 s are held, in memory; stopping forgets them")
-    func noAudioKept() async {
-        for _ in 0..<100 { mic.say(0.01) }  // 10 s of a quiet room
-        #expect(listener.heldSeconds <= WakeListener.keep + 0.1 + 1e-9)
-        #expect(listener.heldSeconds >= WakeListener.keep - 1e-9)
-        listener.stop()
-        #expect(listener.heldSeconds == 0)
-        #expect(!listener.isListening)
-        mic.say(0.5)  // late audio after stop: ignored
-        await drain()
-        #expect(listener.heldSeconds == 0)
-        #expect(wakes.list.isEmpty)
-    }
-
-    @Test("The phrase wakes it once, with the room's level before it; it then rests until resumed")
-    func wakesOnce() async throws {
-        for _ in 0..<10 { mic.say(0.02) }
-        let at = mic.say(0.5)
-        mic.say(0.5)
-        await drain()
-        let wake = try #require(wakes.list.first)
-        #expect(wakes.list.count == 1)
-        #expect(wake.at == at)
-        #expect(abs(wake.background - Float(0.02 / 2.0.squareRoot())) < 0.003)  // a sine's RMS
-        listener.resume()
-        mic.say(0.5)
-        await drain()
-        #expect(wakes.list.count == 2)
-    }
-
-    @Test("The recorder gets the audio from just before the phrase, then live audio, from the same mic")
-    func handOver() async throws {
-        for _ in 0..<5 { mic.say(0.02) }
-        let before = mic.say(0.02)  // the moment the recording should start after
-        let phrase = mic.say(0.5)
-        await drain()
-        #expect(wakes.list.first?.at == phrase)
-
-        let recorder = Recorder(mic: { fatalError("the recorder must not open a mic of its own") })
-        try recorder.start(from: listener.handOff(from: before))
-        for _ in 0..<5 { mic.say(0.1) }  // the dictation
-        let heard = recorder.stop()
-        // 100 ms of the phrase, replayed, then 500 ms live: 16 kHz.
-        #expect(abs(heard.count - 9_600) <= 64)
-        #expect(Audio.loudness(Array(heard[200..<1400])) > 0.3)
-        #expect(mic.opened == 1)
-
-        // While it records, the detector rests; after, the buffer is empty and listening starts afresh.
-        let fedBefore = detector.fed
-        #expect(listener.heldSeconds == 0)
-        await drain()
-        #expect(detector.fed == fedBefore)
-        #expect(detector.resets >= 1)
-        mic.say(0.5)
-        await drain()
-        #expect(wakes.list.count == 2)
-    }
-
-    @Test("Turned off mid-dictation: the dictation keeps its audio, then the mic closes and nothing is held")
-    func stopDuringDictation() async throws {
-        let now = mic.say(0.02)
-        let recorder = Recorder(mic: { fatalError("the recorder must not open a mic of its own") })
-        try recorder.start(from: listener.handOff(from: now))
-        mic.say(0.1)
-        listener.stop()
-        #expect(!listener.isListening)
-        mic.say(0.1)  // the dictation still hears this
-        #expect(abs(recorder.stop().count - 3_200) <= 64)
-        #expect(listener.heldSeconds == 0)
-        mic.say(0.5)  // the mic is closed: nothing arrives, nothing wakes
-        await drain()
-        #expect(listener.heldSeconds == 0)
-        #expect(wakes.list.isEmpty)
-    }
-
-    @Test("Stopping while the mic is handing over a chunk doesn't hang")
-    func stopWhileDelivering() async throws {
-        // A real mic: stopping waits for the chunk being delivered, which takes the listener's lock.
-        let listener = WakeListener(
-            detector: LoudDetector(), threshold: 0.5, mic: { PlayedAudio([Float](repeating: 0.01, count: 48_000)) },
-            onWake: { _ in })
-        try listener.start()
-        for _ in 0..<20 {
-            try await Task.sleep(for: .milliseconds(37))
-            listener.stop()
-            try listener.start()
-        }
-        listener.stop()
-        #expect(!listener.isListening)
-    }
-
-    @Test("A dictation started by the key replays nothing from before it")
-    func keyDictation() throws {
-        for _ in 0..<10 { mic.say(0.2) }
-        let now = mic.say(0.02)
-        let recorder = Recorder(mic: { fatalError("the recorder must not open a mic of its own") })
-        try recorder.start(from: listener.handOff(from: now))
-        mic.say(0.1)
-        #expect(abs(recorder.stop().count - 1_600) <= 64)
-    }
-}
-
-@Suite struct BundledWakeModelTests {
-    @Test("The bundled model loads from the app's own files and stays quiet on silence and a hum")
-    func loads() throws {
-        let model = WakeModel.bundled
-        #expect(model.url.isFileURL)
-        #expect(model.shown == "Hey Jarvis")
-        let detector = try LiveKitDetector(model)
-        let silence = [Float](repeating: 0, count: 16_000 * 3)
-        let hum = (0..<16_000 * 3).map { Float(sin(Double($0) / 20)) * 0.05 }
-        #expect(try detector.wakes(in: silence, threshold: model.threshold).isEmpty)
-        #expect(try detector.wakes(in: hum, threshold: model.threshold).isEmpty)
     }
 }

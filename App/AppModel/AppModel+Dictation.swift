@@ -80,16 +80,17 @@ extension AppModel {
         keyMonitor.catchEscape(false)
         timer?.cancel()
         fail(.micWontStart, detail: message)
+        dictationEnded()
     }
 
     /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
     func cancel() {
         guard phase == .listening else { return }
-        stopWatchingEnding()
         let recorder = recorder
         audio.async { _ = recorder.stop() }
         trigger.reset()
         phase = .idle
+        dictationEnded()
         status = "Cancelled. \(howTo)"
     }
 
@@ -97,7 +98,6 @@ extension AppModel {
     /// the two minutes that stopped it) is cut first: silence never reaches a model.
     func finish(trimQuiet: Bool) {
         guard phase == .listening else { return }
-        stopWatchingEnding()
         let trace = Trace()
         self.trace = trace
         phase = .working
@@ -112,6 +112,7 @@ extension AppModel {
                 await self?.transcribe(samples, cut: heard.count - samples.count, edges: edges)
             }
         }
+        dictationEnded()
     }
 
     /// Cleanup has started: if it's still going after `slowCleanupAfter`, the pill names

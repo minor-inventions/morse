@@ -59,7 +59,7 @@ added a "not" ([ADR 0005](docs/adr/0005-text-stages.md)).
 if you turn it on. Morse listens only while you hold the key or have tapped it on, and your
 voice is never kept. The wake word (in testing, off unless you turn it on) is the exception:
 then the mic stays open and macOS shows its orange dot the whole time, and until you say the
-phrase Morse holds only the last 2 seconds, in memory, overwritten as it goes
+phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes
 ([ADR 0020](docs/adr/0020-wake-word-in-the-app.md)). A woken dictation starts from 1.5
 seconds back so the phrase is caught whole; the phrase and anything before it are cut from
 the text, unless the phrase was misheard. Home lists what you said in the last 7 days (up to 500 dictations), in
