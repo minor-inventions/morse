@@ -296,6 +296,18 @@ Listed neutrally; the recommendation is marked.
 | C. SVG | Free drawing in a sandboxed web view | Anything at all | Voice waits seconds; overlapping and clipped text; the fewest good pictures; must be sanitized |
 | A, then B for what A can't draw | The board first; Mermaid later as a second renderer behind the same protocol, for sequence diagrams and mind maps | Room to grow without changing the protocol | Two renderers to keep looking alike |
 
+**Later: a canvas for strong cloud brains.** Savi's lean after reading the above (2026-12-08):
+ChatGPT's canvas and Claude's artifacts are the most impressive pictures anywhere because a
+frontier model writes a whole page. The SVG test here was weak only because a 4B model drew
+it. Users can already pick their own Anthropic or OpenAI key (ADR 0026), so when the brain
+is strong and the question wants something rich, Morse could show a sandboxed HTML page as
+well as the board. The page can't build in step with each sentence, but the wait can be
+hidden as canvas hides it: the panel opens on the first tag with its title and a loading
+state, the brain speaks an intro while it writes the page, the page streams in top to
+bottom, and later sentences light up its parts. Not measured: it needs a run with cloud
+brains (the providers' fast default models and one stronger model each) for quality and
+time to a usable page.
+
 **2. Where the board sits.** Over the middle of the display the front window is on, as in the
 films *(recommended: the "board over the middle" ADR 0028 proposed, and where the eye already
 is)*; or beside the front window, so a picture made from the screen doesn't cover what it was

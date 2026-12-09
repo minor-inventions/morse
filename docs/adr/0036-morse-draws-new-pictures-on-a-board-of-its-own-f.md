@@ -62,8 +62,17 @@ already sends, and nothing is fetched or run from outside the app.
 
 **Calls for Savi.** Each has a recommendation; the research lists the trade-offs.
 
-1. How the brain draws: the board *(recommended)*; Mermaid; SVG; or the board now and
-   Mermaid later for what it can't draw.
+1. How the brain draws: the board now, then a canvas panel for strong cloud brains
+   *(recommended, Savi's lean on 2026-12-08)*; the board alone; Mermaid; SVG; or the board
+   now and Mermaid later. The canvas: when the user's brain is a strong cloud model (their
+   own Anthropic or OpenAI key, ADR 0026) and the question wants something rich, the brain
+   writes an HTML page that runs in a web view with no network and no file access. The
+   timing is handled the way ChatGPT's canvas does it: a first tag opens the panel at once
+   with the title and a quiet loading state, a spoken intro covers the seconds the page
+   takes to write, the page streams in top to bottom, and later sentences light up its
+   parts with `[[step n]]`. Local brains keep the board, which is the only one that builds in
+   step with each sentence. Needs a run with cloud brains before it's built: how good the
+   pages are and how long they take to write.
 2. Where the board sits: over the middle of the front window's display *(recommended)*;
    beside the front window; or above the pill.
 3. When it leaves: 3 s after the voice, like marks *(recommended)*; or at the next question
