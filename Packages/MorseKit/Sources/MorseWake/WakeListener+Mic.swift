@@ -4,6 +4,21 @@ import MorseCore
 
 /// Which mic the wake word listens through, and the watchdog that reopens a dead one.
 extension WakeListener {
+    /// The last `seconds` of what the listener heard were all silence to the last bit, as a
+    /// mic that delivers but carries nothing sounds (a shared engine reading the wrong
+    /// channel). False until that much has been heard.
+    public func heardOnlyZeros(for seconds: Double) -> Bool {
+        lock.withLock {
+            var covered = 0.0
+            for entry in recent.reversed() {
+                guard entry.level < 1e-6 else { return false }
+                covered += entry.seconds
+                if covered >= seconds - 1e-6 { return true }
+            }
+            return false
+        }
+    }
+
     /// Listens through `source` from now on (nil: the usual mic), closing the one in use.
     /// Not while a dictation records from the listener: false then, and nothing changes. If
     /// `source` won't start, the usual mic opens again and this returns false.

@@ -28,7 +28,8 @@ extension AppModel {
     /// engine. Only while the wake word already has the mic open, so no new prompt and no new
     /// mic; never for the all-day listener.
     func startCanceller() {
-        guard duplex == nil, AppDefaults.shared.object(forKey: Self.echoCancellerKey) as? Bool ?? true,
+        guard duplex == nil, !cancellerSilent,
+            AppDefaults.shared.object(forKey: Self.echoCancellerKey) as? Bool ?? true,
             let listener = wakeListener, listener.isListening
         else { return }
         let duplex = Duplex()
@@ -46,12 +47,15 @@ extension AppModel {
                 "conversation: echo canceller on \(on, privacy: .public) (\(why, privacy: .public)), output \(device, privacy: .public)"
             )
             if !on, self?.duplex === duplex { self?.duplex = nil }
+            if on { self?.watchCanceller(duplex, listener: listener) }
             return on
         }
     }
 
     /// The conversation is over: back to the plain mic, at the usual threshold.
     func stopCanceller() {
+        cancellerWatch?.cancel()
+        cancellerWatch = nil
         bargeIn?.cancel()
         bargeIn = nil
         cancellerReady = nil
@@ -68,6 +72,28 @@ extension AppModel {
     /// Hidden switch: false turns off cutting in by voice on speakers (dip first), in case it
     /// misbehaves. Headphones aren't affected.
     static let speakerBargeInKey = "assistantSpeakerBargeIn"
+
+    /// Fail safe: the canceller's mic carrying nothing at all for `deadAfter` seconds means
+    /// Morse can't hear the user through it. Outside an answer (whose voice plays through it),
+    /// go back to the usual mic, and skip the canceller for the rest of this run.
+    static let cancellerDeadAfter = 2.0
+
+    private func watchCanceller(_ duplex: Duplex, listener: WakeListener) {
+        cancellerWatch?.cancel()
+        cancellerWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, !Task.isCancelled, self.duplex === duplex else { return }
+                guard phase != .answering, phase != .looking,
+                    listener.heardOnlyZeros(for: Self.cancellerDeadAfter)
+                else { continue }
+                cancellerSilent = true
+                // A reason and a time only.
+                log.error("conversation: canceller's mic silent for 2 s, back to the usual mic for this run")
+                return stopCanceller()
+            }
+        }
+    }
 
     /// Morse is about to talk: on speakers with the canceller on, its own voice mustn't wake
     /// it, and speech over it dips it first (ADR 0040). Without the canceller, speakers stay on

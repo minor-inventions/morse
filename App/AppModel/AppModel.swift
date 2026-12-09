@@ -253,6 +253,10 @@ final class AppModel {
     /// Apple's echo canceller for the length of a conversation, as the wake listener's mic
     /// and the voice's way out (ADR 0040).
     var duplex: Duplex?
+    /// Watches the canceller's mic for silence (`watchCanceller`).
+    var cancellerWatch: Task<Void, Never>?
+    /// The canceller's mic went silent once: not used again until Morse restarts.
+    var cancellerSilent = false
     /// What barge-in did in this conversation, logged when it ends.
     var bargeInCount = BargeInCount()
     /// Done once the canceller has started or failed to; answers wait for it before they play.

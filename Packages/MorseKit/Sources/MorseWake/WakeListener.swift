@@ -52,7 +52,7 @@ public final class WakeListener: @unchecked Sendable {
     var watchdog: DispatchSourceTimer?
 
     /// The last few seconds' loudness, one value per chunk with its length: `loudness(last:)`.
-    private var recent: [(seconds: Double, level: Float)] = []
+    var recent: [(seconds: Double, level: Float)] = []
 
     private var resampler: Resampler?
     /// Loudness of the last couple of seconds, one value per chunk: `Wake.background`.

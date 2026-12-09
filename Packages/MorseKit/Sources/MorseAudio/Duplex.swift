@@ -23,6 +23,8 @@ public final class Duplex: AudioSource, @unchecked Sendable {
     public var failure: String? { lock.withLock { lastFailure } }
     private var lastFailure: String?
     private let log = Log.make("audio")
+    /// Levels for the once-a-second log line while it runs.
+    private let meter = Meter()
 
     public init() {
         engine.attach(player)
@@ -60,7 +62,14 @@ public final class Duplex: AudioSource, @unchecked Sendable {
             if let mixed = AVAudioFormat(standardFormatWithSampleRate: rate, channels: max(1, device.channelCount)) {
                 engine.connect(engine.mainMixerNode, to: engine.outputNode, format: mixed)
             }
+            let meter = meter
+            let log = log
+            meter.reset()
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { chunk, when in
+                if let line = meter.add(chunk) {
+                    // Levels and counts only, for live tests.
+                    log.info("duplex: \(line, privacy: .public)")
+                }
                 let start = when.isHostTimeValid ? when.hostTime : mach_absolute_time()
                 deliver(chunk, start + AVAudioTime.hostTime(forSeconds: Double(chunk.frameLength) / rate))
             }
@@ -119,5 +128,47 @@ public final class Duplex: AudioSource, @unchecked Sendable {
         engine.disconnectNodeOutput(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
         voiceFormat = format
+    }
+}
+
+/// The mic's level under voice processing, per channel, summed up once a second.
+final class Meter: @unchecked Sendable {
+    // @unchecked: guarded by `lock`.
+    private let lock = NSLock()
+    private var energy: [Float] = []
+    private var frames = 0
+    private var seconds = 0.0
+
+    func reset() { lock.withLock { (energy, frames, seconds) = ([], 0, 0) } }
+
+    /// A log line once a second of audio: the loudest channel's level, and how many were silent.
+    func add(_ chunk: AVAudioPCMBuffer) -> String? {
+        guard let data = chunk.floatChannelData else { return nil }
+        let format = chunk.format
+        let channels = Int(format.channelCount)
+        let count = Int(chunk.frameLength)
+        var sums = [Float](repeating: 0, count: channels)
+        for channel in 0..<channels {
+            for frame in 0..<count {
+                let value = format.isInterleaved ? data[0][frame * channels + channel] : data[channel][frame]
+                sums[channel] += value * value
+            }
+        }
+        return lock.withLock {
+            if energy.count != channels {
+                energy = sums
+            } else {
+                for index in 0..<channels { energy[index] += sums[index] }
+            }
+            frames += count
+            seconds += Double(count) / format.sampleRate
+            guard seconds >= 1 - 1e-6, frames > 0 else { return nil }
+            let levels = energy.map { ($0 / Float(frames)).squareRoot() }
+            let loudest = levels.indices.max { levels[$0] < levels[$1] } ?? 0
+            let silent = levels.filter { $0 == 0 }.count
+            (energy, frames, seconds) = ([], 0, 0)
+            return String(
+                format: "input level %.4f on channel %d of %d, %d silent", levels[loudest], loudest, channels, silent)
+        }
     }
 }

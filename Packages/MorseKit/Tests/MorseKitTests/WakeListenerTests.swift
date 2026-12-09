@@ -174,6 +174,19 @@ private final class SlowEngine: AudioSource, @unchecked Sendable {
         #expect(wakes.list.first.map { $0.at >= at } == true)
     }
 
+    @Test("A mic that sends only zeros for 2 s is noticed; any sound and it isn't")
+    func onlyZeros() async {
+        for _ in 0..<15 { mic.say(0) }
+        await drain()
+        #expect(!listener.heardOnlyZeros(for: 2))  // 1.5 s so far
+        for _ in 0..<6 { mic.say(0) }
+        await drain()
+        #expect(listener.heardOnlyZeros(for: 2))
+        mic.say(0.001)
+        await drain()
+        #expect(!listener.heardOnlyZeros(for: 2))
+    }
+
     @Test("While Morse plays, a wake needs a higher score; after, the usual one")
     func threshold() async {
         listener.require(1.5)
