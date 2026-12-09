@@ -1,7 +1,8 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
-deciders: [coordinator]
+deciders: [coordinator, Savi]
+note: "Savi deferred to the coordinator on 2026-12-09; accepted, including no mark for unlabeled icon-only buttons until v3."
 area: [ui, privacy, storage]
 supersedes: []
 extends: [0028]
