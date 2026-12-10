@@ -77,6 +77,13 @@ speech in it), 29 finished and 10 with a thinking pause.
    | **Now: ≥ 0.9, open-end words, 0.6 s, from 0.004** | **27 / 29** | **0 / 29** | **2 / 10** | **1,680 / 1,680 ms** | **1,380 / 1,380 ms** |
    | ≥ 0.9, open-end words, 0.4 s, from 0.004 | 27 / 29 | 0 / 29 | 2 / 10 | 1,480 / 1,480 ms | 1,380 / 1,380 ms |
 
+   The cut-off check leans toward missing a cut rather than inventing one: his last word
+   must be in a stretch of at least 0.3 s, a word repeated at the end can hide a cut, and
+   Parakeet may finish a clipped word. So "0 / 29" is a floor, not a guarantee; before and
+   after are measured the same way, so the comparison holds. After the key, where the room
+   isn't measured, talking still counts from 0.01 (a hum could keep the turn open otherwise),
+   so the key path isn't covered by this tuning.
+
    The two thinking pauses still cut end on something that sounds finished: "if I click
    this." and "what's this? Wait." No Smart Turn setting that ends any question early cuts
    fewer than 2 without losing finished questions' last words. The bar (median ≤ 1.4 s, p90

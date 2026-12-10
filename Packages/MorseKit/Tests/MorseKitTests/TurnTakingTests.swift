@@ -66,6 +66,20 @@ import Testing
         #expect(DictationEnd.speakingFloor == 0.004)
         // A noisy room (0.01) still needs twice its level to count as talking.
         #expect(DictationEnd(started: 0, background: 0.01).speaking == 0.02)
+        #expect(DictationEnd(started: 0, background: 0.001).speaking == 0.004)
+    }
+
+    @Test("After the key, with the room unmeasured, a hum under 0.01 is still a pause, so the turn can end")
+    func unmeasuredRoomKeepsTheOldFloor() throws {
+        var end = DictationEnd(started: 0, background: 0, judging: false)
+        #expect(end.speaking == Audio.quiet)
+        _ = feed(&end, loud: true, from: 0, to: 1)
+        // A fan at 0.006: no talking, so the 2 s pause ends it.
+        var finished: Double?
+        for tenth in 11...40 where finished == nil {
+            if end.heard(loudness: 0.006, at: Double(tenth) / 10) == .finish { finished = Double(tenth) / 10 }
+        }
+        #expect(abs((finished ?? 0) - 3.0) < 0.05)
     }
 
     @Test("Heard as unfinished (\"and um…\"), it waits for the 2 s pause as before")

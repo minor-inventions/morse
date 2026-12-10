@@ -25,6 +25,10 @@ import soundfile as sf
 
 SR = 16000
 HERE = Path(__file__).parent
+# The Hugging Face revisions scored on 2026-12-10. Haku's preprocessing is Python from its
+# repo that this script imports and runs, so it's pinned rather than taken from main.
+HAKU_REVISION = "fdf0f811b7479535046ab1ba25f4eed9b82931e7"
+SAVA_REVISION = "1beae7c1dd0df6b0f92030644fc905eb087dc6a0"
 
 
 def sava_scorer():
@@ -32,6 +36,8 @@ def sava_scorer():
     from inworld import sava
 
     torch.set_num_threads(1)
+    # Its code is the pinned inworld-sava package; the Hub gives only the weights (data,
+    # nothing run). `sava.load` takes no revision; SAVA_REVISION is the one scored.
     model = sava.load("inworld/sava", device="cpu")
 
     def score(wav: np.ndarray) -> float:
@@ -51,9 +57,9 @@ def haku_scorer():
     from huggingface_hub import hf_hub_download
 
     folder = HERE / ".models" / "haku"
-    model = hf_hub_download("ShahirHF/haku-machiwake", "onnx/eot_model.onnx", local_dir=str(folder))
-    mel = np.load(hf_hub_download("ShahirHF/haku-machiwake", "mel.npz", local_dir=str(folder)))
-    hf_hub_download("ShahirHF/haku-machiwake", "eot_preprocess.py", local_dir=str(folder))
+    model = hf_hub_download("ShahirHF/haku-machiwake", "onnx/eot_model.onnx", revision=HAKU_REVISION, local_dir=str(folder))
+    mel = np.load(hf_hub_download("ShahirHF/haku-machiwake", "mel.npz", revision=HAKU_REVISION, local_dir=str(folder)))
+    hf_hub_download("ShahirHF/haku-machiwake", "eot_preprocess.py", revision=HAKU_REVISION, local_dir=str(folder))
     sys.path.insert(0, str(folder))
     import eot_preprocess  # noqa: E402
 

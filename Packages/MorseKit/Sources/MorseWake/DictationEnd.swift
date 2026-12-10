@@ -82,7 +82,8 @@ public struct DictationEnd: Sendable {
     public private(set) var ending: TurnTimeline.Ending?
 
     /// The quietest slice that counts as talking, whatever the room (it's twice the room's
-    /// level when that's higher). 0.004: on Savi's mic, last words ("font size", "branch")
+    /// level when that's higher), when the room was measured before the wake phrase; with
+    /// no measure (after the key), `Audio.quiet`. 0.004: on Savi's mic, last words ("font size", "branch")
     /// come in at 0.005–0.008, and under the old 0.01 (`Audio.quiet`) the pause began under
     /// them, so a turn heard as finished lost them: 5 of 29 of his finished questions. At
     /// 0.004, none (research/turn-taking `mine`, ADR 0035's note).
@@ -100,7 +101,9 @@ public struct DictationEnd: Sendable {
         self.started = started
         self.lastLoud = started
         self.burst = started
-        self.speaking = max(floor, background * 2)
+        // An unmeasured room (0, after the key) keeps `Audio.quiet`: with no twice-the-room
+        // guard, a fan's hum under 0.01 would count as talking and the turn would never end.
+        self.speaking = background > 0 ? max(floor, background * 2) : max(Audio.quiet, floor)
     }
 
     /// How loud the audio up to `time` was (RMS of a slice of about 100 ms).
