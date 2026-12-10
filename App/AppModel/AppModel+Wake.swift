@@ -172,7 +172,7 @@ extension AppModel {
             let action = end.judged(complete: complete, pause: pause, at: TurnTimeline.now)
             dictationEnd = end
             // It'll end in a moment unless they talk on: ask now, if switched on (ADR 0035).
-            if complete, action != .finish, let heard, AppDefaults.shared.bool(forKey: Self.earlyQuestionsKey) {
+            if complete, action != .finish, let heard, earlyQuestions {
                 speculate(heard, pause: pause)
             }
             if action == .finish { endOnPause() }
@@ -212,6 +212,7 @@ extension AppModel {
     func dropSpeculation() {
         guard let early = speculation?.early else { return }
         speculation = nil
+        turn?.droppedEarly()
         early.cancel()
         Task { await early.value?.answer.cancel() }
     }

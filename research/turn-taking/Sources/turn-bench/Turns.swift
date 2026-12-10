@@ -83,6 +83,7 @@ func turns(voices: [String]) async throws {
     var misrouted = 0
     var voiceTimes: [Double] = []
     var speakerTimes: [Double] = []
+    var ids: [String] = []
     for (n, clip) in clips.enumerated() {
         guard let wake = try detector.wakes(in: clip.samples, threshold: 0.5, step: rate / 10).first else { continue }
         let recordingStart = max(0, wake - Int(1.5 * Double(rate)))
@@ -155,11 +156,28 @@ func turns(voices: [String]) async throws {
             voiceTimes.append(spoken[piece]!)
             speakerTimes.append(opened)
             table[change, default: []].append(s)
+            if change == .clause { ids.append(clip.id) }
             lastSpeechToEnd[change, default: []].append(heard.end - heard.lastSpeech)
             // Shift so the user's last word is zero.
             table[change]![table[change]!.count - 1] = shifted(s, by: heard.lastSpeech)
         }
     }
+    // Where the slow tail comes from: today's app (every change but the speculative start),
+    // clip by clip, the slowest 10% by wait.
+    let shipped = table[.clause] ?? []
+    let ends = lastSpeechToEnd[.clause] ?? []
+    let order = shipped.indices.sorted { shipped[$0].firstAudio > shipped[$1].firstAudio }
+    let tail = order.prefix(max(1, shipped.count / 10))
+    print("Slowest 10% as shipped (ms after the last word): end, sent, first token, first piece, first audio")
+    for i in tail {
+        let s = shipped[i]
+        func ms(_ x: Double) -> Int { Int((x * 1000).rounded()) }
+        print(
+            "  \(ids[i]): end \(ms(ends[i])), sent \(ms(s.sent)), first token \(ms(s.firstToken)), first piece \(ms(s.firstSentence)), first audio \(ms(s.firstAudio))"
+        )
+    }
+    let quickEnds = ends.filter { $0 < 1.0 }.count
+    print("As shipped: \(quickEnds) of \(ends.count) turns ended on Smart Turn's word, \(ends.count - quickEnds) on the 2 s pause")
     print(
         "Kokoro, first piece: median \(Int(median(voiceTimes) * 1000)) ms; speaker opened: median \(Int(median(speakerTimes) * 1000)) ms"
     )

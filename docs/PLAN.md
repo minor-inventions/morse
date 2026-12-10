@@ -68,6 +68,11 @@ stands; update it in the PR that changes it.
 - **Echo cancelling on speakers:** built. In a conversation on speakers, LocalVQE (a 5.3 MB
   model run on this Mac, downloaded the first time) takes Morse's own voice out of the mic
   in place of Apple's canceller; headphones keep Apple's (ADR 0044, `CancelledMic`).
+- **Assistant speed:** a woken question goes to a cloud brain in the pause where Smart Turn
+  heard it finished, about 0.3 s before the turn ends, and is dropped if the user talks on.
+  On by default since 2026-12-10 (ADR 0035, decision 6; `assistantEarlyQuestions` turns it
+  off). Each answer's step timings, never words, are kept on the Mac while history is, for
+  `just turn-times` (ADR 0046).
 - **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
   0009, step 2), and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

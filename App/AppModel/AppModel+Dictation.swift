@@ -122,6 +122,8 @@ extension AppModel {
         let edges = spokenEdges
         turn?.mark(.lastSpeech, at: dictationEnd?.lastSpeech ?? TurnTimeline.now)
         turn?.mark(.endDecided)
+        // A take that ended with no ending of its own was ended by the key (ADR 0035).
+        turn?.ended(by: dictationEnd?.ending ?? .key)
         // The transcript made in this pause, if the user said nothing after it (ADR 0035).
         let transcript = ahead.flatMap { $0.pause == dictationEnd?.pause ? $0.text : nil }
         // For the log if nothing comes of it: whether anyone talked after the phrase, and how

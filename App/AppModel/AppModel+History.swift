@@ -22,6 +22,8 @@ extension AppModel {
     func clearHistoryFile() {
         do {
             try history.clear()
+            // The assistant's turn timings go with it (ADR 0046).
+            try TurnLog.standard.clear()
             log.info("history cleared")
         } catch {
             log.error("couldn't clear history: \(error.localizedDescription, privacy: .public)")

@@ -102,6 +102,12 @@ test-cleanup:
 cleanup-timing test="beforeAfter":
     cd Packages/MorseKit && MORSE_LIVE_TIMING=1 swift test {{spm}} --filter "LiveCleanupTimingTests/{{test}}"
 
+# Whether the assistant's prompt is cached, and what it saves on the first word: Morse's
+# real request against OpenAI (and Anthropic, with a key), as built vs nothing cached.
+# `just assistant-timing openAI` or `anthropic`. A few cents per provider.
+assistant-timing test="":
+    cd Packages/MorseKit && MORSE_LIVE_ASSISTANT=1 swift test {{spm}} --filter "LiveAssistantTimingTests{{ if test == "" { "" } else { "/" + test } }}"
+
 # Format check, no audio in git, no unrecorded network calls, the guards, tests, an app
 # build and no compiler warnings. One line per stage; a failing stage shows what failed. `--verbose`
 # prints everything. Runs before every push once `just setup` is done.
@@ -163,6 +169,12 @@ scoreboard *args:
 # Resume any time; `--redo <id>` records one again.
 record-evals *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet -c release morse-record --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
+
+# Where the assistant's waits went: the last N questions (default 20) from this Mac's turns
+# file (~/Library/Application Support/Morse/turns.jsonl), each step's median and slowest 10%,
+# and how the turns ended. Timings only. `--all` for every turn kept.
+turn-times *args:
+    cd Packages/MorseKit && swift run {{spm}} --quiet morse-turns {{args}}
 
 # Fail if git tracks any audio file. Recordings of people never go in the repo.
 no-audio:
