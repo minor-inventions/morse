@@ -3,18 +3,25 @@
 What Morse is building right now. If an idea isn't here, it waits. Ideas we've decided
 against live in `.out-of-scope/`, one file each, with the reason.
 
+**The rule for now: no new assistant features until ten testers use dictation daily.**
+Fixes to what's built are fine. New work goes into stage 1.
+
 ## Now: stage 1, talk to your AI tools
 
-- Hold-to-talk dictation that pastes into the front app, fast, on-device. Being built:
-  say "Hey Morse" instead, off by default (ADR 0018).
+- Hold-to-talk dictation that pastes into the front app, fast, on-device.
 - Knows which app you're in; in a code editor, spells the project's file and function names.
 - Pick your own models: local by default, your own API keys for cloud.
 - Signed download, auto-update, a landing page.
 
-## Next: stage 2, show me
+## Built, frozen: stage 2, show me
 
-Ask about the screen, get a spoken answer and a cursor that points. Read-only. In phases:
-v1 speaks (built, off by default), v2 points (built), v3 draws on a whiteboard (ADR 0023, 0028).
+Ask about the screen, get a spoken answer. Off until a brain is picked in Settings. In
+phases, all built: v1 speaks, v2 points, v3 draws a board or, for cloud brains, a canvas
+page (ADR 0023, 0028, 0036, 0039). Questions one after another are a conversation, with
+follow-ups and talking over an answer (ADR 0040). The wake word only asks, and stays behind
+a test switch until Savi's voice test passes (ADR 0018, 0020, 0037). The first actions
+(open an app, set a timer, search the web) are built but off behind a hidden switch until a
+brain passes the must-not-act evals (ADR 0043). Everything else stays read-only.
 
 ## Not now
 

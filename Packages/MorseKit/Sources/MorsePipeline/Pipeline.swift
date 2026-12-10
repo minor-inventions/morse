@@ -230,6 +230,8 @@ public struct Pipeline: Sendable {
         // The model listens for the listed words, so it hears "parakeet"
         // rather than "parapet". Then the text stages (docs/adr/0005-text-stages.md):
         // the list writes them the user's way ("app model dot swift" →
+        // AppModel.swift), then near misses of the project's or screen's
+        // real names, in code places only ("app modal dot switch" →
         // AppModel.swift), then rules fix what no list can hold, in code
         // places only ("local host3000" → localhost:3000), then code words
         // ("the speech to text protocol" → SpeechToText), then cleanup.

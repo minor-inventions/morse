@@ -84,8 +84,12 @@ the voice bars dimmed), so you can follow up without the phrase; "thanks", "that
 "never mind" ends it with no reply, and so does switching to another app or waiting. With the
 wake word off, press ⌥⇧Space within those 8 seconds to follow up. A board or page stays up
 while the conversation lasts, and a follow-up can add to it. During a conversation Morse
-uses Apple's echo canceller (the same mic, no new permission; it also lowers other apps'
-sound while Morse talks), so the wake phrase is heard over its voice. You can also just talk
+takes its own voice out of what the mic hears, so the wake phrase is heard over it. With
+headphones that's Apple's echo canceller (the same mic, no new permission; it also lowers
+other apps' sound while Morse talks). On speakers it's LocalVQE, a 5.3 MB model run on your
+Mac, downloaded the first time a conversation runs on speakers (Apple's canceller stands in
+until then), and other apps' sound stays as it is
+([ADR 0044](docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md)). You can also just talk
 over an answer: Morse lowers its voice, and if what you said is more than "mm-hmm" it stops
 and takes it as your next question ("stop" or "never mind" stop it and wait). If it was
 nothing, its voice comes back up after a moment. On speakers this works only while the echo
@@ -119,14 +123,17 @@ passed yet, so actions are off unless you turn on the hidden switch
 (`defaults write <bundle id> assistantActions -bool YES`). Morse never sends, buys, deletes
 or types into another app on its own.
 
-**Privacy.** What you say stays on your Mac. The only things that leave are the cleanup call
-and the assistant's questions, if you turn them on. Morse listens only while you hold the key or have tapped it on, and your
-voice is never kept. The wake word (in testing, off unless you turn it on) is the exception:
-then the mic stays open and macOS shows its orange dot the whole time, and until you say the
+**Privacy.** What you say stays on your Mac. The only things that leave are the ones you turn
+on: the cleanup call, the assistant's questions, a cloud voice, and web searches. Morse listens only while you hold the key or have tapped it on, and your
+voice is never kept. The wake word is the exception. It's still in testing: its setting
+shows only after `defaults write fyi.savi.morse wakeWordTesting -bool YES` and a relaunch,
+it's off until you turn it on, and it listens only while a brain is picked. While it's on,
+the mic stays open and macOS shows its orange dot the whole time, and until you say the
 phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes
-([ADR 0020](docs/adr/0020-wake-word-in-the-app.md)). A woken dictation starts from 1.5
+([ADR 0020](docs/adr/0020-wake-word-in-the-app.md)). A woken question starts from 1.5
 seconds back so the phrase is caught whole; the phrase and anything before it are cut from
-the text, unless the phrase was misheard. Home lists what you said in the last 7 days (up to 500 dictations), in
+the question, unless the phrase was misheard
+([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Home lists what you said in the last 7 days (up to 500 dictations), in
 a file on this Mac; switch it off or clear it there. Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
@@ -135,12 +142,21 @@ What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipbo
 like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
 Universal Clipboard. A dictation into a password field doesn't stay: your clipboard from
 before goes back.
-It goes online for three things: downloading speech
-models (from a fixed version on Hugging Face, checked against hashes built into Morse,
-[ADR 0014](docs/adr/0014-pinned-model-downloads.md)), cleanup if you turn it on (text only, to the provider you picked), the assistant if you
-pick a cloud brain (your question and the window's text, plus the picture if you allowed it,
-to that provider; in a conversation, also its earlier questions and answers as text, never
-earlier screens), the answer's text to Fish Audio if you picked it as the voice, and a daily update check. No account, no subscription. The decisions behind each network call are in
+
+It goes online for these, and nothing else:
+- Downloading models: the speech models, the voices (Kokoro, Phonon) and the echo canceller
+  for speakers (LocalVQE), each from a fixed version on Hugging Face, checked against hashes
+  built into Morse ([ADR 0014](docs/adr/0014-pinned-model-downloads.md)).
+- Cleanup, if you turn it on: text only, to the provider you picked.
+- The assistant, if you pick a cloud brain: your question and the window's text, plus the
+  picture if you allowed it, to that provider; in a conversation, also its earlier questions
+  and answers as text, never earlier screens.
+- The answer's text to Fish Audio, if you picked it as the voice.
+- A web search to Exa, only with actions switched on (the hidden switch above) and your Exa
+  key: just the query the brain wrote, never the screen, your voice or the conversation.
+- A daily update check.
+
+No account, no subscription. The decisions behind each network call are in
 [docs/adr](docs/adr/).
 
 **Something not working?** [docs/troubleshooting.md](docs/troubleshooting.md) covers permissions,
