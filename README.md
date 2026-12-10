@@ -190,6 +190,7 @@ daily use run `just install`, which puts a Release build in /Applications.
 | `just test-e2e` | `say` speaks a prompt and Parakeet and Cohere Nano transcribe it; also checks Cohere Nano's memory and speed |
 | `just live-test` | Drives the real app with recordings in place of the mic, into TextEdit or `--app <name>`. Takes over the keyboard. App results: [docs/qa/compat-matrix.md](docs/qa/compat-matrix.md) |
 | `just logs` | Streams the app's logs |
+| `just turn-times` | Where your last 20 assistant waits went, step by step: waiting to be sure you'd finished, the brain's first words, the voice. Timings only, kept on your Mac |
 | `just format` | Fixes formatting |
 | `just release <version>` | Signed, notarized DMG and update feed. Needs the maintainer's keys |
 

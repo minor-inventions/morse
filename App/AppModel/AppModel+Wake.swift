@@ -212,6 +212,7 @@ extension AppModel {
     func dropSpeculation() {
         guard let early = speculation?.early else { return }
         speculation = nil
+        turn?.droppedEarly()
         early.cancel()
         Task { await early.value?.answer.cancel() }
     }

@@ -99,6 +99,7 @@ extension AppModel {
         // A question already sent in the pause (ADR 0035), if it's this one.
         let early = speculation.flatMap { $0.question == question ? $0.early : nil }
         if early == nil { dropSpeculation() } else { speculation = nil }
+        if early != nil { turn?.sentEarly() }
         guard !passwordShowing() else {
             early?.cancel()
             Task { await early?.value?.answer.cancel() }
@@ -210,8 +211,17 @@ extension AppModel {
             log.info(
                 "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), canvas \(answer.canvas, privacy: .public) (\(answer.pageCharacters, privacy: .public) characters), actions \(answer.actions, privacy: .public) (\(answer.refusedActions, privacy: .public) not run), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
-            // Stage names and milliseconds only (ADR 0035).
-            if let timeline { log.info("\(timeline.summary, privacy: .public)") }
+            // Stage names and milliseconds only (ADR 0035). Notice, so macOS keeps it, and in
+            // the turns file for `just turn-times` (ADR 0006).
+            if let timeline {
+                log.notice("\(timeline.summary, privacy: .public)")
+                let record = timeline.record(brain: model.name, voice: turn.voice.name)
+                Task.detached(priority: .utility) {
+                    do { try TurnLog.standard.add(record) } catch {
+                        log.error("turn times not kept: \(error.localizedDescription, privacy: .public)")
+                    }
+                }
+            }
             // The cloud voice failed and this Mac's took over: said out loud, and kept in the status line.
             let fallback = (turn.voice as? FallbackVoice).flatMap { voice in
                 voice.failure.map { FallbackVoice.hint($0, provider: voice.primary.name) }
