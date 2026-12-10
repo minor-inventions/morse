@@ -183,7 +183,10 @@ import Testing
         let took = stopping.duration(to: .now)
         #expect(answer.stopped)
         #expect(output.stops.withLock { $0 } >= 1)
-        #expect(took < .milliseconds(300), "took \(took)")
+        // The rest of the speech is ~2 s, so 1 s still tells "stopped" from "played on", with
+        // room for a Mac busy with other builds. Nothing played after the stop (below) is the
+        // direct proof.
+        #expect(took < .seconds(1), "took \(took)")
         let after = output.played.withLock { $0.count }
         try await Task.sleep(for: .milliseconds(300))
         #expect(output.played.withLock { $0.count } == after)

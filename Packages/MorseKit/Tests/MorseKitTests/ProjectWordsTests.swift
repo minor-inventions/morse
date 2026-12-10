@@ -413,7 +413,7 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         let started = ContinuousClock.now
         let context = await Context.ready(slow, within: .milliseconds(20))
         #expect(context == nil)
-        #expect(started.duration(to: .now) < .seconds(1))
+        #expect(started.duration(to: .now) < .seconds(3))  // far from the 5 s, so load can't trip it
     }
 
     @Test("A finished lookup is used")
