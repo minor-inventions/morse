@@ -42,8 +42,11 @@ public struct Screen: Sendable, Equatable {
     /// (Set-of-Mark, docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md), when that's
     /// on. `picture` stays clean for reading text off it.
     public var numbered: Data?
+    /// The smaller copy the brain gets (`shrinkForBrain`). `picture` stays full size for
+    /// reading text off it on this Mac.
+    public var forBrain: Data?
     /// The picture the brain gets.
-    public var sentPicture: Data? { numbered ?? picture }
+    public var sentPicture: Data? { forBrain ?? numbered ?? picture }
     /// The walk stopped early (time or size limit): there was more on screen.
     public var cut: Bool
 
@@ -115,8 +118,19 @@ public struct Screen: Sendable, Equatable {
         return lines.joined(separator: "\n")
     }
 
+    /// Makes `forBrain`: the picture with its longest side at most `longestSide`. Not with
+    /// Set-of-Mark on: its number tags are drawn for the full size and would be too small.
+    public mutating func shrinkForBrain(longestSide: Int = PictureSize.forBrain) {
+        forBrain = numbered == nil ? picture.flatMap { PictureSize.shrunk($0, longestSide: longestSide) } : nil
+    }
+
     /// The picture's size in pixels, read from its header. Nil without a picture.
-    public var pictureSize: CGSize? {
+    public var pictureSize: CGSize? { Self.size(of: picture) }
+
+    /// The sent picture's size: what a spot the brain gives is measured in.
+    public var sentPictureSize: CGSize? { Self.size(of: sentPicture) }
+
+    static func size(of picture: Data?) -> CGSize? {
         guard let picture, let source = CGImageSourceCreateWithData(picture as CFData, nil),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
             let width = properties[kCGImagePropertyPixelWidth] as? Int,

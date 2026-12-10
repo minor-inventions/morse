@@ -2,12 +2,12 @@
 status: accepted
 date: 2026-12-08
 deciders: [coordinator, Savi]
-note: "Savi deferred to the coordinator on 2026-12-09; accepted, including no mark for unlabeled icon-only buttons until v3."
+note: "Savi deferred to the coordinator on 2026-12-09; accepted, including no mark for unlabeled icon-only buttons until v3. 2026-12-10 (Savi's call through the Chief session, \"shrink the picture\"): the brain gets a 768-pixel copy of the picture (`PictureSize.forBrain`), the locator keeps the 1,568-pixel one (and Set-of-Mark's numbered copy goes full size), and a pixel spot is read against the copy sent. Same answers on 30 picture questions, first word about 360 ms sooner (docs/research/assistant-latency.md §2c)."
 area: [ui, privacy, storage]
 supersedes: []
 extends: [0028]
 related: [0023, 0025, 0026]
-code: [Packages/MorseKit/Sources/MorseLocator/, Packages/MorseKit/Sources/MorseOverlay/Mark.swift, Packages/MorseKit/Sources/MorseOverlay/Placement.swift, Packages/MorseKit/Sources/MorseOverlay/ArrowGeometry.swift, Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift, Packages/MorseKit/Sources/MorseAgent/PointingLog.swift, Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/morse-locate/, App/AppModel/AppModel+Assistant.swift, docs/research/assistant-locator.md, research/assistant/locator/]
+code: [Packages/MorseKit/Sources/MorseLocator/, Packages/MorseKit/Sources/MorseCore/PictureSize.swift, Packages/MorseKit/Sources/MorseOverlay/Mark.swift, Packages/MorseKit/Sources/MorseOverlay/Placement.swift, Packages/MorseKit/Sources/MorseOverlay/ArrowGeometry.swift, Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift, Packages/MorseKit/Sources/MorseAgent/PointingLog.swift, Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/morse-locate/, App/AppModel/AppModel+Assistant.swift, docs/research/assistant-locator.md, research/assistant/locator/]
 ---
 
 # 32. The talker talks, the locator locates: marks name things, Morse finds them on screen

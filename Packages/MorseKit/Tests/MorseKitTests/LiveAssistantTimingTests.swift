@@ -186,6 +186,13 @@ struct LiveAssistantTimingTests {
         var input: Int
         var cached: Int
         var written: Int
+        /// The answer's text, for judging; never printed whole.
+        var answer = ""
+        /// The request body's size, and URLSession's own clock: from the first byte of the
+        /// request to its last (the upload), then to the first byte of the reply.
+        var bodyBytes = 0
+        var upload = -1
+        var serverWait = -1
         var description: String {
             "first token \(firstToken) ms, input \(input) tokens, cached \(cached), written \(written)"
         }
@@ -204,7 +211,8 @@ struct LiveAssistantTimingTests {
     /// provider reports (OpenAI's `cached_tokens`; Anthropic's cache read and write).
     static func time(_ session: URLSession, _ request: URLRequest) async throws -> Timing {
         let start = ContinuousClock.now
-        let (bytes, response) = try await session.bytes(for: request)
+        let metrics = Metrics()
+        let (bytes, response) = try await session.bytes(for: request, delegate: metrics)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         var first: Duration?
         var timing = Timing(firstToken: -1, input: 0, cached: 0, written: 0)
@@ -220,12 +228,18 @@ struct LiveAssistantTimingTests {
             // OpenAI
             let delta = (json["choices"] as? [[String: Any]])?.first?["delta"] as? [String: Any]
             let text = (delta?["content"] as? String) ?? ""
+            timing.answer += text
             if first == nil, !text.isEmpty || delta?["tool_calls"] != nil { first = start.duration(to: .now) }
             if let usage = json["usage"] as? [String: Any], let prompt = usage["prompt_tokens"] as? Int {
                 timing.input = prompt
                 timing.cached = (usage["prompt_tokens_details"] as? [String: Any])?["cached_tokens"] as? Int ?? 0
             }
             // Anthropic
+            if json["type"] as? String == "content_block_delta",
+                let delta = json["delta"] as? [String: Any], delta["type"] as? String == "text_delta"
+            {
+                timing.answer += delta["text"] as? String ?? ""
+            }
             if json["type"] as? String == "message_start",
                 let usage = (json["message"] as? [String: Any])?["usage"] as? [String: Any]
             {
@@ -246,6 +260,27 @@ struct LiveAssistantTimingTests {
         if status != 200 { Issue.record("HTTP \(status): \(error.prefix(300))") }
         timing.firstToken =
             first.map { Int($0.components.seconds * 1000 + $0.components.attoseconds / 1_000_000_000_000_000) } ?? -1
+        for _ in 0..<50 where metrics.value == nil { try await Task.sleep(for: .milliseconds(10)) }
+        if let transaction = metrics.value?.transactionMetrics.last {
+            timing.bodyBytes = Int(transaction.countOfRequestBodyBytesSent)
+            if let start = transaction.requestStartDate, let end = transaction.requestEndDate {
+                timing.upload = Int(end.timeIntervalSince(start) * 1000)
+                if let reply = transaction.responseStartDate {
+                    timing.serverWait = Int(reply.timeIntervalSince(end) * 1000)
+                }
+            }
+        }
         return timing
+    }
+}
+
+/// Keeps a task's metrics: when its request started and finished going out.
+final class Metrics: NSObject, URLSessionTaskDelegate, @unchecked Sendable {  // @unchecked: `value` is behind `lock`
+    private let lock = NSLock()
+    private var collected: URLSessionTaskMetrics?
+    var value: URLSessionTaskMetrics? { lock.withLock { collected } }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        lock.withLock { collected = metrics }
     }
 }

@@ -138,7 +138,7 @@ After each answer Morse saves a folder in `~/Library/Application Support/Morse/D
 | File | What |
 |---|---|
 | `picture.jpg` | The picture of the window Morse captured |
-| `sent-numbered.jpg` | The numbered copy, only if Set-of-Mark is on |
+| `sent.jpg` | The copy the brain got, when it differs from `picture.jpg`: 768 px since ADR 0032's 2026-12-10 note, numbered if Set-of-Mark is on. Pixel spots are in its pixels |
 | `boxes.png` | The picture with every Accessibility element (grey), every line of text read off it (blue), each guess (yellow) and each mark drawn (orange) |
 | `snapshot.json` | The app and window, the element list, the text lines, and for each mark: what the brain wrote, what each resolver guessed with its confidence, and where it was drawn, if anywhere |
 

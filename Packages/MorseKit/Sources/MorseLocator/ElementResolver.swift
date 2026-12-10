@@ -146,7 +146,7 @@ public struct SpotResolver: Resolver {
     static let snapped = 0.72
 
     public func locate(_ reference: Reference, in scene: Scene) async -> Located? {
-        guard let pixel = reference.pixel, let size = scene.screen.pictureSize, let window = scene.screen.window,
+        guard let pixel = reference.pixel, let size = scene.screen.sentPictureSize, let window = scene.screen.window,
             !window.isEmpty, pixel.x < size.width, pixel.y < size.height
         else { return nil }
         let point = CGPoint(

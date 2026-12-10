@@ -6,8 +6,8 @@ import ScreenCaptureKit
 /// on in Settings (docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md).
 /// Needs Screen Recording, which is asked for when that setting is turned on, never here.
 public enum ScreenPicture {
-    /// The longest side sent, in pixels: what vision models read at full detail without
-    /// tiling, and small enough to keep the question quick.
+    /// The longest side captured, in pixels: what the locator reads text off on this Mac
+    /// (ADR 0032). The brain gets a smaller copy, `PictureSize.forBrain`.
     public static let longestSide = 1568
 
     /// Whether Morse may capture the screen. Never prompts.

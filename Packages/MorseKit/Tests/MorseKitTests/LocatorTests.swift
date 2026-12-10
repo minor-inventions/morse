@@ -7,6 +7,7 @@ import Testing
 @testable import MorseAgent
 @testable import MorseCore
 @testable import MorseLocator
+@testable import MorseModels
 @testable import MorseOverlay
 
 /// The locator finds what the brain named, exactly, or says it isn't sure
@@ -143,6 +144,26 @@ import Testing
         #expect(screen.described.contains("number is drawn"))
     }
 
+    @Test("The brain gets a smaller copy; a spot in it lands where it points, and the locator keeps the full picture")
+    func smallerForTheBrain() async throws {
+        var screen = Self.screen
+        screen.picture = Self.picture(["Export settings"], size: Self.window.size)
+        screen.shrinkForBrain(longestSide: 800)
+        #expect(screen.pictureSize == CGSize(width: 1600, height: 1000))
+        #expect(screen.sentPictureSize == CGSize(width: 800, height: 500))
+        #expect(AssistantPrompt.picture(Question(text: "what's this", screen: screen)) == screen.forBrain)
+        // "Save", at 680–760 × 10–34 in the window: in the 800-pixel copy, the same numbers.
+        let found = try #require(await locate(Reference(pixel: CGPoint(x: 720, y: 22)), screen))
+        #expect(found.rect == Self.screen.elements[2].frame)
+        // The text is read off the full-size picture.
+        let scene = await Scene.prepare(screen)
+        #expect(scene.lines.contains { $0.text.contains("Export settings") })
+        // With Set-of-Mark on, the numbered copy goes as drawn: shrunk, its tags couldn't be read.
+        screen.numbered = NumberedPicture.draw(screen)
+        screen.shrinkForBrain(longestSide: 800)
+        #expect(screen.forBrain == nil && screen.sentPicture == screen.numbered)
+    }
+
     @Test(
         "The debug snapshot keeps the picture, the boxes, every guess and only marks that reached the screen; the newest turns"
     )
@@ -163,6 +184,15 @@ import Testing
             await DebugSnapshot.write(log, to: folder, keep: 2, now: Date(timeIntervalSince1970: 1)))
         let names = try FileManager.default.contentsOfDirectory(atPath: first.path).sorted()
         #expect(names == ["boxes.png", "picture.jpg", "snapshot.json"])
+        // The brain's smaller copy is kept beside it: pixel spots are in its pixels.
+        var shrunk = screen
+        shrunk.shrinkForBrain(longestSide: 800)
+        let withCopy = PointingLog()
+        withCopy.screen(shrunk)
+        let second = try #require(
+            await DebugSnapshot.write(withCopy, to: folder, keep: 9, now: Date(timeIntervalSince1970: 0.5)))
+        #expect(FileManager.default.fileExists(atPath: second.appending(path: "sent.jpg").path))
+        try FileManager.default.removeItem(at: second)
         let record = try JSONDecoder().decode(
             DebugSnapshot.Record.self, from: Data(contentsOf: first.appending(path: "snapshot.json")))
         #expect(record.references.map(\.description) == ["Export button", "Print button", "Share button"])

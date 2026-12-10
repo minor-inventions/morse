@@ -11,16 +11,18 @@ slowest 10% under 2 s.
 |---|---|---|
 | Waiting to be sure you'd finished | 600 ms (2000 ms when Smart Turn isn't sure) | ADR 0035; `turn-bench turns` |
 | Getting the question out | about 0 ms | The screen is read and the connection opened while you talk |
-| The brain's first words | **1,168 ms** (816 ms without the picture, §2b) | `just assistant-timing openAI`: Morse's real request, 20 requests |
+| The brain's first words | **1,168 ms** (816 ms without the picture, §2b; the picture is now sent smaller, §2c) | `just assistant-timing openAI`: Morse's real request, 20 requests |
 | Until a piece to speak | about 180 ms | `turn-bench turns`: the first clause at the brain's writing speed |
 | The voice's first sound | **93 ms** (p90 176) | `FishFirstAudioTests`: Fish Audio over the internet, 10 runs |
 | **Wait** | **about 2.0 s** (slowest 10%: about 3.4 s) | The bench's 1,695 / 3,055 ms with its 800 ms stand-in brain, plus the measured extra 368 ms for the brain, less 49 ms for Fish against Kokoro |
 
-That's an estimate from the bench plus two measured pieces, not Savi's own turns. Those now
+That's an estimate from the bench plus two measured pieces, not Savi's own turns, and from
+before the picture was shrunk (§2c), which takes about 360 ms off the brain's row. Those now
 get kept (below), and `just turn-times` gives the real table after 15–20 questions.
 
 **The brain's first word alone is about 1.2 s**, the whole median target, and most of what
-makes it slow is the picture of the window (§2b): without it, 816 ms.
+makes it slow is the picture of the window (§2b): without it, 816 ms. The brain now gets a
+768-pixel copy, which keeps every answer we tested right and starts about 360 ms sooner (§2c).
 
 ## 1. Keeping Savi's own turns
 
@@ -120,10 +122,57 @@ Savi has it on. What dropping or shrinking it would cost the product:
 - The brain stops seeing what the text list misses: charts, images, colors, layout. The text
   of the window (Accessibility) still goes. Marks don't depend on it: the locator finds them
   on this Mac from Accessibility and its own copy of the picture (ADR 0032).
-- Ways to keep most of it, for the follow-up to measure: send it at OpenAI's `detail: low`
-  (a 512-pixel version, 85 tokens); send it only when the question is about what's seen
-  ("this", "here", "the chart", "what's on my screen"); or start the answer from the text
-  and send the picture only if the brain asks for it.
+- Ways to keep most of it: send it smaller (§2c, what we did); send it only when the
+  question is about what's seen; or start from the text and send the picture only if the
+  brain asks. The last two were turned down: a router guesses wrong, and asking costs a
+  round trip.
+
+## 2c. A smaller picture for the brain
+
+The brain's copy of the window shrinks; the locator keeps the 1,568-pixel picture it reads
+text off (ADR 0032). `just assistant-timing pictures` asks 14 questions about six drawn
+windows (`PictureScenes`): ten that need the picture (which bar is tallest, which way a line
+went, a slice's colour, which dot is red, an icon with no label, the selected row, a banner
+drawn as an image, a chart's label), two in 11-point grey text, and two the element list
+answers. Each answer is judged right if it has the words it must ("april", "rent",
+"412"…). Every size takes turns on every question, Morse's real request with pictures and
+actions on, two rounds (the small print three):
+
+| Picture sent | Luna: right | First token, median / p90 | Input tokens | Haiku 5.5: right | First token, median / p90 | Input tokens |
+|---|---|---|---|---|---|---|
+| 1,568 px (before) | 30/30 | 1,411 / 2,095 ms | 16,109 | 30/30 | 1,023 / 1,698 ms | 17,248 |
+| 1,024 px | 30/30 | 1,103 / 1,858 ms | 9,586 | 30/30 | 802 / 971 ms | 13,401 |
+| **768 px (now)** | **30/30** | **1,048 / 1,745 ms** | 9,250 | **30/30** | **665 / 1,000 ms** | 13,054 |
+| 512 px | 30/30 | 986 / 1,286 ms | 9,010 | 30/30 | 624 / 853 ms | 12,778 |
+| OpenAI `detail: low` | 27/30 | 1,145 / 1,855 ms | 9,010 | — | | |
+
+(Right counts add the main run's 20 picture and 4 text answers to the small-print run's 6.
+Times are the main run's 24 requests per size, before the small-print questions were added.)
+
+- **Shrinking to 768 px makes the first word about 360 ms sooner on both providers** and
+  changes no answer. It also sends 4,000–7,000 fewer tokens a question.
+- `detail: low` is the one that broke: it said March, not April, for the tallest bar, both
+  times (a third miss was right, spelled out: "four hundred twelve").
+- **Why 768 and not 512, against "the smallest size that keeps the answers right".** 512
+  also got everything right here, but it saves only 40–60 ms more at the median. Its p90 looked
+  better in the main run (Luna 1,286 against 1,745 ms) and worse in the small-print run (1,716
+  against 1,062): with 6–24 requests a size, p90 is noise. And these windows are cleaner than real ones: big type, few things on screen. At 768
+  pixels, 11-point text is drawn 11 pixels high; at 512, 7. If Savi's turns show answers
+  about small print going wrong, 1,024 is the step back up; if they don't, 512 is the next
+  try.
+- A brain pointing at a pixel in the picture (rare since ADR 0032) is measured against the
+  copy it got, so a smaller picture doesn't move marks.
+- **It isn't the upload.** A third run (one round, 14 questions) also timed the request
+  going out, by URLSession's own clock. At 1,568 px the body is 241 KB and is written in
+  48–51 ms (p90 57–88); at 768 px, 62 KB in under 25 ms. What shrinks is the provider's
+  time from the last byte in to the first byte out: Luna 1,158 → 868 ms, Haiku 902 → 660 ms.
+  `detail: low` makes the point: Luna bills it the same tokens as 512 px but still gets the
+  241 KB body and waits 969 ms, about 150 ms more than 512 px. The provider spends the
+  time on the big picture itself, so starting the upload earlier wouldn't hide it; sending
+  less does. (Devin's datacenter run in saviii/morse#134 got 789 ms with a 1,568 × 980
+  picture of 134 KB; we don't know its provider-side split.)
+- With Set-of-Mark on (a hidden switch, off), the numbered copy goes at full size: its tags
+  are drawn for 1,568 pixels and weren't measured smaller.
 
 ## 3. The early start (`assistantEarlyQuestions`)
 
@@ -184,6 +233,7 @@ What would move it, for later and on Savi's own voice (it needs his recordings):
 ```bash
 just turn-times 20                       # the last 20 of your own questions
 just assistant-timing openAI             # caching and first token, ~1 cent
+just assistant-timing pictures           # the picture at each size, ~11 cents
 MORSE_LIVE_VOICE=1 just test --filter FishFirstAudio   # Fish's first sound
 cd research/turn-taking && swift build -c release --force-resolved-versions && .build/release/turn-bench turns
 ```
