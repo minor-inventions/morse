@@ -17,7 +17,7 @@ stands; update it in the PR that changes it.
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
   the terminal in front (#24), when a shell prompt there sits in a git repository (ADR
   0019), from the Claude app's Code sessions (ADR 0022), or from the file or workspace a code
-  editor's front window shows (ADR 0045, proposed). Word list and fixes (#20, #21, #22),
+  editor's front window shows (ADR 0045). Word list and fixes (#20, #21, #22),
   optional cleanup with a provider picker (#20, #52, #55), speech model picker (#15), evals
   (#14). Code words heard right but written as English ("app model dot swift") get written
   the way they're spelled in code places, using the code names near the cursor too (ADR 0017).

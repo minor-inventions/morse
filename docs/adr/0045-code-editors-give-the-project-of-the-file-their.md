@@ -1,7 +1,8 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-10
-deciders: [Savi]
+note: "Accepted by Chief on 2026-12-10 under Savi's delegation of engineering and merge calls; Savi may overrule."
+deciders: [Savi, coordinator]
 area: [text, pipeline, privacy]
 supersedes: []
 extends: [0019]
@@ -41,7 +42,7 @@ find the folder and dropped; they're never logged or kept.
 
 Accessibility is a grant Morse already has for pasting, so there's no new prompt. What's
 new is reading two attributes of the editor's window (its file and title) and the editor's
-workspace list. Nothing new leaves the Mac. Savi decides whether this ships.
+workspace list. Nothing new leaves the Mac.
 
 **Consequences.** In an editor, a file name in the project is matched the way it is in a
 terminal: ADR 0019's near misses and ADR 0022's blurred "dot swift" now work there too.
