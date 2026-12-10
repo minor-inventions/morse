@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-08
-note: "Savi, 2026-12-08: decisions 1-3 as recommended (off by default, \"Hey Morse\", ends on a 2 s pause, \"done\" or the key). Decision 4: a model trained on \"hey Morse\"; LiveKit WakeWord (clean license; Savi opens the LiveKit Cloud account for training). Building waits for his account and his voice recordings."
+note: "Savi, 2026-12-08: decisions 1-3 as recommended (off by default, \"Hey Morse\", ends on a 2 s pause, \"done\" or the key). Decision 4: a model trained on \"hey Morse\"; LiveKit WakeWord (clean license; Savi opens the LiveKit Cloud account for training). Building waits for his account and his voice recordings. The body's \"Status: proposed. Nothing is built\" is from when it was written; the wake word is built since ADR 0020, on LiveKit's stock \"hey Jarvis\" model, and since ADR 0037 it only asks the assistant."
 deciders: [Savi]
 area: [privacy, speech, permissions, performance]
 related: [0003, 0012, 0013, 0014]

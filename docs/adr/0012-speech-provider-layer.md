@@ -1,10 +1,11 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-07
 deciders: [Savi]
 area: [speech, network, dependencies]
 related: [0003]
 code: [Packages/MorseKit/Sources/MorseSpeech/]
+note: "Accepted 2026-12-10 with the docs catch-up: Savi accepted ADR 0034 on 2026-12-09, which extends this one, and the code follows it (SpeechToText and the voice protocols, engines in MorseSpeech, a cloud voice with the user's own key in ADR 0033). No cloud speech-to-text engine is built yet. The body's \"Status: proposed\" is from when it was written."
 ---
 
 # 12. Speech in and speech out are plug-ins; cloud ones connect straight from the Mac
