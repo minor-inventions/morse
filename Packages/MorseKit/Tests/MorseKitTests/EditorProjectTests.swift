@@ -184,6 +184,13 @@ private let repository = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent()
 
 @Suite struct EditorDictationTests {
+    /// One scan of the repo for all three editors: the cache is shared.
+    static let words: ProjectWords = {
+        var scanner = ProjectScanner()
+        scanner.timeLimit = .seconds(5)  // the whole repo, even on a busy Mac
+        return ProjectWords(scanner: scanner, freshFor: .seconds(600))
+    }()
+
     /// The text stages after the lookup, as `FileTailsTests` runs them.
     private func written(_ text: String, names: WordList, in place: Place) -> String {
         let spelled = WordList.starter.adding(names).revise(text)
@@ -199,9 +206,7 @@ private let repository = URL(fileURLWithPath: #filePath)
         let open = EditorWindow(
             document: repository.appendingPathComponent("Packages/MorseKit/Sources/MorseCore/WordList.swift"),
             title: "WordList.swift — morse")
-        var scanner = ProjectScanner()
-        scanner.timeLimit = .seconds(5)  // the whole repo, even on a busy Mac
-        let lookup = ProjectLookup(table: noProcesses, words: ProjectWords(scanner: scanner), window: { _ in open })
+        let lookup = ProjectLookup(table: noProcesses, words: Self.words, window: { _ in open })
         let context = await Context.lookUp(editor, with: lookup)
         #expect(context.place == .codeEditor)
         #expect(context.words.entries.contains { $0.written == "AppModel.swift" })
