@@ -28,6 +28,8 @@ extension AppModel {
         // shows nothing if it's already allowed. Never asked at launch, nor for
         // the snapshot run's made-up keys.
         if new.needsAccessibility && !old.needsAccessibility && !AppDefaults.snapshotting {
+            // Said, so the pill's Allow… opens the page rather than the dialog again.
+            AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
             _ = Inserter.isAllowed(prompt: true)
         }
         // The old key's problem goes; the new keys are checked afresh.
@@ -180,7 +182,8 @@ extension AppModel {
     }
 
     /// A lone-modifier key without Accessibility is never heard, and macOS gives no sign,
-    /// so the pill says so, with Allow… (no dialog). Checked at launch, when the keys
+    /// so the pill says so, with Allow… (macOS's dialog if it was never shown, else the
+    /// page). Checked at launch, when the keys
     /// change and once a second; it only speaks when the answer changes, so ✕ sticks.
     func checkKeyAccess() {
         guard phase == .idle || phase == .problem else { return }

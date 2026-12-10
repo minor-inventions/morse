@@ -42,19 +42,20 @@ extension AppModel {
         _ = await AVCaptureDevice.requestAccess(for: .audio)
     }
 
-    /// Setup's Open System Settings. The first time, macOS's own dialog: it also puts
-    /// Morse in the Accessibility list, so there's a switch to turn on. After that, the page.
+    /// Setup's Open System Settings, and the pill's Allow…. The first time, macOS's own
+    /// dialog: Morse is only in the Accessibility list once it has been shown, so this is
+    /// what puts a switch there to turn on. After that, the page.
     func openAccessibility() {
         if !AppDefaults.shared.bool(forKey: Self.askedForAccessibilityKey) {
             AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
             if !Inserter.isAllowed(prompt: true) { return }
         }
-        NSWorkspace.shared.open(Problem.Fix.systemSettings("Privacy_Accessibility").url!)
+        NSWorkspace.shared.open(Problem.Fix.accessibility.url!)
     }
 
     /// The microphone page, when it was turned off.
     func openMicSettings() {
-        NSWorkspace.shared.open(Problem.Fix.systemSettings("Privacy_Microphone").url!)
+        NSWorkspace.shared.open(Problem.Fix.microphone.url!)
     }
 
     /// The key to hold, for the first-run hint ("Hold ⌥Space and talk"); nil once the

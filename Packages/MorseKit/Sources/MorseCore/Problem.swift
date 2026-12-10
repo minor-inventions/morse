@@ -32,6 +32,11 @@ public enum Problem: Equatable, Sendable {
         /// A section of Morse Settings, by its id.
         case morseSettings(String)
 
+        /// Privacy & Security → Accessibility, which pasting and a lone modifier key need.
+        public static let accessibility = Fix.systemSettings("Privacy_Accessibility")
+        /// Privacy & Security → Microphone.
+        public static let microphone = Fix.systemSettings("Privacy_Microphone")
+
         /// The address that opens a System Settings page; nil for Morse's own Settings.
         public var url: URL? {
             guard case .systemSettings(let anchor) = self else { return nil }
@@ -57,8 +62,8 @@ public enum Problem: Equatable, Sendable {
     /// The button that fixes it, if there's one.
     public var fix: (label: String, action: Fix)? {
         switch self {
-        case .pasteNotAllowed, .keyNeedsAccessibility: ("Allow…", .systemSettings("Privacy_Accessibility"))
-        case .noSound, .micNotAllowed: ("Open Settings", .systemSettings("Privacy_Microphone"))
+        case .pasteNotAllowed, .keyNeedsAccessibility: ("Allow…", .accessibility)
+        case .noSound, .micNotAllowed: ("Open Settings", .microphone)
         case .modelFailed, .modelDidntMatch: ("Settings…", .morseSettings("speech"))
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
         case .assistant: ("Settings…", .morseSettings("assistant"))

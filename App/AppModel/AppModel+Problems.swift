@@ -47,8 +47,7 @@ extension AppModel {
     func fixProblem() {
         guard let fix = currentProblem?.fix?.action else { return }
         switch fix {
-        case .systemSettings("Privacy_Accessibility"):
-            // Morse is only in that page's list once macOS's own dialog has been shown.
+        case Problem.Fix.accessibility:
             openAccessibility()
         case .systemSettings:
             if let url = fix.url { NSWorkspace.shared.open(url) }
