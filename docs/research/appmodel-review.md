@@ -6,6 +6,24 @@ Review from 2026-12-10, at `main` `00d21ca`. Scope: `App/AppModel/AppModel.swift
 
 Morse's core pieces—key triggers, speech transcription, routing, follow-up windows, and conversations—are already clean, well-tested modules inside `MorseKit`. The problem is the coordinator that glues them together in the app (`AppModel`): it tracks what Morse is doing across 65 separate mutable fields and 15 background tasks that have to be started, checked, and cancelled by hand in the right order across 14 files. Because those fields aren't tied together into one state machine, fast or overlapping actions—cancelling an answer and asking another question, pausing mid-sentence and continuing, hitting a key while a previous turn is still finishing, or using a lone modifier key—can leave Morse half-way between two states: pasting an old dictation on top of a new one, leaking a cancelled question's cloud request, speaking two things at once, poisoning a new conversation with a cancelled turn, or hijacking the Escape key while idle. Moving that coordination into one explicit, clock-free state machine inside `MorseKit` eliminates these races by construction and lets every interaction sequence be unit-tested in milliseconds without launching the app.
 
+## Verification
+
+A line-by-line check against `main` (`00d21ca`) classified each finding below:
+
+- **Real:**
+  - **1.2c** — Once `ask()` claims `speculation`, pressing Esc cancels `answering` but never cancels `EarlyAnswer`.
+  - **2.2** — A lone-modifier chord stops an active answer on `.down` and leaves the conversation open without a follow-up window.
+- **Partly real (mostly rare timing):**
+  - **1.1, 1.2a, 1.3, 1.4, 1.5, 1.7, 1.8, 1.10, 1.11, 2.1, 2.5, 2.7** — Possible under narrow timing or specific settings paths, not everyday failures.
+  - Note on **1.1**: the real route into `.problem` mid-`.working` is the wake listener failing to restart from `dictationEnded()` (`AppModel+Wake.swift:252, 66`), not `micFailed`.
+- **Wrong (prevented by existing code, or no harm in practice):**
+  - **1.2b** — `AssistantTurn` stops emitting events once cancelled (`Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift:286, 311, 325`).
+  - **1.6** — The `audio` queue is serial, so the first canceller's `listener.use` resumes before the restart runs.
+  - **1.9** — `fail` → `endConversation` → `closeWindow` always cancels `followUp` and clears `waitingForMore` (`AppModel+Problems.swift:10`, `AppModel+Conversation.swift:62-68, 120`).
+  - **2.3, 2.4** — No harm in practice.
+  - **2.6** — The follow-up pill does not accept clicks (`Packages/MorseKit/Sources/MorseCore/Pill.swift:112`, `clickArea` returns `nil` for `.followUp`).
+- **Product decision in Section 3:** The transition table's `.idle(fw)` + `.pillClick` → `.ask` row would make the follow-up pill clickable. Today `Pill.clickArea` returns `nil` for `.followUp` so clicks pass through—treat that as a product change for Savi to approve, not a bug fix.
+
 ---
 
 ## 1. Broken state combinations (ranked most serious first)
@@ -221,7 +239,7 @@ public enum CancellerState: Sendable {
 | `.loading` | `.engineReady` | — | `.idle(followUp: nil)` | `.syncWakeWord`, `.syncAskKeys`, `.checkKeyAccess` |
 | `.loading` | `.engineFailed(p)` | — | `.problem(p)` | `.updatePill` |
 | `.idle(fw)` | `.key(ev, act)` | Trigger emits `.listen` & mic allowed | `.listening(Take(id, act, ...))` | `.stopFollowUpPoll`, (if dictate: `.endConversation(.dictation)`), `.startRecording(id, ...)`, `.lookUpContext(id)`, (if ask: `.prepareToAnswer(id)`), `.catchEscape(true)` |
-| `.idle(fw)` | `.pillClick` | `fw != nil` -> `.ask`; else `.dictate` | `.listening(Take(...))` | Same as `.key` for resolved action (fixes clicking follow-up pill!) |
+| `.idle(fw)` | `.pillClick` | `fw != nil` -> `.ask`; else `.dictate` | `.listening(Take(...))` | Same as `.key` for resolved action *(Note: **product change for Savi**, not a bug fix—today `Pill.clickArea` returns `nil` for `.followUp` so clicks pass through; keep clicks ignored during `fw != nil` unless Savi wants the follow-up pill clickable.)* |
 | `.idle(fw)` | `.wake(w)` / `.followUpSpeech(ago)` | `triggers` not listening | `.listening(Take(id, .ask, ...))` | `.stopFollowUpPoll`, `.playWakeTone` (wake only), `.startRecording(id, ...)`, `.startEndingPoll(id)`, `.prepareToAnswer(id)`, `.catchEscape(true)` |
 | `.idle(.some(fw))` | `.followUpSlice(loud, frontChanged)` | `frontChanged` or `fw.heard == .expire` | `.idle(followUp: nil)` | `.endConversation(.frontApp \| .windowPassed)`, `.stopCanceller`, `.stopFollowUpPoll` |
 | `.listening(t)` | `.key(.down, other)` | `other != t.keyAction` & `(other == .ask) != t.intent.asks` | `.listening(t with switched intent)` | If switching to `.ask`: `.prepareToAnswer(t.id)`, `.startEndingPoll(t.id)`. If `.dictate`: `.cancelSpeculation`, `.endConversation(.dictation)`, (if not woken: `.stopEndingPoll`) |
