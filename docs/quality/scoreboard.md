@@ -178,14 +178,16 @@ Every clip is a `say` voice reading a script. That's fine for catching a regress
 release to the next, but it isn't how Savi talks, and it says nothing about a real mic or a
 room. The numbers that matter most for testers need his voice:
 
-1. **Record the 30 synthetic prompts** with `just record-evals` (about 15 minutes, issue
-   #12). Then `just eval --mine` gives WER and code words on his voice and mic.
+1. **Record the 30 synthetic prompts** with `just record-evals` (issue #12; the same sitting
+   also records the messy dictations below and the assistant questions in
+   `evals/questions-mine.json`, about 15 minutes in all). Then `just eval --mine` gives WER
+   and code words on his voice and mic.
 2. **Ten messy dictations of his own**, said the way he'd really say them: two with "um" or
    "uh", two with a repeated word, three corrections ("Tuesday, no, Wednesday"), and three
    with numbers or a "don't" in them, because those are what the meaning guard watches.
    Today the cleanup set's messy prompts are scripted, and Parakeet drops most of `say`'s
-   "um"s, so the gate and the guard are only lightly tested. `just record-evals` reads
-   its prompts from a set file, so these need a small one (`evals/mine-messy.json`) first.
+   "um"s, so the gate and the guard are only lightly tested. They're in
+   `evals/mine-messy.json`, recorded in the same sitting; `just eval --mine messy` scores them.
 3. **Five long ones**, 20 to 40 seconds each, since every clip on the board is under 7 s.
 
 The clips stay in Application Support under the record-evals rules and never go in the

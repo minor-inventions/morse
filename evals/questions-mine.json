@@ -1,0 +1,259 @@
+{
+  "name": "questions-mine",
+  "voices": [
+    "Samantha"
+  ],
+  "place": "prose",
+  "prompts": [
+    {
+      "id": "ask-button",
+      "say": "Hey Jarvis, what does this button do?",
+      "expected": "What does this button do?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-test-failing",
+      "say": "Hey Jarvis, why is this test failing?",
+      "expected": "Why is this test failing?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-export-pdf",
+      "say": "Hey Jarvis, how do I export this as a PDF?",
+      "expected": "How do I export this as a PDF?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-error-mean",
+      "say": "Hey Jarvis, what does this error mean?",
+      "expected": "What does this error mean?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-summarize",
+      "say": "Hey Jarvis, can you summarize this page?",
+      "expected": "Can you summarize this page?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-font-size",
+      "say": "Hey Jarvis, where do I change the font size?",
+      "expected": "Where do I change the font size?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-too-blunt",
+      "say": "Hey Jarvis, is this email too blunt?",
+      "expected": "Is this email too blunt?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-invoice-tab",
+      "say": "Hey Jarvis, which tab has the invoice?",
+      "expected": "Which tab has the invoice?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-chart",
+      "say": "Hey Jarvis, what's this chart showing?",
+      "expected": "What's this chart showing?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-shortcut",
+      "say": "Hey Jarvis, what's the shortcut for this?",
+      "expected": "What's the shortcut for this?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-undo",
+      "say": "Hey Jarvis, how do I undo that?",
+      "expected": "How do I undo that?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-notifications",
+      "say": "Hey Jarvis, where's the setting for notifications?",
+      "expected": "Where's the setting for notifications?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-returns",
+      "say": "Hey Jarvis, what does this function return?",
+      "expected": "What does this function return?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-pr-changes",
+      "say": "Hey Jarvis, what changed in this pull request?",
+      "expected": "What changed in this pull request?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-command",
+      "say": "Hey Jarvis, what does this command do?",
+      "expected": "What does this command do?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-delete-folder",
+      "say": "Hey Jarvis, is it safe to delete this folder?",
+      "expected": "Is it safe to delete this folder?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-meeting-when",
+      "say": "Hey Jarvis, when is this meeting?",
+      "expected": "When is this meeting?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-word-count",
+      "say": "Hey Jarvis, how many words is this?",
+      "expected": "How many words is this?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-in-english",
+      "say": "Hey Jarvis, what does this say in English?",
+      "expected": "What does this say in English?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-cheaper-plan",
+      "say": "Hey Jarvis, which of these two plans is cheaper?",
+      "expected": "Which of these two plans is cheaper?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-form-submit",
+      "say": "Hey Jarvis, why won't this form submit?",
+      "expected": "Why won't this form submit?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-page-slow",
+      "say": "Hey Jarvis, why is this page so slow?",
+      "expected": "Why is this page so slow?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-variable-name",
+      "say": "Hey Jarvis, what's a better name for this variable?",
+      "expected": "What's a better name for this variable?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-explain-line",
+      "say": "Hey Jarvis, explain this line to me.",
+      "expected": "Explain this line to me.",
+      "codeWords": []
+    },
+    {
+      "id": "ask-next-step",
+      "say": "Hey Jarvis, what should I do next here?",
+      "expected": "What should I do next here?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-file-saved",
+      "say": "Hey Jarvis, where did this file get saved?",
+      "expected": "Where did this file get saved?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-plan-cost",
+      "say": "Hey Jarvis, how much does this plan cost per month?",
+      "expected": "How much does this plan cost per month?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-typos",
+      "say": "Hey Jarvis, are there any typos in this paragraph?",
+      "expected": "Are there any typos in this paragraph?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-merge-yet",
+      "say": "Hey Jarvis, can I merge this branch yet?",
+      "expected": "Can I merge this branch yet?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-who-wrote",
+      "say": "Hey Jarvis, who wrote this comment?",
+      "expected": "Who wrote this comment?",
+      "codeWords": []
+    },
+    {
+      "id": "ask-so-if-i",
+      "say": "Hey Jarvis, so if I, um… change this, what breaks?",
+      "expected": "So if I, um, change this, what breaks?",
+      "codeWords": [],
+      "pauseAfter": "so if I, um"
+    },
+    {
+      "id": "ask-how-do-i",
+      "say": "Hey Jarvis, how do I… get this into the other doc?",
+      "expected": "How do I, get this into the other doc?",
+      "codeWords": [],
+      "pauseAfter": "how do I"
+    },
+    {
+      "id": "ask-difference-between",
+      "say": "Hey Jarvis, what's the difference between… these two settings?",
+      "expected": "What's the difference between, these two settings?",
+      "codeWords": [],
+      "pauseAfter": "what's the difference between"
+    },
+    {
+      "id": "ask-why-is-the",
+      "say": "Hey Jarvis, why is the… sidebar empty?",
+      "expected": "Why is the, sidebar empty?",
+      "codeWords": [],
+      "pauseAfter": "why is the"
+    },
+    {
+      "id": "ask-and-um",
+      "say": "Hey Jarvis, what does this one do, and um… what about the one next to it?",
+      "expected": "What does this one do, and um, what about the one next to it?",
+      "codeWords": [],
+      "pauseAfter": "what does this one do, and um"
+    },
+    {
+      "id": "ask-better-to",
+      "say": "Hey Jarvis, is it better to… reply now or wait?",
+      "expected": "Is it better to, reply now or wait?",
+      "codeWords": [],
+      "pauseAfter": "is it better to"
+    },
+    {
+      "id": "ask-uh-where",
+      "say": "Hey Jarvis, where do I, uh… turn this off?",
+      "expected": "Where do I, uh, turn this off?",
+      "codeWords": [],
+      "pauseAfter": "where do I, uh"
+    },
+    {
+      "id": "ask-if-i-click",
+      "say": "Hey Jarvis, if I click this… does it send right away?",
+      "expected": "If I click this, does it send right away?",
+      "codeWords": [],
+      "pauseAfter": "if I click this"
+    },
+    {
+      "id": "ask-check-the",
+      "say": "Hey Jarvis, can you check the… numbers in this table?",
+      "expected": "Can you check the, numbers in this table?",
+      "codeWords": [],
+      "pauseAfter": "can you check the"
+    },
+    {
+      "id": "ask-wait-actually",
+      "say": "Hey Jarvis, what's this, wait… what's the icon next to it?",
+      "expected": "What's this, wait, what's the icon next to it?",
+      "codeWords": [],
+      "pauseAfter": "what's this, wait"
+    }
+  ]
+}

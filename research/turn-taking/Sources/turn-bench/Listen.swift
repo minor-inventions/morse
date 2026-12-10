@@ -39,6 +39,8 @@ struct Listened {
     /// Times it said "finished" and the user then talked on: each a speculative question
     /// that would have been thrown away.
     var wasted = 0
+    /// What ended it, as the app logs it: Smart Turn, the 2 s pause, or nil if the clip ran out.
+    var ending: TurnTimeline.Ending?
 }
 
 /// Runs the end-of-turn model, once per (clip, sample) pair, and keeps how long each run took.
@@ -105,6 +107,7 @@ func listen(_ samples: [Float], wake: Int, key: String, ending: Ending, judge: J
             if end.judged(complete: answer.complete, pause: answer.pause, at: answer.at) == .finish {
                 result.judgedFinished = finishedAt
                 result.end = answer.at
+                result.ending = end.ending
                 break
             }
         }
@@ -120,6 +123,7 @@ func listen(_ samples: [Float], wake: Int, key: String, ending: Ending, judge: J
             result.judgedFinished = finishedAt
             result.end = time
             result.lastSpeech = end.lastSpeech ?? started
+            result.ending = end.ending
             return result
         case .peek:
             result.peek = result.peek ?? time

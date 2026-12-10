@@ -4,15 +4,18 @@ import MorseAudio
 import MorseCore
 import MorseEval
 
-// `just record-evals`: shows a prompt, you read it out loud, it saves the clip and the
-// expected text to Morse's Application Support folder (never the repo). Stop any time;
-// running it again picks up at the first prompt without a clip.
+// `just record-evals`: one sitting of about 15 minutes. Shows a line, you say it, it saves
+// the clip and what it should say to Morse's Application Support folder (never the repo).
+// Three parts (`Sitting`): the dictation prompts, questions for the assistant, and messy
+// dictations. Stop any time; running it again picks up at the first line without a clip.
 //
-//   morse-record --set evals/synthetic.json [--count 20] [--redo <id>]
+//   morse-record --evals <evals folder> [--part <name>] [--redo <id>]
+//   morse-record --set <file.json> [--count <n>]
 //
-// --set    where the prompts come from. The first --count of them get recorded.
-// --count  how many prompts to record (default 20).
-// --redo   record one prompt again, by id, even if it already has a clip.
+// --evals  the repo's evals folder, where the sitting's three sets are.
+// --part   only one part: synthetic, questions or messy.
+// --redo   record one line again, by id, even if it already has a clip.
+// --set    record any one set instead, into the dictation folder (--count: the first n).
 
 struct Failure: Error, CustomStringConvertible {
     let description: String
@@ -25,22 +28,55 @@ func ask(_ question: String) -> String? {
 }
 
 enum Take {
-    case saved, skipped, quit
+    case saved, skipped, quit, redoLast
 }
 
-/// Records one prompt until it's kept, skipped or the user quits.
-func record(_ prompt: Prompt, number: String, recorder: Recorder, into recordings: Recordings) throws -> Take {
-    print("\n\(number)  Read this out loud, the way you'd normally say it:\n")
-    print("    \(prompt.say ?? prompt.expected)\n")
-    print("    (Morse should write: \(prompt.expected))\n")
+/// The line to say, with the thinking pause made plain.
+func shown(_ prompt: Prompt) -> String {
+    (prompt.say ?? prompt.expected).replacingOccurrences(of: "…", with: "…  (pause)  ")
+}
+
+/// Records until `TakeEnd` says the take is over: the last word and 2.5 s of quiet.
+func recordUntilQuiet(_ recorder: Recorder) async throws -> [Float] {
+    try recorder.start()
+    print("● Recording. Say it, then stay quiet; it stops by itself.")
+    var end = TakeEnd()
+    let started = ContinuousClock.now
+    var heard = 0.0
     while true {
-        guard let start = ask("Return to start recording, s to skip for now, q to quit:") else { return .quit }
+        try await Task.sleep(for: .milliseconds(100))
+        let elapsed = Double((ContinuousClock.now - started).milliseconds) / 1000
+        // Each check hears the slice since the last one, as `DictationEnd`'s watcher does.
+        let slice = max(0.05, elapsed - heard)
+        heard = elapsed
+        if end.heard(loudness: Audio.loudness(recorder.recent(seconds: slice)), at: elapsed) { break }
+    }
+    return recorder.stop()
+}
+
+/// Records one line until it's saved, skipped or the user quits.
+func record(
+    _ prompt: Prompt, number: String, part: Sitting.Part, recorder: Recorder, canRedoLast: Bool
+) async throws -> Take {
+    print("\n\(number)\n")
+    print("    \(shown(prompt))\n")
+    if part.stop == .key { print("    (Morse should write: \(prompt.expected))\n") }
+    let redo = canRedoLast ? ", r to redo the last one" : ""
+    while true {
+        guard let start = ask("Return to start\(redo), s to skip, q to quit:") else { return .quit }
         if start == "q" { return .quit }
         if start == "s" { return .skipped }
+        if start == "r", canRedoLast { return .redoLast }
 
-        try recorder.start()
-        _ = ask("● Recording. Return when you're done.")
-        let samples = recorder.stop()
+        let samples: [Float]
+        switch part.stop {
+        case .key:
+            try recorder.start()
+            _ = ask("● Recording. Return when you're done.")
+            samples = recorder.stop()
+        case .quiet:
+            samples = try await recordUntilQuiet(recorder)
+        }
 
         switch Recordings.problem(with: samples) {
         case .micBlocked:
@@ -55,51 +91,103 @@ func record(_ prompt: Prompt, number: String, recorder: Recorder, into recording
             continue
         case nil: break
         }
-
-        let seconds = String(format: "%.1f", Double(samples.count) / Double(Audio.sampleRate))
-        var choice: String?
-        repeat {
-            choice = ask("Got \(seconds) s. Return to keep it, r to record again, s to skip, q to quit:")
-        } while choice.map({ !["", "r", "s", "q"].contains($0) }) ?? false
-        switch choice {
-        case "r": continue
-        case "s": return .skipped
-        case "q", nil: return .quit
-        default: break
-        }
-        try recordings.save(samples, for: prompt)
+        try part.recordings.save(samples, for: prompt, place: part.place)
+        print(String(format: "Saved, %.1f s.", Double(samples.count) / Double(Audio.sampleRate)))
         return .saved
     }
 }
 
-func main() async throws {
-    print(
-        "Recording from the terminal: the first time, macOS asks to let your terminal app use the microphone. Say yes."
-    )
+/// Records every line of `part` in `todo`. False if the user quit.
+func run(_ part: Sitting.Part, todo: [Prompt], recorder: Recorder, saved: inout Int) async throws -> Bool {
+    guard !todo.isEmpty else { return true }
+    print("\n\(part.intro)")
+    var index = 0
+    var last: Prompt?
+    while index < todo.count {
+        let prompt = todo[index]
+        let position = (part.prompts.firstIndex(where: { $0.id == prompt.id }) ?? 0) + 1
+        let take = try await record(
+            prompt, number: "[\(part.name) \(position)/\(part.prompts.count)] \(prompt.id)", part: part,
+            recorder: recorder, canRedoLast: last != nil)
+        switch take {
+        case .quit: return false
+        case .skipped: index += 1
+        case .saved:
+            saved += 1
+            last = prompt
+            index += 1
+        case .redoLast:
+            guard let again = last else { continue }
+            last = nil
+            if try await record(
+                again, number: "Again: \(again.id)", part: part, recorder: recorder, canRedoLast: false) == .quit
+            {
+                return false
+            }
+        }
+    }
+    return true
+}
 
+func main() async throws {
     var arguments = CommandLine.arguments.dropFirst()
+    var evalsPath: String?
     var setPath: String?
-    var count = 20
+    var count: Int?
+    var only: String?
     var redo: String?
     while let argument = arguments.popFirst() {
         switch argument {
+        case "--evals": evalsPath = arguments.popFirst()
         case "--set": setPath = arguments.popFirst()
+        case "--part": only = arguments.popFirst()
         case "--count":
             guard let value = arguments.popFirst().flatMap(Int.init), value > 0 else {
                 throw Failure(description: "--count needs a number, like --count 20")
             }
             count = value
         case "--redo":
-            guard let id = arguments.popFirst() else { throw Failure(description: "--redo needs a prompt id") }
+            guard let id = arguments.popFirst() else { throw Failure(description: "--redo needs a line's id") }
             redo = id
         default:
-            throw Failure(description: "Unknown option \(argument). Use --set <file.json>, --count <n>, --redo <id>.")
+            throw Failure(
+                description:
+                    "Unknown option \(argument). Use --part <name>, --redo <id>, or --set <file.json> --count <n>.")
         }
     }
-    guard let setPath else { throw Failure(description: "Pass the prompts: --set evals/synthetic.json") }
-    let all = try TestSet.load(URL(fileURLWithPath: setPath)).prompts
-    let script = Array(all.prefix(count))
 
+    var sitting: Sitting
+    if let setPath {
+        let set = try TestSet.load(URL(fileURLWithPath: setPath))
+        sitting = Sitting(parts: [
+            Sitting.Part(
+                name: set.name, prompts: Array(set.prompts.prefix(count ?? set.prompts.count)), place: set.place,
+                recordings: .standard, stop: .key, intro: "Read each line as you'd dictate it, then press Return.")
+        ])
+    } else {
+        guard let evalsPath else { throw Failure(description: "Pass the evals folder: --evals evals") }
+        sitting = try Sitting.standard(evals: URL(fileURLWithPath: evalsPath))
+        if let only {
+            let parts = sitting.parts.filter { $0.name == only }
+            guard !parts.isEmpty else {
+                throw Failure(
+                    description: "No part called \(only). Parts: \(sitting.parts.map(\.name).joined(separator: ", "))")
+            }
+            sitting = Sitting(parts: parts)
+        }
+    }
+
+    var todo: [[Prompt]] = try sitting.parts.map { try $0.recordings.toRecord(from: $0.prompts) }
+    if let redo {
+        guard let found = sitting.find(redo) else {
+            let ids = sitting.parts.flatMap { $0.prompts.map(\.id) }
+            throw Failure(description: "No line called \(redo). Ids: \(ids.joined(separator: ", "))")
+        }
+        todo = sitting.parts.map { $0.name == found.part.name ? [found.prompt] : [] }
+    }
+
+    print(
+        "Recording from the terminal: the first time, macOS asks to let your terminal app use the microphone. Say yes.")
     guard await AVCaptureDevice.requestAccess(for: .audio) else {
         throw Failure(
             description: """
@@ -108,39 +196,33 @@ func main() async throws {
                 """)
     }
 
-    let recordings = Recordings.standard
-    let todo: [Prompt]
-    if let redo {
-        guard let prompt = all.first(where: { $0.id == redo }) else {
-            throw Failure(description: "No prompt called \(redo). Ids: \(all.map(\.id).joined(separator: ", "))")
-        }
-        todo = [prompt]
-    } else {
-        todo = try recordings.toRecord(from: script)
-    }
-
-    let recorded = script.count - (try recordings.toRecord(from: script).count)
-    print("Clips are saved in \(recordings.folder.path). They stay on this Mac and never go in the repo.")
-    print("\(recorded) of \(script.count) prompts recorded so far.")
-    if todo.isEmpty {
-        print("\nAll done. Run `just eval --mine` to score them, or `just record-evals --redo <id>` to redo one.")
+    let total = sitting.parts.reduce(0) { $0 + $1.prompts.count }
+    let left = todo.reduce(0) { $0 + $1.count }
+    print("Clips are saved in \(Recordings.standard.folder.path). They stay on this Mac and never go in the repo.")
+    print("\(total - left) of \(total) lines recorded so far.")
+    if left == 0 {
+        print("\nAll done. `just record-evals --redo <id>` records one again.")
         return
+    }
+    if redo == nil, setPath == nil {
+        print(
+            String(
+                format:
+                    "About %.0f minutes for the %d still to go. q stops; running it again picks up where you left off.",
+                sitting.estimatedMinutes * Double(left) / Double(total), left))
     }
 
     let recorder = Recorder()
     var saved = 0
-    for prompt in todo {
-        let position = script.firstIndex(where: { $0.id == prompt.id }).map { $0 + 1 } ?? 0
-        let take = try record(
-            prompt, number: "[\(position)/\(script.count)] \(prompt.id)", recorder: recorder, into: recordings)
-        if take == .quit { break }
-        if take == .saved { saved += 1 }
+    for (part, lines) in zip(sitting.parts, todo) {
+        if try await !run(part, todo: lines, recorder: recorder, saved: &saved) { break }
     }
 
-    let left = try recordings.toRecord(from: script).count
-    print("\nSaved \(saved) this time. \(script.count - left) of \(script.count) recorded.")
-    if left > 0 { print("Run `just record-evals` again to do the other \(left).") }
-    print("Run `just eval --mine` to score your recordings.")
+    let remaining = try sitting.parts.reduce(0) { $0 + (try $1.recordings.toRecord(from: $1.prompts).count) }
+    print("\nSaved \(saved) this time. \(total - remaining) of \(total) recorded.")
+    if remaining > 0 { print("Run `just record-evals` again to do the other \(remaining).") }
+    print("Then: `just eval --mine` scores your dictation, `just eval --mine messy` the messy lines,")
+    print("and research/turn-taking's `turn-bench mine` replays your questions.")
 }
 
 do {

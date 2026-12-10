@@ -240,8 +240,10 @@ speech model once. `--set evals/holdout.json` uses prompts no word list was writ
 and `--set evals/prose.json` checks that everyday sentences come through unchanged.
 `--no-code-words` skips the code-words stage, and `--nearby <file>` uses a file's code names
 as if they were on screen.
-`just record-evals` records your own voice for `just eval --mine`; the clips stay in
-Application Support and never go in the repo.
+`just record-evals` records your own voice in one sitting of about 15 minutes: the 30
+dictation prompts (`just eval --mine`), 40 questions for the assistant (for tuning when it
+decides you've finished, `research/turn-taking`) and 10 messy dictations
+(`just eval --mine messy`). The clips stay in Application Support and never go in the repo.
 
 ### Releases
 

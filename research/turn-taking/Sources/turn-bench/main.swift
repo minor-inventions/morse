@@ -2,6 +2,7 @@
 // No microphone, no permission prompts, no brain calls. See ../../README.md.
 //
 //   swift run -c release turn-bench detect        # end-of-turn rules: delay and cut-offs
+//   swift run -c release turn-bench mine          # Savi's recorded questions (`just record-evals`), every ending
 //   swift run -c release turn-bench turns         # every stage, before and after each change
 //   swift run -c release turn-bench transcripts   # the transcript made at the pause vs at the end
 //   swift run -c release turn-bench connect [n]   # cold vs warm connection to api.openai.com, no key
@@ -44,16 +45,7 @@ case "detect":
             }
         }
     }
-    if let only = environment["TURN_ONLY"] {
-        // "0.7g0.6,0.5g0.6": threshold, g for open-end words, end pause.
-        endings =
-            [.today]
-            + only.split(separator: ",").map { spec in
-                let guarded = spec.contains("g")
-                let parts = spec.split(whereSeparator: { $0 == "g" || $0 == "@" })
-                return Ending(threshold: Float(parts[0])!, finishedPause: Double(parts[1])!, guarded: guarded)
-            }
-    }
+    if let only = environment["TURN_ONLY"] { endings = [.today] + parseEndings(only) }
     print(detectHeader)
     let scores = try await detect(endings: endings, voices: chosenVoices)
     try write(
@@ -66,6 +58,22 @@ case "detect":
                 "missedWakes": $0.missedWakes,
             ] as [String: Any]
         }, to: "detect.json")
+case "fake-mine":
+    guard let folder = arguments.dropFirst().first else { fatalError("fake-mine needs a folder") }
+    try fakeMine(into: URL(fileURLWithPath: folder), voice: environment["TURN_VOICE"] ?? "Samantha")
+case "mine":
+    let scores = try await mine(endings: mineEndings())
+    try write(
+        scores.map {
+            [
+                "ending": $0.ending.description, "finished": $0.finished, "heardFinished": $0.heardFinished,
+                "finishedCut": $0.finishedCut, "paused": $0.paused, "pausedCut": $0.pausedCut,
+                "endMedianMs": $0.delays.isEmpty ? -1 : Int(median($0.delays) * 1000),
+                "endP90Ms": $0.delays.isEmpty ? -1 : Int(percentile($0.delays, 0.9) * 1000),
+                "waitMedianMs": $0.waits.isEmpty ? -1 : Int(median($0.waits) * 1000),
+                "waitP90Ms": $0.waits.isEmpty ? -1 : Int(percentile($0.waits, 0.9) * 1000),
+            ] as [String: Any]
+        }, to: "mine.json")
 case "turns":
     try await turns(voices: Array(voices.prefix(Int(environment["TURN_VOICES"] ?? "") ?? 3)))
 case "transcripts":
@@ -73,5 +81,5 @@ case "transcripts":
 case "connect":
     await connect(times: Int(arguments.dropFirst().first ?? "") ?? 8)
 default:
-    print("turn-bench detect | turns | transcripts | connect [n]")
+    print("turn-bench detect | mine | turns | transcripts | connect [n] | probe")
 }

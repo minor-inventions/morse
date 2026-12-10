@@ -31,6 +31,7 @@ import MorseSpeech
 // --no-code-words  skip the code-words stage, to see what it adds.
 // --no-near-misses skip matching near misses of the project's and the screen's names.
 // --mine      your own recordings from `just record-evals` instead (Application Support).
+//             `--mine messy` scores your messy dictations, `--mine questions` your questions.
 // --json      also write the summary as JSON, for `just scoreboard`.
 // --cleanup   also send each prompt through the cleanup model picked in Morse's Settings
 //             (a fraction of a cent), and score the replies and the meaning guard. The key
@@ -139,7 +140,12 @@ func main() async throws {
             }
             model = picked
         case "--mine":
-            let mine = Recordings.standard
+            // `--mine messy` (or `questions`): another part of the sitting.
+            var mine = Recordings.standard
+            if let part = arguments.first, ["messy", "questions"].contains(part) {
+                arguments.removeFirst()
+                mine = mine.part(part)
+            }
             guard mine.exists else {
                 throw Failure(description: "No recordings yet. Run `just record-evals` first.")
             }

@@ -48,4 +48,20 @@ public struct Prompt: Codable, Sendable {
     public var codeWords: [String]
     /// For cleanup sets: "skip" if the text needs no cleanup, "clean" if it does.
     public var cleanup: String?
+    /// For spoken questions: the words said before a pause that isn't the end, as in
+    /// "how do I… export this". The turn must not end in that pause (`turn-bench mine`).
+    public var pauseAfter: String?
+
+    public init(
+        id: String, say: String?, audio: String?, expected: String, codeWords: [String], cleanup: String? = nil,
+        pauseAfter: String? = nil
+    ) {
+        self.id = id
+        self.say = say
+        self.audio = audio
+        self.expected = expected
+        self.codeWords = codeWords
+        self.cleanup = cleanup
+        self.pauseAfter = pauseAfter
+    }
 }
