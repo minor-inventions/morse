@@ -172,6 +172,35 @@ come from the spec (#3, #12): text within 0.3 s, cleaned text within 1.5 s. Accu
 are 0.3.4's numbers plus one point of WER, and no more code-word prompts wrong. A budget
 changes in its own PR that says why, never in the release PR that would have failed it.
 
+## Savi's voice
+
+His own recordings (`just record-evals`, 2026-12-10: his mic, his room), Parakeet Clean, on
+`c618cc6`, with `just eval --mine` and `just eval --mine messy`. The `say` column is the
+same 30 prompts from the latest Parakeet row above. Not produced by `just scoreboard` yet.
+
+| Same 30 dictation prompts | `say` voices | Savi |
+|---|---|---|
+| WER (%) | 13.9 | **24.5** |
+| WER outside code words (%) | 3.1 | 6.1 |
+| Code words written wrong (heard right) | 9 | 8 |
+| Code words misheard | 6 | **13** |
+| Prompts with every code word right | 16 of 30 | 13 of 30 |
+| Transcription, median ms per clip | — | 75 |
+
+| His 10 messy dictations (`evals/mine-messy.json`) | Savi |
+|---|---|
+| WER against the clean text (%) | 27.2 |
+| Gate: sent to cleanup | 3 of 10 |
+| Gate missed (skipped, still messy as heard) | **4 of 10** |
+
+What his voice changes: writing code words is no worse than with `say` (8 against 9), but
+hearing them is twice as bad (13 misheard against 6): "npm" as "N.t.pip", "xcodegen" as "X
+COJO", "fyi.savi.morse" as "f yi.stabi. morse". Plain English holds up (6.1% WER outside
+code words). So on his voice the gains are in hearing names: the word list and near-miss
+matching, or a model that hears his accent better, not in the writing rules. The gate let 7
+of his 10 messy lines skip cleanup, and 4 of those were still messy as heard, so the gate is
+too lenient for how he talks. Each prompt is one take, run once.
+
 ## What the eval set can't tell us yet
 
 Every clip is a `say` voice reading a script. That's fine for catching a regression from one

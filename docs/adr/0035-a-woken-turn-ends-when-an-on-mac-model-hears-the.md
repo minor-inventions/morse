@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-08
 deciders: [Savi]
-note: "Savi hand-tested and accepted on 2026-12-09. 2026-12-10: Savi turned the speculative start on by default (decision 6), through the Chief session, after docs/research/assistant-latency.md measured about 0.3 s saved and about $0.0004 per cancelled request; `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO` turns it off. Bar for the next two weeks: median wait ≤ 1.4 s and p90 ≤ 2.2 s on his own turns (`just turn-times`) by 2026-12-24."
+note: "Savi hand-tested and accepted on 2026-12-09. 2026-12-10: Savi turned the speculative start on by default (decision 6), through the Chief session, after docs/research/assistant-latency.md measured about 0.3 s saved and about $0.0004 per cancelled request; `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO` turns it off. Bar for the next two weeks: median wait ≤ 1.4 s and p90 ≤ 2.2 s on his own turns (`just turn-times`) by 2026-12-24. Tuned on 2026-12-10 on Savi's own 40 recorded questions (research/turn-taking `mine`): Smart Turn's threshold 0.7 → 0.9 (`SmartTurn.defaultThreshold`), and talking counts from 0.004 instead of 0.01 (`DictationEnd.speakingFloor`; twice the room still wins), because his quiet last words were heard as the pause and 5 of 29 finished questions lost them. Now 27 of 29 end at 0.6 s, none lose words, 2 of 10 thinking pauses are cut (was 1). The quick pause stays 0.6 s. Estimated wait with the early start: 1.38 s median and p90."
 area: [speech, performance, dependencies, network, privacy, pipeline]
 extends: [0018, 0020, 0024, 0025, 0026, 0027]
 related: [0006, 0016, 0023, 0031]

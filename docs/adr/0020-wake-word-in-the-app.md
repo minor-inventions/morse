@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-08
-note: "Savi accepted on 2026-12-09: ONNX Runtime as a dependency and the app growing from 32 MB to 70 MB."
+note: "Savi accepted on 2026-12-09: ONNX Runtime as a dependency and the app growing from 32 MB to 70 MB. 2026-12-10: after the wake phrase, quiet now means below 0.004 (was `Audio.quiet`, 0.01) or twice the room's level, whichever is higher (`DictationEnd.speakingFloor`): on Savi's mic his last words came in under 0.01 and were heard as the pause (ADR 0035's note, research/turn-taking `mine`). After the key, with no room measured, it stays `Audio.quiet`."
 deciders: [coordinator, Savi]
 area: [privacy, speech, permissions, performance]
 extends: [0018]

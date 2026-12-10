@@ -72,8 +72,10 @@ case "mine":
                 "endP90Ms": $0.delays.isEmpty ? -1 : Int(percentile($0.delays, 0.9) * 1000),
                 "waitMedianMs": $0.waits.isEmpty ? -1 : Int(median($0.waits) * 1000),
                 "waitP90Ms": $0.waits.isEmpty ? -1 : Int(percentile($0.waits, 0.9) * 1000),
+                "earlyWaitMedianMs": $0.earlyWaits.isEmpty ? -1 : Int(median($0.earlyWaits) * 1000),
+                "earlyWaitP90Ms": $0.earlyWaits.isEmpty ? -1 : Int(percentile($0.earlyWaits, 0.9) * 1000),
             ] as [String: Any]
-        }, to: "mine.json")
+        }, to: environment["TURN_SCORES"] == nil ? "mine.json" : "mine-\(environment["TURN_MODEL"] ?? "sava").json")
 case "turns":
     try await turns(voices: Array(voices.prefix(Int(environment["TURN_VOICES"] ?? "") ?? 3)))
 case "transcripts":

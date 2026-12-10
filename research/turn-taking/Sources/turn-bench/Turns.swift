@@ -63,7 +63,7 @@ struct Stages {
 @MainActor
 func turns(voices: [String]) async throws {
     let ending = Ending(
-        threshold: Float(environment["TURN_THRESHOLD"] ?? "") ?? 0.7,
+        threshold: Float(environment["TURN_THRESHOLD"] ?? "") ?? SmartTurn.defaultThreshold,
         finishedPause: Double(environment["TURN_PAUSE"] ?? "") ?? DictationEnd.quickPause,
         guarded: environment["TURN_UNGUARDED"] == nil)
     print(

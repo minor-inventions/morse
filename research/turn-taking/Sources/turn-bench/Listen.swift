@@ -14,14 +14,23 @@ struct Ending: Hashable, CustomStringConvertible {
     var finishedPause = DictationEnd.quickPause
     /// Also require the transcript made in the pause not to stop on "and", "um", "to" (`OpenEnd`).
     var guarded = false
+    /// The quietest slice that counts as talking (`DictationEnd.speakingFloor`).
+    var floor = DictationEnd.speakingFloor
 
     static let today = Ending(threshold: nil)
     var description: String {
-        guard let threshold else { return "2 s pause (today)" }
+        guard let threshold else {
+            return floor == DictationEnd.speakingFloor ? "2 s pause only" : "2 s pause only, talking from \(floor)"
+        }
         if threshold == 0 { return "plain \(finishedPause) s pause, no model" }
-        return "Smart Turn ≥ \(threshold)\(guarded ? " + open-end words" : ""), end at \(Int(finishedPause * 1000)) ms"
+        let soft = floor == DictationEnd.speakingFloor ? "" : ", talking from \(floor)"
+        return "\(turnModelName) ≥ \(threshold)\(guarded ? " + open-end words" : ""), end at \(Int(finishedPause * 1000)) ms\(soft)"
     }
 }
+
+/// The end-of-turn model the bench asks: Smart Turn, or another's scores (`TURN_SCORES`).
+let turnModelName =
+    environment["TURN_SCORES"] == nil ? "Smart Turn" : (environment["TURN_MODEL"] ?? "sava") == "sava" ? "SAVA" : "Haku"
 
 struct Listened {
     /// Seconds into the clip.
@@ -50,6 +59,12 @@ final class Judge {
     private var memo: [String: (Float, Double)] = [:]
     private var texts: [String: String] = [:]
     private(set) var runs: [Double] = []
+    /// Another model's scores, by the same keys, in place of `model` (`turn-bench mine` with
+    /// `TURN_SCORES`), and how long that model is taken to need for an answer.
+    var table: [String: Float]?
+    var tableSeconds = 0.04
+    /// Called with each window the model is asked about, by key (`TURN_DUMP`).
+    var onJudge: ((String, [Float]) throws -> Void)?
 
     init(_ model: any TurnDetector, speech: (any SpeechToText)? = nil) {
         self.model = model
@@ -66,6 +81,12 @@ final class Judge {
 
     func probability(_ samples: [Float], key: String) throws -> (Float, Double) {
         if let known = memo[key] { return known }
+        try onJudge?(key, samples)
+        if let table {
+            guard let p = table[key] else { fatalError("No score for \(key) in TURN_SCORES: dump again.") }
+            memo[key] = (p, tableSeconds)
+            return (p, tableSeconds)
+        }
         let started = ContinuousClock.now
         let p = try model.finished(samples)
         let seconds = Double(started.duration(to: .now).milliseconds) / 1000
@@ -94,7 +115,7 @@ func listen(_ samples: [Float], wake: Int, key: String, ending: Ending, judge: J
     let recordingStart = max(0, wake - Int(1.5 * Double(rate)))
     var end = DictationEnd(
         started: started, background: background(samples, before: wake), judging: ending.threshold != nil,
-        finishedPause: ending.finishedPause)
+        finishedPause: ending.finishedPause, floor: ending.floor)
     var result = Listened(wake: started, lastSpeech: started, end: Double(samples.count) / Double(rate))
     var pending: (pause: Int, complete: Bool, at: Double)?
     var finishedAt: Double?
