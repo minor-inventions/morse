@@ -37,7 +37,8 @@ func shown(_ prompt: Prompt) -> String {
 }
 
 /// Records until `TakeEnd` says the take is over: the last word and 2.5 s of quiet.
-func recordUntilQuiet(_ recorder: Recorder) async throws -> [Float] {
+/// Nil, after saying why, when nothing was said or the question ran past 20 s.
+func recordUntilQuiet(_ recorder: Recorder) async throws -> [Float]? {
     try recorder.start()
     print("● Recording. Say it, then stay quiet; it stops by itself.")
     var end = TakeEnd()
@@ -51,7 +52,16 @@ func recordUntilQuiet(_ recorder: Recorder) async throws -> [Float] {
         heard = elapsed
         if end.heard(loudness: Audio.loudness(recorder.recent(seconds: slice)), at: elapsed) { break }
     }
-    return recorder.stop()
+    let samples = recorder.stop()
+    if !end.heardSpeech {
+        print("I didn't hear anything for \(Int(TakeEnd.nothingSaid)) s. Let's try again.")
+        return nil
+    }
+    if end.ranOut {
+        print("That ran to \(Int(TakeEnd.longest)) s without a long enough pause at the end. Let's try again.")
+        return nil
+    }
+    return samples
 }
 
 /// Records one line until it's saved, skipped or the user quits.
@@ -75,7 +85,8 @@ func record(
             _ = ask("● Recording. Return when you're done.")
             samples = recorder.stop()
         case .quiet:
-            samples = try await recordUntilQuiet(recorder)
+            guard let heard = try await recordUntilQuiet(recorder) else { continue }
+            samples = heard
         }
 
         switch Recordings.problem(with: samples) {
@@ -97,12 +108,16 @@ func record(
     }
 }
 
+/// The line saved last, which `r` records again, across parts too.
+typealias Last = (part: Sitting.Part, prompt: Prompt)
+
 /// Records every line of `part` in `todo`. False if the user quit.
-func run(_ part: Sitting.Part, todo: [Prompt], recorder: Recorder, saved: inout Int) async throws -> Bool {
+func run(_ part: Sitting.Part, todo: [Prompt], recorder: Recorder, saved: inout Int, last: inout Last?)
+    async throws -> Bool
+{
     guard !todo.isEmpty else { return true }
     print("\n\(part.intro)")
     var index = 0
-    var last: Prompt?
     while index < todo.count {
         let prompt = todo[index]
         let position = (part.prompts.firstIndex(where: { $0.id == prompt.id }) ?? 0) + 1
@@ -114,16 +129,17 @@ func run(_ part: Sitting.Part, todo: [Prompt], recorder: Recorder, saved: inout 
         case .skipped: index += 1
         case .saved:
             saved += 1
-            last = prompt
+            last = (part, prompt)
             index += 1
         case .redoLast:
             guard let again = last else { continue }
-            last = nil
-            if try await record(
-                again, number: "Again: \(again.id)", part: part, recorder: recorder, canRedoLast: false) == .quit
-            {
-                return false
-            }
+            if part.name != again.part.name { print("\n\(again.part.intro)") }
+            let take = try await record(
+                again.prompt, number: "Again: \(again.prompt.id)", part: again.part, recorder: recorder,
+                canRedoLast: false)
+            if take == .quit { return false }
+            if take == .saved { saved += 1 }
+            if part.name != again.part.name { print("\n\(part.intro)") }
         }
     }
     return true
@@ -214,9 +230,11 @@ func main() async throws {
 
     let recorder = Recorder()
     var saved = 0
+    var last: Last?
     for (part, lines) in zip(sitting.parts, todo) {
-        if try await !run(part, todo: lines, recorder: recorder, saved: &saved) { break }
+        if try await !run(part, todo: lines, recorder: recorder, saved: &saved, last: &last) { break }
     }
+    if let last { print("\nTo redo the last one: `just record-evals --redo \(last.prompt.id)`.") }
 
     let remaining = try sitting.parts.reduce(0) { $0 + (try $1.recordings.toRecord(from: $1.prompts).count) }
     print("\nSaved \(saved) this time. \(total - remaining) of \(total) recorded.")

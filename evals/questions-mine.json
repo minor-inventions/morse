@@ -195,21 +195,21 @@
     {
       "id": "ask-how-do-i",
       "say": "Hey Jarvis, how do I… get this into the other doc?",
-      "expected": "How do I, get this into the other doc?",
+      "expected": "How do I get this into the other doc?",
       "codeWords": [],
       "pauseAfter": "how do I"
     },
     {
       "id": "ask-difference-between",
       "say": "Hey Jarvis, what's the difference between… these two settings?",
-      "expected": "What's the difference between, these two settings?",
+      "expected": "What's the difference between these two settings?",
       "codeWords": [],
       "pauseAfter": "what's the difference between"
     },
     {
       "id": "ask-why-is-the",
       "say": "Hey Jarvis, why is the… sidebar empty?",
-      "expected": "Why is the, sidebar empty?",
+      "expected": "Why is the sidebar empty?",
       "codeWords": [],
       "pauseAfter": "why is the"
     },
@@ -223,7 +223,7 @@
     {
       "id": "ask-better-to",
       "say": "Hey Jarvis, is it better to… reply now or wait?",
-      "expected": "Is it better to, reply now or wait?",
+      "expected": "Is it better to reply now or wait?",
       "codeWords": [],
       "pauseAfter": "is it better to"
     },
@@ -244,7 +244,7 @@
     {
       "id": "ask-check-the",
       "say": "Hey Jarvis, can you check the… numbers in this table?",
-      "expected": "Can you check the, numbers in this table?",
+      "expected": "Can you check the numbers in this table?",
       "codeWords": [],
       "pauseAfter": "can you check the"
     },

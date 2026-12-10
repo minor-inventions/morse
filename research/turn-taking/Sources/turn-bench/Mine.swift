@@ -57,13 +57,19 @@ func mineClips(_ recordings: Recordings = mineRecordings) throws -> [MineClip] {
         guard !tail.isEmpty else { return nil }
         let samples =
             (0..<rate).map { tail[$0 % tail.count] } + take + (0..<(3 * rate)).map { tail[$0 % tail.count] }
-        // His last word: the last 100 ms slice louder than twice the room before it.
+        // His last word: the end of the last run of two or more 100 ms slices louder than
+        // twice the room before it (`DictationEnd`'s rule for speaking), so a lone click or
+        // cough in the quiet tail isn't taken for a word.
         let step = rate / 10
         let speaking = max(Audio.quiet, background(samples, before: rate) * 2)
-        let lastLoud = Array(stride(from: rate, to: rate + take.count - step, by: step)).last {
-            Audio.loudness(Array(samples[$0..<($0 + step)])) >= speaking
+        let loud = Array(stride(from: rate, to: rate + take.count - step, by: step)).map {
+            ($0, Audio.loudness(Array(samples[$0..<($0 + step)])) >= speaking)
         }
-        guard let lastLoud else { return nil }
+        let lastLoud = loud.indices.dropFirst().last { loud[$0].1 && loud[$0 - 1].1 }.map { loud[$0].0 }
+        guard let lastLoud else {
+            print("  skipped \(prompt.id): no speech found in it")
+            return nil
+        }
         return MineClip(
             id: prompt.id, paused: prompt.pauseAfter != nil, samples: samples,
             speechEnd: Double(lastLoud + step) / Double(rate))
@@ -103,21 +109,34 @@ func mine(endings: [Ending]) async throws -> [MineScore] {
     let judge = Judge(try SmartTurn(), speech: try await ParakeetSpeech.load(.standard))
     var wakes: [String: Int] = [:]
     var missed: [String] = []
+    var soft: [String] = []
     for clip in clips {
-        // The app's threshold first; a lower one so a soft "Hey Jarvis" still gets scored.
-        let found =
-            try detector.wakes(in: clip.samples, threshold: WakeModel.bundled.threshold, step: rate / 10).first
-            ?? detector.wakes(in: clip.samples, threshold: 0.2, step: rate / 10).first
-        if let found { wakes[clip.id] = found } else { missed.append(clip.id) }
+        // The app's threshold first; a lower one so a soft "Hey Jarvis" still gets scored
+        // (listed, since the app wouldn't have woken on it).
+        if let found = try detector.wakes(in: clip.samples, threshold: WakeModel.bundled.threshold, step: rate / 10)
+            .first
+        {
+            wakes[clip.id] = found
+        } else if let found = try detector.wakes(in: clip.samples, threshold: 0.2, step: rate / 10).first {
+            wakes[clip.id] = found
+            soft.append(clip.id)
+        } else {
+            missed.append(clip.id)
+        }
     }
     let after = afterEnd()
     print(
         "clips: \(clips.count) (\(clips.filter(\.paused).count) with a thinking pause); wake word missed in \(missed.count)"
             + (missed.isEmpty ? "" : ": \(missed.joined(separator: ", "))"))
+    if !soft.isEmpty {
+        print("Woken only below the app's threshold (scored anyway): \(soft.joined(separator: ", "))")
+    }
     print(
         after.isEmpty
             ? "No real turns on this Mac yet, so no whole-wait estimate (or set TURN_AFTER=<seconds>)."
-            : "Time after the end, from \(after.count) real turns: median \(Int(median(after) * 1000)) ms")
+            : environment["TURN_AFTER"] != nil
+                ? "Time after the end: TURN_AFTER, \(Int(after[0] * 1000)) ms"
+                : "Time after the end, from \(after.count) real turns: median \(Int(median(after) * 1000)) ms")
     print(mineHeader(after: !after.isEmpty))
     var scores: [MineScore] = []
     for ending in endings {

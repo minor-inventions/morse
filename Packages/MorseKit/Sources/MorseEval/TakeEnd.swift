@@ -20,6 +20,9 @@ public struct TakeEnd: Sendable {
 
     public init() {}
 
+    /// Stopped at `longest` while still talking: the end of what was said is missing.
+    public private(set) var ranOut = false
+
     /// Whether anything louder than the room was heard.
     public var heardSpeech: Bool { lastLoud != nil }
 
@@ -29,9 +32,13 @@ public struct TakeEnd: Sendable {
     /// One slice heard, ending at `time` seconds into the take. True when the take is over.
     public mutating func heard(loudness: Float, at time: Double) -> Bool {
         let slack = 1e-6
-        roomLevel = min(roomLevel, loudness)
+        // Zero is an empty slice (no audio arrived yet), not a silent room.
+        if loudness > 0 { roomLevel = min(roomLevel, loudness) }
         if loudness >= speaking { lastLoud = time }
-        if time >= Self.longest - slack { return true }
+        if time >= Self.longest - slack {
+            ranOut = lastLoud.map { time - $0 < Self.quietAfter } ?? false
+            return true
+        }
         guard let lastLoud else { return time >= Self.nothingSaid - slack }
         return time - lastLoud >= Self.quietAfter - slack
     }

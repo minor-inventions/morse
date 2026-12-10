@@ -140,14 +140,19 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
             time += 1
         }
         #expect(abs((capped ?? 0) - TakeEnd.longest) < 0.05)
+        #expect(talker.ranOut)
+        #expect(!silent.ranOut)
     }
 
     @Test("In a noisy room, speech is judged against the room's own level")
     func noisyRoom() {
         var end = TakeEnd()
+        // The first check often comes before any audio has arrived: an empty slice reads 0.
+        let emptyEnded = end.heard(loudness: 0, at: 0.1)
+        #expect(!emptyEnded)
         // A loud room (0.02, above `Audio.quiet`) for half a second, then quiet-ish talk above it.
-        #expect(feed(&end, level: 0.02, seconds: 0.5, from: 0) == nil)
-        #expect(feed(&end, level: 0.08, seconds: 1, from: 0.5) == nil)
+        #expect(feed(&end, level: 0.02, seconds: 0.5, from: 0.1) == nil)
+        #expect(feed(&end, level: 0.08, seconds: 0.9, from: 0.6) == nil)
         let stopped = feed(&end, level: 0.02, seconds: 4, from: 1.5)
         #expect(abs((stopped ?? 0) - 4.0) < 0.05)
     }
