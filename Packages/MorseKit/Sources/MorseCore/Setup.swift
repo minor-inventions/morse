@@ -26,4 +26,12 @@ public struct Setup: Equatable, Sendable {
     public static func opensAtLaunch(hasDictated: Bool, shown: Bool) -> Bool {
         !hasDictated && !shown
     }
+
+    /// What the try-it page says before anything is typed. While the speech model is still
+    /// arriving, the key would do nothing yet, so it says how far along it is first.
+    public static func tryIt(key: String?, download: Pill.Download?) -> String {
+        let key = key ?? "your key"
+        guard let download else { return "Hold \(key) and say anything." }
+        return "\(download.message). Then hold \(key) and say anything."
+    }
 }

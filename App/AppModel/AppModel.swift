@@ -342,5 +342,7 @@ final class AppModel {
         /// Snapshots only: the setup screen's state, and what's on its try-it page.
         var snapshotSetup: Setup?
         var snapshotTried: String?
+        /// Snapshots only: the speech model download the setup screen waits on.
+        var snapshotDownload: Pill.Download?
     #endif
 }

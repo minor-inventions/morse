@@ -114,7 +114,7 @@ struct SetupView: View {
                 .accessibilityLabel("Try it")
                 .overlay(alignment: .topLeading) {
                     if triedText().wrappedValue.isEmpty {
-                        Text("Hold \(model.holdKey ?? "your key") and say anything.")
+                        Text(Setup.tryIt(key: model.holdKey, download: download))
                             .font(Look.reading)
                             .foregroundStyle(Look.quiet)
                             .padding(.leading, 5)
@@ -129,6 +129,14 @@ struct SetupView: View {
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Look.rule, lineWidth: 0.5))
         // Starts just under the mark, as it did under the pen mark (22 pt tall, 24 pt down).
         .padding(.top, Look.pageTop + Self.markHeight + 2)
+    }
+
+    /// The first-time download, if the speech model is still arriving.
+    private var download: Pill.Download? {
+        #if DEBUG
+            if let shown = model.snapshotDownload { return shown }
+        #endif
+        return model.download
     }
 
     private func triedText() -> Binding<String> {
