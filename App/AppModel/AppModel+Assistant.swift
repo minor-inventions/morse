@@ -79,6 +79,8 @@ extension AppModel {
             guard var seen = ScreenReader.read(front) else { return nil }
             if pictures, let pid = front.pid { seen.picture = await ScreenPicture.capture(pid: pid) }
             if numbered { seen.numbered = NumberedPicture.draw(seen) }
+            // The brain's copy is smaller, for a quicker first word; the locator keeps this one.
+            seen.shrinkForBrain()
             return seen
         }
     }

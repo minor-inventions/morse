@@ -101,7 +101,9 @@ Mac), which starts speaking sooner. Or pick Fish Audio under Voice and paste you
 sentence of the answer goes to Fish Audio as text to be spoken, in its default voice, one
 of yours, or any voice ID from its library. If Fish Audio fails (a bad key, no network, out
 of credit), your Mac's voice says so in one line and finishes the answer
-([ADR 0033](docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md)). "Also send a picture of the window" adds a screenshot to each question; it's off
+([ADR 0033](docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md)). "Also send a picture of the window" adds a screenshot to each question (768 pixels on
+its longest side, for a quicker answer; the full-size one is used only on your Mac, to find
+things it points at); it's off
 by default and asks for Screen Recording only when you turn it on. With a password field or
 password manager in front, Morse reads and sends nothing. Questions and answers show in Home
 like dictations; what was on screen is never kept

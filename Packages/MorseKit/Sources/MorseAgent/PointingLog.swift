@@ -92,6 +92,8 @@ public enum DebugSnapshot {
         public var app: String
         public var window: Box?
         public var pictureSize: [Double]?
+        /// The copy the brain got, when smaller: a pixel spot is in its pixels.
+        public var sentPictureSize: [Double]?
         public var elements: [Element]
         public var lines: [Line]
         public var references: [Reference]
@@ -113,6 +115,7 @@ public enum DebugSnapshot {
         return Record(
             app: screen.app, window: screen.window.map(Record.Box.init),
             pictureSize: screen.pictureSize.map { [$0.width, $0.height] },
+            sentPictureSize: screen.forBrain == nil ? nil : screen.sentPictureSize.map { [$0.width, $0.height] },
             elements: screen.elements.map {
                 Record.Element(id: $0.id, role: $0.role, label: $0.label, frame: Record.Box($0.frame))
             },
@@ -141,7 +144,9 @@ public enum DebugSnapshot {
         -> URL?
     {
         guard let record = await record(log), let screen = log.seen else { return nil }
-        return write(record, picture: screen.picture, sent: screen.numbered, to: folder, keep: keep, now: now)
+        return write(
+            record, picture: screen.picture, sent: screen.sentPicture == screen.picture ? nil : screen.sentPicture,
+            to: folder, keep: keep, now: now)
     }
 
     @discardableResult
@@ -163,7 +168,7 @@ public enum DebugSnapshot {
                     try drawn.write(to: turn.appending(path: "boxes.png"))
                 }
             }
-            if let sent { try sent.write(to: turn.appending(path: "sent-numbered.jpg")) }
+            if let sent { try sent.write(to: turn.appending(path: "sent.jpg")) }
         } catch {
             return nil
         }
