@@ -1,0 +1,6082 @@
+[
+  {
+    "id": "human_fin_001",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and i'm not sure what type of battery it requires or how to open the casing without damaging the plastic",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.74335,
+      "scicom": 0.03919,
+      "haku": 0.97736,
+      "p99lab": 0.669,
+      "sava": 0.89535,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_002",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "the typical timeline for the appeals process and the specific documentation that is generally required for consideration",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98801,
+      "scicom": 0.94884,
+      "haku": 0.99374,
+      "p99lab": 0.55692,
+      "sava": 0.99788,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_003",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 5.39,
+    "ref_text": null,
+    "parakeet_text": "find a good home organizer who specializes in small spaces",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98891,
+      "scicom": 0.88957,
+      "haku": 0.95303,
+      "p99lab": 0.74932,
+      "sava": 0.9971,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_004",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 2.303,
+    "ref_text": null,
+    "parakeet_text": "connection lost",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98891,
+      "scicom": 0.92264,
+      "haku": 0.99726,
+      "p99lab": 0.753,
+      "sava": 0.99802,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_005",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and what time does the next train leave in both spoken japanese and also written french from me",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98015,
+      "scicom": 0.29709,
+      "haku": 0.81147,
+      "p99lab": 0.72039,
+      "sava": 0.68068,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_006",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "electronics they make the marines and computer screen top cost in its purchase automation to the anti coatings on the surfaces",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96472,
+      "scicom": 0.01378,
+      "haku": 0.98889,
+      "p99lab": 0.62932,
+      "sava": 0.98376,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_007",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.746,
+    "ref_text": null,
+    "parakeet_text": "add milk eggs and bread",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.81112,
+      "scicom": 0.85683,
+      "haku": 0.85988,
+      "p99lab": 0.00434,
+      "sava": 0.88375,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_008",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 4.147,
+    "ref_text": null,
+    "parakeet_text": "explain newton's first law of motion",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98933,
+      "scicom": 0.89359,
+      "haku": 0.99806,
+      "p99lab": 0.42563,
+      "sava": 0.999,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_009",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "republic with a particular emphasis on historical forms and concept of the ideal philosopher king",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98232,
+      "scicom": 0.01865,
+      "haku": 0.99279,
+      "p99lab": 0.85727,
+      "sava": 0.99877,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_010",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "i need to schedule a mandatory smog check for my car before my registration expires at the end of the month please find a certified station nearby",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.93083,
+      "scicom": 0.86942,
+      "haku": 0.91335,
+      "p99lab": 0.28299,
+      "sava": 0.99866,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_011",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "spouse with a budget under one hundred dollars that doesn't involve any jewelry or common clothing items",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98652,
+      "scicom": 0.68017,
+      "haku": 0.99061,
+      "p99lab": 0.05064,
+      "sava": 0.93158,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_012",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "to the pre license and the engravely long distance migration of the final adult butterfly stage",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98891,
+      "scicom": 0.01267,
+      "haku": 0.99806,
+      "p99lab": 0.43481,
+      "sava": 0.98782,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_013",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "weather and climate with clear examples that illustrate how one is a short term condition and the other is not",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.68735,
+      "scicom": 0.0162,
+      "haku": 0.95541,
+      "p99lab": 0.15384,
+      "sava": 0.99581,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_014",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "boot past the initial startup screen i'm concerned it might have a hard drive failure",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98299,
+      "scicom": 0.87864,
+      "haku": 0.99522,
+      "p99lab": 0.06243,
+      "sava": 0.97332,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_015",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "i believe i have been currently here for a premium channel package",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.83409,
+      "scicom": 0.85438,
+      "haku": 0.9856,
+      "p99lab": 0.27041,
+      "sava": 0.9669,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_016",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "device because it has become unresponsive to commands and has failed to connect to the wireless internet network",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.94458,
+      "scicom": 0.85865,
+      "haku": 0.50329,
+      "p99lab": 0.42382,
+      "sava": 0.9495,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_017",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "plan from cudding including how to make the card and what kind of routine medium works best",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.23476,
+      "scicom": 0.83208,
+      "haku": 0.93077,
+      "p99lab": 0.10014,
+      "sava": 0.94989,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_018",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "he spent all when all the devices working perfectly provide a list of common classes",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98015,
+      "scicom": 0.01324,
+      "haku": 0.65569,
+      "p99lab": 0.62379,
+      "sava": 0.9987,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_019",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.90422,
+      "scicom": 0.14962,
+      "haku": 0.98342,
+      "p99lab": 0.7937,
+      "sava": 0.99706,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_020",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.259,
+    "ref_text": null,
+    "parakeet_text": "yes that is correct",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97855,
+      "scicom": 0.01279,
+      "haku": 0.99317,
+      "p99lab": 0.76876,
+      "sava": 0.99976,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_021",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "character analyst of prospero and his motivations for seeking out his revenge",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98162,
+      "scicom": 0.8658,
+      "haku": 0.99772,
+      "p99lab": 0.0966,
+      "sava": 0.99757,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_022",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "united states citizen planning a two week tourist trip to japan including any necessary visa or health documentation right now",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98486,
+      "scicom": 0.10092,
+      "haku": 0.98281,
+      "p99lab": 0.70697,
+      "sava": 0.9994,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_023",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "both highly secure and memorable could you give me some strategies for making one that meets all the typical security requirements",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98364,
+      "scicom": 0.03869,
+      "haku": 0.99889,
+      "p99lab": 0.47797,
+      "sava": 0.99916,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_024",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 2.493,
+    "ref_text": null,
+    "parakeet_text": "the invoice is incorrect",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98933,
+      "scicom": 0.95544,
+      "haku": 0.99423,
+      "p99lab": 0.50352,
+      "sava": 0.99975,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_025",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "disconnected from the internet and i've already tried rebooting both it and the router what are the next advanced troubleshooting steps i should attempt",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98801,
+      "scicom": 0.16338,
+      "haku": 0.99805,
+      "p99lab": 0.68371,
+      "sava": 0.99964,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_026",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 4.996,
+    "ref_text": null,
+    "parakeet_text": "the person who plays a part in a movie",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98486,
+      "scicom": 0.01467,
+      "haku": 0.84488,
+      "p99lab": 0.22519,
+      "sava": 0.9989,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_027",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "model of refrigerator and i need one that can be delivered within the next two business days if at all possible",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.92559,
+      "scicom": 0.16637,
+      "haku": 0.99166,
+      "p99lab": 0.72092,
+      "sava": 0.99698,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_028",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "issue in my apartment unit that has not been adequately addressed despite my multiple prior requests",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96853,
+      "scicom": 0.02065,
+      "haku": 0.98225,
+      "p99lab": 0.48502,
+      "sava": 0.997,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_029",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 2.687,
+    "ref_text": null,
+    "parakeet_text": "yes please proceed",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98933,
+      "scicom": 0.9682,
+      "haku": 0.99112,
+      "p99lab": 0.55484,
+      "sava": 0.99899,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_030",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and i will like a simple template that is professional polite and maintains is a positive",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.53931,
+      "scicom": 0.05087,
+      "haku": 0.48491,
+      "p99lab": 0.03057,
+      "sava": 0.63115,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_031",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.618,
+    "ref_text": null,
+    "parakeet_text": "how does a beating make",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.86427,
+      "scicom": 0.89847,
+      "haku": 0.98269,
+      "p99lab": 0.44711,
+      "sava": 0.99961,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_032",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 6.2,
+    "ref_text": null,
+    "parakeet_text": "please explain the primary difference between the traditional ira and a roth ira for retirement savings",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.77224,
+      "scicom": 0.71436,
+      "haku": 0.89895,
+      "p99lab": 0.38899,
+      "sava": 0.96792,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_033",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "spells it difficult word on a monopoly for me so i can write it down correctly for my notes",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97194,
+      "scicom": 0.02381,
+      "haku": 0.99411,
+      "p99lab": 0.38198,
+      "sava": 0.88923,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_034",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 2.279,
+    "ref_text": null,
+    "parakeet_text": "add an add symbol",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98599,
+      "scicom": 0.88003,
+      "haku": 0.95494,
+      "p99lab": 0.56138,
+      "sava": 0.97446,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_035",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "who use ideas for fifteen with their anniversary i go beyond the traditional go theme and is suitable for a cop that has everything",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.93333,
+      "scicom": 0.90384,
+      "haku": 0.97847,
+      "p99lab": 0.09488,
+      "sava": 0.97681,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_036",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "that is about ten minutes long designed to help reduce stress and anxiety before you are going to sleep at night",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.95573,
+      "scicom": 0.01919,
+      "haku": 0.99429,
+      "p99lab": 0.07109,
+      "sava": 0.99577,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_037",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.118,
+    "ref_text": null,
+    "parakeet_text": "can you add a stop at the bank",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98704,
+      "scicom": 0.77045,
+      "haku": 0.99768,
+      "p99lab": 0.44541,
+      "sava": 0.99858,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_038",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 2.902,
+    "ref_text": null,
+    "parakeet_text": "find a contractor to build a new debt",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98801,
+      "scicom": 0.87968,
+      "haku": 0.97744,
+      "p99lab": 0.09911,
+      "sava": 0.33282,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_039",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "the seventeenth century specifically concerning complex tariff agreements between the republic of venice and the ottoman empire",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98599,
+      "scicom": 0.94928,
+      "haku": 0.97418,
+      "p99lab": 0.14118,
+      "sava": 0.99684,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_040",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 2.822,
+    "ref_text": null,
+    "parakeet_text": "i need to find an estate planning lawyer",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98753,
+      "scicom": 0.84738,
+      "haku": 0.99308,
+      "p99lab": 0.38511,
+      "sava": 0.99977,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_041",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "analogy that makes it easy to understand how it ensures security and transparency in digital transactions",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96335,
+      "scicom": 0.95132,
+      "haku": 0.9938,
+      "p99lab": 0.74995,
+      "sava": 0.99892,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_042",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and please provide their hours of operation and specific drop off instructions for me as well",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98232,
+      "scicom": 0.7281,
+      "haku": 0.99252,
+      "p99lab": 0.10748,
+      "sava": 0.99916,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_043",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "are currently visible in the night sky from my location and the best time to observe them tonight",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97401,
+      "scicom": 0.97704,
+      "haku": 0.99387,
+      "p99lab": 0.37253,
+      "sava": 0.99126,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_044",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "such as laptops and mobile phones in the city to ensure they are recycled responsibly and correctly",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97855,
+      "scicom": 0.01471,
+      "haku": 0.99239,
+      "p99lab": 0.54777,
+      "sava": 0.99131,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_045",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "looking for the lyrics to a song ahead while i only remember a short way from the chorus and i do not detach what the artist",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98801,
+      "scicom": 0.86703,
+      "haku": 0.9962,
+      "p99lab": 0.13415,
+      "sava": 0.99692,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_046",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and running much slower than usual and i am worried that it might be a sign of imminent heart drive failure",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.92825,
+      "scicom": 0.08425,
+      "haku": 0.63101,
+      "p99lab": 0.69697,
+      "sava": 0.92362,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_047",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "constantly on can you help me diagnose financial classes such as background processes or possible malware infections",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98162,
+      "scicom": 0.52201,
+      "haku": 0.98819,
+      "p99lab": 0.34969,
+      "sava": 0.99915,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_048",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "on effective communication strategies for facilitating a productive and responsible respectful conversation between them",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98974,
+      "scicom": 0.72826,
+      "haku": 0.99244,
+      "p99lab": 0.46181,
+      "sava": 0.9979,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_049",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 5.815,
+    "ref_text": null,
+    "parakeet_text": "how do i properly clean and maintain my cassarin skillet to prevent rust",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.92283,
+      "scicom": 0.95351,
+      "haku": 0.99025,
+      "p99lab": 0.40428,
+      "sava": 0.92108,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_050",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "with a special emphasis on her ground making research and two different noble presses she was awarded for chemistry",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97771,
+      "scicom": 0.02503,
+      "haku": 0.98698,
+      "p99lab": 0.64953,
+      "sava": 0.99126,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_051",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "from an old laptop before i donate to a local charity organization to ensure my privacy is fully protected",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98599,
+      "scicom": 0.06689,
+      "haku": 0.98071,
+      "p99lab": 0.6682,
+      "sava": 0.99164,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_052",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "nineteen fifty four supreme court case of brown vs board of education and explain its long term significance for the civil rights movement",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98652,
+      "scicom": 0.03732,
+      "haku": 0.99202,
+      "p99lab": 0.8,
+      "sava": 0.99397,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_053",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "islam and can you please explain the historical origins of the schism between two major branches",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98801,
+      "scicom": 0.01332,
+      "haku": 0.99801,
+      "p99lab": 0.15094,
+      "sava": 0.99958,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_054",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 4.052,
+    "ref_text": null,
+    "parakeet_text": "where can i get a good bowl of foe",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96853,
+      "scicom": 0.75823,
+      "haku": 0.98495,
+      "p99lab": 0.37343,
+      "sava": 0.99904,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_055",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 2.76,
+    "ref_text": null,
+    "parakeet_text": "read me a good bedtime story",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98753,
+      "scicom": 0.82013,
+      "haku": 0.96849,
+      "p99lab": 0.08275,
+      "sava": 0.38763,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_056",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.357,
+    "ref_text": null,
+    "parakeet_text": "line busy",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98015,
+      "scicom": 0.55796,
+      "haku": 0.988,
+      "p99lab": 0.23614,
+      "sava": 0.99826,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_057",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "could you explain the key differences between organic and conventional farming methods especially regarding pesticide use soil health and overall environmental impact",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98846,
+      "scicom": 0.91959,
+      "haku": 0.99432,
+      "p99lab": 0.44907,
+      "sava": 0.99945,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_058",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 2.509,
+    "ref_text": null,
+    "parakeet_text": "how do i cancel auto renewal",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98364,
+      "scicom": 0.8823,
+      "haku": 0.98507,
+      "p99lab": 0.68309,
+      "sava": 0.99866,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_059",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "covering the principles of intake compression combustion and exhaust to generate thirst for an aircraft to fly forward",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98846,
+      "scicom": 0.07002,
+      "haku": 0.99388,
+      "p99lab": 0.21631,
+      "sava": 0.99828,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_060",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "months technical terms that someone without a background in computer science cryptographer could easily understand and follow",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97937,
+      "scicom": 0.79731,
+      "haku": 0.99436,
+      "p99lab": 0.03923,
+      "sava": 0.98349,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_061",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "novel that is at least ten hours long and is narrated by a forecast of actors rather than a single reader",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97401,
+      "scicom": 0.01406,
+      "haku": 0.98925,
+      "p99lab": 0.28607,
+      "sava": 0.99434,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_062",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "of filing a small claims court case for a disputed invoice including the necessary forms and potential court fees involved",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98891,
+      "scicom": 0.01142,
+      "haku": 0.99226,
+      "p99lab": 0.65869,
+      "sava": 0.99728,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_063",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "find a simple recipe for a homemade tomato soup that you use fresh tomatoes and can be prepared in under forty five minutes",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97937,
+      "scicom": 0.87472,
+      "haku": 0.99232,
+      "p99lab": 0.22169,
+      "sava": 0.98664,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_064",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.851,
+    "ref_text": null,
+    "parakeet_text": "add a fifteen minute timer for the pizza",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98933,
+      "scicom": 0.89591,
+      "haku": 0.69608,
+      "p99lab": 0.30944,
+      "sava": 0.97206,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_065",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 4.73,
+    "ref_text": null,
+    "parakeet_text": "i'm considering filing for chapter seven bankruptcy",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.91997,
+      "scicom": 0.67448,
+      "haku": 0.40598,
+      "p99lab": 0.58395,
+      "sava": 0.96869,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_066",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "right which has not thinking with my phone after the request operating system of this and",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.03528,
+      "scicom": 0.01459,
+      "haku": 0.70597,
+      "p99lab": 0.11595,
+      "sava": 0.03754,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_067",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.793,
+    "ref_text": null,
+    "parakeet_text": "i need to find a local indoor play place for a rainy day",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.88171,
+      "scicom": 0.83843,
+      "haku": 0.97907,
+      "p99lab": 0.33281,
+      "sava": 0.99955,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_068",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "time and my starter doesn't seem to be rising as expected can you offer some troubleshooting tips to help activating",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98015,
+      "scicom": 0.65768,
+      "haku": 0.98694,
+      "p99lab": 0.12745,
+      "sava": 0.73753,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_069",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "cancel it to prevent any unauthorized charges while also requesting that a new replacement card be mailed to my address",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97771,
+      "scicom": 0.04323,
+      "haku": 0.99639,
+      "p99lab": 0.42576,
+      "sava": 0.98162,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_070",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "leave fig tree that has become rootbound including what type of soil and new spot sized i should use",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96047,
+      "scicom": 0.04897,
+      "haku": 0.99568,
+      "p99lab": 0.49945,
+      "sava": 0.99916,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_071",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "i need to know the phone number and address for the nearest twenty four hour emergency veterinary clinic",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96472,
+      "scicom": 0.58572,
+      "haku": 0.99471,
+      "p99lab": 0.69323,
+      "sava": 0.93845,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_072",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "teaching the art of making fresh pasta from scratch preferably a class that is often on your weeknight evening",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.9809,
+      "scicom": 0.06218,
+      "haku": 0.9987,
+      "p99lab": 0.41521,
+      "sava": 0.99731,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_073",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.719,
+    "ref_text": null,
+    "parakeet_text": "what is the population of tokyo",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98974,
+      "scicom": 0.96994,
+      "haku": 0.99545,
+      "p99lab": 0.78512,
+      "sava": 0.99976,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_074",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 2.758,
+    "ref_text": null,
+    "parakeet_text": "what's a good substitute for buttermilk",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98486,
+      "scicom": 0.7667,
+      "haku": 0.39819,
+      "p99lab": 0.6987,
+      "sava": 0.95538,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_075",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "crashing i suspect it might have a virus or malware and need guidance on running a comprehensive system scan and removal",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.92283,
+      "scicom": 0.92053,
+      "haku": 0.93247,
+      "p99lab": 0.18265,
+      "sava": 0.99451,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_076",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 4.455,
+    "ref_text": null,
+    "parakeet_text": "play my relaxing focus playlist",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98846,
+      "scicom": 0.00681,
+      "haku": 0.98519,
+      "p99lab": 0.43158,
+      "sava": 0.99892,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_077",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "process for changing one's name has an adult in this state including required forms associated fees and a typical timeline for compilation",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98753,
+      "scicom": 0.89205,
+      "haku": 0.99682,
+      "p99lab": 0.22239,
+      "sava": 0.94435,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_078",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "connect my new wireless printer to my home computer network so that all the devices in my house can print from me",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.2142,
+      "scicom": 0.421,
+      "haku": 0.06871,
+      "p99lab": 0.12149,
+      "sava": 0.98173,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_079",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "the temperature reading is inaccurate and is not following the schedule that i have programmed into the mobile application for it",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98801,
+      "scicom": 0.03582,
+      "haku": 0.99774,
+      "p99lab": 0.84132,
+      "sava": 0.99962,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_080",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.461,
+    "ref_text": null,
+    "parakeet_text": "although fireflies produce light",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98364,
+      "scicom": 0.92056,
+      "haku": 0.99419,
+      "p99lab": 0.11728,
+      "sava": 0.9961,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_081",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "in repairing transmissions for older foreign made vehicles and who has excellent customer reviews for the community",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98364,
+      "scicom": 0.97056,
+      "haku": 0.985,
+      "p99lab": 0.44481,
+      "sava": 0.99805,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_082",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "confusing can you find a video to a six hour dresser from the brand scandy home",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.89718,
+      "scicom": 0.32864,
+      "haku": 0.96554,
+      "p99lab": 0.01928,
+      "sava": 0.54477,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_083",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "alternative route to my destination as soon as possible preferably on the same airline or one of its partners",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98364,
+      "scicom": 0.02355,
+      "haku": 0.9937,
+      "p99lab": 0.3988,
+      "sava": 0.97554,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_084",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.915,
+    "ref_text": null,
+    "parakeet_text": "what's the current weather forecast for this evening",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98753,
+      "scicom": 0.28063,
+      "haku": 0.99731,
+      "p99lab": 0.90308,
+      "sava": 0.99953,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_085",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 7.441,
+    "ref_text": null,
+    "parakeet_text": "add eggs butter and cheese to my grocery order",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98299,
+      "scicom": 0.83083,
+      "haku": 0.96192,
+      "p99lab": 0.05291,
+      "sava": 0.99838,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_086",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 5.115,
+    "ref_text": null,
+    "parakeet_text": "looking for assistance with whole house audio synchronization",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.99013,
+      "scicom": 0.96039,
+      "haku": 0.98838,
+      "p99lab": 0.90611,
+      "sava": 0.99948,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_087",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "can you compose an email to my team letting them know that a week listening meeting has been moved from n to two p m",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.87754,
+      "scicom": 0.01522,
+      "haku": 0.84508,
+      "p99lab": 0.52113,
+      "sava": 0.93426,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_088",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "the ad hominem or stroman argument with the brief explanation in a clear example for each one",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98753,
+      "scicom": 0.02171,
+      "haku": 0.99755,
+      "p99lab": 0.81709,
+      "sava": 0.99962,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_089",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "for next thursday afternoon any time after four o'clock if possible with my usual stylist",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97771,
+      "scicom": 0.32448,
+      "haku": 0.99501,
+      "p99lab": 0.51163,
+      "sava": 0.99872,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_090",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "at a nice sushi restaurant for this friday night but it needs to be a place that also offers vegetarian options",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.8447,
+      "scicom": 0.67957,
+      "haku": 0.97439,
+      "p99lab": 0.06409,
+      "sava": 0.65562,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_091",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 4.868,
+    "ref_text": null,
+    "parakeet_text": "check the status of american airlines flight eleven thirty eight",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98801,
+      "scicom": 0.84809,
+      "haku": 0.98816,
+      "p99lab": 0.49323,
+      "sava": 0.62512,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_092",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "functionality of pivot tables in the spreadsheet software as the official documentation is confusing and i'm need a much simpler practical explanation",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98599,
+      "scicom": 0.94724,
+      "haku": 0.98894,
+      "p99lab": 0.24165,
+      "sava": 0.99869,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_093",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 4.791,
+    "ref_text": null,
+    "parakeet_text": "the estimate is for twelve thousand five hundred dollars",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.69575,
+      "scicom": 0.91859,
+      "haku": 0.99763,
+      "p99lab": 0.66606,
+      "sava": 0.99375,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_094",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "avocado including total calories macronutrient content and key vitamins and minerals",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98486,
+      "scicom": 0.85529,
+      "haku": 0.95452,
+      "p99lab": 0.05354,
+      "sava": 0.83374,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_fin_095",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "fresh lime juice and high quality tequila and doesn't rely on a pre made sweet and sour mix",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.53931,
+      "scicom": 0.01979,
+      "haku": 0.97481,
+      "p99lab": 0.19076,
+      "sava": 0.9354,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_096",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "with a small balcony so could you recommend a suitable and other free composting metaphor this situation",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.92283,
+      "scicom": 0.51726,
+      "haku": 0.61755,
+      "p99lab": 0.03104,
+      "sava": 0.95039,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_097",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 6.85,
+    "ref_text": null,
+    "parakeet_text": "my friend and i are having a debate could you please settle it by telling us if a tomato is botanically a fruit",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.14042,
+      "scicom": 0.80453,
+      "haku": 0.95098,
+      "p99lab": 0.34368,
+      "sava": 0.92505,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_098",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "i am planning a trip and need to know the current baggage allowance and associated fees for both checked and carry on luggage for this airline",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97771,
+      "scicom": 0.86688,
+      "haku": 0.94106,
+      "p99lab": 0.07056,
+      "sava": 0.9992,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_099",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "procedure for challenging a property tax assessment that i believe is inaccurate including what forms to fill out and the deadline for submitting them",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96472,
+      "scicom": 0.91249,
+      "haku": 0.99389,
+      "p99lab": 0.00957,
+      "sava": 0.98908,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_fin_100",
+    "split": "human_public",
+    "label": 1,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "gabriella garcia marquis highlights its main character and central tea themes of magical realism",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98891,
+      "scicom": 0.02034,
+      "haku": 0.99636,
+      "p99lab": 0.64973,
+      "sava": 0.9957,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_001",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "but during the installation my screen went black and now the computer will not boot up past the",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00844,
+      "scicom": 0.00902,
+      "haku": 0.03256,
+      "p99lab": 0.2266,
+      "sava": 0.02518,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_002",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "has can one of my items and i didn't notice it until after i had already paid and left the stores so no",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00594,
+      "scicom": 0.02134,
+      "haku": 0.00838,
+      "p99lab": 0.44171,
+      "sava": 0.00047,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_003",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "phone number for my credit card company but all i can find on their website is a link to",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.02919,
+      "haku": 0.01337,
+      "p99lab": 0.2546,
+      "sava": 0.0004,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_004",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.634,
+    "ref_text": null,
+    "parakeet_text": "we're going into eighties you know we're doing good dark crystal",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00751,
+      "scicom": 0.69674,
+      "haku": 0.0027,
+      "p99lab": 0.10028,
+      "sava": 0.00068,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_005",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and then stop and i'm just trying to find out if it was a false alarm or if",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00549,
+      "scicom": 0.66563,
+      "haku": 0.00308,
+      "p99lab": 0.01386,
+      "sava": 0.07985,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_006",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "to make sure that the return policy allows for a full reform within thirty days even if the box has been opened because",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.01736,
+      "haku": 0.01015,
+      "p99lab": 0.25549,
+      "sava": 0.12429,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_007",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 7.374,
+    "ref_text": null,
+    "parakeet_text": "i was just wondering if you could help me find the nearest open pharmacy because it's late and i think",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00751,
+      "scicom": 0.84857,
+      "haku": 0.00224,
+      "p99lab": 0.01253,
+      "sava": 0.00086,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_008",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "the available wifi networks in my apartment even though my other devices are all connected without any issues so",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.01985,
+      "scicom": 0.02813,
+      "haku": 0.01654,
+      "p99lab": 0.29214,
+      "sava": 0.00103,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_009",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 4.81,
+    "ref_text": null,
+    "parakeet_text": "calculations seem slightly well",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.02145,
+      "scicom": 0.50468,
+      "haku": 0.04097,
+      "p99lab": 0.35834,
+      "sava": 0.00776,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_010",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "a specific book titled the midnight gardener by an author whose name i can't quite remember but i think it starts with a p and it's a",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00694,
+      "scicom": 0.32841,
+      "haku": 0.00794,
+      "p99lab": 0.00373,
+      "sava": 0.00296,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_011",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.586,
+    "ref_text": null,
+    "parakeet_text": "put ketchup on it i like ketchup on the meatloaf",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01574,
+      "scicom": 0.96253,
+      "haku": 0.48112,
+      "p99lab": 0.32196,
+      "sava": 0.05207,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_012",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "with a strong female protagonists but she is already read all the most popular series so i need something",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00751,
+      "scicom": 0.70037,
+      "haku": 0.00052,
+      "p99lab": 0.43442,
+      "sava": 0.00154,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_013",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "i've already tried to the standard rewood procedures in suggested last time but it's not showing up on my network",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.33859,
+      "scicom": 0.01516,
+      "haku": 0.01027,
+      "p99lab": 0.43487,
+      "sava": 0.51931,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_014",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.802,
+    "ref_text": null,
+    "parakeet_text": "could you tell me where i should put the",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00594,
+      "scicom": 0.1049,
+      "haku": 0.00348,
+      "p99lab": 0.00103,
+      "sava": 0.00088,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_015",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.379,
+    "ref_text": null,
+    "parakeet_text": "board pride ourselves",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00812,
+      "scicom": 0.86402,
+      "haku": 0.0048,
+      "p99lab": 0.00041,
+      "sava": 0.00055,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_016",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "rose bridge for the winter because i've heard that if you do it at the wrong time it can actually damage",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00642,
+      "scicom": 0.02443,
+      "haku": 0.00057,
+      "p99lab": 0.23694,
+      "sava": 0.00155,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_017",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.96,
+    "ref_text": null,
+    "parakeet_text": "could you explain how stars generate their energy and",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.67017,
+      "scicom": 0.79604,
+      "haku": 0.00659,
+      "p99lab": 0.34621,
+      "sava": 0.11441,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_018",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "but i was wondering if i could substitute it with cottage cheese or maybe a mesh milk sauce because i have",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00694,
+      "scicom": 0.00909,
+      "haku": 0.00073,
+      "p99lab": 0.02717,
+      "sava": 0.00072,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_019",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 5.816,
+    "ref_text": null,
+    "parakeet_text": "notice it because of the way that cheap rotrays herself to her friends back in new hampshire",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96731,
+      "scicom": 0.89569,
+      "haku": 0.00929,
+      "p99lab": 0.12841,
+      "sava": 0.20435,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_020",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "report for the business trip i took last week but the corporate portal isn't accepting the receipt for the rental car because",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00618,
+      "scicom": 0.02444,
+      "haku": 0.00374,
+      "p99lab": 0.33617,
+      "sava": 0.00022,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_021",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "i just got a notification about a potentially fraudulent charge on my account from a merchant i don't recognize and i need to know what the next steps are to",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00913,
+      "scicom": 0.83887,
+      "haku": 0.00404,
+      "p99lab": 0.2165,
+      "sava": 0.00035,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_022",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "facing a significant delay and would like to inquire about compensation on our male vouchers because",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00618,
+      "scicom": 0.03825,
+      "haku": 0.00072,
+      "p99lab": 0.24616,
+      "sava": 0.00027,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_023",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "existentialism and absurdism particularly in the context of twentieth century literature because i have a paper",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01348,
+      "scicom": 0.01489,
+      "haku": 0.00144,
+      "p99lab": 0.24087,
+      "sava": 0.00177,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_024",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "your software into a csv format but the process keeps timing out and i'm not sure if there's",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00549,
+      "scicom": 0.01743,
+      "haku": 0.00062,
+      "p99lab": 0.00819,
+      "sava": 0.00087,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_025",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 4.229,
+    "ref_text": null,
+    "parakeet_text": "i mean recently i've been wanting to buy these",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00642,
+      "scicom": 0.72911,
+      "haku": 0.00447,
+      "p99lab": 0.02634,
+      "sava": 0.0012,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_026",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "of my driver's license is going to expire in only two weeks and i need to find out what the renewal process is",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01296,
+      "scicom": 0.02777,
+      "haku": 0.08407,
+      "p99lab": 0.33922,
+      "sava": 0.03663,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_027",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "it's deducted on the first of every month but i need to make sure it comes from",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.76744,
+      "haku": 0.01077,
+      "p99lab": 0.05127,
+      "sava": 0.0004,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_028",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "but i can't seem to find the correct department on the city's website",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01574,
+      "scicom": 0.74083,
+      "haku": 0.01353,
+      "p99lab": 0.60477,
+      "sava": 0.03641,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_029",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "from a company called webserv solutions that i absolutely do not remember making so i was wondering if",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00812,
+      "scicom": 0.01528,
+      "haku": 0.00034,
+      "p99lab": 0.2287,
+      "sava": 0.00205,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_030",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and they mention a specific bat and they mention a specific batter but i can't recall the exact name",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.88576,
+      "scicom": 0.77407,
+      "haku": 0.29317,
+      "p99lab": 0.11039,
+      "sava": 0.94759,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_031",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 4.82,
+    "ref_text": null,
+    "parakeet_text": "the deepest point in the ocean is located in the",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00528,
+      "scicom": 0.9073,
+      "haku": 0.00099,
+      "p99lab": 0.03303,
+      "sava": 0.00027,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_032",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "for not parting reason and i have already replaced by you but it's still creeping every few months",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.22776,
+      "scicom": 0.16079,
+      "haku": 0.13053,
+      "p99lab": 0.00673,
+      "sava": 0.84537,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_033",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 4.329,
+    "ref_text": null,
+    "parakeet_text": "potatoes and whatnot so i was in hawaii recently and there",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00722,
+      "scicom": 0.65339,
+      "haku": 0.0131,
+      "p99lab": 0.00362,
+      "sava": 0.00074,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_034",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.267,
+    "ref_text": null,
+    "parakeet_text": "process a refund for the forty nine dollars difference",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.23476,
+      "scicom": 0.88086,
+      "haku": 0.0315,
+      "p99lab": 0.59432,
+      "sava": 0.00079,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_035",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "the country for this summer and i need to find a pet friendly hotel chain that has locations in most of the states i'll be",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00618,
+      "scicom": 0.03392,
+      "haku": 0.00433,
+      "p99lab": 0.07352,
+      "sava": 0.00128,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_036",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.725,
+    "ref_text": null,
+    "parakeet_text": "i studied world history but",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.01401,
+      "scicom": 0.63402,
+      "haku": 0.01862,
+      "p99lab": 0.11473,
+      "sava": 0.00318,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_037",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.358,
+    "ref_text": null,
+    "parakeet_text": "and it's a it's a decent little story but i",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00618,
+      "scicom": 0.56041,
+      "haku": 0.00086,
+      "p99lab": 0.0005,
+      "sava": 0.01429,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_038",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "but when i checked my front porch the only thing there was a box address to my neighbor from a completely different company so",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00642,
+      "scicom": 0.26932,
+      "haku": 0.00058,
+      "p99lab": 0.02005,
+      "sava": 0.00066,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_039",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and that was wondering what time of year is best to travel to alaska or iceland to see",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01985,
+      "scicom": 0.42447,
+      "haku": 0.0173,
+      "p99lab": 0.06262,
+      "sava": 0.00593,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_040",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "policy but before i do that i need to get a quote to see how much my monthly premium is going to increase",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.00802,
+      "haku": 0.00043,
+      "p99lab": 0.16651,
+      "sava": 0.00029,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_041",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and i need to find out about international data roaming packages because i want to avoid those huge surprise bills when i get back so",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.01218,
+      "haku": 0.00062,
+      "p99lab": 0.07224,
+      "sava": 0.00179,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_042",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.463,
+    "ref_text": null,
+    "parakeet_text": "program is very very beneficial to me",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96971,
+      "scicom": 0.85801,
+      "haku": 0.13566,
+      "p99lab": 0.58775,
+      "sava": 0.02494,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_043",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 5.762,
+    "ref_text": null,
+    "parakeet_text": "the historical period",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.56849,
+      "scicom": 0.01968,
+      "haku": 0.01071,
+      "p99lab": 0.21222,
+      "sava": 0.61739,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_044",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.91,
+    "ref_text": null,
+    "parakeet_text": "track of my steps when i go on vacation",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.18292,
+      "scicom": 0.6058,
+      "haku": 0.00226,
+      "p99lab": 0.03284,
+      "sava": 0.0013,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_045",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 4.902,
+    "ref_text": null,
+    "parakeet_text": "wait hold it on now but",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00549,
+      "scicom": 0.93944,
+      "haku": 0.0084,
+      "p99lab": 0.04232,
+      "sava": 0.31992,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_046",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 4.768,
+    "ref_text": null,
+    "parakeet_text": "could you explain how dna replication works and",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.01514,
+      "scicom": 0.02321,
+      "haku": 0.10446,
+      "p99lab": 0.40491,
+      "sava": 0.00397,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_047",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "to receive an itemized breakdown of what that particular charge actually includes because it seems unusually high and",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00618,
+      "scicom": 0.00991,
+      "haku": 0.00015,
+      "p99lab": 0.14902,
+      "sava": 0.00147,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_048",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "for recommendations for good online tutorials or apps for hospital beginners who have no prior musical experience at",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.53931,
+      "scicom": 0.12311,
+      "haku": 0.01717,
+      "p99lab": 0.10208,
+      "sava": 0.1532,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_049",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "was wondering what the arpanet was and how it was different from the world wide web that we use",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00594,
+      "scicom": 0.02894,
+      "haku": 0.00077,
+      "p99lab": 0.04069,
+      "sava": 0.00027,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_050",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "last year that there are absolutely no determination fees associated with closing my",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00878,
+      "scicom": 0.09156,
+      "haku": 0.90455,
+      "p99lab": 0.46217,
+      "sava": 0.06619,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_051",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 4.468,
+    "ref_text": null,
+    "parakeet_text": "ways you know to grab attention and to be like oh my god like all this",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00949,
+      "scicom": 0.89087,
+      "haku": 0.02421,
+      "p99lab": 0.16546,
+      "sava": 0.00079,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_052",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 4.112,
+    "ref_text": null,
+    "parakeet_text": "ok so then",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.18034,
+      "haku": 0.00161,
+      "p99lab": 0.08035,
+      "sava": 0.00051,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_053",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.307,
+    "ref_text": null,
+    "parakeet_text": "our team will curate your future boxes with your tape",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01296,
+      "scicom": 0.88548,
+      "haku": 0.00691,
+      "p99lab": 0.74848,
+      "sava": 0.00062,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_054",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.883,
+    "ref_text": null,
+    "parakeet_text": "plus one hundred and eighty so altogether about four hundred and forty for the",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.36553,
+      "scicom": 0.3654,
+      "haku": 0.00261,
+      "p99lab": 0.08046,
+      "sava": 0.00045,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_055",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "can you check before any raspberries are on sell this week because if they are i like to have two containers to my car",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.30425,
+      "scicom": 0.34891,
+      "haku": 0.97886,
+      "p99lab": 0.11918,
+      "sava": 0.08044,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_056",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 4.086,
+    "ref_text": null,
+    "parakeet_text": "back to the states i was like oh my gosh this is like chemicals this just tastes",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.02316,
+      "scicom": 0.76696,
+      "haku": 0.0619,
+      "p99lab": 0.35455,
+      "sava": 0.00248,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_057",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "i want to avoid other tools wrote and also any areas with heavy rush our traffic if that is",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00913,
+      "scicom": 0.82995,
+      "haku": 0.01919,
+      "p99lab": 0.004,
+      "sava": 0.21508,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_058",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "intersection of elm street and oak avenue it's quite deep and cool potentially cause damage to a vehicle's",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01067,
+      "scicom": 0.01534,
+      "haku": 0.01557,
+      "p99lab": 0.5353,
+      "sava": 0.06025,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_059",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.976,
+    "ref_text": null,
+    "parakeet_text": "trying to figure out the best way to organize mine",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.48032,
+      "scicom": 0.77192,
+      "haku": 0.72142,
+      "p99lab": 0.03486,
+      "sava": 0.3737,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_060",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "clicking noise whenever i try to open large files and i'm wondering that the hard drive might be about to fail so i wanted to ask about",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00594,
+      "scicom": 0.08289,
+      "haku": 0.00134,
+      "p99lab": 0.00463,
+      "sava": 0.00334,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_061",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "printer because it keeps saying there's a paper jam but i have checked every possible location and there is absolutely no paper stuck anywhere",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00694,
+      "scicom": 0.80896,
+      "haku": 0.0012,
+      "p99lab": 0.00856,
+      "sava": 0.01061,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_062",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.572,
+    "ref_text": null,
+    "parakeet_text": "what's the freezing point of",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00571,
+      "scicom": 0.5505,
+      "haku": 0.00164,
+      "p99lab": 0.00337,
+      "sava": 0.00244,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_063",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "next month now i'm trying to understand if my direct deposit information will be transferred automatically or if i need to",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.04105,
+      "scicom": 0.01617,
+      "haku": 0.36063,
+      "p99lab": 0.61216,
+      "sava": 0.00397,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_064",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "is giving me some side effects that were listed on the information pamplate and i wanted to check if this is a common reaction before",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.02599,
+      "scicom": 0.48077,
+      "haku": 0.01253,
+      "p99lab": 0.14335,
+      "sava": 0.01145,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_065",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and she has to write a report on the atmospherex composition of the planet mars specifically the percentage of carbon dioxide and",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00878,
+      "scicom": 0.89666,
+      "haku": 0.07829,
+      "p99lab": 0.02302,
+      "sava": 0.00044,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_066",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "and i was wondering if the venerian has any available appointments during the early morning next week before i",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.01252,
+      "haku": 0.00447,
+      "p99lab": 0.38448,
+      "sava": 0.00066,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_067",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "in the fowl or white until the early spring because i've read conflicting advice",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.00781,
+      "haku": 0.01336,
+      "p99lab": 0.08437,
+      "sava": 0.00303,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_068",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "so i was thinking",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.2142,
+      "scicom": 0.0337,
+      "haku": 0.08528,
+      "p99lab": 0.52781,
+      "sava": 0.0037,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_069",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "because i know you're not supposed to just throw them in a regular garbage so",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.03041,
+      "haku": 0.00088,
+      "p99lab": 0.05211,
+      "sava": 0.00361,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_070",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.316,
+    "ref_text": null,
+    "parakeet_text": "so how does",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00571,
+      "scicom": 0.44098,
+      "haku": 0.00176,
+      "p99lab": 0.00218,
+      "sava": 0.00188,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_071",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "trying to help my elderly grandmother set up her new tablets computer and we are totally stuck on the pathways asked her to connect to her home wifi network because",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00913,
+      "scicom": 0.70807,
+      "haku": 0.82648,
+      "p99lab": 0.02114,
+      "sava": 0.12028,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_072",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 4.738,
+    "ref_text": null,
+    "parakeet_text": "you know several other things that like for example you know",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.17144,
+      "scicom": 0.83769,
+      "haku": 0.06621,
+      "p99lab": 0.48047,
+      "sava": 0.00465,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_073",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "have no recollection of buying any apps games or movies last month so i really need to",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00571,
+      "scicom": 0.0173,
+      "haku": 0.00034,
+      "p99lab": 0.19361,
+      "sava": 0.00189,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_074",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.611,
+    "ref_text": null,
+    "parakeet_text": "and the float out which is it's a two to three hour",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.7128,
+      "haku": 0.00423,
+      "p99lab": 0.01134,
+      "sava": 0.00076,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_075",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 5.303,
+    "ref_text": null,
+    "parakeet_text": "really love teaching yoga and i would love to find another establishment where i could do so again",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.02229,
+      "scicom": 0.76159,
+      "haku": 0.01692,
+      "p99lab": 0.04799,
+      "sava": 0.00056,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_076",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.698,
+    "ref_text": null,
+    "parakeet_text": "during the summer months you'll likely see even bigger credits",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98543,
+      "scicom": 0.74109,
+      "haku": 0.33623,
+      "p99lab": 0.57243,
+      "sava": 0.00153,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_077",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 6.047,
+    "ref_text": null,
+    "parakeet_text": "subscribers get ten percent off single tickets for any other concerts outside their",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.27983,
+      "scicom": 0.84999,
+      "haku": 0.00528,
+      "p99lab": 0.06724,
+      "sava": 0.00181,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_078",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.439,
+    "ref_text": null,
+    "parakeet_text": "tried to access the enterprise features but",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00751,
+      "scicom": 0.31182,
+      "haku": 0.00074,
+      "p99lab": 0.00406,
+      "sava": 0.00031,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_079",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "activity and i see a payment that i don't recognize but the description is very vague and i was hoping you could provide",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00594,
+      "scicom": 0.00794,
+      "haku": 0.00081,
+      "p99lab": 0.27602,
+      "sava": 0.00021,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_080",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "been cancelled without any notification as he no longer appears in my upcoming trips on the airlines app so i need to find out",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.02407,
+      "scicom": 0.50423,
+      "haku": 0.0846,
+      "p99lab": 0.03709,
+      "sava": 0.16167,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_081",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "detector surrey chirby this morning sorry placed the battery with a brand new one but it's still making the noise every couple minutes which means",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00594,
+      "scicom": 0.8703,
+      "haku": 0.00234,
+      "p99lab": 0.01826,
+      "sava": 0.00049,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_082",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "rolled out for the project management software but i can't seem to find the option to create custom data fields",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00571,
+      "scicom": 0.66717,
+      "haku": 0.0016,
+      "p99lab": 0.00047,
+      "sava": 0.01652,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_083",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.269,
+    "ref_text": null,
+    "parakeet_text": "do you have any particular color or designs in mind",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.04597,
+      "scicom": 0.9408,
+      "haku": 0.15883,
+      "p99lab": 0.00967,
+      "sava": 0.00137,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_084",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 4.781,
+    "ref_text": null,
+    "parakeet_text": "review findings",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01154,
+      "scicom": 0.51126,
+      "haku": 0.00555,
+      "p99lab": 0.13526,
+      "sava": 0.00099,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_085",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "or information i will need to have ready before i start the process and i want to make sure i have everything prepared in advance so",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00812,
+      "scicom": 0.83505,
+      "haku": 0.00125,
+      "p99lab": 0.00729,
+      "sava": 0.00317,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_086",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 4.67,
+    "ref_text": null,
+    "parakeet_text": "we thought we were going to be doing and kind of where we are now with that",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00812,
+      "scicom": 0.79565,
+      "haku": 0.0061,
+      "p99lab": 0.03305,
+      "sava": 0.00071,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_087",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "so i was hoping you could tell me more about your ability to survive in extreme environments like the",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00549,
+      "scicom": 0.50389,
+      "haku": 0.00078,
+      "p99lab": 0.00142,
+      "sava": 0.01385,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_088",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "transfer me to a supervisor but it sounds like the call was disconnected instead so now i have to",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00987,
+      "scicom": 0.0087,
+      "haku": 0.05616,
+      "p99lab": 0.06286,
+      "sava": 0.00482,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_089",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "local community for this upcoming weekend something related to environmental cleanup or working in animal shelter but the main city website is",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00913,
+      "scicom": 0.49035,
+      "haku": 0.00556,
+      "p99lab": 0.00442,
+      "sava": 0.00276,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_090",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "waterproof cover for my outdoor patio furniture and it needs to be large enough to fit a sofa two chairs and a small table",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.16053,
+      "scicom": 0.01219,
+      "haku": 0.00055,
+      "p99lab": 0.12613,
+      "sava": 0.00264,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_091",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "which one has lower annual filter replacement costs but",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00781,
+      "scicom": 0.72931,
+      "haku": 0.00526,
+      "p99lab": 0.02532,
+      "sava": 0.00096,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_092",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "turn my email and create the provided link the page gives me a generic error message and",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.10651,
+      "scicom": 0.13244,
+      "haku": 0.00629,
+      "p99lab": 0.57169,
+      "sava": 0.00114,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_093",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 3.734,
+    "ref_text": null,
+    "parakeet_text": "actually i was thinking",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01701,
+      "scicom": 0.91652,
+      "haku": 0.08411,
+      "p99lab": 0.60947,
+      "sava": 0.03507,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_094",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "there's a charge from a place i don't recognize so i was hoping you could tell me more about its purchase from",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00722,
+      "scicom": 0.25756,
+      "haku": 0.00032,
+      "p99lab": 0.00455,
+      "sava": 0.00048,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_095",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "happened visited in years so i need to report that",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00949,
+      "scicom": 0.75626,
+      "haku": 0.00235,
+      "p99lab": 0.31794,
+      "sava": 0.01928,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_096",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "i'm calling to get an update on the status of a repair ticket i submitted last week for my broken refrigerator as a technician was supposed to call me back",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.20765,
+      "scicom": 0.09185,
+      "haku": 0.7953,
+      "p99lab": 0.74544,
+      "sava": 0.03948,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_097",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 6.351,
+    "ref_text": null,
+    "parakeet_text": "please submit your expens reports before the end of the month and",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00618,
+      "scicom": 0.00784,
+      "haku": 0.00186,
+      "p99lab": 0.00924,
+      "sava": 0.00022,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_098",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 3.651,
+    "ref_text": null,
+    "parakeet_text": "ok but what if",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.01187,
+      "haku": 0.00671,
+      "p99lab": 0.45552,
+      "sava": 0.00096,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "human_inc_099",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": false,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "streaming service last week and while i'm enjoying it i can't seem to find where i would go to cancel the subscription before it automatically renews",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.85958,
+      "scicom": 0.92439,
+      "haku": 0.64298,
+      "p99lab": 0.33945,
+      "sava": 0.99373,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "human_inc_100",
+    "split": "human_public",
+    "label": 0,
+    "accent": null,
+    "noisy": true,
+    "duration_s": 8.0,
+    "ref_text": null,
+    "parakeet_text": "surprise party for my friend's birthday next month and i need some unique ideas for a theme that isn't too expensive or difficult to execute",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.94458,
+      "scicom": 0.04911,
+      "haku": 0.11088,
+      "p99lab": 0.60011,
+      "sava": 0.55242,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_001_us",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 1.79,
+    "ref_text": "What's causing this build error?",
+    "parakeet_text": "what's causing this build error",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.82856,
+      "scicom": 0.84325,
+      "haku": 0.98406,
+      "p99lab": 0.47209,
+      "sava": 0.99085,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_002_uk",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 3.01,
+    "ref_text": "Can you summarize the diff in this window?",
+    "parakeet_text": "can you summarize the difference in this window",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.52951,
+      "scicom": 0.86592,
+      "haku": 0.57764,
+      "p99lab": 0.11414,
+      "sava": 0.96922,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_003_in",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 3.666,
+    "ref_text": "How do I rebase onto main without losing commits?",
+    "parakeet_text": "how do i rebase onto main without losing commits",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.95737,
+      "scicom": 0.85396,
+      "haku": 0.90957,
+      "p99lab": 0.57203,
+      "sava": 0.85291,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_004_au",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.606,
+    "ref_text": "Why is this test flaking on CI?",
+    "parakeet_text": "why is this test flanking on ci",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.95228,
+      "scicom": 0.91775,
+      "haku": 0.94402,
+      "p99lab": 0.5655,
+      "sava": 0.96913,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_005_ie",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 2.394,
+    "ref_text": "What does this compiler warning mean?",
+    "parakeet_text": "what does this compiler warning mean",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97771,
+      "scicom": 0.93456,
+      "haku": 0.8164,
+      "p99lab": 0.15026,
+      "sava": 0.92381,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_006_ca",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.634,
+    "ref_text": "Which file defines the wake word threshold?",
+    "parakeet_text": "which file defines the wake word threshold",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98974,
+      "scicom": 0.80774,
+      "haku": 0.99178,
+      "p99lab": 0.25346,
+      "sava": 0.95447,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_007_us",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 2.646,
+    "ref_text": "Can you explain this stack trace in one sentence?",
+    "parakeet_text": "can you explain this stack trace in one sentence",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97937,
+      "scicom": 0.94012,
+      "haku": 0.97617,
+      "p99lab": 0.46108,
+      "sava": 0.99932,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_008_uk",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 2.842,
+    "ref_text": "How many tests failed in that last run?",
+    "parakeet_text": "how many tests failed in that last run",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.59721,
+      "scicom": 0.76491,
+      "haku": 0.37675,
+      "p99lab": 0.04181,
+      "sava": 0.91954,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_009_in",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.722,
+    "ref_text": "Is the staging server healthy right now?",
+    "parakeet_text": "is the staging silver healthy right now",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.95228,
+      "scicom": 0.86428,
+      "haku": 0.66622,
+      "p99lab": 0.37,
+      "sava": 0.82658,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_010_au",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.53,
+    "ref_text": "What changed between these two commits?",
+    "parakeet_text": "what changed between these two commits",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.90422,
+      "scicom": 0.8801,
+      "haku": 0.98091,
+      "p99lab": 0.6166,
+      "sava": 0.98498,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_011_ie",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 2.946,
+    "ref_text": "Where is the timeout configured for this request?",
+    "parakeet_text": "where is the time i configured for this request",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98891,
+      "scicom": 0.869,
+      "haku": 0.9673,
+      "p99lab": 0.16293,
+      "sava": 0.98051,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_012_ca",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.23,
+    "ref_text": "Can you check if port eight thousand is busy?",
+    "parakeet_text": "can you check if port eight thousand is busy",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98801,
+      "scicom": 0.92637,
+      "haku": 0.97008,
+      "p99lab": 0.26011,
+      "sava": 0.92833,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_013_us",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 3.5,
+    "ref_text": "What's the shortest way to undo my last commit?",
+    "parakeet_text": "what's the shortest way to undo my last commit",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.99051,
+      "scicom": 0.81193,
+      "haku": 0.94893,
+      "p99lab": 0.40955,
+      "sava": 0.99203,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_014_uk",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 3.28,
+    "ref_text": "Why did the memory usage spike after that loop?",
+    "parakeet_text": "why did the memory usage spike after that loop",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98933,
+      "scicom": 0.90097,
+      "haku": 0.97211,
+      "p99lab": 0.21182,
+      "sava": 0.84486,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_015_in",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 3.16,
+    "ref_text": "Which branch am I currently checked out on?",
+    "parakeet_text": "which branch am i currently checked out on",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.94249,
+      "scicom": 0.69946,
+      "haku": 0.93735,
+      "p99lab": 0.32164,
+      "sava": 0.6866,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_016_au",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 3.19,
+    "ref_text": "Does this function handle empty input safely?",
+    "parakeet_text": "does this function handle empty input safely",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98704,
+      "scicom": 0.84129,
+      "haku": 0.96044,
+      "p99lab": 0.55016,
+      "sava": 0.79502,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_017_ie",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 3.61,
+    "ref_text": "Can you read the error message at the bottom?",
+    "parakeet_text": "can you read the error message at the bottom",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97194,
+      "scicom": 0.90255,
+      "haku": 0.43902,
+      "p99lab": 0.02477,
+      "sava": 0.00472,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_018_ca",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.73,
+    "ref_text": "What's the p90 latency in this table?",
+    "parakeet_text": "what's the p ninety latency in this table",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98974,
+      "scicom": 0.93811,
+      "haku": 0.94234,
+      "p99lab": 0.20224,
+      "sava": 0.98638,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_019_us",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 2.88,
+    "ref_text": "How do I squash the last three commits?",
+    "parakeet_text": "how do i squash the last three commits",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98801,
+      "scicom": 0.90883,
+      "haku": 0.98449,
+      "p99lab": 0.2759,
+      "sava": 0.99427,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_020_uk",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 3.36,
+    "ref_text": "Is there a simpler way to write this query?",
+    "parakeet_text": "is there a simpler way to write this query",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.81708,
+      "scicom": 0.81551,
+      "haku": 0.84508,
+      "p99lab": 0.05934,
+      "sava": 0.03177,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_021_in",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 3.82,
+    "ref_text": "What version of Python is active in this shell?",
+    "parakeet_text": "what version of python is active in this shell",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97299,
+      "scicom": 0.71418,
+      "haku": 0.33371,
+      "p99lab": 0.14872,
+      "sava": 0.43714,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_022_au",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 3.14,
+    "ref_text": "Why is the button disabled on this form?",
+    "parakeet_text": "why is the button disabled on this form",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.95573,
+      "scicom": 0.81864,
+      "haku": 0.99144,
+      "p99lab": 0.11327,
+      "sava": 0.85326,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_023_ie",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 4.51,
+    "ref_text": "Can you find where this environment variable is read?",
+    "parakeet_text": "can you find where this environment variable is read",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.76524,
+      "scicom": 0.74358,
+      "haku": 0.05175,
+      "p99lab": 0.0102,
+      "sava": 0.47536,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_024_ca",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 3.15,
+    "ref_text": "How big is the binary after stripping symbols?",
+    "parakeet_text": "how big is the binary after stripping symbols",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.88171,
+      "scicom": 0.7319,
+      "haku": 0.97808,
+      "p99lab": 0.32253,
+      "sava": 0.97343,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_025_us",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 2.85,
+    "ref_text": "What's the difference between these two flags?",
+    "parakeet_text": "what's the difference between these two flags",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98543,
+      "scicom": 0.90359,
+      "haku": 0.98841,
+      "p99lab": 0.39206,
+      "sava": 0.97775,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_026_uk",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 2.53,
+    "ref_text": "Did the migration finish cleanly?",
+    "parakeet_text": "did the migration finish cleanly",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98846,
+      "scicom": 0.89319,
+      "haku": 0.97114,
+      "p99lab": 0.24593,
+      "sava": 0.81431,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_027_in",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.77,
+    "ref_text": "Where should I put this helper function?",
+    "parakeet_text": "where should i put this helper function",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98599,
+      "scicom": 0.80306,
+      "haku": 0.82218,
+      "p99lab": 0.13095,
+      "sava": 0.96356,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_028_au",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 3.24,
+    "ref_text": "Can you tell me what this regex matches?",
+    "parakeet_text": "can you tell me what this regex matches",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.10282,
+      "scicom": 0.51102,
+      "haku": 0.2236,
+      "p99lab": 0.0319,
+      "sava": 0.49912,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_029_ie",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 3.14,
+    "ref_text": "Why is the font size wrong in the sidebar?",
+    "parakeet_text": "why is the font size wrong in the sidebar",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.65253,
+      "scicom": 0.94774,
+      "haku": 0.66793,
+      "p99lab": 0.01831,
+      "sava": 0.87106,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_030_ca",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 3.59,
+    "ref_text": "How fast does this model run on CPU?",
+    "parakeet_text": "how fast does this model run on cpu",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97194,
+      "scicom": 0.93058,
+      "haku": 0.96245,
+      "p99lab": 0.43518,
+      "sava": 0.92502,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_031_us",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 2.34,
+    "ref_text": "What's the licence on this dependency?",
+    "parakeet_text": "what's the license on this dependency",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98299,
+      "scicom": 0.80682,
+      "haku": 0.97502,
+      "p99lab": 0.13431,
+      "sava": 0.64479,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_032_uk",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 3.2,
+    "ref_text": "Can you list the open pull requests?",
+    "parakeet_text": "can you list the open poll requests",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98933,
+      "scicom": 0.85516,
+      "haku": 0.98698,
+      "p99lab": 0.17944,
+      "sava": 0.91532,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_033_in",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.46,
+    "ref_text": "Why did the network request time out?",
+    "parakeet_text": "why did the network request time out",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98364,
+      "scicom": 0.86859,
+      "haku": 0.9676,
+      "p99lab": 0.53139,
+      "sava": 0.75809,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_034_au",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.94,
+    "ref_text": "Which thread is blocking the main queue?",
+    "parakeet_text": "which thread is blocking the main cue",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.93574,
+      "scicom": 0.88445,
+      "haku": 0.95325,
+      "p99lab": 0.02866,
+      "sava": 0.77588,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_035_ie",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 3.91,
+    "ref_text": "Does this cache key include the user ID?",
+    "parakeet_text": "does this cash key include the user id",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97194,
+      "scicom": 0.76984,
+      "haku": 0.05303,
+      "p99lab": 0.03218,
+      "sava": 0.24185,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_036_ca",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 3.08,
+    "ref_text": "What happens if the token expires mid-request?",
+    "parakeet_text": "what happens if the token expires mid request",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98891,
+      "scicom": 0.80332,
+      "haku": 0.98696,
+      "p99lab": 0.21659,
+      "sava": 0.80509,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_037_us",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 2.99,
+    "ref_text": "Can you check why Docker failed to build?",
+    "parakeet_text": "can you check why docker failed to build",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96472,
+      "scicom": 0.43062,
+      "haku": 0.83082,
+      "p99lab": 0.08925,
+      "sava": 0.14561,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_038_uk",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 3.11,
+    "ref_text": "How many tokens is the system prompt?",
+    "parakeet_text": "how many tokens is the system prompt",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97401,
+      "scicom": 0.84253,
+      "haku": 0.89824,
+      "p99lab": 0.35889,
+      "sava": 0.76668,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_039_in",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 3.3,
+    "ref_text": "Is this endpoint protected by authentication?",
+    "parakeet_text": "is this endpoint protected by authentication",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.85958,
+      "scicom": 0.84657,
+      "haku": 0.96294,
+      "p99lab": 0.21441,
+      "sava": 0.70724,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_040_au",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 3.35,
+    "ref_text": "What's the quickest way to run just this test?",
+    "parakeet_text": "what's the quickest way to run just this test",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.95737,
+      "scicom": 0.70876,
+      "haku": 0.97373,
+      "p99lab": 0.17659,
+      "sava": 0.87981,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_041_ie",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 3.43,
+    "ref_text": "Why are there two copies of this config file?",
+    "parakeet_text": "why are there two copies of this config file",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98162,
+      "scicom": 0.92498,
+      "haku": 0.91033,
+      "p99lab": 0.54383,
+      "sava": 0.82015,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_042_ca",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 3.37,
+    "ref_text": "Can you explain what this shell one-liner does?",
+    "parakeet_text": "can you explain what this shell one liner does",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.8229,
+      "scicom": 0.70471,
+      "haku": 0.0395,
+      "p99lab": 0.18914,
+      "sava": 0.64595,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_043_us",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 3.12,
+    "ref_text": "Which package pulls in that transitive dependency?",
+    "parakeet_text": "which package pulls in that transitive dependency",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98933,
+      "scicom": 0.96359,
+      "haku": 0.9785,
+      "p99lab": 0.59613,
+      "sava": 0.98152,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_044_uk",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 3.52,
+    "ref_text": "How do I reset this file to origin main?",
+    "parakeet_text": "how do i reset this file to origin main",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98974,
+      "scicom": 0.84655,
+      "haku": 0.9815,
+      "p99lab": 0.40204,
+      "sava": 0.77877,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_045_in",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.33,
+    "ref_text": "What's the return type of that method?",
+    "parakeet_text": "what's the return type of that method",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.95737,
+      "scicom": 0.71174,
+      "haku": 0.45258,
+      "p99lab": 0.07065,
+      "sava": 0.82965,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_046_au",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.73,
+    "ref_text": "Did the linter report any warnings?",
+    "parakeet_text": "did the lintr report any warnings",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96604,
+      "scicom": 0.66973,
+      "haku": 0.77062,
+      "p99lab": 0.00739,
+      "sava": 0.16585,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_047_ie",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 3.44,
+    "ref_text": "Where are the benchmark results saved?",
+    "parakeet_text": "where are the benchmark results saved",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01514,
+      "scicom": 0.09785,
+      "haku": 0.03919,
+      "p99lab": 0.00716,
+      "sava": 0.08536,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_048_ca",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.82,
+    "ref_text": "Can you compare the latency of both variants?",
+    "parakeet_text": "can you compare the latency of both variants",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98753,
+      "scicom": 0.8066,
+      "haku": 0.83583,
+      "p99lab": 0.46067,
+      "sava": 0.97295,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_049_us",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 3.48,
+    "ref_text": "Why is the audio slightly clipped at the start?",
+    "parakeet_text": "why is the audio slightly clipped at the start",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.9809,
+      "scicom": 0.92726,
+      "haku": 0.98461,
+      "p99lab": 0.42715,
+      "sava": 0.96711,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_050_uk",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 2.22,
+    "ref_text": "How long did the deployment take?",
+    "parakeet_text": "how long did the deployment take",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.9809,
+      "scicom": 0.66079,
+      "haku": 0.9555,
+      "p99lab": 0.09017,
+      "sava": 0.72846,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_051_in",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.62,
+    "ref_text": "What's the default value for this setting?",
+    "parakeet_text": "what's the default value for this setting",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97499,
+      "scicom": 0.84417,
+      "haku": 0.98103,
+      "p99lab": 0.41247,
+      "sava": 0.83592,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_052_au",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.33,
+    "ref_text": "Can you check if the webhook fired?",
+    "parakeet_text": "can you check if the webhook fired",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97855,
+      "scicom": 0.87303,
+      "haku": 0.94428,
+      "p99lab": 0.26009,
+      "sava": 0.87507,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_053_ie",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 4.0,
+    "ref_text": "Why does this modal close when I press Escape?",
+    "parakeet_text": "why does this modal close when i press escape",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97401,
+      "scicom": 0.6663,
+      "haku": 0.93848,
+      "p99lab": 0.32315,
+      "sava": 0.85356,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_054_ca",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.33,
+    "ref_text": "Which column has the missing values?",
+    "parakeet_text": "which column has the missing values",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97937,
+      "scicom": 0.82821,
+      "haku": 0.88982,
+      "p99lab": 0.34542,
+      "sava": 0.70459,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_055_us",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 3.28,
+    "ref_text": "Is it safe to delete this temporary folder?",
+    "parakeet_text": "is it safe to delete this temporary folder",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97771,
+      "scicom": 0.86308,
+      "haku": 0.90676,
+      "p99lab": 0.13733,
+      "sava": 0.63544,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_056_uk",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 2.84,
+    "ref_text": "What's the cost per minute for this setup?",
+    "parakeet_text": "what's the cost per minute for this setup",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98543,
+      "scicom": 0.87868,
+      "haku": 0.93563,
+      "p99lab": 0.45273,
+      "sava": 0.95175,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_057_in",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 3.42,
+    "ref_text": "Can you tell if prompt caching kicked in?",
+    "parakeet_text": "can you tell if prompt caching kicked in",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.07717,
+      "scicom": 0.31952,
+      "haku": 0.27972,
+      "p99lab": 0.01535,
+      "sava": 0.0124,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_058_au",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.86,
+    "ref_text": "How many speakers are in this test set?",
+    "parakeet_text": "how many speakers are in this test set",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98364,
+      "scicom": 0.88777,
+      "haku": 0.96423,
+      "p99lab": 0.30169,
+      "sava": 0.81532,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_fin_059_ie",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 3.59,
+    "ref_text": "Why did the script exit with code two?",
+    "parakeet_text": "why did the script exit with code two",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01247,
+      "scicom": 0.77611,
+      "haku": 0.18964,
+      "p99lab": 0.02205,
+      "sava": 0.32885,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_fin_060_ca",
+    "split": "synth_questions",
+    "label": 1,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.81,
+    "ref_text": "What should we try next if this misses the bar?",
+    "parakeet_text": "what should we try next if this misses the bar",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.87754,
+      "scicom": 0.91779,
+      "haku": 0.95815,
+      "p99lab": 0.11629,
+      "sava": 0.97182,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_001_us",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 1.308,
+    "ref_text": "So if I um",
+    "parakeet_text": "so if i am",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01067,
+      "scicom": 0.04683,
+      "haku": 0.04703,
+      "p99lab": 0.00091,
+      "sava": 0.06371,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_002_uk",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 1.82,
+    "ref_text": "Wait uh",
+    "parakeet_text": "wait",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.00594,
+      "scicom": 0.57927,
+      "haku": 0.01645,
+      "p99lab": 0.00154,
+      "sava": 0.4419,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_003_in",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 1.456,
+    "ref_text": "Can you check er",
+    "parakeet_text": "can you check",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.93333,
+      "scicom": 0.09872,
+      "haku": 0.83036,
+      "p99lab": 0.60298,
+      "sava": 0.76722,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_004_au",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 1.66,
+    "ref_text": "I was wondering like",
+    "parakeet_text": "i was wondering like",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01109,
+      "scicom": 0.35669,
+      "haku": 0.00303,
+      "p99lab": 0.0003,
+      "sava": 0.17196,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_005_ie",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 2.195,
+    "ref_text": "What's the difference between",
+    "parakeet_text": "what's the difference between a",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.81708,
+      "scicom": 0.17788,
+      "haku": 0.06586,
+      "p99lab": 0.01946,
+      "sava": 0.07335,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_006_ca",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.01,
+    "ref_text": "How do I export this to",
+    "parakeet_text": "how do i export this to",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.01574,
+      "scicom": 0.83262,
+      "haku": 0.16228,
+      "p99lab": 0.00613,
+      "sava": 0.01043,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_007_us",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 1.731,
+    "ref_text": "Could you explain why the",
+    "parakeet_text": "could you explain why",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.55881,
+      "scicom": 0.285,
+      "haku": 0.04251,
+      "p99lab": 0.01292,
+      "sava": 0.00176,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_008_uk",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 3.26,
+    "ref_text": "If we switch from Parakeet to",
+    "parakeet_text": "if we switch from parakeet to",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00571,
+      "scicom": 0.03316,
+      "haku": 0.00873,
+      "p99lab": 0.00104,
+      "sava": 0.0193,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_009_in",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.201,
+    "ref_text": "Summarize this file and",
+    "parakeet_text": "summarize this file",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.95045,
+      "scicom": 0.06711,
+      "haku": 0.99553,
+      "p99lab": 0.20184,
+      "sava": 0.73748,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_010_au",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.3,
+    "ref_text": "Check if the server is running or",
+    "parakeet_text": "check if the server is running or",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.98753,
+      "scicom": 0.73955,
+      "haku": 0.9031,
+      "p99lab": 0.20447,
+      "sava": 0.06657,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_011_ie",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 2.365,
+    "ref_text": "Read the error message because",
+    "parakeet_text": "read the error message",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98015,
+      "scicom": 0.24324,
+      "haku": 0.7386,
+      "p99lab": 0.3132,
+      "sava": 0.5103,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_012_ca",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.51,
+    "ref_text": "In the terminal window on the left",
+    "parakeet_text": "the terminal window on the left",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98891,
+      "scicom": 0.88947,
+      "haku": 0.97591,
+      "p99lab": 0.11489,
+      "sava": 0.80956,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_013_us",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 2.495,
+    "ref_text": "When I click the submit button",
+    "parakeet_text": "when i click the submit button",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01457,
+      "scicom": 0.46795,
+      "haku": 0.09116,
+      "p99lab": 0.00148,
+      "sava": 0.07787,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_014_uk",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 2.34,
+    "ref_text": "Hey so um",
+    "parakeet_text": "hey so um",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00571,
+      "scicom": 0.15492,
+      "haku": 0.00448,
+      "p99lab": 0.00016,
+      "sava": 0.23619,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_015_in",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.841,
+    "ref_text": "Before we merge this pull request",
+    "parakeet_text": "before we merge this poll request",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97499,
+      "scicom": 0.79942,
+      "haku": 0.96034,
+      "p99lab": 0.25718,
+      "sava": 0.5209,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_016_au",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.01,
+    "ref_text": "Can you open the file that",
+    "parakeet_text": "can you open the file that",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.60665,
+      "scicom": 0.17828,
+      "haku": 0.05052,
+      "p99lab": 0.00246,
+      "sava": 0.00937,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_017_ie",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 2.844,
+    "ref_text": "Why does this function return null when",
+    "parakeet_text": "why does this function return null",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97937,
+      "scicom": 0.75456,
+      "haku": 0.96324,
+      "p99lab": 0.0933,
+      "sava": 0.76005,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_018_ca",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.26,
+    "ref_text": "Wait so if the user",
+    "parakeet_text": "wait so if the user",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.86882,
+      "scicom": 0.13771,
+      "haku": 0.10461,
+      "p99lab": 0.00685,
+      "sava": 0.02723,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_019_us",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 1.847,
+    "ref_text": "Tell me whether we should",
+    "parakeet_text": "tell me whether we should keep",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.89349,
+      "scicom": 0.44376,
+      "haku": 0.79232,
+      "p99lab": 0.00735,
+      "sava": 0.01547,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_020_uk",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 1.7,
+    "ref_text": "Is it better to",
+    "parakeet_text": "is it better to",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00751,
+      "scicom": 0.087,
+      "haku": 0.02226,
+      "p99lab": 0.00117,
+      "sava": 0.01262,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_021_in",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.541,
+    "ref_text": "Look at line forty two and",
+    "parakeet_text": "look at line forty two",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.72017,
+      "scicom": 0.3111,
+      "haku": 0.92661,
+      "p99lab": 0.22177,
+      "sava": 0.06424,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_022_au",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 1.78,
+    "ref_text": "Do you know how many",
+    "parakeet_text": "do you know how many",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.05143,
+      "scicom": 0.3933,
+      "haku": 0.05491,
+      "p99lab": 0.01219,
+      "sava": 0.20611,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_023_ie",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 1.357,
+    "ref_text": "I want to know if",
+    "parakeet_text": "i want to know",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.02501,
+      "scicom": 0.05738,
+      "haku": 0.04686,
+      "p99lab": 0.01889,
+      "sava": 0.16069,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_024_ca",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.58,
+    "ref_text": "Can you compare the latency of",
+    "parakeet_text": "can you compare the latency of",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.97499,
+      "scicom": 0.09962,
+      "haku": 0.11165,
+      "p99lab": 0.02876,
+      "sava": 0.01756,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_025_us",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 2.327,
+    "ref_text": "So after we deploy this to",
+    "parakeet_text": "so after we deploy this",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.90758,
+      "scicom": 0.62403,
+      "haku": 0.83768,
+      "p99lab": 0.20883,
+      "sava": 0.41443,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_026_uk",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 2.58,
+    "ref_text": "Wait uh",
+    "parakeet_text": "wait",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.01348,
+      "scicom": 0.48266,
+      "haku": 0.00743,
+      "p99lab": 0.00235,
+      "sava": 0.3615,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_027_in",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.227,
+    "ref_text": "Where is the config file for",
+    "parakeet_text": "where is the config file",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.79876,
+      "scicom": 0.25184,
+      "haku": 0.00509,
+      "p99lab": 0.00771,
+      "sava": 0.01294,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_028_au",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.36,
+    "ref_text": "Could we combine two models so",
+    "parakeet_text": "could we combine two models so",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.01109,
+      "scicom": 0.15002,
+      "haku": 0.09746,
+      "p99lab": 0.00301,
+      "sava": 0.01352,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_029_ie",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 2.288,
+    "ref_text": "Explain this chart and",
+    "parakeet_text": "explain this chart",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.77224,
+      "scicom": 0.75635,
+      "haku": 0.08626,
+      "p99lab": 0.01267,
+      "sava": 0.64015,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_030_ca",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 1.93,
+    "ref_text": "If I add room noise to",
+    "parakeet_text": "if i add room noise to",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.02229,
+      "scicom": 0.30616,
+      "haku": 0.28131,
+      "p99lab": 0.00327,
+      "sava": 0.02915,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_031_us",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 1.527,
+    "ref_text": "What happens if um",
+    "parakeet_text": "what happens if i'm",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.08297,
+      "scicom": 0.30018,
+      "haku": 0.02823,
+      "p99lab": 0.04642,
+      "sava": 0.10444,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_032_uk",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 1.91,
+    "ref_text": "Can you check whether",
+    "parakeet_text": "can you check whether",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.01768,
+      "scicom": 0.50545,
+      "haku": 0.01846,
+      "p99lab": 0.07104,
+      "sava": 0.01078,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_033_in",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.972,
+    "ref_text": "Why did the test pass locally but",
+    "parakeet_text": "why did the test pass locally but",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00668,
+      "scicom": 0.13682,
+      "haku": 0.00361,
+      "p99lab": 0.00341,
+      "sava": 0.00424,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_034_au",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 1.98,
+    "ref_text": "Show me all the files that",
+    "parakeet_text": "show me all the files that",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.53931,
+      "scicom": 0.30457,
+      "haku": 0.02514,
+      "p99lab": 0.01681,
+      "sava": 0.01965,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_035_ie",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 2.057,
+    "ref_text": "How long does it take to",
+    "parakeet_text": "how long does it take",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96472,
+      "scicom": 0.92809,
+      "haku": 0.91918,
+      "p99lab": 0.47606,
+      "sava": 0.84483,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_036_ca",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.47,
+    "ref_text": "In the second table on the page",
+    "parakeet_text": "the second table on the page",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.9809,
+      "scicom": 0.80841,
+      "haku": 0.97187,
+      "p99lab": 0.07174,
+      "sava": 0.02461,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_037_us",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 2.874,
+    "ref_text": "Should I use the quantized model or",
+    "parakeet_text": "should i use the quantized model",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97194,
+      "scicom": 0.68864,
+      "haku": 0.66625,
+      "p99lab": 0.04895,
+      "sava": 0.11283,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_038_uk",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 1.93,
+    "ref_text": "Let me think um",
+    "parakeet_text": "let me think um",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00549,
+      "scicom": 0.50581,
+      "haku": 0.00905,
+      "p99lab": 0.00099,
+      "sava": 0.18074,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_039_in",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 2.876,
+    "ref_text": "When the user says something like",
+    "parakeet_text": "when do user says something like wait",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.03396,
+      "scicom": 0.42547,
+      "haku": 0.22776,
+      "p99lab": 0.20187,
+      "sava": 0.31844,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_040_au",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 1.78,
+    "ref_text": "Is there a way to",
+    "parakeet_text": "is there a way to",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.63447,
+      "scicom": 0.74233,
+      "haku": 0.25621,
+      "p99lab": 0.03906,
+      "sava": 0.06614,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_041_ie",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 1.884,
+    "ref_text": "Can you check if my",
+    "parakeet_text": "can you check if",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.00987,
+      "scicom": 0.03898,
+      "haku": 0.27829,
+      "p99lab": 0.00157,
+      "sava": 0.00966,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_042_ca",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 1.7,
+    "ref_text": "What's the trade-off between",
+    "parakeet_text": "what's the trade off between",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.98753,
+      "scicom": 0.73497,
+      "haku": 0.97479,
+      "p99lab": 0.06379,
+      "sava": 0.43214,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_043_us",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 1.861,
+    "ref_text": "After the first pause",
+    "parakeet_text": "after the first pause",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.97771,
+      "scicom": 0.86207,
+      "haku": 0.95463,
+      "p99lab": 0.04692,
+      "sava": 0.1996,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_044_uk",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 2.23,
+    "ref_text": "Why is the prompt cache",
+    "parakeet_text": "why is the prompt cash",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.56849,
+      "scicom": 0.93382,
+      "haku": 0.52247,
+      "p99lab": 0.06397,
+      "sava": 0.44957,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_045_in",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 1.742,
+    "ref_text": "Could you list the top",
+    "parakeet_text": "could you list the top",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.93083,
+      "scicom": 0.14023,
+      "haku": 0.14125,
+      "p99lab": 0.01932,
+      "sava": 0.01491,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_046_au",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 1.68,
+    "ref_text": "So if I uh",
+    "parakeet_text": "so if i uh",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.04955,
+      "scicom": 0.37215,
+      "haku": 0.34723,
+      "p99lab": 0.00445,
+      "sava": 0.29603,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_047_ie",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 3.242,
+    "ref_text": "Do we need to change the Swift",
+    "parakeet_text": "do we need to change the swift code",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96194,
+      "scicom": 0.80488,
+      "haku": 0.39277,
+      "p99lab": 0.28231,
+      "sava": 0.7799,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_048_ca",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 1.96,
+    "ref_text": "Which accent had the highest",
+    "parakeet_text": "which accent had the highest",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.20765,
+      "scicom": 0.57466,
+      "haku": 0.60493,
+      "p99lab": 0.13024,
+      "sava": 0.29071,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_049_us",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 1.935,
+    "ref_text": "Tell me what the red warning",
+    "parakeet_text": "tell me what the red warning",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.16053,
+      "scicom": 0.11168,
+      "haku": 0.00396,
+      "p99lab": 0.00128,
+      "sava": 0.00237,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_050_uk",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 2.52,
+    "ref_text": "If the model outputs a score",
+    "parakeet_text": "if the model outputs a score",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98015,
+      "scicom": 0.82883,
+      "haku": 0.91743,
+      "p99lab": 0.16547,
+      "sava": 0.76706,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_051_in",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 1.716,
+    "ref_text": "Can you check why",
+    "parakeet_text": "can you check",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.48032,
+      "scicom": 0.72298,
+      "haku": 0.27694,
+      "p99lab": 0.49268,
+      "sava": 0.33228,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_052_au",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.73,
+    "ref_text": "What does the documentation say",
+    "parakeet_text": "what does the documentation say",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.86427,
+      "scicom": 0.74579,
+      "haku": 0.74297,
+      "p99lab": 0.29923,
+      "sava": 0.55239,
+      "parakeet_eou": 1.0
+    }
+  },
+  {
+    "id": "synth_inc_053_ie",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 2.136,
+    "ref_text": "Wait before you push that",
+    "parakeet_text": "wait before you push that",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.45092,
+      "scicom": 0.11042,
+      "haku": 0.0218,
+      "p99lab": 0.00524,
+      "sava": 0.05476,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_054_ca",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.53,
+    "ref_text": "How much memory does the",
+    "parakeet_text": "how much memory does the",
+    "open_end": true,
+    "scores": {
+      "smart_turn": 0.39335,
+      "scicom": 0.73178,
+      "haku": 0.03496,
+      "p99lab": 0.01077,
+      "sava": 0.23392,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_055_us",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "us",
+    "noisy": true,
+    "duration_s": 2.448,
+    "ref_text": "Is this dataset licensed under Creative",
+    "parakeet_text": "is this data set licensed under creative",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.96971,
+      "scicom": 0.35309,
+      "haku": 0.02299,
+      "p99lab": 0.01116,
+      "sava": 0.0191,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_056_uk",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "uk",
+    "noisy": true,
+    "duration_s": 3.81,
+    "ref_text": "Could you summarize the difference",
+    "parakeet_text": "could you summarize the difference",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.04263,
+      "scicom": 0.41199,
+      "haku": 0.07444,
+      "p99lab": 0.04082,
+      "sava": 0.01799,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_057_in",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "in",
+    "noisy": true,
+    "duration_s": 1.892,
+    "ref_text": "When I speak faster",
+    "parakeet_text": "when i speak faster",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98162,
+      "scicom": 0.42194,
+      "haku": 0.99005,
+      "p99lab": 0.27901,
+      "sava": 0.69831,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_058_au",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "au",
+    "noisy": true,
+    "duration_s": 2.18,
+    "ref_text": "Why are we excluding",
+    "parakeet_text": "why are we excluding",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.98599,
+      "scicom": 0.75328,
+      "haku": 0.91221,
+      "p99lab": 0.03136,
+      "sava": 0.20702,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_059_ie",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ie",
+    "noisy": true,
+    "duration_s": 2.147,
+    "ref_text": "Check the licence terms for",
+    "parakeet_text": "check the license terms",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.88576,
+      "scicom": 0.10764,
+      "haku": 0.03363,
+      "p99lab": 0.00766,
+      "sava": 0.00454,
+      "parakeet_eou": 0.0
+    }
+  },
+  {
+    "id": "synth_inc_060_ca",
+    "split": "synth_questions",
+    "label": 0,
+    "accent": "ca",
+    "noisy": true,
+    "duration_s": 2.21,
+    "ref_text": "So the main question is",
+    "parakeet_text": "so the main question is",
+    "open_end": false,
+    "scores": {
+      "smart_turn": 0.51968,
+      "scicom": 0.30583,
+      "haku": 0.7027,
+      "p99lab": 0.11374,
+      "sava": 0.14413,
+      "parakeet_eou": 0.0
+    }
+  }
+]
