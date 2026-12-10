@@ -33,10 +33,14 @@ from livekit.agents import (
     inference,
     metrics,
 )
-from livekit.agents.llm import ChatContext, ChatMessage
+from livekit.agents.llm import ChatContext, ChatMessage, ImageContent
 from livekit.plugins import openai, silero
 
-from screen_context import FULL_SCREEN_TEXT
+from screen_context import (
+    FULL_SCREEN_TEXT,
+    MORSE_SHAPED_SYSTEM_FILLER,
+    load_screenshot_data_url,
+)
 
 load_dotenv()
 
@@ -48,6 +52,8 @@ STT_MODEL = "deepgram/nova-3"
 LLM_MODEL = "gpt-6-luna"
 TTS_MODEL = "inworld/inworld-tts-2-flash"
 TTS_VOICE = "Ashley"
+VALID_VARIANTS = ("bare", "screen", "morse-shaped")
+SCREENSHOT_DATA_URL = load_screenshot_data_url()
 
 BASE_SYSTEM_PROMPT = (
     "You are a fast voice assistant. The user asked you a question out loud, and your "
@@ -66,30 +72,41 @@ SCREEN_SYSTEM_ADDON = (
 )
 
 
+def _normalize_variant(raw: str) -> str | None:
+    v = raw.strip().lower().replace("_", "-")
+    return v if v in VALID_VARIANTS else None
+
+
 def resolve_variant(ctx: JobContext) -> str:
-    """Resolve 'bare' vs 'screen' from job metadata, room metadata, room name, or env."""
+    """Resolve 'bare', 'screen', or 'morse-shaped' from metadata, room name, or env."""
     for raw in (ctx.job.metadata, ctx.room.metadata):
         if raw:
             try:
                 parsed = json.loads(raw)
-                if isinstance(parsed, dict) and parsed.get("variant") in ("bare", "screen"):
-                    return str(parsed["variant"])
+                if isinstance(parsed, dict) and isinstance(parsed.get("variant"), str):
+                    norm = _normalize_variant(parsed["variant"])
+                    if norm:
+                        return norm
             except json.JSONDecodeError:
-                if raw.strip().lower() in ("bare", "screen"):
-                    return raw.strip().lower()
-    if "screen" in (ctx.room.name or "").lower():
+                norm = _normalize_variant(raw)
+                if norm:
+                    return norm
+    room_lower = (ctx.room.name or "").lower()
+    if "morse-shaped" in room_lower or "morse_shaped" in room_lower:
+        return "morse-shaped"
+    if "screen" in room_lower:
         return "screen"
-    env_variant = os.getenv("SPIKE_VARIANT", "bare").strip().lower()
-    return "screen" if env_variant == "screen" else "bare"
+    return _normalize_variant(os.getenv("SPIKE_VARIANT", "bare")) or "bare"
 
 
 class MorseSpikeAgent(Agent):
     def __init__(self, variant: str) -> None:
-        instructions = (
-            BASE_SYSTEM_PROMPT + SCREEN_SYSTEM_ADDON
-            if variant == "screen"
-            else BASE_SYSTEM_PROMPT
-        )
+        if variant == "morse-shaped":
+            instructions = BASE_SYSTEM_PROMPT + SCREEN_SYSTEM_ADDON + MORSE_SHAPED_SYSTEM_FILLER
+        elif variant == "screen":
+            instructions = BASE_SYSTEM_PROMPT + SCREEN_SYSTEM_ADDON
+        else:
+            instructions = BASE_SYSTEM_PROMPT
         super().__init__(instructions=instructions)
         self.variant = variant
 
@@ -99,21 +116,29 @@ class MorseSpikeAgent(Agent):
         tools: list[Any],
         model_settings: agents.ModelSettings,
     ):
-        """Attach fixed ~2,500-token screen text to the latest user turn in 'screen' mode.
+        """Attach screen text (and 1568px JPEG for morse-shaped) to the latest user turn.
 
         Injecting here (rather than in on_user_turn_completed) preserves LiveKit's
-        preemptive generation so both variants benefit equally from speculative LLM runs.
+        preemptive generation so all variants benefit equally from speculative LLM runs.
         """
-        if self.variant == "screen":
+        if self.variant in ("screen", "morse-shaped"):
             ctx_copy = chat_ctx.copy()
             for item in reversed(ctx_copy.items):
                 if isinstance(item, ChatMessage) and item.role == "user":
                     user_text = item.text_content or ""
                     if "<screen_text>" not in user_text:
-                        item.content = [
+                        parts: list[Any] = [
                             f"<screen_text>\n{FULL_SCREEN_TEXT}\n</screen_text>\n\n"
                             f"User question: {user_text}"
                         ]
+                        if self.variant == "morse-shaped":
+                            parts.append(
+                                ImageContent(
+                                    image=SCREENSHOT_DATA_URL,
+                                    inference_detail="auto",
+                                )
+                            )
+                        item.content = parts
                     break
             chat_ctx = ctx_copy
         return Agent.default.llm_node(self, chat_ctx, tools, model_settings)

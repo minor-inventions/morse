@@ -412,7 +412,12 @@ def summarize_variant(variant: str, rows: list[dict[str, Any]]) -> dict[str, Any
 
 async def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", nargs="+", default=["bare", "screen"], choices=["bare", "screen"])
+    parser.add_argument(
+        "--variants",
+        nargs="+",
+        default=["bare", "screen", "morse-shaped"],
+        choices=["bare", "screen", "morse-shaped"],
+    )
     parser.add_argument("--batch-size", type=int, default=5, help="Questions per LiveKit room session")
     args = parser.parse_args()
 

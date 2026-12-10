@@ -52,5 +52,32 @@
       "openai_llm": 0.0017,
       "livekit_tts": 0.00785
     }
+  },
+  {
+    "variant": "morse-shaped",
+    "turns_measured": 20,
+    "turns_total": 20,
+    "lk_e2e_p50_ms": 1155.8,
+    "lk_e2e_p90_ms": 2043.6,
+    "lk_e2e_min_ms": 849.9,
+    "lk_e2e_max_ms": 2408.8,
+    "webrtc_e2e_p50_ms": 1487.2,
+    "webrtc_e2e_p90_ms": 2402.7,
+    "eou_p50_ms": 578.1,
+    "llm_ttft_p50_ms": 789.4,
+    "tts_ttfb_p50_ms": 43.2,
+    "avg_prompt_tokens": 16878.3,
+    "avg_cached_tokens": 11305,
+    "avg_completion_tokens": 30.4,
+    "avg_tts_chars": 110.6,
+    "estimated_active_minutes": 4.26,
+    "turns_per_minute": 4.69,
+    "cost_per_min_usd": 0.0279,
+    "cost_breakdown_per_min_usd": {
+      "livekit_hosting": 0.01,
+      "livekit_stt": 0.0048,
+      "openai_llm": 0.00534,
+      "livekit_tts": 0.00778
+    }
   }
 ]
