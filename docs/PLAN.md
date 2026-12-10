@@ -4,7 +4,7 @@
 mattpocock/skills line by line, plus research on the dictation and assistant market. Decisions
 marked **needs Savi** wait for a yes.*
 
-## Status, 2026-12-09
+## Status, 2026-12-10
 
 The rest of this file is the plan as written on 2026-11-23. This section says where it
 stands; update it in the PR that changes it.
@@ -16,7 +16,8 @@ stands; update it in the PR that changes it.
 - **Week 2, talk to AI tools:** shipped. Morse knows the front app and sorts it into terminal,
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
   the terminal in front (#24), when a shell prompt there sits in a git repository (ADR
-  0019), or from the Claude app's Code sessions (ADR 0022), not yet in code editors. Word list and fixes (#20, #21, #22),
+  0019), from the Claude app's Code sessions (ADR 0022), or from the file or workspace a code
+  editor's front window shows (ADR 0045). Word list and fixes (#20, #21, #22),
   optional cleanup with a provider picker (#20, #52, #55), speech model picker (#15), evals
   (#14). Code words heard right but written as English ("app model dot swift") get written
   the way they're spelled in code places, using the code names near the cursor too (ADR 0017).
@@ -26,7 +27,8 @@ stands; update it in the PR that changes it.
   in Settings for fast speech and code words; Parakeet stays the default (ADR 0030).
 - **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
-  whether ten testers have it.
+  whether ten testers have it. Until ten use dictation daily, the assistant gets no new
+  features (`SCOPE.md`).
 - **Week 4, launch:** not started. The repo is still private.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
   pressed by character so Dvorak works, cleanup can't change numbers or negations, and `just check` flags new network calls without an ADR.
@@ -37,7 +39,8 @@ stands; update it in the PR that changes it.
   Assistant (ADR 0023–0027). ⌥⇧Space (changeable) or the wake phrase asks about the front
   window (the wake phrase only asks, ADR 0037); the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
   Kokoro or Phonon on this Mac (Apple's voice until it downloads, ADR 0034), or by Fish Audio with the user's own key (ADR
-  0033, Kokoro takes over if it fails). Not yet: ducking, the whiteboard (v3, ADR 0028).
+  0033, Kokoro takes over if it fails). Not yet: lowering other apps' sound while Morse talks
+  on speakers (it happens only under Apple's canceller, ADR 0044).
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
   as its sentence starts and gone 3 s after speaking ends (ADR 0028, `MorseOverlay`).
@@ -51,6 +54,26 @@ stands; update it in the PR that changes it.
   `Conversation`, `FollowUp`, `Closers`), with Apple's echo canceller for the length of a
   conversation and voice barge-in (`Duplex`, `BargeIn`): with headphones, and on speakers
   while the canceller runs, dipping first (Savi, 2026-12-09).
+- **Stage 2, show me, v3 (draw):** built. Beyond marks, Morse draws a picture of its own in a
+  glass panel sized to fit, light or dark with the system (ADR 0036, 0041): a board for a
+  brain on this Mac, and for a cloud brain a canvas page it writes in HTML and SVG, by
+  default whenever a picture helps (ADR 0039), drawing the thing itself in a semantic palette
+  (ADR 0042, decision 1; generated illustrations wait).
+- **Capability registry:** built. What the brain can do is one module each behind
+  `Capability` (`MorseAgent/Capabilities/`): marks, the board and the canvas show by tags in
+  the answer, and actions are tool calls (ADR 0038).
+- **First actions:** built, off. A cloud brain can open an app, set a timer or search the
+  web (Exa with the user's own key, else the browser), only once it passes the must-not-act
+  evals (`just must-not-act`, ADR 0043). No model has passed yet, so it's behind a hidden
+  switch (`assistantActions`).
+- **Echo cancelling on speakers:** built. In a conversation on speakers, LocalVQE (a 5.3 MB
+  model run on this Mac, downloaded the first time) takes Morse's own voice out of the mic
+  in place of Apple's canceller; headphones keep Apple's (ADR 0044, `CancelledMic`).
+- **Assistant speed:** a woken question goes to a cloud brain in the pause where Smart Turn
+  heard it finished, about 0.3 s before the turn ends, and is dropped if the user talks on.
+  On by default since 2026-12-10 (ADR 0035, decision 6; `assistantEarlyQuestions` turns it
+  off). Each answer's step timings, never words, are kept on the Mac while history is, for
+  `just turn-times` (ADR 0046).
 - **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
   0009, step 2), and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

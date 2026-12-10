@@ -1,11 +1,12 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-10
 deciders: [Savi]
 area: [performance, privacy, storage]
 supersedes: []
 extends: [0006, 0013, 0035]
 related: []
+note: "Savi accepted on 2026-12-10, through the Chief session: \"accept 0046\"."
 code: [Packages/MorseKit/Sources/MorseCore/TurnTimes.swift, Packages/MorseKit/Sources/MorseCore/TurnTimeline.swift, Packages/MorseKit/Sources/morse-turns/, App/AppModel/AppModel+Assistant.swift, App/AppModel/AppModel+History.swift]
 ---
 
