@@ -143,7 +143,7 @@ import Testing
 
 /// Sends every request to `base` instead, keeping the path's last part: lets the Anthropic
 /// adapter, whose address is fixed, talk to `FakeServer`.
-private struct Redirect: HTTP {
+struct Redirect: HTTP {
     let base: URL
     init(to base: URL) { self.base = base }
 

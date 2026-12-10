@@ -21,6 +21,9 @@ extension AssistantTurn {
         /// The canvas opened, and how much page it was given.
         public var canvas = false
         public var pageCharacters = 0
+        /// Tools the brain called that ran, and ones that didn't (ADR 0043). Counts only.
+        public var actions = 0
+        public var refusedActions = 0
         /// The model failed; what's in `text` was still spoken, then the error.
         public var error: AssistantError?
         /// Stopped by the user before the end.

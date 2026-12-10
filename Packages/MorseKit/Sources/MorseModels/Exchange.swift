@@ -44,6 +44,23 @@ extension AssistantPrompt {
         question.screenUnchanged ? nil : question.screen?.sentPicture
     }
 
+    /// The tool round as the brain's calls and their results, in Chat Completions' shape
+    /// (an assistant message with `tool_calls`, then one `tool` message per call).
+    public static func toolMessages(_ question: Question) -> [[String: Any]] {
+        guard let round = question.round, !round.calls.isEmpty else { return [] }
+        var assistant: [String: Any] = [
+            "role": "assistant",
+            "tool_calls": round.calls.map {
+                ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": $0.arguments]]
+            },
+        ]
+        assistant["content"] = round.text.isEmpty ? NSNull() : round.text
+        return [assistant]
+            + zip(round.calls, round.results).map { call, result in
+                ["role": "tool", "tool_call_id": call.id, "content": result]
+            }
+    }
+
     /// The earlier exchanges as alternating user and assistant messages, with plain text.
     public static func history(_ question: Question) -> [[String: Any]] {
         question.history.flatMap { exchange in

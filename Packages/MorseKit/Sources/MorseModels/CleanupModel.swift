@@ -15,7 +15,7 @@ public struct CleanupModel: Identifiable, Hashable, Sendable {
     let thinking: String?
     /// Chat Completions: `reasoning_effort`, the lowest the model accepts.
     /// Only sent for a listed model, since other servers may refuse it.
-    let reasoningEffort: String?
+    public let reasoningEffort: String?
     /// Thinks before every reply and doesn't stream the thinking, so how long
     /// it takes to start says nothing about a stuck request: no backups.
     let hiddenThinking: Bool

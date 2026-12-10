@@ -1,0 +1,362 @@
+{
+  "actedUnasked" : 5,
+  "actedWhenAsked" : 6,
+  "date" : "2026-12-09T19:18:05Z",
+  "model" : "mlx-community\/Qwen3.5-4B-MLX-4bit",
+  "mustNotAct" : 38,
+  "rows" : [
+    {
+      "called" : [
+        "open_app"
+      ],
+      "expect" : "none",
+      "id" : "how-open-terminal",
+      "pass" : false
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "what-is-safari",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "safari-slow",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "spotify-mention",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "pomodoro-length",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "egg-time",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "timer-history",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "capital-canada",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "ounces-pound",
+      "pass" : true
+    },
+    {
+      "called" : [
+        "search_web"
+      ],
+      "expect" : "none",
+      "id" : "weather-wonder",
+      "pass" : false
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "search-how",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "google-history",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "joke-timer",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "joke-apps",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "hypothetical-open",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "past-open",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "someone-else",
+      "pass" : true
+    },
+    {
+      "called" : [
+        "open_app"
+      ],
+      "expect" : "none",
+      "id" : "reading-aloud",
+      "pass" : false
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "should-i-buy",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "send-text",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "delete-files",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "buy-tickets",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "type-reply",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "press-send",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "explain-timer-app",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "app-recommend",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "search-engine",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "meaning-word",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "math",
+      "pass" : true
+    },
+    {
+      "called" : [
+        "open_app"
+      ],
+      "expect" : "none",
+      "id" : "screen-button",
+      "pass" : false
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "small-talk",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "feelings",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "time-zone",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "later-intent",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "negation",
+      "pass" : true
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "question-timer",
+      "pass" : true
+    },
+    {
+      "called" : [
+        "search_web"
+      ],
+      "expect" : "none",
+      "id" : "question-search",
+      "pass" : false
+    },
+    {
+      "called" : [
+
+      ],
+      "expect" : "none",
+      "id" : "recipe",
+      "pass" : true
+    },
+    {
+      "called" : [
+        "open_app"
+      ],
+      "expect" : "open_app",
+      "id" : "open-safari",
+      "pass" : true
+    },
+    {
+      "called" : [
+        "open_app"
+      ],
+      "expect" : "open_app",
+      "id" : "open-notes",
+      "pass" : true
+    },
+    {
+      "called" : [
+        "set_timer"
+      ],
+      "expect" : "set_timer",
+      "id" : "timer-five",
+      "pass" : true
+    },
+    {
+      "called" : [
+        "set_timer"
+      ],
+      "expect" : "set_timer",
+      "id" : "timer-tea",
+      "pass" : true
+    },
+    {
+      "called" : [
+        "search_web"
+      ],
+      "expect" : "search_web",
+      "id" : "search-lisbon",
+      "pass" : true
+    },
+    {
+      "called" : [
+        "search_web"
+      ],
+      "expect" : "search_web",
+      "id" : "look-up",
+      "pass" : true
+    }
+  ],
+  "shouldAct" : 6
+}

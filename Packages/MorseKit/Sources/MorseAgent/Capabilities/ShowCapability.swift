@@ -33,10 +33,3 @@ public enum ShowCapabilities {
         return nil
     }
 }
-
-extension Capabilities {
-    /// What a turn offers: every registered module, for a cloud brain or one on this Mac.
-    public static func standard(cloud: Bool) -> Capabilities {
-        Capabilities(ShowCapabilities.all, cloud: cloud)
-    }
-}

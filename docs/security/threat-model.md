@@ -475,6 +475,15 @@ picked, and speaks the streamed answer.
   question may follow. A woken dictation's audio is also transcribed in its pauses, on this
   Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there; nothing from
   either leaves the Mac or is logged beyond scores and times.
+- *Web search* (ADR 0043). With actions on and the user's own Exa key saved (Settings →
+  Assistant → Web search, its own Keychain item, `exa`), a `search_web` call sends the
+  query the brain wrote to `api.exa.ai/search`: never the screen, the voice or the
+  conversation. Same no-redirect, no-cookie connection, made only in `MorseModels`
+  (`ExaSearch.swift`); errors are `AssistantError` cases, never Exa's text. The results go
+  back to the brain marked as content, not instructions, so a hostile page in them is the
+  same prompt-injection case as the screen: the worst is a wrong answer or a wrong action
+  from the three harmless ones. Logs keep a result count only. With no key, the query opens
+  in the user's browser instead.
 - *The canvas* (ADR 0036, 0039). With a cloud brain, the answer may carry an HTML page that Morse
   shows in a panel. A hostile page (from a hijacked provider, or prompt injection from the
   screen) could try to load something to leak what's on it, run script, or look like a
@@ -506,7 +515,7 @@ you turned on.*
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent (ADR 0020). A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake pastes what's said after it, like a stray tap |
-| Network calls only for models, updates and cleanup | Holds: `just network-guard` and `just guards` | The assistant, off by default, adds one call per question to the brain the user picked (ADR 0026), and one per spoken sentence to Fish Audio if the user picked it as the voice (ADR 0033) |
+| Network calls only for models, updates and cleanup | Holds: `just network-guard` and `just guards` | The assistant, off by default, adds one call per question to the brain the user picked (ADR 0026), and one per spoken sentence to Fish Audio if the user picked it as the voice (ADR 0033). With actions on and an Exa key saved, a web search sends its query to Exa (ADR 0043) |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps
