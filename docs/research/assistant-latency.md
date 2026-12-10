@@ -233,7 +233,7 @@ What would move it, for later and on Savi's own voice (it needs his recordings):
 ```bash
 just turn-times 20                       # the last 20 of your own questions
 just assistant-timing openAI             # caching and first token, ~1 cent
-just assistant-timing pictures           # the picture at each size, ~11 cents
+just assistant-timing pictures           # the picture at each size, ~12 cents
 MORSE_LIVE_VOICE=1 just test --filter FishFirstAudio   # Fish's first sound
 cd research/turn-taking && swift build -c release --force-resolved-versions && .build/release/turn-bench turns
 ```
