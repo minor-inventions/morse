@@ -43,6 +43,34 @@ struct LiveVoiceTests {
     }
 }
 
+/// Fish Audio over the internet (ADR 0033): a first piece's text in → its first audio out,
+/// with the key saved in Settings (or FISH_AUDIO_KEY). A sentence of about 40 bytes a run,
+/// 11 runs: well under a cent. `MORSE_LIVE_VOICE=1 just test --filter FishFirstAudio`.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_LIVE_VOICE"] == "1"))
+struct FishFirstAudioTests {
+    static let pieces = [
+        "That button exports the report,", "Large language models predict the next word,",
+        "The build fails because one test times out.", "Sure, here's the short version:",
+    ]
+
+    @Test func firstAudio() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let key = try #require(env["FISH_AUDIO_KEY"] ?? Keychain().key(for: "fish-audio"), "no Fish Audio key")
+        let voice = FishAudioVoice(key: key, voiceID: FishAudioVoice.defaultVoice)
+        // The first request opens the connection, as the warm-up would.
+        for try await _ in voice.stream("Ready.") { break }
+        var times: [Int] = []
+        for run in 0..<10 {
+            try await Task.sleep(for: .seconds(1))
+            let started = ContinuousClock.now
+            for try await _ in voice.stream(Self.pieces[run % Self.pieces.count]) { break }
+            times.append(started.duration(to: .now).milliseconds)
+        }
+        let sorted = times.sorted()
+        print("fish first audio: median \(sorted[sorted.count / 2]) ms, p90 \(sorted[8]) ms, \(times)")
+    }
+}
+
 /// End of question → first audio, through every stage but the model: a local server
 /// streams a fake answer the way a model does, the OpenAI-compatible adapter reads it, the
 /// sentence cutter finds the first sentence, a voice renders it, and the speaker (muted)

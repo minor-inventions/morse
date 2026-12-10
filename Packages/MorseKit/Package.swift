@@ -68,6 +68,8 @@ let package = Package(
         // The locator benchmark's runner (research/assistant/locator/).
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseLocator"]),
         .executableTarget(name: "morse-must-not-act", dependencies: ["MorseCore", "MorseModels", "MorseAgent"]),
+        // Where the assistant's waits went, from the turns file (`just turn-times`).
+        .executableTarget(name: "morse-turns", dependencies: ["MorseCore"]),
         .testTarget(
             name: "MorseKitTests",
             dependencies: [

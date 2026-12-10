@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-08
 deciders: [Savi]
-note: "Savi hand-tested and accepted on 2026-12-09. The speculative start stays off (assistantEarlyQuestions) until he decides."
+note: "Savi hand-tested and accepted on 2026-12-09. 2026-12-10: Savi turned the speculative start on by default (decision 6), through the Chief session, after docs/research/assistant-latency.md measured about 0.3 s saved and about $0.0004 per cancelled request; `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO` turns it off. Bar for the next two weeks: median wait ≤ 1.4 s and p90 ≤ 2.2 s on his own turns (`just turn-times`) by 2026-12-24."
 area: [speech, performance, dependencies, network, privacy, pipeline]
 extends: [0018, 0020, 0024, 0025, 0026, 0027]
 related: [0006, 0016, 0023, 0031]

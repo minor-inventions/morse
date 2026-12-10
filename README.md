@@ -106,7 +106,9 @@ A woken question doesn't wait out the 2-second pause dictation uses: a small mod
 finished question, Morse answers after half a second of quiet. A question that trails off
 ("and um…") still gets the full 2 seconds. Once Morse hears "ask", it reads the screen and
 opens the connection to your cloud brain while you're still talking, and it starts speaking
-at the answer's first comma
+at the answer's first comma. The question itself goes to the brain in the pause where it was
+heard finished, about 0.3 s before the turn ends; if you keep talking, that request is
+cancelled and its answer thrown away, which costs a fraction of a cent on your account
 ([ADR 0035](docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md)).
 
 **Actions (off for now).** A cloud brain can also open an app, set a timer or search the
@@ -127,7 +129,9 @@ phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes
 ([ADR 0020](docs/adr/0020-wake-word-in-the-app.md)). A woken dictation starts from 1.5
 seconds back so the phrase is caught whole; the phrase and anything before it are cut from
 the text, unless the phrase was misheard. Home lists what you said in the last 7 days (up to 500 dictations), in
-a file on this Mac; switch it off or clear it there. Nothing typed into a password field is
+a file on this Mac; switch it off or clear it there. While it's on, the assistant's timings
+(how long each step of an answer took, never the words) are kept beside it for `just
+turn-times`, and go when you clear it ([ADR 0046](docs/adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
 press the key, for code names; never in a password field, and nothing of it is kept.
@@ -190,6 +194,7 @@ daily use run `just install`, which puts a Release build in /Applications.
 | `just test-e2e` | `say` speaks a prompt and Parakeet and Cohere Nano transcribe it; also checks Cohere Nano's memory and speed |
 | `just live-test` | Drives the real app with recordings in place of the mic, into TextEdit or `--app <name>`. Takes over the keyboard. App results: [docs/qa/compat-matrix.md](docs/qa/compat-matrix.md) |
 | `just logs` | Streams the app's logs |
+| `just turn-times` | Where your last 20 assistant waits went, step by step: waiting to be sure you'd finished, the brain's first words, the voice. Timings only, kept on your Mac |
 | `just format` | Fixes formatting |
 | `just release <version>` | Signed, notarized DMG and update feed. Needs the maintainer's keys |
 
