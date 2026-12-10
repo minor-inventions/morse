@@ -31,7 +31,7 @@ Now each turn's line is logged at notice level, which macOS keeps. The same numb
 `~/Library/Application Support/Morse/turns.jsonl`: each stage in milliseconds after the last
 word, how the turn ended (Smart Turn, the 2 s pause, the key), whether the question went
 early, how many early questions were cancelled, and the brain's and voice's names. No words,
-no screen. ADR 0006 has the rule. `just turn-times [N]` prints each step's median and slowest
+no screen. It's kept only while history is, and Clear History deletes it (ADR 0046). `just turn-times [N]` prints each step's median and slowest
 10%, and how the turns ended:
 
 ```
@@ -56,10 +56,12 @@ screen and the question. Nothing in the system prompt changes per turn: the canv
 is a constant, and there's no date or app name in it.
 
 - **OpenAI** caches a stable prefix of 1,024 tokens or more on its own. Every request after
-  the first had **8,739 of its ~12,200 input tokens** read from the cache.
+  the first had **8,739 of its ~12,200 input tokens** read from the cache; every "nothing
+  cached" request had 0.
 - **Anthropic**: `AnthropicAssistant` already puts `cache_control` on the system prompt
   (which covers the tools before it) and on the last history message. Every request had
-  **12,359 of ~16,640 tokens** read from the cache; Haiku 5.5's minimum is 512 tokens.
+  **12,359 of ~16,640 tokens** read from the cache (every "nothing cached" one read 0 and
+  wrote ~12,390); Haiku 5.5's minimum is 512 tokens.
 
 `just assistant-timing` sends Morse's real request (the registry's prompt and tools, a
 screen's text and a mock window's picture, made-up questions) through the adapters' own
@@ -95,13 +97,15 @@ words both say "finished", about 0.3 s before the turn ends on its own. If the u
 on, that request is cancelled and its answer thrown away.
 
 **What it saves:** 298 ms at the median in `turn-bench turns` (1,695 → 1,397 ms; 273 ms
-when ADR 0035 measured it). It doesn't help the slowest 10% (3,055 → 3,074 ms), because
+when ADR 0035 measured it). That's the bench's timing of the gap between the pause Smart
+Turn judged and the end, with real Smart Turn and Parakeet times; no live request was timed. It doesn't help the slowest 10% (3,055 → 3,074 ms), because
 those turns weren't heard as finished, so nothing goes early. The saving doesn't depend on
 how slow the brain is: it's the gap between the judged pause and the end.
 
 **What it costs:** one cancelled request each time the user talks on after a pause Smart
 Turn heard as finished. A cancelled request bills its input. With Savi's setup that's about
-12,200 tokens, 8,700 of them cached: about **$0.0004** each on GPT-6 Luna. The cancelled
+12,200 tokens, 8,700 of them cached: about **$0.0004** each on GPT-6 Luna (3,500 tokens at
+$0.10 a million plus 8,700 cached at $0.01 a million). The cancelled
 request also carries the unfinished question, to the same provider the finished one goes to.
 How often: in the bench, none of 128 finished questions; 168 times over 300 long read
 passages, which have far more pauses than a question. Savi's real rate wasn't measurable
@@ -110,8 +114,8 @@ before. The turns file now counts it ("Sent early … cancelled because you talk
 **Recommendation: turn it on by default.** It takes about 0.3 s off a 2 s wait, the biggest
 single saving left that doesn't change the brain. A false start costs a twenty-fifth of a
 cent, and it goes to the provider that gets the question anyway. After a day of use, `just
-turn-times` shows how often it was cancelled; if that's more than one turn in five, turn it
-back off. Savi decides (ADR 0035).
+turn-times` shows how often it was cancelled; if that's more than one turn in five, it's worth
+a second look (a rule of thumb, not a measured line). Savi decides (ADR 0035).
 
 ## 4. The slow tail
 
@@ -124,7 +128,7 @@ difference between a process and a thread". They're whole questions that don't t
 so the 2 s wait was a miss: Smart Turn scored them under 0.7 (or its answer for that pause
 came too late). The bench doesn't log which. A second run on a busier Mac had 5 of 48, with
 "how do LLMs work" and "explain this chart" in its tail, so which questions miss varies
-from run to run.
+from run to run. Both runs' output: `research/turn-taking/results/turns-tail.md`.
 
 What would move it, for later and on Savi's own voice (it needs his recordings):
 - Smart Turn's threshold (0.7, `SmartTurn`) and the quick pause (0.6 s,

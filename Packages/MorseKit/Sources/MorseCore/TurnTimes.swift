@@ -37,7 +37,7 @@ public struct TurnRecord: Codable, Equatable, Sendable {
 
 /// The newest assistant turns' timings, one JSON line each, in
 /// `~/Library/Application Support/Morse/turns.jsonl`: readable by this user only, never
-/// sent anywhere. Kept because macOS drops info-level log lines, so the turns Savi takes
+/// sent anywhere, kept only while history is (ADR 0046). Kept because macOS drops info-level log lines, so the turns Savi takes
 /// in a day were gone by the time anyone looked. `just turn-times` reads it.
 public struct TurnLog: Sendable {
     public let url: URL
@@ -72,9 +72,24 @@ public struct TurnLog: Sendable {
         return text.split(separator: "\n").compactMap { try? Self.decoder.decode(TurnRecord.self, from: Data($0.utf8)) }
     }
 
+    /// One write at a time, across every `TurnLog`: two turns ending together both stay.
+    private static let writes = DispatchQueue(label: "fyi.savi.morse.turns")
+
     /// Adds `record` at the end, dropping the oldest past `keep`. The file is owner-only
     /// from the moment it exists, and replaced in one step.
     public func add(_ record: TurnRecord) throws {
+        try Self.writes.sync { try write(record) }
+    }
+
+    /// Deletes the file, with history's "Clear History" or its switch turned off.
+    public func clear() throws {
+        try Self.writes.sync {
+            guard FileManager.default.fileExists(atPath: url.path) else { return }
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private func write(_ record: TurnRecord) throws {
         let files = FileManager.default
         let folder = url.deletingLastPathComponent()
         if !files.fileExists(atPath: folder.path) {
@@ -171,7 +186,8 @@ public struct TurnTimes: Sendable {
             Step(
                 name: name,
                 spread: Spread(
-                    answered.compactMap { turn in turn.stage(to).flatMap { end in turn.stage(from).map { end - $0 } } }))
+                    answered.compactMap { turn in turn.stage(to).flatMap { end in turn.stage(from).map { end - $0 } } })
+            )
         }
         let kinds: [TurnTimeline.Ending?] = TurnTimeline.Ending.allCases + [nil]
         endings = kinds.compactMap { kind in
@@ -203,7 +219,7 @@ public struct TurnTimes: Sendable {
                 + String(format: " %5d   %7d ms", ending.wait.count, ending.wait.median)
         }
         lines.append("")
-        lines.append("Sent early: \(early) answered that way, \(dropped) cancelled because you talked on.")
+        lines.append("Sent early: \(early) answered that way, \(dropped) cancelled before use (you talked on).")
         return lines.joined(separator: "\n")
     }
 }

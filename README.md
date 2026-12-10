@@ -127,7 +127,9 @@ phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes
 ([ADR 0020](docs/adr/0020-wake-word-in-the-app.md)). A woken dictation starts from 1.5
 seconds back so the phrase is caught whole; the phrase and anything before it are cut from
 the text, unless the phrase was misheard. Home lists what you said in the last 7 days (up to 500 dictations), in
-a file on this Mac; switch it off or clear it there. Nothing typed into a password field is
+a file on this Mac; switch it off or clear it there. While it's on, the assistant's timings
+(how long each step of an answer took, never the words) are kept beside it for `just
+turn-times`, and go when you clear it ([ADR 0046](docs/adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
 press the key, for code names; never in a password field, and nothing of it is kept.

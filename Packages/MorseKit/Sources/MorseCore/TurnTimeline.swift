@@ -39,8 +39,6 @@ public final class TurnTimeline: Sendable {
         case heardFinished = "Smart Turn"
         /// Nothing heard as finished: the 2 s pause.
         case pause = "2 s pause"
-        /// A lone "done".
-        case done = "\"done\""
         /// The user let go of the key, or tapped it.
         case key
     }

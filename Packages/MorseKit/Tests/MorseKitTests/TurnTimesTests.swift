@@ -93,21 +93,6 @@ import Testing
         #expect(action == .finish)
         #expect(end.ending == .heardFinished)
     }
-
-    @Test("A turn ended by a lone \"done\" says so")
-    func done() {
-        var end = DictationEnd(started: 0)
-        _ = feed(&end, loud: true, from: 0, to: 2)
-        _ = feed(&end, loud: false, from: 2, to: 2.5)
-        _ = feed(&end, loud: true, from: 2.5, to: 3)
-        let check = feed(&end, loud: false, from: 3, to: 3.8)
-        guard case .check(let pause, _) = check else {
-            Issue.record("no check: \(String(describing: check))")
-            return
-        }
-        #expect(end.said("done", pause: pause) == .finish)
-        #expect(end.ending == .done)
-    }
 }
 
 @Suite struct TurnLogTests {
@@ -117,7 +102,8 @@ import Testing
 
     func record(_ wait: Int, ending: TurnTimeline.Ending = .heardFinished) -> TurnRecord {
         TurnRecord(
-            date: Date(timeIntervalSince1970: 1_800_000_000), wait: wait, stages: ["last speech": 0, "first audio": wait],
+            date: Date(timeIntervalSince1970: 1_800_000_000), wait: wait,
+            stages: ["last speech": 0, "first audio": wait],
             ending: ending, early: false, dropped: 0, brain: "b", voice: "v")
     }
 
@@ -145,6 +131,25 @@ import Testing
         let text = try String(contentsOf: url, encoding: .utf8)
         #expect(text.contains("1234"))
         #expect(!text.contains("\n\n"))
+    }
+
+    @Test("Turns that finish at the same moment are all kept")
+    func concurrent() async throws {
+        let log = TurnLog(url: folder().appendingPathComponent("turns.jsonl"))
+        await withTaskGroup(of: Void.self) { group in
+            for wait in 1...40 { group.addTask { try? log.add(self.record(wait)) } }
+        }
+        #expect(log.load().map(\.wait).compactMap { $0 }.sorted() == Array(1...40))
+    }
+
+    @Test("Clearing history deletes the turns too")
+    func clear() throws {
+        let log = TurnLog(url: folder().appendingPathComponent("turns.jsonl"))
+        try log.add(record(1))
+        try log.clear()
+        try log.clear()  // nothing there: fine
+        #expect(log.load().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: log.url.path))
     }
 
     @Test("A missing or damaged file reads as no turns; damaged lines are skipped")

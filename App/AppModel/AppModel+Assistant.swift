@@ -212,13 +212,16 @@ extension AppModel {
                 "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), canvas \(answer.canvas, privacy: .public) (\(answer.pageCharacters, privacy: .public) characters), actions \(answer.actions, privacy: .public) (\(answer.refusedActions, privacy: .public) not run), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
             // Stage names and milliseconds only (ADR 0035). Notice, so macOS keeps it, and in
-            // the turns file for `just turn-times` (ADR 0006).
+            // the turns file for `just turn-times` (ADR 0046).
             if let timeline {
                 log.notice("\(timeline.summary, privacy: .public)")
-                let record = timeline.record(brain: model.name, voice: turn.voice.name)
-                Task.detached(priority: .utility) {
-                    do { try TurnLog.standard.add(record) } catch {
-                        log.error("turn times not kept: \(error.localizedDescription, privacy: .public)")
+                // Kept only while history is (ADR 0046).
+                if self?.keepHistory == true {
+                    let record = timeline.record(brain: model.name, voice: turn.voice.name)
+                    Task.detached(priority: .utility) {
+                        do { try TurnLog.standard.add(record) } catch {
+                            log.error("turn times not kept: \(error.localizedDescription, privacy: .public)")
+                        }
                     }
                 }
             }

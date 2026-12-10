@@ -104,7 +104,7 @@ cleanup-timing test="beforeAfter":
 
 # Whether the assistant's prompt is cached, and what it saves on the first word: Morse's
 # real request against OpenAI (and Anthropic, with a key), as built vs nothing cached.
-# `just assistant-timing openAI` or `anthropic`. Under a cent per provider.
+# `just assistant-timing openAI` or `anthropic`. A few cents per provider.
 assistant-timing test="":
     cd Packages/MorseKit && MORSE_LIVE_ASSISTANT=1 swift test {{spm}} --filter "LiveAssistantTimingTests{{ if test == "" { "" } else { "/" + test } }}"
 

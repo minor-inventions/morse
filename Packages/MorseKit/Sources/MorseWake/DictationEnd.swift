@@ -113,7 +113,7 @@ public struct DictationEnd: Sendable {
         }
         guard talked else { return time - started >= Self.firstWordWithin ? .finish : nil }
         let quietFor = time - lastLoud
-        if quietFor >= Self.pause { return finish(complete ? .heardFinished : .pause) }
+        if quietFor >= Self.pause { return finish(.pause) }
         if complete, quietFor + Self.slack >= finishedPause { return finish(.heardFinished) }
         if judging, !judgeAsked, quietFor + Self.slack >= Self.judgeAfter {
             judgeAsked = true
@@ -151,10 +151,10 @@ public struct DictationEnd: Sendable {
 
     /// What the speech model heard in the burst before pause `pause`: `.finish` when it
     /// was "done" and nothing else.
-    public mutating func said(_ text: String, pause: Int) -> Action? {
+    public func said(_ text: String, pause: Int) -> Action? {
         guard pause == pauses, checked else { return nil }
         let words = text.split(whereSeparator: \.isWhitespace)
         guard words.count == 1, let word = words.first else { return nil }
-        return SpokenEdges.bare(String(word)) == SpokenEdges.done ? finish(.done) : nil
+        return SpokenEdges.bare(String(word)) == SpokenEdges.done ? .finish : nil
     }
 }

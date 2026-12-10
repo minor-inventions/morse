@@ -13,9 +13,9 @@ import UniformTypeIdentifiers
 /// picture, made-up questions) sent through the adapters' own bodies, against the real
 /// provider with the key saved in Settings or OPENAI_API_KEY / ANTHROPIC_API_KEY.
 /// Interleaved: as built, then the same with a unique line at the very start of the system
-/// prompt, which nothing can have cached. `just assistant-timing`. About 4,000 tokens a
-/// request: under a cent per provider at GPT-6 Luna or Haiku 5.5 prices (MORSE_TIMING_N
-/// pairs, default 10). Results: docs/research/assistant-latency.md.
+/// prompt, which nothing can have cached. `just assistant-timing`. About 12,000 (OpenAI)
+/// to 16,600 (Anthropic) tokens a request, 21 requests: 2–3 cents per provider at GPT-6
+/// Luna or Haiku 5.5 prices (MORSE_TIMING_N pairs, default 10). Results: docs/research/assistant-latency.md.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_LIVE_ASSISTANT"] == "1"), .serialized)
 struct LiveAssistantTimingTests {
     let env = ProcessInfo.processInfo.environment
@@ -42,8 +42,10 @@ struct LiveAssistantTimingTests {
         let source = try #require(CGImageSourceCreateWithURL(png as CFURL, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         let data = NSMutableData()
-        let destination = try #require(CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
+        let destination = try #require(
+            CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(
+            destination, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
         #expect(CGImageDestinationFinalize(destination))
         return data as Data
     }
@@ -76,7 +78,9 @@ struct LiveAssistantTimingTests {
         try await run("OpenAI \(model)") { question, busted in
             var body = assistant.body(question)
             body["stream_options"] = ["include_usage": true]
-            if busted, var messages = body["messages"] as? [[String: Any]], let system = messages[0]["content"] as? String {
+            if busted, var messages = body["messages"] as? [[String: Any]],
+                let system = messages[0]["content"] as? String
+            {
                 messages[0]["content"] = "Request \(UUID().uuidString).\n\n" + system
                 body["messages"] = messages
             }
@@ -183,7 +187,8 @@ struct LiveAssistantTimingTests {
             }
         }
         if status != 200 { Issue.record("HTTP \(status): \(error.prefix(300))") }
-        timing.firstToken = first.map { Int($0.components.seconds * 1000 + $0.components.attoseconds / 1_000_000_000_000_000) } ?? -1
+        timing.firstToken =
+            first.map { Int($0.components.seconds * 1000 + $0.components.attoseconds / 1_000_000_000_000_000) } ?? -1
         return timing
     }
 }

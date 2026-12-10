@@ -3,7 +3,7 @@ status: accepted
 date: 2026-11-24
 deciders: [Savi]
 area: [performance]
-code: [Packages/MorseKit/Sources/MorseCore/Trace.swift, Packages/MorseKit/Sources/MorseCore/TurnTimes.swift, Packages/MorseKit/Sources/morse-turns/, docs/quality/]
+code: [Packages/MorseKit/Sources/MorseCore/Trace.swift, docs/quality/]
 ---
 
 # 6. How Morse measures latency
@@ -40,15 +40,6 @@ Added 2026-12-08: once the speech model is open, Morse logs `ready to dictate: N
 launch, model opened in M ms` (from the kernel's process start time). `just live-test --json`
 reads it as cold start, and `just scoreboard` keeps release → paste p95, cold start, memory
 and idle energy per release in `docs/quality/scoreboard.md`.
-
-Added 2026-12-10: assistant turns are kept on the Mac too. macOS drops info-level log lines
-within hours, so none of Savi's turns could be looked at later. Each turn's `TurnTimeline`
-line is now logged at notice level (which macOS keeps), and the same numbers go to
-`~/Library/Application Support/Morse/turns.jsonl`: one line per turn with the date, each
-stage in milliseconds after the last word, how the turn ended (Smart Turn, the 2 s pause,
-the key), whether the question went early and how many early ones were cancelled, and the
-brain's model id and the voice's name. No words, no screen, nothing sent anywhere; owner-only,
-the newest 1,000 turns. `just turn-times [N]` prints each step's median and slowest 10%.
 
 **Consequences.** A latency claim in a PR comes with the trace line or live-test numbers.
 The log line's format changed; anything reading "key release to paste" should read
