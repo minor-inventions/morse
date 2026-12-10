@@ -30,4 +30,20 @@ struct SetupTests {
     func opensAtLaunch(hasDictated: Bool, shown: Bool, opens: Bool) {
         #expect(Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) == opens)
     }
+
+    @Test(
+        "The try-it page says to wait while the speech model downloads, then which key to hold",
+        arguments: [
+            (
+                Pill.Download.downloading(0.42), "⌥Space",
+                "Downloading the speech model · 42%. Then hold ⌥Space and say anything."
+            ),
+            (.preparing, "⌥Space", "Preparing the speech model. Then hold ⌥Space and say anything."),
+        ] as [(Pill.Download?, String?, String)] + [
+            (nil, "⌥Space", "Hold ⌥Space and say anything."),
+            (nil, nil, "Hold your key and say anything."),
+        ])
+    func tryIt(download: Pill.Download?, key: String?, says: String) {
+        #expect(Setup.tryIt(key: key, download: download) == says)
+    }
 }

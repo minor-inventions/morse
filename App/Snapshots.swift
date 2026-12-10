@@ -229,19 +229,25 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 model.setupOpen = false
                 model.snapshotSetup = nil
                 model.snapshotTried = nil
+                model.snapshotDownload = nil
                 NSApp.appearance = nil
             }
-            let states: [(String, Setup, String?)] = [
-                ("new", Setup(mic: .notAsked, accessibility: false, landed: false), nil),
-                ("mic", Setup(mic: .allowed, accessibility: false, landed: false), nil),
-                ("mic-off", Setup(mic: .denied, accessibility: false, landed: false), nil),
-                ("done", Setup(mic: .allowed, accessibility: true, landed: true), "Hello, this is my first dictation."),
+            let states: [(String, Setup, String?, Pill.Download?)] = [
+                ("downloading", Setup(mic: .notAsked, accessibility: false, landed: false), nil, .downloading(0.42)),
+                ("new", Setup(mic: .notAsked, accessibility: false, landed: false), nil, nil),
+                ("mic", Setup(mic: .allowed, accessibility: false, landed: false), nil, nil),
+                ("mic-off", Setup(mic: .denied, accessibility: false, landed: false), nil, nil),
+                (
+                    "done", Setup(mic: .allowed, accessibility: true, landed: true),
+                    "Hello, this is my first dictation.", nil
+                ),
             ]
             for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
-                for (state, setup, tried) in states {
+                for (state, setup, tried, download) in states {
                     model.snapshotSetup = setup
                     model.snapshotTried = tried
+                    model.snapshotDownload = download
                     model.setupOpen = true
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("setup-\(state)\(name).png"))
