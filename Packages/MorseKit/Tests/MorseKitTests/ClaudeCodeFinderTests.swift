@@ -194,6 +194,8 @@ let claudeBinary = "/Users/me/.local/share/claude/versions/2.1.309"
             process(101, parent: 100, "zsh", folder: "/code/x"),
         ])
         let cursor = FrontApp(name: "Cursor", bundleID: "com.todesktop.230313mzl4w4u92", pid: 100)
-        #expect(ProjectLookup(table: table, isRepository: { _ in true }).folder(for: cursor) == nil)
+        // Its window shows no file: the shell's folder isn't used instead.
+        let lookup = ProjectLookup(table: table, isRepository: { _ in true }, window: { _ in nil })
+        #expect(lookup.folder(for: cursor) == nil)
     }
 }

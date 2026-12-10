@@ -37,35 +37,45 @@ public actor ProjectWords {
 /// Looks up the project words for the app in front, when it's a terminal: the
 /// names in the project Claude Code is working on there, or else in the git
 /// repository a shell in it sits in. In the Claude app, the projects its Code tab's
-/// sessions work in (ADR 0022).
+/// sessions work in (ADR 0022). In a code editor, the repository of the file its
+/// front window shows, or of the workspace it names (ADR 0045, `EditorProject.swift`).
 public struct ProjectLookup: Sendable {
     let finder: ClaudeCodeFinder
     let words: ProjectWords
     let isRepository: @Sendable (URL) -> Bool
     let repository: @Sendable (URL) -> URL
     let activity: SessionActivity
+    /// The front editor window's file and title (`EditorWindow.read`).
+    let window: @Sendable (FrontApp) -> EditorWindow?
+    /// Where editors keep their state: ~/Library/Application Support.
+    let applicationSupport: URL
 
     public init(
         table: any ProcessTable = SystemProcesses(), words: ProjectWords = ProjectWords(),
         isRepository: @escaping @Sendable (URL) -> Bool = ProjectScanner.isInRepository,
         repository: @escaping @Sendable (URL) -> URL = ProjectScanner.mainRepository(of:),
-        activity: SessionActivity = SessionActivity()
+        activity: SessionActivity = SessionActivity(),
+        window: @escaping @Sendable (FrontApp) -> EditorWindow? = EditorWindow.read,
+        applicationSupport: URL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support")
     ) {
         finder = ClaudeCodeFinder(table: table)
         self.words = words
         self.isRepository = isRepository
         self.repository = repository
         self.activity = activity
+        self.window = window
+        self.applicationSupport = applicationSupport
     }
 
-    /// Whether a project is looked up for `app` at all: a terminal, or the Claude app.
+    /// Whether a project is looked up for `app` at all: a terminal, a code editor, or the Claude app.
     public static func looksUp(_ app: FrontApp) -> Bool {
-        ClaudeCodeFinder.isTerminal(app) || ClaudeCodeFinder.isClaudeApp(app)
+        ClaudeCodeFinder.isTerminal(app) || ClaudeCodeFinder.isClaudeApp(app) || Place(app) == .codeEditor
     }
 
     /// The project's folder and words, or nil when the app in front isn't a terminal
-    /// with Claude Code running or a shell sitting in a repository, or the Claude app
-    /// with a Code session in one. In the Claude app, the most active project's folder
+    /// with Claude Code running or a shell sitting in a repository, the Claude app
+    /// with a Code session in one, or an editor whose window shows a file or workspace in one. In the Claude app, the most active project's folder
     /// and the names of up to two projects, the most active one's winning.
     public func lookUp(_ app: FrontApp) async -> (folder: URL, words: WordList)? {
         if ClaudeCodeFinder.isClaudeApp(app) {
@@ -87,8 +97,10 @@ public struct ProjectLookup: Sendable {
     }
 
     /// Claude Code's folder, else the newest shell's, if that's inside a git repository
-    /// below the home folder: a prompt in ~, ~/Downloads or /tmp isn't scanned.
+    /// below the home folder: a prompt in ~, ~/Downloads or /tmp isn't scanned. In an
+    /// editor, its window's project folder (`editorFolder`).
     func folder(for app: FrontApp) -> URL? {
+        if Place(app) == .codeEditor { return editorFolder(for: app) }
         if let folder = finder.projectFolder(for: app) { return folder }
         guard let shell = finder.shellFolders(for: app).first(where: { _ in true }) else { return nil }
         return isScannable(shell) ? shell : nil
