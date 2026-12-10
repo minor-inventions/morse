@@ -19,6 +19,7 @@ private final class Scripted: Cleanup, Sendable {
     let allowsBackup: Bool
     private let steps: [Step]
     private let sent = Mutex(0)
+    private let stopped = Mutex<[Int]>([])
 
     init(_ steps: [Step], allowsBackup: Bool = true) {
         self.steps = steps
@@ -28,17 +29,25 @@ private final class Scripted: Cleanup, Sendable {
     /// How many requests went out.
     var requests: Int { sent.withLock { $0 } }
 
+    /// Which requests (0 is the first) were cancelled before their script ran out.
+    var cancelled: [Int] { stopped.withLock { $0.sorted() } }
+
     func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
-        let step = sent.withLock { count in
+        let (index, step) = sent.withLock { count in
             defer { count += 1 }
-            return steps[min(count, steps.count - 1)]
+            return (count, steps[min(count, steps.count - 1)])
         }
-        if let writes = step.writes {
-            try await Task.sleep(for: writes)
-            firstText()
-            try await Task.sleep(for: step.ends - writes)
-        } else {
-            try await Task.sleep(for: step.ends)
+        do {
+            if let writes = step.writes {
+                try await Task.sleep(for: writes)
+                firstText()
+                try await Task.sleep(for: step.ends - writes)
+            } else {
+                try await Task.sleep(for: step.ends)
+            }
+        } catch is CancellationError {
+            stopped.withLock { $0.append(index) }
+            throw CancellationError()
         }
         return try step.result.get()
     }
@@ -67,12 +76,13 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
             .init(writes: nil, ends: .seconds(5), result: .success("first")),
             .init(writes: ms(20), ends: ms(60), result: .success("backup")),
         ])
-        let started = ContinuousClock.now
         let (reply, run) = try await model.clean("said", backupAfter: ms(100))
         #expect(reply == "backup")
         #expect(run.backup == .won)
         #expect(model.requests == 2)
-        #expect(started.duration(to: .now) < .seconds(1))
+        // The stuck request was cancelled, not waited out for its 5 s. Asserted directly
+        // rather than with a stopwatch, which a Mac busy with other builds can stretch.
+        #expect(model.cancelled == [0])
         // Counted from the first request, as the user waited: backup delay + its own start.
         #expect(try #require(run.firstText) >= ms(120))
     }
@@ -150,7 +160,10 @@ private struct Heard: SpeechToText {
             Issue.record("not cleaned: \(String(describing: result.cleanup))"); return
         }
         #expect(run.backup == .won)
-        #expect(took < .seconds(1))
+        // The stuck request was cancelled, not waited out for its 5 s.
+        #expect(model.cancelled == [0])
+        // Far below the 5 s it would take otherwise, and the 4 s limit, so load can't trip it.
+        #expect(took < .seconds(3))
     }
 
     @Test("Never a backup to a model on this Mac: it waits for the one request")

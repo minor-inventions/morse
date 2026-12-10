@@ -71,7 +71,7 @@ extension AppModel {
         func searchWeb(_ query: String) async throws -> [ExaSearch.Result]? {
             guard let search = await model?.assistant.makeWebSearch() else { return nil }
             let results = try await search.search(query)
-            await model?.log.info("assistant: web search, \(results.count, privacy: .public) results")
+            model?.log.info("assistant: web search, \(results.count, privacy: .public) results")
             return results
         }
 
