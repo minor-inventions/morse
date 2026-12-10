@@ -26,11 +26,15 @@ extension AppModel {
     /// the benchmark found it doesn't help enough to pay for (docs/research/assistant-locator.md).
     /// `defaults write fyi.savi.morse assistantNumberedPictures -bool YES`.
     static let numberedPicturesKey = "assistantNumberedPictures"
-    /// Hidden switch, off until Savi decides (ADR 0035): send a woken question in the pause
-    /// where it's heard finished, 0.4 s before the turn ends, and drop it if he talks on.
-    /// About 0.3 s sooner; costs a thrown-away request when the pause wasn't the end.
-    /// `defaults write fyi.savi.morse assistantEarlyQuestions -bool YES`.
+    /// Send a woken question in the pause where it's heard finished, 0.4 s before the turn
+    /// ends, and drop it if the user talks on (ADR 0035). About 0.3 s sooner; costs a
+    /// thrown-away request when the pause wasn't the end. On by default since 2026-12-10
+    /// (Savi's call); hidden switch to turn it off:
+    /// `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO`.
     static let earlyQuestionsKey = "assistantEarlyQuestions"
+
+    /// The early start, unless switched off.
+    var earlyQuestions: Bool { AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true }
 
     /// Listens for the assistant's keys and the wake word only while a model is picked
     /// (ADR 0037): with the assistant off, ⌥⇧Space reaches other apps and the mic stays closed.
@@ -99,6 +103,7 @@ extension AppModel {
         // A question already sent in the pause (ADR 0035), if it's this one.
         let early = speculation.flatMap { $0.question == question ? $0.early : nil }
         if early == nil { dropSpeculation() } else { speculation = nil }
+        if early != nil { turn?.sentEarly() }
         guard !passwordShowing() else {
             early?.cancel()
             Task { await early?.value?.answer.cancel() }
@@ -210,8 +215,20 @@ extension AppModel {
             log.info(
                 "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), canvas \(answer.canvas, privacy: .public) (\(answer.pageCharacters, privacy: .public) characters), actions \(answer.actions, privacy: .public) (\(answer.refusedActions, privacy: .public) not run), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
-            // Stage names and milliseconds only (ADR 0035).
-            if let timeline { log.info("\(timeline.summary, privacy: .public)") }
+            // Stage names and milliseconds only (ADR 0035). Notice, so macOS keeps it, and in
+            // the turns file for `just turn-times` (ADR 0046).
+            if let timeline {
+                log.notice("\(timeline.summary, privacy: .public)")
+                // Kept only while history is (ADR 0046).
+                if self?.keepHistory == true {
+                    let record = timeline.record(brain: model.name, voice: turn.voice.name)
+                    Task.detached(priority: .utility) {
+                        do { try TurnLog.standard.add(record) } catch {
+                            log.error("turn times not kept: \(error.localizedDescription, privacy: .public)")
+                        }
+                    }
+                }
+            }
             // The cloud voice failed and this Mac's took over: said out loud, and kept in the status line.
             let fallback = (turn.voice as? FallbackVoice).flatMap { voice in
                 voice.failure.map { FallbackVoice.hint($0, provider: voice.primary.name) }

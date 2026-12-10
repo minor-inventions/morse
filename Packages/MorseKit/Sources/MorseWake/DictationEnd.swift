@@ -78,6 +78,8 @@ public struct DictationEnd: Sendable {
     private var complete = false
     private var firstLoud: Double?
     private var peeked = false
+    /// What ended it, once it's over: for the turn's timing line (`TurnTimeline`).
+    public private(set) var ending: TurnTimeline.Ending?
 
     /// `background`: how loud the room was before the phrase (`Wake.background`).
     /// `judging`: ask the end-of-turn model at each pause (`judge`, `judged`).
@@ -111,8 +113,8 @@ public struct DictationEnd: Sendable {
         }
         guard talked else { return time - started >= Self.firstWordWithin ? .finish : nil }
         let quietFor = time - lastLoud
-        if quietFor >= Self.pause { return .finish }
-        if complete, quietFor + Self.slack >= finishedPause { return .finish }
+        if quietFor >= Self.pause { return finish(.pause) }
+        if complete, quietFor + Self.slack >= finishedPause { return finish(.heardFinished) }
         if judging, !judgeAsked, quietFor + Self.slack >= Self.judgeAfter {
             judgeAsked = true
             return .judge(pause: pauses, seconds: Self.judgeWindow)
@@ -139,7 +141,12 @@ public struct DictationEnd: Sendable {
     public mutating func judged(complete: Bool, pause: Int, at time: Double) -> Action? {
         guard judging, pause == pauses, judgeAsked, complete else { return nil }
         self.complete = true
-        return time - lastLoud + Self.slack >= finishedPause ? .finish : nil
+        return time - lastLoud + Self.slack >= finishedPause ? finish(.heardFinished) : nil
+    }
+
+    private mutating func finish(_ ending: TurnTimeline.Ending) -> Action {
+        self.ending = ending
+        return .finish
     }
 
     /// What the speech model heard in the burst before pause `pause`: `.finish` when it

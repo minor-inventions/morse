@@ -11,7 +11,7 @@
 # whatever room your project's and your own words leave.
 #
 # Patterns no list can hold (localhost:3000, API_KEY, "the at published wrapper")
-# are spelled by CodePatterns.swift.
+# are spelled by CodeRules.swift.
 
 # React
 use effect -> useEffect
