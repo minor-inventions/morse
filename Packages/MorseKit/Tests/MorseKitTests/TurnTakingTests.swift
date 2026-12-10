@@ -43,6 +43,31 @@ import Testing
         #expect(end.lastSpeech == 2)
     }
 
+    @Test("On a quiet mic, a soft last word is still talking: the pause starts after it, not under it")
+    func softLastWord() throws {
+        // Savi's mic: a room at 0.001, speech mostly 0.01–0.03, and last words ("font size",
+        // "branch") at 0.005–0.008. Under a 0.01 floor the pause began at the loud part and
+        // the turn ended on top of the soft word (research/turn-taking, `turn-bench mine`).
+        var end = DictationEnd(started: 0, background: 0.001, judging: true)
+        _ = feed(&end, loud: true, from: 0, to: 2)
+        for tenth in 21...24 {
+            let action = end.heard(loudness: 0.006, at: Double(tenth) / 10)
+            #expect(action == nil || action == .peek)
+        }
+        let (judge, at) = try #require(feed(&end, loud: false, from: 2.4, to: 3))
+        #expect(judgedPause(judge) != nil)
+        #expect(abs(at - 2.6) < 0.05)
+        #expect(end.lastSpeech == 2.4)
+    }
+
+    @Test("Smart Turn ends a turn early only when it's at least 90% sure; the room still raises the bar for talking")
+    func tunedOnSavisVoice() throws {
+        #expect(SmartTurn.defaultThreshold == 0.9)
+        #expect(DictationEnd.speakingFloor == 0.004)
+        // A noisy room (0.01) still needs twice its level to count as talking.
+        #expect(DictationEnd(started: 0, background: 0.01).speaking == 0.02)
+    }
+
     @Test("Heard as unfinished (\"and um…\"), it waits for the 2 s pause as before")
     func unfinishedWaits() throws {
         var end = DictationEnd(started: 0, judging: true)

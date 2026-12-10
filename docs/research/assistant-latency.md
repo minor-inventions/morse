@@ -220,7 +220,8 @@ came too late). The bench doesn't log which. A second run on a busier Mac had 5 
 from run to run. Both runs' output: `research/turn-taking/results/turns-tail.md`.
 
 What would move it, for later and on Savi's own voice (it needs his recordings):
-- Smart Turn's threshold (0.7, `SmartTurn`) and the quick pause (0.6 s,
+- Smart Turn's threshold (0.7, `SmartTurn`; 0.9 since tuning on his recordings, with
+  talking counted from 0.004: `research/turn-taking/README.md`) and the quick pause (0.6 s,
   `DictationEnd.quickPause`). A lower threshold catches more of these but cuts off more
   paused questions: at 0.5, 8 of 148 instead of 7 (`results/detect-runs.md`).
 - A middle step between 0.6 s and 2 s for a pause the model wasn't sure about (say 1.0 s

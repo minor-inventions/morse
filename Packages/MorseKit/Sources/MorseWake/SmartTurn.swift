@@ -30,9 +30,13 @@ public final class SmartTurn: TurnDetector, @unchecked Sendable {
 
     public struct MissingModel: Error {}
 
-    /// `threshold`: 0.7, above Pipecat's 0.5: fewer questions cut off for the same wait
-    /// (research/turn-taking, ADR 0035).
-    public init(url: URL? = SmartTurn.bundled, threshold: Float = 0.7) throws {
+    /// 0.9, tuned on Savi's own recorded questions with `DictationEnd.speakingFloor` at
+    /// 0.004: 27 of 29 finished questions ended at the first pause, and 2 of 10 thinking
+    /// pauses cut, against 3 at 0.7 (research/turn-taking `mine`, ADR 0035's note). It was
+    /// 0.7, above Pipecat's 0.5, on `say` voices.
+    public static let defaultThreshold: Float = 0.9
+
+    public init(url: URL? = SmartTurn.bundled, threshold: Float = SmartTurn.defaultThreshold) throws {
         guard let url else { throw MissingModel() }
         self.threshold = threshold
         session = try ORTRuntime.wrap {

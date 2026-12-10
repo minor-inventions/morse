@@ -1,0 +1,6 @@
+huggingface_hub==2.7.0
+inworld-sava==1.0.0
+numpy==2.5.5
+onnxruntime==1.32.0
+soundfile==0.14.0
+torch==2.15.0

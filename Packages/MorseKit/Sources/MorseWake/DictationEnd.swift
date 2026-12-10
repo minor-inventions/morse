@@ -58,7 +58,7 @@ public struct DictationEnd: Sendable {
     /// to catch it whole), so they don't count as the user starting to talk.
     public static let phraseTail = 0.3
 
-    /// Louder than this is someone talking: `Audio.quiet`, or twice the room's own
+    /// Louder than this is someone talking: `speakingFloor`, or twice the room's own
     /// level before the phrase, whichever is higher, so a noisy room can still pause.
     public let speaking: Float
     private let started: Double
@@ -81,17 +81,26 @@ public struct DictationEnd: Sendable {
     /// What ended it, once it's over: for the turn's timing line (`TurnTimeline`).
     public private(set) var ending: TurnTimeline.Ending?
 
+    /// The quietest slice that counts as talking, whatever the room (it's twice the room's
+    /// level when that's higher). 0.004: on Savi's mic, last words ("font size", "branch")
+    /// come in at 0.005–0.008, and under the old 0.01 (`Audio.quiet`) the pause began under
+    /// them, so a turn heard as finished lost them: 5 of 29 of his finished questions. At
+    /// 0.004, none (research/turn-taking `mine`, ADR 0035's note).
+    public static let speakingFloor: Float = 0.004
+
     /// `background`: how loud the room was before the phrase (`Wake.background`).
     /// `judging`: ask the end-of-turn model at each pause (`judge`, `judged`).
+    /// `floor`: `speakingFloor`, or another for the research bench.
     public init(
-        started: Double, background: Float = 0, judging: Bool = false, finishedPause: Double = DictationEnd.quickPause
+        started: Double, background: Float = 0, judging: Bool = false, finishedPause: Double = DictationEnd.quickPause,
+        floor: Float = DictationEnd.speakingFloor
     ) {
         self.judging = judging
         self.finishedPause = max(finishedPause, Self.judgeAfter)
         self.started = started
         self.lastLoud = started
         self.burst = started
-        self.speaking = max(Audio.quiet, background * 2)
+        self.speaking = max(floor, background * 2)
     }
 
     /// How loud the audio up to `time` was (RMS of a slice of about 100 ms).
