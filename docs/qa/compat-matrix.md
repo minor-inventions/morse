@@ -79,8 +79,8 @@ above, since they happen before the paste, not in the app.
   or title, which Morse doesn't read.
 - **Claude Code is only looked for in terminals.** In VS Code's or Cursor's built-in
   terminal the place is still editor (rules on), and the project words come from the
-  window's file or workspace (ADR 0045), not from Claude Code's process
-  (`ClaudeCodeFinderTests` "Apps that aren't terminals are never looked inside").
+  window's file or workspace (ADR 0045). Their processes are never searched for Claude
+  Code (`ClaudeCodeFinderTests` "Apps that aren't terminals are never looked inside").
 - **Terminal password prompts.** `sudo` asking for a password doesn't turn on secure input
   unless Terminal's Secure Keyboard Entry is on, so Morse can't tell; a dictation there is
   treated like any other.

@@ -45,8 +45,16 @@ workspace list. Nothing new leaves the Mac. Savi decides whether this ships.
 
 **Consequences.** In an editor, a file name in the project is matched the way it is in a
 terminal: ADR 0019's near misses and ADR 0022's blurred "dot swift" now work there too.
-The cost is one more Accessibility question at key down (50 ms timeout, read alongside
-the scan) and, with no file open in a VS Code-family editor, listing its workspace folder.
+The cost is at key down, while the user talks: one Accessibility question (50 ms
+timeout) and, with no file open in a VS Code-family editor, listing its workspace folder,
+then the scan, one after the other. As for terminals, key release waits at most 100 ms for
+names that aren't ready; after a quick tap the text pastes without them. Editors used to
+have nothing to wait for, so a quick tap in one can now wait up to that 100 ms.
+
+The window is read even in a password field or under secure input, where the text near
+the cursor isn't: its file and title aren't what's typed. In Cursor's or VS Code's
+built-in terminal the window's project is used, not Claude Code's process, which ADR 0019
+looks for only in terminal apps.
 
 Measured with `just eval --place editor`, without a project (what an editor got before)
 and with this repo's names (`--project .`, what it gets now with a file of this repo open):

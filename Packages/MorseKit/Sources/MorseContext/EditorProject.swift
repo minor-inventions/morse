@@ -32,13 +32,9 @@ public struct EditorWindow: Sendable, Equatable {
             guard AXUIElementCopyAttributeValue(window, attribute as CFString, &value) == .success else { return nil }
             return value as? String
         }
-        let document = string(kAXDocumentAttribute).flatMap(URL.init(string:)).filter(\.isFileURL)
+        let document = string(kAXDocumentAttribute).flatMap(URL.init(string:)).flatMap { $0.isFileURL ? $0 : nil }
         return EditorWindow(document: document, title: string(kAXTitleAttribute))
     }
-}
-
-extension Optional where Wrapped == URL {
-    fileprivate func filter(_ keep: (URL) -> Bool) -> URL? { flatMap { keep($0) ? $0 : nil } }
 }
 
 extension ProjectLookup {
@@ -87,19 +83,20 @@ extension ProjectLookup {
     }
 
     /// The parts of a VS Code-style title ("● AppModel.swift — morse (Workspace) [SSH: box]"):
-    /// split at dashes, with marks, brackets and "(Workspace)" taken off.
+    /// split at dashes, with marks, brackets and "(Workspace)" taken off. A folder open with
+    /// no file shows its name alone ("morse"): the whole title is one part.
     static func titleParts(_ title: String) -> Set<String> {
+        var pieces = [title]
+        for separator in [" — ", " – ", " - "] { pieces = pieces.flatMap { $0.components(separatedBy: separator) } }
         var parts = Set<String>()
-        for separator in [" — ", " – ", " - "] where title.contains(separator) {
-            for part in title.components(separatedBy: separator) {
-                var part = part
-                if let bracket = part.range(of: " [") { part = String(part[..<bracket.lowerBound]) }
-                for suffix in [" (Workspace)", " (Untrusted)"] where part.hasSuffix(suffix) {
-                    part = String(part.dropLast(suffix.count))
-                }
-                part = part.trimmingCharacters(in: CharacterSet(charactersIn: "●• ").union(.whitespaces))
-                if !part.isEmpty { parts.insert(part) }
+        for piece in pieces {
+            var part = piece
+            if let bracket = part.range(of: " [") { part = String(part[..<bracket.lowerBound]) }
+            for suffix in [" (Workspace)", " (Untrusted)"] where part.hasSuffix(suffix) {
+                part = String(part.dropLast(suffix.count))
             }
+            part = part.trimmingCharacters(in: CharacterSet(charactersIn: "●•").union(.whitespaces))
+            if !part.isEmpty { parts.insert(part) }
         }
         return parts
     }
@@ -120,7 +117,8 @@ extension ProjectLookup {
             (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
         }
         var found: [(folder: URL, used: Date)] = []
-        for entry in entries.prefix(Self.mostWorkspaces) {
+        // The most recently used first, so the cap drops old workspaces, never the one in use.
+        for entry in entries.map({ ($0, used($0)) }).sorted(by: { $0.1 > $1.1 }).prefix(Self.mostWorkspaces).map(\.0) {
             guard let data = try? Data(contentsOf: entry.appendingPathComponent("workspace.json")),
                 let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             else { continue }
@@ -128,9 +126,11 @@ extension ProjectLookup {
             // by its name without the extension, and stands for the folder it's in.
             let folder: URL?
             let name: String?
-            if let uri = json["folder"] as? String, let url = URL(string: uri).filter(\.isFileURL) {
+            if let uri = json["folder"] as? String, let url = URL(string: uri).flatMap({ $0.isFileURL ? $0 : nil }) {
                 (folder, name) = (url, url.standardizedFileURL.lastPathComponent)
-            } else if let uri = json["workspace"] as? String, let url = URL(string: uri).filter(\.isFileURL) {
+            } else if let uri = json["workspace"] as? String,
+                let url = URL(string: uri).flatMap({ $0.isFileURL ? $0 : nil })
+            {
                 (folder, name) = (url.deletingLastPathComponent(), url.deletingPathExtension().lastPathComponent)
             } else {
                 (folder, name) = (nil, nil)
@@ -138,6 +138,6 @@ extension ProjectLookup {
             guard let folder, let name, names.contains(name) else { continue }
             found.append((folder.standardizedFileURL, used(entry)))
         }
-        return found.sorted { $0.used > $1.used }.map(\.folder)
+        return found.map(\.folder)
     }
 }

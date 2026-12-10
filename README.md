@@ -32,7 +32,7 @@ modifier on its own as the key also needs Accessibility.
 **Your words.** Morse knows about 200 common developer words and writes "use effect" as
 `useEffect`. When the terminal in front is in a project (Claude Code is working there,
 or the prompt sits in a git repository), a code editor's window shows a file or workspace in
-a git repository (Cursor, VS Code, Xcode and others), or the Claude app is in front with Code
+a git repository (Cursor, VS Code and Xcode; other editors when their window names the file), or the Claude app is in front with Code
 sessions open, it also learns that project's file and function names (in the Claude app, the two
 projects whose sessions worked most recently), and in code apps the code names on screen
 near the cursor. When the speech model nearly hears one of those names ("app modal dot

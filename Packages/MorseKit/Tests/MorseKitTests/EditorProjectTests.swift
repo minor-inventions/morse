@@ -2,8 +2,8 @@ import AppKit
 import Foundation
 import Testing
 
-@testable import MorseContext
 @testable import MorseCodeWords
+@testable import MorseContext
 @testable import MorseCore
 @testable import MorsePipeline
 
@@ -107,6 +107,28 @@ private struct Support {
         #expect(lookup(window, support: support.url).folder(for: cursor)?.path == path("morse"))
     }
 
+    @Test("A folder open with no file: the title is the folder's name alone")
+    func titleIsFolderName() throws {
+        let support = try Support()
+        defer { support.remove() }
+        try support.opened("Cursor", #"{"folder":"file://\#(home)/morse"}"#)
+        #expect(
+            lookup(EditorWindow(document: nil, title: "morse"), support: support.url).folder(for: cursor)?.path
+                == path("morse"))
+    }
+
+    @Test("Past the cap on workspaces read, the newest are kept")
+    func capKeepsNewest() throws {
+        let support = try Support()
+        defer { support.remove() }
+        for index in 0..<ProjectLookup.mostWorkspaces {
+            try support.opened("Code", #"{"folder":"file://\#(home)/old/morse\#(index)"}"#, age: 3600)
+        }
+        try support.opened("Code", #"{"folder":"file://\#(home)/morse"}"#, age: 1)
+        let window = EditorWindow(document: nil, title: "Welcome — morse")
+        #expect(lookup(window, support: support.url).folder(for: vsCode)?.path == path("morse"))
+    }
+
     @Test("Two workspaces with the same name: the one used last wins")
     func sameNameNewestWins() throws {
         let support = try Support()
@@ -208,7 +230,8 @@ private let repository = URL(fileURLWithPath: #filePath)
         let running = try #require(
             NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == Self.bundleID },
             "\(Self.bundleID ?? "") isn't running")
-        let editor = FrontApp(name: running.localizedName ?? "", bundleID: Self.bundleID, pid: running.processIdentifier)
+        let editor = FrontApp(
+            name: running.localizedName ?? "", bundleID: Self.bundleID, pid: running.processIdentifier)
         let lookup = ProjectLookup()
         let started = ContinuousClock.now
         let found = await lookup.lookUp(editor)
