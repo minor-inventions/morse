@@ -60,7 +60,7 @@ checks it's judged by. To try your own edits to one, run the script directly.
 | ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, word lists, text rules (`docs/adr/0005-text-stages.md`), logging |
 | ↳ `MorseAudio` | Mic capture, converted to 16 kHz mono as it arrives |
 | ↳ `MorseSpeech` | `SpeechToText` protocol and its engines: Parakeet via FluidAudio, Cohere Nano via MLX (ADR 0030); `SpeechEngines` picks one per model |
-| ↳ `MorseContext` | What the user is looking at: front app, the names in the project a terminal is in (Claude Code's folder or a shell's repository, ADR 0019) or the Claude app's Code sessions work in (ADR 0022), and code names near the cursor in code places (ADR 0017); the front window's text and picture for the assistant (ADR 0025) |
+| ↳ `MorseContext` | What the user is looking at: front app, the names in the project a terminal is in (Claude Code's folder or a shell's repository, ADR 0019) the Claude app's Code sessions work in (ADR 0022) or an editor's front window shows (ADR 0045), and code names near the cursor in code places (ADR 0017); the front window's text and picture for the assistant (ADR 0025) |
 | ↳ `MorseCodeWords` | The code-words stage: `AppModel.swift`, `SpeechToText`, `recorder.stop` from words heard right but written as English (ADR 0017), and near misses of the project's or screen's real names, a blurred "dot swift" too (ADR 0019, 0022) |
 | ↳ `MorseInsert` | Paste into the front app (the dictation stays on the clipboard; after a password, the old clipboard goes back), Accessibility check |
 | ↳ `MorseKeys` | Shortcuts, and hold-or-tap: key presses in, listen / finish / discard out |

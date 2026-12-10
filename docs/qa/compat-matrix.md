@@ -37,9 +37,9 @@ test Mac.
 | Slack | `com.tinyspeck.slackmacgap` | 🧪 prose | – | 🖐 | Mostly, see Messages | Not installed. Electron |
 | Notion | `notion.id` | 🧪 prose | – | – | Yes | Not installed. Electron; web version is Chrome's row |
 | Linear | `com.linear` | 🧪 prose | – | – | Yes | Not installed. Electron; web version is Chrome's row |
-| VS Code | `com.microsoft.VSCode` | 🧪 editor | – | – | Yes for comments and chat panes | Not installed. Claude Code in its own terminal gets no project words (limit below) |
-| Cursor | `com.todesktop.230313mzl4w4u92` | 🧪 editor | – | – | As VS Code | Not installed. Same limit |
-| Xcode | `com.apple.dt.Xcode` | 🧪 editor | 🖐 | n/a | Yes | Installed (27.2); agents don't type into IDEs |
+| VS Code | `com.microsoft.VSCode` | 🧪 editor | – | – | Yes for comments and chat panes | Not installed. Project words from the window's file or workspace (ADR 0045), tested on a fake window |
+| Cursor | `com.todesktop.230313mzl4w4u92` | 🧪 editor | – | – | As VS Code | Not installed. As VS Code |
+| Xcode | `com.apple.dt.Xcode` | 🧪 editor | 🖐 | n/a | Yes | Installed (27.2); agents don't type into IDEs. Project words from the window's file (ADR 0045): `MORSE_LIVE_EDITOR=com.apple.dt.Xcode just test --filter EditorLive` |
 | Terminal | `com.apple.Terminal` | 🧪 terminal | 🖐 | 🖐 sudo prompt | Rules yes; cleanup on a shell command, careful | Agents don't type into terminals. Paste never presses Return |
 | Terminal + Claude Code | | 🧪 terminal, project words from the process tree | 🖐 | n/a | Yes | Finder tested on a fake process table; a real one is a hand test |
 | iTerm2 | `com.googlecode.iterm2` | 🧪 terminal | – | – | As Terminal | Not installed. Shells hang off `iTermServer` (tested) |
@@ -78,8 +78,9 @@ above, since they happen before the paste, not in the app.
   claude.ai and chatgpt.com in Chrome are prose. Telling them apart needs the page's URL
   or title, which Morse doesn't read.
 - **Claude Code is only looked for in terminals.** In VS Code's or Cursor's built-in
-  terminal the place is still editor (rules on), but no project words. Deliberate for now
-  (`ProjectWordsTests` "Apps that aren't terminals are never looked inside").
+  terminal the place is still editor (rules on), and the project words come from the
+  window's file or workspace (ADR 0045), not from Claude Code's process
+  (`ClaudeCodeFinderTests` "Apps that aren't terminals are never looked inside").
 - **Terminal password prompts.** `sudo` asking for a password doesn't turn on secure input
   unless Terminal's Secure Keyboard Entry is on, so Morse can't tell; a dictation there is
   treated like any other.
@@ -101,7 +102,8 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
 4. **Terminal, `sudo -k; sudo true`.** At the password prompt, hold the key: say whether it
    listens, and whether the log says `secure input true`. Don't say a real password.
 5. **Xcode**, in a scratch file: dictate a sentence with "localhost three thousand". It
-   lands as `localhost:3000`.
+   lands as `localhost:3000`. Then, with a scratch file in this repo open, dictate "open
+   app model dot swift": it lands as `open AppModel.swift`, and the log says `context words: N ready`.
 6. **Messages**, a conversation with yourself: dictate, check it isn't sent, then ⌘V in
    Notes pastes the dictation again.
 7. **Mail**, a new message body: dictate a sentence.

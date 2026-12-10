@@ -31,8 +31,9 @@ modifier on its own as the key also needs Accessibility.
 
 **Your words.** Morse knows about 200 common developer words and writes "use effect" as
 `useEffect`. When the terminal in front is in a project (Claude Code is working there,
-or the prompt sits in a git repository), or the Claude app is in front with Code sessions
-open, it also learns that project's file and function names (in the Claude app, the two
+or the prompt sits in a git repository), a code editor's window shows a file or workspace in
+a git repository (Cursor, VS Code, Xcode and others), or the Claude app is in front with Code
+sessions open, it also learns that project's file and function names (in the Claude app, the two
 projects whose sessions worked most recently), and in code apps the code names on screen
 near the cursor. When the speech model nearly hears one of those names ("app modal dot
 switch", or "app model docs work" said fast), Morse writes the real name
@@ -130,7 +131,9 @@ the text, unless the phrase was misheard. Home lists what you said in the last 7
 a file on this Mac; switch it off or clear it there. Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
-press the key, for code names; never in a password field, and nothing of it is kept.
+press the key, for code names; never in a password field, and nothing of it is kept. In a
+code editor it also reads which file or workspace the front window shows, to find the project
+([ADR 0045](docs/adr/0045-code-editors-give-the-project-of-the-file-their.md)).
 What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
 like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
 Universal Clipboard. A dictation into a password field doesn't stay: your clipboard from
