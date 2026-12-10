@@ -42,6 +42,9 @@ PINS = [
     # Phonon 31m's pack, one folder of the Pocket TTS repo.
     ("phonon", "FluidInference/pocket-tts-coreml", "phonon/phonon-31m-en", "pocket-tts/phonon/phonon-31m-en",
      MODELS),
+    # Morse's echo canceller in conversations on speakers (docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md):
+    # LocalVQE v1.2, the 16 ms build only.
+    ("echoCanceller", "FluidInference/localvqe-coreml", "", "localvqe", MODELS),
     ("cohereNano", "mlx-community/cohere-transcribe-2.0-nano-8bit", "", "cohere-transcribe-2.0-nano-8bit",
      MORSE_MODELS),
 ]

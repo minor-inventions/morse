@@ -30,9 +30,10 @@ public struct BargeIn: Sendable, Equatable {
         var judged = false
     }
 
-    /// `background`, `userLevel`: as `FollowUp` has them.
-    public init(background: Float = 0, userLevel: Float? = nil) {
-        speaking = max(Audio.quiet, background * 2, (userLevel ?? 0) * FollowUp.margin)
+    /// `background`, `userLevel`: as `FollowUp` has them. `floor`: the quietest that counts
+    /// as speech in a silent room.
+    public init(background: Float = 0, userLevel: Float? = nil, floor: Float = Audio.quiet) {
+        speaking = max(floor, background * 2, (userLevel ?? 0) * FollowUp.margin)
     }
 
     public var isDucked: Bool { ducked != nil }

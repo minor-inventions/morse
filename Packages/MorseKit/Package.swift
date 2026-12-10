@@ -73,6 +73,8 @@ let package = Package(
             dependencies: [
                 "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
                 "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake", "MorseVoice", "MorseAgent", "MorseOverlay", "MorseLocator",
-            ]),
+            ],
+            // Recorded clips for the echo canceller (research/own-voice/fixture.py, ADR 0044).
+            resources: [.copy("Resources/Echo")]),
     ]
 )

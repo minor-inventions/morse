@@ -250,9 +250,15 @@ final class AppModel {
     var pendingFollowUp: UInt64?
     /// The last two sentences Morse started saying, for `SelfWake`. Never logged.
     var playing: [String] = []
-    /// Apple's echo canceller for the length of a conversation, as the wake listener's mic
-    /// and the voice's way out (ADR 0040).
-    var duplex: Duplex?
+    /// The echo canceller for the length of a conversation, as the wake listener's mic and
+    /// the voice's way out: Apple's (ADR 0040) or the on-Mac model (ADR 0044).
+    var canceller: (any ConversationAudio)?
+    /// Where this conversation's speakers find the canceller once it's chosen.
+    var cancellerSlot: CancellerSlot?
+    /// The on-Mac echo canceller, loading or loaded, once per run (ADR 0044).
+    var loadingEchoModel: Task<LocalVqeCanceller?, Never>?
+    /// The model failed mid-conversation once: Apple's canceller until Morse restarts.
+    var echoModelFailed = false
     /// Watches the canceller's mic for silence (`watchCanceller`).
     var cancellerWatch: Task<Void, Never>?
     /// The canceller's mic went silent once: not used again until Morse restarts.
