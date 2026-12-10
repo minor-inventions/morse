@@ -164,11 +164,13 @@ speech-bench *args:
 scoreboard *args:
     scripts/scoreboard.sh {{args}}
 
-# Record your own voice reading about 20 prompts, for `just eval --mine`.
-# Clips stay in ~/Library/Application Support/Morse/Recordings, never the repo.
-# Resume any time; `--redo <id>` records one again.
+# Record your own voice in one sitting of about 15 minutes: the 30 dictation prompts (for
+# `just eval --mine`), 40 questions for the assistant (for research/turn-taking's
+# `turn-bench mine`) and 10 messy dictations (`just eval --mine messy`). Clips stay in
+# ~/Library/Application Support/Morse/Recordings, never the repo. Resume any time;
+# `--redo <id>` records one again, `--part questions` does one part.
 record-evals *args:
-    cd Packages/MorseKit && swift run {{spm}} --quiet -c release morse-record --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
+    cd Packages/MorseKit && swift run {{spm}} --quiet -c release morse-record --evals "{{justfile_directory()}}/evals" {{args}}
 
 # Where the assistant's waits went: the last N questions (default 20) from this Mac's turns
 # file (~/Library/Application Support/Morse/turns.jsonl), each step's median and slowest 10%,

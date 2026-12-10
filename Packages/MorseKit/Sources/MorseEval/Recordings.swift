@@ -11,11 +11,23 @@ public struct Recordings: Sendable {
         self.folder = folder
     }
 
-    /// ~/Library/Application Support/Morse/Recordings
+    /// ~/Library/Application Support/Morse/Recordings: the dictation prompts, which
+    /// `just eval --mine` scores.
     public static var standard: Recordings {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return Recordings(folder: support.appendingPathComponent("Morse/Recordings", isDirectory: true))
     }
+
+    /// Another set's recordings, in a folder of its own inside this one.
+    public func part(_ name: String) -> Recordings {
+        Recordings(folder: folder.appendingPathComponent(name, isDirectory: true))
+    }
+
+    /// The spoken questions (`evals/questions-mine.json`), which `turn-bench mine` replays.
+    public static var questions: Recordings { standard.part("questions") }
+
+    /// The messy dictations (`evals/mine-messy.json`), for the cleanup gate and guard.
+    public static var messy: Recordings { standard.part("messy") }
 
     public var listURL: URL { folder.appendingPathComponent("recordings.json") }
 
@@ -51,14 +63,17 @@ public struct Recordings: Sendable {
     }
 
     /// Saves the clip for `prompt` and adds it to the list, replacing any earlier take.
-    public func save(_ samples: [Float], for prompt: Prompt) throws {
+    /// `place` is the source set's, so the recorded list is scored where it's said.
+    public func save(_ samples: [Float], for prompt: Prompt, place: String? = nil) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Clip.write(samples, to: clipURL(for: prompt.id))
 
         var set = try load()
+        if let place { set.place = place }
         let recorded = Prompt(
             id: prompt.id, say: nil, audio: clipURL(for: prompt.id).lastPathComponent,
-            expected: prompt.expected, codeWords: prompt.codeWords)
+            expected: prompt.expected, codeWords: prompt.codeWords, cleanup: prompt.cleanup,
+            pauseAfter: prompt.pauseAfter)
         if let index = set.prompts.firstIndex(where: { $0.id == prompt.id }) {
             set.prompts[index] = recorded
         } else {

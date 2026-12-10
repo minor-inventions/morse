@@ -1,0 +1,79 @@
+{
+  "name": "mine-messy",
+  "voices": [
+    "Samantha"
+  ],
+  "place": "prose",
+  "prompts": [
+    {
+      "id": "messy-um-deck",
+      "say": "Um, can you send me the deck before the call?",
+      "expected": "Can you send me the deck before the call?",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "messy-uh-review",
+      "say": "I think we should, uh, push the review to next week.",
+      "expected": "I think we should push the review to next week.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "messy-repeat-the",
+      "say": "Let's move the the launch post to Friday morning.",
+      "expected": "Let's move the launch post to Friday morning.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "messy-repeat-i",
+      "say": "I I don't think the copy on the pricing page is right yet.",
+      "expected": "I don't think the copy on the pricing page is right yet.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "messy-fix-tuesday",
+      "say": "Let's meet on Tuesday, no, Wednesday at ten.",
+      "expected": "Let's meet on Wednesday at ten.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "messy-fix-name",
+      "say": "Send it to Priya, sorry, to Maya, she owns the budget.",
+      "expected": "Send it to Maya, she owns the budget.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "messy-fix-count",
+      "say": "We need three, actually four more testers before the release.",
+      "expected": "We need four more testers before the release.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "messy-number-price",
+      "say": "The plan is twelve dollars a month, or a hundred and twenty a year.",
+      "expected": "The plan is $12 a month, or $120 a year.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "messy-dont-merge",
+      "say": "Please, um, don't merge the branch until I've tried it.",
+      "expected": "Please don't merge the branch until I've tried it.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "messy-number-dont",
+      "say": "It's fifteen percent faster, but, uh, don't put that in the release notes yet.",
+      "expected": "It's 15% faster, but don't put that in the release notes yet.",
+      "codeWords": [],
+      "cleanup": "clean"
+    }
+  ]
+}

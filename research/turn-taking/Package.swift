@@ -9,6 +9,8 @@ let package = Package(
     platforms: [.macOS(.v15)],
     dependencies: [.package(path: "../../Packages/MorseKit")],
     targets: [
-        .executableTarget(name: "turn-bench", dependencies: [.product(name: "MorseKit", package: "MorseKit")])
+        .executableTarget(name: "turn-bench", dependencies: [
+            .product(name: "MorseKit", package: "MorseKit"), .product(name: "MorseEval", package: "MorseKit"),
+        ])
     ]
 )
