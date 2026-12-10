@@ -183,6 +183,31 @@ public final class AssistantSettings {
         }
     }
 
+    /// Whether an Exa key is saved for web search (ADR 0043). Doesn't read it.
+    public var hasSearchKey: Bool {
+        _ = keysChanged
+        return keys.contains(ExaSearch.account)
+    }
+
+    /// Saves the Exa key. Blank does nothing.
+    public func setSearchKey(_ key: String) throws {
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        try keys.setKey(key, for: ExaSearch.account)
+        keysChanged += 1
+    }
+
+    public func removeSearchKey() throws {
+        try keys.setKey(nil, for: ExaSearch.account)
+        keysChanged += 1
+    }
+
+    /// Web search through Exa with the saved key, or nil without one: then a search opens the
+    /// browser instead (ADR 0043).
+    public func makeWebSearch(http: any HTTP = URLSession.cleanup) -> ExaSearch? {
+        keys.key(for: ExaSearch.account).map { ExaSearch(key: $0, http: http) }
+    }
+
     /// The voices in the user's own Fish Audio account, read with their key. Empty without one.
     public func myFishVoices() async throws -> [FishAudioVoices.Voice] {
         guard let key = Voice.fishAudio.account.flatMap(keys.key) else { return [] }

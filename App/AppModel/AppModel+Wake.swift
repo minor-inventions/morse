@@ -192,7 +192,7 @@ extension AppModel {
         else { return }
         if screen == nil { startLooking() }
         let looking = screen
-        let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud)
+        let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud, actions: assistantMayAct)
         let early = Task { () -> (answer: EarlyAnswer, seen: Screen?)? in
             let seen = await looking?.value
             guard !Task.isCancelled else { return nil }

@@ -139,7 +139,7 @@ extension AppModel {
         }
         // What the brain may use (ADR 0038): the canvas only for cloud brains (ADR 0036), and
         // its block-everything rule is compiled while the brain thinks.
-        let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud)
+        let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud, actions: assistantMayAct)
         let canvas = capabilities.offers("canvas", TurnFacts(cloud: capabilities.cloud))
         if canvas { Task { await OverlayPage.prepare() } }
         let released = released
@@ -149,6 +149,7 @@ extension AppModel {
         let log = log
         let voice = voice
         let provider = assistant.destination
+        let mac = macActions
         let pointing = AppDefaults.shared.bool(forKey: Self.debugSnapshotsKey) ? PointingLog() : nil
         let timeline = turn
         turn = nil
@@ -184,7 +185,8 @@ extension AppModel {
                 log: pointing,
                 timeline: timeline,
                 carried: AssistantTurn.Carried(
-                    board: continuing ? joined.board : nil, page: continuing && joined.page, keep: true))
+                    board: continuing ? joined.board : nil, page: continuing && joined.page, keep: true),
+                actions: Actions.for(asked, on: mac))
             // Counts only (ADR 0040).
             if !asked.history.isEmpty {
                 log.info(
@@ -206,7 +208,7 @@ extension AppModel {
             }
             // Timings, counts and the error's kind: never the question or the answer.
             log.info(
-                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), canvas \(answer.canvas, privacy: .public) (\(answer.pageCharacters, privacy: .public) characters), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
+                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), canvas \(answer.canvas, privacy: .public) (\(answer.pageCharacters, privacy: .public) characters), actions \(answer.actions, privacy: .public) (\(answer.refusedActions, privacy: .public) not run), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
             // Stage names and milliseconds only (ADR 0035).
             if let timeline { log.info("\(timeline.summary, privacy: .public)") }

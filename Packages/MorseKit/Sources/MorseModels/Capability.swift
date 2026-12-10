@@ -28,6 +28,49 @@ public enum CapabilityChannel: Sendable, Equatable {
     /// Show: inline tags in the spoken answer, `[[name …]]`, played with the sentence they're
     /// in. The tag names it reads.
     case tags([String])
+    /// Do: a native tool call the brain makes, run by code (ADR 0038, decision 2; ADR 0043).
+    case tool(ToolSpec)
+}
+
+/// A tool as the brain is told about it: a name, what it does, and its typed arguments.
+/// Adapters turn it into their provider's tool format. Holds no user data.
+public struct ToolSpec: Sendable, Equatable {
+    public var name: String
+    public var description: String
+    public var parameters: [Parameter]
+
+    public struct Parameter: Sendable, Equatable {
+        public enum Kind: String, Sendable { case string, number }
+        public var name: String
+        public var kind: Kind
+        public var description: String
+        public var required: Bool
+
+        public init(_ name: String, _ kind: Kind, _ description: String, required: Bool = true) {
+            self.name = name
+            self.kind = kind
+            self.description = description
+            self.required = required
+        }
+    }
+
+    public init(name: String, description: String, parameters: [Parameter]) {
+        self.name = name
+        self.description = description
+        self.parameters = parameters
+    }
+
+    /// The arguments as JSON Schema, which both providers take.
+    public var schema: [String: Any] {
+        var properties: [String: Any] = [:]
+        for parameter in parameters {
+            properties[parameter.name] = ["type": parameter.kind.rawValue, "description": parameter.description]
+        }
+        return [
+            "type": "object", "properties": properties,
+            "required": parameters.filter(\.required).map(\.name), "additionalProperties": false,
+        ]
+    }
 }
 
 /// What code knows for sure about a turn, from the Mac and the settings (ADR 0038, decision 1).
@@ -38,11 +81,16 @@ public struct TurnFacts: Sendable, Equatable {
     public var screen: Bool
     /// The canvas's page area.
     public var page: CGSize
+    /// The brain may act (ADR 0038 call 2, ADR 0043): its adapter calls tools, and it passed the
+    /// must-not-act evals or the hidden switch is on (`ActionGate`). Off, no Do capability is
+    /// offered and no tool is sent.
+    public var actions: Bool
 
-    public init(cloud: Bool, screen: Bool = false, page: CGSize = AssistantPrompt.page) {
+    public init(cloud: Bool, screen: Bool = false, page: CGSize = AssistantPrompt.page, actions: Bool = false) {
         self.cloud = cloud
         self.screen = screen
         self.page = page
+        self.actions = actions
     }
 }
 
@@ -54,11 +102,19 @@ public struct Capabilities: Sendable, Equatable {
     public let registered: [any Capability]
     /// The brain is a cloud provider.
     public var cloud: Bool
+    /// The brain may act (`TurnFacts.actions`).
+    public var actions: Bool
 
     /// None: a question with only the core prompt (tests and benches that need nothing else).
-    public init(_ registered: [any Capability] = [], cloud: Bool = false) {
+    public init(_ registered: [any Capability] = [], cloud: Bool = false, actions: Bool = false) {
         self.registered = registered
         self.cloud = cloud
+        self.actions = actions
+    }
+
+    /// The tools this turn sends, in registry order.
+    public func tools(_ facts: TurnFacts) -> [ToolSpec] {
+        available(facts).compactMap { if case .tool(let spec) = $0.channel { spec } else { nil } }
     }
 
     /// The ones this turn may use, in prompt order.
@@ -72,6 +128,6 @@ public struct Capabilities: Sendable, Equatable {
     }
 
     public static func == (lhs: Capabilities, rhs: Capabilities) -> Bool {
-        lhs.cloud == rhs.cloud && lhs.registered.map(\.id) == rhs.registered.map(\.id)
+        lhs.cloud == rhs.cloud && lhs.actions == rhs.actions && lhs.registered.map(\.id) == rhs.registered.map(\.id)
     }
 }

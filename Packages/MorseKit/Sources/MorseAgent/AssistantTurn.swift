@@ -48,13 +48,18 @@ public struct AssistantTurn: Sendable {
     /// What the conversation's last answer left up (ADR 0040): its board, which this answer's
     /// pieces add to, and whether its page is up for this answer's `[[step n]]`.
     public let carried: Carried
+    /// Runs the tools the brain calls (ADR 0043); nil runs none. Only passed for questions
+    /// that offer Do capabilities (`Actions.for`).
+    public let actions: Actions?
 
     public init(
         assistant: any Assistant, voice: any TextToSpeech, output: any AudioOutput, provider: String,
         drawing: (any Drawing)? = nil, board: (any Board)? = nil, page: (any Page)? = nil, locator: Locator = .standard,
         log: PointingLog? = nil,
-        timeline: TurnTimeline? = nil, firstClause: Bool = true, carried: Carried = Carried()
+        timeline: TurnTimeline? = nil, firstClause: Bool = true, carried: Carried = Carried(),
+        actions: Actions? = nil
     ) {
+        self.actions = actions
         self.carried = carried
         self.timeline = timeline
         self.firstClause = firstClause
@@ -125,17 +130,6 @@ public struct AssistantTurn: Sendable {
             if Task.isCancelled { answer.stopped = true }
             return answer
         }
-    }
-
-    /// A sentence to speak, and its marks being found.
-    struct Said: Sendable {
-        var sentence: MarkedSentences.Sentence
-        /// Where its marks go, once found; nil with no marks or nothing to draw on.
-        var marks: Task<[Placement.Result], Never>?
-        /// What it adds to the board.
-        var step: Visual.Step?
-        /// The part of the page it lights up.
-        var light: Int?
     }
 
     /// What an answer draws: the first of a board, marks or a page wins.
@@ -235,22 +229,39 @@ public struct AssistantTurn: Sendable {
             write()
         }
         defer { answer.withLock { $0.droppedMarks += cutter.dropped } }
+        // Tool calls arrive whole at the end of a reply and run after its text is out. A search's
+        // results go back to the brain for one more reply, which answers from them (ADR 0043).
+        var asked = question
         do {
             timeline?.mark(.requestSent)
-            for try await piece in assistant.answer(question) {
-                raw.add(piece)
-                let first = answer.withLock { answer in
-                    guard answer.firstText == nil, !piece.isEmpty else { return false }
-                    answer.firstText = start.duration(to: .now)
-                    return true
+            while true {
+                var calls: [ToolCall] = []
+                var wrote = ""
+                for try await event in assistant.events(asked) {
+                    guard case .text(let piece) = event else {
+                        if case .toolCall(let call) = event { calls.append(call) }
+                        continue
+                    }
+                    raw.add(piece)
+                    wrote += piece
+                    let first = answer.withLock { answer in
+                        guard answer.firstText == nil, !piece.isEmpty else { return false }
+                        answer.firstText = start.duration(to: .now)
+                        return true
+                    }
+                    if first {
+                        timeline?.mark(.firstToken)
+                        events(.firstText)
+                    }
+                    send(cutter.add(piece))
                 }
-                if first {
-                    timeline?.mark(.firstToken)
-                    events(.firstText)
-                }
-                send(cutter.add(piece))
+                send(cutter.finish())
+                let round = await act(calls, after: wrote, into: feed, answer: answer)
+                guard let round, asked.round == nil else { break }
+                answer.withLock { [dropped = cutter.dropped] in $0.droppedMarks += dropped }
+                cutter = MarkedSentences()
+                asked.round = round
             }
-            send(cutter.finish())
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             send(cutter.finish())

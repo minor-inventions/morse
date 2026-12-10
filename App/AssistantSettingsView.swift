@@ -40,6 +40,7 @@ struct AssistantSettingsView: View {
                     )
                 }
                 VoiceSettingsSection(settings: settings)
+                if model.assistantMayAct { SearchSettingsSection(settings: settings) }
             }
         }
         .formStyle(.grouped)

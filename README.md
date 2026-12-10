@@ -109,6 +109,16 @@ opens the connection to your cloud brain while you're still talking, and it star
 at the answer's first comma
 ([ADR 0035](docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md)).
 
+**Actions (off for now).** A cloud brain can also open an app, set a timer or search the
+web when you plainly ask it to. Search uses Exa with your own key (Settings → Assistant →
+Web search) and the brain answers from the results; with no key, your browser opens the
+search. It acts only once it passes Morse's evals of
+requests where it must not act (`just must-not-act`,
+[ADR 0043](docs/adr/0043-the-assistant-s-first-actions-open-an-app-set-a.md)). No brain has
+passed yet, so actions are off unless you turn on the hidden switch
+(`defaults write <bundle id> assistantActions -bool YES`). Morse never sends, buys, deletes
+or types into another app on its own.
+
 **Privacy.** What you say stays on your Mac. The only things that leave are the cleanup call
 and the assistant's questions, if you turn them on. Morse listens only while you hold the key or have tapped it on, and your
 voice is never kept. The wake word (in testing, off unless you turn it on) is the exception:
@@ -175,6 +185,7 @@ daily use run `just install`, which puts a Release build in /Applications.
 | `just run` / `just install` | Debug build and launch / Release build into /Applications. One at a time per Mac: a second one waits |
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed. `--model cohere-nano` for the other engine |
 | `just scoreboard` | Speed and accuracy for the next release, checked against budgets. History in `docs/quality/scoreboard.md` |
+| `just must-not-act` | The assistant's evals for acting: requests where it must not open, time or search anything. A brain may act only with none (ADR 0043) |
 | `just speech-bench` | Compares speech engines (Parakeet, other local models, Deepgram) on the eval clips. `--cloud` measures the cloud speech providers and voices with your own keys, after showing the cost. Research only |
 | `just test-e2e` | `say` speaks a prompt and Parakeet and Cohere Nano transcribe it; also checks Cohere Nano's memory and speed |
 | `just live-test` | Drives the real app with recordings in place of the mic, into TextEdit or `--app <name>`. Takes over the keyboard. App results: [docs/qa/compat-matrix.md](docs/qa/compat-matrix.md) |
