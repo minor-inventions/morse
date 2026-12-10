@@ -26,11 +26,15 @@ extension AppModel {
     /// the benchmark found it doesn't help enough to pay for (docs/research/assistant-locator.md).
     /// `defaults write fyi.savi.morse assistantNumberedPictures -bool YES`.
     static let numberedPicturesKey = "assistantNumberedPictures"
-    /// Hidden switch, off until Savi decides (ADR 0035): send a woken question in the pause
-    /// where it's heard finished, 0.4 s before the turn ends, and drop it if he talks on.
-    /// About 0.3 s sooner; costs a thrown-away request when the pause wasn't the end.
-    /// `defaults write fyi.savi.morse assistantEarlyQuestions -bool YES`.
+    /// Send a woken question in the pause where it's heard finished, 0.4 s before the turn
+    /// ends, and drop it if the user talks on (ADR 0035). About 0.3 s sooner; costs a
+    /// thrown-away request when the pause wasn't the end. On by default since 2026-12-10
+    /// (Savi's call); hidden switch to turn it off:
+    /// `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO`.
     static let earlyQuestionsKey = "assistantEarlyQuestions"
+
+    /// The early start, unless switched off.
+    var earlyQuestions: Bool { AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true }
 
     /// Listens for the assistant's keys and the wake word only while a model is picked
     /// (ADR 0037): with the assistant off, ⌥⇧Space reaches other apps and the mic stays closed.

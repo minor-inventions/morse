@@ -106,7 +106,9 @@ A woken question doesn't wait out the 2-second pause dictation uses: a small mod
 finished question, Morse answers after half a second of quiet. A question that trails off
 ("and um…") still gets the full 2 seconds. Once Morse hears "ask", it reads the screen and
 opens the connection to your cloud brain while you're still talking, and it starts speaking
-at the answer's first comma
+at the answer's first comma. The question itself goes to the brain in the pause where it was
+heard finished, about 0.3 s before the turn ends; if you keep talking, that request is
+cancelled and its answer thrown away, which costs a fraction of a cent on your account
 ([ADR 0035](docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md)).
 
 **Actions (off for now).** A cloud brain can also open an app, set a timer or search the

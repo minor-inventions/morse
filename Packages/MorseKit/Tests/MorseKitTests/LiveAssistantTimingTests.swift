@@ -88,6 +88,63 @@ struct LiveAssistantTimingTests {
         }
     }
 
+    /// What makes GPT-6 Luna's first word slow for Morse: today's request against the same
+    /// without the picture, without the canvas brief, and without both. MORSE_TIMING_N runs
+    /// of each (default 20), taking turns. `just assistant-timing openAIVariants`. About 81
+    /// requests of 5,000–12,000 tokens: about 4 cents.
+    @Test func openAIVariants() async throws {
+        let key = try #require(key("OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
+        let model = env["MORSE_TIMING_MODEL"] ?? "gpt-6-luna"
+        let assistant = OpenAICompatibleAssistant(
+            baseURL: OpenAICompatibleCleanup.openAI, model: model, key: key, provider: "OpenAI",
+            reasoningEffort: CleanupProvider.openAI.model(model)?.reasoningEffort)
+        let runs = env["MORSE_TIMING_N"].flatMap(Int.init) ?? 20
+        let picture = try Self.picture()
+        let noCanvas = Capabilities(
+            ShowCapabilities.all.filter { $0.id != "canvas" } + DoCapabilities.all, cloud: true, actions: true)
+        let variants: [(String, Bool, Bool)] = [
+            ("(a) today", true, true), ("(b) no picture", false, true), ("(c) no canvas brief", true, false),
+            ("(d) neither", false, false),
+        ]
+        func question(_ index: Int, picture keep: Bool, canvas: Bool) -> Question {
+            var question = Self.question(index, picture: picture)
+            if !keep { question.screen?.picture = nil }
+            if !canvas { question.capabilities = noCanvas }
+            return question
+        }
+        func request(_ question: Question) -> URLRequest {
+            var body = assistant.body(question)
+            body["stream_options"] = ["include_usage": true]
+            return Self.request(assistant.endpoint, ["Authorization": "Bearer \(key)"], body)
+        }
+        let session = URLSession(configuration: .ephemeral)
+        // Warm the connection and each variant's cache, as a second question would find them.
+        for (_, keep, canvas) in variants {
+            _ = try await Self.time(session, request(question(99, picture: keep, canvas: canvas)))
+        }
+        var times: [String: [Timing]] = [:]
+        for run in 0..<runs {
+            for offset in 0..<variants.count {
+                let (name, keep, canvas) = variants[(run + offset) % variants.count]
+                try await Task.sleep(for: .seconds(1.5))
+                let timing = try await Self.time(session, request(question(run, picture: keep, canvas: canvas)))
+                print("\(name)  \(timing)")
+                times[name, default: []].append(timing)
+            }
+        }
+        func rank(_ values: [Int], _ fraction: Double) -> Int {
+            let sorted = values.sorted()
+            return sorted[min(sorted.count, Int((fraction * Double(sorted.count)).rounded(.up))) - 1]
+        }
+        for (name, _, _) in variants {
+            let list = times[name] ?? []
+            let first = list.map(\.firstToken)
+            print(
+                "\(model) \(name): first token median \(rank(first, 0.5)) ms, p90 \(rank(first, 0.9)) ms, input \(rank(list.map(\.input), 0.5)) tokens (cached \(rank(list.map(\.cached), 0.5))), \(list.count) runs"
+            )
+        }
+    }
+
     @Test func anthropic() async throws {
         let key = try #require(key("ANTHROPIC_API_KEY", account: "anthropic"), "no Anthropic key")
         let model = env["MORSE_TIMING_ANTHROPIC_MODEL"] ?? "claude-haiku-5-5"

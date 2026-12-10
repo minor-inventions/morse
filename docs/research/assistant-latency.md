@@ -11,7 +11,7 @@ slowest 10% under 2 s.
 |---|---|---|
 | Waiting to be sure you'd finished | 600 ms (2000 ms when Smart Turn isn't sure) | ADR 0035; `turn-bench turns` |
 | Getting the question out | about 0 ms | The screen is read and the connection opened while you talk |
-| The brain's first words | **1,168 ms** | `just assistant-timing openAI`: Morse's real request, 20 requests |
+| The brain's first words | **1,168 ms** (816 ms without the picture, §2b) | `just assistant-timing openAI`: Morse's real request, 20 requests |
 | Until a piece to speak | about 180 ms | `turn-bench turns`: the first clause at the brain's writing speed |
 | The voice's first sound | **93 ms** (p90 176) | `FishFirstAudioTests`: Fish Audio over the internet, 10 runs |
 | **Wait** | **about 2.0 s** (slowest 10%: about 3.4 s) | The bench's 1,695 / 3,055 ms with its 800 ms stand-in brain, plus the measured extra 368 ms for the brain, less 49 ms for Fish against Kokoro |
@@ -19,8 +19,8 @@ slowest 10% under 2 s.
 That's an estimate from the bench plus two measured pieces, not Savi's own turns. Those now
 get kept (below), and `just turn-times` gives the real table after 15–20 questions.
 
-**The brain's first word alone is about 1.2 s**, the whole median target. Without a faster
-first token, the median can't get under about 1.7 s, even with the early start on.
+**The brain's first word alone is about 1.2 s**, the whole median target, and most of what
+makes it slow is the picture of the window (§2b): without it, 816 ms.
 
 ## 1. Keeping Savi's own turns
 
@@ -90,7 +90,47 @@ assistant features, so it's left alone.
 Cost of the measurements: about 5 cents in all (60 requests of 12,000–16,600 tokens, plus
 the Fish check).
 
+## 2b. What makes the first word slow: the picture
+
+Devin's LiveKit spike (saviii/morse#134) measured GPT-6 Luna at 611–724 ms to the first
+token, with `reasoning_effort: none` like ours, about 3,400 tokens of input and no picture,
+from a datacenter. Ours took 1,168 ms. `just assistant-timing openAIVariants` sends Morse's
+real request four ways, taking turns, 20 runs each (84 requests with the warm-ups, about 4
+cents):
+
+| Request | First token, median | p90 | Input tokens (cached) |
+|---|---|---|---|
+| (a) Today: screen text, picture, canvas brief | 1,269 ms | 1,969 ms | 12,201 (8,739) |
+| (b) Without the picture | **816 ms** | **1,029 ms** | 10,635 (8,739) |
+| (c) Without the canvas brief | 1,112 ms | 2,261 ms | 4,493 (1,031) |
+| (d) Without either | 800 ms | 2,465 ms | 2,927 (1,031) |
+
+**The picture closes the gap: about 450 ms at the median and 940 ms at p90.** Without it, Luna
+starts in 816 ms with three times the spike's input, close to its 611–724 ms. The rest is
+input size and distance: the Mac is 28 ms from OpenAI on a warm connection (`turn-bench
+connect`). The picture is 1,566 tokens (a minus b), the mock window at 1,440 × 900.
+
+**The canvas brief isn't the cause.** Removing it saves about 150 ms at the median and
+nothing at p90: (c) and (d) have the worst tails of the four. With the brief gone, the fixed
+prefix falls to about 1,000 cached tokens, and those runs had slow outliers of 2.2–3 s. On
+this evidence, moving the brief helps the bill (6,000 fewer tokens a question), not the wait.
+
+The picture is a setting ("Also send a picture of the window"), off by default;
+Savi has it on. What dropping or shrinking it would cost the product:
+- The brain stops seeing what the text list misses: charts, images, colors, layout. The text
+  of the window (Accessibility) still goes. Marks don't depend on it: the locator finds them
+  on this Mac from Accessibility and its own copy of the picture (ADR 0032).
+- Ways to keep most of it, for the follow-up to measure: send it at OpenAI's `detail: low`
+  (a 512-pixel version, 85 tokens); send it only when the question is about what's seen
+  ("this", "here", "the chart", "what's on my screen"); or start the answer from the text
+  and send the picture only if the brain asks for it.
+
 ## 3. The early start (`assistantEarlyQuestions`)
+
+**Decided 2026-12-10:** Savi turned it on by default (through the Chief session). `defaults
+write fyi.savi.morse assistantEarlyQuestions -bool NO` turns it off. The bar for the next two
+weeks, on his own turns with `just turn-times`: median wait ≤ 1.4 s, p90 ≤ 2.2 s, by
+2026-12-24.
 
 With the switch on, the question goes to the brain in the pause where Smart Turn and the
 words both say "finished", about 0.3 s before the turn ends on its own. If the user talks
@@ -109,7 +149,7 @@ $0.10 a million plus 8,700 cached at $0.01 a million). The cancelled
 request also carries the unfinished question, to the same provider the finished one goes to.
 How often: in the bench, none of 128 finished questions; 168 times over 300 long read
 passages, which have far more pauses than a question. Savi's real rate wasn't measurable
-before. The turns file now counts it ("Sent early … cancelled because you talked on").
+before. The turns file now counts it ("Sent early … cancelled before use").
 
 **Recommendation: turn it on by default.** It takes about 0.3 s off a 2 s wait, the biggest
 single saving left that doesn't change the brain. A false start costs a twenty-fifth of a
