@@ -4,7 +4,9 @@ import Testing
 
 @testable import MorseAgent
 @testable import MorseCore
+@testable import MorseLocator
 @testable import MorseModels
+@testable import MorseOverlay
 @testable import MorseVoice
 
 /// A model that writes `pieces`, waiting `gap` before each, then fails with `error` if set.
@@ -89,6 +91,37 @@ private final class FakeOutput: AudioOutput {
     }
 }
 
+/// A mark already being looked up can finish after the user interrupts the answer.
+private struct HeldResolver: Resolver {
+    let name = "Held"
+    let entered: AsyncStream<Void>.Continuation
+    let released: AsyncStream<Void>
+
+    func locate(_ reference: Reference, in scene: Scene) async -> Located? {
+        entered.finish()
+        for await _ in released {}
+        return nil
+    }
+}
+
+@MainActor
+private final class SilentDrawing: Drawing {
+    func show(_ marks: [Placement.Result]) {}
+    func finish() {}
+    func clear() {}
+}
+
+/// Records the steps a turn shows.
+@MainActor
+final class BoardRecorder: Board {
+    var steps: [Visual.Step] = []
+    var faded = false
+    func show(_ step: Visual.Step) { steps.append(step) }
+    func finish() {}
+    func clear() {}
+    func fade() { faded = true }
+}
+
 @Suite struct AssistantTurnTests {
     @Test("Each sentence is spoken in order, and the whole answer is kept for history")
     func speaksInOrder() async {
@@ -136,6 +169,79 @@ private final class FakeOutput: AudioOutput {
         #expect(spokenAtStop < 4)
         try await Task.sleep(for: .milliseconds(700))
         #expect(voice.said.withLock { $0.count } == spokenAtStop)
+    }
+
+    @MainActor
+    @Test(
+        "A cut-off answer finishing after a follow-up keeps history and the latest board in request order",
+        .timeLimit(.minutes(1)))
+    func interruptedCompletionOrder() async {
+        var conversation = Conversation(at: 0)
+        var previous = Visual.Builder()
+        _ = previous.add([.board(.flow, title: "Previous", unit: nil), .node(id: "a", label: "Start")])
+        conversation.board = previous
+        let (entered, entry) = AsyncStream<Void>.makeStream()
+        let (released, release) = AsyncStream<Void>.makeStream()
+        let (spoken, speech) = AsyncStream<Void>.makeStream()
+        let board = BoardRecorder()
+        let first = AssistantTurn(
+            assistant: FakeAssistant(pieces: ["[[circle \"Export\"]] Start here."]),
+            voice: FakeVoice(), output: FakeOutput(), provider: "Fake", drawing: SilentDrawing(), board: board,
+            locator: Locator(resolvers: [HeldResolver(entered: entry, released: released)], threshold: 0.7),
+            carried: .init(board: previous, keep: true))
+        let screen = Screen(app: "Test")
+        let firstTurn = conversation.beginTurn()
+        let running = Task {
+            await first.run(Question(text: "first", screen: screen)) { event in
+                if case .sentence = event { speech.finish() }
+            }
+        }
+        defer { release.finish(); running.cancel() }
+        var lookup = entered.makeAsyncIterator()
+        var playback = spoken.makeAsyncIterator()
+        _ = await lookup.next()
+        _ = await playback.next()
+        running.cancel()
+
+        let second = AssistantTurn(
+            assistant: FakeAssistant(pieces: ["[[board flow \"Current\"]] [[node b \"Next\"]] Try this."]),
+            voice: FakeVoice(), output: FakeOutput(), provider: "Fake", board: board,
+            carried: .init(board: conversation.board, keep: true))
+        let secondTurn = conversation.beginTurn()
+        let next = await second.run(Question(text: "second"))
+        conversation.add("second", next, at: 2, from: secondTurn)
+        #expect(conversation.board?.title == "Current")
+
+        release.finish()
+        let stopped = await running.value
+        #expect(stopped.stopped)
+        #expect(stopped.heard == "Start here.")
+        conversation.add("first", stopped, at: 3, from: firstTurn)
+        #expect(conversation.history.map(\.question) == ["first", "second"])
+        #expect(conversation.history.first?.answer == "Start here. (interrupted)")
+        #expect(conversation.board?.title == "Current")
+    }
+
+    @MainActor
+    @Test("A late board carries forward only if the newer answer showed no board", arguments: [true, false])
+    func lateBoard(newerDrew: Bool) async {
+        var conversation = Conversation(at: 0)
+        let first = conversation.beginTurn()
+        let second = conversation.beginTurn()
+        let old = AssistantTurn(
+            assistant: FakeAssistant(pieces: ["[[board flow \"Earlier\"]] [[node a \"Start\"]] Start here."]),
+            voice: FakeVoice(), output: FakeOutput(), provider: "Fake", board: BoardRecorder())
+        let later = AssistantTurn(
+            assistant: FakeAssistant(pieces: [
+                newerDrew ? "[[board flow \"Later\"]] [[node b \"Next\"]] Next." : "Next."
+            ]),
+            voice: FakeVoice(), output: FakeOutput(), provider: "Fake", board: BoardRecorder())
+
+        let earlierAnswer = await old.run(Question(text: "earlier"))
+        let laterAnswer = await later.run(Question(text: "later"))
+        conversation.add("later", laterAnswer, at: 2, from: second)
+        conversation.add("earlier", earlierAnswer, at: 3, from: first)
+        #expect(conversation.board?.title == (newerDrew ? "Later" : "Earlier"))
     }
 
     @Test("A failed model says so out loud, after whatever it had already said")

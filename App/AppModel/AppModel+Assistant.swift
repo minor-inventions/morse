@@ -130,14 +130,14 @@ extension AppModel {
         phase = .looking
         keyMonitor.catchEscape(true)
         let previousConversation = conversation?.id
-        let conversationID = joinConversation().id
+        let answerTurn = joinConversation()
         // The canceller from a conversation's first question (ADR 0040); the voice goes out
         // through it once it's running.
         startCanceller()
         let speaker = makeSpeaker()
         // In a conversation the board and page stay up for this answer to add to (ADR 0040).
         marks?.clear()
-        if previousConversation != conversationID {
+        if previousConversation != answerTurn.conversationID {
             board?.clear()
             page?.clear()
             board = nil
@@ -167,13 +167,14 @@ extension AppModel {
             // Sizes only, never what was on screen.
             log.info("assistant: looked at \(seen?.summary ?? "nothing", privacy: .public)")
             // Only for the turn that's still current: one stopped while looking draws nothing.
-            guard !Task.isCancelled, self?.speaker === speaker, self?.conversation?.id == conversationID else {
+            guard !Task.isCancelled, self?.speaker === speaker, self?.conversation?.id == answerTurn.conversationID
+            else {
                 prepared?.answer.cancel()
                 var stopped = AssistantTurn.Answer()
                 stopped.stopped = true
                 self?.answered(
                     question, answer: stopped, app: app, bundleID: bundleID, speaker: speaker,
-                    conversationID: conversationID)
+                    turn: answerTurn)
                 return
             }
             let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
@@ -243,7 +244,7 @@ extension AppModel {
             }
             self?.answered(
                 question, answer: answer, app: app, bundleID: bundleID, speaker: speaker,
-                conversationID: conversationID, voiceHint: fallback)
+                turn: answerTurn, voiceHint: fallback)
             if let pointing, seen != nil {
                 // Local only; the log line says that one was saved, never what's in it.
                 let saved = await DebugSnapshot.write(pointing) != nil
@@ -286,9 +287,9 @@ extension AppModel {
     /// The answer is over, or was stopped: back to idle, and into history (ADR 0013, 0026).
     private func answered(
         _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
-        conversationID: Conversation.ID, voiceHint: String? = nil
+        turn: Conversation.Turn, voiceHint: String? = nil
     ) {
-        conversation?.add(question, answer, at: ProcessInfo.processInfo.systemUptime, from: conversationID)
+        conversation?.add(question, answer, at: ProcessInfo.processInfo.systemUptime, from: turn)
         // Only if this turn is still the current one: a new request may have started.
         if self.speaker === speaker {
             if phase == .looking || phase == .answering {
