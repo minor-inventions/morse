@@ -11,10 +11,12 @@
 set -uo pipefail
 
 verbose=0
+build_recipe=build
 for arg in "$@"; do
     case "$arg" in
         -v | --verbose) verbose=1 ;;
-        *) echo "check: unknown option $arg (try --verbose)" >&2; exit 2 ;;
+        --unsigned) build_recipe=_build-unsigned-check ;;
+        *) echo "check: unknown option $arg (options: --unsigned, --verbose)" >&2; exit 2 ;;
     esac
 done
 
@@ -96,7 +98,7 @@ run guardrails ok "" scripts/test-guardrails.sh
 # A fresh worktree borrows the package downloads another checkout already has (no network).
 scripts/seed-packages.sh >/dev/null
 run tests tests_summary "$test_filter" bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions'
-run build ok "$build_filter" just build
+run build ok "$build_filter" just "$build_recipe"
 
 # Warnings only show when a file recompiles, so a warm build may not repeat one.
 cat "$logs/tests.log" "$logs/build.log" >"$logs/all.log" 2>/dev/null

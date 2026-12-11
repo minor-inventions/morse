@@ -9,6 +9,7 @@ xcflags := "-onlyUsePackageVersionsFromResolvedFile -quiet"
 # The same for SwiftPM. Package.resolved also pins the app's packages (Sparkle,
 # KeyboardShortcuts), which `swift` alone would drop.
 spm := "--force-resolved-versions"
+debug_build := "xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Debug"
 
 # List tasks
 default:
@@ -32,8 +33,12 @@ resolve: gen
 
 # Build the app (Debug, signed with the Apple Development identity)
 build: gen
-    xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Debug \
-        -derivedDataPath {{derived}} {{xcflags}} build
+    {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build
+
+# The unsigned check has its own build products and reuses the seeded package cache.
+_build-unsigned-check: gen
+    {{debug_build}} -derivedDataPath .build/xcode-check-unsigned \
+        -clonedSourcePackagesDirPath {{derived}}/SourcePackages {{xcflags}} build CODE_SIGNING_ALLOWED=NO
 
 # Build, then (re)launch the app. Waits if another worktree holds the app lock
 # (scripts/app-lock.sh); `--no-wait` fails instead.
@@ -111,7 +116,8 @@ assistant-timing test="":
 
 # Format check, no audio in git, no unrecorded network calls, the guards, tests, an app
 # build and no compiler warnings. One line per stage; a failing stage shows what failed. `--verbose`
-# prints everything. Runs before every push once `just setup` is done.
+# prints everything. `--unsigned` skips signing for the app build. The signed check runs
+# before every push once `just setup` is done.
 check *args:
     @scripts/check.sh {{args}}
 
