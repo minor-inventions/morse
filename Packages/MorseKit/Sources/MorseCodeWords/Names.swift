@@ -36,6 +36,24 @@ enum Names {
         "callbacks", "getter", "setter",
     ]
 
+    /// A cue at the start of a take, with a clear end to the name. Never
+    /// take a prefix of a longer sentence or an instruction about casing.
+    private static let cue = try! NSRegularExpression(
+        pattern: #"(?i)^(name it )?(?:lower )?camel ?case ([a-z][a-z0-9]*(?: [a-z][a-z0-9]*){1,3})(?=$|[.,!?](?: |$))"#)
+
+    private static let discussion = Vocabulary.function.union([
+        "case", "camelcase", "snake", "pascal", "kebab", "versus", "vs", "means", "naming", "convention",
+        "conventions", "style", "example", "examples",
+    ])
+
+    static func explicitCamel(_ text: String) -> [Edit] {
+        TextRules.edits(cue, in: text) { match, _ in
+            let parts = match[2].split(separator: " ").map(String.init)
+            guard !parts.contains(where: { discussion.contains($0.lowercased()) }) else { return nil }
+            return match[1] + camel(parts)
+        }
+    }
+
     /// In a terminal or an editor, every code noun names what's before it.
     static func edits(_ text: String) -> [Edit] { edits(text, nouns: types.union(values)) }
 

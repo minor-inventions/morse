@@ -165,7 +165,7 @@ public struct Pipeline: Sendable {
     /// also the word checker's priority: it keeps the last terms when there are
     /// too many, so a long starter list gives way to the project's and the user's.
     public func words(for context: Context) -> WordList {
-        starter.adding(context.words).adding(words.load())
+        starter.filteringAmbiguousPhrases(in: context.place).adding(context.words).adding(words.load())
     }
 
     /// Warms the speech model and indexes `context`'s names while the user is still talking.
