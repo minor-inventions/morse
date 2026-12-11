@@ -53,13 +53,17 @@ public struct PinnedModel: Sendable, Equatable {
     /// revision marker) and an interrupted download's `.partial` files aren't model files
     /// and are skipped. An empty or missing folder is all wrong: there's nothing to load.
     public func mismatches(in directory: URL) -> [String] {
+        mismatches(in: directory, digest: Self.sha256)
+    }
+
+    func mismatches(in directory: URL, digest: (URL) -> String?) -> [String] {
         let found = Self.modelFiles(in: directory)
         guard !found.isEmpty else { return ["(no files)"] }
         return found.filter { path in
             guard let expected = files[path] else { return true }
             let url = directory.appendingPathComponent(path)
             guard Self.size(of: url) == expected.size else { return true }
-            return Self.sha256(of: url) != expected.sha256
+            return digest(url) != expected.sha256
         }
         .sorted()
     }
@@ -67,7 +71,11 @@ public struct PinnedModel: Sendable, Equatable {
     /// Throws `ModelDidntMatch` unless every file matches. A folder that doesn't match is
     /// deleted, so the next try downloads it again from the pinned commit.
     public func verify(_ directory: URL, model: String) throws {
-        let wrong = mismatches(in: directory)
+        try verify(directory, model: model, digest: Self.sha256)
+    }
+
+    func verify(_ directory: URL, model: String, digest: (URL) -> String?) throws {
+        let wrong = mismatches(in: directory, digest: digest)
         guard !wrong.isEmpty else { return }
         try? FileManager.default.removeItem(at: directory)
         throw ModelDidntMatch(model: model, files: wrong)

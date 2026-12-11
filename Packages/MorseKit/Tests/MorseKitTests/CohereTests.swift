@@ -134,30 +134,90 @@ private struct CohereLike: SpeechToText {
         #expect(!ModelDownload.follows(nil))
     }
 
-    @Test("Only missing or wrong files are fetched again, and files Morse doesn't know are deleted")
-    func wanted() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "cohere-\(UUID().uuidString)")
+    @Test("A valid cache hashes each pinned file once and downloads nothing", arguments: [false, true])
+    func validCache(hasExtra: Bool) async throws {
+        let (pinned, folder) = try fixture()
         defer { try? FileManager.default.removeItem(at: folder) }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let good = Data("good".utf8)
-        let pinned = PinnedModel(
-            repo: "r", revision: String(repeating: "a", count: 40), folder: "f",
-            files: [
-                "a.json": .init(good.count, PinnedModel.sha256(of: try write(good, "a.json", in: folder))!),
-                "b.json": .init(4, String(repeating: "0", count: 64)),
-                "c.json": .init(9, String(repeating: "0", count: 64)),
-            ])
-        _ = try write(Data("bad!".utf8), "b.json", in: folder)
-        _ = try write(Data("x".utf8), "stray.bin", in: folder)
-
-        #expect(CohereSpeech.wanted(pinned, in: folder) == ["b.json", "c.json"])
+        if hasExtra {
+            try Data("x".utf8).write(to: folder.appending(path: "stray.bin"))
+        }
+        var digests: [String: Int] = [:]
+        try await CohereSpeech.prepare(
+            pinned, in: folder, model: "Test",
+            digest: { url in
+                digests[url.lastPathComponent, default: 0] += 1
+                return PinnedModel.sha256(of: url)
+            }
+        ) { _ in
+            Issue.record("A valid cache should not download")
+        }
+        #expect(digests == ["a.json": 1, "b.json": 1, "c.json": 1])
         #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "stray.bin").path))
-        #expect(CohereSpeech.wanted(pinned, in: folder.appending(path: "nowhere")) == ["a.json", "b.json", "c.json"])
     }
 
-    private func write(_ data: Data, _ name: String, in folder: URL) throws -> URL {
-        let url = folder.appending(path: name)
-        try data.write(to: url)
-        return url
+    @Test("Repair fetches the needed pins, or every pin for a new cache", arguments: [false, true])
+    func repair(empty: Bool) async throws {
+        let (pinned, folder) = try fixture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        if empty {
+            try FileManager.default.removeItem(at: folder)
+        } else {
+            try Data("bad!".utf8).write(to: folder.appending(path: "b.json"))
+            let missing = folder.appending(path: "c.json")
+            try FileManager.default.removeItem(at: missing)
+            try FileManager.default.createDirectory(at: missing, withIntermediateDirectories: false)
+        }
+
+        var requests: [[String]] = []
+        try await CohereSpeech.prepare(pinned, in: folder, model: "Test") { download in
+            requests.append(download.files.map(\.path))
+            #expect(download.repo == pinned.repo)
+            #expect(download.revision == pinned.revision)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for file in download.files {
+                #expect(file.size == good.count)
+                let target = folder.appending(path: file.path)
+                try? FileManager.default.removeItem(at: target)
+                try good.write(to: target)
+            }
+        }
+        #expect(requests == (empty ? [["a.json", "b.json", "c.json"]] : [["b.json", "c.json"]]))
+        #expect(pinned.mismatches(in: folder).isEmpty)
+    }
+
+    @Test(
+        "A repair can't proceed with missing or damaged pins, including files that were not downloaded",
+        arguments: [("b.json", false), ("b.json", true), ("a.json", true)])
+    func invalidRepair(path: String, corrupt: Bool) async throws {
+        let (pinned, folder) = try fixture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let needed = folder.appending(path: "b.json")
+        try FileManager.default.removeItem(at: needed)
+
+        await #expect(throws: ModelDidntMatch(model: "Test", files: [path])) {
+            try await CohereSpeech.prepare(pinned, in: folder, model: "Test") { download in
+                #expect(download.files.map(\.path) == ["b.json"])
+                if corrupt {
+                    try good.write(to: needed)
+                    try Data("bad!".utf8).write(to: folder.appending(path: path))
+                }
+            }
+        }
+        #expect(FileManager.default.fileExists(atPath: folder.path) == !corrupt)
+    }
+
+    private let good = Data("good".utf8)
+
+    private func fixture() throws -> (PinnedModel, URL) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "cohere-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let pin = PinnedModel.File(good.count, "770e607624d689265ca6c44884d0807d9b054d23c473c106c72be9de08b7376c")
+        let pinned = PinnedModel(
+            repo: "r", revision: String(repeating: "a", count: 40), folder: "f",
+            files: ["a.json": pin, "b.json": pin, "c.json": pin])
+        for path in pinned.files.keys {
+            try good.write(to: folder.appending(path: path))
+        }
+        return (pinned, folder)
     }
 }

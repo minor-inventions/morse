@@ -186,7 +186,7 @@ struct PinnedDownloadTests {
         let speech = try await CohereSpeech.load(store: store) { step in Task { await steps.add(step) } }
         let folder = store.appendingPathComponent(PinnedModel.cohereNano.folder)
         #expect(PinnedModel.cohereNano.mismatches(in: folder) == [])
-        #expect(CohereSpeech.wanted(.cohereNano, in: folder) == [])
+        #expect(Set(PinnedModel.modelFiles(in: folder)) == Set(PinnedModel.cohereNano.files.keys))
         #expect(speech.name == "Cohere Nano")
         let seen = await steps.all
         #expect(seen.contains { $0.downloading } && seen.contains { $0.fraction == 1 })

@@ -56,21 +56,11 @@ public actor CohereSpeech: SpeechToText {
         guard model.engine == .cohere else { throw ParakeetSpeech.Unsupported(model: model.name) }
         let pinned = PinnedModel.cohereNano
         let folder = store.appending(path: pinned.folder, directoryHint: .isDirectory)
-        let needed = wanted(pinned, in: folder)
-        if !needed.isEmpty {
-            let download = ModelDownload(
-                repo: pinned.repo, revision: pinned.revision,
-                files: needed.map { ModelDownload.File(path: $0, size: pinned.files[$0]!.size) })
-            log.info("downloading \(model.id, privacy: .public): \(needed.count) files")
+        try await prepare(pinned, in: folder, model: model.name, progress: progress) { download in
+            log.info("downloading \(model.id, privacy: .public): \(download.files.count) files")
             try await download.run(into: folder) { fraction in
                 progress(LoadStep(fraction: fraction * 0.9, downloading: true))
             }
-        }
-        progress(LoadStep(fraction: 0.9, downloading: false))
-        // Checked on every load, not only after a download: what's loaded is what Morse shipped.
-        try pinned.verify(folder, model: model.name)
-        guard wanted(pinned, in: folder).isEmpty else {
-            throw ModelDidntMatch(model: model.name, files: missing(pinned, in: folder))
         }
         MLX.Memory.cacheLimit = cacheLimit
         let loaded = try await CohereTranscribe2Model.fromModelDirectory(folder)
@@ -87,18 +77,49 @@ public actor CohereSpeech: SpeechToText {
         try await load(model) { step in Task { @MainActor in progress(step) } }
     }
 
-    /// The pinned files that aren't in `folder` as Morse shipped them, and any file there
-    /// Morse doesn't know is deleted. Empty when the model is ready to load.
-    static func wanted(_ pinned: PinnedModel, in folder: URL) -> [String] {
-        let wrong = Set(pinned.mismatches(in: folder))
-        for path in wrong where pinned.files[path] == nil && path != "(no files)" {
-            try? FileManager.default.removeItem(at: folder.appending(path: path))
+    /// A complete repair plan also verifies a cache hit. After downloading, check the
+    /// entire model again, including the files that were already in the cache.
+    static func prepare(
+        _ pinned: PinnedModel, in folder: URL, model: String,
+        digest: (URL) -> String? = PinnedModel.sha256,
+        progress: (LoadStep) -> Void = { _ in },
+        download: (ModelDownload) async throws -> Void
+    ) async throws {
+        let needed = try wanted(pinned, in: folder, model: model, digest: digest)
+        let opening = LoadStep(fraction: 0.9, downloading: false)
+        guard !needed.isEmpty else {
+            progress(opening)
+            return
+        }
+        let files = needed.map { ModelDownload.File(path: $0, size: pinned.files[$0]!.size) }
+        try await download(ModelDownload(repo: pinned.repo, revision: pinned.revision, files: files))
+        progress(opening)
+        try pinned.verify(folder, model: model, digest: digest)
+        let absent = missing(pinned, in: folder)
+        guard absent.isEmpty else { throw ModelDidntMatch(model: model, files: absent) }
+    }
+
+    /// Removes unknown files and returns the pinned files that need to be downloaded.
+    private static func wanted(
+        _ pinned: PinnedModel, in folder: URL, model: String, digest: (URL) -> String?
+    ) throws -> [String] {
+        let wrong = pinned.mismatches(in: folder, digest: digest)
+        guard wrong != ["(no files)"] else { return pinned.files.keys.sorted() }
+        for path in wrong where pinned.files[path] == nil {
+            do {
+                try FileManager.default.removeItem(at: folder.appending(path: path))
+            } catch CocoaError.fileNoSuchFile {
+                continue
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                throw ModelDidntMatch(model: model, files: [path])
+            }
         }
         return (Set(missing(pinned, in: folder)).union(wrong.filter { pinned.files[$0] != nil })).sorted()
     }
 
-    static func missing(_ pinned: PinnedModel, in folder: URL) -> [String] {
-        pinned.files.keys.filter { !FileManager.default.fileExists(atPath: folder.appending(path: $0).path) }.sorted()
+    private static func missing(_ pinned: PinnedModel, in folder: URL) -> [String] {
+        pinned.files.keys.filter { PinnedModel.size(of: folder.appending(path: $0)) == nil }.sorted()
     }
 
     /// The first run on the GPU sets up its shaders: about 4 s the first time on a Mac,
