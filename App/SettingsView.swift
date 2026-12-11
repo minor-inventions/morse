@@ -45,7 +45,6 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 560, minHeight: 340)
-        .ignoresSafeArea(.container, edges: .top)
         .toolbarBackground(.hidden, for: .windowToolbar)
         .background(SettingsWindowStyle())
     }
@@ -75,6 +74,7 @@ struct SettingsView: View {
             }
             .navigationSplitViewColumnWidth(min: 154, ideal: 196, max: 260)
             .toolbar(removing: .sidebarToggle)
+            .ignoresSafeArea(.container, edges: .top)
             .background(Look.paper2)
         } detail: {
             Group {
@@ -88,6 +88,7 @@ struct SettingsView: View {
                     SettingsPage(section.title) { AssistantSettingsView(model: model, settings: model.assistant) }
                 }
             }
+            .ignoresSafeArea(.container, edges: .top)
             .navigationTitle(section.title)
             .toolbar(removing: .title)
         }
@@ -124,8 +125,7 @@ private struct SettingsPage<Content: View>: View {
                 PageTitle(title: title)
                     .padding(.horizontal, inset)
                     .padding(.top, Look.pageTop)
-                // A grouped form centers itself in whatever width it gets: give it only the
-                // page's width, from the left edge, so it can't drift right.
+                // Limit the width so the grouped form stays aligned with the page title.
                 content
                     .scrollContentBackground(.hidden)
                     .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
