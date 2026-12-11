@@ -135,8 +135,8 @@ measured.
   screen while it answers (ADR 0028). No onboarding wizards, badges or toggles nobody asked for.
 - **Signing.** The default build signs with Savi's Apple Development identity (team `7V37E9XS66`)
   so macOS keeps Microphone and Accessibility grants. If grants vanish, check signing first.
-  Release keys live in `morse-release.keychain-db` (ADR 0015): agents never unlock, export or
-  read it, and never type into its password dialog. Only Savi unlocks it, during `just release`.
+  Release keys live in `morse-release.keychain-db` and the `beta-release` secrets (ADR 0015, 0048).
+  Agents never unlock, export or read them, nor type into its password dialog. Only Savi does.
 - **Swift 6 strict concurrency.** No `@unchecked Sendable` without a `// @unchecked: <why
   it's safe>` comment next to it (checked by `just guards`).
 - **Git.** Branch and PR for everything; a hook blocks pushes to `main` and force-pushes
