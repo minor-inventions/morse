@@ -21,6 +21,23 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Identify Xcode
+        id: xcode
+        shell: bash
+        run: |
+          build=$(xcodebuild -version | awk '/^Build version / { print $3 }')
+          test -n "$build"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+      - name: Cache Swift package downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Packages/MorseKit/.build/artifacts
+            Packages/MorseKit/.build/checkouts
+            Packages/MorseKit/.build/repositories
+            Packages/MorseKit/.build/workspace-state.json
+            .build/xcode/SourcePackages
+          key: morse-packages-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'Packages/MorseKit/Package.swift', 'project.yml') }}
       - name: Install build tools
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"

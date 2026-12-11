@@ -12,7 +12,7 @@ acts as CTO: builds, and gives honest product advice, including "no".
 
 | Command | What |
 |---|---|
-| `just setup` | Once per clone: turns on the pre-push hook (`.githooks/pre-push`), so every `git push` runs `just check` and is refused if it fails (a push that only deletes branches skips it). Covers every worktree. GitHub Actions runs `just check --unsigned` on pull requests to `main` |
+| `just setup` | Once per clone: turns on the pre-push hook (`.githooks/pre-push`), so every `git push` runs `just check` and is refused if it fails (a push that only deletes branches skips it). Covers every worktree. GitHub Actions runs `just check --unsigned` on pull requests to `main` and caches package downloads for later runs |
 | `just check` | Format lint, no audio files in git, the network guard, the guards, the ADR check, `Package.resolved` unchanged unless dependencies changed, the guardrail hook's tests, unit tests, signed app build, no compiler warnings in our code. One line per stage, with logs in `.build/check/`. `--verbose` prints everything. Add `--unsigned` for a local compile-only app build. **The signed check must pass before every push**. The hook runs it and the PR says it passed |
 | `just network-guard` | Fails if the diff against `origin/main` adds a URL literal or network API (`URLSession`, `URLRequest`, `NWConnection`…) in `App/` or `Packages/` without touching `docs/adr/`. Tests and fixtures are skipped; a line that never fetches can end in `// network-ok: <why>`. Part of `just check` |
 | `scripts/file-size-ratchet.sh` | Fails if a Swift file grows past 400 lines, or past its own limit in `scripts/file-size-limits.txt`. Limits only go down: after shrinking a file, `--update` lowers them. Part of `just check` |

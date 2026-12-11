@@ -201,7 +201,7 @@ just run
 For a local check without an Apple Development identity, run `just check --unsigned`.
 It runs the full checks, including unit tests and a Debug app build, with signing off for
 that build. GitHub Actions runs the same unsigned check on Apple Silicon for pull requests
-to `main`.
+to `main` and reuses package downloads on later runs of the same pull request.
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
 launches it. The project defaults to Savi's Apple Development team (`7V37E9XS66`). To run
