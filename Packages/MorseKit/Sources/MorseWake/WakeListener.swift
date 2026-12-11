@@ -174,7 +174,7 @@ public final class WakeListener: @unchecked Sendable {
     /// `keep` seconds): for hearing what was said over an answer (`BargeIn`). Nothing is kept.
     public func samples(since time: UInt64) -> [Float] {
         let (chunks, format): ([AVAudioPCMBuffer], AVAudioFormat?) = lock.withLock {
-            (buffer.since(time).map(\.chunk), format)
+            (buffer.since(time).map(\.chunk), self.format)
         }
         guard let format, let resampler = Resampler(from: format) else { return [] }
         return chunks.flatMap { resampler.convert($0) } + resampler.flush()
