@@ -44,6 +44,7 @@ extension AppModel {
         audio.async { [weak self] in
             do {
                 try recorder.start(from: played)
+                Task { @MainActor in await self?.watchForMicStall(take: take) }
             } catch {
                 let message = error.localizedDescription
                 Task { @MainActor in self?.micFailed(message, take: take) }
@@ -114,7 +115,7 @@ extension AppModel {
 
     /// Close the mic and transcribe. After hands-free, quiet at the end (up to
     /// the two minutes that stopped it) is cut first: silence never reaches a model.
-    func finish(trimQuiet: Bool) {
+    func finish(trimQuiet: Bool, stalled: Bool = false) {
         guard phase == .listening else { return }
         released = .now
         let trace = Trace()
@@ -128,13 +129,19 @@ extension AppModel {
         turn?.ended(by: dictationEnd?.ending ?? .key)
         let ahead = ahead
         let take = take
+        let dictating = !start.asks
         let pause = dictationEnd?.pause
         // For the log if nothing comes of it: whether anyone talked after the phrase, and how
         // loud the recording was after it (levels only).
         nothingSaid = dictationEnd.map { $0.lastSpeech == nil } ?? false
         let phraseEnd = woke == nil ? 0 : Int(WakeListener.preRoll * Double(Audio.sampleRate))
         audio.async { [weak self] in
-            let heard = recorder.stop(trace: trace)
+            let (heard, interrupted) = recorder.stopRecording(trace: trace)
+            if dictating, stalled || interrupted {
+                let partial = Audio.trimmingQuietEnd(heard)
+                Task { @MainActor in await self?.recoverInterrupted(partial, take: take, edges: edges) }
+                return
+            }
             // The tail can contain speech the ending watcher never polled (ADR 0035).
             let final = AheadTranscript.finalAudio(
                 heard, ahead: ahead, take: take, pause: pause, trimQuiet: trimQuiet, trace: trace)

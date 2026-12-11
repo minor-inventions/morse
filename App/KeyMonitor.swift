@@ -156,13 +156,17 @@ final class KeyMonitor {
                 }
             }
         } else {
-            otherInput()
+            otherInput(mouseDown: event.type != .keyDown)
         }
     }
 
-    /// A key or click that isn't a modifier: any lone modifier held now is part of a chord.
-    private func otherInput() {
+    /// Only the dictation trigger can keep a hold through a mouse click.
+    private func otherInput(mouseDown: Bool = false) {
         for (role, var key) in lone {
+            if mouseDown, role.action == .dictate {
+                if let event = key.mouseDown(for: role.key) { onEvent(event, role.action) }
+                continue
+            }
             let change = key.otherInput()
             lone[role] = key
             if change == .interrupted { onEvent(.interrupted(role.key), role.action) }

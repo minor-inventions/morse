@@ -27,6 +27,8 @@ public struct Trigger: Sendable {
         /// Another key or modifier was pressed while a lone key was down:
         /// it's a chord like ⌥e, not a press for Morse.
         case interrupted(Key)
+        /// A mouse button went down while a lone dictation key was down.
+        case mouseDown(Key)
         case escape
         /// Whether the last second had sound in it. Sent while hands-free.
         case sound(loud: Bool)
@@ -54,7 +56,7 @@ public struct Trigger: Sendable {
         case idle
         /// A key is down and it isn't yet clear whether it's a hold or a tap.
         case pressing(Key, since: Double, listening: Bool)
-        case holding(Key)
+        case holding(Key, since: Double)
         case handsFree(lastSound: Double)
         /// Hands-free, and the tap key is down: releasing it finishes.
         case stopping(Key, lastSound: Double)
@@ -120,15 +122,22 @@ public struct Trigger: Sendable {
                 if listening { commands.append(.finish) }
             }
 
-        case (.pressing(let key, _, let listening), .interrupted(let other)) where other == key:
+        case (.pressing(let key, _, let listening), .interrupted(let other)) where other == key,
+            (.pressing(let key, _, let listening), .mouseDown(let other)) where other == key:
             state = .idle
             if listening { commands.append(.discard) }
 
-        case (.holding(let key), .up(let other)) where other == key:
+        case (.holding(let key, _), .up(let other)) where other == key:
             state = .idle
             commands.append(.finish)
 
-        case (.holding(let key), .interrupted(let other)) where other == key:
+        // After a second the hold is deliberate. A click can move focus without
+        // throwing away the take. Keyboard chords and Esc still cancel it.
+        case (.holding(_, let since), .mouseDown) where time >= since + 1:
+            break
+
+        case (.holding(let key, _), .interrupted(let other)) where other == key,
+            (.holding(let key, _), .mouseDown(let other)) where other == key:
             state = .idle
             commands.append(.discard)
 
@@ -154,7 +163,8 @@ public struct Trigger: Sendable {
             state = .idle
             commands.append(.finish)
 
-        case (.stopping(let key, let lastSound), .interrupted(let other)) where other == key:
+        case (.stopping(let key, let lastSound), .interrupted(let other)) where other == key,
+            (.stopping(let key, let lastSound), .mouseDown(let other)) where other == key:
             state = .handsFree(lastSound: lastSound)
 
         case (.stopping(let key, _), .sound(loud: true)):
@@ -171,8 +181,8 @@ public struct Trigger: Sendable {
     private mutating func expire(at time: Double) -> [Command] {
         guard let deadline, time >= deadline else { return [] }
         switch state {
-        case .pressing(let key, _, let listening):
-            state = .holding(key)
+        case .pressing(let key, let since, let listening):
+            state = .holding(key, since: since)
             return listening ? [] : [.listen]
         case .handsFree, .stopping:
             state = .idle
