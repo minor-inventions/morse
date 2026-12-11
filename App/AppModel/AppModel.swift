@@ -78,6 +78,8 @@ final class AppModel {
     /// focused field was a password field. Then nothing from this dictation is listed or kept.
     var secureInput = false
     var passwordField = false
+    /// The assistant can refresh both flags before a switch back to dictation.
+    var privateAtStart = false
     /// The app in front when the key went down: where the text is going.
     var frontName = ""
     var frontBundleID: String?
@@ -144,21 +146,27 @@ final class AppModel {
     /// Starting the mic can take a few hundred ms. Doing it here, in order,
     /// keeps the main thread free to time key presses.
     let audio = DispatchQueue(label: "fyi.savi.morse.audio")
-    /// Counts mic starts, so a late failure from an earlier one is ignored.
-    var take = 0
-    /// Times key release → paste for the dictation being finished.
-    var trace = Trace()
+    /// Local trial only. Register a released take before closing the mic.
+    @ObservationIgnored var takes = TakeQueue<Recording>(
+        overlap: ProcessInfo.processInfo.environment["MORSE_OVERLAP"] == "1")
+    var take: Int { takes.lastID }
+    @ObservationIgnored var processingTask: Task<Void, Never>?
+    var pendingProblem: Problem?
+    var clipboardReady: ContinuousClock.Instant?
+    @ObservationIgnored var trialTask: Task<Void, Never>?
+    @ObservationIgnored var paused: PauseDictation?
+    var switched = false
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
         var liveTestFeed: (url: URL, gain: Float)?
     #endif
-    /// Built from the current choices at transcribe time, so a model switch or
-    /// the Cleanup switch applies to the next dictation. The cleanup key is
-    /// read from the Keychain only when cleanup is on.
+    /// Context preparation, pause trials and assistant lookups use no cleanup provider.
     func pipeline() -> Pipeline? {
-        speechModels.engine.map {
-            Pipeline(speech: $0, starter: .starter, words: WordSources.user(), cleanup: cleanup.forDictation)
-        }
+        speechModels.engine.map { pipeline(speech: $0) }
+    }
+
+    func pipeline(speech: any SpeechToText, job: ReleasedTake? = nil) -> Pipeline {
+        Pipeline(speech: speech, starter: .starter, words: WordSources.user(), cleanup: job.flatMap(cleanupForTake))
     }
     let log = Log.make("app")
     /// Finds the project Claude Code is working on in the terminal in front.
@@ -220,10 +228,6 @@ final class AppModel {
     /// (nil when the key did).
     var pendingWake: Wake?
     var woke: Wake?
-    /// For `logUnanswered`: the take's levels after the phrase, and whether it ended with
-    /// nobody talking.
-    var afterPhrase: AfterPhrase?
-    var nothingSaid = false
     /// When a dictation the wake word started is over (`DictationEnd`), and the loop feeding it.
     var dictationEnd: DictationEnd?
     var ending: Task<Void, Never>?

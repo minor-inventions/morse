@@ -86,7 +86,7 @@ extension AppModel {
     /// A key event or time passing, and whose key it was (nil: Esc, the pill, a pause or the
     /// clock, which go to the take under way). The action's trigger decides; then Morse does
     /// what it says.
-    func handle(_ event: Trigger.Event, for action: Action? = nil) {
+    func handle(_ event: Trigger.Event, for action: Action? = nil, endedByVoice: Bool = false) {
         // While the assistant answers, a key, a click or Esc stops it. A key then listens for
         // the next question, a click waits for one, and Esc ends the conversation (ADR 0040).
         // A local notice plays while idle. A click there still starts dictation.
@@ -125,11 +125,18 @@ extension AppModel {
         for command in commands {
             switch command {
             case .listen: listen()
-            case .finish: finish(trimQuiet: handsFree)
+            case .finish: finish(trimQuiet: handsFree, endedByVoice: endedByVoice)
             case .discard: cancel()
             }
         }
         if phase == .listening {
+            // A pill click also enters hands-free. Only a real key release
+            // can arm the stop phrase, never a hold, a click or a switch.
+            if case .up = event, !handsFree, case .handsFree = trigger.state {
+                startTrial(tapped: true)
+            } else if event == .tick, case .holding = trigger.state {
+                startTrial(tapped: false)
+            }
             status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
             endTappedQuestionWhenDone()
         }
@@ -145,6 +152,8 @@ extension AppModel {
     func switchTake(to action: Action) {
         let asks = action == .ask
         guard asks != start.asks, !asks || assistant.isOn else { return }
+        switched = true
+        discardTrial()
         start = asks ? (woke != nil ? .wake : .assistantKey) : .dictationKey
         log.debug("key: take switched to \(action.rawValue, privacy: .public)")
         if asks {
