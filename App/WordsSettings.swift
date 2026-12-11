@@ -21,13 +21,12 @@ struct WordsSettings: View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
-                    TextField(
-                        "Code spelling", text: $sample,
-                        prompt: Text("Type the words you’d say").foregroundStyle(Look.quiet)
-                    )
-                    .labelsHidden()
-                    .textFieldStyle(.plain)
-                    .font(Look.reading)
+                    TextField("Code spelling", text: $sample, prompt: Text(""))
+                        .labelsHidden()
+                        .textFieldStyle(.plain)
+                        .fieldPrompt("Type the words you’d say", when: sample.isEmpty)
+                        .accessibilityHint("Type the words you’d say")
+                        .font(Look.reading)
                     if let vocabulary, !blank(sample) {
                         Hairline()
                         VStack(alignment: .leading, spacing: 4) {
@@ -50,10 +49,12 @@ struct WordsSettings: View {
                         entry: entry, save: { save($0, replacing: entry.said) }, remove: { remove(entry, from: words) })
                 }
                 HStack {
-                    TextField("What you say", text: $newSaid, prompt: Text("What you say"))
+                    TextField("What you say", text: $newSaid, prompt: Text(""))
+                        .fieldPrompt("What you say", when: newSaid.isEmpty)
                         .focused($newFocused)
                     Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
-                    TextField("How it's written", text: $newWritten, prompt: Text("How it's written"))
+                    TextField("How it's written", text: $newWritten, prompt: Text(""))
+                        .fieldPrompt("How it's written", when: newWritten.isEmpty)
                     Button("Add", action: add)
                         .frame(width: 52)
                         .disabled(blank(newSaid) || blank(newWritten))

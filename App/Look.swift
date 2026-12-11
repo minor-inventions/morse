@@ -56,6 +56,19 @@ struct PageTitle: View {
 }
 
 extension View {
+    /// AppKit dims even a tinted placeholder. Keep the field's label and draw its hint at full contrast.
+    func fieldPrompt(_ prompt: LocalizedStringKey, when empty: Bool) -> some View {
+        overlay(alignment: .leading) {
+            if empty {
+                Text(prompt)
+                    .lineLimit(1)
+                    .foregroundStyle(Look.quiet)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
     /// Native form footers default to trailing alignment on the Mac.
     func settingsNote() -> some View {
         font(.callout)

@@ -24,7 +24,8 @@ struct HomeView: View {
                 let matches = HistorySearch(model.recent, query: query, calendar: calendar)
                 VStack(alignment: .leading, spacing: 0) {
                     // Keep the same field, selection and focus when the sidebar is resized.
-                    let compact = space.size.width - 2 * Look.pageInset < 330
+                    let width = space.size.width - 2 * Look.pageInset
+                    let compact = width < 330
                     let layout =
                         compact
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
@@ -47,7 +48,7 @@ struct HomeView: View {
                             } else if matches.days.isEmpty {
                                 Text("No matches").foregroundStyle(Look.quiet)
                             } else {
-                                rows(matches, scroll: scroll)
+                                rows(matches, scroll: scroll, stackActions: width < 280)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -129,21 +130,19 @@ struct HomeView: View {
             .keyboardShortcut("f")
             .help("Find (⌘F)")
             .foregroundStyle(Look.quiet)
-            TextField(
-                "Search by words or app", text: $query,
-                prompt: Text("Search by words or app").foregroundStyle(Look.quiet)
-            )
-            .textFieldStyle(.plain)
-            .font(.body)
-            .autocorrectionDisabled()
-            .focused($focus, equals: .search)
-            .help("Press Return to select the first match, then use ↑ or ↓ to choose and ⌘C to copy.")
-            .onSubmit { move(.down, in: matches, scroll: scroll, from: nil) }
-            .onKeyPress(.downArrow) {
-                move(.down, in: matches, scroll: scroll, from: nil)
-                return .handled
-            }
-            .onExitCommand { query = "" }
+            TextField("Search by words or app", text: $query, prompt: Text(""))
+                .textFieldStyle(.plain)
+                .fieldPrompt("Search by words or app", when: query.isEmpty)
+                .font(.body)
+                .autocorrectionDisabled()
+                .focused($focus, equals: .search)
+                .help("Press Return to select the first match, then use ↑ or ↓ to choose and ⌘C to copy.")
+                .onSubmit { move(.down, in: matches, scroll: scroll, from: nil) }
+                .onKeyPress(.downArrow) {
+                    move(.down, in: matches, scroll: scroll, from: nil)
+                    return .handled
+                }
+                .onExitCommand { query = "" }
             if !query.isEmpty {
                 Button("Clear search", systemImage: "xmark.circle.fill") {
                     query = ""
@@ -159,7 +158,7 @@ struct HomeView: View {
         .modifier(EditingSurface(focused: focus == .search))
     }
 
-    private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy) -> some View {
+    private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy, stackActions: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(matches.days) { day in
                 HStack(spacing: 12) {
@@ -174,6 +173,7 @@ struct HomeView: View {
                 ForEach(day.entries) { entry in
                     Row(
                         entry: entry, selected: entry.id == selected, keyboardFocus: focus == .results,
+                        stackActions: stackActions,
                         copy: { Inserter.copy(entry.text) },
                         makeBrief: {
                             focus = nil
@@ -234,6 +234,7 @@ private struct Row: View {
     let entry: RecentDictations.Entry
     let selected: Bool
     let keyboardFocus: Bool
+    let stackActions: Bool
     let copy: () -> Void
     let makeBrief: () -> Void
 
@@ -246,24 +247,33 @@ private struct Row: View {
             if let answer = entry.answer {
                 transcript(answer).foregroundStyle(Look.quiet)
             }
-            HStack(spacing: 8) {
-                Text(entry.app.isEmpty ? "Unknown app" : entry.app)
-                    .fontWeight(.medium)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text("·").accessibilityHidden(true)
-                Text(entry.date, format: .dateTime.hour().minute())
-                    .monospacedDigit()
-                    .fixedSize()
-                Spacer(minLength: 0)
-                if selected && entry.answer == nil {
-                    Button("Make Brief…", action: makeBrief)
+            let layout =
+                stackActions && selected && entry.answer == nil
+                ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                HStack(spacing: 8) {
+                    Text(entry.app.isEmpty ? "Unknown app" : entry.app)
+                        .fontWeight(.medium)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text("·").accessibilityHidden(true)
+                    Text(entry.date, format: .dateTime.hour().minute())
+                        .monospacedDigit()
+                        .fixedSize()
                 }
-                Button("Copy", action: copy)
-                    .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
-                    .opacity(selected || hovered ? 1 : 0)
-                    .disabled(!selected && !hovered)
-                    .accessibilityHidden(!selected)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    if selected && entry.answer == nil {
+                        Button("Make Brief…", action: makeBrief)
+                    }
+                    Button("Copy", action: copy)
+                        .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
+                        .opacity(selected || hovered ? 1 : 0)
+                        .disabled(!selected && !hovered)
+                        .accessibilityHidden(!selected)
+                }
+                .fixedSize()
             }
             .font(.callout)
             .foregroundStyle(Look.quiet)
