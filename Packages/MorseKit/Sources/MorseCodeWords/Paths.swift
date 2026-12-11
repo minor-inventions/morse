@@ -49,7 +49,14 @@ enum Paths {
         if let gap = (lead..<tail).first(where: { !belongs($0) }) { tail = gap }
         let kept = words[lead..<tail]
         // The path needs a slash and something next to it.
-        guard kept.count > 1, kept.contains(where: { $0.lowercased() == "slash" }) else { return nil }
+        guard kept.count > 1, let slash = kept.firstIndex(where: { $0.lowercased() == "slash" }) else { return nil }
+        // Describing the symbol ("the slash key", "forward slash key"), not a path.
+        if slash + 1 < tail,
+            ["key", "command", "icon", "symbol"].contains(words[slash + 1].lowercased()),
+            slash == lead || ["forward", "back"].contains(words[slash - 1].lowercased())
+        {
+            return nil
+        }
         // A slash with nothing before it is a command ("run slash review"), but only
         // after a word that runs one: "we need to slash costs" is the verb.
         if kept.first?.lowercased() == "slash", lead > 0, !commandWords.contains(words[lead - 1].lowercased()) {

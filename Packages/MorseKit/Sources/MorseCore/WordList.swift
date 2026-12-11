@@ -237,16 +237,20 @@ public struct WordList: Hashable, Sendable {
 
             if saidWord == "dot" {
                 if word.text == "dot" {
-                    // A leading "dot" eats the gap before it, so ".swift" glues onto the word before.
-                    if position == 0 && !isGap(gap, before: word, in: text) { return nil }
+                    // A spoken dot joins a suffix to its stem, or starts a take ("dot env").
+                    if position == 0, word.range.lowerBound != text.startIndex, !isGap(gap, before: word, in: text) {
+                        return nil
+                    }
                     start = start ?? word.gapStart
                     end = word.range.upperBound
                     index += 1
                     dotInGap = false
-                } else if !dotInGap, gap.contains("."), !endsSentence(gap, before: word, in: text),
+                } else if !dotInGap, let dot = gap.lastIndex(of: "."), !endsSentence(gap, before: word, in: text),
+                    gap[gap.index(after: dot)...].allSatisfy(\.isWhitespace),
                     position == 0 || isGap(gap, before: word, in: text)
                 {
-                    start = start ?? word.gapStart
+                    // Keep anything before a written dot, as in "cat ~/.env".
+                    start = start ?? dot
                     dotInGap = true
                 } else {
                     return nil
@@ -275,6 +279,20 @@ public struct WordList: Hashable, Sendable {
 }
 
 extension WordList {
+    /// Some starter phrases double as everyday English. Filter before the
+    /// word checker hears them and before adding project or user spellings.
+    public func filteringAmbiguousPhrases(in place: Place) -> WordList {
+        guard place == .prose else { return self }
+        return WordList(entries: entries.filter { !Self.codeOnly.contains($0.said) })
+    }
+
+    private static let codeOnly: Set<String> = [
+        "use effect", "use state", "use ref", "use memo", "use callback", "use reducer", "use layout effect",
+        "on click", "on key up", "on key down", "local host", "type script", "sendable", "swift data", "app kit",
+        "pi test", "pie test", "cherry pick", "home brew", "homebrew", "cube control", "pipe line",
+        "dot go", "dot lock", "dot log", "dot pi", "dot pie", "dot swift",
+    ]
+
     /// Common developer words, shipped with Morse.
     public static let starter: WordList = {
         guard let url = Bundle.module.url(forResource: "starter-words", withExtension: "txt"),
