@@ -5,15 +5,15 @@ deciders: [Savi]
 area: [release, process]
 supersedes: []
 extends: [0015]
-related: [0010, 0047]
-code: [docs/RELEASING.md, .github/]
+related: [0010]
+code: [docs/RELEASING.md]
 ---
 
 # 48. Copies of the release keys live in a GitHub environment only `main` can use
 
 **Context.** Sree is building automated beta releases: a GitHub Actions workflow that
 builds from `main`, signs, notarizes and publishes to `minor-inventions/morse-releases`
-(ADR 0047). A workflow can't type the release keychain's password, so ADR 0015's promise
+(where the releases moved with the org). A workflow can't type the release keychain's password, so ADR 0015's promise
 ("an agent can no longer sign a release unless Savi types the password") can't hold for
 it. The keys have to be somewhere GitHub can hand them to a job. Savi chose to keep his
 own Developer ID identity and the existing Sparkle key, rather than mint new ones, so
