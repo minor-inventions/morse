@@ -11,6 +11,8 @@ It's early. Where it's headed: [VISION.md](VISION.md).
 [Download Morse.dmg](https://github.com/saviii/morse-releases/releases/latest/download/Morse.dmg),
 open it and drag Morse to Applications. You need macOS 15 or later on Apple Silicon.
 
+With Homebrew, run `brew install --cask sreejithraman/tap/morse`.
+
 Morse lives in the menu bar as a dot and a dash. The dash waves while it listens, breaks into
 three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
@@ -198,7 +200,8 @@ just run
 `just setup` turns on a git hook that runs the signed `just check` before every push.
 For a local check without an Apple Development identity, run `just check --unsigned`.
 It runs the full checks, including unit tests and a Debug app build, with signing off for
-that build. Use its output for compilation checks only.
+that build. GitHub Actions runs the same unsigned check on Apple Silicon for pull requests
+to `main`.
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
 launches it. The project defaults to Savi's Apple Development team (`7V37E9XS66`). To run

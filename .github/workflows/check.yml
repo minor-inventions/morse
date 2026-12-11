@@ -1,0 +1,38 @@
+name: Check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: morse-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Unsigned Mac build and tests
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install build tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          brew install just xcodegen
+          if ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+      - name: Run project checks
+        run: |
+          # The generated Xcode workspace needs the same pins as SwiftPM.
+          lock_dir=Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+          mkdir -p "$lock_dir"
+          cp Packages/MorseKit/Package.resolved "$lock_dir/"
+          just check --unsigned

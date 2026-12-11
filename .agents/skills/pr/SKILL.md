@@ -35,7 +35,8 @@ Two to four plain sentences about what someone using Morse will notice. No class
 ## Proof
 - **Before:** screenshot, recording, or what happened
 - **After:** screenshot, recording, or what happens now
-- Tests: "`just check` passes locally (GitHub Actions is off); new test: <behavior in plain words>"
+- Tests: "`just check` passes locally." Include the GitHub Actions result when available and
+  describe any new test in plain words.
 - Speed (if it could matter): key release to paste, before → after
 
 ## Docs

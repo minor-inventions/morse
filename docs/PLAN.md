@@ -11,8 +11,8 @@ stands; update it in the PR that changes it.
 
 - **Swift and MIT:** decided (ADR 0001, 0002), so the two **needs Savi** marks below are
   settled.
-- **Week 1, the Swift rebuild:** shipped (#2). `just check` runs locally; GitHub Actions is
-  off for this repo, so a pre-push hook running `just check` is the CI (`just setup`).
+- **Week 1, the Swift rebuild:** shipped (#2). The pre-push hook runs the signed `just check`
+  locally (`just setup`). GitHub Actions runs `just check --unsigned` for pull requests to `main`.
 - **Week 2, talk to AI tools:** shipped. Morse knows the front app and sorts it into terminal,
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
   the terminal in front (#24), when a shell prompt there sits in a git repository (ADR

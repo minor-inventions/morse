@@ -386,9 +386,9 @@ manifest.
   when asked to (`verbose`), which Morse never does. Likelihood low, impact high, as for
   FluidAudio; the same mitigation (exact pins, a PR that measures again to move them).
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
-- **No CI.** GitHub Actions is off and the pre-push hook is the gate, so checks run on the
-  same Mac as the keys (section 10). Fine for checks; it means there's no second machine
-  that could notice a tampered build.
+- **Build checks.** The local pre-push hook runs the signed `just check`. Pull requests to
+  `main` also run an unsigned Debug build and tests on a GitHub-hosted Apple Silicon Mac.
+  The workflow has read-only repository access and no release signing keys (section 10).
 
 ## 10. The release Mac and its keys
 
