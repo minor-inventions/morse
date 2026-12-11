@@ -19,7 +19,7 @@ set -euo pipefail
 TEAM_ID="7V37E9XS66"
 BUNDLE_ID="fyi.savi.morse"
 NOTARY_PROFILE="${MORSE_NOTARY_PROFILE:-morse-notary}"
-RELEASES_REPO="saviii/morse-releases"
+RELEASES_REPO="minor-inventions/morse-releases"
 FEED_URL="https://github.com/${RELEASES_REPO}/releases/latest/download/appcast.xml"
 ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input"
 RELEASE_KEYCHAIN="$HOME/Library/Keychains/morse-release.keychain-db"

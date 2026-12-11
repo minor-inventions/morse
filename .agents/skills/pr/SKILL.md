@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Open a pull request on saviii/morse with a body Savi can judge without reading code - what changed for the user, evidence like screenshots, and a one-line risk call. Use when work is ready to ship, or someone says "open a PR", "ship it" or "write the PR".
+description: Open a pull request on minor-inventions/morse with a body Savi can judge without reading code - what changed for the user, evidence like screenshots, and a one-line risk call. Use when work is ready to ship, or someone says "open a PR", "ship it" or "write the PR".
 ---
 
 # PR
@@ -19,7 +19,7 @@ minute: what changed for the person using Morse, proof that it works, and how ri
 
 ```sh
 git push -u origin <branch>
-gh pr create --repo saviii/morse --base main --title "<what the user gets>" --body-file <tmp>
+gh pr create --repo minor-inventions/morse --base main --title "<what the user gets>" --body-file <tmp>
 ```
 
 Attach images by uploading them to the PR (drag into a comment, or commit them under
@@ -64,4 +64,4 @@ Closes #<ticket>
 ## After opening
 
 Give Savi the PR link and the one-line risk call. Merge only when he approves. Use
-`gh pr merge <N> --repo saviii/morse --squash --delete-branch`, then run `just check` on `main`.
+`gh pr merge <N> --repo minor-inventions/morse --squash --delete-branch`, then run `just check` on `main`.

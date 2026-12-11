@@ -32,7 +32,7 @@ someone else's open work; say so and narrow the scope.
   canvas for the whole loop when the session has one (the artifacts `guide` tool with intent
   `design`). One page per phase. Otherwise HTML sheets in the working folder, opened in the
   browser pane and screenshotted.
-- **What lasts**: the spec issue on saviii/morse (to-spec), with the board link and the
+- **What lasts**: the spec issue on minor-inventions/morse (to-spec), with the board link and the
   decision record in it. A choice that sets a rule for later work also gets an ADR in
   `docs/adr/`.
 

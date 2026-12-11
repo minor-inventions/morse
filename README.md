@@ -8,7 +8,7 @@ It's early. Where it's headed: [VISION.md](VISION.md).
 
 ## Use it
 
-[Download Morse.dmg](https://github.com/saviii/morse-releases/releases/latest/download/Morse.dmg),
+[Download Morse.dmg](https://github.com/minor-inventions/morse-releases/releases/latest/download/Morse.dmg),
 open it and drag Morse to Applications. You need macOS 15 or later on Apple Silicon.
 
 With Homebrew, run `brew install --cask sreejithraman/tap/morse`.
@@ -280,7 +280,7 @@ decides you've finished, `research/turn-taking`) and 10 messy dictations
 
 `just release <version>` builds a signed, notarized DMG and an update feed and uploads
 nothing. Downloads and the feed are published to
-[saviii/morse-releases](https://github.com/saviii/morse-releases). The signing keys live in a
+[minor-inventions/morse-releases](https://github.com/minor-inventions/morse-releases). The signing keys live in a
 keychain of their own that stays locked except during a release, so it asks for that
 keychain's password once (`scripts/release-keychain.sh`, ADR 0015). Steps and one-time setup:
 [docs/RELEASING.md](docs/RELEASING.md).
