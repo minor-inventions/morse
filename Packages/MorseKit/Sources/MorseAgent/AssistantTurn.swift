@@ -76,7 +76,7 @@ public struct AssistantTurn: Sendable {
 
     /// Moments the app shows: the pill goes from looking to answering at `.speaking`.
     public enum Event: Sendable, Equatable {
-        /// The model's first words arrived.
+        /// The turn read the model's first words.
         case firstText
         /// The first sentence started playing.
         case speaking
@@ -250,7 +250,9 @@ public struct AssistantTurn: Sendable {
                         return true
                     }
                     if first {
-                        timeline?.mark(.firstToken)
+                        timeline?.mark(
+                            .firstToken,
+                            at: (assistant as? EarlyAnswer)?.firstTextArrival(for: asked) ?? TurnTimeline.now)
                         events(.firstText)
                     }
                     send(cutter.add(piece))

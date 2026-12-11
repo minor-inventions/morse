@@ -1,4 +1,5 @@
-import Foundation
+import MorseCore
+import Synchronization
 
 /// A question sent before Morse is sure the user has finished asking it: in the pause, as
 /// soon as Smart Turn and the words both say it's over, while the last 0.3 s of the pause
@@ -17,18 +18,37 @@ public final class EarlyAnswer: Assistant {
     /// The brain it asked, for the same answer's next request (a tool round, ADR 0043).
     private let model: any Assistant
     private let stream: AsyncThrowingStream<AssistantEvent, any Error>
+    private let arrival: Arrival
     private let reading: Task<Void, Never>
 
-    public init(_ model: any Assistant, question: Question, sent: Double = ProcessInfo.processInfo.systemUptime) {
+    private final class Arrival: Sendable {
+        let time = Mutex<Double?>(nil)
+    }
+
+    public convenience init(_ model: any Assistant, question: Question, sent: Double = TurnTimeline.now) {
+        self.init(model, question: question, sent: sent, now: { TurnTimeline.now })
+    }
+
+    init(_ model: any Assistant, question: Question, sent: Double, now: @escaping @Sendable () -> Double) {
         name = model.name
         self.model = model
         self.question = question
         self.sent = sent
         let (stream, continuation) = AsyncThrowingStream<AssistantEvent, any Error>.makeStream()
         self.stream = stream
+        let arrival = Arrival()
+        self.arrival = arrival
         let reading = Task {
             do {
-                for try await event in model.events(question) { continuation.yield(event) }
+                var awaitingText = true
+                for try await event in model.events(question) {
+                    if awaitingText, case .text(let text) = event, !text.isEmpty {
+                        let received = now()
+                        arrival.time.withLock { $0 = received }
+                        awaitingText = false
+                    }
+                    continuation.yield(event)
+                }
                 continuation.finish()
             } catch {
                 continuation.finish(throwing: error)
@@ -37,6 +57,12 @@ public final class EarlyAnswer: Assistant {
         self.reading = reading
         // The reader stopped (the answer was stopped, or the speculation dropped): so does the request.
         continuation.onTermination = { _ in reading.cancel() }
+    }
+
+    /// Arrival of the first text in the held reply, on the uptime clock.
+    package func firstTextArrival(for asked: Question) -> Double? {
+        guard asked == question else { return nil }
+        return arrival.time.withLock { $0 }
     }
 
     /// The held answer, for this question only; anything else gets an empty answer.
