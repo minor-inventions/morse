@@ -98,7 +98,7 @@ extension AppModel {
                 stopAnswer()
                 if answering { return openWindow() }
             case .escape: return stopAnswer(ending: true)
-            default: if answering { return }
+            default: return  // Leave Escape with the active playback.
             }
             guard phase == .idle else { return }
         }
