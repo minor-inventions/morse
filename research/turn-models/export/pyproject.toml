@@ -1,0 +1,15 @@
+[project]
+name = "sava-export"
+version = "0.1.0"
+description = "Export Inworld SAVA to Core ML (.mlpackage) and ONNX and verify against PyTorch"
+requires-python = ">=3.12"
+dependencies = [
+    "coremltools>=8.0",
+    "huggingface-hub>=0.28",
+    "numpy>=2.0",
+    "onnx>=1.17",
+    "onnxruntime>=1.21",
+    "onnxscript>=0.2",
+    "safetensors>=0.5",
+    "soundfile>=0.13",
+]

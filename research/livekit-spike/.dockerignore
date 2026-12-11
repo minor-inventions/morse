@@ -1,0 +1,10 @@
+.venv/
+.env
+.env.*
+.bench-audio/
+results/
+__pycache__/
+*.pyc
+benchmark.py
+README.md
+.git
