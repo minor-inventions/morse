@@ -230,9 +230,8 @@ final class AppModel {
     /// Hears whether a woken question is finished (Smart Turn, ADR 0035); loaded with the
     /// wake word. Nil: woken turns end on today's 2 s rule.
     var turnDetector: SmartTurn?
-    /// The woken dictation's transcript, made in pause `pause` while Morse waits to hear
-    /// whether the user is done: used at the end if they said nothing more.
-    var ahead: (pause: Int, text: Task<String?, Never>)?
+    /// The recording and pause being judged, with its transcript for a quiet finish.
+    var ahead: AheadTranscript?
     /// The look at the screen and the brain's connection were started early for this turn.
     var preparedToAnswer = false
     /// This assistant turn's stages, for the one timing line (ADR 0035).

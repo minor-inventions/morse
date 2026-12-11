@@ -126,14 +126,17 @@ extension AppModel {
         turn?.mark(.endDecided)
         // A take that ended with no ending of its own was ended by the key (ADR 0035).
         turn?.ended(by: dictationEnd?.ending ?? .key)
-        // The transcript made in this pause, if the user said nothing after it (ADR 0035).
-        let transcript = ahead.flatMap { $0.pause == dictationEnd?.pause ? $0.text : nil }
+        let ahead = ahead
+        let take = take
+        let pause = dictationEnd?.pause
         // For the log if nothing comes of it: whether anyone talked after the phrase, and how
         // loud the recording was after it (levels only).
         nothingSaid = dictationEnd.map { $0.lastSpeech == nil } ?? false
         let phraseEnd = woke == nil ? 0 : Int(WakeListener.preRoll * Double(Audio.sampleRate))
         audio.async { [weak self] in
             let heard = recorder.stop(trace: trace)
+            // The tail can contain speech the ending watcher never polled (ADR 0035).
+            let transcript = ahead?.reusableText(take: take, pause: pause, samples: heard)
             let after = AfterPhrase(heard, start: phraseEnd)
             let samples = trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
             let hop = ContinuousClock.now
