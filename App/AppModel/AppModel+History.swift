@@ -32,14 +32,14 @@ extension AppModel {
 
     /// Click-to-fix in the popover: next time `heard` is said, write `written`.
     /// Only what the user typed is saved, and only to `learned.txt`.
-    func learn(heard: String, written: String) -> Bool {
+    func learn(heard: String, written: String) -> LearnedWords.Fix? {
         do {
-            try LearnedWords.standard.learn(heard: heard, written: written)
-            log.info("learned a fix")
-            return true
+            let result = try LearnedWords.standard.learn(heard: heard, written: written, words: WordFile.standard)
+            if case .spelling = result { log.info("learned a fix") }
+            return result
         } catch {
             log.error("couldn't save a fix: \(error.localizedDescription, privacy: .public)")
-            return false
+            return nil
         }
     }
 }
