@@ -34,13 +34,35 @@ public final class Recorder: @unchecked Sendable {
     public static let longestTailWait: Duration = .milliseconds(150)
 
     private struct Take {
+        /// Five ordinary chunks missing from the recording, even after the tail wait.
+        static let gap = 0.5
         var samples: [Float] = []
         var resampler: Resampler?
+        /// Nil until the source has opened, and again after stop.
+        var startedAt: UInt64?
         /// Host time just after the last audio delivered.
         var heardUntil: UInt64 = 0
+        var hasGap = false
         /// Chunks handed over inside the source's `start`, before the format is known:
         /// the wake word's listener replays the moments before the phrase there.
         var early = Early()
+
+        mutating func receive(_ chunk: AVAudioPCMBuffer, end: UInt64) {
+            guard chunk.frameLength > 0 else { return }
+            guard let resampler else { return early.chunks.append((chunk, end)) }
+            // Compare the frames' times, not when the callbacks ran. A delayed
+            // batch can still cover every word. A real hole survives a reconnect.
+            let duration = Double(chunk.frameLength) / chunk.format.sampleRate
+            if heardUntil != 0, missingSeconds(at: end) - duration >= Self.gap { hasGap = true }
+            samples.append(contentsOf: resampler.convert(chunk))
+            heardUntil = max(heardUntil, end)
+        }
+
+        func missingSeconds(at time: UInt64) -> Double {
+            guard let startedAt else { return 0 }
+            let last = heardUntil == 0 ? startedAt : heardUntil
+            return time > last ? AVAudioTime.seconds(forHostTime: time - last) : 0
+        }
     }
 
     private struct Early: @unchecked Sendable {
@@ -72,11 +94,7 @@ public final class Recorder: @unchecked Sendable {
         let format = try source.start { chunk, endTime in
             // The source hands each chunk over once and never touches it again.
             nonisolated(unsafe) let chunk = chunk
-            take.withLock { take in
-                guard let resampler = take.resampler else { return take.early.chunks.append((chunk, endTime)) }
-                take.samples.append(contentsOf: resampler.convert(chunk))
-                take.heardUntil = max(take.heardUntil, endTime)
-            }
+            take.withLock { $0.receive(chunk, end: endTime) }
         }
         guard let resampler = Resampler(from: format) else {
             source.stop()
@@ -84,10 +102,10 @@ public final class Recorder: @unchecked Sendable {
         }
         // Set after start, under the lock; what came before it is converted now, in order.
         take.withLock { take in
+            take.startedAt = mach_absolute_time()
             take.resampler = resampler
             for (chunk, endTime) in take.early.chunks {
-                take.samples.append(contentsOf: resampler.convert(chunk))
-                take.heardUntil = max(take.heardUntil, endTime)
+                take.receive(chunk, end: endTime)
             }
             take.early = Early()
         }
@@ -116,16 +134,27 @@ public final class Recorder: @unchecked Sendable {
         return take.withLock { $0.samples.count <= limit ? $0.samples : nil }
     }
 
+    /// Three seconds without frames, as for the wake listener. Quiet frames
+    /// still advance the clock, even when every sample is exactly zero.
+    public var isStalled: Bool {
+        take.withLock { $0.missingSeconds(at: mach_absolute_time()) >= MicHealth.deadAfter }
+    }
+
+    /// For callers that only need the samples, including discarding a cancelled take.
+    public func stop(trace: Trace? = nil) -> [Float] {
+        stopRecording(trace: trace).samples
+    }
+
     /// Stops recording and returns everything heard since `start()`, up to now.
     /// Audio is handed over in chunks, so the last words said before this call
     /// may still be on their way: it waits for them (`longestTailWait` at most),
     /// then flushes the converter, so the end of what was said is never dropped.
     /// `trace` gets the wait as "tail" and closing the mic as "close".
-    public func stop(trace: Trace? = nil) -> [Float] {
+    public func stopRecording(trace: Trace? = nil) -> (samples: [Float], interrupted: Bool) {
         let trace = trace ?? Trace()
         lock.lock()
         defer { lock.unlock() }
-        guard running, let source else { return [] }
+        guard running, let source else { return ([], false) }
         let stoppedAt = mach_absolute_time()
         let deadline = ContinuousClock.now + Self.longestTailWait
         trace.measure("tail") {
@@ -139,7 +168,7 @@ public final class Recorder: @unchecked Sendable {
         return take.withLock { take in
             let tail = take.resampler?.flush() ?? []
             defer { take = Take() }
-            return take.samples + tail
+            return (take.samples + tail, take.hasGap || take.missingSeconds(at: stoppedAt) >= Take.gap)
         }
     }
 }

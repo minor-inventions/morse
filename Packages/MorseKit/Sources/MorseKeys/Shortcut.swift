@@ -157,9 +157,8 @@ public struct KeyBindings: Codable, Equatable, Sendable {
     }
 }
 
-/// Spots a modifier pressed and released on its own. Anything else pressed
-/// while it's down (a key, another modifier, a click) makes it a chord like
-/// ⌥e, which isn't for Morse.
+/// Spots a modifier pressed and released on its own. Another key or modifier
+/// makes it a chord like ⌥e. The trigger decides whether a click is a chord.
 public struct LoneKey: Sendable {
     public enum Change: Equatable, Sendable { case pressed, released, interrupted }
 
@@ -183,6 +182,11 @@ public struct LoneKey: Sendable {
             return .pressed
         }
         return nil
+    }
+
+    /// Keep tracking the release in case this hold has already started dictation.
+    public func mouseDown(for role: Trigger.Key) -> Trigger.Event? {
+        down ? .mouseDown(role) : nil
     }
 
     /// A key or click that isn't a modifier. Callers that only need to reset the key can

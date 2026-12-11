@@ -15,6 +15,8 @@ public enum Problem: Equatable, Sendable {
     /// The microphone was turned off for Morse in System Settings.
     case micNotAllowed
     case micWontStart
+    /// The mic stopped delivering frames. Only ordinary dictation can be recovered.
+    case micInterrupted(copied: Bool)
     case modelFailed
     /// A downloaded speech model's files didn't match the hashes Morse ships, so it wasn't
     /// loaded (docs/adr/0014-pinned-model-downloads.md).
@@ -52,6 +54,8 @@ public enum Problem: Equatable, Sendable {
         case .askedForMic: "Allow the microphone, then try again."
         case .micNotAllowed: "Morse isn't allowed to use the microphone."
         case .micWontStart: "Couldn't start the microphone."
+        case .micInterrupted(true): "Microphone disconnected. Partial text copied."
+        case .micInterrupted(false): "Microphone disconnected. Nothing copied."
         case .modelFailed: "Couldn't load the speech model."
         case .modelDidntMatch: "The speech model download didn't match, so it wasn't used."
         case .transcribeFailed: "Couldn't transcribe that."
@@ -67,7 +71,7 @@ public enum Problem: Equatable, Sendable {
         case .modelFailed, .modelDidntMatch: ("Settings…", .morseSettings("speech"))
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
         case .assistant: ("Settings…", .morseSettings("assistant"))
-        case .askedForMic, .micWontStart, .transcribeFailed: nil
+        case .askedForMic, .micWontStart, .micInterrupted, .transcribeFailed: nil
         }
     }
 }
