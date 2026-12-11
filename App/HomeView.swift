@@ -9,33 +9,49 @@ struct HomeView: View {
     @Bindable var model: AppModel
     @State private var selected: RecentDictations.Entry.ID?
     @State private var confirmingClear = false
-    @FocusState private var focused: Bool
+    @State private var query = ""
+    @State private var previewing: RecentDictations.Entry.ID?
+    @FocusState private var focus: Focus?
+    @Environment(\.calendar) private var calendar
+
+    private enum Focus { case search, results }
 
     private var entries: [RecentDictations.Entry] { model.recent.entries }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                Text("What you said")
-                    .font(Look.display)
-                    .tracking(Look.displayTracking)
-                    .foregroundStyle(Look.ink)
-                    .accessibilityAddTraits(.isHeader)
-                historyControls
-                if entries.isEmpty {
-                    empty
-                } else {
-                    rows
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 32) {
+                    Text("What you said")
+                        .font(Look.display)
+                        .tracking(Look.displayTracking)
+                        .foregroundStyle(Look.ink)
+                        .accessibilityAddTraits(.isHeader)
+                        .id("top")
+                    historyControls
+                    if entries.isEmpty {
+                        empty
+                    } else {
+                        let matches = HistorySearch(model.recent, query: query, calendar: calendar)
+                        search(matches, scroll: scroll)
+                        if matches.days.isEmpty {
+                            Text("No matches").foregroundStyle(Look.quiet)
+                        } else {
+                            rows(matches, scroll: scroll)
+                        }
+                    }
                 }
+                .frame(maxWidth: Look.pageWidth, alignment: .leading)
+                .padding(.horizontal, Look.pageInset)
+                .padding(.top, Look.pageTop)
+                .padding(.bottom, 32)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: Look.pageWidth, alignment: .leading)
-            .padding(.horizontal, Look.pageInset)
-            .padding(.top, Look.pageTop)
-            .padding(.bottom, 32)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Look.paper)
         .foregroundStyle(Look.ink)
+        .onChange(of: query) { selected = nil }
+        .onChange(of: selected) { previewing = nil }
         #if DEBUG
             .task { if let pick = model.snapshotHomeSelection { selected = entries[pick].id } }
         #endif
@@ -55,10 +71,12 @@ struct HomeView: View {
         .confirmationDialog("Clear your history?", isPresented: $confirmingClear) {
             Button("Clear History", role: .destructive) {
                 selected = nil
+                query = ""
                 model.clearHistory()
             }
         } message: {
-            Text("Everything listed here is deleted from this Mac. This can't be undone.")
+            Text(
+                "This deletes all Morse history on this Mac, including entries hidden by search. This can't be undone.")
         }
     }
 
@@ -78,38 +96,103 @@ struct HomeView: View {
         .frame(maxWidth: 420, alignment: .leading)
     }
 
-    private var rows: some View {
+    private func search(_ matches: HistorySearch, scroll: ScrollViewProxy) -> some View {
+        HStack(spacing: 8) {
+            Button("Find", systemImage: "magnifyingglass") {
+                scroll.scrollTo("top", anchor: .top)
+                focus = .search
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.plain)
+            .keyboardShortcut("f")
+            .help("Find (⌘F)")
+            TextField("Search by words or app", text: $query)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .focused($focus, equals: .search)
+                .help("Press Return to select the first match, then use ↑ or ↓ to choose and ⌘C to copy.")
+                .onSubmit { move(.down, in: matches, scroll: scroll, from: nil) }
+                .onKeyPress(.downArrow) {
+                    move(.down, in: matches, scroll: scroll, from: nil)
+                    return .handled
+                }
+                .onExitCommand { query = "" }
+            if !query.isEmpty {
+                Button("Clear search", systemImage: "xmark.circle.fill") {
+                    query = ""
+                    focus = .search
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, -16)
+    }
+
+    private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: Look.rowGap) {
-            ForEach(entries) { entry in
-                Row(entry: entry, selected: entry.id == selected) { copy(entry) }
+            ForEach(matches.days) { day in
+                dayHeading(day.id)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Look.quiet)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 16)
+                ForEach(day.entries) { entry in
+                    Row(
+                        entry: entry, selected: entry.id == selected, keyboardFocus: focus == .results,
+                        copy: { Inserter.copy(entry.text) },
+                        makeBrief: {
+                            focus = nil
+                            previewing = entry.id
+                        }
+                    )
+                    .id(entry.id)
                     .onTapGesture {
                         selected = entry.id
-                        focused = true
+                        focus = .results
                     }
-                    .contextMenu { Button("Copy") { copy(entry) } }
+                    .contextMenu { Button("Copy") { Inserter.copy(entry.text) } }
+                    if previewing == entry.id, selected == entry.id {
+                        BriefPreview(entry: entry) {
+                            previewing = nil
+                            focus = .results
+                        }
+                        .id("brief")
+                        .onAppear { scroll.scrollTo("brief", anchor: .center) }
+                    }
+                }
             }
         }
         .padding(.horizontal, -16)
         .focusable()
-        .focused($focused)
+        .focused($focus, equals: .results)
         .focusEffectDisabled()
-        .onKeyPress(.upArrow) { move(-1) }
-        .onKeyPress(.downArrow) { move(1) }
-        .onCopyCommand {
-            guard let entry = entries.first(where: { $0.id == selected }) else { return [] }
-            return [NSItemProvider(object: entry.text as NSString)]
+        .onKeyPress(keys: [.upArrow, .downArrow]) { key in
+            guard focus == .results else { return .ignored }
+            move(key.key == .upArrow ? .up : .down, in: matches, scroll: scroll, from: selected)
+            return .handled
+        }
+        .onKeyPress(.return) {
+            guard focus == .results, let entry = matches.entry(for: selected) else { return .ignored }
+            Inserter.copy(entry.text)
+            return .handled
         }
     }
 
-    private func move(_ step: Int) -> KeyPress.Result {
-        let index = entries.firstIndex { $0.id == selected }.map { $0 + step } ?? 0
-        guard entries.indices.contains(index) else { return .handled }
-        selected = entries[index].id
-        return .handled
+    private func dayHeading(_ day: Date) -> Text {
+        if calendar.isDateInToday(day) { return Text("Today") }
+        if calendar.isDateInYesterday(day) { return Text("Yesterday") }
+        return Text(day, format: .dateTime.weekday(.wide).month().day())
     }
 
-    private func copy(_ entry: RecentDictations.Entry) {
-        Inserter.copy(entry.text)
+    private func move(
+        _ direction: HistorySearch.Direction, in matches: HistorySearch, scroll: ScrollViewProxy,
+        from current: RecentDictations.Entry.ID?
+    ) {
+        guard let entry = matches.move(direction, from: current) else { return }
+        selected = entry.id
+        focus = .results
+        scroll.scrollTo(entry.id)
     }
 }
 
@@ -117,7 +200,9 @@ struct HomeView: View {
 private struct Row: View {
     let entry: RecentDictations.Entry
     let selected: Bool
+    let keyboardFocus: Bool
     let copy: () -> Void
+    let makeBrief: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 24) {
@@ -139,13 +224,20 @@ private struct Row: View {
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(entry.app.isEmpty ? "Unknown app" : entry.app)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Look.quiet)
+                HStack {
+                    Text(entry.app.isEmpty ? "Unknown app" : entry.app)
+                        .foregroundStyle(Look.quiet)
+                    if selected, entry.answer == nil {
+                        Button("Make Brief…", action: makeBrief)
+                            .buttonStyle(.link)
+                    }
+                }
+                .font(.system(size: 12))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
             Button("Copy", action: copy)
+                .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
                 .opacity(selected ? 1 : 0)
                 .disabled(!selected)
                 .accessibilityHidden(!selected)
