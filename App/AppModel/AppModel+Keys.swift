@@ -89,14 +89,16 @@ extension AppModel {
     func handle(_ event: Trigger.Event, for action: Action? = nil) {
         // While the assistant answers, a key, a click or Esc stops it. A key then listens for
         // the next question, a click waits for one, and Esc ends the conversation (ADR 0040).
-        if phase == .looking || phase == .answering {
+        // A local notice plays while idle. A click there still starts dictation.
+        let answering = phase == .looking || phase == .answering
+        if answering || (phase == .idle && activeAnswer != nil) {
             switch event {
             case .down, .wake: stopAnswer()
             case .click:
                 stopAnswer()
-                return openWindow()
+                if answering { return openWindow() }
             case .escape: return stopAnswer(ending: true)
-            default: return
+            default: if answering { return }
             }
             guard phase == .idle else { return }
         }

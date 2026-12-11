@@ -371,13 +371,20 @@ extension AppModel {
     /// Says one short line that isn't an answer (why Morse didn't send anything).
     func say(_ line: String) {
         let speaker = Speaker()
-        self.speaker = speaker  // so the key or Esc can stop it too
         // Always this Mac's: a line about why nothing was sent sends nothing either.
         let voice = macVoice
-        Task {
-            guard let audio = try? await voice.speak(line) else { return }
+        let task = Task { [weak self] in
+            defer {
+                if let self, self.speaker === speaker {
+                    self.activeAnswer = nil
+                    self.keyMonitor.catchEscape(false)
+                }
+            }
+            guard !Task.isCancelled, let audio = try? await voice.speak(line), self?.speaker === speaker else { return }
             try? await speaker.play(audio)
             await speaker.drain()
         }
+        activeAnswer = (speaker, task)
+        keyMonitor.catchEscape(true)
     }
 }

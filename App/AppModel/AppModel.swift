@@ -196,7 +196,7 @@ final class AppModel {
     /// The look at the front window for this question (ADR 0025), started at key-down for
     /// the assistant key, after routing for the wake word.
     var screen: Task<Screen?, Never>?
-    /// The active answer. Its speaker identifies callbacks from this answer.
+    /// The active answer or local notice. Its speaker identifies callbacks from this playback.
     var activeAnswer: (speaker: Speaker, task: Task<Void, Never>)?
     var speaker: Speaker? { activeAnswer?.speaker }
     /// Where the assistant's marks are drawn (ADR 0028): no window until the first mark,
