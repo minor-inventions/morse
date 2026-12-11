@@ -35,7 +35,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 
 | # | Area | Likelihood | Impact | Fixed in this PR |
 |---|---|---|---|---|
-| 1 | Accessibility and input monitoring | Low | High | — |
+| 1 | Accessibility and input monitoring | Low | High | Paste checks the starting process |
 | 2 | Clipboard | Medium | Medium | Dictations no longer sync to other devices through Universal Clipboard; passwords are marked concealed; a dictation stays on the clipboard; after a password paste, the old clipboard goes back only once the field has read it |
 | 3 | API keys | Low | Medium | Cleanup no longer follows redirects or keeps cookies |
 | 4 | `history.json` | Low | Medium | The file is owner-only from the moment it's written |
@@ -68,21 +68,24 @@ question is what stops Morse, or code inside Morse, from being one.
 **Threats.**
 - Code in Morse (a dependency, or a tampered build) logs keystrokes or types commands.
   Likelihood low, impact high. That code would have everything Morse has.
-- A bug pastes into the wrong app. The paste goes to whichever app is in front when ⌘V is
-  sent, not the one in front at key-down. Switch windows while cleanup is running and the
-  text lands in the new one. Likelihood medium, impact medium (a private sentence in a
-  shared chat). Brief 4.
+- Focus moves while speech recognition or cleanup runs. A private sentence could land in
+  a shared chat. Likelihood medium, impact medium. The process check below covers a
+  switch between apps. Windows, tabs and fields can share a process.
 - Another app talks Morse into acting for it. Morse takes no input from other apps: no URL
   scheme, no AppleScript dictionary, no XPC service, no open port.
 
 **Defenses today.**
-- The key monitor only reads modifier flags. Any other key or click is only counted as
-  "something else was pressed"; no key code or character is read or kept
-  (`App/KeyMonitor.swift`, `handle` and `otherInput`). With only key combinations set it
-  watches nothing at all (`watch(_:)`): combinations go through Carbon hotkeys in
-  KeyboardShortcuts.
-- The only event Morse posts is ⌘V, with the "v" key looked up per keyboard layout
-  (`Packages/MorseKit/Sources/MorseInsert/PasteKey.swift`).
+- For a lone modifier, the monitor distinguishes a mouse button from a keyboard chord
+  without reading the typed character or click location. A click after a one-second
+  dictation hold keeps the take alive. With only combinations set, the monitor is off
+  (`App/KeyMonitor.swift`). Combinations use Carbon hotkeys in KeyboardShortcuts.
+- The only event Morse posts is ⌘V, with the “v” key looked up per keyboard layout
+  (`Packages/MorseKit/Sources/MorseInsert/PasteKey.swift`). `Inserter` checks the
+  foreground process against the process at key-down before preparing the clipboard
+  and again before sending both events directly to that process. A missing or different
+  process ID prevents the keystroke. Ordinary text is copied with an explanation.
+  A blocked private paste is discarded. If the switch happened while offering the
+  concealed item, Morse takes it back unless the clipboard has already changed.
 - Hardened runtime is on (`project.yml`), and the only entitlement is audio input
   (`App/Morse.entitlements`). `just release` refuses to finish with any other entitlement
   (`scripts/release.sh:24`, `:257`), so no `disable-library-validation` or
@@ -91,7 +94,8 @@ question is what stops Morse, or code inside Morse, from being one.
   inherit them by calling itself Morse.
 
 **Gaps.** No test checks that `KeyMonitor` never reads `characters` or `keyCode` from a
-global event; today it's true by reading the code. The paste target isn't checked (brief 4).
+global event. Checking a process ID cannot prove which field receives a paste or when
+the app reads it. There is no post-paste read of the field.
 
 ## 2. Clipboard
 
@@ -104,13 +108,20 @@ Text going into a password field (or said under secure input) is the exception: 
 stays, and the clipboard from before goes back
 (`Packages/MorseKit/Sources/MorseInsert/ClipboardRestore.swift`).
 
+Home’s Copy and Copy Brief, and recovery after a microphone interruption, use the
+same transient, Mac-only clipboard. An interrupted dictation replaces the previous
+clipboard only if Morse recovers ordinary text. It never goes to automatic paste,
+cleanup or history. The optional second recording is blocked until the first recording
+has drained and during recovery. Overlapping pastes wait at least 500 ms after a
+regular paste or 3 seconds after a concealed one. A slow recipient can still read late.
+
 **Threats.**
 - **Universal Clipboard sent dictations to the user's other devices.** Anything on a Mac's
   clipboard is offered to the user's iPhone, iPad and other Macs signed in to the same
   Apple ID. For half a second, every dictation was. That's text leaving the Mac, which ADR
   0013 says doesn't happen. Likelihood high for anyone with Handoff on, impact medium.
   **Fixed:** Morse now writes with `NSPasteboard.ContentsOptions.currentHostOnly`
-  (`Inserter.swift:77`), for pastes and for "Copy" in Home and the popover. Test:
+  (`Inserter.contentsOptions`), for pastes and for "Copy" in Home and the popover. Test:
   `SecretTextTests`, "Every dictation stays off Universal Clipboard".
 - **A password sat on the clipboard unmarked.** Text dictated into a password field was
   marked transient but not concealed. Clipboard managers that honor only
@@ -537,10 +548,9 @@ password paste the old clipboard goes back only once the field has read it (sect
 
 **3. Pin the speech models.** Done: ADR 0014 (section 5).
 
-**4. Paste only where the user was.** Remember the front app's process id at key-down. If
-a different app is in front at paste time, copy instead of pasting and say "Copied: you
-switched apps". Done when a dictation can't land in an app that wasn't in front when the
-key went down, with a test on the decision.
+**4. Paste only where the user was.** The process check is implemented in
+`MorseInsert/PasteTarget.swift` and exercised by `PasteTargetTests`. The remaining
+same-process risk and limits on delivery are in section 1.
 
 **5. Protect first downloads.** Turn on two-factor and a hardware key for the GitHub
 account, enable immutable releases and tag protection on `morse-releases`, and publish the

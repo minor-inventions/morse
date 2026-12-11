@@ -34,7 +34,7 @@ extension AppModel {
     /// Only what the user typed is saved, and only to `learned.txt`.
     func learn(heard: String, written: String) -> LearnedWords.Fix? {
         do {
-            let result = try LearnedWords.standard.learn(heard: heard, written: written, words: WordFile.standard)
+            let result = try AppDefaults.learned.learn(heard: heard, written: written, words: AppDefaults.words)
             if case .spelling = result { log.info("learned a fix") }
             return result
         } catch {

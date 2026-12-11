@@ -7,8 +7,8 @@ import SwiftUI
 /// back, so comments and edits made in a text editor are kept, and the next
 /// dictation reads the new list.
 struct WordsSettings: View {
-    var words = Self.snapshotFile(WordFile.standard.url).map(WordFile.init) ?? .standard
-    var learned = Self.snapshotFile(LearnedWords.standard.url).map(LearnedWords.init) ?? .standard
+    var words = AppDefaults.words
+    var learned = AppDefaults.learned
 
     @State private var vocabulary: LearnedWords.Vocabulary?
     @State private var sample = ""
@@ -20,7 +20,7 @@ struct WordsSettings: View {
     var body: some View {
         Form {
             Section("Try a phrase") {
-                TextField("Local spelling", text: $sample, prompt: Text("Type the words you’d say"))
+                TextField("Code spelling", text: $sample, prompt: Text("Type the words you’d say"))
                 if let vocabulary, !blank(sample) {
                     Text(verbatim: vocabulary.list.spell(sample))
                         .foregroundStyle(Look.ink)
@@ -128,17 +128,6 @@ struct WordsSettings: View {
 
     private func blank(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    /// Debug builds: `MORSE_SNAPSHOT_WORDS=<folder>` reads and writes the word
-    /// files there instead, so screenshots never show your own words.
-    private static func snapshotFile(_ standard: URL) -> URL? {
-        #if DEBUG
-            if let folder = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_WORDS"] {
-                return URL(fileURLWithPath: folder).appendingPathComponent(standard.lastPathComponent)
-            }
-        #endif
-        return nil
     }
 }
 

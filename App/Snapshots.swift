@@ -297,9 +297,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             returnKey.map(popover.sendEvent)
             try? await Task.sleep(for: .milliseconds(600))
             save(popover, to: folder.appendingPathComponent("popover-fix-saved.png"))
-            let spelled = WordSources.standard.load().spell("open mor se now")
-            log.notice("after the fix, 'open mor se now' is spelled \(spelled, privacy: .public)")
-            try? LearnedWords.standard.forget(heard: "mor se")
+            let spelled = AppDefaults.learned.vocabulary(words: AppDefaults.words).list.spell("open mor se now")
+            if spelled != "open Morse now" { log.error("snapshot spelling did not match") }
+            try? AppDefaults.learned.forget(heard: "mor se")
             button.performClick(nil)
             try? await Task.sleep(for: .milliseconds(300))
         }

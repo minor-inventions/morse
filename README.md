@@ -1,7 +1,7 @@
 # Morse
 
 Dictation for talking to AI tools on a Mac. Hold ⌥Space, say what you want, let go, and the
-text is pasted into the app in front: Claude Code, Cursor, ChatGPT, a terminal. Speech is
+text lands in the app where you started if it’s still in front. Speech is
 turned into text on your Mac. Open source, MIT.
 
 It's early. Where it's headed: [VISION.md](VISION.md).
@@ -22,24 +22,33 @@ and mishears fewer code words. It downloads (about 570 MB) only if you pick it, 
 this Mac like Parakeet. Parakeet Ultra is there too, on trial: English with the same files as
 Parakeet Multilingual (about 630 MB), and Morse's rules for how it writes numbers.
 
-**The key.** Hold ⌥Space and talk; let go and the text lands. Or tap it, talk hands-free, and
-tap again to finish. In Settings → Keys you can pick another key, including a modifier on its
-own like Right ⌥ or 🌐 Fn, or use separate keys for hold and tap. Your last
-dictation stays on the clipboard, so ⌘V pastes it again if it went to the wrong window.
+**The key.** Hold ⌥Space and talk, then let go. Or tap it, talk hands-free, and tap again
+to finish. Settings → Keys lets you use separate keys for hold and tap, or a modifier
+on its own like Right ⌥ or 🌐 Fn. After a second of holding that modifier, a mouse click
+keeps the recording going. Esc still cancels.
 
-**Permissions.** Setup asks for two. Microphone, so Morse can hear you. Accessibility, so it can press
-⌘V in the app you're in; without it Morse copies the text and you paste it yourself. A
-modifier on its own as the key also needs Accessibility.
+**Where the text goes.** If you switch apps or Morse can’t verify the original app,
+it copies the text and tells you why. Press ⌘V where you want it. The check can’t tell
+two windows, tabs or fields in the same app process apart. If the microphone stops
+delivering audio, Morse tries to recover what it heard locally. It tells you whether
+it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to Home.
 
-**Your words.** Morse knows about 200 common developer words and writes "use effect" as
-`useEffect`. When the terminal in front is in a project (Claude Code is working there,
+**Permissions.** Setup asks for Microphone to hear you and Accessibility to press ⌘V
+and detect a modifier used alone. Without Accessibility, paste the copy yourself.
+Morse discards private dictation if it can’t paste safely. This includes password fields
+and secure input held by the starting app.
+
+**Your words.** Morse knows about 200 common developer words. In terminals, code editors
+and the Claude and ChatGPT apps, “use effect” becomes `useEffect`. In prose, including
+browsers, “use state funds” and “our local host” keep their ordinary spelling.
+When the terminal in front is in a project (Claude Code is working there,
 or the prompt sits in a git repository), a code editor's window shows a file or workspace in
 a git repository (Cursor, VS Code and Xcode; other editors when their window names the file), or the Claude app is in front with Code
 sessions open, it also learns that project's file and function names (in the Claude app, the two
 projects whose sessions worked most recently), and in code apps the code names on screen
 near the cursor. When the speech model nearly hears one of those names ("app modal dot
 switch", or "app model docs work" said fast), Morse writes the real name
-(`AppModel.swift`). The names are kept in memory only, never saved or sent anywhere. Add your own in Settings → Words, or in
+(`AppModel.swift`). The list of names stays in memory on this Mac. Add your own in Settings → Words, or in
 `~/Library/Application Support/Morse/words.txt`, one per line, how you say it and how it's
 written:
 
@@ -48,21 +57,37 @@ app model dot swift -> AppModel.swift
 fluid audio -> FluidAudio
 ```
 
-Got a word wrong? Click it in the menu bar popover to fix it for next time. Fixes like
-`localhost:3000`, `--release` or `API_KEY` only happen in terminals, code editors and AI chat
-apps; in Notes or Mail, what you said stays as you said it. In those code apps Morse also
-writes code you didn't list: "open app model dot swift" pastes `AppModel.swift`, "the speech
-to text protocol" `SpeechToText`, "recorder dot stop" `recorder.stop`. It reads the text
-around the cursor there, takes out the code names it can see (`FluidAudio`,
-`Transcript.clean`) and spells those the same way. That text never leaves your Mac and is
-dropped once the names are out ([ADR 0017](docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md)).
+Right-click a dictation in the menu bar popover and choose **Fix a Word…**. Click a word
+or Shift-click to select a phrase. Check **You say** against what you actually said,
+edit **Write** and press Return. For example, to undo `useState`, put “use state” in both
+fields. Your own entries in Words take priority over learned fixes. Settings → Words →
+**Try a phrase** previews code spellings locally, using the starter list and your saved
+words. It skips project names, speech recognition and cleanup.
 
-**Cleanup (optional, off by default).** Settings → Cleanup → "Clean up what I say" sends the
-text of each dictation to a language model you pick, with your own key, to fix grammar and
-cut repeats: Anthropic, OpenAI, OpenRouter, Google Gemini, Groq, Ollama or LM Studio on your
-Mac, or any server that speaks OpenAI's API. If the model is slow, Morse pastes your text
-without it. It also pastes your text as heard if the model changed a number or dropped or
-added a "not" ([ADR 0005](docs/adr/0005-text-stages.md)).
+In code apps, “lower camel case token count” gives `tokenCount`, “dot env” at the start
+gives `.env`, and “open app model dot swift” includes `AppModel.swift`. In terminals and
+editors, “open a P R for CI CD” gives “open a PR for CI/CD”. “Dot product” and “forward
+slash key” stay literal. The speech filter keeps brackets and parentheses in `items[0]`,
+`map(transform)` and “(only on failure)”. It removes only the standalone noise markers
+`[BLANK_AUDIO]` and `(keyboard clicking)`.
+[How Morse uses nearby names](docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
+
+**Find a prompt.** In Home, press ⌘F and type fragments of the text or app name.
+Results are grouped by day. Press Return to select the first match, ↑ or ↓ to move,
+and ⌘C or Return to copy. To draft a coding brief from one dictation, choose
+**Make Brief…**. It separates labels you supplied, like “Goal:” and “Constraints:”.
+Edit the draft and press ⌘Return to copy it. Closing discards edits. The draft stays
+local and leaves history unchanged.
+
+**Cleanup (optional, off by default).** In Settings → Cleanup, “Clean up what I say”
+lets a model fix grammar and cut repeats. Pick Anthropic, OpenAI, OpenRouter, Google
+Gemini, Groq, Ollama or LM Studio on your Mac, or a server that speaks OpenAI’s API.
+Morse sends only the current text when it needs cleanup. It skips private dictations.
+If the reply is slow or changes a number or a negation like “without”, Morse falls
+back to the text from before cleanup. In code apps it also checks the spelling and
+order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and `API_KEY`.
+A direct correction like “Old.swift, no, New.swift” can keep just the replacement
+([ADR 0005](docs/adr/0005-text-stages.md)).
 
 **Ask about the screen (optional, off by default).** Settings → Assistant picks a brain:
 OpenAI or Anthropic with the same key cleanup uses, or a server on your Mac that speaks
@@ -141,7 +166,8 @@ phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes
 seconds back so the phrase is caught whole; the phrase and anything before it are cut from
 the question, unless the phrase was misheard
 ([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Home lists what you said in the last 7 days (up to 500 dictations), in
-a file on this Mac; switch it off or clear it there. While it's on, the assistant's timings
+a file on this Mac. Turn off saving in Home to keep only this session in memory.
+Clear History also clears rows hidden by search. While saving is on, the assistant's timings
 (how long each step of an answer took, never the words) are kept beside it for `just
 turn-times`, and go when you clear it ([ADR 0046](docs/adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
@@ -152,7 +178,7 @@ code editor it also reads which file or workspace the front window shows, to fin
 What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
 like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
 Universal Clipboard. A dictation into a password field doesn't stay: your clipboard from
-before goes back.
+before goes back, or is cleared if it was marked as a password too.
 
 It goes online for these, and nothing else:
 - Downloading models: the speech models, the voices (Kokoro, Phonon) and the echo canceller
@@ -237,17 +263,33 @@ key up    → too quiet? stop here: silence never reaches a model
           → Parakeet on the Neural Engine, listening for your words (MorseSpeech, FluidAudio),
             or Cohere Nano on the GPU if you picked it (MorseSpeech, MLX), its numbers
             written back the way you said them ("2 minutes" → "two minutes")
-          → spelling: starter words, project names, your words, your fixes
+          → spelling: starter words, project names, learned fixes, your words
           → text rules like localhost:3000 (terminals, editors, AI chats only)
-          → cleanup by your model, if it's on
-          → paste with ⌘V; the text stays on the clipboard (MorseInsert)
+          → optional cleanup and reply checks
+          → check the starting process before sending ⌘V (MorseInsert)
 ```
 
 `MorsePipeline` runs everything from the audio to the text, and both the app and `just eval`
-use it. Without cleanup, text lands about 230–265 ms after the key comes up
+use it. Earlier builds measured about 230–265 ms from release to paste without cleanup
 ([ADR 0009](docs/adr/0009-fast-cleanup.md)). The text stages are explained in
 [ADR 0005](docs/adr/0005-text-stages.md), and how speed is measured in
 [ADR 0006](docs/adr/0006-latency-trace.md).
+
+### Local dictation trials
+
+These launch variables default to off. Set one to `1` in the app’s launch environment
+to try it. They add no saved preferences.
+
+- `MORSE_LONG_PROMPTS` tries local transcription during pauses. An uncertain join
+  falls back to the full recording. Cleanup still waits until recording ends.
+- `MORSE_STOP_PHRASE` listens for “stop dictation” as a separate final sentence after
+  a tap of the dictation key. It needs a pause and a second local confirmation.
+- `MORSE_OVERLAP` allows one more recording while a complete dictation finishes.
+  Results stay in order. A start while the microphone is draining or Morse is
+  recovering partial text can be ignored.
+
+Joining consecutive takes with a space is a test-only example. Morse cannot verify
+that the cursor stayed in the same field.
 
 ### Where things live
 

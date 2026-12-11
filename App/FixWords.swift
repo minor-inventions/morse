@@ -106,7 +106,7 @@ struct FixWords: View {
 
     private func begin() {
         guard let selection else { return }
-        let current = LearnedWords.standard.vocabulary(words: WordFile.standard)
+        let current = AppDefaults.learned.vocabulary(words: AppDefaults.words)
         vocabulary = current
         let correction = current.list.correction(for: selection)
         said = correction.said ?? ""
@@ -134,7 +134,7 @@ struct FixWords: View {
             return
         }
         guard case .spelling(let entry) = result else {
-            vocabulary = LearnedWords.standard.vocabulary(words: WordFile.standard)
+            vocabulary = AppDefaults.learned.vocabulary(words: AppDefaults.words)
             failed = false
             return
         }
