@@ -11,6 +11,8 @@ It's early. Where it's headed: [VISION.md](VISION.md).
 [Download Morse.dmg](https://github.com/saviii/morse-releases/releases/latest/download/Morse.dmg),
 open it and drag Morse to Applications. You need macOS 15 or later on Apple Silicon.
 
+With Homebrew, run `brew install --cask sreejithraman/tap/morse`.
+
 Morse lives in the menu bar as a dot and a dash. The dash waves while it listens, breaks into
 three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
