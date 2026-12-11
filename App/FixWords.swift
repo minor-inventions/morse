@@ -32,15 +32,18 @@ struct FixWords: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             Flow(spacing: 0) {
                 ForEach(Array(words.enumerated()), id: \.offset) { index, word in
+                    let selected = picked?.contains(index) == true
                     Text(word)
-                        .foregroundStyle(picked?.contains(index) == true ? Color.primary : .secondary)
-                        .padding(.horizontal, 2)
+                        .font(Look.reading)
+                        .underline(selected)
+                        .foregroundStyle(selected ? Look.ink : Look.quiet)
+                        .padding(2)
                         .background(
                             RoundedRectangle(cornerRadius: 3)
-                                .fill(picked?.contains(index) == true ? Color.accentColor.opacity(0.25) : .clear)
+                                .fill(selected ? Look.rule : .clear)
                         )
                         .contentShape(Rectangle())
                         .onTapGesture { pick(index) }
@@ -48,7 +51,7 @@ struct FixWords: View {
                 }
             }
             if let vocabulary {
-                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                     GridRow {
                         Text("You say")
                         TextField("What you say", text: $said).focused($field, equals: .said)
@@ -63,17 +66,17 @@ struct FixWords: View {
                 .onChange(of: said) { failed = false }
                 .onChange(of: typed) { failed = false }
                 Text(verbatim: hint(vocabulary.fix(heard: said, written: typed)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                    .foregroundStyle(failed ? Color.red : Look.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let saved {
                 Text(saved)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                    .foregroundStyle(Look.quiet)
             } else {
                 Text("Click the word Morse got wrong.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                    .foregroundStyle(Look.quiet)
             }
         }
         .onExitCommand { anchor == nil ? done() : cancel() }
@@ -162,7 +165,7 @@ private struct Flow: Layout {
         var row: CGFloat = 0
         var widest: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = subview.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
             if x > 0, x + size.width > width {
                 y += row + spacing
                 x = 0
@@ -180,7 +183,7 @@ private struct Flow: Layout {
         var y = bounds.minY
         var row: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = subview.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
             if x > bounds.minX, x + size.width > bounds.maxX {
                 y += row + spacing
                 x = bounds.minX

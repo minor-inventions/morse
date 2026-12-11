@@ -9,6 +9,7 @@ enum Look {
     static let quiet = color(light: 0x686156, dark: 0xB4ACA0, stronger: (0x463F36, 0xDED9D0))
     static let rule = ink.opacity(0.16)
     static let hover = ink.opacity(0.06)
+    static let capsule = Color(red: 0.13, green: 0.12, blue: 0.105, opacity: 0.94)
     /// Only the action that moves you forward.
     static let accent = color(light: 0x2D4A8A, dark: 0x4A65A3)
 
@@ -28,10 +29,11 @@ enum Look {
     private static func color(light: Int, dark: Int, stronger: (Int, Int)? = nil) -> Color {
         Color(
             nsColor: NSColor(name: nil) { appearance in
-                let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                let contrast =
-                    appearance.name == .accessibilityHighContrastAqua
-                    || appearance.name == .accessibilityHighContrastDarkAqua
+                let match = appearance.bestMatch(from: [
+                    .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
+                ])
+                let isDark = match == .darkAqua || match == .accessibilityHighContrastDarkAqua
+                let contrast = match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
                 let values = contrast ? stronger ?? (light, dark) : (light, dark)
                 let hex = isDark ? values.1 : values.0
                 return NSColor(
@@ -50,6 +52,18 @@ struct PageTitle: View {
             .tracking(Look.displayTracking)
             .foregroundStyle(Look.ink)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
+    /// Native form footers default to trailing alignment on the Mac.
+    func settingsNote() -> some View {
+        font(.callout)
+            .lineSpacing(2)
+            .foregroundStyle(Look.quiet)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

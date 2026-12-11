@@ -27,7 +27,8 @@ struct BriefPreview: View {
                 .autocorrectionDisabled()
                 .focused($editing)
                 .accessibilityLabel("Coding brief")
-                .frame(minHeight: 144, idealHeight: 168, maxHeight: 180)
+                // Eight lines in a typical window. Keep the title and both actions on short screens.
+                .containerRelativeFrame(.vertical) { height, _ in min(192, max(60, height - 116)) }
                 .padding(.vertical, 12)
                 .padding(.horizontal, 8)
                 .background(Look.paper, in: .rect(cornerRadius: 6))

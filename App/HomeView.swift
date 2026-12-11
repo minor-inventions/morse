@@ -20,41 +20,49 @@ struct HomeView: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            let matches = HistorySearch(model.recent, query: query, calendar: calendar)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 16) {
-                    PageTitle(title: "History").fixedSize()
-                    if !entries.isEmpty {
-                        Spacer(minLength: 0)
-                        search(matches, scroll: scroll)
-                            .frame(maxWidth: 300)
-                    }
-                }
-                .padding(.top, Look.pageTop)
-                .padding(.bottom, 16)
-
-                ScrollView {
-                    Group {
-                        if entries.isEmpty {
-                            empty
-                        } else if matches.days.isEmpty {
-                            Text("No matches").foregroundStyle(Look.quiet)
-                        } else {
-                            rows(matches, scroll: scroll)
+            GeometryReader { space in
+                let matches = HistorySearch(model.recent, query: query, calendar: calendar)
+                VStack(alignment: .leading, spacing: 0) {
+                    // Keep the same field, selection and focus when the sidebar is resized.
+                    let compact = space.size.width - 2 * Look.pageInset < 330
+                    let layout =
+                        compact
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        : AnyLayout(HStackLayout(spacing: 16))
+                    layout {
+                        PageTitle(title: "History").fixedSize()
+                        if !entries.isEmpty {
+                            if !compact { Spacer(minLength: 0) }
+                            search(matches, scroll: scroll)
+                                .frame(maxWidth: 300)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 8)
-                    .padding(.bottom, 24)
-                    .id("top")
+                    .padding(.top, Look.pageTop)
+                    .padding(.bottom, compact ? 8 : 16)
+
+                    ScrollView {
+                        Group {
+                            if entries.isEmpty {
+                                empty
+                            } else if matches.days.isEmpty {
+                                Text("No matches").foregroundStyle(Look.quiet)
+                            } else {
+                                rows(matches, scroll: scroll)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
+                        .padding(.bottom, 24)
+                        .id("top")
+                    }
+                    .contentMargins(.horizontal, 12, for: .scrollContent)
+                    .padding(.horizontal, -12)
+                    historyControls.padding(.top, 8)
                 }
-                .contentMargins(.horizontal, 12, for: .scrollContent)
-                .padding(.horizontal, -12)
-                historyControls
+                .frame(maxWidth: Look.pageWidth, alignment: .leading)
+                .padding(.horizontal, Look.pageInset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(maxWidth: Look.pageWidth, alignment: .leading)
-            .padding(.horizontal, Look.pageInset)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Look.paper)
         .foregroundStyle(Look.ink)

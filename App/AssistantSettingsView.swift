@@ -69,7 +69,7 @@ struct AssistantSettingsView: View {
             TextField("Model", text: $settings.cloudModel, prompt: Text(settings.cloud.suggestedModel))
             if settings.hasKey {
                 LabeledContent("API key") {
-                    Text("Uses the \(settings.cloud.name) key in your Keychain").foregroundStyle(.secondary)
+                    Text("Uses the \(settings.cloud.name) key in your Keychain").foregroundStyle(Look.quiet)
                 }
             } else {
                 SecureField("API key", text: $key, prompt: Text("Paste your key"))
@@ -95,7 +95,7 @@ struct AssistantSettingsView: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(text).settingsNote()
     }
 
     private func save() {

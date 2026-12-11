@@ -17,7 +17,7 @@ Morse lives in the menu bar as a dot and a dash. The dash waves while it listens
 three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
-Settings → Speech model also offers Cohere Nano, which keeps up better when you talk fast
+Settings → Speech also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
 this Mac like Parakeet. Parakeet Ultra is there too, on trial: English with the same files as
 Parakeet Multilingual (about 630 MB), and Morse's rules for how it writes numbers.
@@ -72,7 +72,7 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 `[BLANK_AUDIO]` and `(keyboard clicking)`.
 [How Morse uses nearby names](docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
 
-**Find a prompt.** In Home, press ⌘F and type fragments of the text or app name.
+**Find a prompt.** Choose Home in the sidebar. Press ⌘F to search your history by text or app name.
 Results are grouped by day. Press Return to select the first match, ↑ or ↓ to move,
 and ⌘C or Return to copy. To draft a coding brief from one dictation, choose
 **Make Brief…**. It separates labels you supplied, like “Goal:” and “Constraints:”.
@@ -166,7 +166,7 @@ phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes
 seconds back so the phrase is caught whole; the phrase and anything before it are cut from
 the question, unless the phrase was misheard
 ([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Home lists what you said in the last 7 days (up to 500 dictations), in
-a file on this Mac. Turn off saving in Home to keep only this session in memory.
+a file on this Mac. Turn off saving at the bottom of Home to keep only this session in memory.
 Clear History also clears rows hidden by search. While saving is on, the assistant's timings
 (how long each step of an answer took, never the words) are kept beside it for `just
 turn-times`, and go when you clear it ([ADR 0046](docs/adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is

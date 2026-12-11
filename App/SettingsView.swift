@@ -62,8 +62,10 @@ struct SettingsView: View {
                 .padding(.top, Look.pageTop)
                 List(selection: Binding($section)) {
                     destination(.home)
-                    SwiftUI.Section("Settings") {
+                    SwiftUI.Section {
                         ForEach(Section.allCases.filter { $0 != .home }) { destination($0) }
+                    } header: {
+                        Text("Settings").font(.callout.weight(.semibold)).foregroundStyle(Look.quiet)
                     }
                 }
                 .listStyle(.sidebar)
@@ -85,21 +87,25 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle(section.title)
-            // Every page has its own heading.
             .toolbar(removing: .title)
         }
     }
 
     private func destination(_ item: Section) -> some View {
-        Label(item.title, systemImage: item.symbol)
-            .font(.body.weight(item == section ? .semibold : .regular))
-            .padding(.vertical, 4)
-            .tag(item)
+        HStack(spacing: 10) {
+            Image(systemName: item.symbol)
+                .font(.title3)
+                .foregroundStyle(item == section ? Look.ink : Look.quiet)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            Text(item.title).font(.body.weight(item == section ? .semibold : .regular))
+        }
+        .padding(.vertical, 4)
+        .tag(item)
     }
 }
 
-/// A settings page in Morse's look: its heading where Home's is, then the page's
-/// own form on the window's paper. The controls stay the Mac's own.
+/// Align each native form with Home on the same sheet of paper.
 private struct SettingsPage<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
@@ -117,7 +123,6 @@ private struct SettingsPage<Content: View>: View {
             // A grouped form centers itself in whatever width it gets: give it only the
             // page's width, from the left edge, so it can't drift right.
             content
-                .foregroundStyle(Look.ink, Look.quiet)
                 .scrollContentBackground(.hidden)
                 .contentMargins(.horizontal, Look.pageInset - Look.formMargin, for: .scrollContent)
                 .frame(maxWidth: Look.pageWidth + 2 * Look.pageInset, maxHeight: .infinity, alignment: .topLeading)
@@ -280,9 +285,7 @@ struct CleanupSettingsView: View {
                 Text(
                     "Fixes grammar and cuts repeats, nothing added. When on, a dictation with fillers, repeats or corrections is sent to the provider you pick below, which adds a moment. Anything else is pasted right away and not sent."
                 )
-                .font(.callout)
-                .foregroundStyle(Look.quiet)
-                .fixedSize(horizontal: false, vertical: true)
+                .settingsNote()
             }
 
             Group {
@@ -307,9 +310,7 @@ struct CleanupSettingsView: View {
             if let provider = settings.provider {
                 if let note = provider.note {
                     Text(note)
-                        .font(.callout)
-                        .foregroundStyle(Look.quiet)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .settingsNote()
                 }
                 if provider.editableAddress {
                     TextField("Server", text: $settings.address, prompt: Text("https://…/v1"))
@@ -355,9 +356,7 @@ struct CleanupSettingsView: View {
 
     private var footer: some View {
         Text("Your words go only to \(settings.destination), as text. Nothing else is sent.")
-            .font(.callout)
-            .foregroundStyle(Look.quiet)
-            .fixedSize(horizontal: false, vertical: true)
+            .settingsNote()
     }
 
     /// Anthropic's listed models as a list to pick from; everyone else takes

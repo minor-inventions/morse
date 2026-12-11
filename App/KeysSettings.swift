@@ -14,7 +14,7 @@ struct ShortcutsSettings: View {
                 ActionKeys(
                     keys: $model.keys, name: "Dictate", monitor: model.keyMonitor, refuse: model.refusal(for: .dictate))
             } header: {
-                Text("Dictation")
+                Text("Dictation").font(Look.section)
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(
@@ -31,8 +31,7 @@ struct ShortcutsSettings: View {
                         )
                     }
                 }
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .settingsNote()
             }
             Section {
                 ActionKeys(
@@ -41,7 +40,7 @@ struct ShortcutsSettings: View {
                     Toggle("Listen for “\(WakeModel.bundled.shown)”", isOn: $model.wakeWord)
                 }
             } header: {
-                Text("Assistant")
+                Text("Assistant").font(Look.section)
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if model.assistant.isOn {
@@ -55,8 +54,7 @@ struct ShortcutsSettings: View {
                         Text("Pick a model in Assistant to use these.")
                     }
                 }
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .settingsNote()
             }
             .disabled(!model.assistant.isOn)
         }
