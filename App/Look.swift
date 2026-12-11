@@ -62,19 +62,24 @@ struct PageTitle: View {
 
 extension View {
     /// AppKit dims even a tinted placeholder. Keep the field's label and draw its hint at full contrast.
-    func fieldPrompt(_ prompt: LocalizedStringKey, compact: LocalizedStringKey? = nil, when empty: Bool) -> some View {
-        overlay(alignment: .leading) {
-            if empty {
-                ViewThatFits(in: .horizontal) {
-                    Text(prompt)
-                    if let compact { Text(compact) }
+    func fieldPrompt(
+        _ prompt: LocalizedStringKey, compact: LocalizedStringKey? = nil, label: LocalizedStringKey? = nil,
+        when empty: Bool
+    ) -> some View {
+        // A stable, full label even when the hint shrinks or disappears as the user types.
+        accessibilityLabel(Text(label ?? prompt))
+            .overlay(alignment: .leading) {
+                if empty {
+                    ViewThatFits(in: .horizontal) {
+                        Text(prompt)
+                        if let compact { Text(compact) }
+                    }
+                    .lineLimit(1)
+                    .foregroundStyle(Look.quiet)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
-                .lineLimit(1)
-                .foregroundStyle(Look.quiet)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
             }
-        }
     }
 
     /// Native form footers default to trailing alignment on the Mac.

@@ -24,7 +24,7 @@ struct WordsSettings: View {
                     TextField("Code spelling", text: $sample, prompt: Text(""))
                         .labelsHidden()
                         .textFieldStyle(.plain)
-                        .fieldPrompt("Type the words you’d say", when: sample.isEmpty)
+                        .fieldPrompt("Type the words you’d say", label: "Code spelling", when: sample.isEmpty)
                         .accessibilityHint("Type the words you’d say")
                         .font(Look.reading)
                     if let vocabulary, !blank(sample) {
