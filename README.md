@@ -72,7 +72,8 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 `[BLANK_AUDIO]` and `(keyboard clicking)`.
 [How Morse uses nearby names](docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
 
-**Find a prompt.** Choose Home in the sidebar. Press ⌘F to search your history by text or app name.
+**Find a prompt.** Choose Home in the sidebar below the window buttons. Press ⌘F to search
+your history by text or app name.
 Results are grouped by day. Press Return to select the first match, ↑ or ↓ to move,
 and ⌘C or Return to copy. To draft a coding brief from one dictation, choose
 **Make Brief…**. It separates labels you supplied, like “Goal:” and “Constraints:”.

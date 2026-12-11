@@ -22,6 +22,8 @@ enum Look {
 
     static let pageInset: CGFloat = 32
     static let pageTop: CGFloat = 20
+    /// Clearance above the left column for the Mac's standard window buttons.
+    static let windowControlsInset: CGFloat = 36
     static let pageWidth: CGFloat = 680
     static let formMargin: CGFloat = 20
     static let setupWidth: CGFloat = 960

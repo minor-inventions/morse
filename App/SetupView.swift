@@ -34,10 +34,11 @@ struct SetupView: View {
             HStack(alignment: .top, spacing: gap) {
                 ScrollView {
                     permissions(compact: compact)
-                        .padding(.vertical, Look.pageTop)
+                        .padding(.bottom, Look.pageTop)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(width: columns * 7 / 12)
+                .padding(.top, Look.windowControlsInset)
                 tryIt(compact: compact)
                     .padding(.vertical, Look.pageTop)
                     .frame(width: columns * 5 / 12)
@@ -48,7 +49,6 @@ struct SetupView: View {
         .background(Look.paper)
         .foregroundStyle(Look.ink)
         .toolbar(removing: .title)
-        .toolbarBackground(.hidden, for: .windowToolbar)
         .task {
             before = model.recent.entries.first?.id
             trying = true
@@ -72,8 +72,8 @@ struct SetupView: View {
                 .tracking(Look.displayTracking)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.top, 12)
-            VStack(alignment: .leading, spacing: compact ? 12 : 20) {
+                .padding(.top, compact ? 8 : 12)
+            VStack(alignment: .leading, spacing: compact ? 10 : 20) {
                 Hairline()
                 Line(
                     compact: compact, symbol: "mic", name: "Microphone",
@@ -97,7 +97,7 @@ struct SetupView: View {
                     SetupButton("Open System Settings", primary: setup.micDone, action: model.openAccessibility)
                 }
             }
-            .padding(.top, compact ? 16 : 32)
+            .padding(.top, compact ? 12 : 32)
             if setup.finished {
                 SetupButton("Done", primary: true) {
                     model.setupOpen = false
