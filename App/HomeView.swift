@@ -21,11 +21,11 @@ struct HomeView: View {
     var body: some View {
         ScrollViewReader { scroll in
             GeometryReader { space in
+                let inset = Look.inset(for: space.size.width)
                 let matches = HistorySearch(model.recent, query: query, calendar: calendar)
                 VStack(alignment: .leading, spacing: 0) {
                     // Keep the same field, selection and focus when the sidebar is resized.
-                    let width = space.size.width - 2 * Look.pageInset
-                    let compact = width < 330
+                    let compact = space.size.width - 2 * inset < 330
                     let layout =
                         compact
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
@@ -38,7 +38,7 @@ struct HomeView: View {
                                 .frame(maxWidth: 300)
                         }
                     }
-                    .padding(.top, Look.pageTop)
+                    .padding(.top, compact ? 12 : Look.pageTop)
                     .padding(.bottom, compact ? 8 : 16)
 
                     ScrollView {
@@ -48,7 +48,7 @@ struct HomeView: View {
                             } else if matches.days.isEmpty {
                                 Text("No matches").foregroundStyle(Look.quiet)
                             } else {
-                                rows(matches, scroll: scroll, stackActions: width < 280)
+                                rows(matches, scroll: scroll)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,7 +61,7 @@ struct HomeView: View {
                     historyControls.padding(.top, 8)
                 }
                 .frame(maxWidth: Look.pageWidth, alignment: .leading)
-                .padding(.horizontal, Look.pageInset)
+                .padding(.horizontal, inset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
@@ -158,7 +158,7 @@ struct HomeView: View {
         .modifier(EditingSurface(focused: focus == .search))
     }
 
-    private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy, stackActions: Bool) -> some View {
+    private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(matches.days) { day in
                 HStack(spacing: 12) {
@@ -173,7 +173,6 @@ struct HomeView: View {
                 ForEach(day.entries) { entry in
                     Row(
                         entry: entry, selected: entry.id == selected, keyboardFocus: focus == .results,
-                        stackActions: stackActions,
                         copy: { Inserter.copy(entry.text) },
                         makeBrief: {
                             focus = nil
@@ -234,7 +233,6 @@ private struct Row: View {
     let entry: RecentDictations.Entry
     let selected: Bool
     let keyboardFocus: Bool
-    let stackActions: Bool
     let copy: () -> Void
     let makeBrief: () -> Void
 
@@ -247,33 +245,25 @@ private struct Row: View {
             if let answer = entry.answer {
                 transcript(answer).foregroundStyle(Look.quiet)
             }
-            let layout =
-                stackActions && selected && entry.answer == nil
-                ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8))
-                : AnyLayout(HStackLayout(spacing: 8))
-            layout {
-                HStack(spacing: 8) {
-                    Text(entry.app.isEmpty ? "Unknown app" : entry.app)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text("·").accessibilityHidden(true)
-                    Text(entry.date, format: .dateTime.hour().minute())
-                        .monospacedDigit()
-                        .fixedSize()
+            HStack(spacing: 6) {
+                Text(entry.app.isEmpty ? "Unknown app" : entry.app)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text("·").accessibilityHidden(true)
+                Text(entry.date, format: .dateTime.hour().minute())
+                    .monospacedDigit()
+                    .fixedSize()
+                Spacer(minLength: 0)
+                if selected && entry.answer == nil {
+                    Button("Make Brief…", action: makeBrief).fixedSize()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 8) {
-                    if selected && entry.answer == nil {
-                        Button("Make Brief…", action: makeBrief)
-                    }
-                    Button("Copy", action: copy)
-                        .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
-                        .opacity(selected || hovered ? 1 : 0)
-                        .disabled(!selected && !hovered)
-                        .accessibilityHidden(!selected)
-                }
-                .fixedSize()
+                Button("Copy", action: copy)
+                    .fixedSize()
+                    .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
+                    .opacity(selected || hovered ? 1 : 0)
+                    .disabled(!selected && !hovered)
+                    .accessibilityHidden(!selected)
             }
             .font(.callout)
             .foregroundStyle(Look.quiet)

@@ -116,19 +116,22 @@ private struct SettingsPage<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            PageTitle(title: title)
-                .padding(.horizontal, Look.pageInset)
-                .padding(.top, Look.pageTop)
-            // A grouped form centers itself in whatever width it gets: give it only the
-            // page's width, from the left edge, so it can't drift right.
-            content
-                .scrollContentBackground(.hidden)
-                .contentMargins(.horizontal, Look.pageInset - Look.formMargin, for: .scrollContent)
-                .frame(maxWidth: Look.pageWidth + 2 * Look.pageInset, maxHeight: .infinity, alignment: .topLeading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        GeometryReader { space in
+            let inset = Look.inset(for: space.size.width)
+            VStack(alignment: .leading, spacing: 0) {
+                PageTitle(title: title)
+                    .padding(.horizontal, inset)
+                    .padding(.top, Look.pageTop)
+                // A grouped form centers itself in whatever width it gets: give it only the
+                // page's width, from the left edge, so it can't drift right.
+                content
+                    .scrollContentBackground(.hidden)
+                    .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
+                    .frame(maxWidth: Look.pageWidth + 2 * inset, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Look.paper)
     }
 }

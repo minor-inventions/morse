@@ -26,6 +26,11 @@ enum Look {
     static let formMargin: CGFloat = 20
     static let setupWidth: CGFloat = 960
 
+    /// A narrow detail column needs the full space inside the native form margins.
+    static func inset(for width: CGFloat) -> CGFloat {
+        width < 400 ? formMargin : pageInset
+    }
+
     private static func color(light: Int, dark: Int, stronger: (Int, Int)? = nil) -> Color {
         Color(
             nsColor: NSColor(name: nil) { appearance in
