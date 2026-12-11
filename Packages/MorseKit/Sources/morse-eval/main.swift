@@ -200,8 +200,8 @@ func main() async throws {
     var gate: [GateResult] = []
     var cleaned: [CleanupResult] = []
     for (prompt, samples) in zip(set.prompts, clips) {
-        await pipeline.prepare(context)  // as the app does at key-down: the near-miss matcher is built here
-        let dictation = try await pipeline.run(samples, context: context, mode: .dictate)
+        let prepared = await pipeline.prepare(context)  // as the app does at key-down
+        let dictation = try await pipeline.run(samples, prepared: prepared, mode: .dictate)
         let heard: String
         switch dictation.outcome {
         case .paste(let text), .ask(let text): heard = text
@@ -230,7 +230,7 @@ func main() async throws {
         }
 
         if cleanup != nil {
-            let result = try await clean(samples, heard: heard, prompt: prompt, pipeline: pipeline, context: context)
+            let result = try await clean(samples, heard: heard, prompt: prompt, pipeline: pipeline, prepared: prepared)
             cleaned.append(result)
             if showAll { print("    cleanup \(prompt.id): \(result.outcome.rawValue)") }
         }
@@ -300,10 +300,11 @@ struct EnvironmentKey: KeyStore {
 }
 
 /// The same clip again, cleaned up as in the app, scored against the prompt's expected text.
-func clean(_ samples: [Float], heard: String, prompt: Prompt, pipeline: Pipeline, context: Context) async throws
+func clean(_ samples: [Float], heard: String, prompt: Prompt, pipeline: Pipeline, prepared: PreparedContext)
+    async throws
     -> CleanupResult
 {
-    let dictation = try await pipeline.run(samples, context: context, mode: .clean)
+    let dictation = try await pipeline.run(samples, prepared: prepared, mode: .clean)
     var pasted = heard
     if case .paste(let text) = dictation.outcome { pasted = text }
     let outcome: CleanupOutcome

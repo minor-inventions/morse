@@ -222,10 +222,10 @@ extension AppModel {
     private func transcribeAhead(pause: Int) -> Task<String?, Never> {
         let samples = recorder.recent(seconds: 600)
         let pipeline = pipeline()
-        let lookup = context
+        let lookup = preparedContext
         let task = Task<String?, Never> {
             guard let pipeline, Audio.loudness(samples) >= Audio.silence else { return nil }
-            let context = await lookup?.value ?? Context()
+            let context = await lookup?.value.context ?? Context()
             return try? await pipeline.transcribe(samples, context: context)
         }
         ahead = (pause, task)

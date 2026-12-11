@@ -27,21 +27,21 @@ extension Mode {
     }
 }
 
-/// The near-miss matcher for the dictation under way, built at key-down
-/// (`Pipeline.prepare`) rather than between key release and paste, and dropped once used.
-private final class NearMissCache: Sendable {
-    private let last = Mutex<(names: WordList, matcher: NearMisses)?>(nil)
+/// One recording's context and its prebuilt index of project and nearby names.
+/// The pipeline still reads the user's word lists when it transcribes.
+public struct PreparedContext: Sendable {
+    public let context: Context
+    fileprivate let matcher: NearMisses?
 
-    func `for`(_ names: WordList) -> NearMisses {
-        last.withLock { last in
-            if let last, last.names == names { return last.matcher }
-            let matcher = NearMisses(names: names)
-            last = (names, matcher)
-            return matcher
-        }
+    /// A context available without preparation, such as the known place after a lookup times out.
+    public init(_ context: Context) {
+        self.init(context, matcher: nil)
     }
 
-    func clear() { last.withLock { $0 = nil } }
+    fileprivate init(_ context: Context, matcher: NearMisses?) {
+        self.context = context
+        self.matcher = matcher
+    }
 }
 
 /// Set once, from any thread.
@@ -136,8 +136,6 @@ public struct Pipeline: Sendable {
     public let skipsCleanText: Bool
     /// Match near misses of the context's real names. Off for `just eval --no-near-misses`.
     public let nearMisses: Bool
-    /// The near-miss matcher for this dictation's names, built while the user talks.
-    private let matcher = NearMissCache()
 
     public init(
         speech: any SpeechToText, starter: WordList = .empty, words: any WordSource = WordList.empty,
@@ -170,11 +168,16 @@ public struct Pipeline: Sendable {
         starter.adding(context.words).adding(words.load())
     }
 
-    /// Gets the speech model ready for `context`'s words while the user is
-    /// still talking, so it doesn't happen after they let go of the key.
-    public func prepare(_ context: Context) async {
+    /// Warms the speech model and indexes `context`'s names while the user is still talking.
+    /// Pass the result to the pipeline that runs the recording.
+    public func prepare(_ context: Context) async -> PreparedContext {
         await speech.prepare(words: words(for: context))
-        if nearMisses, Place.code.contains(context.place) { _ = matcher.for(context.words) }
+        return PreparedContext(context, matcher: matcher(for: context))
+    }
+
+    private func matcher(for context: Context) -> NearMisses? {
+        guard nearMisses, Place.code.contains(context.place), !context.words.entries.isEmpty else { return nil }
+        return NearMisses(names: context.words)
     }
 
     /// What the speech model hears in `samples` with `context`'s words: `run`'s transcribing
@@ -204,6 +207,16 @@ public struct Pipeline: Sendable {
     /// Seconds of silence after a transcript made in a pause.
     public static let pausePadding = 0.3
 
+    /// Runs without preparation. The matcher is built on demand when the text stage needs it.
+    public func run(
+        _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil, edges: SpokenEdges? = nil,
+        routing: Routing? = nil, transcript: String? = nil, cleaningStarted: @escaping @Sendable () -> Void = {}
+    ) async throws -> Dictation {
+        try await run(
+            samples, prepared: PreparedContext(context), mode: mode, trace: trace, edges: edges,
+            routing: routing, transcript: transcript, cleaningStarted: cleaningStarted)
+    }
+
     /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
     /// gets a span for each stage.
     /// `cleaningStarted` is called once, as the text goes to the cleanup model.
@@ -213,7 +226,7 @@ public struct Pipeline: Sendable {
     /// `transcript`: what `transcribe(_:context:)` already heard in these samples (all their
     /// speech, less some quiet at the end), used in place of transcribing them again.
     public func run(
-        _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil, edges: SpokenEdges? = nil,
+        _ samples: [Float], prepared: PreparedContext, mode: Mode, trace: Trace? = nil, edges: SpokenEdges? = nil,
         routing: Routing? = nil, transcript: String? = nil, cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         let trace = trace ?? Trace()
@@ -226,6 +239,7 @@ public struct Pipeline: Sendable {
         }
 
         let started = ContinuousClock.now
+        let context = prepared.context
         let list = words(for: context)
         // The model listens for the listed words, so it hears "parakeet"
         // rather than "parapet". Then the text stages (docs/adr/0005-text-stages.md):
@@ -254,10 +268,8 @@ public struct Pipeline: Sendable {
         // the context's names only: never the starter list's or the user's
         // (docs/adr/0019-misheard-code-words-are-matched-to-real-names-in.md).
         let matched = trace.measure("near misses") {
-            guard nearMisses, Place.code.contains(context.place) else { return spelled }
-            // Names stay for this one dictation (ADR 0017): the matcher goes once it's used.
-            defer { matcher.clear() }
-            return matcher.for(context.words).apply(to: spelled, in: context.place)
+            guard nearMisses, let matcher = prepared.matcher ?? self.matcher(for: context) else { return spelled }
+            return matcher.apply(to: spelled, in: context.place)
         }
         let ruled = trace.measure("rules") { rules.apply(to: matched, in: context.place) }
         let revision = trace.measure("code words") { codeWords.apply(to: ruled, in: context.place) }

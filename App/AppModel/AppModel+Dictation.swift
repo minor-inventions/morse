@@ -51,9 +51,8 @@ extension AppModel {
         }
     }
 
-    /// Reads the app in front now, then finds its project's words and gets
-    /// the speech model ready for them while the user talks, so neither the
-    /// scan nor the word checker's setup lands between key release and paste.
+    /// Reads the app in front now, then finds and indexes its project's words
+    /// and warms the speech model while the user talks.
     func lookUpContext() {
         let front = FrontApp.current()
         place = Place(front)
@@ -73,23 +72,25 @@ extension AppModel {
         let log = log
         // Code names near the cursor (ADR 0017), never from a password field or under secure input.
         let nearby: (@Sendable () -> String?)? = passwordField || secureInput ? nil : { @Sendable in NearbyText.read() }
-        context = Task.detached {
+        answerContext = nil
+        preparedContext = Task.detached {
             let started = ContinuousClock.now
             let context = await Context.lookUp(front, with: lookup, nearby: nearby)
             // Also when there's no project: switching back from a terminal changes the list.
-            await pipeline?.prepare(context)
+            let prepared = await pipeline?.prepare(context) ?? PreparedContext(context)
             if !context.words.entries.isEmpty {
                 // Counts and times only: never which project or which names.
                 log.info(
                     "context words: \(context.words.entries.count, privacy: .public) ready in \(started.duration(to: .now).milliseconds, privacy: .public) ms"
                 )
             }
-            return context
+            return prepared
         }
     }
 
     func micFailed(_ message: String, take: Int) {
         guard take == self.take, phase == .listening || phase == .working else { return }
+        preparedContext = nil
         trigger.reset()
         keyMonitor.catchEscape(false)
         timer?.cancel()
@@ -101,6 +102,7 @@ extension AppModel {
     func cancel() {
         dropSpeculation()
         guard phase == .listening else { return }
+        preparedContext = nil
         let recorder = recorder
         audio.async { _ = recorder.stop() }
         trigger.reset()
@@ -165,22 +167,25 @@ extension AppModel {
     func transcribe(_ samples: [Float], cut: Int, edges: SpokenEdges? = nil, transcript: String? = nil) async {
         let trace = trace
         // Not working any more if the mic failed to start: keep that message.
-        guard phase == .working, let pipeline = pipeline() else { return }
+        guard phase == .working else { return }
+        let lookup = preparedContext
+        preparedContext = nil
+        guard let pipeline = pipeline() else { return }
         do {
             // Usually ready long before the key comes up. After a quick tap it
             // may not be: paste on time without the project's words.
-            var context = Context(place: place)
-            if let lookup = self.context {
+            var prepared = PreparedContext(Context(place: place))
+            if let lookup {
                 let ready = await trace.measure("context") {
                     await Context.ready(lookup, within: Self.longestContextWait)
                 }
-                if let ready { context = ready } else { log.info("context words weren't ready; pasted without them") }
+                if let ready { prepared = ready } else { log.info("context words weren't ready; pasted without them") }
             }
             // A password, or anything said under the front app's secure input, never goes to a provider.
             let secret = secureInput || passwordField || SecureInput.isSecret(front: frontApp)
             if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
             let result = try await pipeline.run(
-                samples, context: context, mode: Mode(cleanup, secret: secret), trace: trace, edges: edges,
+                samples, prepared: prepared, mode: Mode(cleanup, secret: secret), trace: trace, edges: edges,
                 routing: Routing(start: start),
                 transcript: transcript,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted() } })
@@ -202,6 +207,8 @@ extension AppModel {
                 status = "Didn't catch any words."
                 openWindow()
             case .ask(let question):
+                // Barge-in still uses the lookup's words, even if they arrived after the deadline.
+                if let lookup { answerContext = Task { await lookup.value.context } }
                 turn?.mark(.transcribed)
                 turn?.mark(.routed)
                 ask(question)

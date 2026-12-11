@@ -163,9 +163,10 @@ final class AppModel {
     let log = Log.make("app")
     /// Finds the project Claude Code is working on in the terminal in front.
     let projectLookup = ProjectLookup()
-    /// What was in front when the key went down, with its project's words,
-    /// looked up while the user talks.
-    var context: Task<Context, Never>?
+    /// The recording's context and matcher, prepared while the user talks.
+    var preparedContext: Task<PreparedContext, Never>?
+    /// The same context's words for listening over an answer.
+    var answerContext: Task<Context, Never>?
     /// What kind of place was in front, known at once: if the project's words
     /// aren't ready in time, rules still run in a terminal.
     var place = Place.prose
