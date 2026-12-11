@@ -3,7 +3,7 @@ import MorseModels
 import MorseSpeech
 import SwiftUI
 
-/// The Morse window: Home (what you said), then the settings, in a sidebar like System Settings.
+/// The window and each split column get separate top safe areas from SwiftUI.
 struct SettingsView: View {
     enum Section: String, CaseIterable, Identifiable {
         // "shortcuts" is the saved name of the Keys page: kept, so the window reopens there.
@@ -45,6 +45,7 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 560, minHeight: 340)
+        .ignoresSafeArea(.container, edges: .top)
         .toolbarBackground(.hidden, for: .windowToolbar)
         .background(SettingsWindowStyle())
     }
@@ -125,7 +126,6 @@ private struct SettingsPage<Content: View>: View {
                 PageTitle(title: title)
                     .padding(.horizontal, inset)
                     .padding(.top, Look.pageTop)
-                // Limit the width so the grouped form stays aligned with the page title.
                 content
                     .scrollContentBackground(.hidden)
                     .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)

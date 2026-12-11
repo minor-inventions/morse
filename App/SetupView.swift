@@ -46,7 +46,6 @@ struct SetupView: View {
             .padding(.horizontal, inset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .ignoresSafeArea(.container, edges: .top)
         .background(Look.paper)
         .foregroundStyle(Look.ink)
         .toolbar(removing: .title)
