@@ -8,7 +8,7 @@ import MorseOverlay
 /// key to its end: each question and what the user heard of its answer, the board and page
 /// left up, and how loud the user was. In memory only: never written to disk or logged (logs
 /// get counts). Local history (ADR 0013, 0026) keeps working on its own.
-public struct Conversation: Sendable {
+public struct Conversation: Identifiable, Sendable {
     /// How many earlier exchanges go to the brain, newest first: Savi's pick, call 4.
     public static let sent = 6
     /// About how many tokens of history go, at most (call 4); whole exchanges are dropped.
@@ -23,6 +23,7 @@ public struct Conversation: Sendable {
         case windowPassed, closer, passed, frontApp, dictation, escape, idle, full, failed
     }
 
+    public let id = UUID()
     /// Every exchange so far, oldest first, up to `longest`.
     public private(set) var exchanges: [Exchange] = []
     /// The board the last answer left up, for the next to add to.
@@ -60,10 +61,11 @@ public struct Conversation: Sendable {
         return question
     }
 
-    /// The answer is over: keeps what was heard, and what it left up.
-    public mutating func add(_ question: String, _ answer: AssistantTurn.Answer, at time: Double) {
+    /// Keeps what was heard and left up, even after interruption, if this is still its conversation.
+    public mutating func add(_ question: String, _ answer: AssistantTurn.Answer, at time: Double, from owner: ID) {
+        guard id == owner else { return }
         active = time
-        board = answer.board
+        if let board = answer.board { self.board = board }
         if answer.canvas { page = true }
         guard !answer.passed else { return }
         var heard = answer.heard

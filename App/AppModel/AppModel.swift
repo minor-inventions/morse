@@ -196,9 +196,9 @@ final class AppModel {
     /// The look at the front window for this question (ADR 0025), started at key-down for
     /// the assistant key, after routing for the wake word.
     var screen: Task<Screen?, Never>?
-    /// The question being answered, and the speaker playing it: cancelled to stop.
-    var answering: Task<Void, Never>?
-    var speaker: Speaker?
+    /// The active answer. Its speaker identifies callbacks from this answer.
+    var activeAnswer: (speaker: Speaker, task: Task<Void, Never>)?
+    var speaker: Speaker? { activeAnswer?.speaker }
     /// Where the assistant's marks are drawn (ADR 0028): no window until the first mark,
     /// and the marks of the answer being spoken.
     let overlay = OverlayCanvas()

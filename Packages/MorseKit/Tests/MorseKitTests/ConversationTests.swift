@@ -125,10 +125,10 @@ private final class StallingOutput: AudioOutput {
     func trims() {
         #expect(Conversation.sent == 6 && Conversation.tokens == 3_000)
         var conversation = Conversation(at: 0)
-        for n in 1...9 { conversation.add("q\(n)", answer("a\(n)"), at: Double(n)) }
+        for n in 1...9 { conversation.add("q\(n)", answer("a\(n)"), at: Double(n), from: conversation.id) }
         #expect(conversation.history.map(\.question) == ["q4", "q5", "q6", "q7", "q8", "q9"])
         let long = String(repeating: "word ", count: 1_000)  // ~1,250 tokens each
-        for n in 10...12 { conversation.add("q\(n)", answer(long), at: Double(n)) }
+        for n in 10...12 { conversation.add("q\(n)", answer(long), at: Double(n), from: conversation.id) }
         #expect(conversation.history.map(\.question) == ["q11", "q12"])
         #expect(conversation.exchanges.count == 12)
     }
@@ -136,10 +136,47 @@ private final class StallingOutput: AudioOutput {
     @Test("An answer cut off says so; one cut off before a word still counts; a pass isn't kept")
     func interrupted() {
         var conversation = Conversation(at: 0)
-        conversation.add("q1", answer("It has two plans.", stopped: true), at: 1)
-        conversation.add("q2", answer("", stopped: true), at: 2)
-        conversation.add("q3", answer("", passed: true), at: 3)
+        let owner = conversation.id
+        conversation.add("q1", answer("It has two plans.", stopped: true), at: 1, from: owner)
+        conversation.add("q2", answer("", stopped: true), at: 2, from: owner)
+        conversation.add("q3", answer("", passed: true), at: 3, from: owner)
         #expect(conversation.exchanges.map(\.answer) == ["It has two plans. (interrupted)", "(interrupted)"])
+    }
+
+    @Test(
+        "An interrupted answer carries into a follow-up only in its own conversation",
+        arguments: [true, false], [true, false])
+    func interruptedCompletion(sameConversation: Bool, canvas: Bool) {
+        var conversation = Conversation(at: 0)
+        let owner = conversation.id
+        if !sameConversation { conversation = Conversation(at: 0) }
+        var stopped = answer("First, the overview.", stopped: true)
+        var board = Visual.Builder()
+        _ = board.add([.board(.flow, title: "Overview", unit: nil), .node(id: "a", label: "Start")])
+        stopped.board = canvas ? nil : board
+        stopped.canvas = canvas
+
+        conversation.add("What am I looking at?", stopped, at: 1, from: owner)
+        let followUp = conversation.question("What comes next?", screen: nil, capabilities: Capabilities())
+        let exchange = Exchange(question: "What am I looking at?", answer: "First, the overview. (interrupted)")
+        #expect(followUp.history == (sameConversation ? [exchange] : []))
+        #expect(conversation.board?.kind == (sameConversation && !canvas ? .flow : nil))
+        #expect(conversation.page == (sameConversation && canvas))
+        #expect(conversation.active == (sameConversation ? 1 : 0))
+    }
+
+    @Test("Stopping before the answer starts keeps the pictures from the previous turn")
+    func interruptedBeforeAnswering() {
+        var conversation = Conversation(at: 0)
+        var board = Visual.Builder()
+        _ = board.add([.board(.flow, title: "Overview", unit: nil), .node(id: "a", label: "Start")])
+        conversation.board = board
+        conversation.page = true
+
+        conversation.add("Another question", answer("", stopped: true), at: 1, from: conversation.id)
+        #expect(conversation.history.last?.answer == "(interrupted)")
+        #expect(conversation.board?.kind == .flow)
+        #expect(conversation.page)
     }
 
     @Test("The screen goes with the newest question only, and once if it hasn't changed")
@@ -148,7 +185,7 @@ private final class StallingOutput: AudioOutput {
         var conversation = Conversation(at: 0)
         let first = conversation.question("What's this?", screen: screen, capabilities: Capabilities())
         #expect(first.history.isEmpty && !first.screenUnchanged)
-        conversation.add("What's this?", answer("A pricing page."), at: 1)
+        conversation.add("What's this?", answer("A pricing page."), at: 1, from: conversation.id)
         let second = conversation.question("Which is cheaper?", screen: screen, capabilities: Capabilities())
         #expect(second.screenUnchanged)
         #expect(second.history == [Exchange(question: "What's this?", answer: "A pricing page.")])
@@ -164,7 +201,7 @@ private final class StallingOutput: AudioOutput {
         var conversation = Conversation(at: 0)
         #expect(conversation.over(at: 299) == nil)
         #expect(conversation.over(at: 300) == .idle)
-        for n in 1...20 { conversation.add("q", answer("a"), at: Double(n)) }
+        for n in 1...20 { conversation.add("q", answer("a"), at: Double(n), from: conversation.id) }
         #expect(conversation.over(at: 21) == .full)
     }
 }
