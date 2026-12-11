@@ -197,6 +197,79 @@ nothing about updates. Its app-specific password can also read your iCloud mail,
 and calendars, though; if that worries you, revoke it at account.apple.com and make a new
 one with step 2.
 
+## Copies of the keys in GitHub
+
+Beta releases will be built by GitHub Actions, which can't type the release keychain's
+password. So copies of the keys live as secrets in the `beta-release` environment of
+`minor-inventions/morse`, which only jobs on `main` can use, and `main` takes changes only
+through pull requests. Why, and what a leak would cost: `docs/adr/0048-copies-of-the-release-keys-live-in-a-github-envi.md`.
+
+You do all of this yourself, on the Mac mini, in Terminal, in `~/morse`. Nothing is pasted
+into chat; the commands send each value straight to GitHub. No agent runs these.
+
+1. Check `gh` is logged in as you, and that the release keychain holds exactly one signing
+   identity, the Developer ID one (it asks for the keychain's password):
+
+   ```bash
+   gh auth status
+   security unlock-keychain ~/Library/Keychains/morse-release.keychain-db
+   security find-identity -v -p codesigning ~/Library/Keychains/morse-release.keychain-db
+   ```
+
+2. The Developer ID identity and the update key. macOS may ask whether `security` and
+   `generate_keys` may export the keys: click Allow (not Always Allow). The `.p12`'s
+   password is made up on the spot and never shown; both files are deleted at the end:
+
+   ```bash
+   d=$(mktemp -d); pw=$(openssl rand -base64 24)
+   security export -k ~/Library/Keychains/morse-release.keychain-db -t identities -f pkcs12 -P "$pw" -o "$d/devid.p12"
+   base64 -i "$d/devid.p12" | gh secret set DEVELOPER_ID_P12_BASE64 --env beta-release --repo minor-inventions/morse
+   printf %s "$pw" | gh secret set DEVELOPER_ID_P12_PASSWORD --env beta-release --repo minor-inventions/morse
+   .build/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -x "$d/sparkle"
+   gh secret set SPARKLE_EDDSA_PRIVATE_KEY --env beta-release --repo minor-inventions/morse < "$d/sparkle"
+   rm -rf "$d"; unset pw d
+   security lock-keychain ~/Library/Keychains/morse-release.keychain-db
+   ```
+
+   If `generate_keys` is missing, run `just build` once first.
+
+3. An App Store Connect API key, for notarization. In App Store Connect → Users and Access
+   → Integrations → App Store Connect API → Team Keys, add a key named "Morse beta
+   notarization" with the **Developer** role. Download the `.p8` (Apple lets you download it
+   only once), and note the Key ID beside it and the Issuer ID above the list. Then, with
+   the real file name:
+
+   ```bash
+   gh secret set APPLE_API_KEY_P8 --env beta-release --repo minor-inventions/morse < ~/Downloads/AuthKey_XXXXXXXXXX.p8
+   gh secret set APPLE_API_KEY_ID --env beta-release --repo minor-inventions/morse
+   gh secret set APPLE_API_ISSUER_ID --env beta-release --repo minor-inventions/morse
+   ```
+
+   The last two ask you to paste the value. Save the `.p8` in your password manager, then
+   delete it from Downloads.
+
+4. A token that can publish to `morse-releases`. On github.com → Settings → Developer
+   settings → Fine-grained tokens → Generate new token: resource owner `minor-inventions`,
+   expiration 90 days, only `morse-releases`, Repository permissions → Contents: Read and
+   write. If the org asks to approve it, approve it under the org's Settings → Personal access
+   tokens. Then paste it when this asks:
+
+   ```bash
+   gh secret set RELEASES_TOKEN --env beta-release --repo minor-inventions/morse
+   ```
+
+   Put its expiry date in your calendar: beta publishing stops when it runs out.
+
+5. Check all seven names are there (this shows names and dates, never values):
+
+   ```bash
+   gh secret list --env beta-release --repo minor-inventions/morse
+   ```
+
+**If any of these leak**: revoke the API key in App Store Connect and the token on
+github.com, then repeat steps 3 and 4. Talk to an agent before revoking the Developer ID
+identity, and see ADR 0048 for the update key, which can't simply be swapped.
+
 ## Each release
 
 1. Be on `main`, up to date, with nothing uncommitted.
