@@ -1,12 +1,12 @@
 ---
 name: pr
-description: Open a pull request on saviii/morse with a body Savi can judge without reading code - what changed for the user, evidence like screenshots, and a one-line risk call. Use when work is ready to ship, or someone says "open a PR", "ship it" or "write the PR".
+description: Open a pull request on saviii/morse with a body reviewers can assess without reading code - what changed for the user, evidence like screenshots, and a one-line risk call. Use when work is ready to ship, or someone says "open a PR", "ship it" or "write the PR".
 ---
 
 # PR
 
-Savi approves every PR and he doesn't read Swift. The body has to let him decide in a
-minute: what changed for the person using Morse, proof that it works, and how risky it is.
+Write for reviewers who may not read Swift. Give them what changed for the person using
+Morse, proof that it works, and how risky it is.
 
 ## Before opening
 
@@ -63,5 +63,6 @@ Closes #<ticket>
 
 ## After opening
 
-Give Savi the PR link and the one-line risk call. Merge only when he approves. Use
+Share the PR link and the one-line risk call. Follow the merge authorization and
+verification rules in [AGENTS.md](../../../AGENTS.md#rules). Use
 `gh pr merge <N> --repo saviii/morse --squash --delete-branch`, then run `just check` on `main`.

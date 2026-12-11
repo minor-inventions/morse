@@ -4,9 +4,8 @@ Open-source macOS voice assistant. Today: hold ⌥Space and talk (or tap it, tal
 again), and the text is pasted into the app in front. Where it's going: `VISION.md`. The
 plan and the reasoning: `docs/PLAN.md`.
 
-Savi Singh owns the product and approves every PR; he's not an engineer, so explain
-results in plain language with proof (screenshots, numbers). AI agents write the code. Claude
-acts as CTO: builds, and gives honest product advice, including "no".
+Savi Singh owns the product. Explain results in plain language with proof (screenshots, numbers).
+AI agents write the code. Claude acts as CTO, builds, and gives honest product advice, including "no".
 
 ## Commands
 
@@ -142,7 +141,8 @@ measured.
   it's safe>` comment next to it (checked by `just guards`).
 - **Git.** Branch and PR for everything; a hook blocks pushes to `main` and force-pushes
   (`.claude/hooks/git-guardrails.sh`, tested by `scripts/test-guardrails.sh`). The pre-push
-  hook runs `just check`. Plain commit messages, no `Co-Authored-By` trailers.
+  hook runs `just check`. Use plain commit messages without `Co-Authored-By` trailers.
+  A maintainer with merge access can authorize a merge after review and verification, subject to GitHub's branch rules.
 - **Writing** for people (README, PRs, release notes) goes through the `write-like-a-person`
   skill (user-level). Build logs go on savi.fyi via `debrief`; never mention job interviews.
 - **Keep this file under 150 lines.** Procedures belong in skills; rules that can be checked
