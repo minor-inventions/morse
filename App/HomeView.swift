@@ -3,7 +3,7 @@ import MorseInsert
 import SwiftUI
 
 /// Home in the Morse window: what you said in the last week, newest first, with the
-/// history switch and Clear History under the heading.
+/// history switch and Clear History kept at the foot of the window.
 /// Select a row for its Copy button; right-click and ⌘C copy too.
 struct HomeView: View {
     @Bindable var model: AppModel
@@ -20,33 +20,41 @@ struct HomeView: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    Text("What you said")
-                        .font(Look.display)
-                        .tracking(Look.displayTracking)
-                        .foregroundStyle(Look.ink)
-                        .accessibilityAddTraits(.isHeader)
-                        .id("top")
-                    historyControls
-                    if entries.isEmpty {
-                        empty
-                    } else {
-                        let matches = HistorySearch(model.recent, query: query, calendar: calendar)
+            let matches = HistorySearch(model.recent, query: query, calendar: calendar)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 16) {
+                    PageTitle(title: "History").fixedSize()
+                    if !entries.isEmpty {
+                        Spacer(minLength: 0)
                         search(matches, scroll: scroll)
-                        if matches.days.isEmpty {
+                            .frame(maxWidth: 300)
+                    }
+                }
+                .padding(.top, Look.pageTop)
+                .padding(.bottom, 16)
+
+                ScrollView {
+                    Group {
+                        if entries.isEmpty {
+                            empty
+                        } else if matches.days.isEmpty {
                             Text("No matches").foregroundStyle(Look.quiet)
                         } else {
                             rows(matches, scroll: scroll)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+                    .id("top")
                 }
-                .frame(maxWidth: Look.pageWidth, alignment: .leading)
-                .padding(.horizontal, Look.pageInset)
-                .padding(.top, Look.pageTop)
-                .padding(.bottom, 32)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentMargins(.horizontal, 12, for: .scrollContent)
+                .padding(.horizontal, -12)
+                historyControls
             }
+            .frame(maxWidth: Look.pageWidth, alignment: .leading)
+            .padding(.horizontal, Look.pageInset)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Look.paper)
         .foregroundStyle(Look.ink)
@@ -59,15 +67,21 @@ struct HomeView: View {
 
     /// The switch and the button: nothing else about history is a setting.
     private var historyControls: some View {
-        HStack(spacing: 16) {
-            Toggle("Keep the last 7 days on this Mac", isOn: $model.keepHistory)
-                .foregroundStyle(Look.quiet)
-            Spacer(minLength: 0)
-            Button("Clear History…") { confirmingClear = true }
-                .disabled(entries.isEmpty)
+        VStack(spacing: 12) {
+            Hairline()
+            HStack(spacing: 12) {
+                Toggle("Keep the last 7 days on this Mac", isOn: $model.keepHistory)
+                    .foregroundStyle(Look.quiet)
+                Spacer(minLength: 0)
+                Button("Clear History…") { confirmingClear = true }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(Look.quiet)
+                    .fixedSize()
+                    .disabled(entries.isEmpty)
+            }
+            .font(.callout)
         }
-        .font(.system(size: 13))
-        .padding(.top, -16)
+        .padding(.bottom, 16)
         .confirmationDialog("Clear your history?", isPresented: $confirmingClear) {
             Button("Clear History", role: .destructive) {
                 selected = nil
@@ -106,17 +120,22 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .keyboardShortcut("f")
             .help("Find (⌘F)")
-            TextField("Search by words or app", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .autocorrectionDisabled()
-                .focused($focus, equals: .search)
-                .help("Press Return to select the first match, then use ↑ or ↓ to choose and ⌘C to copy.")
-                .onSubmit { move(.down, in: matches, scroll: scroll, from: nil) }
-                .onKeyPress(.downArrow) {
-                    move(.down, in: matches, scroll: scroll, from: nil)
-                    return .handled
-                }
-                .onExitCommand { query = "" }
+            .foregroundStyle(Look.quiet)
+            TextField(
+                "Search by words or app", text: $query,
+                prompt: Text("Search by words or app").foregroundStyle(Look.quiet)
+            )
+            .textFieldStyle(.plain)
+            .font(.body)
+            .autocorrectionDisabled()
+            .focused($focus, equals: .search)
+            .help("Press Return to select the first match, then use ↑ or ↓ to choose and ⌘C to copy.")
+            .onSubmit { move(.down, in: matches, scroll: scroll, from: nil) }
+            .onKeyPress(.downArrow) {
+                move(.down, in: matches, scroll: scroll, from: nil)
+                return .handled
+            }
+            .onExitCommand { query = "" }
             if !query.isEmpty {
                 Button("Clear search", systemImage: "xmark.circle.fill") {
                     query = ""
@@ -124,19 +143,26 @@ struct HomeView: View {
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)
+                .foregroundStyle(Look.quiet)
             }
         }
-        .padding(.top, -16)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 34)
+        .modifier(EditingSurface(focused: focus == .search))
     }
 
     private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy) -> some View {
-        VStack(alignment: .leading, spacing: Look.rowGap) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(matches.days) { day in
-                dayHeading(day.id)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Look.quiet)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, 16)
+                HStack(spacing: 12) {
+                    dayHeading(day.id)
+                        .font(Look.section)
+                        .fixedSize()
+                        .accessibilityAddTraits(.isHeader)
+                    Hairline()
+                }
+                .padding(.top, day.id == matches.days.first?.id ? 0 : 16)
+                .padding(.bottom, 4)
                 ForEach(day.entries) { entry in
                     Row(
                         entry: entry, selected: entry.id == selected, keyboardFocus: focus == .results,
@@ -163,7 +189,6 @@ struct HomeView: View {
                 }
             }
         }
-        .padding(.horizontal, -16)
         .focusable()
         .focused($focus, equals: .results)
         .focusEffectDisabled()
@@ -204,50 +229,61 @@ private struct Row: View {
     let copy: () -> Void
     let makeBrief: () -> Void
 
+    @State private var hovered = false
+    @Environment(\.colorSchemeContrast) private var contrast
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 24) {
-            Text(entry.date, format: .dateTime.hour().minute())
-                .font(.system(size: 13).monospacedDigit())
-                .foregroundStyle(Look.quiet)
-                .frame(width: 64, alignment: .leading)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(entry.text)
-                    .font(Look.reading)
-                    .lineSpacing(Look.readingLeading)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                // A question to the assistant: its answer under it.
-                if let answer = entry.answer {
-                    Text(answer)
-                        .font(Look.reading)
-                        .foregroundStyle(Look.quiet)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                HStack {
-                    Text(entry.app.isEmpty ? "Unknown app" : entry.app)
-                        .foregroundStyle(Look.quiet)
-                    if selected, entry.answer == nil {
-                        Button("Make Brief…", action: makeBrief)
-                            .buttonStyle(.link)
-                    }
-                }
-                .font(.system(size: 12))
+        VStack(alignment: .leading, spacing: 6) {
+            transcript(entry.text)
+            if let answer = entry.answer {
+                transcript(answer).foregroundStyle(Look.quiet)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 0)
-            Button("Copy", action: copy)
-                .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
-                .opacity(selected ? 1 : 0)
-                .disabled(!selected)
-                .accessibilityHidden(!selected)
+            HStack(spacing: 8) {
+                Text(entry.app.isEmpty ? "Unknown app" : entry.app)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text("·").accessibilityHidden(true)
+                Text(entry.date, format: .dateTime.hour().minute())
+                    .monospacedDigit()
+                    .fixedSize()
+                Spacer(minLength: 0)
+                if selected && entry.answer == nil {
+                    Button("Make Brief…", action: makeBrief)
+                }
+                Button("Copy", action: copy)
+                    .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
+                    .opacity(selected || hovered ? 1 : 0)
+                    .disabled(!selected && !hovered)
+                    .accessibilityHidden(!selected)
+            }
+            .font(.callout)
+            .foregroundStyle(Look.quiet)
+            .controlSize(.regular)
+            .frame(minHeight: 24)
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
-        .background(selected ? Look.paper2 : .clear, in: .rect(cornerRadius: 6))
+        .padding(12)
+        .background(selected ? Look.paper2 : hovered ? Look.hover : .clear, in: .rect(cornerRadius: 10))
+        .overlay {
+            if selected {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(contrast == .increased ? Look.quiet : Look.rule, lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+        }
+        .padding(.horizontal, -12)
         .contentShape(.rect)
+        .onHover { hovered = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(named: "Copy", copy)
+    }
+
+    private func transcript(_ text: String) -> some View {
+        Text(text)
+            .font(Look.reading)
+            .lineSpacing(Look.readingLeading)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

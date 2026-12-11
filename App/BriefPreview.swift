@@ -10,10 +10,16 @@ struct BriefPreview: View {
     @FocusState private var editing: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Look.rowGap) {
-            Text("Coding brief")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("Coding brief")
+                    .font(Look.section)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Text("Edits aren’t saved.")
+                    .font(.callout)
+                    .foregroundStyle(Look.quiet)
+            }
             TextEditor(text: $text)
                 .font(Look.reading)
                 .lineSpacing(Look.readingLeading)
@@ -21,20 +27,25 @@ struct BriefPreview: View {
                 .autocorrectionDisabled()
                 .focused($editing)
                 .accessibilityLabel("Coding brief")
-                .frame(height: 180)
-                .padding(8)
-                .background(Look.paper2, in: .rect(cornerRadius: 6))
-            HStack {
-                Text("Edits aren’t saved.")
-                    .foregroundStyle(Look.quiet)
+                .frame(minHeight: 144, idealHeight: 168, maxHeight: 180)
+                .padding(.vertical, 12)
+                .padding(.horizontal, 8)
+                .background(Look.paper, in: .rect(cornerRadius: 6))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(Look.rule).allowsHitTesting(false)
+                }
+            HStack(spacing: 8) {
                 Spacer()
                 Button("Close", action: close)
                 Button("Copy Brief") { Inserter.copy(text) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Look.accent)
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(text.allSatisfy(\.isWhitespace))
             }
         }
-        .padding(.horizontal, 16)
+        .padding(12)
+        .background(Look.paper2, in: .rect(cornerRadius: 12))
         .onAppear {
             text = CodingBrief.draft(for: entry) ?? ""
             editing = true

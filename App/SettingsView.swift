@@ -27,7 +27,7 @@ struct SettingsView: View {
             case .shortcuts: "keyboard"
             case .speech: "waveform"
             case .words: "character.book.closed"
-            case .cleanup: "wand.and.stars"
+            case .cleanup: "text.alignleft"
             case .assistant: "bubble.left.and.text.bubble.right"
             }
         }
@@ -50,11 +50,27 @@ struct SettingsView: View {
 
     private var settings: some View {
         NavigationSplitView {
-            List(Section.allCases, selection: Binding($section)) { section in
-                Label(section.title, systemImage: section.symbol)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 8) {
+                    Mark.idle.view(height: 18)
+                        .accessibilityHidden(true)
+                    Text("Morse")
+                        .font(.system(size: 22, design: .serif))
+                }
+                .foregroundStyle(Look.ink)
+                .padding(.leading, 20)
+                .padding(.top, Look.pageTop)
+                List(selection: Binding($section)) {
+                    destination(.home)
+                    SwiftUI.Section("Settings") {
+                        ForEach(Section.allCases.filter { $0 != .home }) { destination($0) }
+                    }
+                }
+                .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
             }
+            .navigationSplitViewColumnWidth(min: 154, ideal: 196, max: 260)
             .toolbar(removing: .sidebarToggle)
-            .scrollContentBackground(.hidden)
             .background(Look.paper2)
         } detail: {
             Group {
@@ -73,6 +89,13 @@ struct SettingsView: View {
             .toolbar(removing: .title)
         }
     }
+
+    private func destination(_ item: Section) -> some View {
+        Label(item.title, systemImage: item.symbol)
+            .font(.body.weight(item == section ? .semibold : .regular))
+            .padding(.vertical, 4)
+            .tag(item)
+    }
 }
 
 /// A settings page in Morse's look: its heading where Home's is, then the page's
@@ -88,16 +111,13 @@ private struct SettingsPage<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(Look.display)
-                .tracking(Look.displayTracking)
-                .foregroundStyle(Look.ink)
-                .accessibilityAddTraits(.isHeader)
+            PageTitle(title: title)
                 .padding(.horizontal, Look.pageInset)
                 .padding(.top, Look.pageTop)
             // A grouped form centers itself in whatever width it gets: give it only the
             // page's width, from the left edge, so it can't drift right.
             content
+                .foregroundStyle(Look.ink, Look.quiet)
                 .scrollContentBackground(.hidden)
                 .contentMargins(.horizontal, Look.pageInset - Look.formMargin, for: .scrollContent)
                 .frame(maxWidth: Look.pageWidth + 2 * Look.pageInset, maxHeight: .infinity, alignment: .topLeading)
@@ -136,7 +156,7 @@ struct ShortcutField: View {
             }
             if let refusal {
                 Text(refusal)
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(.red)
                     .accessibilityAddTraits(.updatesFrequently)
             }
@@ -217,12 +237,12 @@ struct SpeechModelSettings: View {
             Picker("Speech model", selection: choice) {
                 ForEach(SpeechModel.all) { model in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.name)
+                        Text(model.name).font(.headline)
                         Text("\(model.purpose) About \(model.megabytes) MB.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.callout)
+                            .foregroundStyle(Look.quiet)
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 6)
                     .tag(model)
                 }
             }
@@ -260,8 +280,8 @@ struct CleanupSettingsView: View {
                 Text(
                     "Fixes grammar and cuts repeats, nothing added. When on, a dictation with fillers, repeats or corrections is sent to the provider you pick below, which adds a moment. Anything else is pasted right away and not sent."
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.callout)
+                .foregroundStyle(Look.quiet)
                 .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -287,8 +307,8 @@ struct CleanupSettingsView: View {
             if let provider = settings.provider {
                 if let note = provider.note {
                     Text(note)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.callout)
+                        .foregroundStyle(Look.quiet)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if provider.editableAddress {
@@ -303,7 +323,7 @@ struct CleanupSettingsView: View {
                 if settings.hasKey {
                     LabeledContent("API key") {
                         HStack {
-                            Text("Saved in your Keychain").foregroundStyle(.secondary)
+                            Text("Saved in your Keychain").foregroundStyle(Look.quiet)
                             Button("Remove") { remove() }
                         }
                     }
@@ -335,8 +355,8 @@ struct CleanupSettingsView: View {
 
     private var footer: some View {
         Text("Your words go only to \(settings.destination), as text. Nothing else is sent.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.callout)
+            .foregroundStyle(Look.quiet)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -348,9 +368,9 @@ struct CleanupSettingsView: View {
                 ForEach(provider.models) { model in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.name)
-                        Text(model.purpose).font(.caption).foregroundStyle(.secondary)
+                        Text(model.purpose).font(.callout).foregroundStyle(Look.quiet)
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 6)
                     .tag(Optional(model.id))
                 }
             }

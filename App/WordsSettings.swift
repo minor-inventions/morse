@@ -19,15 +19,32 @@ struct WordsSettings: View {
 
     var body: some View {
         Form {
-            Section("Try a phrase") {
-                TextField("Code spelling", text: $sample, prompt: Text("Type the words you’d say"))
-                if let vocabulary, !blank(sample) {
-                    Text(verbatim: vocabulary.list.spell(sample))
-                        .foregroundStyle(Look.ink)
-                        .textSelection(.enabled)
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField(
+                        "Code spelling", text: $sample,
+                        prompt: Text("Type the words you’d say").foregroundStyle(Look.quiet)
+                    )
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .font(Look.reading)
+                    if let vocabulary, !blank(sample) {
+                        Hairline()
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Code spelling").font(.callout).foregroundStyle(Look.quiet)
+                            Text(verbatim: vocabulary.list.spell(sample))
+                                .font(Look.reading.weight(.medium))
+                                .foregroundStyle(Look.ink)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
+                .padding(.vertical, 6)
+            } header: {
+                Text("Try a phrase").font(Look.section)
             }
-            Section("Your words") {
+            Section {
                 ForEach(vocabulary?.words.entries ?? [], id: \.said) { entry in
                     WordRow(
                         entry: entry, save: { save($0, replacing: entry.said) }, remove: { remove(entry, from: words) })
@@ -35,27 +52,33 @@ struct WordsSettings: View {
                 HStack {
                     TextField("What you say", text: $newSaid, prompt: Text("What you say"))
                         .focused($newFocused)
-                    Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                    Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
                     TextField("How it's written", text: $newWritten, prompt: Text("How it's written"))
                     Button("Add", action: add)
+                        .frame(width: 52)
                         .disabled(blank(newSaid) || blank(newWritten))
                 }
                 .labelsHidden()
                 .onSubmit(add)
+            } header: {
+                Text("Your words").font(Look.section)
             }
             if let fixes = vocabulary?.learned.entries, !fixes.isEmpty {
-                Section("Learned") {
+                Section {
                     ForEach(fixes, id: \.said) { entry in
                         HStack {
                             Text(entry.said)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                            Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
                             Text(entry.written)
+                                .fontWeight(.medium)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             RemoveButton { forget(entry) }
                         }
                         .textSelection(.enabled)
                     }
+                } header: {
+                    Text("Learned").font(Look.section)
                 }
             }
             if let problem {
@@ -148,8 +171,8 @@ private struct WordRow: View {
     var body: some View {
         HStack {
             TextField("What you say", text: $said).focused($field, equals: .said)
-            Image(systemName: "arrow.right").foregroundStyle(.secondary)
-            TextField("How it's written", text: $written).focused($field, equals: .written)
+            Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
+            TextField("How it's written", text: $written).fontWeight(.medium).focused($field, equals: .written)
             RemoveButton {
                 done = true
                 remove()
@@ -190,6 +213,8 @@ private struct RemoveButton: View {
             Image(systemName: "minus.circle")
         }
         .buttonStyle(.borderless)
+        .frame(width: 52)
+        .foregroundStyle(Look.quiet)
         .help("Remove")
         .accessibilityLabel("Remove")
     }
