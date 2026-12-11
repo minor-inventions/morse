@@ -5,4 +5,3 @@
 # logic into MorseKit, where it can be tested.
 425 Packages/MorseKit/Tests/MorseKitTests/ProjectWordsTests.swift
 497 App/SettingsView.swift
-418 App/StatusView.swift

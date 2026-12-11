@@ -10,8 +10,8 @@ struct WordsSettings: View {
     var words = Self.snapshotFile(WordFile.standard.url).map(WordFile.init) ?? .standard
     var learned = Self.snapshotFile(LearnedWords.standard.url).map(LearnedWords.init) ?? .standard
 
-    @State private var mine: [WordList.Entry] = []
-    @State private var fixes: [WordList.Entry] = []
+    @State private var vocabulary: LearnedWords.Vocabulary?
+    @State private var sample = ""
     @State private var newSaid = ""
     @State private var newWritten = ""
     @State private var problem: String?
@@ -19,8 +19,16 @@ struct WordsSettings: View {
 
     var body: some View {
         Form {
+            Section("Try a phrase") {
+                TextField("Local spelling", text: $sample, prompt: Text("Type the words you’d say"))
+                if let vocabulary, !blank(sample) {
+                    Text(verbatim: vocabulary.list.spell(sample))
+                        .foregroundStyle(Look.ink)
+                        .textSelection(.enabled)
+                }
+            }
             Section("Your words") {
-                ForEach(mine, id: \.said) { entry in
+                ForEach(vocabulary?.words.entries ?? [], id: \.said) { entry in
                     WordRow(
                         entry: entry, save: { save($0, replacing: entry.said) }, remove: { remove(entry, from: words) })
                 }
@@ -35,7 +43,7 @@ struct WordsSettings: View {
                 .labelsHidden()
                 .onSubmit(add)
             }
-            if !fixes.isEmpty {
+            if let fixes = vocabulary?.learned.entries, !fixes.isEmpty {
                 Section("Learned") {
                     ForEach(fixes, id: \.said) { entry in
                         HStack {
@@ -56,13 +64,13 @@ struct WordsSettings: View {
         }
         .formStyle(.grouped)
         .onAppear(perform: reload)
+        .onDisappear { sample = "" }
         // Pick up edits made in a text editor, and fixes learned while Settings was open.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in reload() }
     }
 
     private func reload() {
-        mine = words.document().entries
-        fixes = learned.load().entries
+        vocabulary = learned.vocabulary(words: words)
     }
 
     private func add() {
