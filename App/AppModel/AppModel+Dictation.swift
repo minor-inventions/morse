@@ -186,7 +186,8 @@ extension AppModel {
                 if let ready { prepared = ready } else { log.info("context words weren't ready; pasted without them") }
             }
             // A password, or anything said under the front app's secure input, never goes to a provider.
-            let secret = secureInput || passwordField || SecureInput.isSecret(front: frontApp)
+            let secure = secureInput || SecureInput.isSecret(front: frontApp)
+            let secret = secure || passwordField
             if cut > 0 { log.info("cut \(cut * 1000 / Audio.sampleRate) ms of quiet off the end") }
             let result = try await pipeline.run(
                 samples, prepared: prepared, mode: Mode(cleanup, secret: secret), trace: trace, edges: edges,
@@ -219,7 +220,7 @@ extension AppModel {
                 noteUserLevel(samples)
             case .paste(let text):
                 await paste(
-                    text, seconds: Double(samples.count) / Double(Audio.sampleRate), took: result.took ?? .zero,
+                    text, seconds: Double(samples.count) / Double(Audio.sampleRate), secureAtRelease: secure,
                     cleanup: result.cleanup, by: pipeline.cleanup?.name, backupSent: result.cleanupBackupSent,
                     signals: result.cleanupSignals)
             }

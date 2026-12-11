@@ -5,6 +5,10 @@ import Foundation
 public enum Problem: Equatable, Sendable {
     /// Accessibility is off, so the text was copied instead of pasted.
     case pasteNotAllowed
+    case pasteAppChanged
+    case pasteAppUnknown
+    case privatePasteStopped
+    case privatePasteNotAllowed
     /// The dictation key is a lone modifier (named) and Morse doesn't have Accessibility,
     /// so macOS doesn't pass the key on: holding it does nothing.
     case keyNeedsAccessibility(String)
@@ -47,6 +51,10 @@ public enum Problem: Equatable, Sendable {
     public var message: String {
         switch self {
         case .pasteNotAllowed: "Copied, not pasted. Morse needs Accessibility to paste."
+        case .pasteAppChanged: "Copied: you switched apps."
+        case .pasteAppUnknown: "Copied. Couldn't verify the app."
+        case .privatePasteStopped: "Couldn't verify the original app. Nothing copied or pasted."
+        case .privatePasteNotAllowed: "Nothing copied or pasted. Morse needs Accessibility."
         case .keyNeedsAccessibility(let key): "Allow Accessibility so \(key) reaches Morse."
         case .noSound: "No sound from the microphone."
         case .askedForMic: "Allow the microphone, then try again."
@@ -62,12 +70,13 @@ public enum Problem: Equatable, Sendable {
     /// The button that fixes it, if there's one.
     public var fix: (label: String, action: Fix)? {
         switch self {
-        case .pasteNotAllowed, .keyNeedsAccessibility: ("Allow…", .accessibility)
+        case .pasteNotAllowed, .privatePasteNotAllowed, .keyNeedsAccessibility: ("Allow…", .accessibility)
         case .noSound, .micNotAllowed: ("Open Settings", .microphone)
         case .modelFailed, .modelDidntMatch: ("Settings…", .morseSettings("speech"))
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
         case .assistant: ("Settings…", .morseSettings("assistant"))
-        case .askedForMic, .micWontStart, .transcribeFailed: nil
+        case .askedForMic, .micWontStart, .transcribeFailed, .pasteAppChanged, .pasteAppUnknown, .privatePasteStopped:
+            nil
         }
     }
 }

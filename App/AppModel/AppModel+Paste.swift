@@ -8,15 +8,11 @@ import MorsePipeline
 /// The text lands: pasted (or copied), listed on Home, and maybe kept.
 extension AppModel {
     func paste(
-        _ text: String, seconds: Double, took: Duration, cleanup report: CleanupReport?, by model: String?,
+        _ text: String, seconds: Double, secureAtRelease: Bool, cleanup report: CleanupReport?, by model: String?,
         backupSent: Bool, signals: Set<CleanupGate.Signal>
     )
         async
     {
-        // A password, or anything said under secure input: marked concealed on the
-        // clipboard and never left there, and not kept in the list or history.
-        let secure = secureInput || SecureInput.isSecret(front: frontApp)
-        let secret = secure || passwordField
         // What the popover says after: nothing new, unless cleanup was skipped. The
         // timings are in the log line below.
         var summary = "Ready. \(howTo)"
@@ -46,8 +42,12 @@ extension AppModel {
             )
         case nil: break
         }
-        if Inserter.isAllowed(prompt: false) {
-            trace.measure("paste") { Inserter.paste(text, concealed: secret) }
+        // Keep secure input sticky through transcription, even if it ended during cleanup.
+        let secure = secureAtRelease || SecureInput.isSecret(front: frontApp)
+        let target = PasteTarget(pid: frontApp?.pid, secureInput: secure, passwordField: passwordField)
+        let result = trace.measure("paste") { Inserter.paste(text, target: target) }
+        switch result {
+        case .paste:
             trace.finish()
             if let problem {
                 fail(.cleanup(problem))
@@ -57,11 +57,11 @@ extension AppModel {
                 phase = .idle
                 status = summary
             }
-        } else {
-            Inserter.copy(text, concealed: secret)
-            askForAccessibilityOnce()
-            fail(.pasteNotAllowed)
+        case .copy(let reason), .discard(let reason):
+            if reason.fix?.action == .accessibility { askForAccessibilityOnce() }
+            fail(reason)
         }
+        if case .discard = result { return }
         dictated()  // After the paste, so it adds nothing before it.
         if HistoryRule.mayList(secureInput: secure, passwordField: passwordField) {
             recent.add(text, app: frontName, bundleID: frontBundleID)

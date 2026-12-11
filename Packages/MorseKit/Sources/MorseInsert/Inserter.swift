@@ -33,35 +33,51 @@ public enum Inserter {
 
     /// After a password paste: the clipboard from before, and the task that puts it back.
     private static var pending: (saved: [[NSPasteboard.PasteboardType: Data]], restore: Task<Void, Never>)?
-    /// A password promised on the clipboard, held until the next paste so macOS can
-    /// always ask for it.
-    private static var promised: PromisedText?
 
-    /// Copies `text` and presses ⌘V, then returns: the text is on its way, and stays on
-    /// the clipboard after.
-    /// `concealed`: the text is going into a password field, or macOS has secure input on.
-    /// Then it never stays: the clipboard from before goes back once the app has read the
-    /// password, or is cleared if it held a password too (`ClipboardRestore`).
-    public static func paste(_ text: String, concealed: Bool = false) {
+    private static func check(_ target: PasteTarget, allowed: Bool) -> PasteTarget.Decision {
+        target.decision(frontPID: NSWorkspace.shared.frontmostApplication?.processIdentifier, allowed: allowed)
+    }
+
+    /// Check before touching the clipboard, then again when sending ⌘V. Reading a
+    /// promised item in the old clipboard can take time.
+    public static func paste(_ text: String, target: PasteTarget) -> PasteTarget.Decision {
+        let decision = check(target, allowed: isAllowed(prompt: false))
+        guard case .paste(_, let concealed) = decision else {
+            if case .copy = decision { copy(text) }
+            return decision
+        }
+
         let board = NSPasteboard.general
         // A paste during a password's wait keeps the clipboard from before the password.
         let saved = pending?.saved ?? (concealed ? snapshot(board) : [])
+        if concealed {
+            // A slow snapshot mustn't put a password on the board after a switch.
+            let now = check(target, allowed: true)
+            guard case .paste = now else { return now }
+        }
         pending?.restore.cancel()
         pending = nil
         guard concealed else {
             put(text, on: board, concealed: false)
-            return pressCommandV()
+            return pressCommandV(for: target)
         }
 
         let promise = PromisedText(text)
-        promised = promise
         offer(promise, on: board, concealed: true)
         let ours = board.changeCount
 
-        pressCommandV()
-
+        let result = pressCommandV(for: target)
         let pasted = ContinuousClock.now
         let savedConcealed = ClipboardRestore.isConcealed(saved)
+        guard case .paste = result else {
+            // Focus moved while offering the password. Take it back immediately.
+            if board.changeCount == ours {
+                if savedConcealed { board.clearContents() } else { restore(saved, to: board) }
+            }
+            return result
+        }
+
+        // The task keeps the promise alive only while macOS can still ask for it.
         let later = Task { @MainActor in
             while !Task.isCancelled {
                 let decision = ClipboardRestore.decide(
@@ -81,12 +97,12 @@ public enum Inserter {
             }
         }
         pending = (saved, later)
+        return result
     }
 
-    /// For when Accessibility isn't allowed: the text is still one ⌘V away.
-    /// Marked like a paste, so clipboard managers don't keep it either.
-    public static func copy(_ text: String, concealed: Bool = false) {
-        put(text, on: NSPasteboard.general, concealed: concealed)
+    /// Ordinary text only. A secret needs a verified paste and clipboard restoration.
+    public static func copy(_ text: String) {
+        put(text, on: NSPasteboard.general, concealed: false)
     }
 
     /// This Mac only: Universal Clipboard never hands a dictation to the user's iPhone
@@ -113,14 +129,19 @@ public enum Inserter {
         board.writeObjects([item])
     }
 
-    private static func pressCommandV() {
+    private static func pressCommandV(for target: PasteTarget) -> PasteTarget.Decision {
         let source = CGEventSource(stateID: .hidSystemState)
         let keyV = PasteKey.current
+        let decision = check(target, allowed: true)
+        guard case .paste(let pid, _) = decision else { return decision }
+        // Address both events to the verified process. A later switch must never
+        // redirect the keystroke to a different app.
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: keyV, keyDown: down)
             event?.flags = .maskCommand
-            event?.post(tap: .cghidEventTap)
+            event?.postToPid(pid)
         }
+        return decision
     }
 
     private static func snapshot(_ board: NSPasteboard) -> [[NSPasteboard.PasteboardType: Data]] {
