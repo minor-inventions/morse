@@ -136,15 +136,16 @@ extension AppModel {
         audio.async { [weak self] in
             let heard = recorder.stop(trace: trace)
             // The tail can contain speech the ending watcher never polled (ADR 0035).
-            let transcript = ahead?.reusableText(take: take, pause: pause, samples: heard)
+            let final = AheadTranscript.finalAudio(
+                heard, ahead: ahead, take: take, pause: pause, trimQuiet: trimQuiet, trace: trace)
             let after = AfterPhrase(heard, start: phraseEnd)
-            let samples = trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
             let hop = ContinuousClock.now
             Task { @MainActor in
                 trace.add("to main", from: hop)
                 self?.afterPhrase = after
                 await self?.transcribe(
-                    samples, cut: heard.count - samples.count, edges: edges, transcript: await transcript?.value)
+                    final.samples, cut: heard.count - final.samples.count, edges: edges,
+                    transcript: await final.transcript?.value)
             }
         }
         dictationEnded()

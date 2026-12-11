@@ -18,15 +18,30 @@ public struct AheadTranscript: Sendable {
         self.take == take && self.pause == pause
     }
 
-    /// Check the full recording after the recorder has waited for the tail and flushed.
-    public func reusableText(take: Int, pause: Int?, samples: [Float]) -> Task<String?, Never>? {
-        guard matches(take: take, pause: pause), sampleEnd > 0, sampleEnd <= samples.count else { return nil }
+    /// After the recorder waits for its tail and flushes, choose the transcript and
+    /// samples together so any new speech that invalidates reuse survives trimming.
+    public static func finalAudio(
+        _ samples: [Float], ahead: Self?, take: Int, pause: Int?, trimQuiet: Bool, trace: Trace
+    ) -> (samples: [Float], transcript: Task<String?, Never>?) {
+        let captured = ahead.flatMap { prefix -> Self? in
+            guard prefix.take == take, prefix.sampleEnd > 0, prefix.sampleEnd <= samples.count else { return nil }
+            return prefix
+        }
+        let speechEnd = captured?.lastSpeechEnd(in: samples)
+        let transcript = captured.flatMap { $0.pause == pause && speechEnd == nil ? $0.text : nil }
+        guard trimQuiet else { return (samples, transcript) }
+        let trimmed = trace.measure("trim") { Audio.trimmingQuietEnd(samples, keepingThrough: speechEnd ?? 0) }
+        return (trimmed, transcript)
+    }
+
+    private func lastSpeechEnd(in samples: [Float]) -> Int? {
         // A short word can be lost in the average over a long quiet suffix.
         let frame = Audio.sampleRate / 50  // 20 ms
+        var speechEnd: Int?
         for start in stride(from: sampleEnd, to: samples.count, by: frame) {
-            let slice = Array(samples[start..<min(start + frame, samples.count)])
-            guard Audio.loudness(slice) < Audio.silence else { return nil }
+            let end = min(start + frame, samples.count)
+            if Audio.loudness(Array(samples[start..<end])) >= Audio.silence { speechEnd = end }
         }
-        return text
+        return speechEnd
     }
 }
