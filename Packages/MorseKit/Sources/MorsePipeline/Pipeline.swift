@@ -291,7 +291,9 @@ public struct Pipeline: Sendable {
         cleaningStarted()
 
         let backup = Flag()
-        let (pasted, report) = await trace.measure("cleanup") { await clean(text, backupSent: backup.set) }
+        let (pasted, report) = await trace.measure("cleanup") {
+            await clean(text, in: context.place, backupSent: backup.set)
+        }
         var dictation = done(.paste(pasted), cleanup: report)
         dictation.cleanupBackupSent = backup.isSet
         dictation.cleanupSignals = signals
@@ -300,7 +302,9 @@ public struct Pipeline: Sendable {
 
     /// Cleans `text` up, or returns it as it was with the reason. Never throws:
     /// whatever goes wrong, what the user said still gets pasted.
-    private func clean(_ text: String, backupSent: @escaping @Sendable () -> Void) async -> (String, CleanupReport) {
+    private func clean(
+        _ text: String, in place: Place, backupSent: @escaping @Sendable () -> Void
+    ) async -> (String, CleanupReport) {
         guard let cleanup else { return (text, .failed(.noKey)) }
         let started = ContinuousClock.now
         do {
@@ -313,7 +317,9 @@ public struct Pipeline: Sendable {
                 return (text, .failed(.unusable))
             }
             // "Don't deploy" pasted as "deploy" is worse than no cleanup at all.
-            if MeaningGuard.change(from: text, to: cleaned) != nil { return (text, .failed(.changedMeaning)) }
+            if MeaningGuard.change(from: text, to: cleaned, in: place) != nil {
+                return (text, .failed(.changedMeaning))
+            }
             return (cleaned, .cleaned(took: started.duration(to: .now), run: run))
         } catch let error as CleanupError {
             return (text, .failed(error))
