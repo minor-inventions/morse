@@ -50,11 +50,11 @@ struct WordsSettings: View {
                 }
                 HStack {
                     TextField("What you say", text: $newSaid, prompt: Text(""))
-                        .fieldPrompt("What you say", when: newSaid.isEmpty)
+                        .fieldPrompt("What you say", compact: "Spoken", when: newSaid.isEmpty)
                         .focused($newFocused)
                     Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
                     TextField("How it's written", text: $newWritten, prompt: Text(""))
-                        .fieldPrompt("How it's written", when: newWritten.isEmpty)
+                        .fieldPrompt("How it's written", compact: "Written", when: newWritten.isEmpty)
                     Button("Add", action: add)
                         .frame(width: 52)
                         .disabled(blank(newSaid) || blank(newWritten))
