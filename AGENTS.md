@@ -13,7 +13,7 @@ acts as CTO: builds, and gives honest product advice, including "no".
 | Command | What |
 |---|---|
 | `just setup` | Once per clone: turns on the pre-push hook (`.githooks/pre-push`), so every `git push` runs `just check` and is refused if it fails (a push that only deletes branches skips it). Covers every worktree. GitHub Actions is off, so this hook is the CI |
-| `just check` | Format lint, no audio files in git, the network guard, the guards, the ADR check, `Package.resolved` unchanged unless dependencies changed, the guardrail hook's tests, unit tests, app build, no compiler warnings in our code. One line per stage; a failing stage shows what failed and where its log is (`.build/check/`). `--verbose` prints everything. **Must pass before every push**; the hook runs it, and the PR says it passed |
+| `just check` | Format lint, no audio files in git, the network guard, the guards, the ADR check, `Package.resolved` unchanged unless dependencies changed, the guardrail hook's tests, unit tests, signed app build, no compiler warnings in our code. One line per stage, with logs in `.build/check/`. `--verbose` prints everything. Add `--unsigned` for a local compile-only app build. **The signed check must pass before every push**. The hook runs it and the PR says it passed |
 | `just network-guard` | Fails if the diff against `origin/main` adds a URL literal or network API (`URLSession`, `URLRequest`, `NWConnection`…) in `App/` or `Packages/` without touching `docs/adr/`. Tests and fixtures are skipped; a line that never fetches can end in `// network-ok: <why>`. Part of `just check` |
 | `scripts/file-size-ratchet.sh` | Fails if a Swift file grows past 400 lines, or past its own limit in `scripts/file-size-limits.txt`. Limits only go down: after shrinking a file, `--update` lowers them. Part of `just check` |
 | `just guards` | The rules below marked "checked by `just guards`". Part of `just check`. A line that must break one on purpose ends in `// guard-ok: <why>` |
@@ -134,7 +134,7 @@ measured.
   `!` problem; `docs/adr/0011-visual-language.md`), the pill at the bottom of the screen
   (`docs/adr/0004-bottom-pill.md`), one small popover, and the assistant's marks over the
   screen while it answers (ADR 0028). No onboarding wizards, badges or toggles nobody asked for.
-- **Signing.** Builds are signed with Savi's Apple Development identity (team `7V37E9XS66`)
+- **Signing.** The default build signs with Savi's Apple Development identity (team `7V37E9XS66`)
   so macOS keeps Microphone and Accessibility grants. If grants vanish, check signing first.
   Release keys live in `morse-release.keychain-db` (ADR 0015): agents never unlock, export or
   read it, and never type into its password dialog. Only Savi unlocks it, during `just release`.

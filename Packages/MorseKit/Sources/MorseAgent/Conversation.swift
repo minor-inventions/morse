@@ -8,7 +8,7 @@ import MorseOverlay
 /// key to its end: each question and what the user heard of its answer, the board and page
 /// left up, and how loud the user was. In memory only: never written to disk or logged (logs
 /// get counts). Local history (ADR 0013, 0026) keeps working on its own.
-public struct Conversation: Sendable {
+public struct Conversation: Identifiable, Sendable {
     /// How many earlier exchanges go to the brain, newest first: Savi's pick, call 4.
     public static let sent = 6
     /// About how many tokens of history go, at most (call 4); whole exchanges are dropped.
@@ -23,10 +23,21 @@ public struct Conversation: Sendable {
         case windowPassed, closer, passed, frontApp, dictation, escape, idle, full, failed
     }
 
+    /// Reserved before answering, so results can arrive in any order.
+    public struct Turn: Sendable {
+        public let conversationID: Conversation.ID
+        fileprivate let number: Int
+    }
+
+    public let id = UUID()
     /// Every exchange so far, oldest first, up to `longest`.
-    public private(set) var exchanges: [Exchange] = []
+    public var exchanges: [Exchange] { completed.map(\.exchange) }
+    public var exchangeCount: Int { completed.count }
+    private var completed: [(number: Int, exchange: Exchange)] = []
+    private var lastTurn = 0
     /// The board the last answer left up, for the next to add to.
     public var board: Visual.Builder?
+    private var boardTurn = 0
     /// A page from an earlier answer is up.
     public var page = false
     /// How loud the user's last turn was at the mic (`FollowUp`).
@@ -37,11 +48,16 @@ public struct Conversation: Sendable {
 
     public init(at time: Double) { active = time }
 
+    public mutating func beginTurn() -> Turn {
+        lastTurn += 1
+        return Turn(conversationID: id, number: lastTurn)
+    }
+
     /// The earlier exchanges sent with the next question: the newest `sent`, then fewer
     /// until they're under `tokens`. Whole exchanges, oldest dropped first, so what's sent
     /// stays the same from turn to turn and the provider's cache keeps it.
     public var history: [Exchange] {
-        var kept = Array(exchanges.suffix(Self.sent))
+        var kept = completed.suffix(Self.sent).map(\.exchange)
         while kept.count > 1, kept.reduce(0, { $0 + Self.tokens($1) }) > Self.tokens { kept.removeFirst() }
         if let only = kept.first, Self.tokens(only) > Self.tokens { return [] }
         return kept
@@ -60,23 +76,30 @@ public struct Conversation: Sendable {
         return question
     }
 
-    /// The answer is over: keeps what was heard, and what it left up.
-    public mutating func add(_ question: String, _ answer: AssistantTurn.Answer, at time: Double) {
+    /// Keeps what was heard and left up, even after interruption, if this is still its conversation.
+    public mutating func add(_ question: String, _ answer: AssistantTurn.Answer, at time: Double, from turn: Turn) {
+        guard id == turn.conversationID else { return }
         active = time
-        board = answer.board
+        // A carried copy from an answer that showed no pieces leaves the existing board alone.
+        if let board = answer.board, answer.boardPieces > 0, turn.number > boardTurn {
+            self.board = board
+            boardTurn = turn.number
+        }
         if answer.canvas { page = true }
         guard !answer.passed else { return }
         var heard = answer.heard
         if answer.stopped { heard = heard.isEmpty ? "(interrupted)" : heard + " (interrupted)" }
         guard !heard.isEmpty else { return }
-        exchanges.append(Exchange(question: question, answer: heard))
-        if exchanges.count > Self.longest { exchanges.removeFirst(exchanges.count - Self.longest) }
+        let exchange = Exchange(question: question, answer: heard)
+        let index = completed.firstIndex { $0.number > turn.number } ?? completed.endIndex
+        completed.insert((turn.number, exchange), at: index)
+        if completed.count > Self.longest { completed.removeFirst() }
     }
 
     /// Whether it's over on its own: idle too long, or as long as it may be.
     public func over(at time: Double) -> End? {
         if time - active >= Self.idle { return .idle }
-        if exchanges.count >= Self.longest { return .full }
+        if exchangeCount >= Self.longest { return .full }
         return nil
     }
 

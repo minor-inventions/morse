@@ -163,9 +163,10 @@ final class AppModel {
     let log = Log.make("app")
     /// Finds the project Claude Code is working on in the terminal in front.
     let projectLookup = ProjectLookup()
-    /// What was in front when the key went down, with its project's words,
-    /// looked up while the user talks.
-    var context: Task<Context, Never>?
+    /// The recording's context and matcher, prepared while the user talks.
+    var preparedContext: Task<PreparedContext, Never>?
+    /// The same context's words for listening over an answer.
+    var answerContext: Task<Context, Never>?
     /// What kind of place was in front, known at once: if the project's words
     /// aren't ready in time, rules still run in a terminal.
     var place = Place.prose
@@ -195,9 +196,9 @@ final class AppModel {
     /// The look at the front window for this question (ADR 0025), started at key-down for
     /// the assistant key, after routing for the wake word.
     var screen: Task<Screen?, Never>?
-    /// The question being answered, and the speaker playing it: cancelled to stop.
-    var answering: Task<Void, Never>?
-    var speaker: Speaker?
+    /// The active answer or local notice. Its speaker identifies callbacks from this playback.
+    var activeAnswer: (speaker: Speaker, task: Task<Void, Never>)?
+    var speaker: Speaker? { activeAnswer?.speaker }
     /// Where the assistant's marks are drawn (ADR 0028): no window until the first mark,
     /// and the marks of the answer being spoken.
     let overlay = OverlayCanvas()
@@ -229,9 +230,8 @@ final class AppModel {
     /// Hears whether a woken question is finished (Smart Turn, ADR 0035); loaded with the
     /// wake word. Nil: woken turns end on today's 2 s rule.
     var turnDetector: SmartTurn?
-    /// The woken dictation's transcript, made in pause `pause` while Morse waits to hear
-    /// whether the user is done: used at the end if they said nothing more.
-    var ahead: (pause: Int, text: Task<String?, Never>)?
+    /// The recording and pause being judged, with its transcript for a quiet finish.
+    var ahead: AheadTranscript?
     /// The look at the screen and the brain's connection were started early for this turn.
     var preparedToAnswer = false
     /// This assistant turn's stages, for the one timing line (ADR 0035).

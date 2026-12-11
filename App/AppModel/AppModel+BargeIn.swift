@@ -260,7 +260,7 @@ extension AppModel {
         let now = mach_absolute_time()
         let samples = listener.samples(since: now > back ? now - back : 0)
         let pipeline = pipeline()
-        let lookup = context
+        let lookup = answerContext
         let began = ProcessInfo.processInfo.systemUptime - ago
         Task { [weak self] in
             // Silence never reaches a model.

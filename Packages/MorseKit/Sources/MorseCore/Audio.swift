@@ -29,8 +29,9 @@ public enum Audio {
     /// loudest moment, 100 ms at a time: on a quiet mic, soft last words are
     /// still far louder than the room, and are kept. A clip that's quiet all
     /// the way through is returned as is, for the pipeline to judge (a blocked
-    /// mic, or nobody talking).
-    public static func trimmingQuietEnd(_ samples: [Float]) -> [Float] {
+    /// mic, or nobody talking). `sampleEnd` can mark the end of speech already
+    /// detected by the caller, so that speech gets the same second of padding.
+    public static func trimmingQuietEnd(_ samples: [Float], keepingThrough sampleEnd: Int = 0) -> [Float] {
         let frame = sampleRate / 10
         let levels = stride(from: 0, to: samples.count, by: frame).map { start in
             loudness(Array(samples[start..<min(samples.count, start + frame)]))
@@ -38,7 +39,8 @@ public enum Audio {
         guard let loudest = levels.max(), loudest >= silence else { return samples }
         let sound = min(quiet, max(silence, loudest * 0.05))
         guard let last = levels.lastIndex(where: { $0 >= sound }) else { return samples }
-        return Array(samples[..<min(samples.count, (last + 1) * frame + sampleRate)])
+        let speechEnd = max((last + 1) * frame, min(sampleEnd, samples.count))
+        return Array(samples[..<min(samples.count, speechEnd + sampleRate)])
     }
 
     /// Pads with silence up to `seconds`. Models do badly on very short clips.

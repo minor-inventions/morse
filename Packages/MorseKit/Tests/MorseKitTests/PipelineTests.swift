@@ -144,6 +144,47 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         #expect(after.outcome == .paste("FluidAudio downloads it"))
     }
 
+    @Test("Prepared project names work across pipelines, with the latest user words")
+    func preparedProjectNames() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-tests-\(UUID().uuidString)")
+        let file = WordFile(url: folder.appendingPathComponent("words.txt"))
+        try file.createIfMissing()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let project = WordList(parsing: "app model dot swift -> AppModel.swift")
+        let context = Context(place: .terminal, words: project)
+        let model = FakeSpeech(reply: "open app modal dot switch in fluid audio")
+        let prepared = await Pipeline(speech: model, words: file).prepare(context)
+
+        try file.update { try $0.set(WordList.Entry(said: "fluid audio", written: "FluidAudio")) }
+        let pipeline = Pipeline(speech: model, words: file)
+        let ready = try await pipeline.run(speech, prepared: prepared, mode: .dictate)
+        let ordinary = try await pipeline.run(speech, context: context, mode: .dictate)
+        #expect(ready.outcome == .paste("open AppModel.swift in FluidAudio"))
+        #expect(ready.outcome == ordinary.outcome)
+        #expect(ready.changes == ordinary.changes)
+        #expect(ready.changes.contains { $0.source == TextRules.nearMiss })
+    }
+
+    @Test("A context lookup timeout keeps the place and user words without late project names")
+    func contextTimeout() async throws {
+        let project = WordList(parsing: "app model dot swift -> AppModel.swift")
+        let words = WordList(parsing: "fluid audio -> FluidAudio")
+        let model = FakeSpeech(reply: "open app modal dot switch in fluid audio on local host3000")
+        let pipeline = Pipeline(speech: model, words: words)
+        let lookup = Task {
+            try? await Task.sleep(for: .seconds(5))
+            return await pipeline.prepare(Context(place: .terminal, words: project))
+        }
+        defer { lookup.cancel() }
+        let ready = await Context.ready(lookup, within: .milliseconds(20))
+        #expect(ready == nil)
+
+        let fallback = ready ?? PreparedContext(Context(place: .terminal))
+        let result = try await pipeline.run(speech, prepared: fallback, mode: .dictate)
+        #expect(result.outcome == .paste("open app modal.switch in FluidAudio on localhost:3000"))
+        #expect(await model.listenedFor == words)
+    }
+
     @Test("A word added or removed in Settings changes the next dictation")
     func settingsEditsApply() async throws {
         let url = FileManager.default.temporaryDirectory

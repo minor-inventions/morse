@@ -103,11 +103,17 @@ public final class Recorder: @unchecked Sendable {
         return take.withLock { Audio.loudness(Array($0.samples.suffix(count))) }
     }
 
-    /// A copy of the last `seconds` heard, leaving the take as it is. The wake word's
-    /// dictation reads it in a pause, to hear whether the last word was "done".
+    /// A copy of the last `seconds` heard, leaving the take as it is.
     public func recent(seconds: Double) -> [Float] {
         let count = Int(Double(Audio.sampleRate) * seconds)
         return take.withLock { Array($0.samples.suffix(count)) }
+    }
+
+    /// All samples delivered so far, bounded for speculative transcription. A transcript
+    /// from a clipped recording would miss the beginning of the question.
+    public func prefix(maxSeconds: Double) -> [Float]? {
+        let limit = Int(Double(Audio.sampleRate) * maxSeconds)
+        return take.withLock { $0.samples.count <= limit ? $0.samples : nil }
     }
 
     /// Stops recording and returns everything heard since `start()`, up to now.

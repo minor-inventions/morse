@@ -129,16 +129,15 @@ extension AppModel {
         screen = nil
         phase = .looking
         keyMonitor.catchEscape(true)
+        let previousConversation = conversation?.id
+        let answerTurn = joinConversation()
         // The canceller from a conversation's first question (ADR 0040); the voice goes out
         // through it once it's running.
         startCanceller()
         let speaker = makeSpeaker()
-        self.speaker = speaker
         // In a conversation the board and page stay up for this answer to add to (ADR 0040).
-        let continuing = conversation?.over(at: ProcessInfo.processInfo.systemUptime) == nil && conversation != nil
-        let joined = joinConversation()
         marks?.clear()
-        if !continuing {
+        if previousConversation != answerTurn.conversationID {
             board?.clear()
             page?.clear()
             board = nil
@@ -160,7 +159,7 @@ extension AppModel {
         let pointing = AppDefaults.shared.bool(forKey: Self.debugSnapshotsKey) ? PointingLog() : nil
         let timeline = turn
         turn = nil
-        answering = Task { [weak self] in
+        let task = Task { [weak self] in
             let prepared = await early?.value
             let seen: Screen?
             if let prepared { seen = prepared.seen } else { seen = await looking?.value }
@@ -168,10 +167,14 @@ extension AppModel {
             // Sizes only, never what was on screen.
             log.info("assistant: looked at \(seen?.summary ?? "nothing", privacy: .public)")
             // Only for the turn that's still current: one stopped while looking draws nothing.
-            guard !Task.isCancelled, self?.speaker === speaker else {
+            guard !Task.isCancelled, self?.speaker === speaker, self?.conversation?.id == answerTurn.conversationID
+            else {
+                prepared?.answer.cancel()
                 var stopped = AssistantTurn.Answer()
                 stopped.stopped = true
-                self?.answered(question, answer: stopped, app: app, bundleID: bundleID, speaker: speaker)
+                self?.answered(
+                    question, answer: stopped, app: app, bundleID: bundleID, speaker: speaker,
+                    turn: answerTurn)
                 return
             }
             let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
@@ -192,7 +195,7 @@ extension AppModel {
                 log: pointing,
                 timeline: timeline,
                 carried: AssistantTurn.Carried(
-                    board: continuing ? joined.board : nil, page: continuing && joined.page, keep: true),
+                    board: self?.conversation?.board, page: self?.conversation?.page == true, keep: true),
                 actions: Actions.for(asked, on: mac))
             // Counts only (ADR 0040).
             if !asked.history.isEmpty {
@@ -204,12 +207,16 @@ extension AppModel {
                 switch event {
                 case .speaking:
                     Task { @MainActor in
-                        guard self?.phase == .looking else { return }
-                        self?.phase = .answering
-                        self?.answerStarting(speaker)
+                        guard let self, self.speaker === speaker, self.phase == .looking else { return }
+                        self.phase = .answering
+                        self.answerStarting(speaker)
                     }
                 case .sentence(let words):
-                    Task { @MainActor in self?.playing = Array(((self?.playing ?? []) + [words]).suffix(2)) }
+                    Task { @MainActor in
+                        guard let self, self.speaker === speaker else { return }
+                        if self.playing.count == 2 { self.playing.removeFirst() }
+                        self.playing.append(words)
+                    }
                 case .firstText: break
                 }
             }
@@ -236,13 +243,15 @@ extension AppModel {
                 voice.failure.map { FallbackVoice.hint($0, provider: voice.primary.name) }
             }
             self?.answered(
-                question, answer: answer, app: app, bundleID: bundleID, speaker: speaker, voiceHint: fallback)
+                question, answer: answer, app: app, bundleID: bundleID, speaker: speaker,
+                turn: answerTurn, voiceHint: fallback)
             if let pointing, seen != nil {
                 // Local only; the log line says that one was saved, never what's in it.
                 let saved = await DebugSnapshot.write(pointing) != nil
                 log.info("assistant: debug snapshot saved \(saved, privacy: .public)")
             }
         }
+        activeAnswer = (speaker, task)
     }
 
     /// Draws this answer's marks over the window Morse looked at, while it stays in front,
@@ -278,9 +287,9 @@ extension AppModel {
     /// The answer is over, or was stopped: back to idle, and into history (ADR 0013, 0026).
     private func answered(
         _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
-        voiceHint: String? = nil
+        turn: Conversation.Turn, voiceHint: String? = nil
     ) {
-        conversation?.add(question, answer, at: ProcessInfo.processInfo.systemUptime)
+        conversation?.add(question, answer, at: ProcessInfo.processInfo.systemUptime, from: turn)
         // Only if this turn is still the current one: a new request may have started.
         if self.speaker === speaker {
             if phase == .looking || phase == .answering {
@@ -297,8 +306,7 @@ extension AppModel {
                     openWindow()
                 }
             }
-            answering = nil
-            self.speaker = nil
+            activeAnswer = nil
             playing = []
             answerEnded()
         }
@@ -311,7 +319,10 @@ extension AppModel {
     /// board stay for the next question unless `ending` (Esc, ADR 0040).
     func stopAnswer(ending: Bool = false) {
         dropSpeculation()
-        answering?.cancel()
+        let answer = activeAnswer
+        activeAnswer = nil
+        playing = []
+        answer?.task.cancel()
         marks?.clear()
         if ending { endConversation(.escape) }
         if !keepsPictures {
@@ -319,8 +330,7 @@ extension AppModel {
             page?.clear()
         }
         answerEnded()
-        let speaker = speaker
-        Task { await speaker?.stop() }
+        if let speaker = answer?.speaker { Task { await speaker.stop() } }
         phase = .idle
         status = "Stopped. \(howTo)"
         keyMonitor.catchEscape(false)
@@ -361,13 +371,20 @@ extension AppModel {
     /// Says one short line that isn't an answer (why Morse didn't send anything).
     func say(_ line: String) {
         let speaker = Speaker()
-        self.speaker = speaker  // so the key or Esc can stop it too
         // Always this Mac's: a line about why nothing was sent sends nothing either.
         let voice = macVoice
-        Task {
-            guard let audio = try? await voice.speak(line) else { return }
+        let task = Task { [weak self] in
+            defer {
+                if let self, self.speaker === speaker {
+                    self.activeAnswer = nil
+                    self.keyMonitor.catchEscape(false)
+                }
+            }
+            guard !Task.isCancelled, let audio = try? await voice.speak(line), self?.speaker === speaker else { return }
             try? await speaker.play(audio)
             await speaker.drain()
         }
+        activeAnswer = (speaker, task)
+        keyMonitor.catchEscape(true)
     }
 }

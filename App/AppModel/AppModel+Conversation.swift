@@ -13,15 +13,15 @@ import MorseWake
 /// the window passes, on a closer ("thanks"), a `[[pass]]`, a new front app, a dictation, Esc
 /// or a problem. Only counts and reasons go to the log.
 extension AppModel {
-    /// The conversation a question asked now joins: the open one, or a new one.
-    func joinConversation() -> Conversation {
+    /// The question's place in the open conversation, or in a new one.
+    func joinConversation() -> Conversation.Turn {
         let now = ProcessInfo.processInfo.systemUptime
-        if let open = conversation, open.over(at: now) == nil { return open }
-        if let open = conversation, let why = open.over(at: now) { endConversation(why) }
-        let fresh = Conversation(at: now)
-        conversation = fresh
-        bargeInCount = BargeInCount()
-        return fresh
+        if let why = conversation?.over(at: now) { endConversation(why) }
+        var open = conversation ?? Conversation(at: now)
+        let turn = open.beginTurn()
+        if conversation == nil { bargeInCount = BargeInCount() }
+        conversation = open
+        return turn
     }
 
     /// The answer played to the end: listen for more.
@@ -97,7 +97,7 @@ extension AppModel {
     /// A short turn about the conversation itself: "thanks" ends it, "mm-hmm" isn't a
     /// question. True when the turn was handled here and nothing is asked.
     func handledInConversation(_ question: String) -> Bool {
-        guard let open = conversation, !open.exchanges.isEmpty, let kind = Closers.kind(question) else { return false }
+        guard let open = conversation, open.exchangeCount > 0, let kind = Closers.kind(question) else { return false }
         phase = .idle
         switch kind {
         case .closer:
@@ -127,7 +127,7 @@ extension AppModel {
         // A reason and a count only.
         let bargeIns = bargeInCount.summary
         log.info(
-            "conversation: ended (\(why.rawValue, privacy: .public)) after \(open.exchanges.count, privacy: .public) exchanges; barge-in \(bargeIns, privacy: .public)"
+            "conversation: ended (\(why.rawValue, privacy: .public)) after \(open.exchangeCount, privacy: .public) exchanges; barge-in \(bargeIns, privacy: .public)"
         )
     }
 }

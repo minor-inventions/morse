@@ -155,7 +155,7 @@ public struct TurnTimes: Sendable {
     public static let waitingForEnd = "Waiting to be sure you'd finished"
     public static let sending = "Getting the question out (from the end)"
     public static let brain = "The brain's first words"
-    public static let firstPiece = "Until a piece to speak"
+    public static let firstPiece = "Until a piece to speak (includes any wait to use an early reply)"
     public static let voice = "The voice's first sound"
 
     /// The steps, in order; for each turn they add up to its wait.

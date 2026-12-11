@@ -195,17 +195,23 @@ just setup
 just run
 ```
 
-`just setup` turns on a git hook that runs `just check` before every push. `just run`
-generates `Morse.xcodeproj` from `project.yml`, builds a Debug app and launches it.
-Builds are signed with the maintainer's Apple team; to build your own, change
-`DEVELOPMENT_TEAM` in `project.yml` to yours. Debug builds transcribe 2–4× slower, so for
-daily use run `just install`, which puts a Release build in /Applications.
+`just setup` turns on a git hook that runs the signed `just check` before every push.
+For a local check without an Apple Development identity, run `just check --unsigned`.
+It runs the full checks, including unit tests and a Debug app build, with signing off for
+that build. Use its output for compilation checks only.
+
+`just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
+launches it. The project defaults to Savi's Apple Development team (`7V37E9XS66`). To run
+your own build, set `DEVELOPMENT_TEAM` in `project.yml` to your team and use a matching
+Apple Development identity. Use the same identity across builds to keep macOS Microphone
+and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily use run
+`just install`, which puts a Release build in /Applications.
 
 | Command | What it does |
 |---|---|
 | `just` | Lists every recipe |
 | `just setup` | Once per clone: every `git push` runs `just check` first and stops if it fails |
-| `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, app build, no compiler warnings. Prints one line per step |
+| `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, signed app build, no compiler warnings. Add `--unsigned` for a local compile-only app build |
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just run` / `just install` | Debug build and launch / Release build into /Applications. One at a time per Mac: a second one waits |
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed. `--model cohere-nano` for the other engine |

@@ -140,7 +140,7 @@ extension AppModel {
                 if let early = speculation, early.pause != end.pause { dropSpeculation() }
                 switch action {
                 case .finish: return endOnPause()
-                case .judge(let pause, let seconds): judge(recorder.recent(seconds: seconds), pause: pause)
+                case .judge(let pause, let seconds): judge(pause: pause, seconds: seconds)
                 // "Done" ended dictation, and every woken take now asks (ADR 0037); the
                 // screen read and warm-up already started at the wake.
                 case .check, .peek, nil: break
@@ -153,14 +153,21 @@ extension AppModel {
     /// everything said so far is transcribed, so the text is ready if they are. The turn ends
     /// at once only if it's done, it's still a question (the dictation key can switch it), and
     /// the words don't trail off (ADR 0035).
-    private func judge(_ window: [Float], pause: Int) {
-        guard let detector = turnDetector, Audio.loudness(window) >= Audio.silence else { return }
-        let text = transcribeAhead(pause: pause)
+    private func judge(pause: Int, seconds: Double) {
+        guard let detector = turnDetector, let samples = recorder.prefix(maxSeconds: 600) else { return }
+        let window = Array(samples.suffix(Int(seconds * Double(Audio.sampleRate))))
+        guard Audio.loudness(window) >= Audio.silence else { return }
+        let snapshot = AheadTranscript(
+            take: take, pause: pause, sampleEnd: samples.count, text: transcribeAhead(samples))
+        ahead = snapshot
         let started = TurnTimeline.now
         Task { [weak self] in
             let finished = await Task.detached { try? detector.finished(window) }.value
-            let heard = await text.value
-            guard let self, phase == .listening, var end = dictationEnd, let finished else { return }
+            let heard = await snapshot.text.value
+            // The watcher can be stopped and restarted on a key switch within the same take.
+            guard let self, phase == .listening, var end = dictationEnd, let finished,
+                snapshot.matches(take: take, pause: end.pause), ahead?.text == snapshot.text
+            else { return }
             let question = heard != nil && start.asks
             // Smart Turn hears the sound; the words can still say it isn't over ("… and um").
             let open = heard.map { OpenEnd.open(spokenEdges?.apply(to: $0) ?? $0) } ?? true
@@ -218,18 +225,14 @@ extension AppModel {
     }
 
     /// Transcribes everything recorded so far on this Mac, with the dictation's words.
-    /// Held as this pause's transcript, for `finish` to use.
-    private func transcribeAhead(pause: Int) -> Task<String?, Never> {
-        let samples = recorder.recent(seconds: 600)
+    private func transcribeAhead(_ samples: [Float]) -> Task<String?, Never> {
         let pipeline = pipeline()
-        let lookup = context
-        let task = Task<String?, Never> {
+        let lookup = preparedContext
+        return Task {
             guard let pipeline, Audio.loudness(samples) >= Audio.silence else { return nil }
-            let context = await lookup?.value ?? Context()
+            let context = await lookup?.value.context ?? Context()
             return try? await pipeline.transcribe(samples, context: context)
         }
-        ahead = (pause, task)
-        return task
     }
 
     /// No more listening for the end of this take: the key ends it.
