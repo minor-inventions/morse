@@ -1,6 +1,5 @@
 import MorseModels
 import MorseOverlay
-import Synchronization
 
 extension AssistantTurn {
     /// A sentence to speak, and its marks being found.
@@ -20,7 +19,7 @@ extension AssistantTurn {
     /// Without `actions` (no tools were offered) a call runs nothing and is only counted.
     func act(
         _ calls: [ToolCall], after wrote: String, into feed: AsyncStream<Said>.Continuation,
-        answer: borrowing Mutex<Answer>
+        answer: AnswerState
     ) async -> ToolRound? {
         guard !calls.isEmpty else { return nil }
         guard let actions else {

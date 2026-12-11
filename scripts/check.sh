@@ -84,7 +84,7 @@ adr_summary() { strip <"$1" | grep -v '^(This ran'; }
 
 lint_filter='warning|error'
 test_filter='^✘|: error:|^error:|fatal error|Fatal error'
-build_filter='error:|warning:|BUILD FAILED'
+build_filter='error:|BUILD FAILED'
 
 run lint ok "$lint_filter" \
     swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests

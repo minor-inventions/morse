@@ -1,8 +1,18 @@
 import Foundation
 import MorseModels
 import MorseOverlay
+import Synchronization
 
 extension AssistantTurn {
+    /// Think and Speak share this state for the duration of a turn.
+    final class AnswerState: Sendable {
+        private let value = Mutex(Answer())
+
+        func withLock<Result>(_ update: (inout Answer) -> Result) -> Result {
+            value.withLock { update(&$0) }
+        }
+    }
+
     /// How it went. `text` is the whole answer as spoken, without marks (for history), never logged.
     public struct Answer: Sendable, Equatable {
         public var text = ""

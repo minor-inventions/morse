@@ -4,7 +4,6 @@ import MorseLocator
 import MorseModels
 import MorseOverlay
 import MorseVoice
-import Synchronization
 
 /// One question, answered out loud: the model's answer streams in, is cut into
 /// sentences, and each is spoken as soon as it's whole, while the model writes the next
@@ -90,7 +89,7 @@ public struct AssistantTurn: Sendable {
         _ question: Question, from start: ContinuousClock.Instant = .now,
         events: @escaping @Sendable (Event) -> Void = { _ in }
     ) async -> Answer {
-        let answer = Mutex(Answer())
+        let answer = AnswerState()
         let (sentences, feed) = AsyncStream<Said>.makeStream()
         let output = output
         let drawing = drawing
@@ -140,7 +139,7 @@ public struct AssistantTurn: Sendable {
     private func think(
         _ question: Question, into feed: AsyncStream<Said>.Continuation, pages: PageFeed,
         placement: Task<Placement?, Never>,
-        start: ContinuousClock.Instant, answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
+        start: ContinuousClock.Instant, answer: AnswerState, events: @Sendable (Event) -> Void
     ) async {
         var cutter = MarkedSentences(firstClause: firstClause)
         var builder = carried.board?.carried() ?? Visual.Builder()
@@ -277,7 +276,7 @@ public struct AssistantTurn: Sendable {
     /// its marks as it starts, or as soon as they're found while it's still playing.
     private func speak(
         _ sentences: AsyncStream<Said>, over: Stopped, pages: PageFeed, start: ContinuousClock.Instant,
-        answer: borrowing Mutex<Answer>, events: @escaping @Sendable (Event) -> Void
+        answer: AnswerState, events: @escaping @Sendable (Event) -> Void
     ) async {
         // The voice's sample rate, once it has spoken.
         var rate: Double?
