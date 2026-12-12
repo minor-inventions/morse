@@ -132,10 +132,7 @@ struct FixWords: View {
     }
 
     private func save() {
-        guard
-            let result = try? AppDefaults.learned.learn(
-                heard: said, written: typed, words: AppDefaults.words, replacing: selection)
-        else {
+        guard let result = model.learn(heard: said, written: typed, replacing: selection) else {
             failed = true
             return
         }
