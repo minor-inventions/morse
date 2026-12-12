@@ -44,7 +44,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 7 | Prompt injection through cleanup | Medium | Medium | A reply that adds a line break or a hidden character is thrown away |
 | 8 | Secure input and password fields | Medium | Medium | Password-field text no longer goes to cleanup or stays on the clipboard; secure input counts only when the app in front holds it (ADR 0016) |
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
-| 10 | The release Mac and its keys | Medium | High | Later: signing keys move to a keychain that locks itself (ADR 0015), once Savi moves them |
+| 10 | The release Mac and its keys | Medium | High | Signing keys in a keychain that locks itself (ADR 0015); copies in a GitHub environment only `main` can use, and `main` takes changes only through PRs (ADR 0048) |
 | 11 | The assistant: the screen to a model, answers out loud | Medium | Medium | New: built with the limits in section 11 |
 
 ## 1. Accessibility and input monitoring
@@ -408,6 +408,13 @@ and private key and the Sparkle EdDSA private key; ADR 0015 moves those two to t
 keychain. The `morse-notary` app-specific password, cleanup API keys and the `gh` login
 that can publish to `saviii/morse-releases` stay where they are (`docs/RELEASING.md`). The same Mac runs several AI agent sessions at once with a shell as
 Savi's user.
+
+**Copies in GitHub (ADR 0048).** The Developer ID identity, the Sparkle key, an App Store
+Connect API key (notarization only) and a token that can publish to `morse-releases` are
+also secrets in the `beta-release` environment of `minor-inventions/morse`. Only jobs on
+`main` get them, and `main` takes changes only through pull requests, with no bypass. That
+makes a merge into `main` the way to reach the keys: a PR that changes a workflow using
+`beta-release` gets read for where the secrets go.
 
 **Threats.**
 - **An agent misled into releasing.** A prompt injection in something an agent reads (a web

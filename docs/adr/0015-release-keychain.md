@@ -5,7 +5,7 @@ deciders: [Savi]
 area: [release, process]
 supersedes: []
 extends: [0010]
-related: []
+related: [0048]
 code: [scripts/release.sh, scripts/release-keychain.sh, docs/RELEASING.md, .agents/skills/release/SKILL.md]
 ---
 
