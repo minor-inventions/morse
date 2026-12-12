@@ -2,7 +2,7 @@ import Foundation
 import MorseCore
 import Testing
 
-@Suite("Find a prompt on Home")
+@Suite("Find a prompt in History")
 struct HistorySearchTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 

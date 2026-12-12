@@ -17,7 +17,7 @@ enum Look {
     /// Only the action that moves you forward.
     static let accent = color(light: 0x2D4A8A, dark: 0x4A65A3)
 
-    /// Use SF for interface text and keep New York for the signature.
+    /// The sidebar app name and page headings use the system interface face.
     static let display = Font.title.weight(.semibold)
     static let pageTitle = Font.title2.weight(.semibold)
     static let displayTracking: CGFloat = -0.45
@@ -29,7 +29,7 @@ enum Look {
     static let pageTop: CGFloat = 20
     /// Setup scrolls independently below the Mac's standard window buttons.
     static let windowControlsInset: CGFloat = 36
-    /// The sidebar signature, detail heading and search share one line below the buttons.
+    /// The sidebar label, detail heading and search share one line below the buttons.
     static let headerTop: CGFloat = 32
     static let headerHeight: CGFloat = 30
     static let pageWidth: CGFloat = 680
@@ -72,14 +72,15 @@ struct PageTitle: View {
     }
 }
 
-struct SidebarSignature: View {
+struct SidebarTitle: View {
     var body: some View {
-        HStack(spacing: 6) {
+        Label {
+            Text("Morse").font(.title3.weight(.semibold))
+        } icon: {
             Mark.idle.view(height: 13)
                 .accessibilityHidden(true)
-            Text("Morse")
-                .font(.system(size: 17, design: .serif))
         }
+        .labelStyle(.titleAndIcon)
         .foregroundStyle(Look.ink)
         .frame(minHeight: Look.headerHeight)
     }

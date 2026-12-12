@@ -86,7 +86,7 @@ struct SettingsView: View {
     }
 }
 
-/// Align each native form with Home on the same sheet of paper.
+/// Keep settings forms aligned with the History header.
 private struct SettingsPage<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content

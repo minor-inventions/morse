@@ -54,7 +54,7 @@ AI agents write the code. Claude acts as CTO, builds, and gives honest product a
 
 | Path | What |
 |---|---|
-| `App/` | The menu bar, Fix a Word, Settings window and sidebar, Home history, search and brief preview, shortcuts, recording, recovery and pasting (`AppModel/`, one file per job) |
+| `App/` | The menu bar, Fix a Word, History with app filters, search and brief preview, Settings and its sidebar, shortcuts, recording, recovery and pasting (`AppModel/`, one file per job) |
 | `Packages/MorseKit/` | All logic, as Swift package targets, each testable without the app (`MorseServer` gets made when its stage starts) |
 | ↳ `MorseCore` | Shared types: audio facts, transcript cleanup, word lists and corrections, history search, coding briefs, text rules and cleanup checks (`docs/adr/0005-text-stages.md`), logging |
 | ↳ `MorseAudio` | Mic capture with missing-frame detection, converted to 16 kHz mono as it arrives; Morse's voice out (`VoiceOut`); in a conversation, the mic with Morse's own voice taken out: Apple's voice processing (`Duplex`), or on speakers LocalVQE (`CancelledMic`, ADR 0040, 0044) |

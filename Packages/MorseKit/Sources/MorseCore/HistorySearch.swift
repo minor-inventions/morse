@@ -1,6 +1,6 @@
 import Foundation
 
-/// A view of the rows Home can already show. No separate history or index.
+/// A view of the existing history rows. No separate history or index.
 public struct HistorySearch: Sendable {
     public struct App: Identifiable, Equatable, Sendable {
         public let id: String

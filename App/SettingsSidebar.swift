@@ -31,7 +31,7 @@ struct SettingsSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SidebarSignature()
+            SidebarTitle()
                 .padding(.leading, 20)
                 .padding(.top, Look.headerTop)
             List(selection: selection) {

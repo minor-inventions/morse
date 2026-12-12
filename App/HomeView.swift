@@ -244,7 +244,7 @@ private struct Row: View {
                 transcript(answer).foregroundStyle(Look.quiet)
             }
             HStack(spacing: 6) {
-                if entry.bundleID != nil { AppIcon(bundleID: entry.bundleID) }
+                if let id = entry.bundleID, !id.isEmpty { AppIcon(bundleID: id) }
                 Text(entry.app.isEmpty ? "Unknown app" : entry.app)
                     .fontWeight(.medium)
                     .lineLimit(1)
@@ -255,24 +255,24 @@ private struct Row: View {
                     .fixedSize()
                 Spacer(minLength: 0)
                 if selected && entry.answer == nil {
-                    Button("Make Brief…", systemImage: "doc.text", action: makeBrief)
-                        .labelStyle(.iconOnly)
-                        .help("Make Brief…")
+                    Button(action: makeBrief) {
+                        actionLabel("Make Brief…", symbol: "square.and.pencil")
+                    }
+                    .help("Make Brief…")
                 }
-                Button("Copy", systemImage: "doc.on.doc", action: copy)
-                    .labelStyle(.iconOnly)
-                    .help("Copy (⌘C)")
-                    .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
-                    .opacity(selected || hovered ? 1 : 0)
-                    .disabled(!selected && !hovered)
-                    .accessibilityHidden(!selected)
+                Button(action: copy) {
+                    actionLabel("Copy", symbol: "doc.on.doc")
+                }
+                .help("Copy (⌘C)")
+                .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
+                .opacity(selected || hovered ? 1 : 0)
+                .disabled(!selected && !hovered)
+                .accessibilityHidden(!selected)
             }
             .buttonStyle(.borderless)
             .tint(Look.quiet)
             .font(.callout)
             .foregroundStyle(Look.quiet)
-            .controlSize(.regular)
-            .frame(minHeight: 22)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -293,6 +293,14 @@ private struct Row: View {
             Button("Copy", action: copy)
             if selected && entry.answer == nil { Button("Make Brief…", action: makeBrief) }
         }
+    }
+
+    private func actionLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .labelStyle(.iconOnly)
+            .font(.system(size: 14))
+            .frame(width: 26, height: 26)
+            .contentShape(.rect)
     }
 
     private func transcript(_ text: String) -> some View {

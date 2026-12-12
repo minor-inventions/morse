@@ -17,6 +17,9 @@ Morse lives in the menu bar as a dot and a dash. The dash waves while it listens
 three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
+Choose **Open Morse** from the menu bar, then **Settings** at the bottom of the sidebar
+to see Keys, Speech, Words, Cleanup and Assistant.
+
 Settings → Speech also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
 this Mac like Parakeet. Parakeet Ultra is there too, on trial: English with the same files as
@@ -31,7 +34,7 @@ keeps the recording going. Esc still cancels.
 it copies the text and tells you why. Press ⌘V where you want it. The check can’t tell
 two windows, tabs or fields in the same app process apart. If the microphone stops
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
-it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to Home.
+it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
 
 **Permissions.** Setup asks for Microphone to hear you and Accessibility to press ⌘V
 and detect a modifier used alone. Without Accessibility, paste the copy yourself.
@@ -72,11 +75,14 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 `[BLANK_AUDIO]` and `(keyboard clicking)`.
 [How Morse uses nearby names](docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
 
-**Find a prompt.** Choose Home in the sidebar below the window buttons. Press ⌘F to search
-your history by text or app name.
-Results are grouped by day. Press Return to select the first match, ↑ or ↓ to move,
-and ⌘C or Return to copy. To draft a coding brief from one dictation, choose
-**Make Brief…**. It separates labels you supplied, like “Goal:” and “Constraints:”.
+**Find a prompt.** Choose **History** for everything you said, grouped by day. To see
+just one app, choose it under **Apps**. Morse builds this list on your Mac from the app
+identifiers in your history. Entries without an identifier still appear in History.
+
+Press ⌘F to search the current list by text or app name. Press Return to select the first
+match, ↑ or ↓ to move, and ⌘C or Return to copy. To draft a coding brief from one
+dictation, select the row and click the pencil (**Make Brief…**).
+It separates labels you supplied, like “Goal:” and “Constraints:”.
 Edit the draft and press ⌘Return to copy it. Closing discards edits. The draft stays
 local and leaves history unchanged.
 
@@ -133,8 +139,8 @@ of credit), your Mac's voice says so in one line and finishes the answer
 its longest side, for a quicker answer; the full-size one is used only on your Mac, to find
 things it points at); it's off
 by default and asks for Screen Recording only when you turn it on. With a password field or
-password manager in front, Morse reads and sends nothing. Questions and answers show in Home
-like dictations; what was on screen is never kept
+password manager in front, Morse reads and sends nothing. Questions and answers appear in History
+alongside dictations. What was on screen is never kept
 ([ADR 0023](docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md)–[0027](docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md)).
 A woken question doesn't wait out the 2-second pause dictation uses: a small model on your Mac
 (Pipecat's Smart Turn, 8.7 MB, in the app) listens to how you finished, and if it heard a
@@ -166,9 +172,12 @@ phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes
 ([ADR 0020](docs/adr/0020-wake-word-in-the-app.md)). A woken question starts from 1.5
 seconds back so the phrase is caught whole; the phrase and anything before it are cut from
 the question, unless the phrase was misheard
-([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Home lists what you said in the last 7 days (up to 500 dictations), in
-a file on this Mac. Turn off saving at the bottom of Home to keep only this session in memory.
-Clear History also clears rows hidden by search. While saving is on, the assistant's timings
+([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)).
+
+History keeps up to 500 entries from the last 7 days on this Mac. Open **History options**
+(•••) beside search to turn off saving and keep only this session in memory.
+**Clear History…** also clears entries hidden by search or an app filter. While saving
+is on, the assistant's timings
 (how long each step of an answer took, never the words) are kept beside it for `just
 turn-times`, and go when you clear it ([ADR 0046](docs/adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
