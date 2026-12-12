@@ -25,21 +25,20 @@ struct HomeView: View {
                 let matches = HistorySearch(model.recent, query: query, calendar: calendar)
                 VStack(alignment: .leading, spacing: 0) {
                     // Keep the same field, selection and focus when the sidebar is resized.
-                    let compact = space.size.width - 2 * inset < 330
+                    let compact = space.size.width - 2 * inset < 304
                     let layout =
                         compact
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                        : AnyLayout(HStackLayout(spacing: 16))
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                        : AnyLayout(HStackLayout(spacing: 20))
                     layout {
                         PageTitle(title: "History").fixedSize()
                         if !entries.isEmpty {
-                            if !compact { Spacer(minLength: 0) }
                             search(matches, scroll: scroll)
-                                .frame(maxWidth: 300)
+                                .frame(maxWidth: 380)
                         }
                     }
-                    .padding(.top, compact ? 12 : Look.pageTop)
-                    .padding(.bottom, compact ? 8 : 16)
+                    .padding(.top, Look.headerTop)
+                    .padding(.bottom, compact ? 4 : 8)
 
                     ScrollView {
                         Group {
@@ -154,12 +153,12 @@ struct HomeView: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(minHeight: 34)
+        .frame(minHeight: Look.headerHeight)
         .modifier(EditingSurface(focused: focus == .search))
     }
 
     private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             ForEach(matches.days) { day in
                 HStack(spacing: 12) {
                     dayHeading(day.id)
@@ -168,7 +167,7 @@ struct HomeView: View {
                         .accessibilityAddTraits(.isHeader)
                     Hairline()
                 }
-                .padding(.top, day.id == matches.days.first?.id ? 0 : 16)
+                .padding(.top, day.id == matches.days.first?.id ? 0 : 12)
                 .padding(.bottom, 4)
                 ForEach(day.entries) { entry in
                     Row(
@@ -240,7 +239,7 @@ private struct Row: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 2) {
             transcript(entry.text)
             if let answer = entry.answer {
                 transcript(answer).foregroundStyle(Look.quiet)
@@ -270,7 +269,8 @@ private struct Row: View {
             .controlSize(.regular)
             .frame(minHeight: 24)
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .background(selected ? Look.paper2 : hovered ? Look.hover : .clear, in: .rect(cornerRadius: 10))
         .overlay {
             if selected {

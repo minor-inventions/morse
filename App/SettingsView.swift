@@ -52,16 +52,17 @@ struct SettingsView: View {
 
     private var settings: some View {
         NavigationSplitView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
-                    Mark.idle.view(height: 18)
+                    Mark.idle.view(height: 16)
                         .accessibilityHidden(true)
                     Text("Morse")
-                        .font(.system(size: 22, design: .serif))
+                        .font(.system(size: 21, design: .serif))
                 }
                 .foregroundStyle(Look.ink)
+                .frame(minHeight: Look.headerHeight)
                 .padding(.leading, 20)
-                .padding(.top, Look.windowControlsInset)
+                .padding(.top, Look.headerTop)
                 List(selection: Binding($section)) {
                     destination(.home)
                     SwiftUI.Section {
@@ -73,10 +74,10 @@ struct SettingsView: View {
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
             }
-            .navigationSplitViewColumnWidth(min: 154, ideal: 196, max: 260)
             .toolbar(removing: .sidebarToggle)
             .ignoresSafeArea(.container, edges: .top)
-            .background(Look.paper2)
+            .background(SidebarPaper())
+            .navigationSplitViewColumnWidth(min: 184, ideal: 204, max: 260)
         } detail: {
             Group {
                 switch section {
@@ -124,8 +125,7 @@ private struct SettingsPage<Content: View>: View {
             let inset = Look.inset(for: space.size.width)
             VStack(alignment: .leading, spacing: 0) {
                 PageTitle(title: title)
-                    .padding(.horizontal, inset)
-                    .padding(.top, Look.pageTop)
+                    .padding(.horizontal, inset).padding(.top, Look.headerTop)
                 content
                     .scrollContentBackground(.hidden)
                     .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)

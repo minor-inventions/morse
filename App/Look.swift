@@ -15,6 +15,7 @@ enum Look {
 
     /// New York for a single page title. Everything the user reads or edits is SF.
     static let display = Font.system(size: 30, weight: .regular, design: .serif)
+    static let pageTitle = Font.system(size: 24, design: .serif)
     static let displayTracking: CGFloat = -0.45
     static let reading = Font.title3
     static let readingLeading: CGFloat = 3
@@ -22,8 +23,11 @@ enum Look {
 
     static let pageInset: CGFloat = 32
     static let pageTop: CGFloat = 20
-    /// Clearance above the left column for the Mac's standard window buttons.
+    /// Setup scrolls independently below the Mac's standard window buttons.
     static let windowControlsInset: CGFloat = 36
+    /// The sidebar signature, detail heading and search share one line below the buttons.
+    static let headerTop: CGFloat = 38
+    static let headerHeight: CGFloat = 32
     static let pageWidth: CGFloat = 680
     static let formMargin: CGFloat = 20
     static let setupWidth: CGFloat = 960
@@ -55,10 +59,21 @@ struct PageTitle: View {
 
     var body: some View {
         Text(title)
-            .font(Look.display)
+            .font(Look.pageTitle)
             .tracking(Look.displayTracking)
             .foregroundStyle(Look.ink)
+            .frame(minHeight: Look.headerHeight)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// NavigationSplitView supplies the native sidebar material behind this tint.
+struct SidebarPaper: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Look.paper2.opacity(reduceTransparency || contrast == .increased ? 1 : 0.5)
     }
 }
 
