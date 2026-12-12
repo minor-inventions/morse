@@ -68,7 +68,7 @@ struct SetupView: View {
                 .accessibilityLabel("Morse")
 
             Text(setup.heading)
-                .font(compact ? Look.display : .system(size: 36, design: .serif))
+                .font(compact ? Look.display : .largeTitle.weight(.semibold))
                 .tracking(Look.displayTracking)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)

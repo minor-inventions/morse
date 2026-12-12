@@ -1,3 +1,4 @@
+import MorseCore
 import MorseKeys
 import MorseModels
 import MorseSpeech
@@ -12,7 +13,7 @@ struct SettingsView: View {
 
         var title: String {
             switch self {
-            case .home: "Home"
+            case .home: "History"
             case .shortcuts: "Keys"
             case .speech: "Speech"
             case .words: "Words"
@@ -23,7 +24,7 @@ struct SettingsView: View {
 
         var symbol: String {
             switch self {
-            case .home: "house"
+            case .home: "clock"
             case .shortcuts: "keyboard"
             case .speech: "waveform"
             case .words: "character.book.closed"
@@ -35,6 +36,7 @@ struct SettingsView: View {
 
     let model: AppModel
     @AppStorage("settingsSection", store: AppDefaults.shared) private var section = Section.home
+    @State private var appID: String?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -55,30 +57,18 @@ struct SettingsView: View {
     private var settings: some View {
         // Read the window's contrast before the split view creates its own sidebar environment.
         let opaque = reduceTransparency || contrast == .increased
+        let apps = HistorySearch.apps(in: model.recent)
+        let app = apps.first { $0.id == appID }
         return NavigationSplitView {
-            VStack(alignment: .leading, spacing: 0) {
-                SidebarSignature()
-                    .padding(.leading, 20)
-                    .padding(.top, Look.headerTop)
-                List(selection: Binding($section)) {
-                    destination(.home)
-                    SwiftUI.Section {
-                        ForEach(Section.allCases.filter { $0 != .home }) { destination($0) }
-                    } header: {
-                        Text("Settings").font(.callout.weight(.semibold)).foregroundStyle(Look.quiet)
-                    }
-                }
-                .listStyle(.sidebar)
-                .scrollContentBackground(.hidden)
-            }
-            .toolbar(removing: .sidebarToggle)
-            .background(Look.paper2.opacity(opaque ? 1 : 0.5))
-            .ignoresSafeArea(.container, edges: .top)
-            .navigationSplitViewColumnWidth(min: 184, ideal: 204, max: 260)
+            SettingsSidebar(section: $section, appID: $appID, apps: apps)
+                .toolbar(removing: .sidebarToggle)
+                .background(Look.paper.opacity(opaque ? 1 : 0.32))
+                .ignoresSafeArea(.container, edges: .top)
+                .navigationSplitViewColumnWidth(min: 168, ideal: 196, max: 260)
         } detail: {
             Group {
                 switch section {
-                case .home: HomeView(model: model)
+                case .home: HomeView(model: model, app: app)
                 case .shortcuts: SettingsPage(section.title) { ShortcutsSettings(model: model) }
                 case .speech: SettingsPage(section.title) { SpeechModelSettings(models: model.speechModels) }
                 case .words: SettingsPage(section.title) { WordsSettings() }
@@ -88,24 +78,11 @@ struct SettingsView: View {
                 }
             }
             .ignoresSafeArea(.container, edges: .top)
-            .navigationTitle(section.title)
+            .navigationTitle(section == .home ? app?.name ?? section.title : section.title)
             .toolbar(removing: .title)
         }
-    }
-
-    private func destination(_ item: Section) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: item.symbol)
-                .font(.title3)
-                .foregroundStyle(item == section ? Look.ink : Look.quiet)
-                .frame(width: 22)
-                .accessibilityHidden(true)
-            Text(item.title)
-                .font(.body.weight(item == section ? .semibold : .regular))
-                .foregroundStyle(item == section ? Color.primary : Look.quiet)
-        }
-        .padding(.vertical, 4)
-        .tag(item)
+        .onChange(of: section) { appID = nil }
+        .onChange(of: app?.id) { if app == nil { appID = nil } }
     }
 }
 
@@ -134,7 +111,7 @@ private struct SettingsPage<Content: View>: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(Look.paper)
+        .background(Look.surface)
     }
 }
 

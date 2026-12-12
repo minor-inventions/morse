@@ -2,6 +2,20 @@ import Foundation
 
 /// A view of the rows Home can already show. No separate history or index.
 public struct HistorySearch: Sendable {
+    public struct App: Identifiable, Equatable, Sendable {
+        public let id: String
+        public let name: String
+    }
+
+    /// Only offer shortcuts for apps we can identify. All entries remain searchable in History.
+    public static func apps(in recent: RecentDictations) -> [App] {
+        var seen = Set<String>()
+        return recent.entries.compactMap { entry in
+            guard let id = entry.bundleID, !id.isEmpty, !entry.app.isEmpty, seen.insert(id).inserted else { return nil }
+            return App(id: id, name: entry.app)
+        }
+    }
+
     public struct Day: Identifiable, Sendable {
         public let id: Date
         public let entries: [RecentDictations.Entry]
@@ -9,10 +23,11 @@ public struct HistorySearch: Sendable {
 
     public let days: [Day]
 
-    public init(_ recent: RecentDictations, query: String, calendar: Calendar = .current) {
+    public init(_ recent: RecentDictations, query: String, bundleID: String? = nil, calendar: Calendar = .current) {
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
         let matches = recent.entries.filter { entry in
-            terms.allSatisfy {
+            guard bundleID == nil || entry.bundleID == bundleID else { return false }
+            return terms.allSatisfy {
                 entry.text.localizedCaseInsensitiveContains($0) || entry.app.localizedCaseInsensitiveContains($0)
             }
         }

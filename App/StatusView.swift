@@ -214,7 +214,7 @@ private struct DictationRow: View {
 
 /// An app's icon at 16 pt, from its bundle ID. Empty space when macOS can't find it,
 /// so the text still lines up.
-private struct AppIcon: View {
+struct AppIcon: View {
     let bundleID: String?
     @MainActor private static var cache: [String: NSImage] = [:]
 

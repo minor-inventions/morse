@@ -2,11 +2,10 @@ import MorseCore
 import MorseInsert
 import SwiftUI
 
-/// Home in the Morse window: what you said in the last week, newest first, with the
-/// history switch and Clear History kept at the foot of the window.
-/// Select a row for its Copy button; right-click and ⌘C copy too.
+/// The same history, optionally narrowed to one app. The toolbar menu always manages the full history.
 struct HomeView: View {
     @Bindable var model: AppModel
+    let app: HistorySearch.App?
     @State private var selected: RecentDictations.Entry.ID?
     @State private var confirmingClear = false
     @State private var query = ""
@@ -22,23 +21,19 @@ struct HomeView: View {
         ScrollViewReader { scroll in
             GeometryReader { space in
                 let inset = Look.inset(for: space.size.width)
-                let matches = HistorySearch(model.recent, query: query, calendar: calendar)
+                let matches = HistorySearch(model.recent, query: query, bundleID: app?.id, calendar: calendar)
                 VStack(alignment: .leading, spacing: 0) {
-                    // Keep the same field, selection and focus when the sidebar is resized.
-                    let compact = space.size.width - 2 * inset < 304
-                    let layout =
-                        compact
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                        : AnyLayout(HStackLayout(spacing: 20))
-                    layout {
-                        PageTitle(title: "History").fixedSize()
+                    HStack(spacing: 10) {
+                        PageTitle(title: app?.name ?? "History")
+                        Spacer(minLength: 0)
                         if !entries.isEmpty {
                             search(matches, scroll: scroll)
-                                .frame(maxWidth: 380)
+                                .frame(minWidth: 116, maxWidth: 230)
                         }
+                        historyControls
                     }
                     .padding(.top, Look.headerTop)
-                    .padding(.bottom, compact ? 4 : 8)
+                    .padding(.bottom, 12)
 
                     ScrollView {
                         Group {
@@ -57,14 +52,17 @@ struct HomeView: View {
                     }
                     .contentMargins(.horizontal, 12, for: .scrollContent)
                     .padding(.horizontal, -12)
-                    historyControls.padding(.top, 8)
                 }
                 .frame(maxWidth: Look.pageWidth, alignment: .leading)
                 .padding(.horizontal, inset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
+            .onChange(of: app?.id) {
+                selected = nil
+                scroll.scrollTo("top", anchor: .top)
+            }
         }
-        .background(Look.paper)
+        .background(Look.surface)
         .foregroundStyle(Look.ink)
         .onChange(of: query) { selected = nil }
         .onChange(of: selected) { previewing = nil }
@@ -75,21 +73,22 @@ struct HomeView: View {
 
     /// The switch and the button: nothing else about history is a setting.
     private var historyControls: some View {
-        VStack(spacing: 12) {
-            Hairline()
-            HStack(spacing: 12) {
-                Toggle("Keep the last 7 days on this Mac", isOn: $model.keepHistory)
-                    .foregroundStyle(Look.quiet)
-                Spacer(minLength: 0)
-                Button("Clear History…") { confirmingClear = true }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(Look.quiet)
-                    .fixedSize()
-                    .disabled(entries.isEmpty)
-            }
-            .font(.callout)
+        Menu {
+            Toggle("Keep the last 7 days on this Mac", isOn: $model.keepHistory)
+            Divider()
+            Button("Clear History…") { confirmingClear = true }
+                .disabled(entries.isEmpty)
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.system(size: 16))
+                .frame(width: 24, height: 26)
         }
-        .padding(.bottom, 16)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .tint(Look.quiet)
+        .fixedSize()
+        .accessibilityLabel("History options")
+        .help("History options")
         .confirmationDialog("Clear your history?", isPresented: $confirmingClear) {
             Button("Clear History", role: .destructive) {
                 selected = nil
@@ -98,7 +97,8 @@ struct HomeView: View {
             }
         } message: {
             Text(
-                "This deletes all Morse history on this Mac, including entries hidden by search. This can't be undone.")
+                "This deletes all Morse history on this Mac, including entries hidden by search or an app filter. This can't be undone."
+            )
         }
     }
 
@@ -109,7 +109,7 @@ struct HomeView: View {
                     "Nothing yet. Hold \(Text(key).fontWeight(.semibold).foregroundStyle(Look.ink)) in any app and talk. What you say shows up here too."
                 )
             } else {
-                Text("Nothing yet. Set a dictation key under Keys, then talk in any app.")
+                Text("Nothing yet. Set a dictation key in Settings → Keys, then talk in any app.")
             }
         }
         .font(Look.reading)
@@ -119,7 +119,7 @@ struct HomeView: View {
     }
 
     private func search(_ matches: HistorySearch, scroll: ScrollViewProxy) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Button("Find", systemImage: "magnifyingglass") {
                 scroll.scrollTo("top", anchor: .top)
                 focus = .search
@@ -131,7 +131,7 @@ struct HomeView: View {
             .foregroundStyle(Look.quiet)
             TextField("Search by words or app", text: $query, prompt: Text(""))
                 .textFieldStyle(.plain)
-                .fieldPrompt("Search by words or app", when: query.isEmpty)
+                .fieldPrompt("Search", label: "Search by words or app", when: query.isEmpty)
                 .font(.body)
                 .autocorrectionDisabled()
                 .focused($focus, equals: .search)
@@ -152,23 +152,20 @@ struct HomeView: View {
                 .foregroundStyle(Look.quiet)
             }
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: Look.headerHeight)
-        .modifier(EditingSurface(focused: focus == .search))
+        .padding(.horizontal, 9)
+        .frame(minHeight: 28)
+        .modifier(EditingSurface(focused: focus == .search, compact: true))
     }
 
     private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(matches.days) { day in
-                HStack(spacing: 12) {
-                    dayHeading(day.id)
-                        .font(Look.section)
-                        .fixedSize()
-                        .accessibilityAddTraits(.isHeader)
-                    Hairline()
-                }
-                .padding(.top, day.id == matches.days.first?.id ? 0 : 12)
-                .padding(.bottom, 4)
+                dayHeading(day.id)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Look.quiet)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, day.id == matches.days.first?.id ? 0 : 16)
+                    .padding(.bottom, 2)
                 ForEach(day.entries) { entry in
                     Row(
                         entry: entry, selected: entry.id == selected, keyboardFocus: focus == .results,
@@ -183,7 +180,9 @@ struct HomeView: View {
                         selected = entry.id
                         focus = .results
                     }
-                    .contextMenu { Button("Copy") { Inserter.copy(entry.text) } }
+                    .contextMenu {
+                        Button("Copy") { Inserter.copy(entry.text) }
+                    }
                     if previewing == entry.id, selected == entry.id {
                         BriefPreview(entry: entry) {
                             previewing = nil
@@ -245,6 +244,7 @@ private struct Row: View {
                 transcript(answer).foregroundStyle(Look.quiet)
             }
             HStack(spacing: 6) {
+                if entry.bundleID != nil { AppIcon(bundleID: entry.bundleID) }
                 Text(entry.app.isEmpty ? "Unknown app" : entry.app)
                     .fontWeight(.medium)
                     .lineLimit(1)
@@ -255,27 +255,32 @@ private struct Row: View {
                     .fixedSize()
                 Spacer(minLength: 0)
                 if selected && entry.answer == nil {
-                    Button("Make Brief…", action: makeBrief).fixedSize()
+                    Button("Make Brief…", systemImage: "doc.text", action: makeBrief)
+                        .labelStyle(.iconOnly)
+                        .help("Make Brief…")
                 }
-                Button("Copy", action: copy)
-                    .fixedSize()
+                Button("Copy", systemImage: "doc.on.doc", action: copy)
+                    .labelStyle(.iconOnly)
+                    .help("Copy (⌘C)")
                     .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
                     .opacity(selected || hovered ? 1 : 0)
                     .disabled(!selected && !hovered)
                     .accessibilityHidden(!selected)
             }
+            .buttonStyle(.borderless)
+            .tint(Look.quiet)
             .font(.callout)
             .foregroundStyle(Look.quiet)
             .controlSize(.regular)
-            .frame(minHeight: 24)
+            .frame(minHeight: 22)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(selected ? Look.paper2 : hovered ? Look.hover : .clear, in: .rect(cornerRadius: 10))
+        .background(selected ? Look.ink.opacity(0.09) : hovered ? Look.hover : .clear, in: .rect(cornerRadius: 7))
         .overlay {
-            if selected {
-                RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(contrast == .increased ? Look.quiet : Look.rule, lineWidth: 1)
+            if selected && contrast == .increased {
+                RoundedRectangle(cornerRadius: 7)
+                    .strokeBorder(Look.quiet, lineWidth: 1)
                     .allowsHitTesting(false)
             }
         }
@@ -284,7 +289,10 @@ private struct Row: View {
         .onHover { hovered = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(named: "Copy", copy)
+        .accessibilityActions {
+            Button("Copy", action: copy)
+            if selected && entry.answer == nil { Button("Make Brief…", action: makeBrief) }
+        }
     }
 
     private func transcript(_ text: String) -> some View {

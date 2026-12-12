@@ -7,15 +7,19 @@ enum Look {
     static let paper2 = color(light: 0xF1EDE4, dark: 0x302E29)
     static let ink = color(light: 0x23211D, dark: 0xF1EDE4)
     static let quiet = color(light: 0x686156, dark: 0xB4ACA0, stronger: (0x463F36, 0xDED9D0))
+    static var surface: some View {
+        Color(nsColor: .textBackgroundColor).overlay(paper.opacity(0.4))
+    }
+
     static let rule = ink.opacity(0.16)
     static let hover = ink.opacity(0.06)
     static let capsule = Color(red: 0.13, green: 0.12, blue: 0.105, opacity: 0.94)
     /// Only the action that moves you forward.
     static let accent = color(light: 0x2D4A8A, dark: 0x4A65A3)
 
-    /// New York for a single page title. Everything the user reads or edits is SF.
-    static let display = Font.system(size: 30, weight: .regular, design: .serif)
-    static let pageTitle = Font.system(size: 24, design: .serif)
+    /// Use SF for interface text and keep New York for the signature.
+    static let display = Font.title.weight(.semibold)
+    static let pageTitle = Font.title2.weight(.semibold)
     static let displayTracking: CGFloat = -0.45
     static let reading = Font.title3
     static let readingLeading: CGFloat = 3
@@ -26,8 +30,8 @@ enum Look {
     /// Setup scrolls independently below the Mac's standard window buttons.
     static let windowControlsInset: CGFloat = 36
     /// The sidebar signature, detail heading and search share one line below the buttons.
-    static let headerTop: CGFloat = 38
-    static let headerHeight: CGFloat = 32
+    static let headerTop: CGFloat = 32
+    static let headerHeight: CGFloat = 30
     static let pageWidth: CGFloat = 680
     static let formMargin: CGFloat = 20
     static let setupWidth: CGFloat = 960
@@ -60,7 +64,8 @@ struct PageTitle: View {
     var body: some View {
         Text(title)
             .font(Look.pageTitle)
-            .tracking(Look.displayTracking)
+            .lineLimit(1)
+            .truncationMode(.middle)
             .foregroundStyle(Look.ink)
             .frame(minHeight: Look.headerHeight)
             .accessibilityAddTraits(.isHeader)
@@ -69,11 +74,11 @@ struct PageTitle: View {
 
 struct SidebarSignature: View {
     var body: some View {
-        HStack(spacing: 8) {
-            Mark.idle.view(height: 16)
+        HStack(spacing: 6) {
+            Mark.idle.view(height: 13)
                 .accessibilityHidden(true)
             Text("Morse")
-                .font(.system(size: 21, design: .serif))
+                .font(.system(size: 17, design: .serif))
         }
         .foregroundStyle(Look.ink)
         .frame(minHeight: Look.headerHeight)
@@ -128,18 +133,19 @@ struct Hairline: View {
 /// A single outline around an editable surface, including its leading and trailing controls.
 struct EditingSurface: ViewModifier {
     let focused: Bool
+    var compact = false
     @Environment(\.pixelLength) private var pixel
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 10)
+        let shape = RoundedRectangle(cornerRadius: compact ? 7 : 10)
         content
-            .background(Look.paper2, in: shape)
+            .background(compact ? Look.hover : Look.paper2, in: shape)
             .overlay {
                 shape.strokeBorder(
                     focused
                         ? Color(nsColor: .keyboardFocusIndicatorColor)
-                        : contrast == .increased ? Look.quiet : Look.rule,
+                        : contrast == .increased ? Look.quiet : compact ? .clear : Look.rule,
                     lineWidth: focused ? 2 : pixel
                 )
                 .allowsHitTesting(false)

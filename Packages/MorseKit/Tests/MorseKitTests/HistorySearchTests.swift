@@ -6,6 +6,41 @@ import Testing
 struct HistorySearchTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
+    @Test("The sidebar lists each identified app once, newest first, using its latest name")
+    func apps() {
+        var recent = RecentDictations()
+        recent.add("First", app: "Old name", bundleID: "notes", at: now - 80)
+        recent.add("Where?", app: "Mail", bundleID: "mail", at: now - 70, answer: "Here")
+        recent.add("Last", app: "Notes", bundleID: "notes", at: now - 60)
+        recent.add("Missing identifier", app: "Browser", at: now)
+        recent.add("Empty identifier", app: "Chat", bundleID: "", at: now)
+        recent.add("No name", app: "", bundleID: "editor", at: now)
+
+        let apps = HistorySearch.apps(in: recent)
+        #expect(apps.map(\.id) == ["notes", "mail"])
+        #expect(apps.map(\.name) == ["Notes", "Mail"])
+        #expect(HistorySearch(recent, query: "").days.flatMap(\.entries).count == 6)
+    }
+
+    @Test("An app selection narrows results by identity before searching and moving between days")
+    func selectedApp() {
+        var recent = RecentDictations()
+        recent.add("Old trail", app: "Post", bundleID: "mail", at: now - 86400)
+        recent.add("Mail the trail map", app: "Notes", bundleID: "notes", at: now)
+        recent.add("Same name, different app", app: "Mail", bundleID: "other", at: now)
+        recent.add("Another trail", app: "Mail", at: now)
+        recent.add("Where?", app: "Mail", bundleID: "mail", at: now, answer: "On the trail")
+        recent.add("New trail", app: "Mail", bundleID: "mail", at: now)
+
+        let matches = HistorySearch(recent, query: "TRAIL", bundleID: "mail")
+        #expect(matches.days.flatMap(\.entries).map(\.text) == ["New trail", "Old trail"])
+        #expect(matches.move(.down, from: recent.entries.first?.id)?.text == "Old trail")
+        #expect(matches.entry(for: recent.entries[2].id) == nil)
+        let all = HistorySearch(recent, query: "", bundleID: "mail")
+        #expect(all.days.flatMap(\.entries).map(\.text) == ["New trail", "Where?", "Old trail"])
+        #expect(HistorySearch(recent, query: "", bundleID: "removed").days.isEmpty)
+    }
+
     @Test("Every fragment matches the app or what I said, never the answer or bundle ID")
     func fragments() {
         var recent = RecentDictations()
