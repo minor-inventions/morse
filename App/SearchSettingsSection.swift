@@ -15,7 +15,7 @@ struct SearchSettingsSection: View {
             if settings.hasSearchKey {
                 LabeledContent("Exa key") {
                     HStack {
-                        Text("Saved in your Keychain").foregroundStyle(.secondary)
+                        Text("Saved in your Keychain").foregroundStyle(Look.quiet)
                         Button("Remove") { remove() }
                     }
                 }
@@ -29,12 +29,12 @@ struct SearchSettingsSection: View {
             }
             if let keyError { Text(keyError).foregroundStyle(.red) }
         } header: {
-            Text("Web search")
+            Text("Web search").font(Look.section)
         } footer: {
             Text(
                 "When you ask the assistant to search, only its search words go to Exa, never the screen or your voice, and it answers from the results. Without a key, the search opens in your browser."
             )
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .settingsNote()
         }
     }
 

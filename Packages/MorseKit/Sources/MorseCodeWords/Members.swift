@@ -32,6 +32,8 @@ enum Members {
             guard parts.count > 1, parts.allSatisfy({ !Vocabulary.function.contains($0.lowercased()) }),
                 !notReceivers.contains(parts[0].lowercased())
             else { return nil }
+            // A spoken "dot product" is math, even after a name like "vector".
+            if !match[0].contains(". "), ["product", "products"].contains(parts[1].lowercased()) { return nil }
             // "It failed. retry later", "Let's go. go": before a dot and a space, a verb
             // or a past tense ends a sentence the model didn't capitalize.
             if match[0].contains(". ") {

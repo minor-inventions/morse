@@ -5,6 +5,11 @@ import Foundation
 public enum Problem: Equatable, Sendable {
     /// Accessibility is off, so the text was copied instead of pasted.
     case pasteNotAllowed
+    case pasteAppChanged
+    case pasteAppUnknown
+    case earlierDictation
+    case privatePasteStopped
+    case privatePasteNotAllowed
     /// The dictation key is a lone modifier (named) and Morse doesn't have Accessibility,
     /// so macOS doesn't pass the key on: holding it does nothing.
     case keyNeedsAccessibility(String)
@@ -15,6 +20,8 @@ public enum Problem: Equatable, Sendable {
     /// The microphone was turned off for Morse in System Settings.
     case micNotAllowed
     case micWontStart
+    /// The mic stopped delivering frames. Only ordinary dictation can be recovered.
+    case micInterrupted(copied: Bool)
     case modelFailed
     /// A downloaded speech model's files didn't match the hashes Morse ships, so it wasn't
     /// loaded (docs/adr/0014-pinned-model-downloads.md).
@@ -47,11 +54,18 @@ public enum Problem: Equatable, Sendable {
     public var message: String {
         switch self {
         case .pasteNotAllowed: "Copied, not pasted. Morse needs Accessibility to paste."
+        case .pasteAppChanged: "Copied: you switched apps."
+        case .pasteAppUnknown: "Copied. Couldn't verify the app."
+        case .earlierDictation: "Find the earlier dictation in History."
+        case .privatePasteStopped: "Couldn't verify the original app. Nothing copied or pasted."
+        case .privatePasteNotAllowed: "Nothing copied or pasted. Morse needs Accessibility."
         case .keyNeedsAccessibility(let key): "Allow Accessibility so \(key) reaches Morse."
         case .noSound: "No sound from the microphone."
         case .askedForMic: "Allow the microphone, then try again."
         case .micNotAllowed: "Morse isn't allowed to use the microphone."
         case .micWontStart: "Couldn't start the microphone."
+        case .micInterrupted(true): "Microphone disconnected. Partial text copied."
+        case .micInterrupted(false): "Microphone disconnected. Nothing copied."
         case .modelFailed: "Couldn't load the speech model."
         case .modelDidntMatch: "The speech model download didn't match, so it wasn't used."
         case .transcribeFailed: "Couldn't transcribe that."
@@ -62,12 +76,14 @@ public enum Problem: Equatable, Sendable {
     /// The button that fixes it, if there's one.
     public var fix: (label: String, action: Fix)? {
         switch self {
-        case .pasteNotAllowed, .keyNeedsAccessibility: ("Allow…", .accessibility)
+        case .pasteNotAllowed, .privatePasteNotAllowed, .keyNeedsAccessibility: ("Allow…", .accessibility)
         case .noSound, .micNotAllowed: ("Open Settings", .microphone)
         case .modelFailed, .modelDidntMatch: ("Settings…", .morseSettings("speech"))
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
         case .assistant: ("Settings…", .morseSettings("assistant"))
-        case .askedForMic, .micWontStart, .transcribeFailed: nil
+        case .askedForMic, .micWontStart, .micInterrupted, .transcribeFailed, .pasteAppChanged, .pasteAppUnknown,
+            .earlierDictation, .privatePasteStopped:
+            nil
         }
     }
 }

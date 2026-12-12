@@ -1,40 +1,15 @@
+import MorseCore
 import MorseKeys
 import MorseModels
 import MorseSpeech
 import SwiftUI
 
-/// The Morse window: Home (what you said), then the settings, in a sidebar like System Settings.
+/// The window and each split column get separate top safe areas from SwiftUI.
 struct SettingsView: View {
-    enum Section: String, CaseIterable, Identifiable {
-        // "shortcuts" is the saved name of the Keys page: kept, so the window reopens there.
-        case home, shortcuts, speech, words, cleanup, assistant
-        var id: Self { self }
-
-        var title: String {
-            switch self {
-            case .home: "Home"
-            case .shortcuts: "Keys"
-            case .speech: "Speech"
-            case .words: "Words"
-            case .cleanup: "Cleanup"
-            case .assistant: "Assistant"
-            }
-        }
-
-        var symbol: String {
-            switch self {
-            case .home: "house"
-            case .shortcuts: "keyboard"
-            case .speech: "waveform"
-            case .words: "character.book.closed"
-            case .cleanup: "wand.and.stars"
-            case .assistant: "bubble.left.and.text.bubble.right"
-            }
-        }
-    }
-
     let model: AppModel
     @AppStorage("settingsSection", store: AppDefaults.shared) private var section = Section.home
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Group {
@@ -45,21 +20,25 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 560, minHeight: 340)
-        .background(WindowFrameAutosave(name: "MorseSettings"))
+        .ignoresSafeArea(.container, edges: .top)
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .background(SettingsWindowStyle())
     }
 
     private var settings: some View {
-        NavigationSplitView {
-            List(Section.allCases, selection: Binding($section)) { section in
-                Label(section.title, systemImage: section.symbol)
-            }
-            .toolbar(removing: .sidebarToggle)
-            .scrollContentBackground(.hidden)
-            .background(Look.paper2)
+        // Read the window's contrast before the split view creates its own sidebar environment.
+        let opaque = reduceTransparency || contrast == .increased
+        return NavigationSplitView {
+            SettingsSidebar(section: $section)
+                .toolbar(removing: .sidebarToggle)
+                .background(Look.paper.opacity(opaque ? 1 : 0.32))
+                .ignoresSafeArea(.container, edges: .top)
+                .navigationSplitViewColumnWidth(min: 168, ideal: 196, max: 260)
         } detail: {
             Group {
                 switch section {
-                case .home: HomeView(model: model)
+                case .home: HomeView(model: model, scope: .dictations)
+                case .questions: HomeView(model: model, scope: .questions) { section = .assistant }
                 case .shortcuts: SettingsPage(section.title) { ShortcutsSettings(model: model) }
                 case .speech: SettingsPage(section.title) { SpeechModelSettings(models: model.speechModels) }
                 case .words: SettingsPage(section.title) { WordsSettings() }
@@ -68,15 +47,14 @@ struct SettingsView: View {
                     SettingsPage(section.title) { AssistantSettingsView(model: model, settings: model.assistant) }
                 }
             }
+            .ignoresSafeArea(.container, edges: .top)
             .navigationTitle(section.title)
-            // Every page has its own heading.
             .toolbar(removing: .title)
         }
     }
 }
 
-/// A settings page in Morse's look: its heading where Home's is, then the page's
-/// own form on the window's paper. The controls stay the Mac's own.
+/// Keep settings forms aligned with the History header.
 private struct SettingsPage<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
@@ -87,24 +65,21 @@ private struct SettingsPage<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(Look.display)
-                .tracking(Look.displayTracking)
-                .foregroundStyle(Look.ink)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, Look.pageInset)
-                .padding(.top, Look.pageTop)
-            // A grouped form centers itself in whatever width it gets: give it only the
-            // page's width, from the left edge, so it can't drift right.
-            content
-                .scrollContentBackground(.hidden)
-                .contentMargins(.horizontal, Look.pageInset - Look.formMargin, for: .scrollContent)
-                .frame(maxWidth: Look.pageWidth + 2 * Look.pageInset, maxHeight: .infinity, alignment: .topLeading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        GeometryReader { space in
+            let inset = Look.inset(for: space.size.width)
+            VStack(alignment: .leading, spacing: 0) {
+                PageTitle(title: title)
+                    .padding(.horizontal, inset)
+                    .padding(.top, Look.headerTop)
+                content
+                    .scrollContentBackground(.hidden)
+                    .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
+                    .frame(maxWidth: Look.pageWidth + 2 * inset, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Look.paper)
+        .background(Look.surface)
     }
 }
 
@@ -136,7 +111,7 @@ struct ShortcutField: View {
             }
             if let refusal {
                 Text(refusal)
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(.red)
                     .accessibilityAddTraits(.updatesFrequently)
             }
@@ -217,12 +192,12 @@ struct SpeechModelSettings: View {
             Picker("Speech model", selection: choice) {
                 ForEach(SpeechModel.all) { model in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.name)
+                        Text(model.name).font(.headline)
                         Text("\(model.purpose) About \(model.megabytes) MB.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.callout)
+                            .foregroundStyle(Look.quiet)
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 6)
                     .tag(model)
                 }
             }
@@ -260,9 +235,7 @@ struct CleanupSettingsView: View {
                 Text(
                     "Fixes grammar and cuts repeats, nothing added. When on, a dictation with fillers, repeats or corrections is sent to the provider you pick below, which adds a moment. Anything else is pasted right away and not sent."
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .settingsNote()
             }
 
             Group {
@@ -287,9 +260,7 @@ struct CleanupSettingsView: View {
             if let provider = settings.provider {
                 if let note = provider.note {
                     Text(note)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .settingsNote()
                 }
                 if provider.editableAddress {
                     TextField("Server", text: $settings.address, prompt: Text("https://…/v1"))
@@ -303,7 +274,7 @@ struct CleanupSettingsView: View {
                 if settings.hasKey {
                     LabeledContent("API key") {
                         HStack {
-                            Text("Saved in your Keychain").foregroundStyle(.secondary)
+                            Text("Saved in your Keychain").foregroundStyle(Look.quiet)
                             Button("Remove") { remove() }
                         }
                     }
@@ -335,9 +306,7 @@ struct CleanupSettingsView: View {
 
     private var footer: some View {
         Text("Your words go only to \(settings.destination), as text. Nothing else is sent.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+            .settingsNote()
     }
 
     /// Anthropic's listed models as a list to pick from; everyone else takes
@@ -348,9 +317,9 @@ struct CleanupSettingsView: View {
                 ForEach(provider.models) { model in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.name)
-                        Text(model.purpose).font(.caption).foregroundStyle(.secondary)
+                        Text(model.purpose).font(.callout).foregroundStyle(Look.quiet)
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 6)
                     .tag(Optional(model.id))
                 }
             }
@@ -420,50 +389,6 @@ struct ModelProgress: View {
                 Text("Loading \(loading.model.name)…")
             }
             .progressViewStyle(.linear)
-        }
-    }
-}
-
-/// Opens Settings in front of whatever app you're in. Morse has no Dock icon,
-/// so macOS leaves a newly opened window behind the active app unless Morse
-/// activates and orders it front itself.
-///
-/// It's a plain `Window` scene, not SwiftUI's `Settings` scene: that one makes
-/// a fixed-size window, and Settings should be resizable and keep its size.
-@MainActor
-enum SettingsWindow {
-    static let id = "settings"
-
-    /// Opens the window on `section`, or where it was last left.
-    static func open(with openWindow: OpenWindowAction, at section: SettingsView.Section? = nil) {
-        if let section { AppDefaults.shared.set(section.rawValue, forKey: "settingsSection") }
-        NSApplication.shared.activate()
-        openWindow(id: id)
-        Task {
-            try? await Task.sleep(for: .milliseconds(100))
-            guard let window else { return }
-            window.makeKeyAndOrderFront(nil)
-            window.orderFrontRegardless()
-            NSApplication.shared.activate()
-        }
-    }
-
-    static var window: NSWindow? {
-        NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue.hasPrefix(id) == true }
-    }
-}
-/// Makes the hosting window remember its size and position between openings.
-private struct WindowFrameAutosave: NSViewRepresentable {
-    let name: String
-
-    func makeNSView(context: Context) -> NSView { NSView() }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        DispatchQueue.main.async {
-            // A snapshot run resizes the window: keep that out of the user's saved frame.
-            guard !AppDefaults.snapshotting else { return }
-            guard let window = view.window, window.frameAutosaveName != name else { return }
-            window.setFrameAutosaveName(name)
         }
     }
 }

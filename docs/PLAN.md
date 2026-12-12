@@ -31,7 +31,13 @@ stands; update it in the PR that changes it.
   features (`SCOPE.md`).
 - **Week 4, launch:** not started. The repo is still private.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
-  pressed by character so Dvorak works, cleanup can't change numbers or negations, and `just check` flags new network calls without an ADR.
+  pressed by character so Dvorak works, and `just check` flags new network calls without an ADR.
+  The local dictation trial checks the starting process before paste, recovers partial
+  text after missing audio and checks code tokens as well as numbers and negations
+  during cleanup. History has app filters and a local brief preview. Assistant shows
+  past questions and answers. Dictionary holds custom spellings and spoken fixes.
+  [Pause transcription, a spoken stop and overlapping takes](../README.md#local-dictation-trials)
+  are off by default. Continuation spacing is test-only.
 - **Wake word:** decided (ADR 0018) and built in the app behind a test switch, off by
   default (ADR 0020, `MorseWake`), on LiveKit's stock "hey Jarvis" model until "hey Morse" is
   trained with Savi's LiveKit account. Ships to testers only after his voice test passes.

@@ -34,7 +34,7 @@ struct VoiceSettingsSection: View {
         if settings.hasVoiceKey {
             LabeledContent("API key") {
                 HStack {
-                    Text("Saved in your Keychain").foregroundStyle(.secondary)
+                    Text("Saved in your Keychain").foregroundStyle(Look.quiet)
                     Button("Remove") { remove() }
                 }
             }
@@ -68,7 +68,7 @@ struct VoiceSettingsSection: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(text).settingsNote()
     }
 
     private func save() {

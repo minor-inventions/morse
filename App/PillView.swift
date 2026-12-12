@@ -80,7 +80,7 @@ private struct PillFace: View {
             Button(action: model.click) {
                 Text(model.key)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(.white.opacity(0.9))
                     .padding(.horizontal, 14)
                     .frame(height: 30)
                     .contentShape(Capsule())
@@ -177,7 +177,7 @@ private struct VoiceFace: View {
                     TimelineView(.periodic(from: model.since, by: 1)) { context in
                         Text(Pill.clock(context.date.timeIntervalSince(model.since)))
                             .font(.system(size: 12).monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.8))
+                            .foregroundStyle(.white.opacity(0.9))
                     }
                     Button(action: model.click) {
                         RoundedRectangle(cornerRadius: 1.5)
@@ -230,7 +230,7 @@ private struct ProblemFace: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10)
                         .frame(height: 22)
-                        .background(Capsule().fill(Color.accentColor))
+                        .background(Capsule().fill(Look.accent))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -238,7 +238,7 @@ private struct ProblemFace: View {
             Button(action: model.dismiss) {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(.white.opacity(0.88))
                     .frame(width: 20, height: 20)
                     .contentShape(Circle())
             }
@@ -298,7 +298,7 @@ private struct PillSurface: View {
         switch surface {
         case .faint: .black.opacity(0.28)
         case .frosted: .white.opacity(0.35)
-        case .solid: Color(white: 0.12, opacity: 0.9)
+        case .solid: Look.capsule
         }
     }
 

@@ -1,0 +1,121 @@
+import Foundation
+import MorseContext
+import MorseCore
+import MorseModels
+import MorsePipeline
+
+extension TakePrivacy {
+    @discardableResult
+    func refresh(field: Bool = true) -> Bool {
+        check(
+            current: FrontApp.current(), passwordField: field && !secret && FocusedField.isPassword(),
+            secureInput: SecureInput.isSecret(front:))
+    }
+}
+
+extension AppModel {
+    /// On release the mic slot can be reused. Nothing that finishes a dictation
+    /// may read the next recording's context, route, timing or privacy flags.
+    @MainActor
+    final class ReleasedTake {
+        let id: Int
+        let trace = Trace()
+        let start: Route.Start
+        let privacy: TakePrivacy
+        var front: FrontApp? { privacy.front }
+        let lookup: Task<PreparedContext, Never>?
+        let edges: SpokenEdges?
+        let nothingSaid: Bool
+        let endedByVoice: Bool
+        private let cleanupChoice: (String?, String, String)?
+        private(set) var withheldCleanup = false
+
+        init(_ model: AppModel, endedByVoice: Bool) {
+            id = model.take
+            start = model.start
+            privacy = model.privacy
+            self.endedByVoice = endedByVoice
+            lookup = model.preparedContext
+            edges = model.spokenEdges
+            nothingSaid = model.dictationEnd.map { $0.lastSpeech == nil } ?? false
+            let settings = model.cleanup
+            cleanupChoice = settings.enabled ? (settings.provider?.id, settings.model, settings.address) : nil
+        }
+
+        func maySend(_ settings: CleanupSettings) -> Bool {
+            guard !privacy.secret, settings.enabled, let cleanupChoice,
+                cleanupChoice == (settings.provider?.id, settings.model, settings.address)
+            else {
+                withheldCleanup = true
+                return false
+            }
+            return true
+        }
+    }
+
+    struct Recording: Sendable {
+        let take: ReleasedTake
+        let samples: [Float]
+        let interrupted: Bool
+        let trial: PauseDictation?
+        let transcript: Task<String?, Never>?
+        let after: AfterPhrase?
+    }
+
+    func processNext() {
+        guard let recording = takes.next() else { return }
+        slowCleanup?.cancel()
+        cleaningWith = nil
+        Task {
+            let job = recording.take
+            if recording.interrupted {
+                await recoverInterrupted(recording.samples, job: job)
+            } else {
+                await transcribe(recording)
+            }
+            takes.remove(job.id)
+            prepareQuestionIfNeeded()
+            processNext()
+        }
+    }
+
+    func isCurrent(_ job: ReleasedTake) -> Bool {
+        !Task.isCancelled && takes.processing == job.id
+    }
+
+    /// An older completion can't change the listening pill, the timer, or an
+    /// assistant turn. Keep a notice until the mic and final pipeline are free.
+    func showResult(problem: Problem? = nil, status: String = "", landed: Bool = false) {
+        if let notice = takes.notice(problem: problem, landed: landed) { return fail(notice) }
+        guard takes.recording == nil, !takes.hasWaiting else { return }
+        if landed { pill.landed() }
+        phase = .idle
+        self.status = status
+    }
+}
+
+/// Check again at the provider boundary. Local recognition can take time,
+/// and a slow cleanup can start a backup request after the first one.
+private struct TakeCleanup: Cleanup {
+    let provider: any Cleanup
+    let allowed: @MainActor @Sendable () -> Bool
+
+    var name: String { provider.name }
+    var allowsBackup: Bool { provider.allowsBackup }
+
+    func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
+        guard await allowed(), !Task.isCancelled else { throw CancellationError() }
+        return try await provider.clean(text, firstText: firstText)
+    }
+}
+
+extension AppModel {
+    func cleanupForTake(_ job: ReleasedTake) -> (any Cleanup)? {
+        guard job.maySend(cleanup), let provider = cleanup.forDictation else { return nil }
+        return TakeCleanup(provider: provider) { [weak self] in
+            guard let self, isCurrent(job) else { return false }
+            job.privacy.refresh()
+            return job.maySend(cleanup)
+        }
+    }
+}

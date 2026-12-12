@@ -7,16 +7,18 @@ import MorsePipeline
 
 /// The text lands: pasted (or copied), listed on Home, and maybe kept.
 extension AppModel {
+    /// Posted ⌘V events are asynchronous. Overlapping takes must leave
+    /// time for the first read, or the entire restoration window for a secret.
+    func waitForClipboard() async {
+        guard let ready = clipboardReady else { return }
+        try? await Task.sleep(until: ready, clock: .continuous)
+        if !Task.isCancelled { clipboardReady = nil }
+    }
+
     func paste(
-        _ text: String, seconds: Double, took: Duration, cleanup report: CleanupReport?, by model: String?,
+        _ text: String, seconds: Double, job: ReleasedTake, cleanup report: CleanupReport?, by model: String?,
         backupSent: Bool, signals: Set<CleanupGate.Signal>
-    )
-        async
-    {
-        // A password, or anything said under secure input: marked concealed on the
-        // clipboard and never left there, and not kept in the list or history.
-        let secure = secureInput || SecureInput.isSecret(front: frontApp)
-        let secret = secure || passwordField
+    ) {
         // What the popover says after: nothing new, unless cleanup was skipped. The
         // timings are in the log line below.
         var summary = "Ready. \(howTo)"
@@ -46,32 +48,43 @@ extension AppModel {
             )
         case nil: break
         }
-        if Inserter.isAllowed(prompt: false) {
-            trace.measure("paste") { Inserter.paste(text, concealed: secret) }
+        // Keep secure input sticky through transcription, even if it ended during cleanup.
+        guard isCurrent(job) else { return }
+        let trace = job.trace
+        let frontApp = job.front
+        let privatePaste = job.privacy.refresh()
+        let passwordField = job.privacy.passwordField
+        let target = PasteTarget(pid: job.privacy.pastePID, secureInput: privatePaste, passwordField: passwordField)
+        let result = trace.measure("paste") { Inserter.paste(text, target: target) }
+        switch result {
+        case .paste:
             trace.finish()
+            if takes.recording != nil || takes.hasWaiting {
+                clipboardReady = .now + (privatePaste ? ClipboardRestore.latest : ClipboardRestore.earliest)
+            }
             if let problem {
-                fail(.cleanup(problem))
+                showResult(problem: .cleanup(problem))
             } else {
                 // The pill shows the bright mark a moment, so you see it landed.
-                pill.landed()
-                phase = .idle
-                status = summary
+                showResult(status: summary, landed: true)
             }
-        } else {
-            Inserter.copy(text, concealed: secret)
-            askForAccessibilityOnce()
-            fail(.pasteNotAllowed)
+        case .copy(let reason), .discard(let reason):
+            if reason.fix?.action == .accessibility { askForAccessibilityOnce() }
+            showResult(problem: reason)
         }
+        if case .discard = result { return }
+        guard isCurrent(job) else { return }
+        let secure = job.privacy.refresh(field: false)
         dictated()  // After the paste, so it adds nothing before it.
         if HistoryRule.mayList(secureInput: secure, passwordField: passwordField) {
-            recent.add(text, app: frontName, bundleID: frontBundleID)
+            recent.add(text, app: frontApp?.name ?? "", bundleID: frontApp?.bundleID)
         }
         if HistoryRule.mayKeep(historyOn: keepHistory, secureInput: secure, passwordField: passwordField) {
             saveHistory()
         }
         // Names and milliseconds only. "release→paste" ends when ⌘V is sent.
         log.info(
-            "\(seconds, format: .fixed(precision: 1))s of speech; \(self.trace.summary, privacy: .public)")
+            "\(seconds, format: .fixed(precision: 1))s of speech; \(trace.summary, privacy: .public)")
     }
 
 }

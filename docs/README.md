@@ -57,3 +57,7 @@ that adds a doc.
 
 The index of decisions, with status, date and area, is in [adr/README.md](adr/README.md#index),
 along with when an ADR is required and how to write one. `scripts/adr-check.sh` writes it.
+
+The dictation proposals cover [starter phrases and cleanup](adr/0049-starter-phrases-and-cleanup.md),
+[clipboard recovery and privacy](adr/0050-keep-interrupted-dictation-on-this-mac.md)
+and [local recording trials](adr/0051-local-dictation-trials.md).

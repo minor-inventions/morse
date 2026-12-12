@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import MorseContext
 import MorseCore
 import MorseInsert
 import MorseKeys
@@ -86,7 +87,7 @@ extension AppModel {
     /// A key event or time passing, and whose key it was (nil: Esc, the pill, a pause or the
     /// clock, which go to the take under way). The action's trigger decides; then Morse does
     /// what it says.
-    func handle(_ event: Trigger.Event, for action: Action? = nil) {
+    func handle(_ event: Trigger.Event, for action: Action? = nil, endedByVoice: Bool = false) {
         // While the assistant answers, a key, a click or Esc stops it. A key then listens for
         // the next question, a click waits for one, and Esc ends the conversation (ADR 0040).
         // A local notice plays while idle. A click there still starts dictation.
@@ -117,21 +118,34 @@ extension AppModel {
             taking = action
         }
         let handsFree = trigger.isHandsFree
-        let commands = trigger.handle(event, at: ProcessInfo.processInfo.systemUptime)
+        // A lone modifier might be a chord. Read just the PID on press, then use
+        // the same app snapshot for the activation check and the recording.
+        let idle = trigger.state == .idle
+        lazy var front = FrontApp.current()
+        let commands = trigger.handle(
+            event, at: ProcessInfo.processInfo.systemUptime,
+            frontPID: idle ? NSWorkspace.shared.frontmostApplication?.processIdentifier : front?.pid)
         if event != .sound(loud: true) && event != .sound(loud: false) {
             let line = "\(action) \(event) → \(commands)"
             log.debug("key \(line, privacy: .public)")
         }
         for command in commands {
             switch command {
-            case .listen: listen()
-            case .finish: finish(trimQuiet: handsFree)
+            case .listen: listen(front: front)
+            case .finish: finish(trimQuiet: handsFree, endedByVoice: endedByVoice)
             case .discard: cancel()
             }
         }
         if phase == .listening {
+            // A pill click also enters hands-free. Only a real key release
+            // can arm the stop phrase, never a hold, a click or a switch.
+            if case .up = event, !handsFree, case .handsFree = trigger.state {
+                startTrial(tapped: true)
+            } else if event == .tick, case .holding = trigger.state {
+                startTrial(tapped: false)
+            }
             status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
-            endTappedQuestionWhenDone()
+            prepareQuestionIfNeeded()
         }
         keyMonitor.catchEscape(trigger.isListening)
         schedule()
@@ -145,13 +159,17 @@ extension AppModel {
     func switchTake(to action: Action) {
         let asks = action == .ask
         guard asks != start.asks, !asks || assistant.isOn else { return }
+        switched = true
+        discardTrial()
         start = asks ? (woke != nil ? .wake : .assistantKey) : .dictationKey
         log.debug("key: take switched to \(action.rawValue, privacy: .public)")
         if asks {
             if turn == nil { turn = TurnTimeline() }
-            prepareToAnswer()
-            endTappedQuestionWhenDone()
+            // A private switch still counts when preparation has to wait.
+            if !takes.canPrepareQuestion { privacy.refresh() }
+            prepareQuestionIfNeeded()
         } else {
+            privacy.refresh()
             dropSpeculation()
             endConversation(.dictation)
             // Tapped dictation ends on a tap, as always; a woken one keeps the 2 s pause.
@@ -163,7 +181,9 @@ extension AppModel {
 
     /// A question asked hands-free with the key ends when Smart Turn hears it finished, like a
     /// woken one; tapping again still ends it at once (ADR 0037).
-    func endTappedQuestionWhenDone() {
+    func prepareQuestionIfNeeded() {
+        guard start.asks, takes.canPrepareQuestion else { return }
+        prepareToAnswer()
         guard start == .assistantKey, trigger.isHandsFree, dictationEnd == nil else { return }
         watchEnding(background: 0)
     }
