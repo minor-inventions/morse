@@ -65,7 +65,7 @@ struct FixWords: View {
                 .onSubmit(save)
                 .onChange(of: said) { failed = false }
                 .onChange(of: typed) { failed = false }
-                Text(verbatim: hint(vocabulary.fix(heard: said, written: typed)))
+                Text(verbatim: hint(vocabulary.fix(heard: said, written: typed, replacing: selection)))
                     .font(.callout)
                     .foregroundStyle(failed ? Color.red : Look.quiet)
                     .fixedSize(horizontal: false, vertical: true)
@@ -132,7 +132,10 @@ struct FixWords: View {
     }
 
     private func save() {
-        guard let result = model.learn(heard: said, written: typed) else {
+        guard
+            let result = try? AppDefaults.learned.learn(
+                heard: said, written: typed, words: AppDefaults.words, replacing: selection)
+        else {
             failed = true
             return
         }
