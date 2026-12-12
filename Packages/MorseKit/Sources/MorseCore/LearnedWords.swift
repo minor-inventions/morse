@@ -35,7 +35,7 @@ public struct LearnedWords: WordSource {
 
         public var list: WordList { WordList.starter.adding(learned).adding(words) }
 
-        public func fix(heard: String, written: String) -> Fix {
+        public func fix(heard: String, written: String, replacing selection: String? = nil) -> Fix {
             let said = LearnedWords.said(heard)
             let written = written.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !said.isEmpty, !written.isEmpty, !written.contains(where: \.isNewline) else { return .invalid }
@@ -43,7 +43,14 @@ public struct LearnedWords: WordSource {
                 return .overridden(override.written)
             }
             let original = LearnedWords.phrase(heard)
-            guard list.spell(original) != written else { return .unchanged }
+            let current = list.revise(original)
+            if current.text == written {
+                // Undoing a later rule ("PR" → "p r") needs a spelling span
+                // even when the spelling stage alone would leave the text intact.
+                guard current.changes.isEmpty, let selection, LearnedWords.phrase(selection) != written else {
+                    return .unchanged
+                }
+            }
             let entry = WordList.Entry(said: said, written: written)
             let proposed = list.adding(WordList(entries: [entry]))
             guard proposed.matches(entry, in: original) else { return .invalid }
@@ -58,9 +65,11 @@ public struct LearnedWords: WordSource {
     /// A literal spelling can be a real correction ("use state" instead of
     /// "useState"). Confirm the saved phrase through the same matcher.
     @discardableResult
-    public func learn(heard: String, written: String, words: any WordSource = WordList.empty) throws -> Fix {
+    public func learn(
+        heard: String, written: String, words: any WordSource = WordList.empty, replacing selection: String? = nil
+    ) throws -> Fix {
         let before = vocabulary(words: words)
-        let fix = before.fix(heard: heard, written: written)
+        let fix = before.fix(heard: heard, written: written, replacing: selection)
         guard case .spelling(let entry) = fix else { return fix }
         try WordFile(url: url).update { document in
             if document.text.isEmpty { document = WordDocument(parsing: Self.header) }

@@ -1,4 +1,6 @@
 import Foundation
+import MorsePipeline
+import MorseSpeech
 import Testing
 
 @testable import MorseCore
@@ -8,6 +10,42 @@ import Testing
         FileManager.default.temporaryDirectory
             .appendingPathComponent("morse-tests-\(UUID().uuidString)")
             .appendingPathComponent("learned.txt")
+    }
+
+    @Test("An explicit literal fix protects spoken initials from the code rule on the next take")
+    func literalInitials() async throws {
+        struct Speech: SpeechToText {
+            let name = "Scripted"
+            func transcribe(_ samples: [Float]) async -> String { "Review the p r" }
+        }
+
+        let learned = LearnedWords(url: scratchFile())
+        let folder = learned.url.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let words = WordFile(url: folder.appendingPathComponent("words.txt"))
+        let pipeline = Pipeline(
+            speech: Speech(), starter: .starter, words: WordSources.user(words: words, learned: learned))
+        let samples = [Float](repeating: 0.1, count: Audio.shortest)
+        let context = Context(place: .terminal)
+        let first = try await pipeline.run(samples, context: context, mode: .dictate)
+        #expect(first.outcome == .paste("Review the PR"))
+
+        let preview = learned.vocabulary(words: words)
+        #expect(preview.fix(heard: "p r", written: "p r", replacing: "p r.") == .unchanged)
+        let fix = preview.fix(heard: "p r", written: "p r", replacing: "PR")
+        #expect(fix == .spelling(.init(said: "p r", written: "p r")))
+        #expect(try learned.learn(heard: "p r", written: "p r", words: words, replacing: "PR") == fix)
+        #expect(learned.load().entries.map(\.line) == ["p r -> p r"])
+        let replay = try await pipeline.run(samples, context: context, mode: .dictate)
+        #expect(replay.outcome == .paste("Review the p r"))
+        #expect(try learned.learn(heard: "p r", written: "p r", words: words, replacing: "PR") == .unchanged)
+
+        try words.update { try $0.add(.init(said: "p r", written: "PullRequest")) }
+        #expect(
+            try learned.learn(heard: "p r", written: "p r", words: words, replacing: "PR") == .overridden("PullRequest")
+        )
+        let explicit = try await pipeline.run(samples, context: context, mode: .dictate)
+        #expect(explicit.outcome == .paste("Review the PullRequest"))
     }
 
     @Test("Picking a known spelling keeps its code punctuation in the editor")
