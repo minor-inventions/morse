@@ -71,9 +71,7 @@ public enum Inserter {
         let savedConcealed = ClipboardRestore.isConcealed(saved)
         guard case .paste = result else {
             // Focus moved while offering the password. Take it back immediately.
-            if board.changeCount == ours {
-                if savedConcealed { board.clearContents() } else { restore(saved, to: board) }
-            }
+            restore(savedConcealed ? [] : saved, to: board, ifUnchanged: ours)
             return result
         }
 
@@ -88,8 +86,8 @@ public enum Inserter {
                     // Checked often, so a read is acted on soon after it happens.
                     try? await Task.sleep(for: min(time, .milliseconds(50)))
                     continue
-                case .restore: restore(saved, to: board)
-                case .clear: board.clearContents()
+                case .restore: restore(saved, to: board, ifUnchanged: ours)
+                case .clear: restore([], to: board, ifUnchanged: ours)
                 case .leave: break
                 }
                 pending = nil
@@ -144,7 +142,7 @@ public enum Inserter {
         return decision
     }
 
-    private static func snapshot(_ board: NSPasteboard) -> [[NSPasteboard.PasteboardType: Data]] {
+    static func snapshot(_ board: NSPasteboard) -> [[NSPasteboard.PasteboardType: Data]] {
         (board.pasteboardItems ?? []).map { item in
             var copy: [NSPasteboard.PasteboardType: Data] = [:]
             for type in item.types {
@@ -154,8 +152,10 @@ public enum Inserter {
         }
     }
 
-    private static func restore(_ saved: [[NSPasteboard.PasteboardType: Data]], to board: NSPasteboard) {
-        board.clearContents()
+    static func restore(_ saved: [[NSPasteboard.PasteboardType: Data]], to board: NSPasteboard, ifUnchanged ours: Int) {
+        guard board.changeCount == ours else { return }
+        // The snapshot may itself be a dictation. Its bytes don't carry the host restriction.
+        board.prepareForNewContents(with: contentsOptions)
         let items = saved.map { entry in
             let item = NSPasteboardItem()
             for (type, data) in entry { item.setData(data, forType: type) }
