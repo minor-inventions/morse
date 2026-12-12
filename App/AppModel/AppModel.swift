@@ -74,16 +74,12 @@ final class AppModel {
             if keepHistory { saveHistory() } else { clearHistoryFile() }
         }
     }
-    /// At key-down: the app in front held secure input (`SecureInput.isSecret`), or the
-    /// focused field was a password field. Then nothing from this dictation is listed or kept.
-    var secureInput = false
-    var passwordField = false
-    /// The assistant can refresh both flags before a switch back to dictation.
-    var privateAtStart = false
+    /// At key-down and through the last effect, even after a switch to Ask.
+    var privacy = TakePrivacy(front: nil)
     /// The app in front when the key went down: where the text is going.
     var frontName = ""
     var frontBundleID: String?
-    var frontApp: FrontApp?
+    var frontApp: FrontApp? { privacy.front }
 
     /// The menu bar mark: idle, listening, working, or something's wrong
     /// (decision record 11). Each is a template image in `Assets.xcassets`.
@@ -150,8 +146,6 @@ final class AppModel {
     @ObservationIgnored var takes = TakeQueue<Recording>(
         overlap: ProcessInfo.processInfo.environment["MORSE_OVERLAP"] == "1")
     var take: Int { takes.lastID }
-    @ObservationIgnored var processingTask: Task<Void, Never>?
-    var pendingProblem: Problem?
     var clipboardReady: ContinuousClock.Instant?
     @ObservationIgnored var trialTask: Task<Void, Never>?
     @ObservationIgnored var paused: PauseDictation?

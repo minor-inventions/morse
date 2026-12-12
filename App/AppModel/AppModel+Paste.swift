@@ -52,8 +52,8 @@ extension AppModel {
         guard isCurrent(job) else { return }
         let trace = job.trace
         let frontApp = job.front
-        let passwordField = job.passwordField
-        let privatePaste = job.isSecret()
+        let privatePaste = job.privacy.refresh()
+        let passwordField = job.privacy.passwordField
         let target = PasteTarget(pid: frontApp?.pid, secureInput: privatePaste, passwordField: passwordField)
         let result = trace.measure("paste") { Inserter.paste(text, target: target) }
         switch result {
@@ -74,7 +74,7 @@ extension AppModel {
         }
         if case .discard = result { return }
         guard isCurrent(job) else { return }
-        let secure = job.isSecret()
+        let secure = job.privacy.refresh(field: false)
         dictated()  // After the paste, so it adds nothing before it.
         if HistoryRule.mayList(secureInput: secure, passwordField: passwordField) {
             recent.add(text, app: frontApp?.name ?? "", bundleID: frontApp?.bundleID)

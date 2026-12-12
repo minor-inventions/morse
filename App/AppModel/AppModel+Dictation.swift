@@ -9,7 +9,7 @@ import MorseWake
 
 /// One dictation: open the mic, look up what's in front, close the mic, transcribe.
 extension AppModel {
-    func listen() {
+    func listen(front: FrontApp?) {
         guard speechModels.engine != nil else {
             status = "Still getting ready. Try again in a moment."
             return trigger.reset()
@@ -27,7 +27,7 @@ extension AppModel {
         switched = false
         // A dictation ends the assistant's conversation; a question joins it (ADR 0040).
         if start.asks { closeWindow() } else { endConversation(.dictation) }
-        lookUpContext()
+        lookUpContext(front)
         let recorder = recorder
         // The wake word's listener has the mic while it's on: record from it, not a second time.
         var source = wakeSource()
@@ -35,9 +35,6 @@ extension AppModel {
         turn = assistant.isOn && start.asks ? TurnTimeline() : nil
         preparedToAnswer = false
         turn?.mark(.wake, at: woke.map { AVAudioTime.seconds(forHostTime: $0.at) } ?? TurnTimeline.now)
-        // The assistant's key and the wake word always ask: look and open the brain's
-        // connection while they talk (ADR 0037).
-        if start.asks { prepareToAnswer() }
         announceStart()
         #if DEBUG || LIVE_TEST
             if let feed = liveTestFeed {
@@ -59,26 +56,23 @@ extension AppModel {
 
     /// Reads the app in front now, then finds and indexes its project's words
     /// and warms the speech model while the user talks.
-    func lookUpContext() {
-        let front = FrontApp.current()
+    func lookUpContext(_ front: FrontApp?) {
         place = Place(front)
         frontName = front?.name ?? ""
         frontBundleID = front?.bundleID
-        frontApp = front
+        privacy = TakePrivacy(front: front)
         let secureInputOn = IsSecureEventInputEnabled()
-        secureInput = SecureInput.isSecret(front: front)
-        passwordField = FocusedField.isPassword()
-        privateAtStart = secureInput || passwordField
+        privacy.refresh()
         screen = nil
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
         log.info(
-            "front: \(self.frontBundleID ?? "none", privacy: .public) as \(self.place.rawValue, privacy: .public), password field \(self.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.secureInput, privacy: .public)"
+            "front: \(self.frontBundleID ?? "none", privacy: .public) as \(self.place.rawValue, privacy: .public), password field \(self.privacy.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.privacy.secureInput, privacy: .public)"
         )
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
         // Code names near the cursor (ADR 0017), never from a password field or under secure input.
-        let nearby: (@Sendable () -> String?)? = passwordField || secureInput ? nil : { @Sendable in NearbyText.read() }
+        let nearby: (@Sendable () -> String?)? = privacy.secret ? nil : { @Sendable in NearbyText.read() }
         answerContext = nil
         preparedContext = Task.detached {
             let started = ContinuousClock.now
@@ -111,10 +105,10 @@ extension AppModel {
         }
         takes.remove(take)
         if takes.isEmpty {
-            pendingProblem = nil
+            takes.pendingProblem = nil
             fail(.micWontStart, detail: message)
         } else {
-            pendingProblem = .micWontStart
+            takes.pendingProblem = .micWontStart
             if takes.recording == nil {
                 phase = .working
                 status = "Working…"
@@ -124,19 +118,8 @@ extension AppModel {
     }
 
     /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
-    /// Key events target only the open mic. An explicit ID can also cancel a
-    /// released take without touching the new trigger or starting a second pipeline.
-    func cancel(take id: Int? = nil) {
-        guard let id = id ?? takes.recording else { return }
-        if takes.processing == id {
-            processingTask?.cancel()
-            return
-        }
-        guard takes.recording == id else {
-            guard takes.remove(id) else { return }
-            if takes.isEmpty { showResult(status: "Cancelled. \(howTo)") }
-            return processNext()
-        }
+    func cancel() {
+        guard let id = takes.recording else { return }
         dropSpeculation()
         takes.remove(id)
         discardTrial()
@@ -161,7 +144,7 @@ extension AppModel {
         guard phase == .listening, let take = takes.recording else { return }
         released = .now
         let job = ReleasedTake(self, endedByVoice: endedByVoice)
-        let trial = job.secureAtRelease || job.passwordField ? nil : paused
+        let trial = job.secureAtRelease ? nil : paused
         discardTrial()
         let trace = job.trace
         takes.release(take, as: job.start)
@@ -238,12 +221,13 @@ extension AppModel {
             // A password, or anything said under the front app's secure input, never goes to a provider.
             guard isCurrent(job) else { return }
             guard let speech = speechModels.engine else { return showResult(problem: .modelFailed) }
+            let secret = job.privacy.refresh(field: false)
             let final = recording.trial?.finalAudio(
-                recording.samples, take: job.id, start: job.start, secret: job.isSecret(),
+                recording.samples, take: job.id, start: job.start, secret: secret,
                 speech: speech, context: prepared.context, endedByVoice: job.endedByVoice, trace: trace)
             let samples = final?.samples ?? recording.samples
             let pipeline = pipeline(speech: final?.speech ?? speech, job: job)
-            let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: job.isSecret())
+            let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)
             let result = try await pipeline.run(
                 samples, prepared: prepared, mode: mode, trace: trace, edges: job.edges,
                 routing: Routing(start: job.start),
@@ -263,7 +247,7 @@ extension AppModel {
                 if job.start.asks { openWindow() }
             case .ask(let question):
                 // An older dictation's notice must not appear on a later turn.
-                pendingProblem = nil
+                takes.pendingProblem = nil
                 // Barge-in still uses the lookup's words, even if they arrived after the deadline.
                 if let lookup { answerContext = Task { await lookup.value.context } }
                 turn?.mark(.transcribed)

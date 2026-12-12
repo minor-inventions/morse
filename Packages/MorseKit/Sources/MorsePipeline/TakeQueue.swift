@@ -1,3 +1,25 @@
+import MorseContext
+import MorseCore
+
+/// One privacy decision shared by the recording, any early question and the
+/// released job. Leaving a password field or switching routes can't undo it.
+@MainActor
+public final class TakePrivacy {
+    public let front: FrontApp?
+    public private(set) var passwordField = false
+    public private(set) var secureInput = false
+    public var secret: Bool { passwordField || secureInput }
+
+    public init(front: FrontApp?) { self.front = front }
+
+    public func check(current: FrontApp?, passwordField: Bool, secureInput: (FrontApp?) -> Bool) -> Bool {
+        guard !secret else { return true }
+        self.passwordField = passwordField
+        self.secureInput = secureInput(front) || (current?.pid != front?.pid && secureInput(current))
+        return secret
+    }
+}
+
 /// One mic and one final pipeline. Reserve each place on release, before
 /// stopping the recorder asynchronously. A microphone interruption gets
 /// exclusive use until its only copy has been offered to the user.
@@ -15,9 +37,27 @@ public struct TakeQueue<Job> {
     public private(set) var processing: Int?
     public var isEmpty: Bool { recording == nil && released.isEmpty }
     public var hasWaiting: Bool { released.contains { $0.id != processing } }
+    /// Switching the route is immediate. Screen reads and early questions must wait.
+    public var canPrepareQuestion: Bool { recording != nil && released.isEmpty }
+    public var pendingProblem: Problem?
 
     public init(overlap: Bool = false) {
         self.overlap = overlap
+    }
+
+    /// Only the last clipboard write can promise that the text is still there.
+    public mutating func notice(problem: Problem? = nil, landed: Bool = false) -> Problem? {
+        if let problem {
+            pendingProblem = problem
+        } else if landed {
+            switch pendingProblem {
+            case .pasteAppChanged, .pasteAppUnknown, .pasteNotAllowed: pendingProblem = .earlierDictation
+            default: break
+            }
+        }
+        guard recording == nil, !hasWaiting else { return nil }
+        defer { pendingProblem = nil }
+        return pendingProblem
     }
 
     public mutating func begin(_ start: Route.Start) -> Int? {

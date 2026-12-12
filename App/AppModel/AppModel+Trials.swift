@@ -11,7 +11,7 @@ extension AppModel {
         let long = flags["MORSE_LONG_PROMPTS"] == "1"
         let stop = tapped && flags["MORSE_STOP_PHRASE"] == "1"
         guard long || stop, let id = takes.recording, start == .dictationKey, !switched,
-            !secureInput, !passwordField, let lookup = preparedContext, let speech = speechModels.engine
+            !privacy.secret, let lookup = preparedContext, let speech = speechModels.engine
         else { return }
         let audio = audio
         let recorder = recorder
@@ -48,8 +48,7 @@ extension AppModel {
 
     private func trialActive(_ id: Int, speech: any SpeechToText) -> Bool {
         guard !Task.isCancelled, takes.recording == id else { return false }
-        secureInput = secureInput || SecureInput.isSecret(front: frontApp)
-        guard !secureInput, !passwordField, !switched, let current = speechModels.engine,
+        guard !privacy.refresh(field: false), !switched, let current = speechModels.engine,
             current as AnyObject === speech as AnyObject
         else {
             discardTrial()

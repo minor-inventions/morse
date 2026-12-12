@@ -10,7 +10,7 @@ private struct Run {
 
     @discardableResult
     mutating func at(_ time: Double, _ event: Trigger.Event) -> [Trigger.Command] {
-        trigger.handle(event, at: time)
+        trigger.handle(event, at: time, frontPID: 41)
     }
 }
 
@@ -144,6 +144,30 @@ private struct Run {
         #expect(run.trigger.isHandsFree)
         #expect(run.at(4, .down(.main)) == [])
         #expect(run.at(4.1, .up(.main)) == [.finish])
+    }
+
+    @Test("A delayed tap or hold never adopts a new process", arguments: [Trigger.Event.up(.main), .tick])
+    func changedTarget(_ event: Trigger.Event) {
+        for pid: Int32? in [nil, 0, 72] {
+            var trigger = Trigger(lone)
+            #expect(trigger.handle(.down(.main), at: 0, frontPID: 41).isEmpty)
+            #expect(trigger.handle(event, at: event == .tick ? 0.3 : 0.1, frontPID: pid).isEmpty)
+            #expect(trigger.state == .idle)
+            #expect(trigger.handle(.up(.main), at: 1, frontPID: 72).isEmpty)
+        }
+    }
+
+    @Test("A chord, reset or unknown process cannot lend its target to the next gesture")
+    func freshTarget() {
+        var trigger = Trigger(lone)
+        _ = trigger.handle(.down(.main), at: 0, frontPID: nil)
+        #expect(trigger.handle(.up(.main), at: 0.1, frontPID: 41).isEmpty)
+        _ = trigger.handle(.down(.main), at: 1, frontPID: 41)
+        trigger.reset()
+        _ = trigger.handle(.down(.main), at: 2, frontPID: 52)
+        _ = trigger.handle(.interrupted(.main), at: 2.1, frontPID: 52)
+        _ = trigger.handle(.down(.main), at: 3, frontPID: 72)
+        #expect(trigger.handle(.up(.main), at: 3.1, frontPID: 72) == [.listen])
     }
 
     @Test("Typing ⌥e quickly never opens the mic")
