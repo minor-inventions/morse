@@ -35,17 +35,26 @@ import Testing
             ("Um load .env for the build.", "Load env for the build.", .terminal),
             ("Um run the tests with -v -v.", "Run the tests with -v.", .terminal),
             ("Um run the tests with -v.", "Run the tests with -V.", .terminal),
+            ("Um run npm test -- --watch", "Run npm test --watch", .terminal),
+            ("Um run npm test -- --watch", "Run npm test --watch --", .terminal),
             ("Um show the last changes with git log -5.", "Show the last changes with git log 5.", .terminal),
             ("Um build with --target=mac.", "Build with --target=ios.", .terminal),
             ("Um run git clean in the checkout.", "Run git clean --force in the checkout.", .terminal),
             ("Um rename tokenCount to itemCount.", "Rename itemCount to tokenCount.", .codeEditor),
+            ("Um copy items[0] into items[1].", "Copy items[1] into items[0].", .codeEditor),
+            ("Um compare left[0] with right[0].", "Compare right[0] with left[0].", .terminal),
             ("Um check the SpeechToText protocol.", "Check the SpeechTotext protocol.", .codeEditor),
             ("Um use @State for the view.", "Use State for the view.", .codeEditor),
+            ("Um please review the PR today.", "Please review it today.", .codeEditor),
             ("Um set API_KEY before the build.", "Set api_key before the build.", .aiChat),
             ("Run --dry-run on Friday, no, Monday.", "Run on Monday.", .terminal),
             ("Build with --jobs 3, no, 4 --verbose.", "Build with 4 --verbose.", .terminal),
             ("Ship without logs on Friday, no, Monday.", "Ship with logs on Monday.", .terminal),
             ("Ship Friday, no, Monday without logs.", "Ship Monday with logs.", .prose),
+            ("Ship without logs on Friday, no, Monday with metrics.", "Ship with logs on Monday.", .terminal),
+            ("Ship without logs on Friday, no, Monday.", "Ship on Monday.", .prose),
+            ("Deploy with logging, no, without logging.", "Deploy with logging.", .terminal),
+            ("Deploy without logging, no, with logging.", "Deploy without logging.", .terminal),
             ("Open Old.swift, no, New.swift in the editor.", "Open Old.swift in the editor.", .codeEditor),
             ("Use --dry-run and API_KEY, I mean APP_KEY today.", "Use APP_KEY today.", .terminal),
             ("Use --dry-run and API_KEY, I mean APP_KEY today.", "Use --dry-run and APP_ID today.", .terminal),
@@ -65,6 +74,13 @@ import Testing
         #expect(result.cleanup == .failed(.changedMeaning))
     }
 
+    @Test("Cleanup cannot drop just the PR from two spoken initialisms")
+    func spokenInitials() async throws {
+        let result = try await clean("Um check the P R for CI CD", reply: "Check the CI/CD", in: .terminal)
+        #expect(result.outcome == .paste("Um check the PR for CI/CD"))
+        #expect(result.cleanup == .failed(.changedMeaning))
+    }
+
     @Test("The code check stays out of prose")
     func prose() async throws {
         let result = try await clean(
@@ -76,10 +92,16 @@ import Testing
         "Keep punctuation fixes, filler removal and explicit self-corrections",
         arguments: [
             ("Um run npm test --watch in the terminal.", "Run npm test --watch in the terminal."),
+            ("Um run npm test -- --watch", "Run npm test -- --watch."),
+            ("Um check the P R for CI CD", "Check the PR for CI/CD."),
+            ("UM, OK, please check the tests.", "Okay, please check the tests."),
             ("Um edit AppModel.swift, then set API_KEY", "Edit AppModel.swift then set API_KEY."),
             ("Um try (--dry-run), then -v!", "Try --dry-run then -v."),
             ("Um open `src/main.swift` and .env", "Open src/main.swift and .env."),
             ("Um rename “tokenCount” to itemCount", "Rename tokenCount to itemCount."),
+            ("Um compare `items[0]` and items[1].", "Compare items[0] and items[1]."),
+            ("Um try items[0], no, items[1].", "Try items[1]."),
+            ("Um keep [API_KEY] in the example.", "Keep API_KEY in the example."),
             ("Um that is a well-known issue.", "That is a well known issue."),
             ("Um we need three retries.", "We need 3 retries."),
             ("Um meet at 5 p.m. tomorrow.", "Meet at 5 PM tomorrow."),
@@ -90,6 +112,9 @@ import Testing
             ("Run --dry-run on Friday, no, Monday.", "Run --dry-run on Monday."),
             ("Build with --jobs 3, no, 4 --verbose.", "Build with --jobs 4 --verbose."),
             ("Check the build without logs, no, with logs.", "Check the build with logs."),
+            ("Deploy with logging, no, without logging.", "Deploy without logging."),
+            ("Run without logs, I mean with logs.", "Run with logs."),
+            ("Run without without logs on Friday, no, Monday.", "Run without logs on Monday."),
             ("Ship without logs on Friday, no, Monday.", "Ship without logs on Monday."),
         ])
     func accepts(said: String, reply: String) async throws {
