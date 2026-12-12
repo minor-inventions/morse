@@ -67,13 +67,16 @@ struct PageTitle: View {
     }
 }
 
-/// NavigationSplitView supplies the native sidebar material behind this tint.
-struct SidebarPaper: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-
+struct SidebarSignature: View {
     var body: some View {
-        Look.paper2.opacity(reduceTransparency || contrast == .increased ? 1 : 0.5)
+        HStack(spacing: 8) {
+            Mark.idle.view(height: 16)
+                .accessibilityHidden(true)
+            Text("Morse")
+                .font(.system(size: 21, design: .serif))
+        }
+        .foregroundStyle(Look.ink)
+        .frame(minHeight: Look.headerHeight)
     }
 }
 

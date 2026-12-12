@@ -35,6 +35,8 @@ struct SettingsView: View {
 
     let model: AppModel
     @AppStorage("settingsSection", store: AppDefaults.shared) private var section = Section.home
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Group {
@@ -51,18 +53,13 @@ struct SettingsView: View {
     }
 
     private var settings: some View {
-        NavigationSplitView {
+        // Read the window's contrast before the split view creates its own sidebar environment.
+        let opaque = reduceTransparency || contrast == .increased
+        return NavigationSplitView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    Mark.idle.view(height: 16)
-                        .accessibilityHidden(true)
-                    Text("Morse")
-                        .font(.system(size: 21, design: .serif))
-                }
-                .foregroundStyle(Look.ink)
-                .frame(minHeight: Look.headerHeight)
-                .padding(.leading, 20)
-                .padding(.top, Look.headerTop)
+                SidebarSignature()
+                    .padding(.leading, 20)
+                    .padding(.top, Look.headerTop)
                 List(selection: Binding($section)) {
                     destination(.home)
                     SwiftUI.Section {
@@ -75,7 +72,7 @@ struct SettingsView: View {
                 .scrollContentBackground(.hidden)
             }
             .toolbar(removing: .sidebarToggle)
-            .background(SidebarPaper())
+            .background(Look.paper2.opacity(opaque ? 1 : 0.5))
             .ignoresSafeArea(.container, edges: .top)
             .navigationSplitViewColumnWidth(min: 184, ideal: 204, max: 260)
         } detail: {
@@ -103,7 +100,9 @@ struct SettingsView: View {
                 .foregroundStyle(item == section ? Look.ink : Look.quiet)
                 .frame(width: 22)
                 .accessibilityHidden(true)
-            Text(item.title).font(.body.weight(item == section ? .semibold : .regular))
+            Text(item.title)
+                .font(.body.weight(item == section ? .semibold : .regular))
+                .foregroundStyle(item == section ? Color.primary : Look.quiet)
         }
         .padding(.vertical, 4)
         .tag(item)
@@ -125,7 +124,8 @@ private struct SettingsPage<Content: View>: View {
             let inset = Look.inset(for: space.size.width)
             VStack(alignment: .leading, spacing: 0) {
                 PageTitle(title: title)
-                    .padding(.horizontal, inset).padding(.top, Look.headerTop)
+                    .padding(.horizontal, inset)
+                    .padding(.top, Look.headerTop)
                 content
                     .scrollContentBackground(.hidden)
                     .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
