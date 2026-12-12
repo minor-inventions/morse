@@ -35,21 +35,32 @@ public enum MeaningGuard {
         if !corrected, cleanedNumbers != saidNumbers { return .numbers }
         let saidNots = negations(in: said)
         let cleanedNots = negations(in: cleaned)
-        if cleanedNots > saidNots { return .negation }
-        if cleanedNots < saidNots {
-            guard corrected else { return .negation }
-            // "Without logs, no, with logs" can drop "without". Correcting a
-            // date elsewhere in the sentence can't turn "without" into a new "with".
-            let before = tokens(said)
-            let after = tokens(cleaned)
-            if before.count(where: { $0 == "without" }) > after.count(where: { $0 == "without" }),
-                before.count(where: { $0 == "with" }) < after.count(where: { $0 == "with" })
-            {
-                return .negation
-            }
-        }
+        if cleanedNots > saidNots || (!corrected && cleanedNots < saidNots) { return .negation }
+        if corrected, !keptWithout(from: said, to: cleaned) { return .negation }
         if Place.code.contains(place), !keptCode(from: said, to: cleaned, corrected: corrected) { return .code }
         return nil
+    }
+
+    /// "Without logs, no, with logs" takes back "without". A date correction
+    /// or a "with" elsewhere in the sentence doesn't.
+    private static func keptWithout(from said: String, to cleaned: String) -> Bool {
+        let words = tokens(said)
+        guard words.contains("without") else { return true }
+        func polarity(_ word: String) -> Bool { word == "with" || word == "without" }
+        let after = tokens(cleaned).filter(polarity)
+        if words.filter(polarity) == after { return true }
+
+        var expected: [String] = []
+        for (index, word) in words.enumerated() where polarity(word) {
+            let prefix = words[..<index]
+            if prefix.last == word { continue }
+            let corrected =
+                corrections.contains(prefix.last ?? "")
+                || corrections.contains(prefix.suffix(2).joined(separator: " "))
+            if corrected, !expected.isEmpty { expected.removeLast() }
+            expected.append(word)
+        }
+        return expected == after
     }
 
     /// A correction elsewhere in the sentence mustn't excuse a lost flag. Allow
@@ -72,26 +83,30 @@ public enum MeaningGuard {
         return expected == after
     }
 
+    private static let corrections: Set<String> = [
+        "no", "sorry", "actually", "i mean", "i meant", "scratch that", "or rather", "make that",
+    ]
+
     /// Only a direct replacement, optionally repeating the verb ("no, use --release").
     private static func isCorrection(_ gap: Substring) -> Bool {
         var words = gap.lowercased().split { !$0.isLetter && !$0.isNumber }
         if let last = words.last, ["use", "open", "edit", "set", "run", "try"].contains(last) {
             words.removeLast()
         }
-        switch words.joined(separator: " ") {
-        case "no", "sorry", "actually", "i mean", "i meant", "scratch that", "or rather", "make that": return true
-        default: return false
-        }
+        return corrections.contains(words.joined(separator: " "))
     }
 
     /// Keep punctuation inside names, but leave off quotes, commas and sentence endings.
     private static func codeTokens(in text: String) -> [Substring] {
-        let words = text.split { !$0.isLetter && !$0.isNumber && !"-_./~@=$".contains($0) }
-        return words.compactMap { word in
-            var token = word
+        // Keep subscripts attached to the name. Surrounding brackets stay punctuation.
+        let words = text.matches(of: #/[\w./~@=$-]+(?:\[[\w-]+\])*/#)
+        return words.compactMap { match in
+            var token = match.output
             // "go test ./..." can itself be followed by a full stop.
             while token.last == ".", !token.hasSuffix("/..."), !token.hasSuffix("/..") { token.removeLast() }
-            if token.contains("/") { return token }
+            if token == "--" || token.contains("/") || token.contains("[") { return token }
+            // Of the code-initials spellings, CI/CD already has a slash. Keep PR without freezing UM or OK.
+            if token == "PR" { return token }
             if token.hasPrefix("-"), token.contains(where: { $0.isLetter || $0.isNumber }) { return token }
             guard token.contains(where: \.isLetter) else { return nil }
             if token.hasPrefix("@") || token.hasPrefix("$") || token.contains("_") { return token }
