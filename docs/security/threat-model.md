@@ -42,7 +42,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 5 | Model downloads | Low | High | Downloads come from a pinned commit and are checked against hashes Morse ships |
 | 6 | Sparkle, the feed and `morse-releases` | Low | High | — |
 | 7 | Prompt injection through cleanup | Medium | Medium | A reply that adds a line break or a hidden character is thrown away |
-| 8 | Secure input and password fields | Medium | Medium | Password-field text no longer goes to cleanup or stays on the clipboard; secure input counts only when the app in front holds it (ADR 0016) |
+| 8 | Secure input and password fields | Medium | Medium | Morse checks the starting and current app, and keeps a positive privacy check for the take (ADR 0016 and proposed extension 0050) |
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
 | 10 | The release Mac and its keys | Medium | High | Signing keys in a keychain that locks itself (ADR 0015); copies in a GitHub environment only `main` can use, and `main` takes changes only through PRs (ADR 0048) |
 | 11 | The assistant: the screen to a model, answers out loud | Medium | Medium | New: built with the limits in section 11 |
@@ -77,7 +77,8 @@ question is what stops Morse, or code inside Morse, from being one.
 **Defenses today.**
 - For a lone modifier, the monitor distinguishes a mouse button from a keyboard chord
   without reading the typed character or click location. A click after a one-second
-  dictation hold keeps the take alive. With only combinations set, the monitor is off
+  dictation hold keeps the take alive. A modifier gesture must still have the process
+  it started in when recording begins. With only combinations set, the monitor is off
   (`App/KeyMonitor.swift`). Combinations use Carbon hotkeys in KeyboardShortcuts.
 - The only event Morse posts is ⌘V, with the “v” key looked up per keyboard layout
   (`Packages/MorseKit/Sources/MorseInsert/PasteKey.swift`). `Inserter` checks the
@@ -108,7 +109,7 @@ Text going into a password field (or said under secure input) is the exception: 
 stays, and the clipboard from before goes back
 (`Packages/MorseKit/Sources/MorseInsert/ClipboardRestore.swift`).
 
-Home’s Copy and Copy Brief, and recovery after a microphone interruption, use the
+History’s Copy and Copy Brief, and recovery after a microphone interruption, use the
 same transient, Mac-only clipboard. An interrupted dictation replaces the previous
 clipboard only if Morse recovers ordinary text. It never goes to automatic paste,
 cleanup or history. The optional second recording is blocked until the first recording
@@ -121,8 +122,10 @@ regular paste or 3 seconds after a concealed one. A slow recipient can still rea
   Apple ID. For half a second, every dictation was. That's text leaving the Mac, which ADR
   0013 says doesn't happen. Likelihood high for anyone with Handoff on, impact medium.
   **Fixed:** Morse now writes with `NSPasteboard.ContentsOptions.currentHostOnly`
-  (`Inserter.contentsOptions`), for pastes and for "Copy" in Home and the popover. Test:
-  `SecretTextTests`, "Every dictation stays off Universal Clipboard".
+  (`Inserter.contentsOptions`) for paste, copy and partial recovery. The previous
+  clipboard may itself be a dictation. Both immediate rollback and timed restoration
+  reapply the same restriction and leave a newer copy alone. See `SecretTextTests`
+  and `ClipboardRestoreTests`.
 - **A password sat on the clipboard unmarked.** Text dictated into a password field was
   marked transient but not concealed. Clipboard managers that honor only
   `org.nspasteboard.ConcealedType`, the marker password managers use, could keep it.
@@ -327,13 +330,15 @@ only matters if it turns their words into *different* text.
 
 ## 8. Secure input and password fields
 
-**How it works.** At key-down Morse reads whether the focused field's Accessibility subrole is
-`AXSecureTextField`, giving up after 50 ms (`FocusedField.swift`), and whether secure input
-(a password prompt, a terminal's Secure Keyboard Entry) is on **and held by the app in
-front** (`SecureInput.isSecret`, ADR 0016, proposed). It reads who holds secure input from
-the session dictionary and the IORegistry; if neither names anyone, it counts as held by the
-app in front. Secure input is checked again after key release and after the paste, against
-the app that was in front at key-down.
+**How it works.** Morse checks the focused field for the Accessibility subrole
+`AXSecureTextField`, giving up after 50 ms (`FocusedField.swift`). It checks who
+holds secure input using the session dictionary and the IORegistry. If neither
+names anyone, Morse treats the input as private (`SecureInput.isSecret`, ADR 0016).
+It checks the starting app and the current app so that a switch into a secure
+prompt can also protect the take. A positive check sticks through release,
+provider calls, paste and history decisions, including a switch to Ask
+([proposed extension](../adr/0050-keep-interrupted-dictation-on-this-mac.md)).
+Checks can prevent the next request but cannot recall one already sent.
 
 **Threats.**
 - **A password went to the cleanup provider.** History and the lists skipped password

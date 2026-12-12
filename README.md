@@ -30,16 +30,19 @@ to finish. Settings → Keys lets you use separate keys for hold and tap, or a m
 on its own like Right ⌥ or 🌐 Fn. After a second of holding that modifier, a mouse click
 keeps the recording going. Esc still cancels.
 
-**Where the text goes.** If you switch apps or Morse can’t verify the original app,
-it copies the text and tells you why. Press ⌘V where you want it. The check can’t tell
+**Where the text goes.** For a modifier alone, Morse checks that the same app is
+still in front before recording. If you switch apps during ordinary dictation or
+Morse can’t verify the original app at paste time, it copies the text and tells
+you why. Press ⌘V where you want it. The check can’t tell
 two windows, tabs or fields in the same app process apart. If the microphone stops
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
 
 **Permissions.** Setup asks for Microphone to hear you and Accessibility to press ⌘V
-and detect a modifier used alone. Without Accessibility, paste the copy yourself.
-Morse discards private dictation if it can’t paste safely. This includes password fields
-and secure input held by the starting app.
+and detect a modifier used alone. Without Accessibility, paste ordinary dictation
+yourself. Morse treats a password field or secure input detected in the starting
+or current app as private for the rest of the take. It discards private dictation
+if it can’t paste safely.
 
 **Your words.** Morse knows about 200 common developer words. In terminals, code editors
 and the Claude and ChatGPT apps, “use effect” becomes `useEffect`. In prose, including
@@ -94,7 +97,7 @@ If the reply is slow or changes a number or a negation like “without”, Morse
 back to the text from before cleanup. In code apps it also checks the spelling and
 order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and `API_KEY`.
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement
-([ADR 0005](docs/adr/0005-text-stages.md)).
+([proposed extension to ADR 0005](docs/adr/0049-starter-phrases-and-cleanup.md)).
 
 **Ask about the screen (optional, off by default).** Settings → Model & Voice picks a brain:
 OpenAI or Anthropic with the same key cleanup uses, or a server on your Mac that speaks
@@ -190,8 +193,8 @@ code editor it also reads which file or workspace the front window shows, to fin
 ([ADR 0045](docs/adr/0045-code-editors-give-the-project-of-the-file-their.md)).
 What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
 like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
-Universal Clipboard. A dictation into a password field doesn't stay: your clipboard from
-before goes back, or is cleared if it was marked as a password too.
+Universal Clipboard. After a private paste Morse restores the previous clipboard
+on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
 
 It goes online for these, and nothing else:
 - Downloading models: the speech models, the voices (Kokoro, Phonon) and the echo canceller
@@ -298,8 +301,9 @@ to try it. They add no saved preferences.
 - `MORSE_STOP_PHRASE` listens for “stop dictation” as a separate final sentence after
   a tap of the dictation key. It needs a pause and a second local confirmation.
 - `MORSE_OVERLAP` allows one more recording while a complete dictation finishes.
-  Results stay in order. A start while the microphone is draining or Morse is
-  recovering partial text can be ignored.
+  Results stay in order. Switching the second recording to Ask waits for the
+  first result. A start while the microphone is draining or Morse is recovering
+  partial text can be ignored.
 
 Joining consecutive takes with a space is a test-only example. Morse cannot verify
 that the cursor stayed in the same field.
