@@ -17,8 +17,8 @@ Morse lives in the menu bar as a dot and a dash. The dash waves while it listens
 three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
-Choose **Open Morse** from the menu bar, then **Settings** at the bottom of the sidebar
-to see Keys, Speech, Words, Cleanup and Assistant.
+Choose **Open Morse** from the menu bar for History, Assistant and Dictionary.
+**Settings** at the bottom of the sidebar opens Keys, Speech, Cleanup and Assistant settings.
 
 Settings → Speech also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
@@ -51,7 +51,7 @@ sessions open, it also learns that project's file and function names (in the Cla
 projects whose sessions worked most recently), and in code apps the code names on screen
 near the cursor. When the speech model nearly hears one of those names ("app modal dot
 switch", or "app model docs work" said fast), Morse writes the real name
-(`AppModel.swift`). The list of names stays in memory on this Mac. Add your own in Settings → Words, or in
+(`AppModel.swift`). The list of names stays in memory on this Mac. Add your own in **Dictionary**, or in
 `~/Library/Application Support/Morse/words.txt`, one per line, how you say it and how it's
 written:
 
@@ -63,7 +63,7 @@ fluid audio -> FluidAudio
 Right-click a dictation in the menu bar popover and choose **Fix a Word…**. Click a word
 or Shift-click to select a phrase. Check **You say** against what you actually said,
 edit **Write** and press Return. For example, to undo `useState`, put “use state” in both
-fields. Your own entries in Words take priority over learned fixes. Settings → Words →
+fields. Your own entries in Dictionary take priority over learned fixes. **Dictionary** →
 **Try a phrase** previews code spellings locally, using the starter list and your saved
 words. It skips project names, speech recognition and cleanup.
 
@@ -75,9 +75,9 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 `[BLANK_AUDIO]` and `(keyboard clicking)`.
 [How Morse uses nearby names](docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
 
-**Find a prompt.** Choose **History** for everything you said, grouped by day. To see
-just one app, choose it under **Apps**. Morse builds this list on your Mac from the app
-identifiers in your history. Entries without an identifier still appear in History.
+**Find a prompt.** Choose **History** for dictations grouped by day. Use **Filter by app**
+beside search to see just one app. Morse builds the menu on your Mac from the app
+identifiers in your dictations. Entries without an identifier still appear in History.
 
 Press ⌘F to search the current list by text or app name. Press Return to select the first
 match, ↑ or ↓ to move, and ⌘C or Return to copy. To draft a coding brief from one
@@ -139,8 +139,10 @@ of credit), your Mac's voice says so in one line and finishes the answer
 its longest side, for a quicker answer; the full-size one is used only on your Mac, to find
 things it points at); it's off
 by default and asks for Screen Recording only when you turn it on. With a password field or
-password manager in front, Morse reads and sends nothing. Questions and answers appear in History
-alongside dictations. What was on screen is never kept
+password manager in front, Morse reads and sends nothing. Choose **Assistant** in the sidebar
+to see past questions and answers, even when the assistant is off. Press ⌘F to search
+your questions by text or app name. Copy uses the question. The gear opens Assistant
+settings. What was on screen is never kept
 ([ADR 0023](docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md)–[0027](docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md)).
 A woken question doesn't wait out the 2-second pause dictation uses: a small model on your Mac
 (Pipecat's Smart Turn, 8.7 MB, in the app) listens to how you finished, and if it heard a
@@ -174,9 +176,10 @@ seconds back so the phrase is caught whole; the phrase and anything before it ar
 the question, unless the phrase was misheard
 ([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)).
 
-History keeps up to 500 entries from the last 7 days on this Mac. Open **History options**
-(•••) beside search to turn off saving and keep only this session in memory.
-**Clear History…** also clears entries hidden by search or an app filter. While saving
+History and Assistant share one local history of up to 500 entries from the last 7 days.
+Open **History options** (•••) on either page to turn off saving and keep only this
+session in memory. **Clear History…** clears both pages, including entries hidden by
+search or an app filter. While saving
 is on, the assistant's timings
 (how long each step of an answer took, never the words) are kept beside it for `just
 turn-times`, and go when you clear it ([ADR 0046](docs/adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is

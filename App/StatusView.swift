@@ -16,7 +16,7 @@ struct StatusView: View {
     @State private var fixing: RecentDictations.Entry?
     @FocusState private var focused: Bool
 
-    /// Enough to find what you just said. The last week is in History.
+    /// Enough to find what you just said. History and Assistant show the last week.
     static let shown = 6
 
     private var entries: [RecentDictations.Entry] { Array(model.recent.entries.prefix(Self.shown)) }
@@ -214,7 +214,7 @@ private struct DictationRow: View {
 
 /// An app's icon at 16 pt, from its bundle ID. Empty space when macOS can't find it,
 /// so the text still lines up.
-struct AppIcon: View {
+private struct AppIcon: View {
     let bundleID: String?
     @MainActor private static var cache: [String: NSImage] = [:]
 

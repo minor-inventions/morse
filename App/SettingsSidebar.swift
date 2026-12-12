@@ -1,67 +1,33 @@
-import MorseCore
 import SwiftUI
 
-/// History and its app filters use the same column as the settings destinations.
-/// Only the existing settings section is restored when Morse opens again.
+/// The three main destinations stay put when the settings pages are open.
 struct SettingsSidebar: View {
     @Binding var section: SettingsView.Section
-    @Binding var appID: String?
-    let apps: [HistorySearch.App]
-
-    private enum Destination: Hashable {
-        case page(SettingsView.Section)
-        case app(String)
-    }
-
-    private var selection: Binding<Destination?> {
-        Binding {
-            if section == .home, let appID { return .app(appID) }
-            return .page(section)
-        } set: { destination in
-            switch destination {
-            case .page(let page):
-                appID = nil
-                section = page
-            case .app(let id):
-                appID = id
-            case nil: break
-            }
-        }
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SidebarTitle()
                 .padding(.leading, 20)
                 .padding(.top, Look.headerTop)
-            List(selection: selection) {
+            List(selection: Binding($section)) {
                 page(.home)
-                if section != .home {
+                page(.questions)
+                page(.words)
+                if section.isSetting {
                     Section {
-                        ForEach(SettingsView.Section.allCases.filter { $0 != .home }) { page($0) }
+                        page(.shortcuts)
+                        page(.speech)
+                        page(.cleanup)
+                        page(.assistant)
                     } header: {
-                        heading("Settings")
-                    }
-                } else if !apps.isEmpty {
-                    Section {
-                        ForEach(apps) { app in
-                            Label {
-                                Text(app.name).lineLimit(1).truncationMode(.middle)
-                            } icon: {
-                                AppIcon(bundleID: app.id)
-                            }
-                            .padding(.vertical, 3)
-                            .tag(Destination.app(app.id))
-                        }
-                    } header: {
-                        heading("Apps")
+                        Text("Settings").font(.callout.weight(.medium)).foregroundStyle(Look.quiet)
                     }
                 }
             }
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
 
-            if section == .home {
+            if !section.isSetting {
                 Button {
                     section = .shortcuts
                 } label: {
@@ -76,7 +42,7 @@ struct SettingsSidebar: View {
                     .frame(height: 30)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
                 .accessibilityLabel("Settings")
                 .padding(10)
             }
@@ -86,14 +52,51 @@ struct SettingsSidebar: View {
     private func page(_ item: SettingsView.Section) -> some View {
         Label {
             Text(item.title)
+                .fontWeight(section == item ? .semibold : .regular)
+                .foregroundStyle(section == item ? Color.primary : Look.quiet)
         } icon: {
             Image(systemName: item.symbol).foregroundStyle(Look.quiet)
         }
         .padding(.vertical, 3)
-        .tag(Destination.page(item))
+        .tag(item)
     }
+}
 
-    private func heading(_ title: String) -> some View {
-        Text(title).font(.callout.weight(.medium)).foregroundStyle(Look.quiet)
+extension SettingsView {
+    enum Section: String, CaseIterable, Identifiable {
+        // Keep the saved page names, including "words" for Dictionary and "assistant" for configuration.
+        case home, questions, words, shortcuts, speech, cleanup, assistant
+        var id: Self { self }
+
+        var isSetting: Bool {
+            switch self {
+            case .home, .questions, .words: false
+            case .shortcuts, .speech, .cleanup, .assistant: true
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .home: "History"
+            case .questions: "Assistant"
+            case .shortcuts: "Keys"
+            case .speech: "Speech"
+            case .words: "Dictionary"
+            case .cleanup: "Cleanup"
+            case .assistant: "Assistant settings"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .home: "clock"
+            case .questions: "bubble.left.and.bubble.right"
+            case .shortcuts: "keyboard"
+            case .speech: "waveform"
+            case .words: "book"
+            case .cleanup: "text.alignleft"
+            case .assistant: "slider.horizontal.3"
+            }
+        }
     }
 }

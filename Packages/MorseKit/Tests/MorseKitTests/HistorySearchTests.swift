@@ -6,7 +6,7 @@ import Testing
 struct HistorySearchTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    @Test("The sidebar lists each identified app once, newest first, using its latest name")
+    @Test("The filter lists each identified dictation app once, newest first, using its latest name")
     func apps() {
         var recent = RecentDictations()
         recent.add("First", app: "Old name", bundleID: "notes", at: now - 80)
@@ -17,9 +17,42 @@ struct HistorySearchTests {
         recent.add("No name", app: "", bundleID: "editor", at: now)
 
         let apps = HistorySearch.apps(in: recent)
-        #expect(apps.map(\.id) == ["notes", "mail"])
-        #expect(apps.map(\.name) == ["Notes", "Mail"])
+        #expect(apps.map(\.id) == ["notes"])
+        #expect(apps.map(\.name) == ["Notes"])
         #expect(HistorySearch(recent, query: "").days.flatMap(\.entries).count == 6)
+    }
+
+    @Test("Assistant and History separate one local list before grouping, filtering and keyboard selection")
+    func destinations() {
+        var recent = RecentDictations()
+        recent.add("Keep the route", app: "Notes", bundleID: "notes", at: now - 86400)
+        recent.add("Which route?", app: "Maps", bundleID: "maps", at: now - 60, answer: "The coast")
+        recent.add("A second route", app: "Notes", bundleID: "notes", at: now)
+        recent.add("What next?", app: "Notes", bundleID: "notes", at: now, answer: "")
+        let history = HistorySearch(recent, query: "route", scope: .dictations, bundleID: "notes")
+        let questions = HistorySearch(recent, query: "", scope: .questions)
+        #expect(history.days.count == 2)
+        #expect(questions.days.count == 1)
+        #expect(history.days.flatMap(\.entries).map(\.text) == ["A second route", "Keep the route"])
+        #expect(questions.days.flatMap(\.entries).map(\.answer) == ["", "The coast"])
+        let question = questions.move(.down, from: nil)
+        #expect(question?.text == "What next?")
+        #expect(history.entry(for: question?.id) == nil)
+        #expect(questions.entry(for: history.move(.down, from: nil)?.id) == nil)
+        #expect(HistorySearch(recent, query: "maps route", scope: .questions).days.first?.entries.count == 1)
+        #expect(HistorySearch(recent, query: "coast", scope: .questions).days.isEmpty)
+        #expect(HistorySearch(recent, query: "", scope: .dictations, bundleID: "maps").days.isEmpty)
+        #expect(recent.entries.count == 4)
+    }
+
+    @Test("Question-only history has no app filter or selectable dictation")
+    func noDictations() {
+        var recent = RecentDictations()
+        recent.add("Where?", app: "Notes", bundleID: "notes", at: now, answer: "Here")
+        #expect(HistorySearch.apps(in: recent).isEmpty)
+        #expect(HistorySearch(recent, query: "", scope: .dictations).move(.down, from: nil) == nil)
+        #expect(HistorySearch(recent, query: "", scope: .questions).move(.down, from: nil)?.text == "Where?")
+        #expect(HistorySearch(RecentDictations(), query: "", scope: .questions).days.isEmpty)
     }
 
     @Test("An app selection narrows results by identity before searching and moving between days")

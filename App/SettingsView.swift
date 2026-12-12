@@ -6,37 +6,8 @@ import SwiftUI
 
 /// The window and each split column get separate top safe areas from SwiftUI.
 struct SettingsView: View {
-    enum Section: String, CaseIterable, Identifiable {
-        // "shortcuts" is the saved name of the Keys page: kept, so the window reopens there.
-        case home, shortcuts, speech, words, cleanup, assistant
-        var id: Self { self }
-
-        var title: String {
-            switch self {
-            case .home: "History"
-            case .shortcuts: "Keys"
-            case .speech: "Speech"
-            case .words: "Words"
-            case .cleanup: "Cleanup"
-            case .assistant: "Assistant"
-            }
-        }
-
-        var symbol: String {
-            switch self {
-            case .home: "clock"
-            case .shortcuts: "keyboard"
-            case .speech: "waveform"
-            case .words: "character.book.closed"
-            case .cleanup: "text.alignleft"
-            case .assistant: "bubble.left.and.text.bubble.right"
-            }
-        }
-    }
-
     let model: AppModel
     @AppStorage("settingsSection", store: AppDefaults.shared) private var section = Section.home
-    @State private var appID: String?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -57,10 +28,8 @@ struct SettingsView: View {
     private var settings: some View {
         // Read the window's contrast before the split view creates its own sidebar environment.
         let opaque = reduceTransparency || contrast == .increased
-        let apps = HistorySearch.apps(in: model.recent)
-        let app = apps.first { $0.id == appID }
         return NavigationSplitView {
-            SettingsSidebar(section: $section, appID: $appID, apps: apps)
+            SettingsSidebar(section: $section)
                 .toolbar(removing: .sidebarToggle)
                 .background(Look.paper.opacity(opaque ? 1 : 0.32))
                 .ignoresSafeArea(.container, edges: .top)
@@ -68,7 +37,8 @@ struct SettingsView: View {
         } detail: {
             Group {
                 switch section {
-                case .home: HomeView(model: model, app: app)
+                case .home: HomeView(model: model, scope: .dictations)
+                case .questions: HomeView(model: model, scope: .questions) { section = .assistant }
                 case .shortcuts: SettingsPage(section.title) { ShortcutsSettings(model: model) }
                 case .speech: SettingsPage(section.title) { SpeechModelSettings(models: model.speechModels) }
                 case .words: SettingsPage(section.title) { WordsSettings() }
@@ -78,11 +48,9 @@ struct SettingsView: View {
                 }
             }
             .ignoresSafeArea(.container, edges: .top)
-            .navigationTitle(section == .home ? app?.name ?? section.title : section.title)
+            .navigationTitle(section.title)
             .toolbar(removing: .title)
         }
-        .onChange(of: section) { appID = nil }
-        .onChange(of: app?.id) { if app == nil { appID = nil } }
     }
 }
 

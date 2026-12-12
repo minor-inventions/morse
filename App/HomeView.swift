@@ -2,10 +2,12 @@ import MorseCore
 import MorseInsert
 import SwiftUI
 
-/// The same history, optionally narrowed to one app. The toolbar menu always manages the full history.
+/// Two views of one local history. Retention and clearing apply to both.
 struct HomeView: View {
     @Bindable var model: AppModel
-    let app: HistorySearch.App?
+    let scope: HistorySearch.Scope
+    var openAssistantSettings: (() -> Void)?
+    @State private var appID: String?
     @State private var selected: RecentDictations.Entry.ID?
     @State private var confirmingClear = false
     @State private var query = ""
@@ -15,29 +17,54 @@ struct HomeView: View {
 
     private enum Focus { case search, results }
 
-    private var entries: [RecentDictations.Entry] { model.recent.entries }
-
     var body: some View {
-        ScrollViewReader { scroll in
+        let hasEntries = model.recent.entries.contains(where: scope.includes)
+        let apps = scope == .dictations ? HistorySearch.apps(in: model.recent) : []
+        let app = apps.first { $0.id == appID }
+        return ScrollViewReader { scroll in
             GeometryReader { space in
                 let inset = Look.inset(for: space.size.width)
-                let matches = HistorySearch(model.recent, query: query, bundleID: app?.id, calendar: calendar)
+                let matches = HistorySearch(
+                    model.recent, query: query, scope: scope, bundleID: app?.id, calendar: calendar)
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 10) {
-                        PageTitle(title: app?.name ?? "History")
+                    HStack(spacing: space.size.width < 340 ? 5 : 10) {
+                        PageTitle(title: scope == .dictations ? "History" : "Assistant")
+                            .layoutPriority(1)
                         Spacer(minLength: 0)
-                        if !entries.isEmpty {
+                        if hasEntries {
                             search(matches, scroll: scroll)
-                                .frame(minWidth: 116, maxWidth: 230)
+                                .frame(minWidth: 108, maxWidth: 230)
+                        }
+                        if !apps.isEmpty { appFilter(apps) }
+                        if let openAssistantSettings {
+                            Button("Assistant settings", systemImage: "gearshape", action: openAssistantSettings)
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.borderless)
+                                .font(.system(size: 16))
+                                .tint(Look.quiet)
+                                .help("Assistant settings")
                         }
                         historyControls
                     }
                     .padding(.top, Look.headerTop)
                     .padding(.bottom, 12)
 
+                    if let app {
+                        Button {
+                            appID = nil
+                        } label: {
+                            Label(app.name, systemImage: "xmark.circle.fill").lineLimit(1)
+                        }
+                        .buttonStyle(.borderless)
+                        .tint(Look.quiet)
+                        .accessibilityLabel("Clear app filter for \(app.name)")
+                        .help("Clear app filter")
+                        .padding(.bottom, 6)
+                    }
+
                     ScrollView {
                         Group {
-                            if entries.isEmpty {
+                            if !hasEntries {
                                 empty
                             } else if matches.days.isEmpty {
                                 Text("No matches").foregroundStyle(Look.quiet)
@@ -58,6 +85,7 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .onChange(of: app?.id) {
+                if app == nil { appID = nil }
                 selected = nil
                 scroll.scrollTo("top", anchor: .top)
             }
@@ -67,17 +95,44 @@ struct HomeView: View {
         .onChange(of: query) { selected = nil }
         .onChange(of: selected) { previewing = nil }
         #if DEBUG
-            .task { if let pick = model.snapshotHomeSelection { selected = entries[pick].id } }
+            .task {
+                let entries = model.recent.entries.filter(scope.includes)
+                if let pick = model.snapshotHomeSelection, entries.indices.contains(pick) {
+                    selected = entries[pick].id
+                }
+            }
         #endif
     }
 
-    /// The switch and the button: nothing else about history is a setting.
+    private func appFilter(_ apps: [HistorySearch.App]) -> some View {
+        Menu {
+            Picker("Filter by app", selection: $appID) {
+                Text("All apps").tag(String?.none)
+                ForEach(apps) { app in Text(app.name).tag(Optional(app.id)) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(
+                systemName: appID == nil
+                    ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+            )
+            .font(.system(size: 16))
+            .frame(width: 24, height: 26)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .tint(Look.quiet)
+        .fixedSize()
+        .accessibilityLabel("Filter by app")
+        .help("Filter by app")
+    }
+
     private var historyControls: some View {
         Menu {
             Toggle("Keep the last 7 days on this Mac", isOn: $model.keepHistory)
             Divider()
             Button("Clear History…") { confirmingClear = true }
-                .disabled(entries.isEmpty)
+                .disabled(model.recent.entries.isEmpty)
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 16))
@@ -93,18 +148,28 @@ struct HomeView: View {
             Button("Clear History", role: .destructive) {
                 selected = nil
                 query = ""
+                appID = nil
                 model.clearHistory()
             }
         } message: {
             Text(
-                "This deletes all Morse history on this Mac, including entries hidden by search or an app filter. This can't be undone."
+                "This deletes all dictations, questions and answers on this Mac, including hidden entries. This can't be undone."
             )
         }
     }
 
     private var empty: some View {
         Group {
-            if let key = model.holdKey {
+            if scope == .questions {
+                if model.assistant.isOn {
+                    Text("No questions yet. Your questions and answers will appear here.")
+                } else if let openAssistantSettings {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("The assistant is off.")
+                        Button("Assistant settings…", action: openAssistantSettings)
+                    }
+                }
+            } else if let key = model.holdKey {
                 Text(
                     "Nothing yet. Hold \(Text(key).fontWeight(.semibold).foregroundStyle(Look.ink)) in any app and talk. What you say shows up here too."
                 )
@@ -244,7 +309,6 @@ private struct Row: View {
                 transcript(answer).foregroundStyle(Look.quiet)
             }
             HStack(spacing: 6) {
-                if let id = entry.bundleID, !id.isEmpty { AppIcon(bundleID: id) }
                 Text(entry.app.isEmpty ? "Unknown app" : entry.app)
                     .fontWeight(.medium)
                     .lineLimit(1)

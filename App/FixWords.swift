@@ -125,7 +125,7 @@ struct FixWords: View {
         if typed.isEmpty { return "Enter how to write it." }
         switch fix {
         case .spelling(let entry): return "“\(entry.said)” → \(entry.written). Return saves. Esc cancels."
-        case .overridden(let spelling): return "Your words use “\(spelling)”. Edit it in Settings → Words."
+        case .overridden(let spelling): return "Your words use “\(spelling)”. Edit it in Dictionary."
         case .unchanged: return "Already spelled this way. Esc cancels."
         case .invalid: return "Use plain spoken words and a single line of text."
         }
