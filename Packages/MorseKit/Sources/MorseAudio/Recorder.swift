@@ -53,7 +53,7 @@ public final class Recorder: @unchecked Sendable {
             // Compare the frames' times, not when the callbacks ran. A delayed
             // batch can still cover every word. A real hole survives a reconnect.
             let duration = Double(chunk.frameLength) / chunk.format.sampleRate
-            if heardUntil != 0, missingSeconds(at: end) - duration >= Self.gap { hasGap = true }
+            if missingSeconds(at: end) - duration >= Self.gap { hasGap = true }
             samples.append(contentsOf: resampler.convert(chunk))
             heardUntil = max(heardUntil, end)
         }
@@ -96,13 +96,14 @@ public final class Recorder: @unchecked Sendable {
             nonisolated(unsafe) let chunk = chunk
             take.withLock { $0.receive(chunk, end: endTime) }
         }
+        let opened = mach_absolute_time()
         guard let resampler = Resampler(from: format) else {
             source.stop()
             throw RecorderError.unsupportedFormat
         }
         // Set after start, under the lock; what came before it is converted now, in order.
         take.withLock { take in
-            take.startedAt = mach_absolute_time()
+            take.startedAt = opened
             take.resampler = resampler
             for (chunk, endTime) in take.early.chunks {
                 take.receive(chunk, end: endTime)
