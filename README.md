@@ -41,8 +41,9 @@ it copied partial text. It never pastes the fragment, sends it to cleanup or add
 **Permissions.** Setup asks for Microphone to hear you and Accessibility to press ⌘V
 and detect a modifier used alone. Without Accessibility, paste ordinary dictation
 yourself. Morse treats a password field or secure input detected in the starting
-or current app as private for the rest of the take. It discards private dictation
-if it can’t paste safely.
+or current app as private for the rest of the take. If the target changes or
+becomes unknown while the take is private, Morse discards the text even if
+you switch back.
 
 **Your words.** Morse knows about 200 common developer words. In terminals, code editors
 and the Claude and ChatGPT apps, “use effect” becomes `useEffect`. In prose, including

@@ -85,14 +85,10 @@ extension AppModel {
         }
     }
 
-    /// ADR 0016's rules: secure input held by the app in front, a password field focused, or
-    /// a password manager in front. Then Morse reads and sends nothing. `fresh` reads the
-    /// first two again instead of using what key-down found.
+    /// A private screen at any check rules out Ask for this take (ADR 0025).
     func passwordShowing(fresh: Bool = true) -> Bool {
         if fresh { privacy.refresh() }
-        return ScreenPrivacy.verdict(
-            front: frontApp, secureInput: privacy.secureInput, passwordField: privacy.passwordField
-        ) == .privateScreen
+        return privacy.privateScreen
     }
 
     /// The question is in (`Route` said so): look if not already looking, then answer out loud.

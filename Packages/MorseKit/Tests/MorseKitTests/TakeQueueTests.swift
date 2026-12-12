@@ -20,6 +20,38 @@ import Testing
         #expect(!next.check(current: a, passwordField: false, secureInput: { $0?.pid == 99 }))
     }
 
+    @MainActor @Test("A private switch or unknown target still blocks paste after focus returns")
+    func privateTarget() {
+        let chat = FrontApp(name: "Chat", bundleID: nil, pid: 41)
+        let login = FrontApp(name: "Login", bundleID: nil, pid: 72)
+        for current: FrontApp? in [login, nil, chat] {
+            for privateAtStart in [true, false] {
+                let take = TakePrivacy(front: chat)
+                _ = take.check(current: chat, passwordField: privateAtStart, secureInput: { _ in false })
+                _ = take.check(
+                    current: current, passwordField: current == nil, secureInput: { $0?.pid == current?.pid })
+                #expect(take.check(current: chat, passwordField: false, secureInput: { _ in false }))
+                let target = PasteTarget(
+                    pid: take.pastePID, secureInput: take.secret, passwordField: take.passwordField)
+                let result = target.decision(frontPID: chat.pid, allowed: true)
+                #expect(result == (current == chat ? .paste(41, concealed: true) : .discard(.privatePasteStopped)))
+            }
+        }
+    }
+
+    @MainActor @Test("A password manager at either end vetoes Ask without changing ordinary dictation")
+    func privateScreen() {
+        let editor = FrontApp(name: "Editor", bundleID: nil, pid: 41)
+        let manager = FrontApp(name: "Passwords", bundleID: "com.apple.Passwords", pid: 72)
+        for (start, current) in [(editor, manager), (manager, editor), (editor, editor)] {
+            let take = TakePrivacy(front: start)
+            #expect(!take.check(current: current, passwordField: false, secureInput: { _ in false }))
+            #expect(!take.check(current: start, passwordField: false, secureInput: { _ in false }))
+            #expect(take.privateScreen == (start == manager || current == manager))
+            #expect(take.pastePID == start.pid)
+        }
+    }
+
     @Test("A short second recording waits for a delayed first result, with no third slot")
     func ordered() throws {
         var takes = TakeQueue<String>(overlap: true)

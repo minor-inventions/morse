@@ -9,13 +9,27 @@ public final class TakePrivacy {
     public private(set) var passwordField = false
     public private(set) var secureInput = false
     public var secret: Bool { passwordField || secureInput }
+    public private(set) var pastePID: Int32?
+    public private(set) var privateScreen: Bool
 
-    public init(front: FrontApp?) { self.front = front }
+    public init(front: FrontApp?) {
+        self.front = front
+        pastePID = front?.pid
+        privateScreen = ScreenPrivacy.verdict(front: front, secureInput: false, passwordField: false) == .privateScreen
+    }
 
     public func check(current: FrontApp?, passwordField: Bool, secureInput: (FrontApp?) -> Bool) -> Bool {
-        guard !secret else { return true }
-        self.passwordField = passwordField
-        self.secureInput = secureInput(front) || (current?.pid != front?.pid && secureInput(current))
+        if !secret {
+            self.passwordField = passwordField
+            self.secureInput = secureInput(front) || (current?.pid != front?.pid && secureInput(current))
+        }
+        // Returning to the original app can't authorize a password spoken elsewhere.
+        if secret, current?.pid != front?.pid { pastePID = nil }
+        // An unlocked password manager rules out Ask even without a secure field.
+        privateScreen =
+            privateScreen
+            || ScreenPrivacy.verdict(front: current, secureInput: self.secureInput, passwordField: self.passwordField)
+                == .privateScreen
         return secret
     }
 }

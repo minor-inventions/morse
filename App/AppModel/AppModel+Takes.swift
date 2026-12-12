@@ -7,9 +7,8 @@ import MorsePipeline
 extension TakePrivacy {
     @discardableResult
     func refresh(field: Bool = true) -> Bool {
-        guard !secret else { return true }
-        return check(
-            current: FrontApp.current(), passwordField: field && FocusedField.isPassword(),
+        check(
+            current: FrontApp.current(), passwordField: field && !secret && FocusedField.isPassword(),
             secureInput: SecureInput.isSecret(front:))
     }
 }
@@ -24,7 +23,6 @@ extension AppModel {
         let start: Route.Start
         let privacy: TakePrivacy
         var front: FrontApp? { privacy.front }
-        let secureAtRelease: Bool
         let lookup: Task<PreparedContext, Never>?
         let edges: SpokenEdges?
         let nothingSaid: Bool
@@ -36,7 +34,6 @@ extension AppModel {
             id = model.take
             start = model.start
             privacy = model.privacy
-            secureAtRelease = model.privacy.refresh()
             self.endedByVoice = endedByVoice
             lookup = model.preparedContext
             edges = model.spokenEdges

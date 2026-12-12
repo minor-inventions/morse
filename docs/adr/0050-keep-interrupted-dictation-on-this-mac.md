@@ -6,7 +6,7 @@ area: [privacy, storage, pipeline]
 supersedes: []
 extends: [0013, 0016]
 related: [0025, 0026, 0037, 0046]
-code: [Packages/MorseKit/Sources/MorseInsert/, Packages/MorseKit/Sources/MorsePipeline/InterruptedDictation.swift, App/AppModel/AppModel+Interruption.swift, App/AppModel/AppModel+Paste.swift, App/AppModel/AppModel+Takes.swift]
+code: [Packages/MorseKit/Sources/MorseInsert/, Packages/MorseKit/Sources/MorsePipeline/InterruptedDictation.swift, Packages/MorseKit/Sources/MorsePipeline/TakeQueue.swift, App/AppModel/AppModel+Interruption.swift, App/AppModel/AppModel+Paste.swift, App/AppModel/AppModel+Takes.swift, App/AppModel/AppModel+Assistant.swift]
 ---
 
 # 50. Keep interrupted dictation on this Mac
@@ -24,8 +24,11 @@ the destination and whether the words are private.
   copy a complete ordinary dictation and explain why. Normal history rules apply.
 - Treat a password field or secure input attributed to either the starting or
   current app as private. Once detected, keep that decision for the take.
-  Withhold private input from cleanup, the assistant and history. Discard a
-  blocked private paste. If Morse already offered the concealed item, take
+  A different or unknown process during a private take rules out paste even
+  after a return to the starting app. Withhold private input from cleanup,
+  the assistant and history. For Ask, a password manager at any check also
+  rules out screen reads and requests for the rest of the take (ADR 0025).
+  Discard a blocked private paste. If Morse already offered the concealed item, take
   it back immediately. Both rollback and normal timed restoration prepare the
   old contents for this Mac only. Clear a previously concealed item instead
   and leave newer clipboard contents alone.

@@ -54,7 +54,7 @@ extension AppModel {
         let frontApp = job.front
         let privatePaste = job.privacy.refresh()
         let passwordField = job.privacy.passwordField
-        let target = PasteTarget(pid: frontApp?.pid, secureInput: privatePaste, passwordField: passwordField)
+        let target = PasteTarget(pid: job.privacy.pastePID, secureInput: privatePaste, passwordField: passwordField)
         let result = trace.measure("paste") { Inserter.paste(text, target: target) }
         switch result {
         case .paste:

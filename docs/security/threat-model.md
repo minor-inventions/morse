@@ -85,7 +85,9 @@ question is what stops Morse, or code inside Morse, from being one.
   foreground process against the process at key-down before preparing the clipboard
   and again before sending both events directly to that process. A missing or different
   process ID prevents the keystroke. Ordinary text is copied with an explanation.
-  A blocked private paste is discarded. If the switch happened while offering the
+  Once Morse observes a different or unknown process during a private take,
+  returning to the starting process cannot authorize a paste. A blocked private
+  paste is discarded. If the switch happened while offering the
   concealed item, Morse takes it back unless the clipboard has already changed.
 - Hardened runtime is on (`project.yml`), and the only entitlement is audio input
   (`App/Morse.entitlements`). `just release` refuses to finish with any other entitlement
@@ -338,6 +340,9 @@ It checks the starting app and the current app so that a switch into a secure
 prompt can also protect the take. A positive check sticks through release,
 provider calls, paste and history decisions, including a switch to Ask
 ([proposed extension](../adr/0050-keep-interrupted-dictation-on-this-mac.md)).
+For Ask, a password manager in either app also blocks screen reads and
+requests for the rest of that take, even without a focused password field.
+Morse queues microphone stop before querying Accessibility at release.
 Checks can prevent the next request but cannot recall one already sent.
 
 **Threats.**

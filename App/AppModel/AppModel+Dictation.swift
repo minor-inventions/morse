@@ -144,7 +144,7 @@ extension AppModel {
         guard phase == .listening, let take = takes.recording else { return }
         released = .now
         let job = ReleasedTake(self, endedByVoice: endedByVoice)
-        let trial = job.secureAtRelease ? nil : paused
+        let trial = paused
         discardTrial()
         let trace = job.trace
         takes.release(take, as: job.start)
@@ -185,6 +185,9 @@ extension AppModel {
                 self?.processNext()
             }
         }
+        // Stop on the audio queue before waiting on Accessibility. The recording
+        // can only return through the main queue after this privacy check.
+        job.privacy.refresh()
         dictationEnded()
     }
 
