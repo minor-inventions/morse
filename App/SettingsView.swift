@@ -75,8 +75,8 @@ struct SettingsView: View {
                 .scrollContentBackground(.hidden)
             }
             .toolbar(removing: .sidebarToggle)
-            .ignoresSafeArea(.container, edges: .top)
             .background(SidebarPaper())
+            .ignoresSafeArea(.container, edges: .top)
             .navigationSplitViewColumnWidth(min: 184, ideal: 204, max: 260)
         } detail: {
             Group {
