@@ -169,6 +169,7 @@ extension AppModel {
             if !takes.canPrepareQuestion { privacy.refresh() }
             prepareQuestionIfNeeded()
         } else {
+            privacy.refresh()
             dropSpeculation()
             endConversation(.dictation)
             // Tapped dictation ends on a tap, as always; a woken one keeps the 2 s pause.
