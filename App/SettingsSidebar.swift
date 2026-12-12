@@ -51,9 +51,10 @@ struct SettingsSidebar: View {
 
     private func page(_ item: SettingsView.Section) -> some View {
         Label {
-            Text(item.title)
+            Text(item == .assistant ? "Model & Voice" : item.title)
                 .fontWeight(section == item ? .semibold : .regular)
                 .foregroundStyle(section == item ? Color.primary : Look.quiet)
+                .padding(.leading, 6)
         } icon: {
             Image(systemName: item.symbol).foregroundStyle(Look.quiet)
         }

@@ -18,7 +18,7 @@ three dots while it works, and turns into `!` when something's wrong. A pill at 
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 Choose **Open Morse** from the menu bar for History, Assistant and Dictionary.
-**Settings** at the bottom of the sidebar opens Keys, Speech, Cleanup and Assistant settings.
+**Settings** at the bottom of the sidebar opens Keys, Speech, Cleanup and Model & Voice.
 
 Settings → Speech also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
@@ -96,7 +96,7 @@ order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and 
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement
 ([ADR 0005](docs/adr/0005-text-stages.md)).
 
-**Ask about the screen (optional, off by default).** Settings → Assistant picks a brain:
+**Ask about the screen (optional, off by default).** Settings → Model & Voice picks a brain:
 OpenAI or Anthropic with the same key cleanup uses, or a server on your Mac that speaks
 OpenAI's API (such as `mlx_vlm.server` running Qwen3-VL-4B). Then press ⌥⇧Space and ask, or
 say the wake phrase ("Hey Jarvis, what's on my screen?"). The wake phrase only ever asks, and
@@ -155,7 +155,7 @@ cancelled and its answer thrown away, which costs a fraction of a cent on your a
 ([ADR 0035](docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md)).
 
 **Actions (off for now).** A cloud brain can also open an app, set a timer or search the
-web when you plainly ask it to. Search uses Exa with your own key (Settings → Assistant →
+web when you plainly ask it to. Search uses Exa with your own key (Settings → Model & Voice →
 Web search) and the brain answers from the results; with no key, your browser opens the
 search. It acts only once it passes Morse's evals of
 requests where it must not act (`just must-not-act`,

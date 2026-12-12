@@ -37,12 +37,16 @@ struct HomeView: View {
                         }
                         if !apps.isEmpty { appFilter(apps) }
                         if let openAssistantSettings {
-                            Button("Assistant settings", systemImage: "gearshape", action: openAssistantSettings)
-                                .labelStyle(.iconOnly)
-                                .buttonStyle(.borderless)
-                                .font(.system(size: 16))
-                                .tint(Look.quiet)
-                                .help("Assistant settings")
+                            Button(action: openAssistantSettings) {
+                                Label("Assistant settings", systemImage: "gearshape")
+                                    .labelStyle(.iconOnly)
+                                    .font(.system(size: 16))
+                                    .frame(width: 26, height: 26)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.borderless)
+                            .tint(Look.quiet)
+                            .help("Assistant settings")
                         }
                         historyControls
                     }
