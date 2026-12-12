@@ -54,7 +54,7 @@ extension AppModel {
     /// looking at the screen and open the connection to the brain now, so neither waits
     /// until they stop (ADR 0035). The look keeps ADR 0016's checks, and `ask` checks again.
     func prepareToAnswer() {
-        guard assistant.isOn, !preparedToAnswer else { return }
+        guard assistant.isOn, !preparedToAnswer, !passwordShowing(fresh: switched) else { return }
         preparedToAnswer = true
         if screen == nil { startLooking() }
         guard let url = assistant.warmupURL else { return }
@@ -89,12 +89,10 @@ extension AppModel {
     /// a password manager in front. Then Morse reads and sends nothing. `fresh` reads the
     /// first two again instead of using what key-down found.
     func passwordShowing(fresh: Bool = true) -> Bool {
-        if fresh {
-            secureInput = SecureInput.isSecret(front: frontApp)
-            passwordField = FocusedField.isPassword()
-        }
-        return ScreenPrivacy.verdict(front: frontApp, secureInput: secureInput, passwordField: passwordField)
-            == .privateScreen
+        if fresh { privacy.refresh() }
+        return ScreenPrivacy.verdict(
+            front: frontApp, secureInput: privacy.secureInput, passwordField: privacy.passwordField
+        ) == .privateScreen
     }
 
     /// The question is in (`Route` said so): look if not already looking, then answer out loud.
@@ -175,6 +173,13 @@ extension AppModel {
                 self?.answered(
                     question, answer: stopped, app: app, bundleID: bundleID, speaker: speaker,
                     turn: answerTurn)
+                return
+            }
+            // A stopped answer carries its question into the next exchange.
+            // If the screen became private while we waited, end the conversation instead.
+            if self?.passwordShowing() == true {
+                prepared?.answer.cancel()
+                self?.stopAnswer(ending: true)
                 return
             }
             let stage = seen.flatMap { self?.markStage(for: $0, in: front) }

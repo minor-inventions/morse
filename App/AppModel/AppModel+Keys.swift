@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import MorseContext
 import MorseCore
 import MorseInsert
 import MorseKeys
@@ -117,14 +118,20 @@ extension AppModel {
             taking = action
         }
         let handsFree = trigger.isHandsFree
-        let commands = trigger.handle(event, at: ProcessInfo.processInfo.systemUptime)
+        // A lone modifier might be a chord. Read just the PID on press, then use
+        // the same app snapshot for the activation check and the recording.
+        let idle = trigger.state == .idle
+        lazy var front = FrontApp.current()
+        let commands = trigger.handle(
+            event, at: ProcessInfo.processInfo.systemUptime,
+            frontPID: idle ? NSWorkspace.shared.frontmostApplication?.processIdentifier : front?.pid)
         if event != .sound(loud: true) && event != .sound(loud: false) {
             let line = "\(action) \(event) → \(commands)"
             log.debug("key \(line, privacy: .public)")
         }
         for command in commands {
             switch command {
-            case .listen: listen()
+            case .listen: listen(front: front)
             case .finish: finish(trimQuiet: handsFree, endedByVoice: endedByVoice)
             case .discard: cancel()
             }
@@ -138,7 +145,7 @@ extension AppModel {
                 startTrial(tapped: false)
             }
             status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
-            endTappedQuestionWhenDone()
+            prepareQuestionIfNeeded()
         }
         keyMonitor.catchEscape(trigger.isListening)
         schedule()
@@ -158,8 +165,9 @@ extension AppModel {
         log.debug("key: take switched to \(action.rawValue, privacy: .public)")
         if asks {
             if turn == nil { turn = TurnTimeline() }
-            prepareToAnswer()
-            endTappedQuestionWhenDone()
+            // A private switch still counts when preparation has to wait.
+            if !takes.canPrepareQuestion { privacy.refresh() }
+            prepareQuestionIfNeeded()
         } else {
             dropSpeculation()
             endConversation(.dictation)
@@ -172,7 +180,9 @@ extension AppModel {
 
     /// A question asked hands-free with the key ends when Smart Turn hears it finished, like a
     /// woken one; tapping again still ends it at once (ADR 0037).
-    func endTappedQuestionWhenDone() {
+    func prepareQuestionIfNeeded() {
+        guard start.asks, takes.canPrepareQuestion else { return }
+        prepareToAnswer()
         guard start == .assistantKey, trigger.isHandsFree, dictationEnd == nil else { return }
         watchEnding(background: 0)
     }

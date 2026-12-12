@@ -25,7 +25,7 @@ extension AppModel {
     /// cleanup provider, assistant, automatic paste, history or transcript log.
     func recoverInterrupted(_ samples: [Float], job: ReleasedTake) async {
         guard isCurrent(job) else { return }
-        guard !job.isSecret(),
+        guard !job.privacy.refresh(field: false),
             let speech = speechModels.engine, let engine = speechModels.active?.engine,
             engine == .parakeet || engine == .cohere
         else { return showResult(problem: .micInterrupted(copied: false)) }
@@ -39,7 +39,7 @@ extension AppModel {
         let notice = await local.recoverInterrupted(
             samples, prepared: prepared, edges: job.edges,
             mayCopy: {
-                self.isCurrent(job) && !job.isSecret() && !SecureInput.isSecret(front: FrontApp.current())
+                self.isCurrent(job) && !job.privacy.refresh()
             },
             copy: { Inserter.copy($0) })
         guard isCurrent(job) else { return }
