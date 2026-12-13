@@ -128,6 +128,8 @@ extension AppModel {
         let recorder = recorder
         audio.async { _ = recorder.stop() }
         trigger.reset()
+        timer?.cancel()
+        keyMonitor.catchEscape(false)
         endConversation(.escape)
         if takes.isEmpty {
             showResult(status: "Cancelled. \(howTo)")

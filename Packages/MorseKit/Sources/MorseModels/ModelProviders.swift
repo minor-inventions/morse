@@ -2,7 +2,7 @@ import Foundation
 
 /// A destination, independent of the job using it. API key connections use the same
 /// fixed Keychain slots as cleanup. A local connection can only reach this Mac.
-public enum ProviderConnection: Hashable, Codable, Sendable {
+public enum ProviderConnection: Hashable, Sendable {
     case openAI
     case anthropic
     case local(URL)
@@ -33,8 +33,8 @@ public enum ProviderConnection: Hashable, Codable, Sendable {
     }
 }
 
-/// One choice per job. Safe to save without giving the job a copy of a credential.
-public struct ModelSelection: Hashable, Codable, Sendable {
+/// A job chooses its own destination and model. Providers look up the credential when needed.
+public struct ModelSelection: Hashable, Sendable {
     public let connection: ProviderConnection
     public let modelID: String
 
@@ -62,7 +62,7 @@ public struct ModelProviders: Sendable {
     }
 
     public func assistant(for selection: ModelSelection) throws -> any Assistant {
-        let model = selection.modelID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let model = selection.modelID
         guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
         let connection = selection.connection
         switch connection {

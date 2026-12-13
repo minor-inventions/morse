@@ -58,7 +58,11 @@ public final class AssistantSettings {
     public var cloud: Cloud { didSet { saveChoice(cloud.rawValue, for: Keys.cloud) } }
     /// The model typed for each cloud provider, by `Cloud` raw value.
     private var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
-    public var localAddress: String { didSet { saveChoice(localAddress, for: Keys.address) } }
+    public var localAddress: String {
+        // Keep invalid edits in the field, never in preferences. An empty address also
+        // prevents a restart from silently switching back to the default server.
+        didSet { saveChoice(localServer?.absoluteString ?? "", for: Keys.address) }
+    }
     public var localModel: String { didSet { saveChoice(localModel, for: Keys.localModel) } }
     /// "Let the assistant see a picture of the window": off by default, and Screen
     /// Recording is asked for only when it's turned on.
@@ -227,12 +231,15 @@ public final class AssistantSettings {
         case .off: return nil
         case .cloud:
             return cloud.apiConnection
-        case .local:
-            guard let url = URL(string: localAddress.trimmingCharacters(in: .whitespacesAndNewlines)),
-                ProviderConnection.isLocalServer(url)
-            else { return nil }
-            return .local(url)
+        case .local: return localServer.map(ProviderConnection.local)
         }
+    }
+
+    private var localServer: URL? {
+        guard let url = URL(string: localAddress.trimmingCharacters(in: .whitespacesAndNewlines)),
+            ProviderConnection.isLocalServer(url)
+        else { return nil }
+        return url
     }
 
     public private(set) var selection: ModelSelection?

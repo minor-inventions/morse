@@ -68,14 +68,13 @@ final class ProviderTestKeys: KeyStore, Sendable {
         settings.cloudModel = "writer"
         try settings.setKey("writer-key")
         let draft = try #require(settings.selection)
-        let encoded = try JSONEncoder().encode(draft)
-        #expect(!String(decoding: encoded, as: UTF8.self).contains("writer-key"))
+        #expect(draft == ModelSelection(connection: .openAI, modelID: "writer"))
 
         settings.cloud = .anthropic
         settings.cloudModel = "critic"
         try settings.setKey("critic-key")
         let review = try #require(settings.selection)
-        let first = try settings.providers.assistant(for: JSONDecoder().decode(ModelSelection.self, from: encoded))
+        let first = try settings.providers.assistant(for: draft)
         let second = try settings.providers.assistant(for: review)
         #expect((first as? OpenAICompatibleAssistant)?.model == "writer")
         #expect((first as? OpenAICompatibleAssistant)?.key == "writer-key")
@@ -91,6 +90,8 @@ final class ProviderTestKeys: KeyStore, Sendable {
         settings.brain = .local
         let original = settings.selection
         let revision = settings.selectionRevision
+        var changed: [Bool] = []
+        settings.onSelectionChange = { changed.append($0) }
         settings.localVoice = .phonon
         settings.cloud = .anthropic
         #expect(settings.selectionRevision == revision)
@@ -98,6 +99,9 @@ final class ProviderTestKeys: KeyStore, Sendable {
         settings.brain = .local
         #expect(settings.selection == original)
         #expect(settings.selectionRevision != revision)
+        #expect(changed == [false, false])
+        settings.brain = .off
+        #expect(changed == [false, false, true])
     }
 
     @Test("Saving a key after switching providers keeps it with the original provider")

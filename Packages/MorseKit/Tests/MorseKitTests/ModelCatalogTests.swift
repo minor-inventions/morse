@@ -69,4 +69,34 @@ struct ProviderTestHTTP: HTTP {
         let local = ProviderConnection.local(URL(string: "http://127.0.0.1:8080/v1/")!)
         #expect(try await providers.models(for: local).map(\.id) == ["local-vl"])
     }
+
+    @Test("Catalog errors distinguish an interrupted request from a provider failure")
+    func interrupted() async throws {
+        let server = ProviderConnection.local(URL(string: "http://127.0.0.1:8080/v1")!)
+        let cancelled = ModelProviders(http: ProviderTestHTTP { _ in throw URLError(.cancelled) })
+        await #expect(throws: CancellationError.self) { try await cancelled.models(for: server) }
+        let failures: [(Int, AssistantError)] = [(401, .badKey), (500, .server(500)), (200, .cutOff)]
+        for (status, error) in failures {
+            let providers = ModelProviders(http: ProviderTestHTTP { _ in (status, "malformed response") })
+            await #expect(throws: error) { try await providers.models(for: server) }
+        }
+    }
+
+    @MainActor
+    @Test("A rejected local address cannot put a pasted credential in preferences")
+    func localPreferences() {
+        let defaults = UserDefaults(suiteName: "local-settings-\(UUID())")!
+        let settings = AssistantSettings(defaults: defaults, keys: ProviderTestKeys())
+        settings.brain = .local
+        for address in ["http://user:private-key@127.0.0.1", "http://localhost/v1?token=private-key"] {
+            settings.localAddress = address
+            #expect(settings.connection == nil)
+            #expect(!defaults.dictionaryRepresentation().values.contains { "\($0)".contains("private-key") })
+            let restored = AssistantSettings(defaults: defaults, keys: ProviderTestKeys())
+            #expect(restored.connection == nil)
+        }
+        settings.localAddress = "http://127.0.0.1:11434/v1"
+        let restored = AssistantSettings(defaults: defaults, keys: ProviderTestKeys())
+        #expect(restored.localAddress == "http://127.0.0.1:11434/v1")
+    }
 }

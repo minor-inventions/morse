@@ -34,6 +34,8 @@ extension ModelProviders {
             return catalog.models(for: connection)
         } catch let error as CleanupError {
             throw AssistantError(error)
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch let error as URLError {
             throw AssistantError(CleanupError(error))
         } catch is DecodingError {

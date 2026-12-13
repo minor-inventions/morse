@@ -21,7 +21,7 @@ extension AppModel {
         let id: Int
         let trace = Trace()
         let start: Route.Start
-        let assistantRevision: Int?
+        let assistantRevision: Int
         let privacy: TakePrivacy
         var front: FrontApp? { privacy.front }
         let lookup: Task<PreparedContext, Never>?
@@ -34,7 +34,7 @@ extension AppModel {
         init(_ model: AppModel, endedByVoice: Bool) {
             id = model.take
             start = model.start
-            assistantRevision = model.start.asks ? model.assistant.selectionRevision : nil
+            assistantRevision = model.assistant.selectionRevision
             privacy = model.privacy
             self.endedByVoice = endedByVoice
             lookup = model.preparedContext
@@ -128,8 +128,9 @@ extension AppModel {
     func assistantSelectionChanged() {
         let listening = phase == .listening && start.asks
         let answering = phase == .looking || phase == .answering
-        if listening { cancel() }
-        if answering {
+        if listening {
+            cancel()
+        } else if answering {
             stopAnswer(ending: true)
         } else {
             dropSpeculation()
