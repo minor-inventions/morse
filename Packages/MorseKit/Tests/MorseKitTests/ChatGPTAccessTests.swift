@@ -134,27 +134,12 @@ import Testing
         let signIn = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0) })
         let account = try await signIn.complete(
             fixture.attempt, callback: fixture.callback, returning: nil)
-        let slow = SlowRevocation()
-        let accounts = ChatGPTAccounts(keys: keys, http: slow)
-        let signOut = Task {
-            defer { slow.started.continuation.finish() }
-            return try await accounts.signOut(account.id)
+        let revocation = ProviderTestHTTP { _ in
+            #expect(ChatGPTAccounts.savedProfile(account.id, keys: keys)?.status == .signedOut)
+            return (403, "")
         }
-        for await _ in slow.started.stream {}
-        let restored = ChatGPTAccounts(keys: keys, http: slow)
-        #expect(await restored.profiles([account.id]).first?.status == .signedOut)
-        slow.finish.continuation.finish()
-        #expect(try await !signOut.value)
-    }
-
-    private struct SlowRevocation: HTTP {
-        let started = AsyncStream<Void>.makeStream()
-        let finish = AsyncStream<Void>.makeStream()
-
-        func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-            started.continuation.finish()
-            for await _ in finish.stream {}
-            return try await ProviderTestHTTP { _ in (403, "") }.send(request)
-        }
+        let accounts = ChatGPTAccounts(keys: keys, http: revocation)
+        #expect(try await !accounts.signOut(account.id))
+        #expect(await accounts.profiles([account.id]).first?.status == .signedOut)
     }
 }
