@@ -261,12 +261,13 @@ private struct ClaudeFixture {
             ),
         ])
     func failure(response: String, expected: AssistantError) async throws {
-        let cli = try ClaudeFixture(answer: "\(Self.start)\necho '\(response)'")
+        let cli = try ClaudeFixture(answer: "\(Self.start)\necho '\(response)'\nreceive")
         defer { cli.remove() }
         let assistant = AgentAssistant(name: "claude-test", client: cli.client)
         await #expect(throws: expected) {
             for try await _ in assistant.answer(Question(text: "Question")) { Issue.record("Unexpected speech") }
         }
+        #expect(try !cli.requests().contains { $0["subtype"] == "interrupt" })
     }
 
     @Test("Never speak a delta received before Claude Code confirms tools are off")

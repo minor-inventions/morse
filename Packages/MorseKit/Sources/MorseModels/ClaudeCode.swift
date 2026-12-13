@@ -169,7 +169,7 @@ private struct ClaudeSession {
         ])
         do {
             try stream(model: model, receive: receive)
-        } catch {
+        } catch let error where error is CancellationError || error as? AssistantError == .timeout {
             pipe.cancel(["type": "control_request", "request_id": "interrupt", "request": ["subtype": "interrupt"]])
             throw error
         }
