@@ -60,14 +60,18 @@ struct AssistantSettingsView: View {
     @ViewBuilder private var cloud: some View {
         SwiftUI.Section {
             Picker("Provider", selection: $settings.cloud) {
-                ForEach(AssistantSettings.Cloud.allCases, id: \.self) { Text($0.name).tag($0) }
+                ForEach(AssistantSettings.Cloud.available, id: \.self) { Text($0.name).tag($0) }
             }
-            AssistantKeyField(settings: settings, provider: settings.cloud).id(settings.cloud)
-            AssistantModelField(
-                settings: settings, connection: settings.connection, modelID: $settings.cloudModel,
-                suggestion: settings.cloud.suggestedModel
-            )
-            .id(settings.connection)
+            if settings.cloud == .chatGPT {
+                ChatGPTAccountField(settings: settings)
+            } else {
+                AssistantKeyField(settings: settings, provider: settings.cloud).id(settings.cloud)
+                AssistantModelField(
+                    settings: settings, connection: settings.connection, modelID: $settings.cloudModel,
+                    suggestion: settings.cloud.suggestedModel
+                )
+                .id(settings.connection)
+            }
         } footer: {
             note(
                 "Your question and the text in the front window go to \(settings.cloud.name). Your voice stays on this Mac."

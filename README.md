@@ -103,8 +103,17 @@ A direct correction like “Old.swift, no, New.swift” can keep just the replac
 **Choose an assistant model (optional, off by default).** In Settings → Model & Voice,
 choose OpenAI or Anthropic with the same API key cleanup uses, or a server on your Mac
 that speaks OpenAI's API, such as `mlx_vlm.server` running Qwen3-VL-4B. Enter a model ID
-or click **Load models** to ask the provider for its list. Changing the model or provider
+or click **Load models** to ask the provider for its list. Changing the model or account
 ends the conversation. Voice and dictation cleanup keep their own settings.
+
+**ChatGPT plans in development builds.** Choose ChatGPT under the cloud providers,
+click **Continue with ChatGPT** and approve plan access in your browser. Pick a model
+from that account’s list. Use the Account menu to add another workspace or switch
+accounts. Requests use the chosen plan or credits and never fall back to a paid API
+key. If Morse pauses at a limit, check **Manage usage** and click **Resume** when
+you have usage available again. Sign out to clear that account’s
+tokens from the Mac. The account stays in the menu for signing in again.
+[How Morse handles credentials](docs/adr/0052-choose-an-assistant-model-by-connection-and-mode.md).
 
 **Ask about the screen.** Press ⌥⇧Space and ask, or
 say the wake phrase ("Hey Jarvis, what's on my screen?"). The wake phrase only ever asks, and
@@ -207,6 +216,8 @@ It goes online for these, and nothing else:
   built into Morse ([ADR 0014](docs/adr/0014-pinned-model-downloads.md)).
 - Cleanup, if you turn it on: text only, to the provider you picked.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
+  Development builds also contact OpenAI to sign in, renew access and sign out of ChatGPT.
+  The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
 - The assistant, if you pick a cloud brain: your question and the window's text, plus the
   picture if you allowed it, to that provider; in a conversation, also its earlier questions
   and answers as text, never earlier screens.

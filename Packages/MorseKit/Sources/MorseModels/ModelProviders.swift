@@ -5,12 +5,14 @@ import Foundation
 public enum ProviderConnection: Hashable, Sendable {
     case openAI
     case anthropic
+    case chatGPT(UUID)
     case local(URL)
 
     public var name: String {
         switch self {
         case .openAI: CleanupProvider.openAI.name
         case .anthropic: CleanupProvider.anthropic.name
+        case .chatGPT: "ChatGPT"
         case .local: "the server on this Mac"
         }
     }
@@ -19,7 +21,7 @@ public enum ProviderConnection: Hashable, Sendable {
         switch self {
         case .openAI: CleanupSettings.account(for: .openAIChat, server: OpenAICompatibleCleanup.openAI)
         case .anthropic: CleanupSettings.account(for: .anthropicMessages, server: nil)
-        case .local: nil
+        case .local, .chatGPT: nil
         }
     }
 
@@ -48,10 +50,15 @@ public struct ModelSelection: Hashable, Sendable {
 public struct ModelProviders: Sendable {
     let keys: any KeyStore
     let http: any HTTP
+    public let chatGPT: ChatGPTAccounts
 
-    public init(keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup) {
+    public init(
+        keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup,
+        accountChanged: @escaping @MainActor @Sendable (ChatGPTAccount) -> Void = { _ in }
+    ) {
         self.keys = keys
         self.http = http
+        chatGPT = ChatGPTAccounts(keys: keys, http: http, changed: accountChanged)
     }
 
     func apiKey(for connection: ProviderConnection) throws -> String {
@@ -66,6 +73,8 @@ public struct ModelProviders: Sendable {
         guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
         let connection = selection.connection
         switch connection {
+        case .chatGPT(let id):
+            return ChatGPTAssistant(name: model, id: id, accounts: chatGPT, http: http)
         case .local(let server):
             try ProviderConnection.validateLocal(server)
             return OpenAICompatibleAssistant(

@@ -5,11 +5,29 @@ public struct ProviderModel: Identifiable, Equatable, Sendable {
     public let name: String
 }
 
+extension AssistantSettings {
+    /// Plan access is determined by the account's list. Only a successful response
+    /// from the current account can invalidate a saved choice.
+    public func reconcileModels(_ models: [ProviderModel], for source: ProviderConnection) -> Bool {
+        guard case .chatGPT = source, connection == source, !cloudModel.isEmpty,
+            !models.contains(where: { $0.id == cloudModel })
+        else { return false }
+        cloudModel = ""
+        return true
+    }
+}
+
 extension ModelProviders {
     /// Requested from Settings only. Catalogs carry no question, screen, or conversation.
     public func models(for connection: ProviderConnection) async throws -> [ProviderModel] {
         var request: URLRequest
         switch connection {
+        case .chatGPT(let id):
+            return try await chatGPT.withAccess(to: id) { token in
+                var request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))
+                request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+                return try await fetch(request, for: connection)
+            }
         case .openAI:
             request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))
             request.setValue("Bearer " + (try apiKey(for: connection)), forHTTPHeaderField: "Authorization")
@@ -23,12 +41,23 @@ extension ModelProviders {
             try ProviderConnection.validateLocal(server)
             request = URLRequest(url: server.appending(path: "models"))
         }
+        return try await fetch(request, for: connection)
+    }
+
+    private func fetch(_ input: URLRequest, for connection: ProviderConnection) async throws -> [ProviderModel] {
+        var request = input
         request.timeoutInterval = 12
         do {
             let (data, response) = try await http.send(request)
             try Task.checkCancellation()
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
+            if case .chatGPT(let id) = connection {
+                guard response.statusCode == 200 else {
+                    try await chatGPT.reject(id, request: request, status: response.statusCode, body: data)
+                }
+                return try decoder.decode(PlanCatalog.self, from: data).visible
+            }
             try URLSession.check(response.statusCode, data, refine: { _, _ in nil })
             let catalog = try decoder.decode(Catalog.self, from: data)
             return catalog.models(for: connection)
@@ -64,6 +93,24 @@ private struct Catalog: Decodable {
                 else { return nil }
             }
             return ProviderModel(id: id, name: entry.displayName ?? id)
+        }
+    }
+}
+
+/// The plan endpoint returns an ordered list specific to the signed-in workspace.
+private struct PlanCatalog: Decodable {
+    struct Entry: Decodable {
+        let slug: String
+        let displayName: String?
+        let visibility: String?
+    }
+    let models: [Entry]
+
+    var visible: [ProviderModel] {
+        var seen = Set<String>()
+        return models.compactMap { entry in
+            guard entry.visibility == "list", !entry.slug.isEmpty, seen.insert(entry.slug).inserted else { return nil }
+            return ProviderModel(id: entry.slug, name: entry.displayName ?? entry.slug)
         }
     }
 }

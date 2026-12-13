@@ -82,7 +82,9 @@ final class ProviderTestKeys: KeyStore, Sendable {
         #expect(settings.selection == review)
         #expect(settings.voice == .mac)
     }
+}
 
+extension ProviderTests {
     @Test("Changing the destination invalidates a pending question even after switching back")
     @MainActor func pendingQuestion() {
         let settings = AssistantSettings(
@@ -104,6 +106,97 @@ final class ProviderTestKeys: KeyStore, Sendable {
         #expect(changed == [false, false, true])
     }
 
+    @MainActor
+    @Test("Accounts with the same label remember independent models. A disconnected plan never becomes API billing")
+    func accountChoices() async throws {
+        let defaults = UserDefaults(suiteName: "provider-tests-\(UUID())")!
+        let keys = ProviderTestKeys()
+        let first = AssistantSettings(defaults: defaults, keys: keys)
+        first.brain = .cloud
+        first.cloud = .openAI
+        first.cloudModel = "paid"
+        try first.setKey("paid-key")
+        first.cloud = .chatGPT
+        #expect(!first.isOn)
+        #expect(first.selection == nil)
+        #expect(!first.hasKey)
+        let home = try await savedAccount(keys, client: "home")
+        let work = try await savedAccount(keys, client: "work")
+        first.chooseChatGPT(home)
+        #expect(!first.isOn)
+        first.cloudModel = "personal"
+        first.chooseChatGPT(work)
+        #expect(first.cloudModel.isEmpty)
+        first.cloudModel = "work"
+        let restored = AssistantSettings(defaults: defaults, keys: keys)
+        #expect(restored.chatGPTIDs == [home.id, work.id])
+        guard AssistantSettings.Cloud.available.contains(.chatGPT) else {
+            #expect(restored.brain == .off && !restored.isOn && restored.selection == nil)
+            return
+        }
+        #expect(restored.selection == ModelSelection(connection: .chatGPT(work.id), modelID: "work"))
+        #expect(restored.isOn)
+        #expect(!restored.allowsActionTools)
+        restored.chooseChatGPT(home)
+        #expect(restored.cloudModel == "personal")
+        #expect(restored.selection?.connection == .chatGPT(home.id))
+        restored.chooseChatGPT(nil)
+        #expect(!restored.isOn)
+        #expect(throws: AssistantError.self) { try restored.makeAssistant() }
+        restored.cloud = .openAI
+        #expect(restored.cloudModel == "paid")
+        #expect(restored.hasKey)
+        #expect(restored.chatGPTHostID == first.chatGPTHostID)
+        #expect(!defaults.dictionaryRepresentation().values.contains { "\($0)".contains("paid-key") })
+    }
+
+    private func savedAccount(_ keys: ProviderTestKeys, client: String) async throws -> ChatGPTAccount {
+        let fixture = try ChatGPTFixture(client: client)
+        let accounts = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0) })
+        return try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
+    }
+
+    @Test("An empty plan catalog releases the assistant keys and wake word only for the selected account")
+    @MainActor func emptyCatalog() async throws {
+        guard AssistantSettings.Cloud.available.contains(.chatGPT) else { return }
+        let keys = ProviderTestKeys()
+        let settings = AssistantSettings(defaults: UserDefaults(suiteName: "providers-\(UUID())")!, keys: keys)
+        settings.brain = .cloud
+        settings.cloud = .chatGPT
+        let profile = try await savedAccount(keys, client: "work")
+        settings.chooseChatGPT(profile)
+        settings.cloudModel = "active"
+        var changed = false
+        settings.onSelectionChange = { changed = $0 }
+        #expect(!settings.reconcileModels([], for: .chatGPT(UUID())))
+        #expect(settings.isOn && !changed)
+        #expect(settings.reconcileModels([], for: .chatGPT(profile.id)))
+        #expect(changed && !settings.isOn && settings.selection == nil)
+        #expect(settings.cloudModel.isEmpty && settings.chatGPTID == profile.id)
+    }
+
+    @Test("A cached account menu entry cannot re-enable a signed-out account")
+    @MainActor func staleProfile() async throws {
+        guard AssistantSettings.Cloud.available.contains(.chatGPT) else { return }
+        let keys = ProviderTestKeys()
+        let settings = AssistantSettings(
+            defaults: UserDefaults(suiteName: "providers-\(UUID())")!, keys: keys,
+            http: ProviderTestHTTP { _ in (403, "") })
+        settings.brain = .cloud
+        settings.cloud = .chatGPT
+        let profile = try await savedAccount(keys, client: "work")
+        settings.chooseChatGPT(profile)
+        settings.cloudModel = "model"
+        #expect(settings.isOn)
+        settings.chooseChatGPT(nil)
+        _ = try await settings.providers.chatGPT.signOut(profile.id)
+        settings.chooseChatGPT(profile)
+        #expect(!settings.isOn && settings.chatGPTID == nil)
+        #expect(settings.accountIssue == .signIn)
+    }
+}
+
+extension ProviderTests {
     @Test("Saving a key after switching providers keeps it with the original provider")
     @MainActor func delayedSave() throws {
         let keys = ProviderTestKeys()
