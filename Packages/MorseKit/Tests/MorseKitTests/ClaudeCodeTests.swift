@@ -29,6 +29,7 @@ private struct ClaudeFixture {
             printf '%s\\n' "$@" > "$dir/arguments"
             printf '%s\\n' "$PWD" > "$dir/workspace"
             test "$CLAUDE_CODE_DISABLE_ATTACHMENTS" = 1
+            test "$CLAUDE_CODE_STARTUP_FAILURE_RESULTS" = 1
             test -z "${ANTHROPIC_API_KEY:-}${CLAUDE_CODE_OAUTH_TOKEN:-}${ANTHROPIC_BASE_URL:-}"
             receive() { IFS= read -r line || return 1; printf '%s\\n' "$line" >> "$dir/input"; }
             receive
@@ -37,12 +38,14 @@ private struct ClaudeFixture {
                 exit 1
             fi
             echo '{"type":"system","subtype":"ui_invalidate"}'
+            echo '{"type":"keep_alive"}'
             echo '{"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"account":\(account),"models":\(models.replacingOccurrences(of: "\n", with: ""))}}}'
             receive
             echo '{"type":"control_response","response":{"subtype":"success","request_id":"get_hooks_listing","response":{"policy":\(policy),"safeMode":{"managedHooksStillApply":true}}}}'
             receive
             echo '{"type":"control_response","response":{"subtype":"success","request_id":"mcp_status","response":{"mcpServers":\(servers)}}}'
             receive
+            echo '{"type":"keep_alive"}'
             echo '{"type":"control_response","response":{"request_id":"set_model",\(selection)}}'
             receive
             \(answer)
@@ -60,7 +63,10 @@ private struct ClaudeFixture {
     func requests() throws -> [[String: String]] {
         try lines("input").compactMap { line in
             let frame = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
-            return frame?["request"] as? [String: String]
+            guard let request = frame?["request"] as? [String: String] else { return nil }
+            #expect(frame?["type"] as? String == "control_request")
+            #expect(frame?["request_id"] as? String == request["subtype"])
+            return request
         }
     }
 
@@ -111,6 +117,9 @@ private struct ClaudeFixture {
         arguments: [
             ("org_config_required_unavailable", AssistantError.unreachable),
             ("org_config_refused", .notSetUp(ClaudeCodeError.signIn.localizedDescription)),
+            ("gateway_signin_required", .notSetUp(ClaudeCodeError.signIn.localizedDescription)),
+            ("provider_not_allowed", .notSetUp(ClaudeCodeError.configuration.localizedDescription)),
+            ("cli_version_too_old", .notSetUp(ClaudeCodeError.incompatible.localizedDescription)),
             ("config_file_invalid", .notSetUp(ClaudeCodeError.configuration.localizedDescription)),
         ])
     func startup(reason: String, expected: AssistantError) async throws {
@@ -161,12 +170,22 @@ private struct ClaudeFixture {
             ("claude-test", #""subtype":"success","response":{"model":"other"}"#, .badModel),
             ("claude-test", #""subtype":"error","error_code":"restricted_by_org","model":"other""#, .badModel),
             ("claude-test", #""subtype":"error","error_code":"check_unreachable","model":"other""#, .unreachable),
+            ("claude-test", #""subtype":"error","error_code":"check_server_error""#, .unreachable),
+            ("claude-test", #""subtype":"error","error_code":"rate_limit""#, .busy),
+            ("claude-test", #""subtype":"error","error_code":"credits_required""#, .busy),
+            (
+                "claude-test", #""subtype":"error","error_code":"auth_failed""#,
+                .notSetUp(ClaudeCodeError.signIn.localizedDescription)
+            ),
         ])
     func rejectedModel(model: String, reply: String, expected: AssistantError) async throws {
         let cli = try ClaudeFixture(selection: reply)
         defer { cli.remove() }
+        let assistant = AgentAssistant(name: model, client: cli.client)
         await #expect(throws: expected) {
-            try await cli.client.ask("Private question", model: model) { _ in }
+            for try await _ in assistant.answer(Question(text: "Private question")) {
+                Issue.record("Unexpected speech")
+            }
         }
         #expect(try cli.lines("input").count == (model == "claude-gone" ? 3 : 4))
     }

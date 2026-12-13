@@ -48,6 +48,7 @@ struct ClaudeCode: SpokenAgent {
             "HOME": FileManager.default.homeDirectoryForCurrentUser.path,
             "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin", "LANG": "en_US.UTF-8",
             "TERM": "dumb", "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+            "CLAUDE_CODE_STARTUP_FAILURE_RESULTS": "1",
             "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1", "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK": "1",
             "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1", "CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK": "1",
         ]
@@ -124,13 +125,14 @@ private struct ClaudeSession {
         request["model"] = model
         try pipe.send(["type": "control_request", "request_id": subtype, "request": request])
         var message = try read(pipe)
-        while message["type"] as? String == "system" { message = try read(pipe) }
+        while let type = message["type"] as? String, type == "system" || type == "keep_alive" {
+            message = try read(pipe)
+        }
         guard message["type"] as? String == "control_response",
             let response = message["response"] as? Object, response["request_id"] as? String == subtype
         else { throw ClaudeCodeError.incompatible }
         if model != nil, response["subtype"] as? String == "error" {
-            if response["error_code"] as? String == "check_unreachable" { throw AssistantError.unreachable }
-            throw AssistantError.badModel
+            throw failure(response["error_code"] as? String ?? "")
         }
         guard response["subtype"] as? String == "success", let info = response["response"] as? Object else {
             throw ClaudeCodeError.incompatible
@@ -225,10 +227,13 @@ private struct ClaudeSession {
 
     private static func failure(_ error: String) -> any Error {
         switch error {
-        case "authentication_failed", "oauth_org_not_allowed", "verification_required", "cloud_credential_error":
+        case "authentication_failed", "auth_failed", "oauth_org_not_allowed", "verification_required",
+            "cloud_credential_error":
             ClaudeCodeError.signIn
-        case "model_not_found": AssistantError.badModel
-        case "account_on_hold", "billing_error", "rate_limit", "overloaded": AssistantError.busy
+        case "model_not_found", "not_found", "restricted_by_org", "unavailable_for_account", "not_offered",
+            "catalog_unknown", "model_not_current":
+            AssistantError.badModel
+        case "account_on_hold", "billing_error", "rate_limit", "overloaded", "credits_required": AssistantError.busy
         default: AssistantError.unreachable
         }
     }
