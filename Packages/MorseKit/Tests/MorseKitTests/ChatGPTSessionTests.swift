@@ -166,3 +166,21 @@ extension ChatGPTSessionTests {
         #expect(registration.label == profile.label && registration.status == .signedOut)
     }
 }
+
+extension ChatGPTSessionTests {
+    @Test("Only granted scopes authorize plan use, and a renewal must replace the spent refresh token")
+    func explicitGrant() async throws {
+        let missing = ChatGPTOAuth(
+            http: ProviderTestHTTP { _ in
+                (200, #"{"access_token":"access","id_token":"id","token_type":"Bearer","expires_in":3600}"#)
+            })
+        let identityOnly = try await missing.exchange(["scope": ChatGPTAuthorization.permission])
+        #expect(!identityOnly.allowsPlan)
+        let prior = ChatGPTOAuth.Tokens(
+            access: "old", refresh: "spent", identity: "id", scopes: [ChatGPTAuthorization.permission],
+            expires: .distantPast, earliestRefresh: nil)
+        await #expect(throws: ChatGPTError.invalidIdentity) {
+            try await missing.exchange(["grant_type": "refresh_token"], replacing: prior)
+        }
+    }
+}

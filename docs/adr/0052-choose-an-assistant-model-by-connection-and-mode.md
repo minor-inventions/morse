@@ -6,7 +6,7 @@ area: [network, privacy, storage, pipeline]
 supersedes: []
 extends: [0026, 0040]
 related: [0008, 0025, 0038, 0043]
-code: [Packages/MorseKit/Sources/MorseModels/ModelProviders.swift, Packages/MorseKit/Sources/MorseModels/ModelCatalog.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAccounts.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAssistant.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAuthorization.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTIdentity.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTLoopback.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTOAuth.swift, App/AssistantSettingsView.swift, App/AssistantModelField.swift, App/ChatGPTAccountField.swift, App/Snapshots.swift, App/AppModel/AppModel.swift, App/AppModel/AppModel+Actions.swift, App/AppModel/AppModel+Dictation.swift, App/AppModel/AppModel+Takes.swift]
+code: [Packages/MorseKit/Sources/MorseModels/ModelProviders.swift, Packages/MorseKit/Sources/MorseModels/ModelCatalog.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAccounts.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAssistant.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAuthorization.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTIdentity.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTLoopback.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTOAuth.swift, App/AssistantSettingsView.swift, App/AssistantModelField.swift, App/ChatGPTAccountField.swift, App/Snapshots.swift, App/AppModel/AppModel.swift, App/AppModel/AppModel+Actions.swift, App/AppModel/AppModel+Dictation.swift, App/AppModel/AppModel+Keys.swift, App/AppModel/AppModel+Takes.swift, App/AppModel/AppModel+Wake.swift]
 ---
 
 # 52. Choose an assistant model by connection and model ID
@@ -62,7 +62,8 @@ model or billing method.
   If the service explicitly denies plan access, Morse stops using that session
   until the user signs in again. Temporary failures and ordinary rate limits leave it active.
   An unavailable plan or missing plan model releases the assistant keys and stops
-  wake listening. The user's dictation shortcut still works.
+  wake listening. A question switched to dictation keeps its original key until
+  the recording ends. The user’s dictation shortcut still works.
 
 **Consequences.** Morse owns the small native adapters and their tests. Each connection
 can be used independently, without an agent server or a second conversation database.

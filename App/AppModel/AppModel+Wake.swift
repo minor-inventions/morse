@@ -256,6 +256,7 @@ extension AppModel {
     /// is queued on `audio`, so a listener turned on meanwhile opens the mic after it closes.
     func dictationEnded() {
         stopWatchingEnding()
+        if taking == .ask, !start.asks, !assistant.isOn { useAskKeys() }
         if wakeListener == nil { useWakeWord(asking: false) }
     }
 }

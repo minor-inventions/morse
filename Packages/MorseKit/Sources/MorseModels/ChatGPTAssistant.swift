@@ -34,6 +34,7 @@ struct ChatGPTAssistant: Assistant {
         guard response.statusCode == 200 else {
             var body = Data()
             for try await line in lines { body.append(contentsOf: line.utf8) }
+            try Task.checkCancellation()
             try ChatGPTError.reject(status: response.statusCode, body: body)
         }
         for try await line in lines {
@@ -56,7 +57,8 @@ struct ChatGPTAssistant: Assistant {
             default: continue
             }
         }
-        // The Responses contract requires an explicit completion event.
+        // Cancellation can end the line stream without throwing.
+        try Task.checkCancellation()
         throw AssistantError.cutOff
     }
 

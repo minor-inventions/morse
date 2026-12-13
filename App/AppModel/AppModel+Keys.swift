@@ -73,10 +73,10 @@ extension AppModel {
         showPill()  // The hint names the key.
     }
 
-    /// Listens for the assistant's keys, or stops, to match the keys and whether a model is
-    /// picked. A question being asked with them is cancelled first.
+    /// The original key still finishes a question switched to dictation. If the
+    /// assistant loses access meanwhile, release that shortcut in dictationEnded.
     func useAskKeys() {
-        if taking == .ask, askTrigger.isListening { cancel() }
+        guard taking != .ask || !askTrigger.isListening else { return }
         askTrigger = Trigger(heardAskKeys.layout)
         keyMonitor.use(heardAskKeys, for: .ask)
     }

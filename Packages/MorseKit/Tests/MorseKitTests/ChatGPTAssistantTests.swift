@@ -68,39 +68,51 @@ import Testing
 }
 
 extension ChatGPTAssistantTests {
-    @Test("Signing out stops in-flight work on that account, including work outside the voice assistant")
-    func cancelOnSignOut() async throws {
+    @Test(
+        "Signing out cancels requests before the headers arrive and between streamed lines", arguments: [true, false])
+    func cancelOnSignOut(betweenLines: Bool) async throws {
         let keys = ProviderTestKeys()
         let fixture = try ChatGPTFixture()
         let auth = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0) })
         let profile = try await auth.complete(fixture.attempt, callback: fixture.callback, returning: nil)
-        let pending = PendingRequest()
+        let pending = PendingRequest(betweenLines: betweenLines)
         let providers = ModelProviders(keys: keys, http: pending)
         let selection = ModelSelection(connection: .chatGPT(profile.id), modelID: "draft")
         let assistant = try providers.assistant(for: selection)
         let job = Task {
             defer { pending.started.continuation.finish() }
-            for try await _ in assistant.answer(Question(text: "Draft a reply")) {}
+            for try await _ in assistant.answer(Question(text: "Draft a reply")) {
+                pending.started.continuation.finish()
+            }
         }
         for await _ in pending.started.stream {}
         // The discovery endpoint refuses revocation. Work must still stop locally.
         #expect(try await !providers.chatGPT.signOut(profile.id))
         pending.release.continuation.finish()
+        pending.events.continuation.finish()
         await #expect(throws: CancellationError.self) { try await job.value }
     }
 
     private struct PendingRequest: HTTP {
+        let betweenLines: Bool
         let started = AsyncStream<Void>.makeStream()
         let release = AsyncStream<Void>.makeStream()
+        let events = AsyncThrowingStream<String, any Error>.makeStream()
 
         func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-            if request.url?.host == "auth.openai.com" {
-                return try await ProviderTestHTTP { _ in (403, "") }.send(request)
+            try await ProviderTestHTTP { _ in (403, "") }.send(request)
+        }
+
+        func lines(_ request: URLRequest) async throws -> (AsyncThrowingStream<String, any Error>, HTTPURLResponse) {
+            if betweenLines {
+                events.continuation.yield(#"data: {"type":"response.output_text.delta","delta":"Partial"}"#)
+            } else {
+                started.continuation.finish()
+                for await _ in release.stream {}
+                if Task.isCancelled { throw URLError(.cancelled) }
             }
-            started.continuation.finish()
-            for await _ in release.stream {}
-            if Task.isCancelled { throw URLError(.cancelled) }
-            return try await ProviderTestHTTP { _ in (200, #"data: {"type":"response.completed"}"#) }.send(request)
+            let (_, response) = try await ProviderTestHTTP { _ in (200, "") }.send(request)
+            return (events.stream, response)
         }
     }
 

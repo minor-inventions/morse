@@ -68,6 +68,8 @@ struct AssistantModelField: View {
                 } else if removed {
                     message = "The previous model is unavailable. Choose another model."
                 }
+            } catch is CancellationError {
+                return
             } catch {
                 guard !Task.isCancelled, connection == settings.connection else { return }
                 if let failure = error as? ChatGPTError {
