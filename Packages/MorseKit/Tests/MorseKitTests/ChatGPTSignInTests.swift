@@ -80,7 +80,7 @@ extension ChatGPTSignInTests {
         }
         let verified = try await ChatGPTIdentity.verify(signed.token, clientID: "issued", nonce: "first", http: http)
         #expect(verified.sub == "person")
-        let forged = try TestOpenAIIdentity(nonce: "first")
+        let forged = try TestOpenAIIdentity(nonce: "first", otherIssuer: true)
         for (token, client, nonce) in [
             (signed.token, "issued", "wrong"), (signed.token, "wrong", "first"), (forged.token, "issued", "first"),
         ] {

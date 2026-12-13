@@ -78,7 +78,8 @@ struct ChatGPTAccountField: View {
                 )
                 .id(settings.connection)
             }
-            LabeledContent(selected.status == .limited ? "ChatGPT plan paused" : "Using ChatGPT plan") {
+            let label = settings.isOn ? "Using ChatGPT plan" : "ChatGPT plan"
+            LabeledContent(selected.status == .limited ? "ChatGPT plan paused" : label) {
                 Link("Manage usage", destination: URL(string: "https://chatgpt.com/settings/usage")!)
                 if selected.status == .limited {
                     Button("Resume") { resume(selected) }.disabled(login != nil)
