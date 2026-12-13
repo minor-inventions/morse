@@ -6,7 +6,7 @@ area: [network, dependencies, privacy, storage, pipeline]
 supersedes: []
 extends: [0026, 0040, 0052]
 related: [0013, 0017, 0025, 0035, 0037, 0043]
-code: [Packages/MorseKit/Sources/MorseModels/Antigravity.swift, Packages/MorseKit/Sources/MorseModels/AntigravityProcess.swift, Packages/MorseKit/Sources/MorseModels/AntigravitySession.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/ModelCatalog.swift, Packages/MorseKit/Sources/MorseModels/ModelProviders.swift, App/AntigravityAccountField.swift, App/AssistantModelField.swift, App/AssistantSettingsView.swift, App/AppModel/AppModel+Assistant.swift, App/AppModel/AppModel+Dictation.swift, App/AppModel/AppModel+Keys.swift, App/HomeView.swift, Packages/MorseKit/Sources/MorseContext/NearbyText.swift, Packages/MorseKit/Sources/MorsePipeline/Context.swift]
+code: [Packages/MorseKit/Sources/MorseModels/Antigravity.swift, Packages/MorseKit/Sources/MorseModels/AntigravityProcess.swift, Packages/MorseKit/Sources/MorseModels/AntigravitySession.swift, Packages/MorseKit/Sources/MorseModels/AgentProcess.swift, Packages/MorseKit/Sources/MorseModels/AgentAssistant.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/ModelCatalog.swift, Packages/MorseKit/Sources/MorseModels/ModelProviders.swift, App/AgentAccountField.swift, App/AssistantModelField.swift, App/AssistantSettingsView.swift, App/AppModel/AppModel+Assistant.swift, App/AppModel/AppModel+Dictation.swift, App/AppModel/AppModel+Keys.swift, App/HomeView.swift, Packages/MorseKit/Sources/MorseContext/NearbyText.swift, Packages/MorseKit/Sources/MorsePipeline/Context.swift]
 ---
 
 # 53. Ask an installed Antigravity agent by voice

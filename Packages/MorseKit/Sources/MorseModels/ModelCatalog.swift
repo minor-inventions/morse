@@ -6,10 +6,10 @@ public struct ProviderModel: Identifiable, Equatable, Sendable {
 }
 
 extension AssistantSettings {
-    /// The CLI owns its Google sign-in. Disconnect only the selection in Morse.
-    public func disconnectAntigravity() {
-        guard connection == .antigravity else { return }
-        antigravityModels = nil
+    /// Leave the installed agent signed in. Disconnect only the selection in Morse.
+    public func disconnectAgent() {
+        guard spokenQuestionsOnly else { return }
+        agentModels = nil
         cloudModel = ""
     }
 
@@ -18,7 +18,7 @@ extension AssistantSettings {
     public func answerFailed(_ error: AssistantError, for revision: Int) {
         guard revision == selectionRevision else { return }
         switch error {
-        case .notSetUp, .badModel: disconnectAntigravity()
+        case .notSetUp, .badModel: disconnectAgent()
         default: break
         }
     }
@@ -27,7 +27,7 @@ extension AssistantSettings {
     /// from the current account can invalidate a saved choice.
     public func reconcileModels(_ models: [ProviderModel], for source: ProviderConnection) -> Bool {
         guard source.requiresCatalog, connection == source else { return false }
-        if source == .antigravity { antigravityModels = models }
+        if spokenQuestionsOnly { agentModels = models }
         guard !cloudModel.isEmpty, !models.contains(where: { $0.id == cloudModel }) else { return false }
         cloudModel = ""
         return true
@@ -40,6 +40,7 @@ extension ModelProviders {
         var request: URLRequest
         switch connection {
         case .antigravity: return try await antigravity.models()
+        case .claudeCode: return try await claudeCode.models()
         case .chatGPT(let id):
             return try await chatGPT.withAccess(to: id) { token in
                 var request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))

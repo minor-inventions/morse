@@ -22,14 +22,14 @@ public final class AssistantSettings {
 
     /// The cloud providers with an assistant adapter.
     public enum Cloud: String, CaseIterable, Sendable {
-        case openAI, anthropic, chatGPT, antigravity
+        case openAI, anthropic, chatGPT, antigravity, claudeCode
 
         /// Limit ChatGPT sign-in to development builds during the private beta (ADR 0052).
         public static var available: [Cloud] {
             #if DEBUG
-                [.chatGPT, .antigravity, .openAI, .anthropic]
+                [.chatGPT, .antigravity, .claudeCode, .openAI, .anthropic]
             #else
-                [.antigravity, .openAI, .anthropic]
+                [.antigravity, .claudeCode, .openAI, .anthropic]
             #endif
         }
 
@@ -37,6 +37,7 @@ public final class AssistantSettings {
             switch self {
             case .chatGPT: "ChatGPT"
             case .antigravity: ProviderConnection.antigravity.name
+            case .claudeCode: ProviderConnection.claudeCode.name
             case .openAI: CleanupProvider.openAI.name
             case .anthropic: CleanupProvider.anthropic.name
             }
@@ -46,15 +47,14 @@ public final class AssistantSettings {
             switch self {
             case .openAI: .openAI
             case .anthropic: .anthropic
-            case .chatGPT, .antigravity: nil
+            case .chatGPT, .antigravity, .claudeCode: nil
             }
         }
 
-        /// What the model field starts with: each provider's fastest model that reads
-        /// pictures, with reasoning off (docs/research/assistant.md §4). Editable.
+        /// API providers suggest a fast model that reads pictures (docs/research/assistant.md §4).
         public var suggestedModel: String {
             switch self {
-            case .chatGPT, .antigravity: ""
+            case .chatGPT, .antigravity, .claudeCode: ""
             case .openAI: CleanupModel.gptLuna.id
             case .anthropic: CleanupModel.claudeHaiku.id
             }
@@ -79,7 +79,7 @@ public final class AssistantSettings {
     /// API key providers keep their old slots. Each ChatGPT registration gets its own.
     private var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
     /// The CLI can invalidate this list while the picker is open. Never persist it.
-    public internal(set) var antigravityModels: [ProviderModel]?
+    public internal(set) var agentModels: [ProviderModel]?
     public var localAddress: String {
         // Keep invalid edits in the field, never in preferences. An empty address also
         // prevents a restart from silently switching back to the default server.
@@ -157,7 +157,7 @@ public final class AssistantSettings {
     }
 
     private func saveDestination() {
-        antigravityModels = nil
+        agentModels = nil
         // Earlier builds interpret an unknown cloud provider as paid OpenAI, but
         // an unknown brain as off. Keep account modes distinct even while signed out.
         let account = brain == .cloud && cloud.apiConnection == nil
@@ -173,8 +173,8 @@ public final class AssistantSettings {
     /// Only the original API adapters implement action tools. ActionGate still has the final say.
     public var allowsActionTools: Bool { brain == .cloud && cloud.apiConnection != nil }
 
-    /// A CLI agent can keep history. Send only finished questions and spoken follow-ups (ADR 0053).
-    public var spokenQuestionsOnly: Bool { brain == .cloud && cloud == .antigravity }
+    /// Installed agents get only finished questions and spoken follow-ups (ADRs 0053 and 0054).
+    public var spokenQuestionsOnly: Bool { brain == .cloud && (cloud == .antigravity || cloud == .claudeCode) }
 
     public var chatGPTHostID: UUID {
         if let saved = defaults.string(forKey: Keys.hostID).flatMap(UUID.init(uuidString:)) { return saved }
@@ -330,6 +330,7 @@ public final class AssistantSettings {
         case .cloud:
             guard Cloud.available.contains(cloud) else { return nil }
             if cloud == .antigravity { return .antigravity }
+            if cloud == .claudeCode { return .claudeCode }
             if cloud == .chatGPT {
                 guard let chatGPTAccount, chatGPTAccount.status == .ready else { return nil }
                 return .chatGPT(chatGPTAccount.id)
@@ -383,7 +384,7 @@ public final class AssistantSettings {
         switch cloud {
         case .anthropic: return AnthropicCleanup.endpoint
         case .openAI: return OpenAICompatibleCleanup.openAI
-        case .chatGPT, .antigravity: return nil
+        case .chatGPT, .antigravity, .claudeCode: return nil
         }
     }
 

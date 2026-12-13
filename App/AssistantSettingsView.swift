@@ -67,8 +67,8 @@ struct AssistantSettingsView: View {
             }
             if settings.cloud == .chatGPT {
                 ChatGPTAccountField(settings: settings)
-            } else if settings.cloud == .antigravity {
-                AntigravityAccountField(settings: settings)
+            } else if settings.spokenQuestionsOnly, let connection = settings.connection {
+                AgentAccountField(settings: settings, connection: connection).id(connection)
             } else {
                 AssistantKeyField(settings: settings, provider: settings.cloud).id(settings.cloud)
                 AssistantModelField(
@@ -78,7 +78,11 @@ struct AssistantSettingsView: View {
                 .id(settings.connection)
             }
         } footer: {
-            if settings.spokenQuestionsOnly {
+            if settings.cloud == .claudeCode {
+                note(
+                    "Claude Code sends your question and recent conversation as text using its current account. Usage can cost credits even with a subscription. Your screen and audio stay on this Mac."
+                )
+            } else if settings.cloud == .antigravity {
                 note(
                     "Google receives your question and recent conversation as text under the CLI’s current account, even if you switch accounts elsewhere. Antigravity can save chats when Morse history is off. Your screen and audio stay on this Mac."
                 )

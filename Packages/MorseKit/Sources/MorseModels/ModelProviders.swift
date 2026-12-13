@@ -7,6 +7,7 @@ public enum ProviderConnection: Hashable, Sendable {
     case anthropic
     case chatGPT(UUID)
     case antigravity
+    case claudeCode
     case local(URL)
 
     public var name: String {
@@ -15,6 +16,7 @@ public enum ProviderConnection: Hashable, Sendable {
         case .anthropic: CleanupProvider.anthropic.name
         case .chatGPT: "ChatGPT"
         case .antigravity: "Antigravity"
+        case .claudeCode: "Claude Code"
         case .local: "the server on this Mac"
         }
     }
@@ -23,14 +25,14 @@ public enum ProviderConnection: Hashable, Sendable {
         switch self {
         case .openAI: CleanupSettings.account(for: .openAIChat, server: OpenAICompatibleCleanup.openAI)
         case .anthropic: CleanupSettings.account(for: .anthropicMessages, server: nil)
-        case .local, .chatGPT, .antigravity: nil
+        case .local, .chatGPT, .antigravity, .claudeCode: nil
         }
     }
 
     /// Only these connections require a pick from the account's own list.
     var requiresCatalog: Bool {
         switch self {
-        case .chatGPT, .antigravity: true
+        case .chatGPT, .antigravity, .claudeCode: true
         case .openAI, .anthropic, .local: false
         }
     }
@@ -62,6 +64,7 @@ public struct ModelProviders: Sendable {
     let http: any HTTP
     public let chatGPT: ChatGPTAccounts
     public let antigravity = Antigravity()
+    let claudeCode = ClaudeCode()
 
     public init(
         keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup,
@@ -87,7 +90,9 @@ public struct ModelProviders: Sendable {
         case .chatGPT(let id):
             return ChatGPTAssistant(name: model, id: id, accounts: chatGPT, http: http)
         case .antigravity:
-            return AntigravityAssistant(name: model, client: antigravity)
+            return AgentAssistant(name: model, client: antigravity)
+        case .claudeCode:
+            return AgentAssistant(name: model, client: claudeCode)
         case .local(let server):
             try ProviderConnection.validateLocal(server)
             return OpenAICompatibleAssistant(

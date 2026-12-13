@@ -63,7 +63,7 @@ AI agents write the code. Claude acts as CTO, builds, and gives honest product a
 | ↳ `MorseCodeWords` | Code names like `AppModel.swift`, explicit camel case in code places and PR and CI/CD in terminals and editors (ADR 0017). Matches near misses of project and screen names, including a blurred “dot swift” (ADR 0019, 0022) |
 | ↳ `MorseInsert` | Check Accessibility and the starting process before paste. On a mismatch copy ordinary text and discard secrets. Keep restored clipboard items on this Mac after a private paste |
 | ↳ `MorseKeys` | Hold or tap shortcuts, including lone modifiers that keep recording through clicks after a one-second hold |
-| ↳ `MorseModels` | Cleanup providers, assistant connections and model lists (ADR 0026, 0052), ChatGPT sign-in in development builds, spoken questions via the Antigravity CLI (ADR 0053), cloud voices (Fish Audio, ADR 0033), keys and tokens in Keychain |
+| ↳ `MorseModels` | Cleanup providers, assistant connections and model lists (ADR 0026, 0052), ChatGPT sign-in in development builds, spoken questions via Antigravity and Claude Code (ADR 0053, 0054), cloud voices (Fish Audio, ADR 0033), keys and tokens in Keychain |
 | ↳ `MorseWake` | The wake word: LiveKit WakeWord's detector on the mic, a 3 s rolling buffer, the hand-over to the recorder, and when a woken question ends (ADR 0020): Smart Turn hears whether it's finished (ADR 0035). The wake word only asks, and listens only while a brain is picked (ADR 0037). Both models in the bundle |
 | ↳ `MorsePipeline` | Per-place starter filtering, ordered takes, interrupted recovery and opt-in local pause trials. Clip in, text to paste (or why not) out, or a question for the assistant (`Route.swift`, ADR 0024, 0037). The app and `just eval` both run it |
 | ↳ `MorseVoice`, `MorseAgent` | The assistant (ADR 0023): sentences from a streamed answer, the speaker, Apple's voice and the fallback behind a cloud voice; one turn from question to spoken answer, with each sentence's marks; the conversation it belongs to (ADR 0040); what the brain can do, one module each in `MorseAgent/Capabilities/` behind `Capability` (ADR 0038): marks, board and canvas show; opening an app, a timer and a web search act, as tool calls, only for brains `ActionGate` lets act (ADR 0043). Brains are in `MorseModels`, Kokoro and Phonon in `MorseSpeech`, the screen in `MorseContext` |
@@ -115,7 +115,7 @@ measured.
   stays open; before the phrase, audio lives only in a 3 s rolling memory buffer, ADR 0020).
   What the user says stays on their Mac: history is kept locally (`docs/adr/0013-local-history.md`)
   and dictated text never goes into logs. Users choose cleanup, assistant, cloud voice and provider account calls
-  (ADR 0052). The chosen Antigravity CLI can keep its own history (ADR 0053). Only model downloads and chosen providers go online. A new kind
+  (ADR 0052). Installed agents manage their own accounts and data (ADR 0053, 0054). Only model downloads and chosen providers go online. A new kind
   of network call needs an ADR in `docs/adr/` (`just network-guard` checks). Text Morse pastes
   is marked transient so clipboard managers skip it. One exception: `just record-evals` stores
   the user's voice on purpose (scripted test prompts, started by them, kept in Application

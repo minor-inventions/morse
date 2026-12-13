@@ -120,6 +120,19 @@ or audio and can’t use Morse’s actions. **Disconnect** turns off Ask and kee
 Antigravity can keep its own history, even if you turn off or clear Morse history.
 [How the CLI works with Morse](docs/adr/0053-ask-an-installed-antigravity-agent-by-voice.md).
 
+**Ask Claude Code by voice.** [Install Claude Code](https://code.claude.com/docs/en/quickstart)
+and sign in with `claude auth login` in Terminal. In **Model & Voice**, choose
+**A cloud model → Claude Code**, click **Connect Claude Code** and pick a model.
+Press ⌥⇧Space to ask and Esc to stop. **Disconnect** turns off Ask and leaves
+Claude Code signed in. You can still choose **Anthropic** to use your API key.
+
+Claude Code uses its current account. [Usage can cost credits even with a
+subscription](https://support.claude.com/en/articles/13189465-log-in-to-your-claude-account).
+Each question includes recent spoken exchanges, so end the conversation before
+switching accounts in Terminal. Morse sends no screen or audio to Claude Code,
+disables tools and asks the CLI to skip saving the session.
+[How Morse runs Claude Code](docs/adr/0054-ask-the-installed-claude-code-agent-by-voice.md).
+
 **ChatGPT plans in development builds.** Choose ChatGPT under the cloud providers,
 click **Continue with ChatGPT** and approve plan access in your browser. Pick a model
 from that account’s list. Use the Account menu to add another workspace or switch
@@ -179,8 +192,8 @@ settings. What was on screen is never kept
 A woken question doesn't wait out the 2-second pause dictation uses: a small model on your Mac
 (Pipecat's Smart Turn, 8.7 MB, in the app) listens to how you finished, and if it heard a
 finished question, Morse answers after half a second of quiet. A question that trails off
-("and um…") still gets the full 2 seconds. Antigravity waits for the finished question
-and skips the screen. For other providers, once Morse hears "ask", it reads the screen and
+("and um…") still gets the full 2 seconds. Antigravity and Claude Code wait for the finished
+question and skip the screen. For other providers, once Morse hears "ask", it reads the screen and
 opens the connection to your cloud brain while you're still talking, and it starts speaking
 at the answer's first comma. The question itself goes to the brain in the pause where it was
 heard finished, about 0.3 s before the turn ends; if you keep talking, that request is
@@ -212,7 +225,7 @@ the question, unless the phrase was misheard
 History and Assistant share one local history of up to 500 entries from the last 7 days.
 Open **History options** (•••) on either page to turn off saving and keep only this
 session in memory. **Clear History…** clears both pages, including entries hidden by
-search or an app filter. Neither setting changes Antigravity’s own history.
+search or an app filter. These controls only affect Morse’s own history.
 While saving is on, the assistant's timings
 (how long each step of an answer took, never the words) are kept beside it for `just
 turn-times`, and go when you clear it ([ADR 0046](docs/adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is
@@ -239,6 +252,8 @@ It goes online for these, and nothing else:
   and answers as text, never earlier screens.
 - With Antigravity, the installed CLI handles Google sign-in, lists models and sends
   the spoken conversation as text. Its account, usage limits and history apply.
+- With Claude Code, the installed CLI lists models and sends the spoken conversation
+  as text. Its account, billing and data policies apply.
 - The answer's text to Fish Audio, if you picked it as the voice.
 - A web search to Exa, only with actions switched on (the hidden switch above) and your Exa
   key: just the query the brain wrote, never the screen, your voice or the conversation.

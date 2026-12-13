@@ -50,8 +50,8 @@ stands; update it in the PR that changes it.
 - **Assistant model selection** (proposed ADR 0052) keeps a connection and model ID
   together. Settings can list models for API keys and local servers. ChatGPT plan
   sign-in is limited to development builds during the private beta. Ask also works
-  with the installed Antigravity CLI for spoken questions and answers without the
-  screen or actions (proposed ADR 0053). The assistant release hold above still applies.
+  with installed Antigravity and Claude Code agents for spoken questions and answers
+  without the screen or actions (proposed ADRs 0053 and 0054). The assistant release hold still applies.
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
   as its sentence starts and gone 3 s after speaking ends (ADR 0028, `MorseOverlay`).
