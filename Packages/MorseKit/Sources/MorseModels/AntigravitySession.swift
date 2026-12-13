@@ -35,21 +35,12 @@ final class AntigravitySession {
     func start() throws -> Session {
         let result = try request("session/new", ["cwd": workspace.path, "mcpServers": []])
         guard let id = result["sessionId"] as? String, !id.isEmpty else { throw AntigravityError.incompatible }
-        var seen = Set<String>()
-        var names = Set<String>()
-        func model(_ value: Any?, _ label: Any?) -> ProviderModel? {
-            guard let key = value as? String, !key.isEmpty, key == key.trimmingCharacters(in: .whitespacesAndNewlines),
-                seen.insert(key).inserted
-            else { return nil }
-            let title = (label as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let name = title.isEmpty ? key : title
-            return ProviderModel(id: key, name: names.insert(name).inserted ? name : "\(name) (\(key))")
-        }
+        var list = AgentModelList()
         if let config = modelOption(result), let key = config["id"] as? String,
             let choices = config["options"] as? [Object]
         {
             let models = choices.flatMap { $0["options"] as? [Object] ?? [$0] }.compactMap {
-                model($0["value"], $0["name"])
+                list.model($0["value"], $0["name"])
             }
             return Session(id: id, models: models, selected: config["currentValue"] as? String, configID: key)
         }
@@ -57,7 +48,7 @@ final class AntigravitySession {
         guard let legacy = result["models"] as? Object, let choices = legacy["availableModels"] as? [Object] else {
             throw AntigravityError.incompatible
         }
-        let models = choices.compactMap { model($0["modelId"], $0["name"]) }
+        let models = choices.compactMap { list.model($0["modelId"], $0["name"]) }
         return Session(id: id, models: models, selected: legacy["currentModelId"] as? String, configID: nil)
     }
 
@@ -68,7 +59,7 @@ final class AntigravitySession {
         }
     }
 
-    func ask(_ question: Question, model: String, receive: (String) -> Void) throws {
+    func ask(_ prompt: String, model: String, receive: (String) -> Void) throws {
         let session = try start()
         guard session.models.contains(where: { $0.id == model }) else { throw AssistantError.badModel }
         if model != session.selected {
@@ -83,7 +74,6 @@ final class AntigravitySession {
                 _ = try request("session/set_model", ["sessionId": session.id, "modelId": model])
             }
         }
-        let prompt = try AssistantPrompt.spoken(question)
         var bytes = 0
         let result = try request(
             "session/prompt",

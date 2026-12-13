@@ -26,8 +26,8 @@ public final class Antigravity: SpokenAgent {
         try await run(timeout: 20) { try $0.start().models }
     }
 
-    func ask(_ question: Question, model: String, receive: @escaping @Sendable (String) -> Void) async throws {
-        try await run(timeout: 90) { try $0.ask(question, model: model, receive: receive) }
+    func ask(_ prompt: String, model: String, receive: @escaping @Sendable (String) -> Void) async throws {
+        try await run(timeout: 90) { try $0.ask(prompt, model: model, receive: receive) }
     }
 
     /// Only this method can start an interactive browser sign-in. Credentials

@@ -61,7 +61,7 @@ struct AgentAccountField: View {
         .onChange(of: settings.cloudModel) {
             if !settings.cloudModel.isEmpty { message = nil }
         }
-        .task(id: request) {
+        .task(id: request) { [request] in
             guard let request, !AppDefaults.snapshotting else { return }
             await load(request)
         }

@@ -5,7 +5,22 @@ protocol AgentSetupError: LocalizedError, Sendable {}
 
 /// An installed agent handles its own account. Each question gets an independent session.
 protocol SpokenAgent: Sendable {
-    func ask(_ question: Question, model: String, receive: @escaping @Sendable (String) -> Void) async throws
+    func ask(_ prompt: String, model: String, receive: @escaping @Sendable (String) -> Void) async throws
+}
+
+/// Catalogs can have several aliases for one model or several models with the same label.
+struct AgentModelList {
+    private var ids = Set<String>()
+    private var names = Set<String>()
+
+    mutating func model(_ value: Any?, _ label: Any?) -> ProviderModel? {
+        guard let id = value as? String, !id.isEmpty, id == id.trimmingCharacters(in: .whitespacesAndNewlines),
+            ids.insert(id).inserted
+        else { return nil }
+        let title = (label as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let name = title.isEmpty ? id : title
+        return ProviderModel(id: id, name: names.insert(name).inserted ? name : "\(name) (\(id))")
+    }
 }
 
 struct AgentAssistant<Client: SpokenAgent>: Assistant {
@@ -16,7 +31,8 @@ struct AgentAssistant<Client: SpokenAgent>: Assistant {
         AsyncThrowingStream { output in
             let reading = Task {
                 do {
-                    try await client.ask(question, model: name) { output.yield($0) }
+                    let prompt = try AssistantPrompt.spoken(question)
+                    try await client.ask(prompt, model: name) { output.yield($0) }
                     output.finish()
                 } catch let error as any AgentSetupError {
                     output.finish(throwing: AssistantError.notSetUp(error.localizedDescription))

@@ -80,7 +80,7 @@ struct AssistantSettingsView: View {
         } footer: {
             if settings.cloud == .claudeCode {
                 note(
-                    "Claude Code sends your question and recent conversation as text using its current account. Usage can cost credits even with a subscription. Your screen and audio stay on this Mac."
+                    "Claude Code uses the account in its default profile. It sends your question and recent conversation as text. Usage can cost credits even with a subscription. Your screen and audio stay on this Mac."
                 )
             } else if settings.cloud == .antigravity {
                 note(

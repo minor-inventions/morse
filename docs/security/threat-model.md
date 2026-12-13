@@ -517,10 +517,13 @@ picked, and speaks the streamed answer. Antigravity and Claude Code skip the win
   workspace rules. The installed CLI uses its own home for authentication. Its
   current account receives follow-ups and can incur charges. Morse launches the CLI
   with a fixed environment, safe mode, no tools or MCP servers and session persistence
-  off. Managed policies can still apply. The CLI can read files mentioned with
+  off. Managed hooks can still receive a question. Morse checks the effective
+  hook policy and tool server list and refuses to send if it cannot confirm
+  both are clear. The CLI can read files mentioned with
   `@` even when tools are off. Morse disables attachments and replaces that character
-  in the question and prior turns. It checks the CLI’s account and model metadata
-  before writing a prompt. A listed model alone does not establish a login or access.
+  in the question and prior turns. It checks the CLI’s account, requires the selected
+  model ID to match the CLI’s confirmation and disables automatic fallback before
+  writing a prompt. A listed model alone does not establish a login or access.
   The same trust in the executable and its updates applies.
 - *A cloud voice.* With Fish Audio picked as the voice (off by default; needs the user's
   own key), each sentence of the answer goes to `api.fish.audio` as text, with the voice's

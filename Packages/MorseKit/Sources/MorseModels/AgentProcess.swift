@@ -9,7 +9,7 @@ private final class AgentJob: Sendable {
     }
 }
 
-/// All blocking I/O runs on the profile's serial dispatch queue. Neither a line of
+/// All blocking I/O runs on the agent's serial dispatch queue. Neither a line of
 /// agent output nor the command line should ever appear in the app log.
 final class AgentProcess {
     static func executable(named name: String, mise: String) -> URL? {

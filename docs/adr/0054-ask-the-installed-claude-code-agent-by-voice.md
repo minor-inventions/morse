@@ -24,22 +24,30 @@ reads credentials or starts its own Claude login. It saves only the model ID
 for this provider. Disconnect clears that choice and leaves Claude Code signed in.
 
 Each turn starts a new `claude -p` process in an empty temporary folder.
-The CLI can list models while signed out and can repeat an obsolete model ID as
-a custom model. Morse checks for an account and a named model resolving to the
-chosen ID before writing any conversation to standard input. The CLI sends the
-finished question and recent exchanges as text to the service it uses. Its
-current account applies, including after a switch outside Morse. No audio,
+The CLI lists models even when signed out. Starting it with a model argument
+can also make a retired model appear on the list. Morse checks the account and
+asks for the catalog without a model argument. It selects an advertised entry
+and waits for the CLI to confirm the saved model ID before sending any text.
+An explicit empty [fallback list](https://code.claude.com/docs/en/model-config)
+prevents a managed fallback from sending a question to another model on overload.
+The CLI sends the finished question and recent exchanges as text to the
+service configured for its default profile. The current login applies even
+after an account switch outside Morse. No audio,
 window contents, project context, actions or early questions go to the agent.
-Morse speaks streamed answer text, discards diagnostics, and closes the process
-on interruption. It never logs the question, reply or account details.
+Morse speaks streamed answer text and discards diagnostics. On interruption
+it sends the SDK interrupt request and closes the process. It never logs the
+question, reply or account details.
 
 Morse requests [safe mode](https://code.claude.com/docs/en/cli-reference),
 turns off tools, hooks, slash commands and MCP servers, and disables session
 persistence. With tools disabled, a file mention still attached a test file on
 Claude Code 2.1.346. Morse [disables attachments](https://code.claude.com/docs/en/env-vars)
 and replaces `@` with its full-width equivalent in both questions and follow-ups.
-The CLI still uses its home directory for sign-in. Managed configuration can
-apply. These controls depend on a trusted installation.
+The CLI uses its usual home for sign-in with no shell overrides. Managed hooks
+can receive prompts even with safe mode and hooks disabled. Morse checks the
+effective hook policy and connected tool servers before sending a question.
+If it cannot confirm they are off, Ask stops. These controls depend on a
+trusted installation.
 
 **Consequences.** The CLI and service have their own data policies. Switching
 accounts outside Morse can send earlier exchanges to the next account.

@@ -239,6 +239,15 @@ extension ProviderTests {
 
         let restored = AssistantSettings(defaults: defaults, keys: keys)
         #expect(restored.selection == settings.selection && restored.agentModels == nil)
+        // The same model ID can have a different bill and different context permissions.
+        restored.cloud = .anthropic
+        #expect(restored.cloudModel == "api-model" && restored.hasKey)
+        restored.cloudModel = "claude-test"
+        let apiRevision = restored.selectionRevision
+        restored.cloud = .claudeCode
+        #expect(restored.selectionRevision > apiRevision && restored.selection == settings.selection)
+        restored.answerFailed(.badModel, for: apiRevision)
+        #expect(restored.cloudModel == "claude-test" && restored.spokenQuestionsOnly && !restored.hasKey)
         let previous = restored.selectionRevision
         restored.cloud = .antigravity
         restored.cloudModel = "gemini"
@@ -250,7 +259,7 @@ extension ProviderTests {
         restored.disconnectAgent()
         #expect(!restored.isOn && restored.cloudModel.isEmpty)
         restored.cloud = .anthropic
-        #expect(restored.hasKey && restored.cloudModel == "api-model" && restored.seesPictures)
+        #expect(restored.hasKey && restored.cloudModel == "claude-test" && restored.seesPictures)
         #expect(!restored.spokenQuestionsOnly && restored.allowsActionTools)
         #expect(try restored.makeAssistant() is AnthropicAssistant)
         restored.cloud = .claudeCode
@@ -312,6 +321,8 @@ extension ProviderTests {
         settings.cloudModel = "one"
         let first = settings.selectionRevision
         settings.answerFailed(.timeout, for: first)
+        #expect(settings.isOn && settings.agentModels == list)
+        settings.answerFailed(.unreachable, for: first)
         #expect(settings.isOn && settings.agentModels == list)
         settings.answerFailed(.notSetUp("Sign in again."), for: first)
         #expect(!settings.isOn && settings.cloudModel.isEmpty && settings.agentModels == nil)

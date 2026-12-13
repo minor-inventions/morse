@@ -11,6 +11,13 @@ private struct ClaudeFixture {
 
     init(
         account: String = #"{"tokenSource":"claude.ai","apiProvider":"firstParty"}"#,
+        models: String = """
+        [{"value":"default","resolvedModel":"claude-test","displayName":"Default"},
+         {"value":"sonnet","resolvedModel":"claude-test","displayName":"Sonnet"},
+         {"value":"another","resolvedModel":"claude-test","displayName":"Duplicate"}]
+        """,
+        policy: String = #"{"allDisabled":true,"policyHookCount":0}"#, servers: String = "[]",
+        selected: String = "claude-test", rejection: String? = nil, startup: String? = nil,
         afterInit: String = "", timeout: TimeInterval = 5
     ) throws {
         let executable = root.appending(path: "test claude")
@@ -25,8 +32,22 @@ private struct ClaudeFixture {
             test -z "${ANTHROPIC_API_KEY:-}${CLAUDE_CODE_OAUTH_TOKEN:-}${ANTHROPIC_BASE_URL:-}"
             receive() { IFS= read -r line || return 1; printf '%s\\n' "$line" >> "$dir/input"; }
             receive
+            if [ -n "\(startup ?? "")" ]; then
+                echo '{"type":"result","is_error":true,"startup_failure_reason":"\(startup ?? "")","errors":["secret"]}'
+                exit 1
+            fi
             echo '{"type":"system","subtype":"ui_invalidate"}'
-            echo '{"type":"control_response","response":{"subtype":"success","request_id":"morse-1","response":{"account":\(account),"models":[{"value":"default","resolvedModel":"claude-test","displayName":"Default"},{"value":"sonnet","resolvedModel":"claude-test","displayName":"Sonnet"},{"value":"another","resolvedModel":"claude-test","displayName":"Duplicate"},{"value":"claude-gone","resolvedModel":"claude-gone","displayName":"claude-gone","description":"Custom model"}]}}}'
+            echo '{"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"account":\(account),"models":\(models.replacingOccurrences(of: "\n", with: ""))}}}'
+            receive
+            echo '{"type":"control_response","response":{"subtype":"success","request_id":"get_hooks_listing","response":{"policy":\(policy),"safeMode":{"managedHooksStillApply":true}}}}'
+            receive
+            echo '{"type":"control_response","response":{"subtype":"success","request_id":"mcp_status","response":{"mcpServers":\(servers)}}}'
+            receive
+            if [ -n "\(rejection ?? "")" ]; then
+                echo '{"type":"control_response","response":{"subtype":"error","request_id":"set_model","error_code":"\(rejection ?? "")","model":"other"}}'
+            else
+                echo '{"type":"control_response","response":{"subtype":"success","request_id":"set_model","response":{"model":"\(selected)"}}}'
+            fi
             \(afterInit)
             """
         try Data(script.utf8).write(to: executable)
@@ -39,44 +60,125 @@ private struct ClaudeFixture {
             .components(separatedBy: "\n").dropLast().map { $0 }
     }
 
+    func requests() throws -> [[String: String]] {
+        try lines("input").compactMap { line in
+            let frame = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
+            return frame?["request"] as? [String: String]
+        }
+    }
+
     func remove() { try? FileManager.default.removeItem(at: root) }
 }
 
-@Suite struct ClaudeCodeTests {
+@Suite(.serialized) struct ClaudeCodeTests {
     @Test("Connecting reads the SDK’s account and model list without a prompt or a default model")
     func catalog() async throws {
         let cli = try ClaudeFixture()
         defer { cli.remove() }
         #expect(try await cli.client.models() == [ProviderModel(id: "claude-test", name: "Sonnet")])
-        let lines = try cli.lines("input")
-        #expect(lines.count == 1)
-        let first = try #require(lines.first)
-        let initMessage = try #require(try JSONSerialization.jsonObject(with: Data(first.utf8)) as? [String: Any])
-        #expect(initMessage["type"] as? String == "control_request")
-        #expect((initMessage["request"] as? [String: String])?["subtype"] == "initialize")
-        #expect(try !cli.lines("arguments").contains("--model"))
+        #expect(try cli.lines("input").count == 3)
+        #expect(try cli.requests().compactMap { $0["subtype"] } == ["initialize", "get_hooks_listing", "mcp_status"])
+        #expect(try !cli.lines("arguments").contains { $0.hasPrefix("--model") })
+    }
+
+    @Test("Only pinned IDs are selectable, including the sole default and curated gateway models")
+    func restrictedCatalogs() async throws {
+        let only = try ClaudeFixture(
+            models: #"[{"value":"default","resolvedModel":"claude-test","displayName":"Default"}]"#)
+        defer { only.remove() }
+        #expect(try await only.client.models().map(\.id) == ["claude-test"])
+        let cli = try ClaudeFixture(
+            account: #"{"apiProvider":"bedrock","tokenSource":"none"}"#,
+            models: """
+                [{"value":"a","resolvedModel":"a","displayName":" One "},
+                 {"value":"b","resolvedModel":"b","displayName":"One"},
+                 {"value":"c","resolvedModel":" ","displayName":"Blank"},
+                 {"value":"d","resolvedModel":"e ","displayName":"Untrimmed"}]
+                """)
+        defer { cli.remove() }
+        #expect(
+            try await cli.client.models() == [
+                ProviderModel(id: "a", name: "One"), ProviderModel(id: "b", name: "One (b)"),
+            ])
+    }
+
+    @Test("A CLI without pinned model IDs needs an update")
+    func incompatible() async throws {
+        let cli = try ClaudeFixture(models: #"[{"value":"sonnet","displayName":"Sonnet"}]"#)
+        defer { cli.remove() }
+        await #expect(throws: ClaudeCodeError.incompatible) { _ = try await cli.client.models() }
+    }
+
+    @Test(
+        "A startup outage keeps the model, a revoked login asks for sign-in, and settings errors stay private",
+        arguments: [
+            ("org_config_required_unavailable", AssistantError.unreachable),
+            ("org_config_refused", .notSetUp(ClaudeCodeError.signIn.localizedDescription)),
+            ("config_file_invalid", .notSetUp(ClaudeCodeError.configuration.localizedDescription)),
+        ])
+    func startup(reason: String, expected: AssistantError) async throws {
+        let cli = try ClaudeFixture(startup: reason)
+        defer { cli.remove() }
+        let assistant = AgentAssistant(name: "claude-test", client: cli.client)
+        await #expect(throws: expected) {
+            for try await _ in assistant.answer(Question(text: "Private question")) {
+                Issue.record("Unexpected speech")
+            }
+        }
+        #expect(try cli.lines("input").count == 1)
+    }
+
+    @Test(
+        "Managed hooks, an unknown policy or an active tool server stop Ask before any conversation",
+        arguments: [
+            (#"{"allDisabled":true,"policyHookCount":1}"#, "[]"),
+            (#"{"allDisabled":true,"policyHookCount":0,"policyUnreadable":true}"#, "[]"),
+            (#"{"allDisabled":false,"policyHookCount":0}"#, "[]"),
+            ("{}", "[]"),
+            (#"{"allDisabled":true,"policyHookCount":0}"#, #"[{"name":"server"}]"#),
+        ])
+    func customizations(policy: String, servers: String) async throws {
+        let cli = try ClaudeFixture(policy: policy, servers: servers, afterInit: "receive")
+        defer { cli.remove() }
+        await #expect(throws: ClaudeCodeError.customizations) {
+            try await cli.client.ask("Private question", model: "claude-test") { _ in }
+        }
+        #expect(try !cli.lines("input").joined().contains("Private question"))
     }
 
     @Test("The CLI also lists models while signed out. Keep the question in Morse")
     func signedOut() async throws {
-        let cli = try ClaudeFixture(
-            account: #"{"tokenSource":"none","apiProvider":"firstParty"}"#, afterInit: "receive")
+        let cli = try ClaudeFixture(account: #"{"tokenSource":"none","apiProvider":"firstParty"}"#)
         defer { cli.remove() }
         await #expect(throws: ClaudeCodeError.signIn) { _ = try await cli.client.models() }
         await #expect(throws: ClaudeCodeError.signIn) {
-            try await cli.client.ask(Question(text: "Private question"), model: "claude-test") { _ in }
+            try await cli.client.ask("Private question", model: "claude-test") { _ in }
         }
         #expect(try cli.lines("input").count == 2)
     }
 
-    @Test("Launching with an obsolete model makes the CLI echo it as a custom model. Reject it before the question")
-    func rejectedModel() async throws {
-        let cli = try ClaudeFixture(afterInit: "receive")
+    @Test(
+        "A retired model or an alias that changed after discovery never gets the question",
+        arguments: ["claude-gone", "claude-test"])
+    func rejectedModel(_ model: String) async throws {
+        let cli = try ClaudeFixture(selected: "other", afterInit: "receive")
         defer { cli.remove() }
         await #expect(throws: AssistantError.badModel) {
-            try await cli.client.ask(Question(text: "Private question"), model: "claude-gone") { _ in }
+            try await cli.client.ask("Private question", model: model) { _ in }
         }
-        #expect(try cli.lines("input").count == 1)
+        #expect(try cli.lines("input").count == (model == "claude-gone" ? 3 : 4))
+    }
+
+    @Test(
+        "A rejected selection never sends the question to the model the CLI retained",
+        arguments: [("check_unreachable", AssistantError.unreachable), ("restricted_by_org", .badModel)])
+    func rejectedSelection(code: String, expected: AssistantError) async throws {
+        let cli = try ClaudeFixture(rejection: code, afterInit: "receive")
+        defer { cli.remove() }
+        await #expect(throws: expected) {
+            try await cli.client.ask("Private question", model: "claude-test") { _ in }
+        }
+        #expect(try cli.lines("input").count == 4)
     }
 
     @Test("Only the chosen model gets spoken exchanges, with file mentions inert. Speak text deltas once")
@@ -104,7 +206,8 @@ private struct ClaudeFixture {
         for try await event in assistant.events(question) { events.append(event) }
         #expect(events == [.text("Twice "), .text("a week.")])
         let input = try cli.lines("input")
-        #expect(input.count == 2)
+        #expect(input.count == 5)
+        #expect(try cli.requests().last == ["subtype": "set_model", "model": "sonnet"])
         let line = try #require(input.last)
         let user = try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
         let message = try #require(user["message"] as? [String: String])
@@ -113,10 +216,10 @@ private struct ClaudeFixture {
         #expect(prompt.contains("How often?") && prompt.contains("seedlings") && prompt.contains("Water them."))
         #expect(!prompt.contains("@") && !line.contains("Private"))
         let args = try cli.lines("arguments")
-        #expect(args.contains("--model=claude-test") && !args.joined().contains("How often?"))
+        #expect(!args.contains { $0.hasPrefix("--model") } && !args.joined().contains("How often?"))
         for option in [
             "-p", "--safe-mode", "--no-session-persistence", "--strict-mcp-config", "--no-chrome",
-            "--disable-slash-commands", "--include-partial-messages",
+            "--disable-slash-commands", "--include-partial-messages", "--fallback-model=",
         ] {
             #expect(args.contains(option))
         }
@@ -144,6 +247,12 @@ private struct ClaudeFixture {
         "Fail closed on a changed model, tools, permission requests or an incomplete result",
         arguments: [
             (#"{"type":"system","subtype":"model_refusal_fallback"}"#, AssistantError.refused),
+            (#"{"type":"system","subtype":"model_fallback"}"#, .badModel),
+            (#"{"type":"system","subtype":"init","model":"claude-test","tools":["Read"],"mcp_servers":[]}"#, .refused),
+            (#"{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[{}]}"#, .refused),
+            (#"{"type":"result","stop_reason":"refusal"}"#, .refused),
+            (#"{"type":"stream_event","event":{"content_block":{"type":"server_tool_use"}}}"#, .refused),
+            (#"{"type":"stream_event","event":{"content_block":{"type":"mcp_tool_use"}}}"#, .refused),
             (#"{"type":"system","subtype":"init","model":"other","tools":[],"mcp_servers":[]}"#, .badModel),
             (#"{"type":"stream_event","event":{"type":"message_start","message":{"model":"other"}}}"#, .badModel),
             (#"{"type":"control_request","request":{"subtype":"can_use_tool"}}"#, .refused),
@@ -172,12 +281,36 @@ private struct ClaudeFixture {
         }
     }
 
+    @Test("Never speak a delta received before Claude Code confirms tools are off")
+    func prematureSpeech() async throws {
+        let cli = try ClaudeFixture(
+            afterInit: """
+                receive
+                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Early"}}}'
+                """)
+        defer { cli.remove() }
+        await #expect(throws: AssistantError.cutOff) {
+            try await cli.client.ask("Test", model: "claude-test") { _ in Issue.record("Unexpected speech") }
+        }
+    }
+
+    @Test("A timeout interrupts Claude Code before closing the pipe")
+    func timeout() async throws {
+        let cli = try ClaudeFixture(afterInit: "\(Self.start)\nreceive", timeout: 1)
+        defer { cli.remove() }
+        await #expect(throws: AssistantError.timeout) {
+            try await cli.client.ask("Test", model: "claude-test") { _ in }
+        }
+        #expect(try cli.requests().last?["subtype"] == "interrupt")
+    }
+
     @Test("Interrupting an answer closes the streaming session and releases the CLI for the next request")
     func stop() async throws {
         let cli = try ClaudeFixture(
             afterInit: """
                 \(Self.start)
                 echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"First."}}}'
+                receive
                 receive || touch "$dir/closed"
                 """)
         defer { cli.remove() }
@@ -191,7 +324,8 @@ private struct ClaudeFixture {
         pending.cancel()
         try await pending.value
         _ = try await cli.client.models()
+        #expect(try cli.requests().contains { $0["subtype"] == "interrupt" })
         #expect(FileManager.default.fileExists(atPath: cli.root.appending(path: "closed").path))
-        #expect(try cli.lines("input").count == 3)
+        #expect(try cli.lines("input").count == 9)
     }
 }

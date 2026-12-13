@@ -126,11 +126,13 @@ and sign in with `claude auth login` in Terminal. In **Model & Voice**, choose
 Press ⌥⇧Space to ask and Esc to stop. **Disconnect** turns off Ask and leaves
 Claude Code signed in. You can still choose **Anthropic** to use your API key.
 
-Claude Code uses its current account. [Usage can cost credits even with a
+Morse uses the account in Claude Code’s default profile. It starts the CLI
+without your shell’s environment variables. [Usage can cost credits even with a
 subscription](https://support.claude.com/en/articles/13189465-log-in-to-your-claude-account).
 Each question includes recent spoken exchanges, so end the conversation before
 switching accounts in Terminal. Morse sends no screen or audio to Claude Code,
-disables tools and asks the CLI to skip saving the session.
+disables tools and asks the CLI to skip saving the session. If your organization
+requires hooks or tool servers, Morse keeps the question on your Mac.
 [How Morse runs Claude Code](docs/adr/0054-ask-the-installed-claude-code-agent-by-voice.md).
 
 **ChatGPT plans in development builds.** Choose ChatGPT under the cloud providers,

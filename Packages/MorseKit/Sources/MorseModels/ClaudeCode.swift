@@ -1,13 +1,15 @@
 import Foundation
 
 public enum ClaudeCodeError: AgentSetupError {
-    case missing, signIn, incompatible
+    case missing, signIn, incompatible, configuration, customizations
 
     public var errorDescription: String? {
         switch self {
         case .missing: "Install Claude Code on this Mac, then try again."
         case .signIn: "Sign in to Claude Code in Terminal, then try again."
         case .incompatible: "Update Claude Code and try again."
+        case .configuration: "Check your Claude Code settings in Terminal, then try again."
+        case .customizations: "Ask requires Claude Code to run without hooks or tool servers."
         }
     }
 }
@@ -29,17 +31,13 @@ struct ClaudeCode: SpokenAgent {
         }
     }
 
-    func ask(_ question: Question, model: String, receive: @escaping @Sendable (String) -> Void) async throws {
-        try await AgentProcess.run(
-            on: queue, timeout: timeout ?? 90, launch: { try launch(in: $0, model: model) }
-        ) { pipe, _ in
-            let session = try ClaudeSession(pipe: pipe)
-            guard session.models.contains(where: { $0.id == model }) else { throw AssistantError.badModel }
-            try session.ask(question, model: model, receive: receive)
+    func ask(_ prompt: String, model: String, receive: @escaping @Sendable (String) -> Void) async throws {
+        try await AgentProcess.run(on: queue, timeout: timeout ?? 90, launch: { try launch(in: $0) }) { pipe, _ in
+            try ClaudeSession(pipe: pipe).ask(prompt, model: model, receive: receive)
         }
     }
 
-    private func launch(in workspace: URL, model: String? = nil) throws -> Process {
+    private func launch(in workspace: URL) throws -> Process {
         guard let file = executable ?? AgentProcess.executable(named: "claude", mise: "claude"),
             AgentProcess.isExecutable(file)
         else { throw ClaudeCodeError.missing }
@@ -55,13 +53,14 @@ struct ClaudeCode: SpokenAgent {
         ]
         // Safe mode keeps the CLI's sign-in while skipping user instructions, plugins and hooks.
         // The CLI can expand file mentions even with no tools. Disable attachments separately.
-        var arguments = [
+        // An empty fallback flag takes precedence over a managed fallback model on overload.
+        process.arguments = [
             "-p", "--safe-mode", "--no-chrome", "--max-turns", "1", "--no-session-persistence",
             "--tools", "", "--strict-mcp-config", "--disallowedTools", "*", "--disable-slash-commands",
             "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
             "--include-partial-messages", "--permission-prompts", "none", "--setting-sources", "",
-            "--settings",
-            #"{"disableAllHooks":true,"autoMemoryEnabled":false,"fallbackModel":[],"switchModelsOnFlag":false}"#,
+            "--fallback-model=", "--settings",
+            #"{"disableAllHooks":true,"autoMemoryEnabled":false,"switchModelsOnFlag":false}"#,
             "--system-prompt",
             """
             You are Claude Code answering a spoken question in Morse. Give a few short, plain spoken sentences.
@@ -69,8 +68,6 @@ struct ClaudeCode: SpokenAgent {
             If the words clearly weren’t meant for you, say only [[pass]]. Never say the wake phrase.
             """,
         ]
-        if let model { arguments.append("--model=\(model)") }
-        process.arguments = arguments
         return process
     }
 }
@@ -78,40 +75,67 @@ struct ClaudeCode: SpokenAgent {
 private struct ClaudeSession {
     private typealias Object = [String: Any]
     private let pipe: AgentProcess
-    let models: [ProviderModel]
+    private let choices: [(model: ProviderModel, value: String)]
+    var models: [ProviderModel] { choices.map { $0.model } }
 
     init(pipe: AgentProcess) throws {
         self.pipe = pipe
-        try pipe.send(["type": "control_request", "request_id": "morse-1", "request": ["subtype": "initialize"]])
-        while true {
-            let message = try Self.read(pipe)
-            if message["type"] as? String == "system" { continue }
-            guard message["type"] as? String == "control_response",
-                let response = message["response"] as? Object, response["request_id"] as? String == "morse-1",
-                response["subtype"] as? String == "success", let info = response["response"] as? Object,
-                let account = info["account"] as? Object, let entries = info["models"] as? [Object]
-            else { throw ClaudeCodeError.incompatible }
-            // The CLI also lists models when signed out. External backends use their own credentials.
-            let provider = account["apiProvider"] as? String ?? "firstParty"
-            let external = !provider.isEmpty && provider != "firstParty" && provider != "none"
-            let signedIn = ["tokenSource", "apiKeySource"].contains { key in
-                guard let source = account[key] as? String else { return false }
-                return !source.isEmpty && source != "none"
-            }
-            guard signedIn || external else { throw ClaudeCodeError.signIn }
-            var seen = Set<String>()
-            // --model can add a custom row for any supplied string, even a retired model.
-            // Require a named alias that resolves independently to the saved wire ID.
-            models = entries.compactMap { entry in
-                guard let alias = entry["value"] as? String, !alias.isEmpty, alias != "default",
-                    let id = entry["resolvedModel"] as? String, !id.isEmpty, id != alias,
-                    let title = entry["displayName"] as? String, !title.isEmpty, seen.insert(id).inserted
-                else { return nil }
-                return ProviderModel(id: id, name: title)
-            }
-            if !entries.isEmpty && models.isEmpty { throw ClaudeCodeError.incompatible }
-            return
+        let info = try Self.request("initialize", on: pipe)
+        guard let account = info["account"] as? Object, let entries = info["models"] as? [Object] else {
+            throw ClaudeCodeError.incompatible
         }
+        // The CLI also lists models when signed out. External backends use their own credentials.
+        let provider = account["apiProvider"] as? String ?? "firstParty"
+        let external = !provider.isEmpty && provider != "firstParty" && provider != "none"
+        let signedIn = ["tokenSource", "apiKeySource"].contains { key in
+            guard let source = account[key] as? String else { return false }
+            return !source.isEmpty && source != "none"
+        }
+        guard signedIn || external else { throw ClaudeCodeError.signIn }
+
+        // Managed hooks can run even in safe mode with disableAllHooks. Check the effective policy
+        // before giving the CLI any of the conversation.
+        let hooks = try Self.request("get_hooks_listing", on: pipe)
+        guard hooks["safeMode"] is Object, let policy = hooks["policy"] as? Object,
+            policy["allDisabled"] as? Bool == true, policy["policyHookCount"] as? Int == 0,
+            policy["policyUnreadable"] == nil
+        else { throw ClaudeCodeError.customizations }
+        let status = try Self.request("mcp_status", on: pipe)
+        guard (status["mcpServers"] as? [Any])?.isEmpty == true else { throw ClaudeCodeError.customizations }
+
+        // Supplying --model at launch would add even obsolete IDs to the catalog.
+        // Prefer a named row for the default model, but keep a default-only account usable.
+        let named = entries.filter { $0["value"] as? String != "default" }
+        let defaults = entries.filter { $0["value"] as? String == "default" }
+        var list = AgentModelList()
+        choices = (named + defaults).compactMap { entry in
+            guard let value = entry["value"] as? String, !value.isEmpty,
+                value == value.trimmingCharacters(in: .whitespacesAndNewlines),
+                let model = list.model(entry["resolvedModel"], value == "default" ? nil : entry["displayName"])
+            else { return nil }
+            return (model, value)
+        }
+        if !entries.isEmpty && choices.isEmpty { throw ClaudeCodeError.incompatible }
+    }
+
+    // Each of these requests happens once per process, so its subtype is also its ID.
+    private static func request(_ subtype: String, on pipe: AgentProcess, model: String? = nil) throws -> Object {
+        var request = ["subtype": subtype]
+        request["model"] = model
+        try pipe.send(["type": "control_request", "request_id": subtype, "request": request])
+        var message = try read(pipe)
+        while message["type"] as? String == "system" { message = try read(pipe) }
+        guard message["type"] as? String == "control_response",
+            let response = message["response"] as? Object, response["request_id"] as? String == subtype
+        else { throw ClaudeCodeError.incompatible }
+        if model != nil, response["subtype"] as? String == "error" {
+            if response["error_code"] as? String == "check_unreachable" { throw AssistantError.unreachable }
+            throw AssistantError.badModel
+        }
+        guard response["subtype"] as? String == "success", let info = response["response"] as? Object else {
+            throw ClaudeCodeError.incompatible
+        }
+        return info
     }
 
     private static func read(_ pipe: AgentProcess) throws -> Object {
@@ -120,16 +144,38 @@ private struct ClaudeSession {
             throw AssistantError.cutOff
         }
         if message["type"] as? String == "control_request" { throw AssistantError.refused }
+        if message["type"] as? String == "result", let reason = message["startup_failure_reason"] as? String {
+            switch reason {
+            case "org_config_refused", "gateway_signin_required": throw ClaudeCodeError.signIn
+            case "cli_version_too_old": throw ClaudeCodeError.incompatible
+            case "config_file_invalid", "managed_settings_invalid", "provider_not_allowed", "org_pin_mismatch",
+                "org_pin_api_key_conflict", "gateway_access_denied", "proxy_invalid":
+                throw ClaudeCodeError.configuration
+            default: throw AssistantError.unreachable
+            }
+        }
         return message
     }
 
-    func ask(_ question: Question, model: String, receive: (String) -> Void) throws {
+    func ask(_ prompt: String, model: String, receive: (String) -> Void) throws {
+        guard let choice = choices.first(where: { $0.model.id == model }) else { throw AssistantError.badModel }
+        let selected = try Self.request("set_model", on: pipe, model: choice.value)
+        guard selected["model"] as? String == model else { throw AssistantError.badModel }
         // Keep file mentions inert even on versions that ignore the attachment setting.
-        let prompt = try AssistantPrompt.spoken(question).replacingOccurrences(of: "@", with: "＠")
+        let text = prompt.replacingOccurrences(of: "@", with: "＠")
         try pipe.send([
-            "type": "user", "message": ["role": "user", "content": prompt],
+            "type": "user", "message": ["role": "user", "content": text],
             "session_id": "", "parent_tool_use_id": NSNull(),
         ])
+        do {
+            try stream(model: model, receive: receive)
+        } catch {
+            pipe.cancel(["type": "control_request", "request_id": "interrupt", "request": ["subtype": "interrupt"]])
+            throw error
+        }
+    }
+
+    private func stream(model: String, receive: (String) -> Void) throws {
         var bytes = 0
         var confirmed = false
         while true {
@@ -141,6 +187,7 @@ private struct ClaudeSession {
                 if subtype == "model_refusal_fallback" || subtype == "model_refusal_no_fallback" {
                     throw AssistantError.refused
                 }
+                if subtype == "model_fallback" { throw AssistantError.badModel }
                 guard subtype == "init" else { continue }
                 guard message["model"] as? String == model else { throw AssistantError.badModel }
                 guard (message["tools"] as? [Any])?.isEmpty == true,
@@ -154,7 +201,9 @@ private struct ClaudeSession {
                 if let start = event["message"] as? Object, let actual = start["model"] as? String, actual != model {
                     throw AssistantError.badModel
                 }
-                if let block = event["content_block"] as? Object, block["type"] as? String == "tool_use" {
+                if let block = event["content_block"] as? Object,
+                    (block["type"] as? String)?.hasSuffix("tool_use") == true
+                {
                     throw AssistantError.refused
                 }
                 guard event["type"] as? String == "content_block_delta", let delta = event["delta"] as? Object,
