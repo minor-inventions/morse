@@ -100,9 +100,13 @@ order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and 
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement
 ([proposed extension to ADR 0005](docs/adr/0049-starter-phrases-and-cleanup.md)).
 
-**Ask about the screen (optional, off by default).** Settings → Model & Voice picks a brain:
-OpenAI or Anthropic with the same key cleanup uses, or a server on your Mac that speaks
-OpenAI's API (such as `mlx_vlm.server` running Qwen3-VL-4B). Then press ⌥⇧Space and ask, or
+**Choose an assistant model (optional, off by default).** In Settings → Model & Voice,
+choose OpenAI or Anthropic with the same API key cleanup uses, or a server on your Mac
+that speaks OpenAI's API, such as `mlx_vlm.server` running Qwen3-VL-4B. Enter a model ID
+or click **Load models** to ask the provider for its list. Changing the model or provider
+ends the conversation. Voice and dictation cleanup keep their own settings.
+
+**Ask about the screen.** Press ⌥⇧Space and ask, or
 say the wake phrase ("Hey Jarvis, what's on my screen?"). The wake phrase only ever asks, and
 listens only while a brain is picked; ⌥Space only ever dictates. Both keys can be changed in
 Settings → Keys ([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Morse reads the text of the window in front, sends it with your
@@ -202,6 +206,7 @@ It goes online for these, and nothing else:
   for speakers (LocalVQE), each from a fixed version on Hugging Face, checked against hashes
   built into Morse ([ADR 0014](docs/adr/0014-pinned-model-downloads.md)).
 - Cleanup, if you turn it on: text only, to the provider you picked.
+- Loading cloud models sends your credential to the chosen provider, with no question or screen.
 - The assistant, if you pick a cloud brain: your question and the window's text, plus the
   picture if you allowed it, to that provider; in a conversation, also its earlier questions
   and answers as text, never earlier screens.
@@ -210,7 +215,7 @@ It goes online for these, and nothing else:
   key: just the query the brain wrote, never the screen, your voice or the conversation.
 - A daily update check.
 
-No account, no subscription. The decisions behind each network call are in
+You can use Morse locally without an account or subscription. The decisions behind each network call are in
 [docs/adr](docs/adr/).
 
 **Something not working?** [docs/troubleshooting.md](docs/troubleshooting.md) covers permissions,

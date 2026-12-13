@@ -4,7 +4,7 @@
 mattpocock/skills line by line, plus research on the dictation and assistant market. Decisions
 marked **needs Savi** wait for a yes.*
 
-## Status, 2026-12-10
+## Status, 2026-12-13
 
 The rest of this file is the plan as written on 2026-11-23. This section says where it
 stands; update it in the PR that changes it.
@@ -47,6 +47,9 @@ stands; update it in the PR that changes it.
   Kokoro or Phonon on this Mac (Apple's voice until it downloads, ADR 0034), or by Fish Audio with the user's own key (ADR
   0033, Kokoro takes over if it fails). Not yet: lowering other apps' sound while Morse talks
   on speakers (it happens only under Apple's canceller, ADR 0044).
+- **Assistant model selection** (proposed ADR 0052) keeps a connection and model ID
+  together. Settings can list models for API keys and local servers. The assistant
+  release hold above still applies.
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
   as its sentence starts and gone 3 s after speaking ends (ADR 0028, `MorseOverlay`).

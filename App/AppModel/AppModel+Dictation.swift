@@ -249,6 +249,13 @@ extension AppModel {
                 showResult(status: why == .silence ? "Didn't hear anything. \(howTo)" : "Didn't catch any words.")
                 if job.start.asks { openWindow() }
             case .ask(let question):
+                guard job.assistantRevision == assistant.selectionRevision else {
+                    dropSpeculation()
+                    turn = nil
+                    endConversation(.escape)
+                    showResult(status: "Assistant model changed. Ask again.")
+                    return
+                }
                 // An older dictation's notice must not appear on a later turn.
                 takes.pendingProblem = nil
                 // Barge-in still uses the lookup's words, even if they arrived after the deadline.

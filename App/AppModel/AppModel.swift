@@ -281,6 +281,10 @@ final class AppModel {
         askTrigger = Trigger(.oneKey(lone: false))
         if keepHistory { recent = history.load() }
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
+        assistant.onSelectionChange = { [weak self] activationChanged in
+            self?.assistantSelectionChanged()
+            if activationChanged { self?.useAssistant() }
+        }
         useKeys()
         Task { await prepare() }
         pill.onClick = { [weak self] in self?.handle(.click) }

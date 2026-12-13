@@ -6,8 +6,7 @@ import Observation
 /// this Mac, and whether it may see a picture of the window
 /// (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md,
 /// docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md). Off out of the box.
-/// Choices go in preferences; keys stay in the Keychain items cleanup uses, read only
-/// when a question is asked.
+/// Preferences hold model choices. API keys stay in Keychain.
 @MainActor
 @Observable
 public final class AssistantSettings {
@@ -32,7 +31,12 @@ public final class AssistantSettings {
             }
         }
 
-        var provider: CleanupProvider { self == .openAI ? .openAI : .anthropic }
+        var apiConnection: ProviderConnection {
+            switch self {
+            case .openAI: .openAI
+            case .anthropic: .anthropic
+            }
+        }
 
         /// What the model field starts with: each provider's fastest model that reads
         /// pictures, with reasoning off (docs/research/assistant.md §4). Editable.
@@ -50,12 +54,12 @@ public final class AssistantSettings {
     public static let localAddress = "http://127.0.0.1:8080/v1"
     public static let localModel = "mlx-community/Qwen3-VL-4B-Instruct-4bit"
 
-    public var brain: Brain { didSet { defaults.set(brain.rawValue, forKey: Keys.brain) } }
-    public var cloud: Cloud { didSet { defaults.set(cloud.rawValue, forKey: Keys.cloud) } }
+    public var brain: Brain { didSet { saveChoice(brain.rawValue, for: Keys.brain) } }
+    public var cloud: Cloud { didSet { saveChoice(cloud.rawValue, for: Keys.cloud) } }
     /// The model typed for each cloud provider, by `Cloud` raw value.
-    private var cloudModels: [String: String] { didSet { defaults.set(cloudModels, forKey: Keys.models) } }
-    public var localAddress: String { didSet { defaults.set(localAddress, forKey: Keys.address) } }
-    public var localModel: String { didSet { defaults.set(localModel, forKey: Keys.localModel) } }
+    private var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
+    public var localAddress: String { didSet { saveChoice(localAddress, for: Keys.address) } }
+    public var localModel: String { didSet { saveChoice(localModel, for: Keys.localModel) } }
     /// "Let the assistant see a picture of the window": off by default, and Screen
     /// Recording is asked for only when it's turned on.
     public var seesPictures: Bool { didSet { defaults.set(seesPictures, forKey: Keys.pictures) } }
@@ -84,10 +88,14 @@ public final class AssistantSettings {
 
     private let defaults: UserDefaults
     private let keys: any KeyStore
+    public let providers: ModelProviders
 
-    public init(defaults: UserDefaults = .standard, keys: any KeyStore = Keychain()) {
+    public init(
+        defaults: UserDefaults = .standard, keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup
+    ) {
         self.defaults = defaults
         self.keys = keys
+        providers = ModelProviders(keys: keys, http: http)
         brain = defaults.string(forKey: Keys.brain).flatMap(Brain.init(rawValue:)) ?? .off
         cloud = defaults.string(forKey: Keys.cloud).flatMap(Cloud.init(rawValue:)) ?? .openAI
         cloudModels = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
@@ -97,9 +105,13 @@ public final class AssistantSettings {
         voice = defaults.string(forKey: Keys.voice).flatMap(Voice.init(rawValue:)) ?? .mac
         fishVoice = defaults.string(forKey: Keys.fishVoice) ?? ""
         localVoice = defaults.string(forKey: Keys.localVoice).flatMap(LocalVoice.init(rawValue:)) ?? .kokoro
+        updateSelection()
     }
 
-    public var isOn: Bool { brain != .off }
+    private func saveChoice(_ value: Any?, for key: String) {
+        defaults.set(value, forKey: key)
+        updateSelection()
+    }
 
     /// The model for the picked cloud provider: typed, or the suggestion.
     public var cloudModel: String {
@@ -107,21 +119,16 @@ public final class AssistantSettings {
         set { cloudModels[cloud.rawValue] = newValue }
     }
 
-    /// The Keychain item for the picked cloud provider: the one cleanup saves its key in.
-    private var account: String? {
-        CleanupSettings.account(for: cloud.provider.api, server: cloud.provider.address)
-    }
-
     /// Whether a key is saved for the picked cloud provider. Doesn't read it.
     public var hasKey: Bool {
         _ = keysChanged
-        return account.map(keys.contains) ?? false
+        return cloud.apiConnection.keyAccount.map(keys.contains) ?? false
     }
 
     /// Saves a key for the picked cloud provider, in the item cleanup uses too. Blank does nothing.
-    public func setKey(_ key: String) throws {
+    public func setKey(_ key: String, for provider: Cloud? = nil) throws {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let account, !key.isEmpty else { return }
+        guard let account = (provider ?? cloud).apiConnection.keyAccount, !key.isEmpty else { return }
         try keys.setKey(key, for: account)
         keysChanged += 1
     }
@@ -214,13 +221,37 @@ public final class AssistantSettings {
         return try await FishAudioVoices.mine(key: key)
     }
 
-    /// The local server, if the address is usable: plain http or https, on this Mac only.
-    var localServer: URL? {
-        let url = URL(string: localAddress.trimmingCharacters(in: .whitespaces))
-        guard let url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""), CleanupSettings.isThisMac(url) else {
-            return nil
+    /// A connection can list its models before the user chooses one.
+    public var connection: ProviderConnection? {
+        switch brain {
+        case .off: return nil
+        case .cloud:
+            return cloud.apiConnection
+        case .local:
+            guard let url = URL(string: localAddress.trimmingCharacters(in: .whitespacesAndNewlines)),
+                ProviderConnection.isLocalServer(url)
+            else { return nil }
+            return .local(url)
         }
-        return url
+    }
+
+    public private(set) var selection: ModelSelection?
+    public private(set) var isOn = false
+    /// Capture this at release. Even changing away and back ends the old question.
+    public private(set) var selectionRevision = 0
+    @ObservationIgnored public var onSelectionChange: ((_ activationChanged: Bool) -> Void)?
+
+    private func updateSelection() {
+        let choice = connection.map {
+            ModelSelection(connection: $0, modelID: brain == .local ? localModel : cloudModel)
+        }
+        let enabled = brain != .off
+        let activationChanged = enabled != isOn
+        guard activationChanged || selection != choice else { return }
+        selection = choice
+        isOn = enabled
+        selectionRevision += 1
+        onSelectionChange?(activationChanged)
     }
 
     /// Who the question goes to, for Settings and the voice's errors.
@@ -245,29 +276,10 @@ public final class AssistantSettings {
     /// The assistant for the current choices, reading the key from the Keychain. Throws
     /// `AssistantError.notSetUp` saying what's missing.
     public func makeAssistant() throws -> any Assistant {
-        switch brain {
-        case .off:
+        guard let selection else {
+            if brain == .local { throw AssistantError.notSetUp("The assistant's server must be on this Mac.") }
             throw AssistantError.notSetUp("Pick a model for the assistant in Settings.")
-        case .local:
-            guard let server = localServer else {
-                throw AssistantError.notSetUp("The assistant's server must be on this Mac.")
-            }
-            let model = localModel.trimmingCharacters(in: .whitespaces)
-            guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
-            return OpenAICompatibleAssistant(baseURL: server, model: model, key: nil, provider: destination)
-        case .cloud:
-            let model = cloudModel.trimmingCharacters(in: .whitespaces)
-            guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
-            guard let key = account.flatMap(keys.key) else { throw AssistantError(CleanupError.noKey) }
-            switch cloud {
-            case .anthropic:
-                return AnthropicAssistant(model: model, key: key)
-            case .openAI:
-                let effort = CleanupProvider.openAI.model(model)?.reasoningEffort
-                return OpenAICompatibleAssistant(
-                    baseURL: OpenAICompatibleCleanup.openAI, model: model, key: key, provider: cloud.name,
-                    reasoningEffort: effort)
-            }
         }
+        return try providers.assistant(for: selection)
     }
 }

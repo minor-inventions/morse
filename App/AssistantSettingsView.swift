@@ -10,8 +10,6 @@ import SwiftUI
 struct AssistantSettingsView: View {
     let model: AppModel
     @Bindable var settings: AssistantSettings
-    @State private var key = ""
-    @State private var keyError: String?
 
     var body: some View {
         Form {
@@ -44,13 +42,11 @@ struct AssistantSettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .onChange(of: settings.brain) { model.useAssistant() }
         .onChange(of: settings.localVoice) { model.useAssistant() }
         .onChange(of: settings.seesPictures) { _, on in
             // Asked only now, when the user turns pictures on.
             if on, !ScreenPicture.isAllowed { ScreenPicture.askToAllow() }
         }
-        .onDisappear { save() }
     }
 
     /// Names the assistant's key as set in Settings → Keys (ADR 0037).
@@ -66,16 +62,12 @@ struct AssistantSettingsView: View {
             Picker("Provider", selection: $settings.cloud) {
                 ForEach(AssistantSettings.Cloud.allCases, id: \.self) { Text($0.name).tag($0) }
             }
-            TextField("Model", text: $settings.cloudModel, prompt: Text(settings.cloud.suggestedModel))
-            if settings.hasKey {
-                LabeledContent("API key") {
-                    Text("Uses the \(settings.cloud.name) key in your Keychain").foregroundStyle(Look.quiet)
-                }
-            } else {
-                SecureField("API key", text: $key, prompt: Text("Paste your key"))
-                    .onSubmit { save() }
-                if let keyError { Text(keyError).foregroundStyle(.red) }
-            }
+            AssistantKeyField(settings: settings, provider: settings.cloud).id(settings.cloud)
+            AssistantModelField(
+                settings: settings, connection: settings.connection, modelID: $settings.cloudModel,
+                suggestion: settings.cloud.suggestedModel
+            )
+            .id(settings.connection)
         } footer: {
             note(
                 "Your question and the text in the front window go to \(settings.cloud.name). Your voice stays on this Mac."
@@ -86,7 +78,11 @@ struct AssistantSettingsView: View {
     @ViewBuilder private var local: some View {
         SwiftUI.Section {
             TextField("Server", text: $settings.localAddress, prompt: Text(AssistantSettings.localAddress))
-            TextField("Model", text: $settings.localModel, prompt: Text(AssistantSettings.localModel))
+            AssistantModelField(
+                settings: settings, connection: settings.connection, modelID: $settings.localModel,
+                suggestion: AssistantSettings.localModel
+            )
+            .id(settings.connection)
         } footer: {
             note(
                 "Any server on this Mac that speaks OpenAI's API: mlx_vlm.server, LM Studio, Ollama. Nothing leaves this Mac."
@@ -96,16 +92,5 @@ struct AssistantSettingsView: View {
 
     private func note(_ text: String) -> some View {
         Text(text).settingsNote()
-    }
-
-    private func save() {
-        guard !key.isEmpty else { return }
-        do {
-            try settings.setKey(key)
-            key = ""
-            keyError = nil
-        } catch {
-            keyError = "Couldn't save the key: \(error.localizedDescription)"
-        }
     }
 }
