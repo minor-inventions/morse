@@ -18,8 +18,6 @@ struct ChatGPTAssistant: Assistant {
                     output.finish()
                 } catch let error as ChatGPTError {
                     output.finish(throwing: AssistantError.notSetUp(error.localizedDescription))
-                } catch let error as URLError {
-                    output.finish(throwing: AssistantError(CleanupError(error)))
                 } catch {
                     output.finish(throwing: error)
                 }
@@ -36,34 +34,30 @@ struct ChatGPTAssistant: Assistant {
         guard response.statusCode == 200 else {
             var body = Data()
             for try await line in lines { body.append(contentsOf: line.utf8) }
-            try await accounts.reject(id, request: request, status: response.statusCode, body: body)
+            try ChatGPTError.reject(status: response.statusCode, body: body)
         }
         for try await line in lines {
             try Task.checkCancellation()
             guard line.hasPrefix("data:") else { continue }
             let payload = Data(line.dropFirst(5).utf8)
-            guard let event = try? JSONDecoder().decode(Event.self, from: payload) else {
-                throw AssistantError.cutOff
-            }
-            switch event.type {
+            guard let event = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any],
+                let type = event["type"] as? String
+            else { throw AssistantError.cutOff }
+            switch type {
             case "response.output_text.delta":
-                if let delta = event.delta, !delta.isEmpty { output.yield(delta) }
+                guard let delta = event["delta"] as? String else { throw AssistantError.cutOff }
+                if !delta.isEmpty { output.yield(delta) }
             case "response.completed":
                 return
             case "response.refusal.delta", "response.refusal.done": throw AssistantError.refused
             case "response.failed", "error":
-                try await accounts.reject(id, request: request, body: payload)
+                try ChatGPTError.reject(body: payload)
             case "response.incomplete": throw AssistantError.cutOff
             default: continue
             }
         }
         // The Responses contract requires an explicit completion event.
         throw AssistantError.cutOff
-    }
-
-    private struct Event: Decodable {
-        let type: String
-        let delta: String?
     }
 
     func request(_ question: Question, token: String) throws -> URLRequest {
@@ -83,19 +77,17 @@ struct ChatGPTAssistant: Assistant {
                 "input": input, "store": false, "stream": true,
             ], timeout: OpenAICompatibleAssistant.timeout)
     }
-
 }
 
-extension ChatGPTAccounts {
+extension ChatGPTError {
     /// Responses errors can arrive before the stream or inside a failed terminal event.
     /// Never show the service's raw message. It may contain part of the question.
-    func reject(_ id: UUID, request: URLRequest, status: Int? = nil, body: Data) async throws -> Never {
+    static func reject(status: Int? = nil, body: Data) throws -> Never {
         let event = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
         let response = event?["response"] as? [String: Any] ?? event
         let error = response?["error"] as? [String: Any] ?? response
         switch error?["code"] as? String {
         case "subscription_sharing_usage_limit_exceeded":
-            try await pause(id, for: request)
             throw ChatGPTError.usageLimit
         case "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable":
             throw ChatGPTError.unavailable

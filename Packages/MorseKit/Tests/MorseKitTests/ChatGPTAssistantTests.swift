@@ -43,6 +43,7 @@ import Testing
                     200,
                     """
                     data: {"type":"response.reasoning_text.delta","delta":"secret"}
+                    data: {"type":"response.other.delta","delta":{"private":"ignored"}}
                     data: {"type":"response.output_text.delta","delta":"Top "}
                     data: {"type":"response.output_text.delta","delta":"right."}
                     data: {"type":"response.completed"}
@@ -98,7 +99,7 @@ extension ChatGPTAssistantTests {
             }
             started.continuation.finish()
             for await _ in release.stream {}
-            try Task.checkCancellation()
+            if Task.isCancelled { throw URLError(.cancelled) }
             return try await ProviderTestHTTP { _ in (200, #"data: {"type":"response.completed"}"#) }.send(request)
         }
     }
@@ -113,6 +114,7 @@ extension ChatGPTAssistantTests {
             (429, #"{"error":{"code":"rate_limit_exceeded"}}"#, .busy),
             (200, #"data: {"type":"response.incomplete"}"#, .cutOff),
             (200, #"data: {"type":"response.output_text.delta","delta":"Partial"}"#, .cutOff),
+            (200, #"data: {"type":"response.output_text.delta","delta":{}}"#, .cutOff),
             (200, "data: [DONE]", .cutOff),
             (200, #"data: {"type":"response.refusal.delta","delta":"No."}"#, .refused),
             (

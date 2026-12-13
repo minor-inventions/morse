@@ -52,9 +52,9 @@ extension ModelProviders {
             try Task.checkCancellation()
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
-            if case .chatGPT(let id) = connection {
+            if case .chatGPT = connection {
                 guard response.statusCode == 200 else {
-                    try await chatGPT.reject(id, request: request, status: response.statusCode, body: data)
+                    try ChatGPTError.reject(status: response.statusCode, body: data)
                 }
                 return try decoder.decode(PlanCatalog.self, from: data).visible
             }

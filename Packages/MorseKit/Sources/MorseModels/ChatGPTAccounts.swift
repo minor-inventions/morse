@@ -2,25 +2,32 @@ import Foundation
 
 /// The only part of an account the picker sees. Workspaces can share an email.
 public struct ChatGPTAccount: Identifiable, Equatable, Sendable {
-    public enum Status: Sendable { case ready, needsPermission, limited, signedOut }
+    public enum Status: Sendable { case ready, needsPermission, limited, denied, signedOut }
     public let id: UUID
     public let label: String
     public let status: Status
 }
 
 public actor ChatGPTAccounts {
+    private enum Block: String, Codable { case limit, denied }
+
     private struct Record: Codable {
         let clientID: String
         let subject: String
         let email: String?
         var tokens: ChatGPTOAuth.Tokens?
-        var limited = false
+        var block: Block?
 
         func profile(_ id: UUID) -> ChatGPTAccount {
             let label = (email ?? "ChatGPT") + " · " + id.uuidString.prefix(6)
             let status: ChatGPTAccount.Status
             if let tokens {
-                status = tokens.allowsPlan ? (limited ? .limited : .ready) : .needsPermission
+                status =
+                    switch block {
+                    case .limit: .limited
+                    case .denied: .denied
+                    case nil: tokens.allowsPlan ? .ready : .needsPermission
+                    }
             } else {
                 status = .signedOut
             }
@@ -76,6 +83,7 @@ public actor ChatGPTAccounts {
     public func signIn(
         hostID: UUID, returning id: UUID?, open: @escaping @MainActor @Sendable (URL) -> Bool
     ) async throws -> ChatGPTAccount {
+        guard AssistantSettings.Cloud.available.contains(.chatGPT) else { throw ChatGPTError.unavailable }
         let previous = try id.map(record)
         let (attempt, callback) = try await ChatGPTLoopback().authorize(
             hostID: hostID, clientID: previous?.clientID, idTokenHint: previous?.tokens?.identity,
@@ -101,6 +109,7 @@ public actor ChatGPTAccounts {
         let id = id ?? UUID()
         let saved = Record(clientID: clientID, subject: identity.sub, email: identity.email, tokens: tokens)
         try save(saved, id: id)
+        cancelRequests(for: id)
         await changed(saved.profile(id))
         return saved.profile(id)
     }
@@ -116,7 +125,12 @@ public actor ChatGPTAccounts {
         let request = Task {
             let token = try await accessToken(for: id)
             try Task.checkCancellation()
-            return try await operation(token)
+            do {
+                return try await operation(token)
+            } catch let error as ChatGPTError where error == .usageLimit || error == .permission {
+                try await block(id, job: job, reason: error == .usageLimit ? .limit : .denied)
+                throw error
+            }
         }
         requests[id, default: [:]][job] = { request.cancel() }
         defer {
@@ -124,7 +138,12 @@ public actor ChatGPTAccounts {
             if requests[id]?.isEmpty == true { requests[id] = nil }
         }
         return try await withTaskCancellationHandler {
-            try await request.value
+            do {
+                return try await request.value
+            } catch let error as URLError {
+                if Task.isCancelled || error.code == .cancelled { throw CancellationError() }
+                throw AssistantError(CleanupError(error))
+            }
         } onCancel: {
             request.cancel()
         }
@@ -142,7 +161,11 @@ public actor ChatGPTAccounts {
             let current = try record(id)
             guard let tokens = current.tokens else { throw ChatGPTError.signIn }
             guard tokens.allowsPlan, let refresh = tokens.refresh else { throw ChatGPTError.permission }
-            guard !current.limited else { throw ChatGPTError.usageLimit }
+            switch current.block {
+            case .limit: throw ChatGPTError.usageLimit
+            case .denied: throw ChatGPTError.permission
+            case nil: break
+            }
             let expiresIn = tokens.expires.timeIntervalSinceNow
             if expiresIn > 60 || (expiresIn > 0 && (tokens.earliestRefresh ?? .distantPast) > .now) {
                 return tokens.access
@@ -178,22 +201,26 @@ public actor ChatGPTAccounts {
         return access
     }
 
-    /// A late response from an old session must not pause a replacement session.
-    func pause(_ id: UUID, for request: URLRequest) async throws {
+    private func cancelRequests(for id: UUID) {
+        requests.removeValue(forKey: id)?.values.forEach { $0() }
+    }
+
+    /// A request still belongs to this session after token rotation. Signing out
+    /// or signing in again removes its job before it can affect a new session.
+    private func block(_ id: UUID, job: UUID, reason: Block) async throws {
         _ = await refreshes[id]?.result
+        guard requests[id]?[job] != nil else { return }
         var current = try record(id)
-        guard let tokens = current.tokens, !signingOut.contains(id),
-            request.value(forHTTPHeaderField: "Authorization") == "Bearer \(tokens.access)"
-        else { return }
-        current.limited = true
+        guard current.tokens?.allowsPlan == true, current.block != .denied else { return }
+        current.block = reason
         try save(current, id: id)
         await changed(current.profile(id))
     }
 
     public func resume(_ id: UUID) async throws {
         var current = try record(id)
-        guard current.limited, !signingOut.contains(id) else { return }
-        current.limited = false
+        guard current.block == .limit, !signingOut.contains(id) else { return }
+        current.block = nil
         try save(current, id: id)
         await changed(current.profile(id))
     }
@@ -203,19 +230,15 @@ public actor ChatGPTAccounts {
     public func signOut(_ id: UUID) async throws -> Bool {
         guard signingOut.insert(id).inserted else { throw ChatGPTError.unavailable }
         defer { signingOut.remove(id) }
-        requests.removeValue(forKey: id)?.values.forEach { $0() }
+        cancelRequests(for: id)
         _ = await refreshes[id]?.result
         var current = try record(id)
         guard let tokens = current.tokens else { return true }
-        let revoked: Bool
-        if let refresh = tokens.refresh {
-            revoked = await oauth.revoke(refresh, clientID: current.clientID)
-        } else {
-            revoked = true
-        }
         current.tokens = nil
+        current.block = nil
         try save(current, id: id)
         await changed(current.profile(id))
-        return revoked
+        guard let refresh = tokens.refresh else { return true }
+        return await oauth.revoke(refresh, clientID: current.clientID)
     }
 }

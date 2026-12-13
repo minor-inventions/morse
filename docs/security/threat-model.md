@@ -501,7 +501,7 @@ picked, and speaks the streamed answer.
   Changing the destination cancels pending questions, drops speculative work and ends
   the conversation. Morse never retries on another account or API key. Signed-out,
   limited and unapproved plan connections cannot make requests. Sign-out cancels
-  outstanding requests, attempts revocation at the issuer and clears the local tokens.
+  outstanding requests and clears local tokens before attempting remote revocation.
   If revocation fails, the account owner can disconnect Morse in ChatGPT settings.
 - *A cloud voice.* With Fish Audio picked as the voice (off by default; needs the user's
   own key), each sentence of the answer goes to `api.fish.audio` as text, with the voice's

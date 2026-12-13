@@ -33,7 +33,10 @@ struct ChatGPTOAuth: Sendable {
             if let seconds = try? date.decode(Double.self) {
                 value = Date(timeIntervalSince1970: seconds)
             } else {
-                value = ISO8601DateFormatter().date(from: try date.decode(String.self))
+                let text = try date.decode(String.self)
+                value =
+                    (try? Date(text, strategy: .iso8601))
+                    ?? (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
             }
         }
     }

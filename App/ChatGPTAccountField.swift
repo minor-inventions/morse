@@ -39,7 +39,7 @@ struct ChatGPTAccountField: View {
                         }
                         Divider()
                         Button("Add account…") { signIn(nil) }
-                        if let selected, selected.status == .ready {
+                        if let selected, selected.status == .ready || selected.status == .denied {
                             Button("Sign in again…") { signIn(selected.id) }
                         }
                     }
@@ -65,6 +65,10 @@ struct ChatGPTAccountField: View {
         if let selected, selected.status == .needsPermission {
             Text("Signed in without plan access. Enable it here or choose a different provider.").settingsNote()
             Button("Enable ChatGPT plan access") { signIn(selected.id) }.disabled(login != nil)
+        } else if selected?.status == .denied {
+            Text(
+                "This account or workspace didn’t allow plan access. Choose another account or sign in again after access changes."
+            ).settingsNote()
         } else if let selected {
             if selected.status == .limited {
                 Text("ChatGPT reached a usage limit. Check your usage before resuming.").settingsNote()

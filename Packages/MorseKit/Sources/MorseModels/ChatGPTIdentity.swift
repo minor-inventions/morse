@@ -59,7 +59,7 @@ struct ChatGPTIdentity: Decodable, Sendable {
 }
 
 private struct SigningKey: Decodable {
-    let kid: String
+    let kid: String?
     let kty: String
     let use: String?
     let alg: String?

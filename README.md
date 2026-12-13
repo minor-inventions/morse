@@ -111,7 +111,8 @@ click **Continue with ChatGPT** and approve plan access in your browser. Pick a 
 from that account’s list. Use the Account menu to add another workspace or switch
 accounts. Requests use the chosen plan or credits and never fall back to a paid API
 key. If Morse pauses at a limit, check **Manage usage** and click **Resume** when
-you have usage available again. Sign out to clear that account’s
+you have usage available again. If your workspace denies plan access, choose a
+different account or sign in again after access changes. Sign out to clear that account’s
 tokens from the Mac. The account stays in the menu for signing in again.
 [How Morse handles credentials](docs/adr/0052-choose-an-assistant-model-by-connection-and-mode.md).
 

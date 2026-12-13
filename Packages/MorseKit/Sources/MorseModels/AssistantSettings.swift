@@ -66,8 +66,8 @@ public final class AssistantSettings {
     public static let localAddress = "http://127.0.0.1:8080/v1"
     public static let localModel = "mlx-community/Qwen3-VL-4B-Instruct-4bit"
 
-    public var brain: Brain { didSet { saveChoice(brain.rawValue, for: Keys.brain) } }
-    public var cloud: Cloud { didSet { saveChoice(cloud.rawValue, for: Keys.cloud) } }
+    public var brain: Brain { didSet { saveDestination() } }
+    public var cloud: Cloud { didSet { saveDestination() } }
     public var chatGPTID: UUID? { chatGPTAccount?.status == .signedOut ? nil : chatGPTAccount?.id }
     public private(set) var chatGPTAccount: ChatGPTAccount? {
         didSet { saveChoice(chatGPTID?.uuidString, for: Keys.chatGPTID) }
@@ -129,9 +129,11 @@ public final class AssistantSettings {
         self.keys = keys
         self.http = http
         let savedCloud = defaults.string(forKey: Keys.cloud).flatMap(Cloud.init(rawValue:)) ?? .openAI
-        let savedBrain = defaults.string(forKey: Keys.brain).flatMap(Brain.init(rawValue:)) ?? .off
+        let mode = defaults.string(forKey: Keys.brain)
+        let savedBrain =
+            mode == Cloud.chatGPT.rawValue && savedCloud == .chatGPT
+            ? Brain.cloud : mode.flatMap(Brain.init(rawValue:)) ?? .off
         let available = Cloud.available.contains(savedCloud)
-        // A development-only choice must never turn into a billable request in a release build.
         brain = !available && savedBrain == .cloud ? .off : savedBrain
         cloud = available ? savedCloud : .openAI
         chatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
@@ -149,6 +151,14 @@ public final class AssistantSettings {
         fishVoice = defaults.string(forKey: Keys.fishVoice) ?? ""
         localVoice = defaults.string(forKey: Keys.localVoice).flatMap(LocalVoice.init(rawValue:)) ?? .kokoro
         updateSelection()
+    }
+
+    private func saveDestination() {
+        // Earlier builds interpret an unknown cloud provider as paid OpenAI, but
+        // an unknown brain as off. Keep plan mode distinct even while signed out.
+        let plan = brain == .cloud && cloud == .chatGPT
+        defaults.set(plan ? Cloud.chatGPT.rawValue : brain.rawValue, forKey: Keys.brain)
+        saveChoice(cloud.rawValue, for: Keys.cloud)
     }
 
     private func saveChoice(_ value: Any?, for key: String) {
@@ -189,7 +199,7 @@ public final class AssistantSettings {
         return switch chatGPTAccount?.status {
         case .signedOut: .signIn
         case .limited: .usageLimit
-        case .needsPermission: .permission
+        case .needsPermission, .denied: .permission
         case .ready, nil: nil
         }
     }

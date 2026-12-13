@@ -6,7 +6,7 @@ area: [network, privacy, storage, pipeline]
 supersedes: []
 extends: [0026, 0040]
 related: [0008, 0025, 0038, 0043]
-code: [Packages/MorseKit/Sources/MorseModels/ModelProviders.swift, Packages/MorseKit/Sources/MorseModels/ModelCatalog.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAccounts.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAssistant.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAuthorization.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTIdentity.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTLoopback.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTOAuth.swift, App/AssistantSettingsView.swift, App/AssistantModelField.swift, App/ChatGPTAccountField.swift, App/AppModel/AppModel.swift, App/AppModel/AppModel+Actions.swift, App/AppModel/AppModel+Dictation.swift, App/AppModel/AppModel+Takes.swift]
+code: [Packages/MorseKit/Sources/MorseModels/ModelProviders.swift, Packages/MorseKit/Sources/MorseModels/ModelCatalog.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAccounts.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAssistant.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTAuthorization.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTIdentity.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTLoopback.swift, Packages/MorseKit/Sources/MorseModels/ChatGPTOAuth.swift, App/AssistantSettingsView.swift, App/AssistantModelField.swift, App/ChatGPTAccountField.swift, App/Snapshots.swift, App/AppModel/AppModel.swift, App/AppModel/AppModel+Actions.swift, App/AppModel/AppModel+Dictation.swift, App/AppModel/AppModel+Takes.swift]
 ---
 
 # 52. Choose an assistant model by connection and model ID
@@ -39,12 +39,16 @@ model or billing method.
   authorization code, verifier, refresh token or sign-in hint. It also receives a stable
   random installation ID on authorization. A user who signs in without granting
   plan access can enable it later using the same registration. No Morse server is involved.
+  [OpenAI’s usage guidance](https://developers.openai.com/siwc/ui-ux-guidelines)
+  calls for a one-time notice and a usage link beside the model selector.
 - **Accounts.** Each registration has its own Keychain item with the issued client,
   verified identity, email, granted scopes, expiry and tokens. Only opaque IDs, choices
-  and whether the plan notice was shown go in preferences. Concurrent jobs share one
+  and whether the plan notice was shown go in preferences. Older builds interpret a
+  plan choice as off. Settings snapshots read a separate Keychain service so they
+  cannot show a real account. Concurrent jobs share one
   renewal per account. [Signing out](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
-  cancels requests for that account, attempts revocation and clears the tokens
-  locally. Morse keeps the registration for next time and tells the user if
+  cancels requests for that account and clears the local tokens before contacting
+  the revocation service. Morse keeps the registration for next time and tells the user if
   revocation could not be confirmed.
 - **Answers.** A plan request sends the same question, permitted screen context and
   conversation as ADRs 0025, 0026 and 0040 to https://api.openai.com/v1/responses with
@@ -55,7 +59,8 @@ model or billing method.
 - **Recovery.** A terminal refresh error disables that account until the user signs
   in again. A [confirmed usage limit](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)
   pauses it until the user chooses Resume. Manage usage opens ChatGPT settings.
-  Neither a temporary failure nor an ordinary rate limit disconnects the account.
+  If the service explicitly denies plan access, Morse stops using that session
+  until the user signs in again. Temporary failures and ordinary rate limits leave it active.
   An unavailable plan or missing plan model releases the assistant keys and stops
   wake listening. The user's dictation shortcut still works.
 

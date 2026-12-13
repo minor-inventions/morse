@@ -94,6 +94,23 @@ extension ChatGPTSignInTests {
                 expired.token, clientID: "issued", nonce: "first", http: ProviderTestHTTP { _ in (200, expired.jwks) })
         }
     }
+
+    @Test("A token with multiple audiences must name this client as the authorized party")
+    func audiences() async throws {
+        for party in ["issued", "another", nil] {
+            let signed = try TestOpenAIIdentity(nonce: "first", extraAudience: "another", authorizedParty: party)
+            let http = ProviderTestHTTP { _ in (200, signed.jwks) }
+            if party == "issued" {
+                let identity = try await ChatGPTIdentity.verify(
+                    signed.token, clientID: "issued", nonce: "first", http: http)
+                #expect(identity.sub == "person")
+            } else {
+                await #expect(throws: ChatGPTError.invalidIdentity) {
+                    try await ChatGPTIdentity.verify(signed.token, clientID: "issued", nonce: "first", http: http)
+                }
+            }
+        }
+    }
 }
 
 extension ChatGPTSignInTests {
@@ -150,6 +167,26 @@ extension ChatGPTSignInTests {
                 return true
             }
             #expect(try flow.grant(url)["code"] == "synthetic")
+        }
+    }
+#endif
+
+#if !DEBUG
+    extension ChatGPTSignInTests {
+        @Test("A distributed build cannot start ChatGPT sign-in")
+        func distribution() async {
+            let accounts = ChatGPTAccounts(
+                keys: ProviderTestKeys(),
+                http: ProviderTestHTTP { _ in
+                    Issue.record("Sign-in contacted the provider")
+                    throw URLError(.badURL)
+                })
+            await #expect(throws: ChatGPTError.unavailable) {
+                try await accounts.signIn(hostID: UUID(), returning: nil) { _ in
+                    Issue.record("Sign-in opened the browser")
+                    return false
+                }
+            }
         }
     }
 #endif
