@@ -210,3 +210,66 @@ extension ProviderTests {
         #expect((try settings.makeAssistant() as? OpenAICompatibleAssistant)?.key == "openai-only")
     }
 }
+
+extension ProviderTests {
+    @Test("Ask requires a chosen Antigravity model, keeps the voice independent and never uses the paid API")
+    @MainActor func antigravity() throws {
+        let defaults = UserDefaults(suiteName: "providers-\(UUID())")!
+        let keys = ProviderTestKeys()
+        let settings = AssistantSettings(defaults: defaults, keys: keys)
+        settings.brain = .cloud
+        settings.cloud = .openAI
+        try settings.setKey("paid-key")
+        settings.cloudModel = "paid"
+        settings.localVoice = .phonon
+        settings.seesPictures = true
+        let agent = try #require(AssistantSettings.Cloud.available.first { $0.rawValue == "antigravity" })
+        settings.cloud = agent
+        let connection = try #require(settings.connection)
+        #expect(connection == .antigravity && connection.name == "Antigravity")
+        #expect(settings.spokenQuestionsOnly)
+        #expect(!settings.isOn && settings.selection == nil)
+        #expect(!settings.hasKey && settings.warmupURL == nil && !settings.allowsActionTools)
+        #expect(throws: AssistantError.self) { try settings.makeAssistant() }
+        settings.cloudModel = "gemini-test"
+        #expect(settings.isOn)
+        #expect(try settings.makeAssistant() is AntigravityAssistant)
+        #expect(settings.voice == .mac && settings.localVoice == .phonon)
+        #expect(defaults.string(forKey: "assistantBrain").flatMap(AssistantSettings.Brain.init(rawValue:)) == nil)
+        let restored = AssistantSettings(defaults: defaults, keys: keys)
+        #expect(restored.selection == ModelSelection(connection: connection, modelID: "gemini-test"))
+        restored.cloud = .openAI
+        #expect(!restored.spokenQuestionsOnly)
+        #expect(!restored.reconcileModels([], for: connection))
+        #expect(restored.seesPictures && restored.cloudModel == "paid" && restored.hasKey)
+        restored.cloud = agent
+        var deactivated = false
+        restored.onSelectionChange = { deactivated = $0 }
+        #expect(restored.reconcileModels([], for: connection))
+        #expect(deactivated && !restored.isOn)
+        let disconnected = AssistantSettings(defaults: defaults, keys: keys)
+        #expect(disconnected.cloud == agent && !disconnected.isOn && disconnected.cloudModel.isEmpty)
+    }
+}
+
+extension ProviderTests {
+    @Test("A missing CLI account or model releases Ask, a timeout keeps it, and an API provider is untouched")
+    @MainActor func agentFailure() throws {
+        let settings = AssistantSettings(
+            defaults: UserDefaults(suiteName: "providers-\(UUID())")!, keys: ProviderTestKeys())
+        settings.brain = .cloud
+        settings.cloud = .antigravity
+        settings.cloudModel = "one"
+        settings.answerFailed(.timeout)
+        #expect(settings.isOn)
+        settings.answerFailed(.notSetUp("Sign in again."))
+        #expect(!settings.isOn && settings.cloudModel.isEmpty)
+        settings.cloudModel = "two"
+        settings.answerFailed(.badModel)
+        #expect(!settings.isOn && settings.cloudModel.isEmpty)
+        settings.cloud = .anthropic
+        settings.cloudModel = "api"
+        settings.answerFailed(.badModel)
+        #expect(settings.isOn && settings.cloudModel == "api")
+    }
+}

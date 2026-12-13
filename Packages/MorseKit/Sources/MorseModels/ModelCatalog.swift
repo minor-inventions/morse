@@ -6,10 +6,20 @@ public struct ProviderModel: Identifiable, Equatable, Sendable {
 }
 
 extension AssistantSettings {
-    /// Plan access is determined by the account's list. Only a successful response
+    /// If the CLI stopped recognizing the account or model between questions,
+    /// release the shortcut and wake word even while Settings is closed.
+    public func answerFailed(_ error: AssistantError) {
+        guard spokenQuestionsOnly else { return }
+        switch error {
+        case .notSetUp, .badModel: cloudModel = ""
+        default: break
+        }
+    }
+
+    /// Account access is determined by the provider's list. Only a successful response
     /// from the current account can invalidate a saved choice.
     public func reconcileModels(_ models: [ProviderModel], for source: ProviderConnection) -> Bool {
-        guard case .chatGPT = source, connection == source, !cloudModel.isEmpty,
+        guard source.requiresCatalog, connection == source, !cloudModel.isEmpty,
             !models.contains(where: { $0.id == cloudModel })
         else { return false }
         cloudModel = ""
@@ -22,6 +32,7 @@ extension ModelProviders {
     public func models(for connection: ProviderConnection) async throws -> [ProviderModel] {
         var request: URLRequest
         switch connection {
+        case .antigravity: return try await antigravity.models()
         case .chatGPT(let id):
             return try await chatGPT.withAccess(to: id) { token in
                 var request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))

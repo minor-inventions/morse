@@ -175,6 +175,12 @@ extension AppModel {
             // Tapped dictation ends on a tap, as always; a woken one keeps the 2 s pause.
             if woke == nil { stopWatchingEnding() }
         }
+        if assistant.spokenQuestionsOnly {
+            // Only the dictation may use names from the project or the screen.
+            ahead = nil
+            preparedContext?.cancel()
+            prepareWords(frontApp)
+        }
         announceStart()
         showPill()
     }

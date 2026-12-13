@@ -469,7 +469,7 @@ in `docs/RELEASING.md`, "Moving the keys"; until then `just release` refuses to 
 they set, or the wake phrase, which only ever asks: ADR 0037), Morse reads the front window's Accessibility text (up to 300 elements and
 12,000 characters, `MorseContext/ScreenReader.swift`), adds one screenshot only if the user
 turned that on (`ScreenPicture.swift`), sends both with the question to the brain they
-picked, and speaks the streamed answer.
+picked, and speaks the streamed answer. Antigravity skips the window entirely.
 
 **Risks.**
 - *The screen goes to a cloud provider.* Whatever is in the front window (an email, a
@@ -485,7 +485,7 @@ picked, and speaks the streamed answer.
   instructions (`MorseModels/Assistant.swift`). This changes when v2 points and stage 3
   acts; those need their own look.
 - *Keys and redirects.* OpenAI and Anthropic API keys reuse cleanup's Keychain items.
-  All provider requests use the no-redirect, no-cookie connection in section 3. A local
+  Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. A local
   brain must use a loopback address and gets no credentials. Loading models uses only
   the chosen connection and sends no question, conversation or screen.
 - *ChatGPT sign-in* (proposed ADR 0052, development builds). A temporary listener
@@ -503,6 +503,15 @@ picked, and speaks the streamed answer.
   limited and unapproved plan connections cannot make requests. Sign-out cancels
   outstanding requests and clears local tokens before attempting remote revocation.
   If revocation fails, the account owner can disconnect Morse in ChatGPT settings.
+- *An installed agent* (proposed ADR 0053). Choosing Antigravity trusts the installed
+  CLI with the spoken conversation. The CLI controls its Google sign-in, network
+  traffic and history. Its current account can change outside Morse. Disconnecting
+  clears Morse’s selection and leaves that account and its history alone. Morse
+  uses fixed installation paths, an empty temporary working directory and a separate
+  configuration. It passes no API keys, question text in arguments, audio or screen.
+  The agent has no tools. CLI permissions deny commands, files, URLs and MCP.
+  Morse rejects requests from the agent, including permission approvals. These
+  controls rely on a trustworthy CLI. They cannot contain a replaced executable.
 - *A cloud voice.* With Fish Audio picked as the voice (off by default; needs the user's
   own key), each sentence of the answer goes to `api.fish.audio` as text, with the voice's
   ID: never the question, the screen or audio. Same Keychain service, its own item
@@ -516,7 +525,8 @@ picked, and speaks the streamed answer.
   checks them again before anything is sent. For an OpenAI or Anthropic API key it also
   sends one `HEAD` to the provider's root (`MorseModels/Warmup.swift`) to open the
   connection over HTTPS without a key, question, screen or cookie. ChatGPT plan and
-  local connections skip this step. The API provider learns only that a
+  local connections skip this step. Antigravity also skips the early question during
+  a pause so it cannot retain an unfinished guess. The API provider learns only that a
   question may follow. A woken dictation's audio is also transcribed in its pauses, on this
   Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there; nothing from
   either leaves the Mac or is logged beyond scores and times.
@@ -560,7 +570,7 @@ you turned on.*
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent (ADR 0020). A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake pastes what's said after it, like a stray tap |
-| Network calls only for models, updates and chosen providers | Checked by `just network-guard` and `just guards` | Assistant questions go to the chosen brain (ADR 0026). Model discovery and development-only ChatGPT authentication use the selected connection (proposed ADR 0052). Optional cloud speech sends sentences to Fish Audio (ADR 0033). With actions enabled, web search can send a query to Exa (ADR 0043). |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `just network-guard` and `just guards` | Assistant questions go to the chosen brain (ADR 0026). Model discovery and development-only ChatGPT authentication use the selected connection (proposed ADR 0052). The optional Antigravity CLI makes its own connections (proposed ADR 0053). Optional cloud speech sends sentences to Fish Audio (ADR 0033). With actions enabled, web search can send a query to Exa (ADR 0043). |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

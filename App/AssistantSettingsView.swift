@@ -29,7 +29,7 @@ struct AssistantSettingsView: View {
             case .local: local
             }
 
-            if settings.isOn {
+            if settings.isOn && !settings.spokenQuestionsOnly {
                 SwiftUI.Section {
                     Toggle("Also send a picture of the window", isOn: $settings.seesPictures)
                 } footer: {
@@ -37,6 +37,8 @@ struct AssistantSettingsView: View {
                         "Morse reads the text in the front window when you ask, never while a password is on screen. A picture helps with charts and images, and needs Screen Recording."
                     )
                 }
+            }
+            if settings.isOn {
                 VoiceSettingsSection(settings: settings)
                 if model.assistantMayAct { SearchSettingsSection(settings: settings) }
             }
@@ -65,6 +67,8 @@ struct AssistantSettingsView: View {
             }
             if settings.cloud == .chatGPT {
                 ChatGPTAccountField(settings: settings)
+            } else if settings.cloud == .antigravity {
+                AntigravityAccountField(settings: settings)
             } else {
                 AssistantKeyField(settings: settings, provider: settings.cloud).id(settings.cloud)
                 AssistantModelField(
@@ -74,9 +78,15 @@ struct AssistantSettingsView: View {
                 .id(settings.connection)
             }
         } footer: {
-            note(
-                "Your question and the text in the front window go to \(settings.cloud.name). Your voice stays on this Mac."
-            )
+            if settings.spokenQuestionsOnly {
+                note(
+                    "Google receives your question and recent conversation as text. Your screen and audio stay on this Mac. Antigravity can save conversations even when Morse history is off."
+                )
+            } else {
+                note(
+                    "Your question and the text in the front window go to \(settings.cloud.name). Your voice stays on this Mac."
+                )
+            }
         }
     }
 

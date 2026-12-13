@@ -68,12 +68,20 @@ extension AppModel {
         log.info(
             "front: \(self.frontBundleID ?? "none", privacy: .public) as \(self.place.rawValue, privacy: .public), password field \(self.privacy.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.privacy.secureInput, privacy: .public)"
         )
+        prepareWords(front)
+    }
+
+    func prepareWords(_ front: FrontApp?) {
+        answerContext = nil
+        guard !start.asks || !assistant.spokenQuestionsOnly else {
+            preparedContext = nil
+            return
+        }
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
         // Code names near the cursor (ADR 0017), never from a password field or under secure input.
         let nearby: (@Sendable () -> String?)? = privacy.secret ? nil : { @Sendable in NearbyText.read() }
-        answerContext = nil
         preparedContext = Task.detached {
             let started = ContinuousClock.now
             let context = await Context.lookUp(front, with: lookup, nearby: nearby)

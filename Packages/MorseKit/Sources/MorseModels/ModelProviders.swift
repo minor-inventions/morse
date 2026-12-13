@@ -6,6 +6,7 @@ public enum ProviderConnection: Hashable, Sendable {
     case openAI
     case anthropic
     case chatGPT(UUID)
+    case antigravity
     case local(URL)
 
     public var name: String {
@@ -13,6 +14,7 @@ public enum ProviderConnection: Hashable, Sendable {
         case .openAI: CleanupProvider.openAI.name
         case .anthropic: CleanupProvider.anthropic.name
         case .chatGPT: "ChatGPT"
+        case .antigravity: "Antigravity"
         case .local: "the server on this Mac"
         }
     }
@@ -21,7 +23,15 @@ public enum ProviderConnection: Hashable, Sendable {
         switch self {
         case .openAI: CleanupSettings.account(for: .openAIChat, server: OpenAICompatibleCleanup.openAI)
         case .anthropic: CleanupSettings.account(for: .anthropicMessages, server: nil)
-        case .local, .chatGPT: nil
+        case .local, .chatGPT, .antigravity: nil
+        }
+    }
+
+    /// Only these connections require a pick from the account's own list.
+    var requiresCatalog: Bool {
+        switch self {
+        case .chatGPT, .antigravity: true
+        case .openAI, .anthropic, .local: false
         }
     }
 
@@ -51,6 +61,7 @@ public struct ModelProviders: Sendable {
     let keys: any KeyStore
     let http: any HTTP
     public let chatGPT: ChatGPTAccounts
+    public let antigravity = Antigravity()
 
     public init(
         keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup,
@@ -75,6 +86,8 @@ public struct ModelProviders: Sendable {
         switch connection {
         case .chatGPT(let id):
             return ChatGPTAssistant(name: model, id: id, accounts: chatGPT, http: http)
+        case .antigravity:
+            return AntigravityAssistant(name: model, client: antigravity)
         case .local(let server):
             try ProviderConnection.validateLocal(server)
             return OpenAICompatibleAssistant(
