@@ -6,12 +6,18 @@ public struct ProviderModel: Identifiable, Equatable, Sendable {
 }
 
 extension AssistantSettings {
+    /// The CLI owns its Google sign-in. Disconnect only the selection in Morse.
+    public func disconnectAntigravity() {
+        guard connection == .antigravity else { return }
+        antigravityModels = nil
+        cloudModel = ""
+    }
+
     /// If the CLI stopped recognizing the account or model between questions,
     /// release the shortcut and wake word even while Settings is closed.
     public func answerFailed(_ error: AssistantError) {
-        guard spokenQuestionsOnly else { return }
         switch error {
-        case .notSetUp, .badModel: cloudModel = ""
+        case .notSetUp, .badModel: disconnectAntigravity()
         default: break
         }
     }
@@ -19,9 +25,9 @@ extension AssistantSettings {
     /// Account access is determined by the provider's list. Only a successful response
     /// from the current account can invalidate a saved choice.
     public func reconcileModels(_ models: [ProviderModel], for source: ProviderConnection) -> Bool {
-        guard source.requiresCatalog, connection == source, !cloudModel.isEmpty,
-            !models.contains(where: { $0.id == cloudModel })
-        else { return false }
+        guard source.requiresCatalog, connection == source else { return false }
+        if source == .antigravity { antigravityModels = models }
+        guard !cloudModel.isEmpty, !models.contains(where: { $0.id == cloudModel }) else { return false }
         cloudModel = ""
         return true
     }

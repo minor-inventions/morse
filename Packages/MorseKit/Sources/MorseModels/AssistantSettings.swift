@@ -78,6 +78,8 @@ public final class AssistantSettings {
     }
     /// API key providers keep their old slots. Each ChatGPT registration gets its own.
     private var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
+    /// The CLI can invalidate this list while the picker is open. Never persist it.
+    public internal(set) var antigravityModels: [ProviderModel]?
     public var localAddress: String {
         // Keep invalid edits in the field, never in preferences. An empty address also
         // prevents a restart from silently switching back to the default server.
@@ -155,6 +157,7 @@ public final class AssistantSettings {
     }
 
     private func saveDestination() {
+        antigravityModels = nil
         // Earlier builds interpret an unknown cloud provider as paid OpenAI, but
         // an unknown brain as off. Keep account modes distinct even while signed out.
         let account = brain == .cloud && cloud.apiConnection == nil

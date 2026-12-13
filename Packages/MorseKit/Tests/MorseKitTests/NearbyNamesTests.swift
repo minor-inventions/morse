@@ -55,6 +55,20 @@ private let screen = """
         #expect(context.words.entries.contains { $0.written == "FluidAudio" })
     }
 
+    @Test("Switching to a spoken question cancels a pending dictation lookup before it reads the field")
+    func cancelledLookup() async {
+        let read = Counter()
+        let context = await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await Context.lookUp(terminal, with: ProjectLookup(table: NoProcesses())) {
+                read.add()
+                return screen
+            }
+        }.value
+        #expect(read.count == 0)
+        #expect(context.words.entries.isEmpty)
+    }
+
     @Test("The project's names win over the screen's, and the nearest name on screen wins over a farther one")
     func whoWins() {
         let screen = NearbyNames.words(in: "app_model.py first, then AppModel.swift near the cursor")

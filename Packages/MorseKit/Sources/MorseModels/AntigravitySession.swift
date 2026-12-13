@@ -116,8 +116,9 @@ final class AntigravitySession {
         }
         switch result["stopReason"] as? String {
         case "end_turn" where bytes > 0: return
-        case "cancelled": throw CancellationError()
         case "refusal": throw AssistantError.refused
+        // Only a local interruption cancels our job. A server that stops
+        // independently didn't answer, so don't listen for a follow-up.
         default: throw AssistantError.cutOff
         }
     }
@@ -138,6 +139,13 @@ final class AntigravitySession {
         }
         while true {
             let line = try pipe.line()
+            // Some CLI versions print the browser link on stdout. The CLI
+            // opens it itself. Never display, log or follow it from Morse.
+            if method == "authenticate",
+                line.starts(with: "Open the following link to authenticate the ACP server: ".utf8)
+            {
+                continue
+            }
             guard let reply = try? JSONSerialization.jsonObject(with: line) as? Object else {
                 throw AssistantError.cutOff
             }
@@ -151,8 +159,14 @@ final class AntigravitySession {
             finished = true
             if let error = reply["error"] as? Object {
                 if error["code"] as? Int == -32000 { throw AntigravityError.signIn }
+                if error["code"] as? Int == -32602,
+                    method == "session/set_model" || method == "session/set_config_option"
+                {
+                    throw AssistantError.badModel
+                }
                 throw AssistantError.unreachable
             }
+            if reply["result"] is NSNull, method == "authenticate" || method == "session/set_model" { return [:] }
             guard let result = reply["result"] as? Object else { throw AssistantError.cutOff }
             return result
         }

@@ -80,7 +80,7 @@ struct AssistantSettingsView: View {
         } footer: {
             if settings.spokenQuestionsOnly {
                 note(
-                    "Google receives your question and recent conversation as text. Your screen and audio stay on this Mac. Antigravity can save conversations even when Morse history is off."
+                    "Google receives your question and recent conversation as text under the CLI’s current account, even if you switch accounts elsewhere. Antigravity can save chats when Morse history is off. Your screen and audio stay on this Mac."
                 )
             } else {
                 note(

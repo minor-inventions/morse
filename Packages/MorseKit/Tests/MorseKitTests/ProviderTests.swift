@@ -259,17 +259,26 @@ extension ProviderTests {
             defaults: UserDefaults(suiteName: "providers-\(UUID())")!, keys: ProviderTestKeys())
         settings.brain = .cloud
         settings.cloud = .antigravity
+        let list = [ProviderModel(id: "one", name: "First"), ProviderModel(id: "two", name: "Second")]
+        #expect(!settings.reconcileModels(list, for: .antigravity))
         settings.cloudModel = "one"
         settings.answerFailed(.timeout)
-        #expect(settings.isOn)
+        #expect(settings.isOn && settings.antigravityModels == list)
         settings.answerFailed(.notSetUp("Sign in again."))
-        #expect(!settings.isOn && settings.cloudModel.isEmpty)
+        #expect(!settings.isOn && settings.cloudModel.isEmpty && settings.antigravityModels == nil)
+        #expect(!settings.reconcileModels(list, for: .antigravity))
         settings.cloudModel = "two"
         settings.answerFailed(.badModel)
-        #expect(!settings.isOn && settings.cloudModel.isEmpty)
+        #expect(!settings.isOn && settings.cloudModel.isEmpty && settings.antigravityModels == nil)
+        #expect(!settings.reconcileModels(list, for: .antigravity))
+        settings.cloudModel = "one"
+        #expect(settings.reconcileModels([list[1]], for: .antigravity))
+        #expect(!settings.isOn && settings.antigravityModels == [list[1]])
         settings.cloud = .anthropic
         settings.cloudModel = "api"
         settings.answerFailed(.badModel)
-        #expect(settings.isOn && settings.cloudModel == "api")
+        #expect(settings.isOn && settings.cloudModel == "api" && settings.antigravityModels == nil)
+        #expect(!settings.reconcileModels(list, for: .antigravity))
+        #expect(settings.antigravityModels == nil)
     }
 }

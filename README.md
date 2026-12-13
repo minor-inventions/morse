@@ -104,7 +104,7 @@ A direct correction like “Old.swift, no, New.swift” can keep just the replac
 choose OpenAI or Anthropic with the same API key cleanup uses, or a server on your Mac
 that speaks OpenAI's API, such as `mlx_vlm.server` running Qwen3-VL-4B. Enter a model ID
 or click **Load models** to ask the provider for its list. Changing the model or account
-ends the conversation. Voice and dictation cleanup keep their own settings.
+in Morse ends the conversation. Voice and dictation cleanup keep their own settings.
 
 **Ask Antigravity by voice.** Install [Google’s Antigravity CLI](https://antigravity.google/docs/cli/getting-started/).
 In **Model & Voice**, choose **A cloud model → Antigravity** and click
@@ -113,8 +113,10 @@ sign-in, click **Continue with Google** and finish in your browser. Pick a model
 from the list to turn on Ask. You can keep **Voice** set to **On this Mac**.
 
 Press ⌥⇧Space and ask a question. Google receives the text of the question and recent
-exchanges in this conversation. Antigravity gets no window contents or audio and
-can’t use Morse’s actions. **Disconnect** turns off Ask and keeps the CLI signed in.
+exchanges in this conversation. Each turn uses the CLI’s current account. End the
+conversation before switching accounts outside Morse, or a follow-up
+can send earlier exchanges to the new account. Antigravity gets no window contents
+or audio and can’t use Morse’s actions. **Disconnect** turns off Ask and keeps the CLI signed in.
 Antigravity can keep its own history, even if you turn off or clear Morse history.
 [How the CLI works with Morse](docs/adr/0053-ask-an-installed-antigravity-agent-by-voice.md).
 
@@ -210,8 +212,8 @@ the question, unless the phrase was misheard
 History and Assistant share one local history of up to 500 entries from the last 7 days.
 Open **History options** (•••) on either page to turn off saving and keep only this
 session in memory. **Clear History…** clears both pages, including entries hidden by
-search or an app filter. While saving
-is on, the assistant's timings
+search or an app filter. Neither setting changes Antigravity’s own history.
+While saving is on, the assistant's timings
 (how long each step of an answer took, never the words) are kept beside it for `just
 turn-times`, and go when you clear it ([ADR 0046](docs/adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).

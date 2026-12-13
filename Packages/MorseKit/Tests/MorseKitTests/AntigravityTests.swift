@@ -65,12 +65,20 @@ private struct TestAgent {
         #expect(try agent.requests().compactMap { $0["method"] as? String } == ["initialize", "session/new"])
     }
 
-    @Test("Only an explicit sign-in asks the CLI for Google consent")
-    func connect() async throws {
+    @Test("A session without any model catalog is incompatible")
+    func missingCatalog() async throws {
+        let agent = try TestAgent("receive\necho '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"sessionId\":\"one\"}}'")
+        defer { agent.remove() }
+        await #expect(throws: AntigravityError.incompatible) { _ = try await agent.client.models() }
+    }
+
+    @Test("Sign-in allows the CLI’s browser prompt and an empty acknowledgement", arguments: ["{}", "null"])
+    func connect(_ reply: String) async throws {
         let agent = try TestAgent(
             """
             receive
-            echo '{"jsonrpc":"2.0","id":2,"result":{}}'
+            echo 'Open the following link to authenticate the ACP server: https://accounts.google.com/ignored'
+            echo '{"jsonrpc":"2.0","id":2,"result":\(reply)}'
             """)
         defer { agent.remove() }
         try await agent.client.signIn()
@@ -176,8 +184,9 @@ private struct TestAgent {
     }
 
     @Test(
-        "A permission request or a tool call ends the turn without approving or executing it",
+        "A permission request, tool call or refusal ends the turn without approving or executing anything",
         arguments: [
+            #"{"jsonrpc":"2.0","id":3,"result":{"stopReason":"refusal"}}"#,
             #"{"id":7,"jsonrpc":"2.0","method":"session/request_permission","params":{"sessionId":"one"}}"#,
             #"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"one","update":{"sessionUpdate":"tool_call"}}}"#,
         ])
@@ -241,6 +250,7 @@ private struct TestAgent {
         "Broken replies do not speak or log the agent's error payload",
         arguments: [
             #"{"jsonrpc":"2.0","id":3,"result":{"stopReason":"max_tokens"}}"#,
+            #"{"jsonrpc":"2.0","id":3,"result":{"stopReason":"cancelled"}}"#,
             "private diagnostic",
             #"{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}"#,
         ])
@@ -289,7 +299,7 @@ private struct TestAgent {
             receive
             echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"one","models":{"availableModels":[{"modelId":"first","name":"First"},{"modelId":"second","name":"Second"}],"currentModelId":"first"}}}'
             receive
-            echo '{"jsonrpc":"2.0","id":3,"result":{}}'
+            echo '{"jsonrpc":"2.0","id":3,"result":null}'
             receive
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"one","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Yes."}}}}'
             echo '{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}'
@@ -302,4 +312,85 @@ private struct TestAgent {
         #expect(choice["params"] as? [String: String] == ["sessionId": "one", "modelId": "second"])
     }
 
+    @Test("Without the installed CLI, Connect asks to install it and starts nothing")
+    func missing() async throws {
+        let path = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let client = Antigravity(executable: path.appending(path: "agy"), profile: path, timeout: 1)
+        await #expect(throws: AntigravityError.missing) { _ = try await client.models() }
+        #expect(!FileManager.default.fileExists(atPath: path.path))
+        try FileManager.default.createDirectory(at: path.appending(path: "agy"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: path) }
+        await #expect(throws: AntigravityError.missing) { _ = try await client.models() }
+    }
+
+    @Test("Only the CLI remembers sign-in across the next model check")
+    func signInAndLoad() async throws {
+        let agent = try TestAgent(
+            """
+            if test -f "$HOME/signed-in"; then
+                \(Self.catalog)
+            else
+                receive
+                case "$line" in
+                    *'"authenticate"'*) touch "$HOME/signed-in"; echo '{"jsonrpc":"2.0","id":2,"result":{}}' ;;
+                    *) echo '{"jsonrpc":"2.0","id":2,"error":{"code":-32000}}' ;;
+                esac
+            fi
+            """)
+        defer { agent.remove() }
+        await #expect(throws: AntigravityError.signIn) { _ = try await agent.client.models() }
+        try await agent.client.signIn()
+        #expect(try await agent.client.models().map(\.id) == ["a", "b"])
+        #expect(
+            try agent.requests().compactMap { $0["method"] as? String } == [
+                "initialize", "session/new", "initialize", "authenticate", "initialize", "session/new",
+            ])
+    }
+
+    @Test("An explicit model rejection stops before the prompt, while a temporary outage is retryable")
+    func modelRejected() async throws {
+        for (code, expected) in [(-32602, AssistantError.badModel), (-32603, .unreachable)] {
+            let agent = try TestAgent(
+                """
+                \(Self.catalog)
+                receive
+                echo '{"id":3,"jsonrpc":"2.0","error":{"code":\(code),"message":"private"}}'
+                """)
+            defer { agent.remove() }
+            let assistant = AntigravityAssistant(name: "b", client: agent.client)
+            await #expect(throws: expected) {
+                for try await _ in assistant.answer(Question(text: "Question")) {}
+            }
+            #expect(try !agent.requests().contains { $0["method"] as? String == "session/prompt" })
+        }
+    }
+
+    @Test("A mid-answer switch to a different model ends the turn")
+    func changedModel() async throws {
+        let agent = try TestAgent(
+            """
+            \(Self.catalog)
+            receive
+            echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"one","update":{"sessionUpdate":"config_option_update","configOptions":[{"type":"select","id":"model","currentValue":"b"}]}}}'
+            """)
+        defer { agent.remove() }
+        let assistant = AntigravityAssistant(name: "a", client: agent.client)
+        await #expect(throws: AssistantError.badModel) {
+            for try await _ in assistant.answer(Question(text: "Question")) {}
+        }
+    }
+
+    @Test("A temporary failure preparing the CLI can be retried without selecting a new model")
+    func failedLaunch() async throws {
+        let agent = try TestAgent(Self.catalog)
+        defer { agent.remove() }
+        let profile = agent.root.appending(path: "profile")
+        try Data().write(to: profile)
+        let assistant = AntigravityAssistant(name: "a", client: agent.client)
+        await #expect(throws: AssistantError.unreachable) {
+            for try await _ in assistant.answer(Question(text: "Question")) {}
+        }
+        try FileManager.default.removeItem(at: profile)
+        #expect(try await agent.client.models().count == 2)
+    }
 }

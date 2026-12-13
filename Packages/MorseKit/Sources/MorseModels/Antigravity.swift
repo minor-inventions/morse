@@ -61,13 +61,10 @@ public final class Antigravity: Sendable {
                                 defer { pipe.close() }
                                 let session = try AntigravitySession(pipe: pipe, workspace: workspace)
                                 return try action(session)
-                            } catch let failure as AntigravityError {
-                                throw failure
-                            } catch let failure as AssistantError {
-                                throw failure
-                            } catch is CancellationError {
-                                throw CancellationError()
                             } catch {
+                                if error is AntigravityError || error is AssistantError || error is CancellationError {
+                                    throw error
+                                }
                                 throw AntigravityError.launch
                             }
                         })
@@ -92,6 +89,8 @@ struct AntigravityAssistant: Assistant {
                 do {
                     try await client.ask(question, model: name) { output.yield($0) }
                     output.finish()
+                } catch AntigravityError.launch {
+                    output.finish(throwing: AssistantError.unreachable)
                 } catch let error as AntigravityError {
                     output.finish(throwing: AssistantError.notSetUp(error.localizedDescription))
                 } catch {

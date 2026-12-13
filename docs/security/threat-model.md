@@ -505,7 +505,8 @@ picked, and speaks the streamed answer. Antigravity skips the window entirely.
   If revocation fails, the account owner can disconnect Morse in ChatGPT settings.
 - *An installed agent* (proposed ADR 0053). Choosing Antigravity trusts the installed
   CLI with the spoken conversation. The CLI controls its Google sign-in, network
-  traffic and history. Its current account can change outside Morse. Disconnecting
+  traffic and history. Morse cannot detect a change of CLI account elsewhere.
+  A follow-up can send recent exchanges to the newly signed-in account. Disconnecting
   clears Morse’s selection and leaves that account and its history alone. Morse
   uses fixed installation paths, an empty temporary working directory and a separate
   configuration. It passes no API keys, question text in arguments, audio or screen.

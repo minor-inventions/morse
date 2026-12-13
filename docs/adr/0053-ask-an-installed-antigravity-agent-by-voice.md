@@ -5,8 +5,8 @@ deciders: [Savi, coordinator]
 area: [network, dependencies, privacy, storage, pipeline]
 supersedes: []
 extends: [0026, 0040, 0052]
-related: [0013, 0025, 0035, 0037, 0043]
-code: [Packages/MorseKit/Sources/MorseModels/Antigravity.swift, Packages/MorseKit/Sources/MorseModels/AntigravityProcess.swift, Packages/MorseKit/Sources/MorseModels/AntigravitySession.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/ModelCatalog.swift, Packages/MorseKit/Sources/MorseModels/ModelProviders.swift, App/AntigravityAccountField.swift, App/AssistantModelField.swift, App/AssistantSettingsView.swift, App/AppModel/AppModel+Assistant.swift, App/AppModel/AppModel+Dictation.swift, App/AppModel/AppModel+Keys.swift]
+related: [0013, 0017, 0025, 0035, 0037, 0043]
+code: [Packages/MorseKit/Sources/MorseModels/Antigravity.swift, Packages/MorseKit/Sources/MorseModels/AntigravityProcess.swift, Packages/MorseKit/Sources/MorseModels/AntigravitySession.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/ModelCatalog.swift, Packages/MorseKit/Sources/MorseModels/ModelProviders.swift, App/AntigravityAccountField.swift, App/AssistantModelField.swift, App/AssistantSettingsView.swift, App/AppModel/AppModel+Assistant.swift, App/AppModel/AppModel+Dictation.swift, App/AppModel/AppModel+Keys.swift, App/HomeView.swift, Packages/MorseKit/Sources/MorseContext/NearbyText.swift, Packages/MorseKit/Sources/MorsePipeline/Context.swift]
 ---
 
 # 53. Ask an installed Antigravity agent by voice
@@ -29,7 +29,9 @@ sending the finished question and recent spoken exchanges from this conversation
 the agent’s answer as it arrives. It skips the early request during a pause, the
 window capture, project names, words near the cursor and actions. The same password
 checks still apply. Voice and dictation cleanup keep their own settings.
-Cancelling stops the turn and closes the CLI.
+Cancelling stops the turn and closes the CLI. Switching to dictation allows
+nearby names only when the focused field still belongs to the starting app
+(ADR 0017). Switching back to Ask discards the lookup and any early transcript.
 
 Morse gives the CLI an empty temporary workspace, a dedicated configuration in
 `~/Library/Application Support/Morse/Antigravity`, a
@@ -41,7 +43,9 @@ the installed CLI to enforce its policies.
 
 **Consequences.** The CLI can keep conversations in its own profile, including
 when Morse history is off. Clearing Morse history and disconnecting leave that
-store alone. Settings says this before the user connects. Morse never asks the CLI
+store alone. The CLI’s sign-in applies to each turn. If the user changes accounts
+outside Morse, the next follow-up can share recent exchanges with that new account.
+Settings explains this before the user connects. Morse never asks the CLI
 to resume a saved conversation. Starting a fresh agent for each question costs time,
 and the selected account’s usage limits apply. Revisit session reuse only if it can
 preserve the boundary between conversations and accounts.

@@ -8,6 +8,12 @@ struct AntigravityInstallation: Sendable {
     var profile: URL
     var timeout: TimeInterval?
 
+    private static func isExecutable(_ url: URL) -> Bool {
+        let file = url.resolvingSymlinksInPath()
+        return FileManager.default.isExecutableFile(atPath: file.path)
+            && (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+    }
+
     static var standard: Self {
         let manager = FileManager.default
         let home = manager.homeDirectoryForCurrentUser
@@ -19,15 +25,13 @@ struct AntigravityInstallation: Sendable {
             home.appending(path: ".local/share/mise/installs/antigravity-cli/latest/agy"),
         ]
         return Self(
-            executable: paths.first { manager.isExecutableFile(atPath: $0.path) },
+            executable: paths.first(where: isExecutable),
             profile: manager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(
                 path: "Morse/Antigravity"))
     }
 
     func launch(in workspace: URL) throws -> Process {
-        guard let executable, FileManager.default.isExecutableFile(atPath: executable.path) else {
-            throw AntigravityError.missing
-        }
+        guard let executable, Self.isExecutable(executable) else { throw AntigravityError.missing }
         let gemini = profile.appending(path: ".gemini")
         let config = gemini.appending(path: "config")
         let agents = config.appending(path: "agents")
@@ -173,6 +177,7 @@ final class AntigravityProcess {
             try job.check()
             guard .now < deadline else { throw AssistantError.timeout }
             if let end = pending.firstIndex(of: 10) {
+                guard end - pending.startIndex <= limit else { throw AssistantError.cutOff }
                 let frame = pending[..<end]
                 pending.removeSubrange(...end)
                 return frame

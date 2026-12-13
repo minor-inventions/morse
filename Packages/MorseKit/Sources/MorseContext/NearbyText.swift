@@ -12,7 +12,8 @@ public enum NearbyText {
     /// Up to `limit` characters around the cursor (the end, in a terminal), or
     /// nil without Accessibility, without a focused text element, in a password
     /// field, or if the app doesn't answer within 50 ms per question.
-    public static func read(limit: Int = mostCharacters) -> String? {
+    public static func read(in pid: Int32?, limit: Int = mostCharacters) -> String? {
+        guard let pid, pid > 0 else { return nil }
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.05)
         var focused: CFTypeRef?
@@ -21,6 +22,10 @@ public enum NearbyText {
         else { return nil }
         let element = focused as! AXUIElement  // Checked by type ID above.
         AXUIElementSetMessagingTimeout(element, 0.05)
+        // The user may have switched apps since the shortcut. Only the original
+        // app was checked for whether it's a place where code is typed.
+        var owner: pid_t = 0
+        guard AXUIElementGetPid(element, &owner) == .success, owner == pid else { return nil }
         // Never a password field, whatever the caller checked.
         var subrole: CFTypeRef?
         if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success,

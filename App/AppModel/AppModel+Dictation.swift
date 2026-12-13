@@ -73,7 +73,7 @@ extension AppModel {
 
     func prepareWords(_ front: FrontApp?) {
         answerContext = nil
-        guard !start.asks || !assistant.spokenQuestionsOnly else {
+        if start.asks && assistant.spokenQuestionsOnly {
             preparedContext = nil
             return
         }
@@ -81,10 +81,11 @@ extension AppModel {
         let lookup = projectLookup
         let log = log
         // Code names near the cursor (ADR 0017), never from a password field or under secure input.
-        let nearby: (@Sendable () -> String?)? = privacy.secret ? nil : { @Sendable in NearbyText.read() }
+        let nearby: (@Sendable () -> String?)? = privacy.secret ? nil : { @Sendable in NearbyText.read(in: front?.pid) }
         preparedContext = Task.detached {
             let started = ContinuousClock.now
             let context = await Context.lookUp(front, with: lookup, nearby: nearby)
+            guard !Task.isCancelled else { return PreparedContext(context) }
             // Also when there's no project: switching back from a terminal changes the list.
             let prepared = await pipeline?.prepare(context) ?? PreparedContext(context)
             if !context.words.entries.isEmpty {

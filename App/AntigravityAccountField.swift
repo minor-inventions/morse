@@ -7,9 +7,10 @@ struct AntigravityAccountField: View {
     private enum Request { case connect, signIn }
     @Bindable var settings: AssistantSettings
     @State private var request: Request?
-    @State private var models: [ProviderModel]?
     @State private var problem: AntigravityError?
     @State private var message: String?
+
+    private var models: [ProviderModel]? { settings.antigravityModels }
 
     var body: some View {
         HStack {
@@ -29,8 +30,7 @@ struct AntigravityAccountField: View {
             } else if models != nil || !settings.cloudModel.isEmpty {
                 LabeledContent("Antigravity CLI account") {
                     Button("Disconnect") {
-                        settings.cloudModel = ""
-                        models = nil
+                        settings.disconnectAntigravity()
                         message = nil
                     }
                     .help("Remove the model from Morse and keep the CLI signed in")
@@ -42,6 +42,10 @@ struct AntigravityAccountField: View {
         }
         .onAppear {
             if !settings.cloudModel.isEmpty && !AppDefaults.snapshotting { request = .connect }
+        }
+        .onDisappear { request = nil }
+        .onChange(of: settings.cloudModel) {
+            if !settings.cloudModel.isEmpty { message = nil }
         }
         .task(id: request) {
             guard let request, !AppDefaults.snapshotting else { return }
@@ -63,13 +67,22 @@ struct AntigravityAccountField: View {
 
     private func load(_ action: Request) async {
         message = nil
-        defer { if !Task.isCancelled { request = nil } }
+        let revision = settings.selectionRevision
+        func current() -> Bool {
+            !Task.isCancelled && request == action && settings.connection == .antigravity
+                && settings.selectionRevision == revision
+        }
+        defer { if !Task.isCancelled && request == action { request = nil } }
         do {
-            if action == .signIn { try await settings.providers.antigravity.signIn() }
-            try Task.checkCancellation()
+            if action == .signIn {
+                try await settings.providers.antigravity.signIn()
+                guard current() else { return }
+                problem = nil
+                request = .connect
+                return
+            }
             let list = try await settings.providers.models(for: .antigravity)
-            guard !Task.isCancelled, settings.connection == .antigravity else { return }
-            models = list
+            guard current() else { return }
             problem = nil
             let removed = settings.reconcileModels(list, for: .antigravity)
             if list.isEmpty {
@@ -78,12 +91,15 @@ struct AntigravityAccountField: View {
                 message = "The previous model is unavailable. Choose another model."
             }
         } catch {
-            guard !Task.isCancelled, settings.connection == .antigravity else { return }
-            if let failure = error as? AntigravityError {
+            guard current() else { return }
+            if let failure = error as? AntigravityError, failure != .launch {
                 problem = failure
-                settings.cloudModel = ""
-                models = nil
-                if failure != .signIn { message = failure.localizedDescription }
+                settings.disconnectAntigravity()
+                if failure == .signIn {
+                    if action == .signIn { message = "Couldn’t sign in. Try again." }
+                } else if failure != .missing {
+                    message = failure.localizedDescription
+                }
             } else {
                 message = action == .signIn ? "Couldn’t sign in. Try again." : "Couldn’t load models. Try again."
             }
