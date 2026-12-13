@@ -262,21 +262,25 @@ extension ProviderTests {
         let list = [ProviderModel(id: "one", name: "First"), ProviderModel(id: "two", name: "Second")]
         #expect(!settings.reconcileModels(list, for: .antigravity))
         settings.cloudModel = "one"
-        settings.answerFailed(.timeout)
+        let first = settings.selectionRevision
+        settings.answerFailed(.timeout, for: first)
         #expect(settings.isOn && settings.antigravityModels == list)
-        settings.answerFailed(.notSetUp("Sign in again."))
+        settings.answerFailed(.notSetUp("Sign in again."), for: first)
         #expect(!settings.isOn && settings.cloudModel.isEmpty && settings.antigravityModels == nil)
         #expect(!settings.reconcileModels(list, for: .antigravity))
         settings.cloudModel = "two"
-        settings.answerFailed(.badModel)
+        settings.answerFailed(.badModel, for: settings.selectionRevision)
         #expect(!settings.isOn && settings.cloudModel.isEmpty && settings.antigravityModels == nil)
         #expect(!settings.reconcileModels(list, for: .antigravity))
         settings.cloudModel = "one"
+        // An interrupted spoken error can arrive after reconnecting to the same model.
+        settings.answerFailed(.badModel, for: first)
+        #expect(settings.isOn && settings.cloudModel == "one" && settings.antigravityModels == list)
         #expect(settings.reconcileModels([list[1]], for: .antigravity))
         #expect(!settings.isOn && settings.antigravityModels == [list[1]])
         settings.cloud = .anthropic
         settings.cloudModel = "api"
-        settings.answerFailed(.badModel)
+        settings.answerFailed(.badModel, for: settings.selectionRevision)
         #expect(settings.isOn && settings.cloudModel == "api" && settings.antigravityModels == nil)
         #expect(!settings.reconcileModels(list, for: .antigravity))
         #expect(settings.antigravityModels == nil)

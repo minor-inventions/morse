@@ -15,7 +15,8 @@ extension AssistantSettings {
 
     /// If the CLI stopped recognizing the account or model between questions,
     /// release the shortcut and wake word even while Settings is closed.
-    public func answerFailed(_ error: AssistantError) {
+    public func answerFailed(_ error: AssistantError, for revision: Int) {
+        guard revision == selectionRevision else { return }
         switch error {
         case .notSetUp, .badModel: disconnectAntigravity()
         default: break

@@ -155,6 +155,7 @@ extension AppModel {
         let log = log
         let voice = voice
         let provider = assistant.destination
+        let revision = assistant.selectionRevision
         let mac = macActions
         let pointing = AppDefaults.shared.bool(forKey: Self.debugSnapshotsKey) ? PointingLog() : nil
         let timeline = turn
@@ -252,6 +253,8 @@ extension AppModel {
             self?.answered(
                 question, answer: answer, app: app, bundleID: bundleID, speaker: speaker,
                 turn: answerTurn, voiceHint: fallback)
+            // Interrupting the spoken error stops the speaker, but the account still needs attention.
+            if let error = answer.error { self?.assistant.answerFailed(error, for: revision) }
             if let pointing, seen != nil {
                 // Local only; the log line says that one was saved, never what's in it.
                 let saved = await DebugSnapshot.write(pointing) != nil
@@ -307,9 +310,8 @@ extension AppModel {
                 // Played to the end: listen for more. A pass or an error ends it (ADR 0040).
                 if answer.passed {
                     endConversation(.passed)
-                } else if let error = answer.error {
+                } else if answer.error != nil {
                     endConversation(.failed)
-                    assistant.answerFailed(error)
                 } else if !answer.stopped {
                     openWindow()
                 }
