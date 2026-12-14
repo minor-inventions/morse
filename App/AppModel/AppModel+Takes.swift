@@ -42,13 +42,19 @@ extension AppModel {
             nothingSaid = model.dictationEnd.map { $0.lastSpeech == nil } ?? false
             let settings = model.cleanup
             cleanupChoice =
-                settings.enabled ? (settings.provider?.id, settings.model, settings.address, settings.keysChanged) : nil
+                settings.enabled
+                ? (settings.provider?.id, settings.model, settings.address, settings.credentialRevision) : nil
+        }
+
+        func matchesCleanup(_ settings: CleanupSettings) -> Bool {
+            guard settings.enabled, let cleanupChoice else { return false }
+            return cleanupChoice == (
+                settings.provider?.id, settings.model, settings.address, settings.credentialRevision
+            )
         }
 
         func maySend(_ settings: CleanupSettings) -> Bool {
-            guard !privacy.secret, settings.enabled, let cleanupChoice,
-                cleanupChoice == (settings.provider?.id, settings.model, settings.address, settings.keysChanged)
-            else {
+            guard !privacy.secret, matchesCleanup(settings) else {
                 withheldCleanup = true
                 return false
             }

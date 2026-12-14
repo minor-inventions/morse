@@ -60,7 +60,7 @@ extension AssistantSettings {
     public var selectedItem: ProviderItem? {
         if brain == .off { return nil }
         if brain == .local { return .local }
-        return connection?.item ?? .chatGPT(chatGPTAccount?.id)
+        return connection?.item ?? chatGPTID.map { .chatGPT($0) }
     }
 }
 
@@ -124,7 +124,6 @@ public final class ProviderSettings {
 
     public func hasKey(_ item: ProviderItem) -> Bool {
         _ = assistant.keysChanged
-        _ = cleanup.keysChanged
         return account(item).map(assistant.keys.contains) ?? false
     }
 
@@ -170,6 +169,11 @@ public final class ProviderSettings {
             }
         }
         if let issue = issues[item] { return issue }
+        if case .api(let provider) = item, provider.editableAddress, cleanup.enabled,
+            cleanup.provider == provider, cleanup.server == nil
+        {
+            return "Server unavailable"
+        }
         if item == .local && assistant.brain == .local && connection(item) == nil { return "Server unavailable" }
         if item == assistant.selectedItem && assistant.selection == nil { return "Choose a model" }
         if let source = connection(item), source.requiresCatalog, let models = catalogs[source],
@@ -187,7 +191,9 @@ public final class ProviderSettings {
     public func status(_ item: ProviderItem) -> String {
         if let problem = problem(item) { return problem }
         if case .chatGPT(let id?) = item, profile(.chatGPT(id))?.status == .ready { return "Signed in" }
-        if item.agent { return "Uses login on this Mac" }
+        if item.agent, let source = connection(item) {
+            return catalogs[source] == nil ? "Uses login on this Mac" : "Signed in"
+        }
         if hasKey(item) { return "Key saved" }
         if case .api(let provider) = item, !needsKey(provider) { return "On this Mac" }
         return "Not connected"
@@ -203,7 +209,7 @@ public final class ProviderSettings {
             issues[affected] = nil
             if let source = connection(affected) { catalogs[source] = nil }
         }
-        if case .api = item { cleanup.keysChanged += 1 }
+        if case .api = item { cleanup.credentialChanged(key) }
         assistant.credentialChanged(key)
     }
 
@@ -211,7 +217,12 @@ public final class ProviderSettings {
         guard assistant.selectionRevision == revision else { return }
         if let item = assistant.selectedItem {
             if error == .badKey { rejectKey(item) }
-            if error == .badModel { issues[item] = "Model unavailable" }
+            if error == .badModel {
+                if let selected = assistant.selection, selected.connection.requiresCatalog {
+                    catalogs[selected.connection]?.removeAll { $0.id == selected.modelID }
+                }
+                issues[item] = "Model unavailable"
+            }
             if item == .local && (error == .unreachable || error == .offline) { issues[item] = "Server unavailable" }
             if case .notSetUp(let message) = error, item.agent {
                 let missing =
@@ -308,6 +319,14 @@ public final class ProviderSettings {
         return true
     }
 
+    public func signInToAntigravity() async throws {
+        try await load(.antigravity) {
+            try await assistant.providers.antigravity.signIn()
+            try Task.checkCancellation()
+            return try await assistant.providers.models(for: .antigravity)
+        }
+    }
+
     /// Discovery is explicit. A stale request cannot overwrite a newer catalog or a replaced credential.
     public func load(_ source: ProviderConnection) async throws {
         try await load(source) { try await assistant.providers.models(for: source) }
@@ -345,13 +364,14 @@ public final class ProviderSettings {
 }
 
 extension ProviderSettings {
-    /// Only remembered destinations. A list of models on one account still counts as one choice.
+    /// A successful check can offer a catalog before the first model is chosen. A list of models on one account still counts as one choice.
     public var quickItems: [ProviderItem] {
         guard assistant.isOn, let current = assistant.selection else { return [] }
         let ready = all.filter { item in
             if item == .local && !assistant.hasLocalChoice { return false }
             guard let source = connection(item) else { return false }
-            return canUse(ModelSelection(connection: source, modelID: assistant.model(for: source)))
+            let id = catalogs[source]?.first?.id ?? assistant.model(for: source)
+            return canUse(ModelSelection(connection: source, modelID: id))
         }
         return ready.count > 1 && ready.contains(current.connection.item) ? ready : []
     }

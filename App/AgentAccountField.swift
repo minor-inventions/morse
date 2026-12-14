@@ -52,16 +52,21 @@ struct AgentAccountField: View {
             message = nil
             defer { if !Task.isCancelled { self.request = nil } }
             do {
-                if request == .signIn { try await settings.assistant.providers.antigravity.signIn() }
-                try Task.checkCancellation()
-                try await settings.load(source)
+                if request == .signIn {
+                    try await settings.signInToAntigravity()
+                } else {
+                    try await settings.load(source)
+                }
                 message =
-                    settings.catalogs[source]?.isEmpty == false
-                    ? "Signed in. Choose a model under Defaults." : "This account has no available models."
+                    settings.catalogs[source]?.isEmpty == true
+                    ? "This account has no available models." : "Choose a model under Defaults."
             } catch {
-                if !Task.isCancelled { message = "Couldn’t check sign-in. Try again." }
+                if !Task.isCancelled { message = settings.problem(item) ?? "Couldn’t check sign-in. Try again." }
             }
         }
-        if let message { Text(message).settingsNote() }
+        if let message {
+            Text(message).settingsNote()
+                .onAppear { AccessibilityNotification.Announcement(item.name + ". " + message).post() }
+        }
     }
 }

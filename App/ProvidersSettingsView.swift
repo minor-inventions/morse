@@ -5,7 +5,10 @@ struct ProvidersSettingsView: View {
     let model: AppModel
     @State private var adding = false
     @State private var detail: ProviderItem?
-    @AccessibilityFocusState private var focused: ProviderItem?
+    private enum Control: Hashable { case add, task(ProviderTask), connection(ProviderItem) }
+    @AccessibilityFocusState private var focused: Control?
+    @FocusState private var keyboardFocus: Control?
+    @State private var returnTo: Control?
     private var settings: ProviderSettings { model.providers }
 
     var body: some View {
@@ -23,8 +26,7 @@ struct ProvidersSettingsView: View {
                     }
                     if let detail {
                         ConnectionDetail(model: model, item: detail) {
-                            self.detail = $0
-                            adding = false
+                            if let item = $0 { self.detail = item } else { back() }
                         }
                         .id(detail)
                     } else if adding {
@@ -47,16 +49,26 @@ struct ProvidersSettingsView: View {
                 .padding(.horizontal, inset).padding(.top, Look.headerTop).padding(.bottom, 24)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .id(adding ? "add" : detail?.name ?? "providers")
+            .id(detail?.name ?? (adding ? "add" : "providers"))
+            .onAppear {
+                guard detail == nil, !adding, let returnTo else { return }
+                let target: Control
+                if case .connection(let item) = returnTo, !settings.configured.contains(item) {
+                    target = .add
+                } else {
+                    target = returnTo
+                }
+                focused = target
+                keyboardFocus = target
+                self.returnTo = nil
+            }
         }
         .background(Look.surface)
     }
 
     private func back() {
-        let old = detail
         detail = nil
         adding = false
-        focused = old
     }
 
     private var defaults: some View {
@@ -68,11 +80,14 @@ struct ProvidersSettingsView: View {
                     ProviderModelMenu(
                         model: model, task: task, items: choices(task),
                         open: { item in
+                            returnTo = .task(task)
                             if let item { detail = item } else { adding = true }
                         }
                     ) {
                         DefaultLabel(model: model, task: task)
                     }
+                    .focused($keyboardFocus, equals: .task(task))
+                    .accessibilityFocused($focused, equals: .task(task))
                     .accessibilityLabel(task.rawValue)
                     .accessibilityValue(summary(model, task))
                     .help(summary(model, task))
@@ -101,6 +116,7 @@ struct ProvidersSettingsView: View {
             ForEach(items, id: \.self) { item in
                 if item != items.first { Hairline() }
                 Button {
+                    if !catalog { returnTo = .connection(item) }
                     detail = item
                 } label: {
                     HStack(spacing: 10) {
@@ -114,23 +130,28 @@ struct ProvidersSettingsView: View {
                             ConnectionStatus(settings: settings, item: item)
                         }
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Look.quiet)
+                            .accessibilityHidden(true)
                     }
                     .frame(minHeight: 43).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityFocused($focused, equals: item)
+                .accessibilityFocused($focused, equals: .connection(item))
+                .focused($keyboardFocus, equals: .connection(item))
             }
             if !catalog {
                 if !items.isEmpty { Hairline() }
                 Button {
+                    returnTo = .add
                     adding = true
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "plus").frame(width: 24).foregroundStyle(Look.quiet)
+                        Image(systemName: "plus").frame(width: 24).foregroundStyle(Look.quiet).accessibilityHidden(true)
                         Text("Add connection…").foregroundStyle(.tint)
                         Spacer()
                     }.frame(minHeight: 43).contentShape(.rect)
                 }.buttonStyle(.plain)
+                    .accessibilityFocused($focused, equals: .add)
+                    .focused($keyboardFocus, equals: .add)
             }
         }
     }
@@ -165,7 +186,7 @@ struct ConnectionStatus: View {
     var body: some View {
         HStack(spacing: 5) {
             if settings.problem(item) != nil {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
             }
             Text(settings.status(item)).foregroundStyle(Look.quiet)
         }
@@ -177,7 +198,9 @@ private extension ProviderSettings {
     func defaultIssue(_ task: ProviderTask, item: ProviderItem) -> String? {
         if task == .voice && item == .local { return nil }
         let issue = problem(item)
-        if task == .cleanup && issue != "Key rejected" && issue != "Not connected" { return nil }
+        if task == .cleanup && issue != "Key rejected" && issue != "Not connected" && issue != "Server unavailable" {
+            return nil
+        }
         return issue
     }
 }

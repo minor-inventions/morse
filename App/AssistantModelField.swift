@@ -21,6 +21,7 @@ struct AssistantModelField: View {
         let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
         if item == .fish { return .fish(id) }
         if id.isEmpty { return nil }
+        if case .api(let provider) = item, !settings.canUse(provider) { return nil }
         if task == .cleanup, case .api(let provider) = item { return .cleanup(provider, id, address) }
         return source.map { .assistant(ModelSelection(connection: $0, modelID: id)) }
     }
@@ -58,7 +59,12 @@ struct AssistantModelField: View {
                             message =
                                 settings.catalogs[source]?.isEmpty == true ? "No models listed. Enter a model ID." : nil
                         } catch {
-                            if !Task.isCancelled { message = "Couldn’t load models. Try again or enter a model ID." }
+                            if !Task.isCancelled {
+                                message =
+                                    settings.problem(item) == "Key rejected"
+                                    ? "Key rejected. Replace the key in Connections."
+                                    : "Couldn’t load models. Try again or enter a model ID."
+                            }
                         }
                     }.id(source)
                 }

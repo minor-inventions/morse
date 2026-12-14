@@ -123,7 +123,12 @@ public final class AssistantSettings {
         guard let self else { return }
         self.remember(account)
         self.profileRevision += 1
-        if self.chatGPTID == account.id { self.chatGPTAccount = account }
+        if self.chatGPTID == account.id {
+            self.chatGPTAccount = account
+        } else if self.chatGPTAccount?.id == account.id {
+            // Signing back in clears the failure. Only picking a model can restart listening.
+            self.chatGPTAccount = nil
+        }
     }
 
     public init(

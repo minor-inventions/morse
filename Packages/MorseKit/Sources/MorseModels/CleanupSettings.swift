@@ -26,7 +26,12 @@ public final class CleanupSettings {
         didSet { defaults.set(addresses, forKey: Keys.addresses) }
     }
     /// Bumped when a key is saved or removed, so views asking `hasKey` update.
-    public internal(set) var keysChanged = 0
+    private var revisions: [String: Int] = [:]
+
+    /// A queued take must keep its original credential even after a switch away and back.
+    public var credentialRevision: Int { account.flatMap { revisions[$0] } ?? 0 }
+
+    func credentialChanged(_ account: String) { revisions[account, default: 0] += 1 }
 
     private enum Keys {
         static let enabled = "cleanupEnabled"
@@ -125,7 +130,7 @@ public final class CleanupSettings {
 
     /// Whether a key is saved for the current provider and server. Doesn't read it.
     public var hasKey: Bool {
-        _ = keysChanged
+        _ = revisions
         return account.map(keys.contains) ?? false
     }
 
@@ -136,13 +141,13 @@ public final class CleanupSettings {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let account, !key.isEmpty else { return }
         try keys.setKey(key, for: account)
-        keysChanged += 1
+        credentialChanged(account)
     }
 
     public func removeKey() throws {
         guard let account else { return }
         try keys.setKey(nil, for: account)
-        keysChanged += 1
+        credentialChanged(account)
     }
 
     /// The server, if the address is usable: https, or plain http only to this Mac.

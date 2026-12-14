@@ -35,8 +35,10 @@ struct ChatGPTAccountField: View {
                 Button("Resume") {
                     if reactivates { restoring = true } else { resume(account.id) }
                 }
+                .accessibilityLabel("Resume ChatGPT")
             } else if account.status == .ready {
                 Button("Load models") { loading = true }
+                    .accessibilityLabel("Load ChatGPT models")
                     .disabled(loading)
                     .task(id: loading) {
                         guard loading, !AppDefaults.snapshotting else { return }
@@ -53,12 +55,16 @@ struct ChatGPTAccountField: View {
                 Text("This account or workspace didn’t allow plan access. Sign in again after access changes.")
                     .settingsNote()
             }
-            Button(account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in again") {
-                if reactivates && account.status != .limited { restoring = true } else { signIn(account.id) }
+            if account.status != .limited {
+                Button(account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in again") {
+                    if reactivates { restoring = true } else { signIn(account.id) }
+                }.accessibilityLabel(
+                    account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in to ChatGPT again")
             }
             if account.status != .signedOut {
                 Link("Manage usage", destination: planUsage)
                 Button("Sign out…", role: .destructive) { confirm = true }
+                    .accessibilityLabel("Sign out of ChatGPT")
                     .alert("Sign out of \(account.label)?", isPresented: $confirm) {
                         Button("Sign out", role: .destructive) { signOut(account) }
                         Button("Cancel", role: .cancel) {}
@@ -73,6 +79,9 @@ struct ChatGPTAccountField: View {
         }
         if let message { Text(message).settingsNote() }
         Color.clear.frame(height: 0).onDisappear { login?.cancel() }
+            .onChange(of: message) { _, value in
+                if let value { AccessibilityNotification.Announcement("ChatGPT. " + value).post() }
+            }
             .alert("Turn Assistant back on?", isPresented: $restoring) {
                 Button("Continue") {
                     if let account = settings.profile(item) {

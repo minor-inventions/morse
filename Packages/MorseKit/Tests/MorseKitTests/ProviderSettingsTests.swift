@@ -111,8 +111,10 @@ extension ProviderSettingsTests {
         let agent = ModelSelection(connection: .claudeCode, modelID: "first")
         let first = ProviderModel(id: "first", name: "First")
         #expect(!settings.select(agent))
+        #expect(settings.status(.claudeCode) == "Uses login on this Mac")
         try await settings.load(.claudeCode) { [first] }
         #expect(!assistant.isOn)
+        #expect(settings.status(.claudeCode) == "Signed in")
         #expect(settings.select(agent))
         let revision = assistant.selectionRevision
         try await settings.load(.claudeCode) { [first] }
@@ -129,6 +131,20 @@ extension ProviderSettingsTests {
         }
         #expect(!settings.canUse(agent))
         #expect(!assistant.isOn && !settings.configured.contains(.claudeCode))
+    }
+
+    @Test("A rejected agent model stays unavailable until an explicit refresh confirms it")
+    func rejectedModel() async throws {
+        let assistant = AssistantSettings(defaults: defaults, keys: keys)
+        let settings = ProviderSettings(assistant: assistant, cleanup: CleanupSettings(defaults: defaults, keys: keys))
+        let choice = ModelSelection(connection: .claudeCode, modelID: "retired")
+        let catalog = [ProviderModel(id: "retired", name: "Retired")]
+        try await settings.load(.claudeCode) { catalog }
+        #expect(settings.select(choice))
+        settings.answerFailed(.badModel, for: assistant.selectionRevision)
+        #expect(!settings.select(choice) && !assistant.isOn)
+        try await settings.load(.claudeCode) { catalog }
+        #expect(settings.select(choice))
     }
 
     @Test("Profiles use distinct models. Signing out of the inactive plan never chooses a different default.")
@@ -158,6 +174,14 @@ extension ProviderSettingsTests {
         #expect(!settings.select(first))
         #expect(assistant.selection == second && assistant.selectionRevision == revision)
         #expect(AssistantSettings(defaults: defaults, keys: keys).selection == second)
+        _ = try await accounts.signOut(b.id)
+        #expect(!assistant.isOn && assistant.selectedItem == nil)
+        #expect(settings.problem(.chatGPT(b.id)) == "Sign in again")
+        #expect(AssistantSettings(defaults: defaults, keys: keys).selectedItem == nil)
+        _ = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: b.id)
+        #expect(assistant.accountIssue == nil && !assistant.isOn)
+        #expect(settings.status(.chatGPT(b.id)) == "Signed in")
+        #expect(settings.select(second) && assistant.isOn)
     }
 }
 
@@ -206,6 +230,27 @@ extension ProviderSettingsTests {
         }
         #expect(settings.problem(.local) == nil)
         #expect(assistant.selection == selection)
+        try await settings.load(.claudeCode) { [.init(id: "sonnet", name: "Sonnet")] }
+        #expect(settings.quickItems.contains(.claudeCode))
+        var emitted: [ModelSelection?] = []
+        assistant.onSelectionChange = { _ in emitted.append(assistant.selection) }
+        let cloud = ModelSelection(connection: .claudeCode, modelID: "sonnet")
+        #expect(settings.quickSwitch(cloud, revision: assistant.selectionRevision, busy: false))
+        #expect(settings.select(selection))
+        #expect(emitted == [cloud, selection])
+        assistant.onSelectionChange = nil
+    }
+
+    @Test("An invalid custom cleanup server is visible on its default")
+    func invalidServer() {
+        let assistant = AssistantSettings(defaults: defaults, keys: keys)
+        let cleanup = CleanupSettings(defaults: defaults, keys: keys)
+        let settings = ProviderSettings(assistant: assistant, cleanup: cleanup)
+        cleanup.provider = .other
+        cleanup.enabled = true
+        cleanup.address = ""
+        #expect(settings.problem(.api(.other)) == "Server unavailable")
+        #expect(!settings.canUse(.other))
     }
 
     @Test("A replacement invalidates a queued cleanup even after switching away and back")
@@ -215,11 +260,13 @@ extension ProviderSettingsTests {
         let settings = ProviderSettings(assistant: assistant, cleanup: cleanup)
         try settings.saveKey("first", for: .api(.openAI))
         #expect(settings.selectCleanup(.openAI, model: "editor", address: cleanup.address(for: .openAI)))
-        let revision = cleanup.keysChanged
+        let revision = cleanup.credentialRevision
+        try settings.saveKey("unrelated", for: .api(.anthropic))
+        #expect(cleanup.credentialRevision == revision)
         cleanup.provider = .anthropic
         try settings.saveKey("next", for: .api(.openAI))
         cleanup.provider = .openAI
-        #expect(cleanup.keysChanged != revision)
+        #expect(cleanup.credentialRevision != revision)
         #expect(cleanup.model == "editor" && cleanup.hasKey)
     }
 }

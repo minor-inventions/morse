@@ -39,6 +39,7 @@ struct ConnectionDetail: View {
                 AgentAccountField(settings: settings, item: item)
                 if settings.configured.contains(item) {
                     Button("Disconnect…", role: .destructive) { confirm = .disconnect }
+                        .accessibilityLabel("Disconnect \(item.name)")
                 }
             } else if case .chatGPT = item {
                 ChatGPTAccountField(model: model, item: item, show: show)
@@ -92,7 +93,9 @@ struct ConnectionDetail: View {
                     Button("Save address") {
                         if uses.contains("Cleanup") { confirm = .server } else { changeConnection(.server) }
                     }.disabled(
-                        CleanupSettings.server(at: address) == nil || address == model.cleanup.address(for: provider))
+                        CleanupSettings.server(at: address) == nil || address == model.cleanup.address(for: provider)
+                    )
+                    .accessibilityLabel("Save \(item.name) address")
                 }
             }
             if !settings.needsKey(provider) { Text("A key is optional for this server.").settingsNote() }
@@ -109,10 +112,15 @@ struct ConnectionDetail: View {
                 Button(saved ? "Replace key…" : "Save key") {
                     if saved || !uses.isEmpty { confirm = .replace } else { changeConnection(.replace) }
                 }.disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if saved { Button("Remove key…", role: .destructive) { confirm = .remove } }
+                    .accessibilityLabel((saved ? "Replace " : "Save ") + item.name + " key")
+                if saved {
+                    Button("Remove key…", role: .destructive) { confirm = .remove }
+                        .accessibilityLabel("Remove \(item.name) key")
+                }
             }
             if saved, let source = settings.connection(item) {
                 Button("Load models") { loading = true }.disabled(loading)
+                    .accessibilityLabel("Load \(item.name) models")
                     .task(id: loading) {
                         guard loading, !AppDefaults.snapshotting else { return }
                         defer { loading = false }
