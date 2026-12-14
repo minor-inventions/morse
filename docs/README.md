@@ -61,3 +61,5 @@ along with when an ADR is required and how to write one. `scripts/adr-check.sh` 
 The dictation proposals cover [starter phrases and cleanup](adr/0049-starter-phrases-and-cleanup.md),
 [clipboard recovery and privacy](adr/0050-keep-interrupted-dictation-on-this-mac.md)
 and [local recording trials](adr/0051-local-dictation-trials.md).
+The [assistant provider proposal](adr/0052-choose-an-assistant-model-by-connection-and-mode.md)
+explains model selection and how Morse keeps provider requests separate.

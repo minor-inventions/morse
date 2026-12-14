@@ -484,9 +484,13 @@ picked, and speaks the streamed answer.
   case is a wrong or rude answer. The system prompt marks screen text as content, not
   instructions (`MorseModels/Assistant.swift`). This changes when v2 points and stage 3
   acts; those need their own look.
-- *Keys and redirects.* The brain reuses the cleanup Keychain items, one per server, and the
-  same no-redirect, no-cookie connection (section 3). A local brain's address is refused
-  unless it is this Mac.
+- *Keys and redirects.* OpenAI and Anthropic API keys reuse cleanup's Keychain items.
+  All provider requests use the no-redirect, no-cookie connection in section 3. A local
+  brain must use a loopback address and gets no credentials. Loading models uses only
+  the chosen connection and sends no question, conversation or screen.
+- *Switching providers.* A question keeps its selection revision while it is transcribed.
+  Changing the destination cancels pending questions, drops speculative work and ends
+  the conversation. Morse never retries on another provider or API key.
 - *A cloud voice.* With Fish Audio picked as the voice (off by default; needs the user's
   own key), each sentence of the answer goes to `api.fish.audio` as text, with the voice's
   ID: never the question, the screen or audio. Same Keychain service, its own item
@@ -497,9 +501,10 @@ picked, and speaks the streamed answer.
 - *Starting early* (ADR 0035). Once Morse knows a question is coming (the assistant key
   down, or "ask" heard in a transcript made on this Mac while the user is still talking),
   it reads the screen then rather than after the end, with the same ADR 0016 checks, and
-  checks them again before anything is sent. It also sends one `HEAD` to the picked cloud
-  brain's root (`MorseModels/Warmup.swift`) to open the connection: no key, no question, no
-  screen, no cookie, https only, never for a local brain. The provider learns only that a
+  checks them again before anything is sent. For an OpenAI or Anthropic API key it also
+  sends one `HEAD` to the provider's root (`MorseModels/Warmup.swift`) to open the
+  connection over HTTPS without a key, question, screen or cookie. Local connections
+  skip this step. The API provider learns only that a
   question may follow. A woken dictation's audio is also transcribed in its pauses, on this
   Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there; nothing from
   either leaves the Mac or is logged beyond scores and times.
@@ -543,7 +548,7 @@ you turned on.*
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent (ADR 0020). A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake pastes what's said after it, like a stray tap |
-| Network calls only for models, updates and cleanup | Holds: `just network-guard` and `just guards` | The assistant, off by default, adds one call per question to the brain the user picked (ADR 0026), and one per spoken sentence to Fish Audio if the user picked it as the voice (ADR 0033). With actions on and an Exa key saved, a web search sends its query to Exa (ADR 0043) |
+| Network calls only for models, updates and chosen providers | Checked by `just network-guard` and `just guards` | Assistant questions go to the chosen brain (ADR 0026). Model discovery uses the selected connection (proposed ADR 0052). Optional cloud speech sends sentences to Fish Audio (ADR 0033). With actions enabled, web search can send a query to Exa (ADR 0043). |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps
