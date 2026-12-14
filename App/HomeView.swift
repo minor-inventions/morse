@@ -226,8 +226,10 @@ struct HomeView: View {
         .modifier(EditingSurface(focused: focus == .search, compact: true))
     }
 
+    /// Lazy: a week of history is hundreds of rows, and building them all made every
+    /// page switch and row click wait (850 ms on a 290-entry history).
     private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        LazyVStack(alignment: .leading, spacing: 2) {
             ForEach(matches.days) { day in
                 dayHeading(day.id)
                     .font(.callout.weight(.semibold))
@@ -250,6 +252,7 @@ struct HomeView: View {
                     )
                     .id(entry.id)
                     .onTapGesture {
+                        if selected != entry.id { ClickTiming.start("row") }
                         selected = entry.id
                         focus = .results
                     }
