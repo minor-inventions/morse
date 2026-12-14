@@ -90,6 +90,7 @@ public struct TestReport: Sendable {
         fileprivate var passes = Set<String>()
         fileprivate var incomplete = false
         private var skipped = 0
+        fileprivate var skippedTitles = Set<String>()
         private var readingIssue = false
 
         package init() {}
@@ -129,10 +130,6 @@ public struct TestReport: Sendable {
                 return
             }
             readingIssue = false
-            if line.contains("Test "), line.hasSuffix(" skipped.") {
-                skipped += 1
-                return
-            }
             if let run = line.firstMatch(of: #/Test run with (\d+) tests?(?: in \d+ suites?)? (passed|failed) after /#)
             {
                 swiftCount = max(swiftCount, (Int32(run.1).map(Int.init) ?? 0) - skipped)
@@ -143,8 +140,9 @@ public struct TestReport: Sendable {
             {
                 xctestCount = max(xctestCount, (Int32(run.1).map(Int.init) ?? 0) - (run.2.flatMap { Int($0) } ?? 0))
                 if run.3 != "0" { failed = true }
-            } else if line.firstMatch(of: #/Test .+ skipped(?:\.|:| \()/#) != nil {
+            } else if let skip = line.firstMatch(of: #/Test (.+) skipped(?:\.|:| \()/#) {
                 skipped += 1
+                if skippedTitles.count < 16_384 { skippedTitles.insert(name(skip.1)) } else { incomplete = true }
             } else if let issue = line.firstMatch(of: #/Test (.+?) (?:recorded an issue|failed after) /#) {
                 record(name(issue.1), line)
             } else if let issue = line.firstMatch(of: #/: error: (-\[[^\]]+\]) :/#) {
@@ -191,7 +189,7 @@ public struct TestReport: Sendable {
         output = text
         count = stream.count
         failures = stream.failures
-        passes = stream.passes
+        passes = stream.passes.subtracting(stream.skippedTitles)
         incomplete = stream.incomplete
         status = exit != 0 || stream.failed ? .failed : count > 0 && !incomplete ? .passed : .unknown
     }
@@ -208,8 +206,9 @@ public struct TestReport: Sendable {
 
     /// A missing diagnostic alone tells us nothing. Look for an explicit pass.
     public func recovered(since earlier: Self) -> [String] {
-        guard !incomplete else { return [] }
-        let passing = passes.subtracting(failures.map(\.title))
+        guard !incomplete, !earlier.incomplete else { return [] }
+        // A pass without a source file cannot identify which same-named test recovered.
+        let passing = passes.subtracting(earlier.passes).subtracting(failures.map(\.title))
         let counts = Dictionary(grouping: earlier.failures, by: \.title)
         return earlier.failures.filter { passing.contains($0.title) && counts[$0.title]?.count == 1 }.map(\.name)
     }

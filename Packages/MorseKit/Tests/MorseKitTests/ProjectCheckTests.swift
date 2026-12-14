@@ -21,6 +21,13 @@ import Testing
         #expect(b.newFailures(since: a) == b.failures)
         #expect(both.newFailures(since: a) == b.failures)
         #expect(both.newFailures(since: both).isEmpty)
+
+        let passed = "✔ Test \"Save\" passed after 0.01 seconds."
+        let before = TestReport(output: failure("Editor") + passed, exit: 1)
+        let after = TestReport(output: "➜ Test \"Save\" skipped.\n" + passed, exit: 0)
+        #expect(after.recovered(since: before).isEmpty)
+        #expect(after.recovered(since: a).isEmpty)
+        #expect(TestReport(output: passed, exit: 0).recovered(since: before).isEmpty)
     }
 
     @Test("A pickup fix can introduce a different failure even when the failure count stays flat")

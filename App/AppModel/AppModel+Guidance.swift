@@ -8,6 +8,14 @@ import MorsePipeline
 import MorseVoice
 import MorseWake
 
+private extension ScreenReader.Observation {
+    var stepEvidence: Walkthrough.Evidence {
+        var observed = screen
+        observed.elements = observedElements
+        return Walkthrough.Evidence(observed)
+    }
+}
+
 extension AppModel {
     /// A normal answer offers controls only for the usual follow-up window.
     /// Only using them can keep the session open, without extending the mic window.
@@ -15,26 +23,22 @@ extension AppModel {
         guard let conversation else { return }
         let seen = look?.screen
         let session = guidance
-        guard !answer.text.isEmpty else {
+        guard !answer.text.isEmpty, answer.delivered else {
+            if session.guide?.checking == true { session.notice = "Audio unavailable" }
             session.guide?.retry()
             return
         }
         session.notice = nil
         if session.guide?.checking == true {
-            session.guide?.heard(answer.text, cues: answer.cues)
+            session.guide?.heard(answer.text, cues: answer.cues, evidence: look?.stepEvidence)
         } else if session.guide == nil || session.guide?.state == .offered {
             session.guide = nil
             if answer.cues.contains(.guide), let window = look?.window, window.isCurrent {
                 session.window = window
-                session.guide = Walkthrough(goal: question, firstStep: answer.text)
+                session.guide = Walkthrough(goal: question, firstStep: answer.text, evidence: look?.stepEvidence)
             }
         }
-        if session.guide != nil, let look {
-            var observed = look.screen
-            observed.elements = look.observedElements
-            session.evidence = Walkthrough.Evidence(observed)
-            if session.guide?.finished != true { marks?.hold() }
-        }
+        if session.guide?.finished == false, look != nil { marks?.hold() }
         session.frame = seen?.window
         session.revision = assistant.selectionRevision
         if answer.cues.contains(.handoff) || (session.brief != nil && session.guide == nil) {
@@ -196,7 +200,8 @@ extension AppModel {
             return false
         }
         let current = guidance.window?.isCurrent == true
-        if current, let seen, let earlier = guidance.evidence, Walkthrough.Evidence(seen).changed(from: earlier) {
+        if current, let seen, let earlier = guidance.guide?.evidence, Walkthrough.Evidence(seen).changed(from: earlier)
+        {
             return true
         }
         activeAnswer = nil

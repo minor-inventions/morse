@@ -11,6 +11,8 @@ extension AssistantTurn {
         public var firstText: Duration?
         public var firstAudio: Duration?
         public var sentences = 0
+        /// Every instruction started playing and the voice and output reported no failure.
+        public internal(set) var delivered = false
         /// Marks sent to be drawn, and marks dropped: malformed, not found surely enough,
         /// or found after their sentence was over. Counts only, for the logs.
         public var marks = 0

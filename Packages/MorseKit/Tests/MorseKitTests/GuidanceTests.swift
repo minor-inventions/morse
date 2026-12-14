@@ -1,4 +1,5 @@
 import Foundation
+import MorseVoice
 import Testing
 
 @testable import MorseAgent
@@ -8,6 +9,30 @@ import Testing
 
 @MainActor
 @Suite struct GuidanceTests {
+    private struct EmptyVoice: TextToSpeech {
+        let name = "Empty"
+        func speak(_ sentence: String) async throws -> SpokenAudio { .init(samples: [], sampleRate: 24_000) }
+    }
+
+    private struct FailedOutput: AudioOutput {
+        func play(_ audio: SpokenAudio) async throws { throw CocoaError(.fileWriteUnknown) }
+        func drain() async {}
+        func stop() async {}
+    }
+
+    @Test("An unheard instruction cannot advance a walkthrough", arguments: [true, false])
+    func unheard(empty: Bool) async {
+        let voice: any TextToSpeech = empty ? EmptyVoice() : Ears()
+        let output: any AudioOutput = empty ? Queue() : FailedOutput()
+        let turn = AssistantTurn(
+            assistant: Writer(pieces: ["[[progressed]]Choose PDF."]), voice: voice, output: output, provider: "Test")
+        let answer = await turn.run(
+            Question(text: "Check step", screen: DrawingTurnTests.screen, capabilities: .standard(cloud: true)))
+        #expect(answer.text == "Choose PDF.")
+        #expect(answer.heard.isEmpty)
+        #expect(!answer.delivered && answer.cues.isEmpty)
+    }
+
     @Test("A gradual resize still invalidates a mark placed on the original window")
     func gradualResize() async throws {
         let canvas = FakeCanvas()
@@ -31,6 +56,7 @@ import Testing
             voice: voice, output: Queue(), provider: "Test")
         let caps: Capabilities = enabled ? .standard(cloud: true) : Capabilities()
         let answer = await turn.run(Question(text: "How?", screen: DrawingTurnTests.screen, capabilities: caps))
+        #expect(answer.delivered)
         #expect(answer.text == "Start here." && answer.heard == "Start here.")
         #expect(voice.said.withLock { $0 } == ["Start here."])
         #expect(answer.cues == (enabled ? [.guide, .handoff] : []))
@@ -59,6 +85,22 @@ import Testing
         window.picture = nil
         window.cut = true
         #expect(!Walkthrough.Evidence(window).changed(from: detailed))
+    }
+
+    @Test("A spoken clarification cannot use up the evidence for the next step check")
+    func clarification() throws {
+        let first = Walkthrough.Evidence(Screen(app: "Editor", title: "Draft"))
+        let ready = Walkthrough.Evidence(Screen(app: "Editor", title: "Export"))
+        var guide = Walkthrough(goal: "Save", firstStep: "Click Export.", evidence: first)
+        guide.start()
+        guide.heard("Choose a format.", cues: [.progressed], evidence: ready)
+        let earlier = try #require(guide.evidence)
+        #expect(ready.changed(from: earlier))
+        #expect(guide.request(.button) == true)
+        guide.heard("Choose PDF.", cues: [.progressed], evidence: ready)
+        let later = try #require(guide.evidence)
+        #expect(!ready.changed(from: later))
+        #expect(guide.step == 2)
     }
 
     @Test("A chart can change while the window's text stays the same")

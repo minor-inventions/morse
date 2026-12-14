@@ -37,6 +37,7 @@ final class Playing: Sendable {
             state.started.sorted().compactMap { state.sentences[$0] }.filter { !$0.isEmpty }.joined(separator: " ")
         }
     }
+    var allStarted: Bool { state.withLock { $0.started.count == $0.sentences.count } }
     func end() { state.withLock { $0.ended = true } }
     var isOver: Bool { state.withLock { $0.ended } }
     func addPieces(_ count: Int) { state.withLock { $0.pieces += count } }

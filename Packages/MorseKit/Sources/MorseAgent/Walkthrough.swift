@@ -10,8 +10,10 @@ public struct Walkthrough: Sendable {
     public private(set) var step = 1
     public let goal: String
     private var expected: String
+    public private(set) var evidence: Evidence?
 
-    public init(goal: String, firstStep: String) {
+    public init(goal: String, firstStep: String, evidence: Evidence? = nil) {
+        self.evidence = evidence
         self.goal = String(goal.prefix(1_500))
         expected = String(firstStep.prefix(1_500))
     }
@@ -48,8 +50,9 @@ public struct Walkthrough: Sendable {
     }
 
     /// Called only after a fresh, changed window and a successful, uninterrupted reply.
-    public mutating func heard(_ reply: String, cues: Set<GuidanceCue>) {
+    public mutating func heard(_ reply: String, cues: Set<GuidanceCue>, evidence: Evidence? = nil) {
         guard checking else { return }
+        self.evidence = evidence
         if cues.contains(.complete) { return state = .finished }
         if cues.contains(.progressed) { step += 1 }
         if !reply.isEmpty { expected = String(reply.prefix(1_500)) }

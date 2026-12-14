@@ -128,7 +128,7 @@ public struct AssistantTurn: Sendable {
         }
         return answer.withLock { answer in
             if Task.isCancelled { answer.stopped = true }
-            if answer.stopped || answer.error != nil || answer.passed { answer.cues = [] }
+            if answer.stopped || answer.error != nil || answer.passed || !answer.delivered { answer.cues = [] }
             return answer
         }
     }
@@ -277,6 +277,7 @@ public struct AssistantTurn: Sendable {
         // The voice's sample rate, once it has spoken.
         var rate: Double?
         let playing = Playing()
+        var playbackFailed = false
         var pending: [(index: Int, task: Task<[Placement.Result], Never>, count: Int)] = []
         var index = 0
         for await said in sentences {
@@ -322,7 +323,7 @@ public struct AssistantTurn: Sendable {
                     if first { events(.speaking) }
                 }
             } catch {
-                continue
+                playbackFailed = true
             }
         }
         if !Task.isCancelled { await output.drain() }
@@ -332,7 +333,9 @@ public struct AssistantTurn: Sendable {
         // is read, and that happens while the brain thinks.
         await playing.waitForDraws()
         playing.end()
+        let complete = !playbackFailed && playing.allStarted && !Task.isCancelled
         answer.withLock { [heard = playing.heard] in
+            $0.delivered = complete && $0.sentences > 0
             $0.boardPieces += playing.pieces
             $0.heard = heard
         }

@@ -12,7 +12,6 @@ final class GuidanceSession {
     var pinned = false
     var window: ScreenReader.Window?
     var frame: CGRect?
-    var evidence: Walkthrough.Evidence?
     var revision = 0
     var brief: String?
     var notice: String?
