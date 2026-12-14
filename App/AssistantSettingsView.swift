@@ -26,7 +26,7 @@ struct AssistantSettingsView: View {
                     Toggle("Also send a picture of the window", isOn: $settings.seesPictures)
                 } footer: {
                     note(
-                        "Morse reads the text in the front window when you ask, never while a password is on screen. A picture helps with charts and images, and needs Screen Recording."
+                        "When you ask or check a walkthrough step, your assistant gets the front window’s text. Morse skips private screens. Pictures help with charts and require Screen Recording."
                     )
                 }
             }
@@ -45,7 +45,10 @@ struct AssistantSettingsView: View {
         let key = model.askKeys.holdKey?.label ?? model.askKeys.tapKey?.label
         let wake = model.wakeTesting ? ", or say “\(WakeModel.bundled.shown)” when listening is on in Keys" : ""
         let start = key.map { "Ask with \($0)\(wake)." } ?? "Set a key to ask with in Keys\(wake)."
-        return start + " Morse answers out loud; press the key or Esc to stop it."
+        let hint =
+            settings.spokenQuestionsOnly
+            ? "" : " Point or circle with the mouse as you ask, or say “Walk me through this.”"
+        return start + hint + " Morse answers out loud. Press the key or Esc to stop it."
     }
 
     private func note(_ text: String) -> some View {

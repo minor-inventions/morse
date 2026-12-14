@@ -74,12 +74,14 @@ public struct ProjectCheck: Sendable {
         let fd = output.fileHandleForReading.fileDescriptor
         guard fcntl(fd, F_SETFL, O_NONBLOCK) == 0 else { throw CheckError.output }
         try process.run()
+        let pid = process.processIdentifier
+        let ownsGroup = pid > 0 && getpgid(pid) == pid
         defer {
             try? output.fileHandleForReading.close()
-            if process.isRunning { Self.stop(process) }
+            if process.isRunning || (Task.isCancelled && ownsGroup) { Self.stop(process, group: ownsGroup) }
         }
         let deadline = ContinuousClock.now.advanced(by: .seconds(900))
-        var tail = Data()
+        var results = TestReport.Output()
         var bytes = [UInt8](repeating: 0, count: 16_384)
         while true {
             try Task.checkCancellation()
@@ -87,8 +89,7 @@ public struct ProjectCheck: Sendable {
             let running = process.isRunning
             let amount = read(fd, &bytes, bytes.count)
             if amount > 0 {
-                tail.append(contentsOf: bytes.prefix(amount))
-                if tail.count > 65_536 { tail.removeFirst(tail.count - 65_536) }
+                results.append(Data(bytes.prefix(amount)))
                 continue
             }
             if amount < 0 && errno != EAGAIN && errno != EINTR { throw CheckError.output }
@@ -102,16 +103,22 @@ public struct ProjectCheck: Sendable {
             }
         }
         try Task.checkCancellation()
-        return TestReport(output: String(decoding: tail, as: UTF8.self), exit: process.terminationStatus)
+        return results.finish(exit: process.terminationStatus)
     }
 
-    private static func stop(_ process: Process) {
+    private static func stop(_ process: Process, group: Bool) {
         let pid = process.processIdentifier
-        // Include child test processes only when this launch owns the group.
-        let target = getpgid(pid) == pid ? -pid : pid
+        guard pid > 0 else { return }
+        // A test runner can exit on TERM before a test child. Check the group
+        // itself through the grace period only if this launch owned that group.
+        let target = group ? -pid : pid
+        func alive() -> Bool { group ? kill(target, 0) == 0 : process.isRunning }
         kill(target, SIGTERM)
-        for _ in 0..<25 where process.isRunning { Thread.sleep(forTimeInterval: 0.01) }
-        if process.isRunning { kill(target, SIGKILL) }
+        for _ in 0..<25 {
+            guard alive() else { return }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        if alive() { kill(target, SIGKILL) }
     }
 
     private enum CheckError: LocalizedError {

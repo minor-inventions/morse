@@ -217,7 +217,7 @@ extension AppModel {
                 ), look
             )
         }
-        speculation = (pause, question, early)
+        speculation = (pause, question, askPointer.focus, early)
         log.debug("assistant: question sent early")
     }
 

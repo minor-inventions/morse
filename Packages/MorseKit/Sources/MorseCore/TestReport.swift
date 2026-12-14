@@ -9,6 +9,17 @@ public struct TestReport: Sendable {
         public let name: String
         public let detail: String
 
+        /// Only a user-requested excerpt goes back to the editable brief. XCTest
+        /// often prints the full checkout path at the start of an issue.
+        public func excerpt(in project: URL) -> String {
+            let root = project.standardizedFileURL
+            let folders = Set([root.path, root.resolvingSymlinksInPath().path])
+            return folders.sorted { $0.count > $1.count }.reduce(detail) { text, folder in
+                text.replacingOccurrences(of: folder + "/", with: "")
+                    .replacingOccurrences(of: folder, with: "<project>")
+            }
+        }
+
         /// Swift Testing can put the value inline or on a separate diagnostic line.
         /// Only pair a numeric literal with the exact expression that was evaluated.
         public var comparison: (actual: String, expected: String)? {
@@ -44,67 +55,148 @@ public struct TestReport: Sendable {
     public let output: String
     public let failures: [Failure]
 
-    public init(output raw: String, exit: Int32) {
-        self.exit = exit
-        let text = String(decoding: raw.utf8.suffix(65_536), as: UTF8.self)
-            .replacing(/\u{1B}\[[0-9;]*[a-zA-Z]/, with: "")
-        output = String(text.drop(while: { $0 == "\u{fffd}" }))
-        var count = 0
-        var failed = exit != 0
-        var skipped = 0
-        var failures: [Failure] = []
-        var readingIssue = false
-        var seen = Set<String>()
-        func record(_ name: Substring, _ detail: Substring) {
-            failed = true
-            let title = String(name.prefix(250))
-            if failures.count < 48, seen.insert(title).inserted {
-                failures.append(Failure(name: title, detail: String(detail.prefix(800))))
-                readingIssue = true
+    private let passes: Set<String>
+    private let incomplete: Bool
+
+    public init(output: String, exit: Int32) {
+        var stream = Output()
+        stream.append(Data(output.utf8))
+        self = stream.finish(exit: exit)
+    }
+
+    /// Read evidence while the test runs. A verbose command can push a failure or
+    /// a skipped test out of the visible tail long before the summary arrives.
+    package struct Output: Sendable {
+        private var tail = Data()
+        private var pending = Data()
+        private var discarding = false
+        private var swiftCount = 0
+        private var xctestCount = 0
+        fileprivate var count: Int { swiftCount + xctestCount }
+        fileprivate var failed = false
+        fileprivate var failures: [Failure] = []
+        fileprivate var passes = Set<String>()
+        fileprivate var incomplete = false
+        private var skipped = 0
+        private var readingIssue = false
+        private var seen = Set<String>()
+
+        package init() {}
+
+        package mutating func append(_ bytes: Data) {
+            tail.append(bytes.suffix(65_536))
+            if tail.count > 65_536 { tail.removeFirst(tail.count - 65_536) }
+            var first = bytes.startIndex
+            while first < bytes.endIndex {
+                let end = bytes[first...].firstIndex(of: 10) ?? bytes.endIndex
+                if !discarding, pending.count + (end - first) <= 65_536 {
+                    pending.append(bytes[first..<end])
+                } else {
+                    discarding = true
+                    incomplete = true
+                }
+                guard end < bytes.endIndex else { break }
+                if !discarding { parseLine() }
+                pending.removeAll(keepingCapacity: true)
+                discarding = false
+                first = end + 1
             }
         }
-        for line in output.split(whereSeparator: \.isNewline) {
-            if readingIssue, line.hasPrefix("↳"), let last = failures.last {
+
+        private mutating func parseLine() {
+            var line = String(decoding: pending, as: UTF8.self)
+            guard readingIssue || line.contains("Test ") || line.contains("Executed ") || line.contains(": error: ")
+            else { return }
+            if line.contains("\u{1B}") { line = line.replacing(/\u{1B}\[[0-9;]*[a-zA-Z]/, with: "") }
+            line = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Xcode uses a private-use glyph in place of Swift Testing's ↳.
+            if readingIssue, line.hasPrefix("↳") || line.hasPrefix("\u{100135}"), let last = failures.last {
                 if last.detail.count < 800 {
-                    let detail = String((last.detail + "\n" + line).prefix(800))
+                    let detail = String((last.detail + "\n↳" + line.dropFirst()).prefix(800))
                     failures[failures.count - 1] = Failure(name: last.name, detail: detail)
                 }
-                continue
+                return
             }
             readingIssue = false
-            guard line.contains("Test ") || line.contains("Executed ") || line.contains(": error: ") else { continue }
-            if line.contains("Test "), line.contains(" skipped"), line.hasPrefix("↷") {
+            if line.contains("Test "), line.hasSuffix(" skipped.") {
                 skipped += 1
-                continue
+                return
             }
             if let run = line.firstMatch(of: #/Test run with (\d+) tests?(?: in \d+ suites?)? (passed|failed) after /#)
             {
-                count = max(count, (Int(run.1) ?? 0) - skipped)
+                swiftCount = max(swiftCount, (Int32(run.1).map(Int.init) ?? 0) - skipped)
                 skipped = 0
                 if run.2 == "failed" { failed = true }
             } else if let run = line.firstMatch(
                 of: #/Executed (\d+) tests?, with (?:(\d+) tests? skipped and )?(\d+) failures?/#)
             {
-                count = max(count, (Int(run.1) ?? 0) - (run.2.flatMap { Int($0) } ?? 0))
+                xctestCount = max(xctestCount, (Int32(run.1).map(Int.init) ?? 0) - (run.2.flatMap { Int($0) } ?? 0))
                 if run.3 != "0" { failed = true }
+            } else if line.firstMatch(of: #/Test .+ skipped(?:\.|:| \()/#) != nil {
+                skipped += 1
             } else if let issue = line.firstMatch(of: #/Test (.+?) (?:recorded an issue|failed after) /#) {
-                record(issue.1.first == "\"" && issue.1.last == "\"" ? issue.1.dropFirst().dropLast() : issue.1, line)
+                record(name(issue.1), line)
             } else if let issue = line.firstMatch(of: #/: error: (-\[[^\]]+\]) :/#) {
-                record(issue.1, line)
+                record(name(issue.1), line)
             } else if let issue = line.firstMatch(of: #/Test Case '(.+?)' failed /#) {
-                record(issue.1, line)
+                record(name(issue.1), line)
+            } else if let ok = line.firstMatch(of: #/Test (.+?) passed after /#) {
+                if passes.count < 16_384 { passes.insert(name(ok.1)) }
+            } else if let ok = line.firstMatch(of: #/Test Case '(.+?)' passed /#) {
+                if passes.count < 16_384 { passes.insert(name(ok.1)) }
             }
         }
-        self.count = count
-        self.failures = failures
-        status = failed ? .failed : count > 0 ? .passed : .unknown
+
+        private func name(_ raw: Substring) -> String {
+            let unquoted = raw.first == "\"" && raw.last == "\"" ? raw.dropFirst().dropLast() : raw
+            return String(unquoted.prefix(250))
+        }
+
+        private mutating func record(_ title: String, _ line: String) {
+            failed = true
+            guard !seen.contains(title) else { return }
+            guard failures.count < 48 else { return incomplete = true }
+            seen.insert(title)
+            failures.append(Failure(name: title, detail: String(line.prefix(800))))
+            readingIssue = true
+        }
+
+        package mutating func finish(exit: Int32) -> TestReport {
+            if !pending.isEmpty && !discarding { parseLine() }
+            let text = String(decoding: tail, as: UTF8.self)
+                .replacing(/\u{1B}\[[0-9;]*[a-zA-Z]/, with: "")
+            return TestReport(self, text: String(text.drop(while: { $0 == "\u{fffd}" })), exit: exit)
+        }
+    }
+
+    private init(_ stream: Output, text: String, exit: Int32) {
+        self.exit = exit
+        output = text
+        count = stream.count
+        failures = stream.failures
+        passes = stream.passes
+        incomplete = stream.incomplete
+        status = exit != 0 || stream.failed ? .failed : count > 0 && !incomplete ? .passed : .unknown
     }
 
     /// Only compare named tests. The same failure count can hide a regression.
     public func newFailures(since earlier: Self) -> [Failure] {
-        guard earlier.status == .passed || !earlier.failures.isEmpty else { return [] }
+        guard !earlier.incomplete, earlier.status == .passed || !earlier.failures.isEmpty else { return [] }
         let known = Set(earlier.failures.map(\.name))
         return failures.filter { !known.contains($0.name) }
+    }
+
+    /// A missing diagnostic alone tells us nothing. Look for an explicit pass.
+    public func recovered(since earlier: Self) -> [String] {
+        guard !incomplete else { return [] }
+        let passing = passes.subtracting(failures.map(\.name))
+        return earlier.failures.map(\.name).filter { passing.contains($0) }
+    }
+
+    /// Name every passing case only for a small run with a complete list.
+    public var passingTests: [String] {
+        guard status == .passed, count <= 6, count == passes.count else { return [] }
+        return passes.sorted()
     }
 
     /// Morse reads only a count and diagnostic numbers, never arbitrary log text.
@@ -123,6 +215,7 @@ public struct TestReport: Sendable {
     public var headline: String {
         switch status {
         case .passed: count == 1 ? "1 test passed" : "\(count) tests passed"
+        case .failed where incomplete: "Tests failed. Some output was too long to compare."
         case .failed where !failures.isEmpty: failures.count == 1 ? "1 failing test" : "\(failures.count) failing tests"
         case .failed: exit == 0 ? "Tests reported failures" : "Check failed (exit \(exit))"
         case .unknown: "Command finished. No test result found."

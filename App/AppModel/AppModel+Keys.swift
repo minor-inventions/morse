@@ -176,8 +176,7 @@ extension AppModel {
             privacy.refresh()
             dropSpeculation()
             askPointer.cancel()
-            screen?.cancel()
-            screen = nil
+            discardLook()
             preparedToAnswer = false
             endConversation(.dictation)
             // Tapped dictation ends on a tap, as always; a woken one keeps the 2 s pause.

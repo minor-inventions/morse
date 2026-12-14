@@ -50,6 +50,9 @@ import Testing
         #expect(failure.location(in: []) == nil)
         let test = TestReport(output: "Other.swift:7: error: -[Shop testA] : failed", exit: 1)
         #expect(try test.failures.first?.location(in: [project.source]) == nil)
+        let absolute = TestReport(output: "\(project.file.path):7: error: -[Shop testA] : failed", exit: 1)
+        let excerpt = try #require(absolute.failures.first?.excerpt(in: project.root))
+        #expect(excerpt == "Checkout.swift:7: error: -[Shop testA] : failed")
     }
 
     @Test("Skipped tests cannot count as passing evidence")
@@ -81,6 +84,27 @@ import Testing
         #expect(after.readout(since: nil) == "1 failing test. Expected 52, got 40.")
     }
 
+    @Test("Xcode uses a private-use symbol on diagnostic lines and reports the test that recovered")
+    func xcode() {
+        let prior = TestReport(output: "✘ Test \"Pickup\" failed after 0.01 seconds.", exit: 1)
+        let current = TestReport(
+            output: """
+                ✔ Test "Pickup" passed after 0.01 seconds.
+                ✘ Test "Express" recorded an issue at CheckoutTests.swift:9:5: Expectation failed: charged == 52
+                \u{100135}  charged == 52 → false
+                \u{100135}    charged → 40
+                """, exit: 1)
+        #expect(current.failures.first?.comparison?.actual == "40")
+        #expect(current.failures.first?.comparison?.expected == "52")
+        #expect(current.recovered(since: prior) == ["Pickup"])
+        #expect(
+            TestReport(output: "✔ Test run with 1 test passed after 0.1s.", exit: 0).recovered(since: prior).isEmpty)
+        let rerun = TestReport(output: current.output + "\n✘ Test \"Pickup\" failed after 1 second.", exit: 1)
+        #expect(rerun.recovered(since: prior).isEmpty)
+        let skipped = "➜ Test \"Integration\" skipped.\n✔ Test run with 1 test passed after 1 second."
+        #expect(TestReport(output: skipped, exit: 0).status == .unknown)
+    }
+
     @Test("XCTest failure names survive terminal colors and a truncated log")
     func testName() {
         let log =
@@ -90,6 +114,29 @@ import Testing
         #expect(report.failures.first?.name == "-[ShopTests testPickup]")
         #expect(report.output.utf8.count <= 65_536)
         #expect(!report.output.contains("\u{1b}"))
+    }
+
+    @Test("A long run never loses earlier skips or failures beyond the displayed tail")
+    func verboseRun() {
+        let skipped = String(repeating: "➜ Test \"Integration\" skipped.\n", count: 3000)
+        let empty = TestReport(output: skipped + "✔ Test run with 3000 tests passed after 1 second.", exit: 0)
+        #expect(empty.status == .unknown)
+        let first = "✘ Test \"Express\" failed after 0.01 seconds.\n"
+        let second = "✘ Test \"Pickup\" failed after 0.02 seconds.\n"
+        let before = TestReport(output: first + String(repeating: "test log\n", count: 9_000) + second, exit: 1)
+        #expect(!before.output.contains("Express"))
+        #expect(before.failures.count == 2)
+        #expect(TestReport(output: first + second, exit: 1).newFailures(since: before).isEmpty)
+    }
+
+    @Test("A command that runs XCTest and Swift Testing counts both suites once across split reads")
+    func mixed() {
+        var result = TestReport.Output()
+        for part in [
+            "Executed 2 tests, with 0 failures\nExecuted 3 tests, with 0 fail", "ures\n✔ Test run with 12 te",
+            "sts in 1 suite passed after 1 second.",
+        ] { result.append(Data(part.utf8)) }
+        #expect(result.finish(exit: 0).count == 15)
     }
 }
 
@@ -140,5 +187,45 @@ import Testing
         try await Task.sleep(for: .milliseconds(100))
         task.cancel()
         await #expect(throws: CancellationError.self) { _ = try await task.value }
+    }
+
+    @Test("Stop also ends a test child that ignored shutdown after its parent exited")
+    func childStops() async throws {
+        let (project, check) = try setup(
+            """
+            trap 'exit 0' TERM
+            (
+              trap '' TERM
+              exec 3<child-gate
+              read -r value <&3
+            ) &
+            wait
+            """)
+        defer { project.close() }
+        // Hold the child at a pipe until it is stopped. This works even when
+        // the test runner is paused by the scheduler for several seconds.
+        let gate = project.root.appendingPathComponent("child-gate").path
+        try #require(mkfifo(gate, 0o600) == 0)
+        func writer() -> Int32 { open(gate, O_WRONLY | O_NONBLOCK | O_CLOEXEC) }
+        let task = Task { try await check.run() }
+        defer { task.cancel() }
+        var fd = writer()
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while fd < 0, .now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+            fd = writer()
+        }
+        try #require(fd >= 0)
+        defer { close(fd) }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { _ = try await task.value }
+        let end = ContinuousClock.now.advanced(by: .seconds(2))
+        while .now < end {
+            let probe = writer()
+            if probe < 0 { return }
+            close(probe)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        Issue.record("The test child still has the pipe open after Stop")
     }
 }

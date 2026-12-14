@@ -50,6 +50,7 @@ public final class MarkStage: Drawing {
     /// Speaking has ended: a mark still on its way is drawn, then leaves on time too.
     private var spoken = false
     private var holding = false
+    private var invalidated = false
     private var shownAt: CGRect?
     /// What's on screen now, for tests.
     public private(set) var shown: [Placed] = []
@@ -68,7 +69,7 @@ public final class MarkStage: Drawing {
     }
 
     public func show(_ marks: [Placement.Result]) {
-        guard !marks.isEmpty else { return }
+        guard !invalidated, !marks.isEmpty else { return }
         leaving?.cancel()
         guard allowed() else { return clear() }
         if marks.contains(.clear), !shown.isEmpty {
@@ -77,6 +78,7 @@ public final class MarkStage: Drawing {
         }
         // One mark per sentence: the first that can still be drawn.
         let now = window == nil ? nil : windowNow()
+        var replaced = false
         for case .draw(var placed) in marks {
             guard let moved = Placement.follow(placed.rect, from: window, to: now) else { continue }
             let shift = CGVector(dx: moved.minX - placed.rect.minX, dy: moved.minY - placed.rect.minY)
@@ -86,9 +88,11 @@ public final class MarkStage: Drawing {
             shownAt = now
             onTarget?(placed.rect)
             canvas.draw(shown)
+            replaced = true
             watch()
             break
         }
+        if !replaced, !shown.isEmpty { clear() }
         // Speaking already ended: whatever is up still leaves on time.
         if spoken { finish() }
     }
@@ -103,9 +107,9 @@ public final class MarkStage: Drawing {
                 try? await Task.sleep(for: every)
                 guard !Task.isCancelled, let self, !self.shown.isEmpty else { break }
                 guard self.allowed() else { return self.clear() }
-                if self.holding { self.followWindow() }
+                self.followWindow()
             }
-            self?.watching = nil
+            if !Task.isCancelled { self?.watching = nil }
         }
     }
 
@@ -128,6 +132,13 @@ public final class MarkStage: Drawing {
     public func hold() {
         holding = true
         leaving?.cancel()
+    }
+
+    /// Scrolling changes coordinates inside the window without moving the window.
+    /// No later sentence based on this snapshot can safely restore those marks.
+    public func invalidate() {
+        invalidated = true
+        clear()
     }
 
     public func finish() {

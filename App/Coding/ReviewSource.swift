@@ -81,7 +81,7 @@ struct ReviewChanges: View {
                 VStack(alignment: .leading, spacing: 15) {
                     PageTitle(title: review.applied ? "Applied to \(proposal.source.path)" : "Proposed changes")
                     Text(verbatim: proposal.summary).font(Look.reading).textSelection(.enabled)
-                    Text(review.applied ? "Run tests to check the result." : "The file on disk is unchanged.")
+                    Text(review.applied ? "Check the result in your project." : "The file on disk is unchanged.")
                         .foregroundStyle(Look.quiet)
                     ForEach(Array(proposal.edits.enumerated()), id: \.offset) { _, edit in
                         VStack(alignment: .leading, spacing: 6) {

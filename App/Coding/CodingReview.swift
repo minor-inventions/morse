@@ -32,6 +32,7 @@ final class CodingReview: Identifiable {
     var baseline: TestReport?
     var proposal: CodingProposal?
     var applied = false
+    private(set) var undoable: CodingProposal?
     var work: Work?
     var problem: String?
     @ObservationIgnored private var job: Task<Void, Never>?
@@ -46,7 +47,7 @@ final class CodingReview: Identifiable {
     var locked: Bool { work != nil || proposal != nil }
 
     var canSend: Bool {
-        !locked && source != nil && !brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        section == .brief && !locked && source != nil && !brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && models.contains(where: { $0.id == model })
     }
 
@@ -65,6 +66,7 @@ final class CodingReview: Identifiable {
         let root = folder.standardizedFileURL.resolvingSymlinksInPath()
         guard !locked, project != root else { return }
         project = root
+        undoable = nil
         source = nil
         references = []
         selected = nil
@@ -99,6 +101,7 @@ final class CodingReview: Identifiable {
                 references.append(picked)
             } else {
                 source = picked
+                undoable = nil
             }
             report = nil
             show(picked)
@@ -168,17 +171,21 @@ final class CodingReview: Identifiable {
         do {
             try proposal.apply(references: references)
             applied = true
+            undoable = proposal
             baseline = report
             report = nil
             problem = nil
-            section = .tests
+            section = check == nil ? .changes : .tests
         } catch { problem = error.localizedDescription }
     }
 
     func undo() {
-        guard let proposal, work == nil, applied else { return }
+        guard let edit = undoable, work == nil else { return }
         do {
-            try proposal.undo()
+            try edit.undo()
+            source = edit.source
+            proposal = edit
+            undoable = nil
             applied = false
             baseline = nil
             report = nil
@@ -195,11 +202,15 @@ final class CodingReview: Identifiable {
             let current = try source.map { try CodingSource(project: project, file: $0.file) }
             let context = try references.map { try CodingSource(project: project, file: $0.file) }
             if includeFailures, let report, !report.failures.isEmpty {
-                brief += "\n\nFailing tests\n" + report.failures.prefix(5).map(\.detail).joined(separator: "\n")
+                let failures = report.failures.prefix(5).map { $0.excerpt(in: project) }
+                brief += "\n\nFailing tests\n" + failures.joined(separator: "\n")
             }
             source = current
             references = context
-            if !includeFailures { report = nil }
+            if !includeFailures {
+                report = nil
+                if applied { undoable = nil }
+            }
             proposal = nil
             applied = false
             baseline = nil

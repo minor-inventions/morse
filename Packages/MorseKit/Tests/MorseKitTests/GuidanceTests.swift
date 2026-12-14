@@ -37,6 +37,13 @@ import Testing
         window.picture = nil
         window.elements.append(.init(id: 2, role: "StaticText", label: "Paid"))
         #expect(Walkthrough.Evidence(window).changed(from: original))
+        window.elements.append(.init(id: 3, role: "StaticText", label: "Details"))
+        window.picture = Data([3])
+        let detailed = Walkthrough.Evidence(window)
+        window.elements.removeLast()
+        window.picture = nil
+        window.cut = true
+        #expect(!Walkthrough.Evidence(window).changed(from: detailed))
     }
 
     @Test("A chart can change while the window's text stays the same")
@@ -126,6 +133,22 @@ import Testing
         #expect(stage.shown.first?.rect == MarkStageTests.a.rect.offsetBy(dx: 75, dy: 120))
         world.window = MarkStageTests.window.insetBy(dx: 75, dy: 50)
         try await Task.sleep(for: .milliseconds(140))
+        #expect(stage.shown.isEmpty)
+    }
+
+    @Test("An ordinary mark also clears on resize and never reappears after scrolling")
+    func ordinaryMark() async throws {
+        let canvas = FakeCanvas()
+        let world = MarkStageTests.World()
+        let stage = MarkStageTests().stage(canvas, world)
+        stage.show([.draw(MarkStageTests.a)])
+        world.window = MarkStageTests.window.insetBy(dx: 40, dy: 40)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(stage.shown.isEmpty)
+        world.window = MarkStageTests.window
+        stage.show([.draw(MarkStageTests.b)])
+        stage.invalidate()
+        stage.show([.draw(MarkStageTests.a)])
         #expect(stage.shown.isEmpty)
     }
 }

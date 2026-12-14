@@ -26,6 +26,7 @@ extension AppModel {
             self?.boardOverlay.target = rect
             self?.pageOverlay.target = rect
         }
+        guidance.watchScroll(stage)
         return stage
     }
 

@@ -71,6 +71,7 @@ struct CheckoutDemoTests {
         let regression = try #require(attempted.newFailures(since: initial).first)
         #expect(attempted.status == .failed && attempted.failures.count == 1)
         #expect(regression.name == "Express includes shipping")
+        #expect(attempted.recovered(since: initial) == ["Pickup is free"])
         #expect(regression.location(in: [source, reference])?.line == 9)
         #expect(regression.comparison?.actual == "40")
         #expect(regression.comparison?.expected == "52")
@@ -87,6 +88,7 @@ struct CheckoutDemoTests {
         try fix.apply()
         let verified = try await check.run()
         #expect(verified.status == .passed && verified.count == 2)
+        #expect(verified.passingTests == ["Express includes shipping", "Pickup is free"])
         print("After correction · \(verified.headline)")
         try reference.verify()
     }

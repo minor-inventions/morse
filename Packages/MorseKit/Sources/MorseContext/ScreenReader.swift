@@ -36,11 +36,35 @@ public enum ScreenReader {
 
         fileprivate func matches(_ candidate: AXUIElement) -> Bool { CFEqual(element, candidate) }
 
-        @MainActor public var isCurrent: Bool {
+        @MainActor private var currentElement: AXUIElement? {
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-                let current = ScreenReader.focusedWindow(pid: pid)
+                let current = ScreenReader.focusedWindow(pid: pid), matches(current)
+            else { return nil }
+            return current
+        }
+
+        @MainActor public var isCurrent: Bool { currentElement != nil }
+
+        @MainActor public func isCurrent(at frame: CGRect) -> Bool {
+            guard let current = currentElement else { return false }
+            return ScreenReader.frame(of: current) == frame
+        }
+
+        /// A menu or floating panel may cover the rectangle without changing focus.
+        /// Ask for the window owning the topmost element at the actual event.
+        @MainActor public func owns(_ point: CGPoint) -> Bool {
+            guard let current = currentElement, ScreenReader.frame(of: current)?.contains(point) == true else {
+                return false
+            }
+            let desktop = AXUIElementCreateSystemWide()
+            AXUIElementSetMessagingTimeout(desktop, 0.05)
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(desktop, Float(point.x), Float(point.y), &hit) == .success,
+                let hit
             else { return false }
-            return matches(current)
+            if matches(hit) { return true }
+            guard let owner = ScreenReader.element(hit, kAXWindowAttribute) else { return false }
+            return matches(owner)
         }
     }
 
@@ -73,6 +97,7 @@ public enum ScreenReader {
         var queue = [window]
         var characters = 0
         while !queue.isEmpty {
+            guard !Task.isCancelled else { return nil }
             guard ContinuousClock.now < ends, screen.elements.count < Screen.Limits.elements,
                 characters < Screen.Limits.characters
             else {

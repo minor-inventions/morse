@@ -68,7 +68,7 @@ extension AppModel {
         privacy = TakePrivacy(front: front)
         let secureInputOn = IsSecureEventInputEnabled()
         privacy.refresh()
-        screen = nil
+        discardLook()
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
         log.info(
             "front: \(self.frontBundleID ?? "none", privacy: .public) as \(self.place.rawValue, privacy: .public), password field \(self.privacy.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.privacy.secureInput, privacy: .public)"
@@ -134,6 +134,7 @@ extension AppModel {
     /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
     func cancel() {
         guard let id = takes.recording else { return }
+        discardLook()
         dropSpeculation()
         takes.remove(id)
         discardTrial()
@@ -159,7 +160,11 @@ extension AppModel {
     func finish(trimQuiet: Bool, stalled: Bool = false, endedByVoice: Bool = false) {
         guard phase == .listening, let take = takes.recording else { return }
         released = .now
-        if start.asks { screen = askPointer.focused(screen) }
+        if start.asks {
+            // A late circle or a move during the final pause changes the question.
+            if let early = speculation, early.focus != askPointer.focus { dropSpeculation() }
+            screen = askPointer.focused(screen, final: true)
+        }
         let job = ReleasedTake(self, endedByVoice: endedByVoice)
         let trial = paused
         discardTrial()

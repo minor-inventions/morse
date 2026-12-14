@@ -108,7 +108,7 @@ final class FakeCanvas: Canvas {
         stage.show([.draw(Self.b)])
         world.window = nil
         stage.show([.draw(Self.b)])
-        #expect(canvas.calls.count == 1)
+        #expect(canvas.calls.last == .clear)
     }
 
     @Test("A mark already up goes as soon as a password or another app comes to the front")
@@ -132,7 +132,7 @@ final class FakeCanvas: Canvas {
         world.window = nil
         stage.show([.draw(Self.b)])
         try await Task.sleep(for: .milliseconds(400))
-        #expect(canvas.calls == [.draw([Self.a]), .fade])
+        #expect(canvas.calls == [.draw([Self.a]), .clear])
     }
 
     @Test("When a password comes to the front, everything clears and nothing more is drawn")
@@ -276,8 +276,8 @@ struct Writer: Assistant {
         output.next()
         let answer = await running.value
         try await until { drawing.calls.last == .finish }
-        // "[[point 99]]" pointed at nothing Morse showed: dropped, nothing shown for it.
-        #expect(drawing.calls.count == 3 && drawing.calls.last == .finish)
+        // The missing target clears the previous highlight rather than leaving it on Share.
+        #expect(drawing.calls.suffix(2) == [.clear, .finish])
         #expect(ears.said.withLock { $0 } == ["Open the File menu.", "Then click Share.", "That's all."])
         #expect(answer.text == "Open the File menu. Then click Share. That's all.")
         #expect(answer.marks == 2 && answer.droppedMarks == 1)

@@ -52,6 +52,8 @@ import Testing
         let circled = ScreenFocus.applying(.circle(field.insetBy(dx: -5, dy: -5)), to: screen)
         #expect(circled.described.contains("circled"))
         #expect(!circled.described.contains("total(40"))
+        let missed = ScreenFocus.applying(.circle(field.offsetBy(dx: 1400, dy: 0)), to: screen)
+        #expect(missed.described.contains("selected [2]"))
         screen.elements.append(.init(id: 2, role: "SecureTextField", label: "(password field)", frame: selected))
         #expect(!ScreenFocus.applying(nil, to: screen).described.contains("total(40"))
     }

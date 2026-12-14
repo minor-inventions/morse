@@ -197,14 +197,14 @@ struct CodingReviewView: View {
                     Spacer()
                     Button("Stop", action: review.cancel)
                 } else {
-                    if review.applied { Button("Undo edit", action: review.undo) }
+                    if review.undoable != nil { Button("Undo edit", action: review.undo) }
                     Spacer()
                     if review.section == .tests, let check = review.check {
                         Button("Run \(check.command)") { testing = true }.buttonStyle(.borderedProminent)
                     } else if review.proposal != nil {
                         Button(review.applied ? "Start next edit" : "Revise brief") { review.revise() }
                         if review.applied {
-                            Button("See tests") { review.section = .tests }
+                            if review.check != nil { Button("See tests") { review.section = .tests } }
                         } else if review.section == .changes {
                             Button("Apply to file", action: review.apply).buttonStyle(.borderedProminent)
                         } else {
@@ -212,8 +212,12 @@ struct CodingReviewView: View {
                         }
                     } else {
                         if review.source != nil { Button("Reload files") { review.revise() } }
-                        Button("Send to Claude Code", action: review.propose)
-                            .buttonStyle(.borderedProminent).disabled(!review.canSend)
+                        if review.section == .brief {
+                            Button("Send to Claude Code", action: review.propose)
+                                .buttonStyle(.borderedProminent).disabled(!review.canSend)
+                        } else {
+                            Button("Review brief") { review.section = .brief }.buttonStyle(.borderedProminent)
+                        }
                     }
                 }
             }

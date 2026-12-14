@@ -378,7 +378,8 @@ public struct AssistantTurn: Sendable {
             playing.add(
                 Task { @MainActor in
                     let found = await marks.value
-                    guard !over.isSet, !found.isEmpty, playing.claim(index, count: found.count) else { return }
+                    guard !over.isSet, playing.claim(index, count: found.count) else { return }
+                    if found.isEmpty { return drawing.clear() }
                     drawing.show(found)
                     log?.shown(index)
                 })

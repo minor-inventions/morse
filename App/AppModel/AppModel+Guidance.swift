@@ -60,9 +60,7 @@ extension AppModel {
         }
         keyMonitor.catchEscape(true)
         guard session.pinned else { return }
-        let watching = session.watchPointer(
-            clear: { [weak self] in self?.marks?.clear() },
-            check: { [weak self] in self?.requestCheck(.click) })
+        let watching = session.watchPointer { [weak self] in self?.requestCheck(.click) }
         if !watching, session.guide?.armed == true {
             session.guide?.retry()
             session.notice = "Click unavailable"

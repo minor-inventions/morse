@@ -17,12 +17,15 @@ public enum ScreenFocus {
     public static func applying(_ gesture: ScreenGesture.Focus?, to original: Screen) -> Screen {
         var screen = original
         screen.selection = nil
-        if case .circle = gesture {
-            // An intentional loop takes priority over the current text selection.
-        } else if var selection = original.selection, !Scene.isSecret(selection), allows(selection.frame, on: screen),
+        if var selection = original.selection, !Scene.isSecret(selection), allows(selection.frame, on: screen),
             screen.elements.count < Screen.Limits.elements,
             screen.elements.reduce(selection.label.count, { $0 + $1.label.count }) <= Screen.Limits.characters
         {
+            if case .circle = gesture {
+                // Only a valid, deliberate loop can override selected text.
+                let circled = applying(gesture, to: screen)
+                if circled.focusHint != nil { return circled }
+            }
             selection.id = (screen.elements.map(\.id).max() ?? 0) + 1
             screen.elements.append(selection)
             screen.focusHint = "The user selected [\(selection.id)]. Use it for 'this' when relevant."

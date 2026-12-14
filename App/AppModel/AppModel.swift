@@ -32,6 +32,7 @@ final class AppModel {
     var phase = Phase.loading {
         didSet {
             if oldValue == .listening, phase != .listening { askPointer.cancel() }
+            if phase == .idle || phase == .problem { discardLook() }
             if phase != .problem { currentProblem = nil }
             if phase != .working {
                 slowCleanup?.cancel()
@@ -250,7 +251,10 @@ final class AppModel {
     /// A question sent in pause `pause`, before the turn's end was sure (ADR 0035): used if
     /// the final question is the same, dropped if the user talks on.
     var speculation:
-        (pause: Int, question: String, early: Task<(answer: EarlyAnswer, look: ScreenReader.Observation?)?, Never>)?
+        (
+            pause: Int, question: String, focus: ScreenGesture.Focus?,
+            early: Task<(answer: EarlyAnswer, look: ScreenReader.Observation?)?, Never>
+        )?
     /// The assistant's conversation (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md):
     /// earlier questions and what was heard of their answers, in memory only, never logged.
     var conversation: Conversation?

@@ -79,15 +79,21 @@ extension AppModel {
         let selection = phase == .listening && start.asks
         let numbered = AppDefaults.shared.bool(forKey: Self.numberedPicturesKey)
         let turn = turn
+        let privacy = privacy
+        let settings = assistant
         let expected = guidance.guide?.checking == true ? guidance.window : nil
         screen = Task.detached {
             defer { turn?.mark(.screenRead) }
             guard var look = ScreenReader.observe(front, includeSelection: selection, matching: expected),
                 !Task.isCancelled
             else { return nil }
-            if pictures, let frame = look.screen.window, await look.window.isCurrent {
-                look.screen.picture = await ScreenPicture.capture(pid: look.window.pid, matching: frame)
+            if pictures, let frame = look.screen.window {
+                look.screen.picture = await ScreenPicture.capture(look.window, matching: frame) {
+                    privacy.refresh()
+                    return !privacy.privateScreen && settings.seesPictures
+                }
             }
+            guard !Task.isCancelled else { return nil }
             if numbered { look.screen.numbered = NumberedPicture.draw(look.screen) }
             // The brain's copy is smaller, for a quicker first word; the locator keeps this one.
             look.screen.shrinkForBrain()
@@ -133,8 +139,8 @@ extension AppModel {
         }
         if screen == nil { startLooking() }
         let spokenOnly = assistant.spokenQuestionsOnly
+        // Keep the read cancellable until the matching speaker takes delivery.
         let looking = spokenOnly ? nil : screen
-        screen = nil
         phase = .looking
         keyMonitor.catchEscape(true)
         let previousConversation = conversation?.id
@@ -189,6 +195,7 @@ extension AppModel {
                     turn: answerTurn)
                 return
             }
+            self?.screen = nil
             // A stopped answer carries its question into the next exchange.
             // If the screen became private while we waited, end the conversation instead.
             if self?.passwordShowing() == true || (seen?.sentPicture != nil && self?.assistant.seesPictures != true) {
@@ -316,6 +323,7 @@ extension AppModel {
     /// The key, Esc, a click or the wake word: stop talking at once. The conversation and its
     /// board stay for the next question unless `ending` (Esc, ADR 0040).
     func stopAnswer(ending: Bool = false) {
+        discardLook()
         dropSpeculation()
         let answer = activeAnswer
         activeAnswer = nil

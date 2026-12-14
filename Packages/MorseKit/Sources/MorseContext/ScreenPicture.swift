@@ -31,11 +31,14 @@ public enum ScreenPicture {
 
     /// A JPEG of the window the user was asking about. Never take the first
     /// window by process ID alone: it may be a different document or a sheet.
-    public static func capture(pid: Int32, matching frame: CGRect) async -> Data? {
-        guard isAllowed,
+    public static func capture(
+        _ target: ScreenReader.Window, matching frame: CGRect,
+        allowed: @MainActor @Sendable () -> Bool
+    ) async -> Data? {
+        guard !Task.isCancelled, isAllowed, await target.isCurrent(at: frame), await allowed(),
             let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         else { return nil }
-        let candidates = content.windows.filter { $0.owningApplication?.processID == pid && $0.windowLayer == 0 }
+        let candidates = content.windows.filter { $0.owningApplication?.processID == target.pid && $0.windowLayer == 0 }
         guard let chosen = index(in: candidates.map(\.frame), matching: frame) else { return nil }
         let window = candidates[chosen]
         let configuration = SCStreamConfiguration()
@@ -44,8 +47,10 @@ public enum ScreenPicture {
         configuration.height = Int(window.frame.height * scale)
         configuration.showsCursor = false
         let filter = SCContentFilter(desktopIndependentWindow: window)
-        guard
-            let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+        guard await target.isCurrent(at: frame), await allowed(), !Task.isCancelled,
+            let image = try? await SCScreenshotManager.captureImage(
+                contentFilter: filter, configuration: configuration),
+            !Task.isCancelled, await target.isCurrent(at: frame), await allowed()
         else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.7])
     }
