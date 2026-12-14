@@ -59,12 +59,7 @@ struct AssistantModelField: View {
                             message =
                                 settings.catalogs[source]?.isEmpty == true ? "No models listed. Enter a model ID." : nil
                         } catch {
-                            if !Task.isCancelled {
-                                message =
-                                    settings.problem(item) == "Key rejected"
-                                    ? "Key rejected. Replace the key in Connections."
-                                    : "Couldn’t load models. Try again or enter a model ID."
-                            }
+                            if !Task.isCancelled { message = modelLoadFailure(error) }
                         }
                     }.id(source)
                 }
@@ -88,9 +83,17 @@ struct AssistantModelField: View {
                 if let source { model = settings.assistant.model(for: source) }
             }
         }
+        .onChange(of: message) { _, value in
+            if let value { AccessibilityNotification.Announcement(value).post() }
+        }
         .onChange(of: address) {
             loading = false; message = nil
         }
         .padding(22).frame(width: 390)
     }
+}
+
+func modelLoadFailure(_ error: any Error) -> String {
+    if case AssistantError.badKey = error { return "Key rejected. Replace the key in Connections." }
+    return "Couldn’t load models. Try again or enter a model ID."
 }

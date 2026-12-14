@@ -147,6 +147,26 @@ extension ProviderSettingsTests {
         #expect(settings.select(choice))
     }
 
+    @Test("A timeout cannot restore the catalog of a signed-out agent")
+    func signedOutAgent() async throws {
+        let assistant = AssistantSettings(defaults: defaults, keys: keys)
+        let settings = ProviderSettings(assistant: assistant, cleanup: CleanupSettings(defaults: defaults, keys: keys))
+        let choice = ModelSelection(connection: .claudeCode, modelID: "one")
+        let catalog = [ProviderModel(id: "one", name: "One")]
+        try await settings.load(.claudeCode) { catalog }
+        #expect(settings.select(choice))
+        await #expect(throws: ClaudeCodeError.signIn) {
+            try await settings.load(.claudeCode) { throw ClaudeCodeError.signIn }
+        }
+        #expect(settings.problem(.claudeCode) == "Sign in again")
+        await #expect(throws: AssistantError.offline) {
+            try await settings.load(.claudeCode) { throw AssistantError.offline }
+        }
+        #expect(!settings.select(choice))
+        try await settings.load(.claudeCode) { catalog }
+        #expect(settings.select(choice))
+    }
+
     @Test("Profiles use distinct models. Signing out of the inactive plan never chooses a different default.")
     func plans() async throws {
         let fixture = try ChatGPTFixture()
@@ -182,6 +202,13 @@ extension ProviderSettingsTests {
         #expect(assistant.accountIssue == nil && !assistant.isOn)
         #expect(settings.status(.chatGPT(b.id)) == "Signed in")
         #expect(settings.select(second) && assistant.isOn)
+        await #expect(throws: ChatGPTError.usageLimit) {
+            try await accounts.withAccess(to: b.id) { _ -> Void in throw ChatGPTError.usageLimit }
+        }
+        let renewed = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: b.id)
+        #expect(renewed.status == .limited && !assistant.isOn)
+        try await accounts.resume(b.id)
+        #expect(assistant.selection == second && assistant.isOn)
     }
 }
 

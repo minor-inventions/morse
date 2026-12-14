@@ -128,7 +128,7 @@ struct ConnectionDetail: View {
                             try await settings.load(source)
                             message = "Choose a model under Defaults."
                         } catch {
-                            if !Task.isCancelled { message = "Couldn’t load models. Try again or enter a model ID." }
+                            if !Task.isCancelled { message = modelLoadFailure(error) }
                         }
                     }
             }

@@ -99,15 +99,17 @@ public actor ChatGPTAccounts {
         let identity = try await ChatGPTIdentity.verify(
             tokens.identity, clientID: clientID, nonce: attempt.nonce, http: oauth.http)
         try Task.checkCancellation()
+        var saved = Record(clientID: clientID, subject: identity.sub, email: identity.email, tokens: tokens)
         if let id {
             guard !signingOut.contains(id), refreshes[id] == nil else { throw ChatGPTError.unavailable }
             let previous = try record(id)
             guard previous.clientID == clientID, previous.subject == identity.sub else {
                 throw ChatGPTError.invalidIdentity
             }
+            // A question may have hit the limit while the browser was open. Only Resume clears it.
+            if previous.block == .limit { saved.block = .limit }
         }
         let id = id ?? UUID()
-        let saved = Record(clientID: clientID, subject: identity.sub, email: identity.email, tokens: tokens)
         try save(saved, id: id)
         cancelRequests(for: id)
         await changed(saved.profile(id))

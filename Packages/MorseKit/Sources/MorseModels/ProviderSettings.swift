@@ -218,13 +218,16 @@ public final class ProviderSettings {
         if let item = assistant.selectedItem {
             if error == .badKey { rejectKey(item) }
             if error == .badModel {
+                requests[item] = nil
                 if let selected = assistant.selection, selected.connection.requiresCatalog {
                     catalogs[selected.connection]?.removeAll { $0.id == selected.modelID }
                 }
                 issues[item] = "Model unavailable"
             }
             if item == .local && (error == .unreachable || error == .offline) { issues[item] = "Server unavailable" }
-            if case .notSetUp(let message) = error, item.agent {
+            if case .notSetUp(let message) = error, item.agent, let source = connection(item) {
+                requests[item] = nil
+                catalogs[source] = []
                 let missing =
                     item == .claudeCode
                     ? ClaudeCodeError.missing.localizedDescription : AntigravityError.missing.localizedDescription
@@ -299,8 +302,7 @@ public final class ProviderSettings {
         case .anthropic: return canUse(.anthropic)
         case .chatGPT:
             guard profile(source.item)?.status == .ready else { return false }
-        case .antigravity, .claudeCode:
-            guard issues[source.item] != "Not installed", issues[source.item] != "Sign in again" else { return false }
+        case .antigravity, .claudeCode: break
         }
         if let models = catalogs[source] { return models.contains { $0.id == choice.modelID } }
         return assistant.model(for: source) == choice.modelID
@@ -353,8 +355,12 @@ public final class ProviderSettings {
             guard connection(item) == source else { throw error }
             switch error {
             case AssistantError.badKey: rejectKey(item)
-            case AntigravityError.missing, ClaudeCodeError.missing: issues[item] = "Not installed"
-            case AntigravityError.signIn, ClaudeCodeError.signIn: issues[item] = "Sign in again"
+            case AntigravityError.missing, ClaudeCodeError.missing:
+                catalogs[source] = []
+                issues[item] = "Not installed"
+            case AntigravityError.signIn, ClaudeCodeError.signIn:
+                catalogs[source] = []
+                issues[item] = "Sign in again"
             case is ClaudeCodeError, is AntigravityError: issues[item] = error.localizedDescription
             default: issues[item] = item == .local ? "Server unavailable" : "Can’t check right now"
             }
