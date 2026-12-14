@@ -29,4 +29,29 @@ struct UpdateFeedTests {
     @Test func plainHttpIsRefused() {
         #expect(!UpdateFeed(url: "http://example.com/appcast.xml", publicKey: key).isConfigured)
     }
+
+    @Test func betaChecksRequireOptIn() {
+        let stable = "https://example.com/stable.xml"
+        let beta = "https://example.com/beta.xml"
+        let feed = UpdateFeed(url: stable, betaURL: beta, publicKey: key)
+        #expect(feed.hasBeta)
+        #expect(feed.selectedURL(betaEnabled: false) == stable)
+        #expect(feed.selectedURL(betaEnabled: true) == beta)
+    }
+
+    @Test(arguments: [nil, "", "http://example.com/beta.xml"] as [String?])
+    func missingOrInsecureBetaFallsBackToStable(beta: String?) {
+        let stable = "https://example.com/stable.xml"
+        let feed = UpdateFeed(url: stable, betaURL: beta, publicKey: key)
+        #expect(!feed.hasBeta)
+        #expect(feed.selectedURL(betaEnabled: true) == stable)
+    }
+
+    @Test func betaDoesNotActivateUpdatesInAnUnconfiguredBuild() {
+        let beta = "https://example.com/beta.xml"
+        #expect(UpdateFeed(url: nil, betaURL: beta, publicKey: key).selectedURL(betaEnabled: true) == nil)
+        #expect(
+            UpdateFeed(url: "https://example.com/stable.xml", betaURL: beta, publicKey: nil)
+                .selectedURL(betaEnabled: true) == nil)
+    }
 }

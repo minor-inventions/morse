@@ -10,6 +10,7 @@ struct StatusView: View {
     let model: AppModel
     let updates: Updates
     @Environment(\.openWindow) private var openWindow
+    @AppStorage(UpdateFeed.betaUpdatesKey, store: AppDefaults.shared) private var betaUpdates = false
     @State private var selected: RecentDictations.Entry.ID?
     @State private var hovered: RecentDictations.Entry.ID?
     @State private var copied: RecentDictations.Entry.ID?
@@ -45,6 +46,12 @@ struct StatusView: View {
             MenuItem("Open Morse", shortcut: "⌘,") { SettingsWindow.open(with: openWindow, at: .home) }
                 .keyboardShortcut(",")
             if updates.isAvailable {
+                if updates.hasBeta {
+                    Toggle("Get beta updates", isOn: $betaUpdates)
+                        .toggleStyle(.checkbox)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                }
                 MenuItem("Check for Updates…", symbol: "arrow.triangle.2.circlepath") { updates.checkNow() }
             }
             MenuItem("Quit Morse", symbol: "power", shortcut: "⌘Q") { NSApplication.shared.terminate(nil) }

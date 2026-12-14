@@ -10,17 +10,26 @@
 #                                         also puts release notes in the update window: one
 #                                         "- " line per change, in plain words
 #
-# The real thing signs with keys in the release keychain (docs/adr/0015-release-keychain.md).
+# Local releases sign with keys in the release keychain (docs/adr/0015-release-keychain.md).
 # It asks for that keychain's password once, in this terminal or, without one, in macOS's own
 # dialog, and locks the keychain again however the run ends. A password is never taken as an
 # argument or from the environment. --dry-run never touches it.
+# GitHub builds the unsigned archive and signs it in separate steps (ADR 0059).
 set -euo pipefail
+
+# The hosted signing step alone gets these. Keep them out of subprocess
+# environments, including git, preflight tools and build scripts.
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    export -n DEVELOPER_ID_P12_BASE64 DEVELOPER_ID_P12_PASSWORD SPARKLE_EDDSA_PRIVATE_KEY
+    export -n APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER_ID
+fi
 
 TEAM_ID="7V37E9XS66"
 BUNDLE_ID="fyi.savi.morse"
 NOTARY_PROFILE="${MORSE_NOTARY_PROFILE:-morse-notary}"
 RELEASES_REPO="minor-inventions/morse-releases"
 FEED_URL="https://github.com/${RELEASES_REPO}/releases/latest/download/appcast.xml"
+BETA_FEED_URL="https://raw.githubusercontent.com/${RELEASES_REPO}/main/beta/appcast.xml"
 ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input"
 RELEASE_KEYCHAIN="$HOME/Library/Keychains/morse-release.keychain-db"
 KEYCHAIN_LOCK_AFTER=300     # its everyday idle timer, as scripts/release-keychain.sh create sets it
@@ -36,7 +45,12 @@ step() { printf '\n▸ %s\n' "$*"; }
 # its everyday timer back. INT and TERM go through exit so this still runs.
 work=""
 relock=false
+phase=local
+ci_keychain=""
 cleanup() {
+    if [[ -n "$ci_keychain" && -f "$ci_keychain" ]]; then
+        security delete-keychain "$ci_keychain" || true
+    fi
     [ -n "$work" ] && rm -rf "$work"
     if $relock; then
         security set-keychain-settings -l -u -t "$KEYCHAIN_LOCK_AFTER" "$RELEASE_KEYCHAIN" 2>/dev/null || true
@@ -81,13 +95,17 @@ unlock_release_keychain() {
 }
 
 version="${1:-}"
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Give a version like 0.3.0: just release 0.3.0"
+. scripts/release-version.sh
+version_fields "$version" "$(git rev-list --count HEAD)" || fail "Give a version like 0.4.0 or 0.4.0-beta.1"
 shift
 dry_run=false
 notes=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run) dry_run=true ;;
+        --beta-archive|--beta-sign)
+            [[ "$phase" == local ]] || fail "Choose one beta phase"
+            phase="${1#--beta-}" ;;
         --notes)
             [ -n "${2:-}" ] && [ -f "$2" ] || fail "--notes needs a file, like: just release $version --notes notes.md"
             notes="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
@@ -97,6 +115,14 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+if [[ "$phase" != local ]]; then
+    [[ -n "$beta_number" && "$dry_run" == false && -z "$notes" &&
+        "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REPOSITORY:-}" == minor-inventions/morse &&
+        "${GITHUB_REF:-}" == refs/heads/main && "${GITHUB_SHA:-}" == "$(git rev-parse HEAD)" &&
+        "${GITHUB_EVENT_NAME:-}" =~ ^(push|workflow_dispatch)$ ]] || fail "Requires a beta on GitHub main"
+fi
+[[ "$(git rev-parse --is-shallow-repository)" == false ]] || fail "Release builds need full git history"
 
 out="$ROOT/.build/release/$version"
 derived="$ROOT/.build/xcode-dist"
@@ -113,7 +139,7 @@ if [ -n "$(git status --porcelain)" ]; then
     problems+=("The working tree has uncommitted changes. Release from a clean checkout so the build matches a commit.")
 fi
 branch=$(git rev-parse --abbrev-ref HEAD)
-if ! $dry_run && [ "$branch" != "main" ] && [ "${MORSE_RELEASE_ANY_BRANCH:-}" != "1" ]; then
+if [[ "$phase" == local ]] && ! $dry_run && [ "$branch" != "main" ] && [ "${MORSE_RELEASE_ANY_BRANCH:-}" != "1" ]; then
     problems+=("You're on '$branch'. Releases come from main (MORSE_RELEASE_ANY_BRANCH=1 overrides).")
 fi
 if git rev-parse -q --verify "refs/tags/v$version" >/dev/null && \
@@ -121,13 +147,29 @@ if git rev-parse -q --verify "refs/tags/v$version" >/dev/null && \
     problems+=("Tag v$version already exists on another commit. Pick a new version.")
 fi
 
-# The DMG's window is laid out by Finder, at /Volumes/Morse. Asking Finder now brings up
-# macOS's one-time "control Finder" question before the build, not ten minutes in.
-[ -e /Volumes/Morse ] && problems+=("A disk called Morse is mounted. Eject it first: the new DMG mounts there to be laid out.")
-osascript -e 'tell application "Finder" to get name' >/dev/null 2>&1 || \
-    problems+=("This app can't control Finder, which lays out the DMG window. Allow it in System Settings → Privacy & Security → Automation.")
+# Only stable releases use Finder. Hosted runners have no interactive desktop.
+if [[ -z "$beta_number" ]]; then
+    [ -e /Volumes/Morse ] && problems+=("A disk called Morse is mounted. Eject it first.")
+    osascript -e 'tell application "Finder" to get name' >/dev/null 2>&1 ||
+        problems+=("This app can't control Finder. Allow it in System Settings → Privacy & Security → Automation.")
+fi
 
-if $dry_run; then
+work=$(mktemp -d "${TMPDIR:-/tmp}/morse-release.XXXXXX")
+key_args=()
+notary_args=(--keychain-profile "$NOTARY_PROFILE")
+archive="$work/Morse.xcarchive"
+if [[ "$phase" != local ]]; then
+    report_problems
+    archive="$derived/Morse.xcarchive"
+    identity=unsigned
+    if [[ "$phase" == sign ]]; then
+        [[ -d "$archive" && -x "$sparkle_bin/sign_update" ]] || fail "Missing beta archive or Sparkle"
+        . scripts/beta-signing.sh
+        ci_keychain="$work/beta.keychain-db"
+        prepare_beta_keys
+        check_beta_key
+    fi
+elif $dry_run; then
     identity="Apple Development"
     security find-identity -v -p codesigning | grep -q "Apple Development: .*" || \
         problems+=("No Apple Development identity in the Keychain, needed even for a dry run")
@@ -161,7 +203,7 @@ fi
 # come with the package, so fetch it first (seconds once cached). Sparkle looks for the key
 # across the keychain search list; verify above made sure the release keychain is the only
 # place it is.
-if ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
+if [[ "$phase" == local ]] && ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
     xcodegen generate --quiet
     xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -derivedDataPath "$derived" \
         -onlyUsePackageVersionsFromResolvedFile -quiet >/dev/null 2>&1 || true
@@ -173,67 +215,73 @@ if ! $dry_run && [ -n "$public_key" ] && [[ "$public_key" != REPLACE_* ]]; then
 fi
 report_problems
 
-# Build number: commits on this branch. Only ever grows on main, and any release can be
-# traced back to its commit. Sparkle compares this number, not the version string.
-build=$(git rev-list --count HEAD)
 commit=$(git rev-parse --short HEAD)
 echo "  Morse $version (build $build, commit $commit), signing with $identity"
 
 rm -rf "$out" && mkdir -p "$out"
-work=$(mktemp -d "${TMPDIR:-/tmp}/morse-release.XXXXXX")
-
-# ── Update key: the real one from the Keychain, or a throwaway for a dry run ──────────
-key_args=()
 if $dry_run; then
-    # Ed25519 seed → Sparkle's key file (base64 seed) and public key (base64 raw 32 bytes).
-    openssl genpkey -algorithm ed25519 -out "$work/dry.pem" 2>/dev/null
-    openssl pkey -in "$work/dry.pem" -outform DER | tail -c 32 | base64 >"$work/dry.key"
-    public_key=$(openssl pkey -in "$work/dry.pem" -pubout -outform DER | tail -c 32 | base64)
+    # The system LibreSSL cannot generate Ed25519 seeds on every supported Mac.
+    public_key=$(swift - "$work/dry.key" <<'SWIFT'
+import CryptoKit
+import Foundation
+let key = Curve25519.Signing.PrivateKey()
+try key.rawRepresentation.base64EncodedData().write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
+print(key.publicKey.rawRepresentation.base64EncodedString())
+SWIFT
+    )
     key_args=(--ed-key-file "$work/dry.key")
 fi
 
 # ── Build ────────────────────────────────────────────────────────────────────────────
-step "Building Release"
-# Xcode signs with the project's everyday identity (Apple Development). Overriding it here
-# would also hit the packages' resource bundles, which Xcode signs automatically and
-# refuses to give a manual identity. "Signing" below re-signs every piece with $identity.
-xcodegen generate --quiet
-# Exactly the reviewed pins in Package.resolved: a release never picks up a newer Sparkle,
-# KeyboardShortcuts or FluidAudio on its own (docs/security/threat-model.md, section 9).
-xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-    -derivedDataPath "$derived" -archivePath "$work/Morse.xcarchive" -quiet archive \
-    -onlyUsePackageVersionsFromResolvedFile \
-    MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" \
-    MORSE_UPDATE_FEED="$FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
-    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
+if [[ "$phase" != sign ]]; then
+    step "Building Release"
+    xcodegen generate --quiet
+    # Hosted Macs have no Apple Development identity. Sign inside-out below.
+    archive_flags=()
+    if [[ -n "$beta_number" ]]; then archive_flags=(CODE_SIGNING_ALLOWED=NO); fi
+    xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
+        -derivedDataPath "$derived" -archivePath "$archive" -quiet archive \
+        -onlyUsePackageVersionsFromResolvedFile \
+        MARKETING_VERSION="$short_version" CURRENT_PROJECT_VERSION="$build" \
+        MORSE_UPDATE_FEED="$FEED_URL" MORSE_BETA_UPDATE_FEED="$BETA_FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
+        CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO ${archive_flags[@]+"${archive_flags[@]}"}
+    if [[ "$phase" == archive ]]; then exit 0; fi
+fi
 
 [ -x "$sparkle_bin/sign_update" ] || fail "Sparkle's tools are missing from $sparkle_bin"
 
 step "Signing"
 app="$work/Morse.app"
-ditto "$work/Morse.xcarchive/Products/Applications/Morse.app" "$app"
+ditto "$archive/Products/Applications/Morse.app" "$app"
 # Xcode signs Morse but leaves Sparkle's helpers with Sparkle's own signature. Sign every
 # piece inside-out with our identity and the hardened runtime, as Sparkle's docs say for a
 # non-sandboxed app, then Morse itself last with its entitlements.
 keychain_flags=()
 $dry_run || keychain_flags=(--keychain "$RELEASE_KEYCHAIN")
 sign_flags=(--force --sign "$identity" --options runtime ${keychain_flags[@]+"${keychain_flags[@]}"})
-$dry_run || sign_flags+=(--timestamp)
+timestamp=--timestamp
+if $dry_run; then timestamp=--timestamp=none; fi
+sign_flags+=("$timestamp")
 sparkle="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
 codesign "${sign_flags[@]}" "$sparkle/XPCServices/Installer.xpc"
 codesign "${sign_flags[@]}" --preserve-metadata=entitlements "$sparkle/XPCServices/Downloader.xpc"
 codesign "${sign_flags[@]}" "$sparkle/Autoupdate"
 codesign "${sign_flags[@]}" "$sparkle/Updater.app"
 codesign "${sign_flags[@]}" "$app/Contents/Frameworks/Sparkle.framework"
+# With CODE_SIGNING_ALLOWED=NO Xcode leaves ONNX Runtime ad hoc signed.
+if [[ -n "$beta_number" ]]; then
+    codesign "${sign_flags[@]}" "$app/Contents/Frameworks/onnxruntime.framework"
+fi
 codesign "${sign_flags[@]}" --entitlements App/Morse.entitlements "$app"
 
 # ── Check the signature before Apple does ─────────────────────────────────────────────
 step "Checking the app's signature"
 info="$app/Contents/Info.plist"
 [ "$(plutil -extract CFBundleIdentifier raw "$info")" = "$BUNDLE_ID" ] || fail "Bundle id is not $BUNDLE_ID"
-[ "$(plutil -extract CFBundleShortVersionString raw "$info")" = "$version" ] || fail "Info.plist version is not $version"
+[ "$(plutil -extract CFBundleShortVersionString raw "$info")" = "$short_version" ] || fail "Info.plist version is not $short_version"
 [ "$(plutil -extract CFBundleVersion raw "$info")" = "$build" ] || fail "Info.plist build is not $build"
 [ "$(plutil -extract SUFeedURL raw "$info")" = "$FEED_URL" ] || fail "Info.plist has the wrong update feed"
+[ "$(plutil -extract MorseBetaUpdateFeed raw "$info")" = "$BETA_FEED_URL" ] || fail "Info.plist has the wrong beta feed"
 [ "$(plutil -extract SUPublicEDKey raw "$info")" = "$public_key" ] || fail "Info.plist has the wrong update key"
 codesign --verify --deep --strict "$app" || fail "codesign --verify failed"
 
@@ -259,11 +307,11 @@ echo "  Signed by team $TEAM_ID, hardened runtime everywhere, entitlements: $key
 
 notarize() {  # $1: file to submit (zip or dmg)
     local result id
-    result=$(xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json) || true
+    result=$(xcrun notarytool submit "$1" "${notary_args[@]}" --wait --output-format json) || true
     id=$(plutil -extract id raw - <<<"$result" 2>/dev/null || true)
     if [ "$(plutil -extract status raw - <<<"$result" 2>/dev/null || true)" != "Accepted" ]; then
         echo "$result" >&2
-        [ -n "$id" ] && xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" >&2 || true
+        [ -n "$id" ] && xcrun notarytool log "$id" "${notary_args[@]}" >&2 || true
         fail "Apple did not accept $(basename "$1") for notarization (log above)"
     fi
     echo "  Accepted ($id)"
@@ -287,6 +335,9 @@ dmg="$out/Morse.dmg"
 mkdir -p "$work/dmg/.background"
 ditto "$app" "$work/dmg/Morse.app"
 ln -s /Applications "$work/dmg/Applications"
+if [[ -n "$beta_number" ]]; then
+    hdiutil create -quiet -volname Morse -srcfolder "$work/dmg" -fs HFS+ -format UDZO -ov "$dmg"
+else
 tiffutil -cathidpicheck scripts/dmg/background.png scripts/dmg/background@2x.png \
     -out "$work/dmg/.background/background.tiff" 2>/dev/null
 megabytes=$(( $(du -sm "$work/dmg" | cut -f1) + 20 ))
@@ -324,7 +375,8 @@ rm -rf "$mount/.fseventsd"
 sync
 hdiutil detach -quiet "$mount" || { sleep 2; hdiutil detach -quiet -force "$mount"; }
 hdiutil convert -quiet "$work/rw.dmg" -format UDZO -imagekey zlib-level=9 -ov -o "$dmg"
-codesign --sign "$identity" ${keychain_flags[@]+"${keychain_flags[@]}"} --timestamp "$dmg"
+fi
+codesign --sign "$identity" ${keychain_flags[@]+"${keychain_flags[@]}"} "$timestamp" "$dmg"
 
 if ! $dry_run; then
     step "Notarizing the DMG"
@@ -356,6 +408,8 @@ print("<description><![CDATA[" + body + "]]></description>")
 ' "$notes")
 fi
 min_macos=$(plutil -extract LSMinimumSystemVersion raw "$info") || fail "Info.plist has no LSMinimumSystemVersion"
+channel=""
+[ -z "$beta_number" ] || channel='<sparkle:channel>beta</sparkle:channel>'
 cat >"$out/appcast.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -367,6 +421,7 @@ cat >"$out/appcast.xml" <<EOF
             <sparkle:version>$build</sparkle:version>
             <sparkle:shortVersionString>$version</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>$min_macos</sparkle:minimumSystemVersion>
+            $channel
             $description
             <enclosure url="https://github.com/$RELEASES_REPO/releases/download/v$version/Morse.dmg"
                 type="application/octet-stream" $enclosure_sig/>
@@ -388,14 +443,19 @@ if $dry_run; then
     echo
     echo "  DRY RUN: Apple Development signature, not notarized, throwaway update key."
     echo "  Don't hand this DMG to anyone."
+elif [[ "$phase" == sign ]]; then
+    echo "  Beta verified. No release or feed was published."
 else
     notes_flag=""
+    prerelease_flag=""
     [ -n "$notes" ] && notes_flag=" --notes-file \"$notes\""
+    [ -z "$beta_number" ] || prerelease_flag=" --prerelease"
     cat <<EOF
 
   Nothing has been uploaded. To publish (docs/RELEASING.md, "Publish"):
     git tag v$version $commit && git push origin v$version
-    gh release create v$version --repo $RELEASES_REPO --title "Morse $version"$notes_flag \\
+    gh release create v$version --repo $RELEASES_REPO --title "Morse $version"$notes_flag$prerelease_flag \\
         "$dmg" "$out/appcast.xml"
 EOF
+    echo "  Before changing the beta feed, compare build numbers (docs/RELEASING.md)."
 fi

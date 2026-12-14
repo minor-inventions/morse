@@ -11,7 +11,7 @@ Copies installed from that DMG check for updates about once a day and offer the 
 
 ## One-time setup (Savi)
 
-Each step leaves a secret in your Keychain and nowhere else. None of them go in chat, in a
+These steps set up signing on the release Mac. None of them go in chat, in a
 file in the repo, or to an agent. `just release` checks all of these first and tells you which
 are missing. Steps 1 and 3 put their keys in the login keychain; the next section moves them
 into the release keychain, which is where `just release` looks.
@@ -200,7 +200,7 @@ one with step 2.
 
 ## Copies of the keys in GitHub
 
-Beta releases will be built by GitHub Actions, which can't type the release keychain's
+The beta workflow runs on GitHub Actions, which can't type the release keychain's
 password. So copies of the keys live as secrets in the `beta-release` environment of
 `minor-inventions/morse`, which only jobs on `main` can use, and `main` takes changes only
 through pull requests. Why, and what a leak would cost: `docs/adr/0048-copies-of-the-release-keys-live-in-a-github-envi.md`.
@@ -271,11 +271,41 @@ into chat; the commands send each value straight to GitHub. No agent runs these.
 github.com, then repeat steps 3 and 4. Talk to an agent before revoking the Developer ID
 identity, and see ADR 0048 for the update key, which can't simply be swapped.
 
-## Each release
+## Beta builds
+
+**Test without publishing.** Run **Morse beta → Run workflow** on `main`. This uses
+hosted Mac minutes and submits the signed app and disk image to Apple for notarization.
+The run checks the stapled tickets, Gatekeeper, the update key, the feed signature and
+the download signature. The manual run never receives the publishing token, creates
+a tag or release, or uploads a build artifact. The runner discards the files.
+
+For a local rehearsal, `scripts/test-beta.sh` checks the publish rules offline.
+`just release 0.4.0-beta.1 --dry-run` builds the plain beta disk image with
+a development signature and a throwaway update key. Neither needs the release keychain.
+Local production signing still requires the keychain setup above. A login keychain
+alone will fail that check even if the hosted test passes.
+
+**Automatic betas are off by default.** After approval to publish, set the repository
+Actions variable `MORSE_AUTO_BETA` to `enabled`. Remove it to stop future builds.
+Only pushes to `main` can publish. The workflow names each prerelease
+`0.4.0-beta.N`, where N is the full commit count. Update the version prefix in
+`.github/workflows/beta.yml` when starting the next series. The public DMG and signed
+appcast go to a prerelease on `minor-inventions/morse-releases`. Once uploaded,
+the signed appcast replaces `beta/appcast.xml` on that repository's main branch.
+A stale job refuses to overwrite a newer feed. If the feed write fails after upload,
+check the existing prerelease and restore its original signed appcast only if newer.
+Never replace a published DMG with a rebuild.
+
+**Trying the first beta.** Install the first prerelease DMG manually or wait for a
+stable build containing the setting. Turn on **Get beta updates** in the popover.
+Turning it off resumes stable checks. Sparkle never downgrades an installed build.
+Make sure the beta feed exists before distributing a stable build with the setting.
+
+## Each stable release
 
 1. Be on `main`, up to date, with nothing uncommitted.
 2. Pick the version. `0.3.0` for the first tester build, then `0.3.1` for fixes, `0.4.0` for
-   a new feature. The build number is the count of commits on `main`, set for you; Sparkle
+   a new feature. The build number is the count of commits on `main` followed by `.99` for stable or `.1` for beta. Sparkle
    compares that number, so never release from an older commit than the last release.
 3. Score it. With nobody using the Mac for about six minutes (the live part presses keys
    and types into TextEdit), cleanup on in Settings, and no password field focused in any
@@ -316,6 +346,12 @@ identity, and see ADR 0048 for the update key, which can't simply be swapped.
 6. Publish with the two commands it printed: a git tag on `minor-inventions/morse`, and a
    GitHub release on `minor-inventions/morse-releases` with `Morse.dmg` and `appcast.xml`. Copies already out there see
    it within a day, or right away with "Check for Updates…".
+
+7. If the new stable build is newer than the beta feed, copy its signed `appcast.xml`
+   unchanged to `beta/appcast.xml` on `minor-inventions/morse-releases` too. Compare
+   the numeric components of `sparkle:version` first. Use the GitHub contents API with
+   the blob SHA you just read. On a conflict, read the feed and compare again before
+   retrying so a concurrent beta cannot be overwritten.
 
 The download link for the landing page and for testers never changes:
 `https://github.com/minor-inventions/morse-releases/releases/latest/download/Morse.dmg`
