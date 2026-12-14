@@ -58,6 +58,25 @@ import Testing
         #expect(!ScreenFocus.applying(nil, to: screen).described.contains("total(40"))
     }
 
+    @Test("A full window keeps the selection and outlines it only on the model's picture")
+    func crowdedSelection() throws {
+        let image = try #require(NumberedPicture.jpeg(Self.blank()))
+        let label = String(repeating: "x", count: Screen.Limits.characters / Screen.Limits.elements)
+        let items = (1...Screen.Limits.elements).map {
+            Screen.Element(id: $0, role: "Button", label: label, frame: field)
+        }
+        var screen = Screen(app: "Code", window: window, elements: items, picture: image)
+        screen.selection = .init(id: 0, role: "UserFocus", label: "total(40, .pickup)", frame: field)
+        let focused = ScreenFocus.applying(.point(CGPoint(x: -862, y: 253)), to: screen)
+        #expect(focused.described.contains("selected ["))
+        #expect(focused.elements.last?.label == screen.selection?.label)
+        #expect(focused.elements.count <= Screen.Limits.elements && focused.cut)
+        #expect(focused.elements.reduce(0) { $0 + $1.label.count } <= Screen.Limits.characters)
+        #expect(focused.sentPicture != image && focused.picture == image)
+        screen.elements = []
+        #expect(ScreenFocus.applying(nil, to: screen).sentPicture != image)
+    }
+
     @Test("An unlabeled region can be marked by its own number, without raw model coordinates")
     func region() async throws {
         let image = try #require(NumberedPicture.jpeg(Self.blank()))

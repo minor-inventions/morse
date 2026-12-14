@@ -40,10 +40,16 @@ public struct TestReport: Sendable {
 
         /// Treat diagnostic paths as hints. Never resolve or open a path from the log.
         public func location(in files: [CodingSource]) -> (file: CodingSource, line: Int)? {
-            guard let match = detail.firstMatch(of: #/([^/\s:]+\.[A-Za-z0-9]+):(\d+):/#),
+            guard let match = detail.firstMatch(of: #/([^\s:]+\.[A-Za-z0-9]+):(\d+):/#),
                 let line = Int(match.2), line > 0
             else { return nil }
-            let choices = files.filter { $0.file.lastPathComponent == match.1 }
+            let path = String(match.1)
+            let choices = files.filter { source in
+                if path.hasPrefix("/") { return source.file.path == path }
+                if !path.contains("/") { return source.file.lastPathComponent == path }
+                // Swift Testing often prints a module and filename instead of a project-relative path.
+                return source.path == path || source.path.hasSuffix("/" + path)
+            }
             guard choices.count == 1, let file = choices.first else { return nil }
             return (file, line)
         }

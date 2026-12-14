@@ -124,7 +124,7 @@ extension AppModel {
     /// Never follow the user into another window. An explicit Continue Here binds
     /// the next request to that window after a new privacy check.
     private func pauseGuidance() {
-        guard let state = guidance.guide?.state, state == .waiting || state == .armed else {
+        guard let state = guidance.guide?.state, state == .waiting || state == .armed || state == .checking else {
             return endConversation(.frontApp)
         }
         guidance.guide?.pause()
@@ -168,24 +168,29 @@ extension AppModel {
     /// Run after the asynchronous look and before constructing a provider request.
     /// No fresh evidence means no model call and no claim of progress.
     func prepareCheck(_ seen: Screen?) -> Bool {
-        guard guidance.guide?.checking == true, guidance.window?.isCurrent == true,
-            guidance.revision == assistant.selectionRevision
-        else {
+        guard guidance.guide?.checking == true, guidance.revision == assistant.selectionRevision else {
             stopAnswer(ending: true)
             return false
         }
-        guard let seen, let earlier = guidance.evidence, Walkthrough.Evidence(seen).changed(from: earlier) else {
+        let current = guidance.window?.isCurrent == true
+        if current, let seen, let earlier = guidance.evidence, Walkthrough.Evidence(seen).changed(from: earlier) {
+            return true
+        }
+        activeAnswer = nil
+        phase = .idle
+        answerEnded()
+        stopCanceller()
+        if current {
             guidance.notice = seen == nil ? "Window unavailable" : "No visible change"
             guidance.guide?.retry()
-            activeAnswer = nil
-            phase = .idle
             status = guidance.notice ?? "Check again."
-            answerEnded()
-            stopCanceller()
             showGuidance()
-            return false
+        } else {
+            guidance.notice = nil
+            status = "Walkthrough paused"
+            pauseGuidance()
         }
-        return true
+        return false
     }
 
     /// The user spoke again. A new app starts a fresh conversation unless they explicitly

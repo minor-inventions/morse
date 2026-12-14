@@ -31,7 +31,7 @@ public struct Walkthrough: Sendable {
     }
 
     public mutating func pause() {
-        if state == .waiting || armed { state = .paused }
+        if state == .waiting || armed || checking { state = .paused }
     }
 
     public mutating func retry() {

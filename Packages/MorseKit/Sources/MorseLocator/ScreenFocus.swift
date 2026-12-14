@@ -18,8 +18,7 @@ public enum ScreenFocus {
         var screen = original
         screen.selection = nil
         if var selection = original.selection, !Scene.isSecret(selection), allows(selection.frame, on: screen),
-            screen.elements.count < Screen.Limits.elements,
-            screen.elements.reduce(selection.label.count, { $0 + $1.label.count }) <= Screen.Limits.characters
+            let window = screen.window, selection.label.count <= Screen.Limits.perLabel
         {
             if case .circle = gesture {
                 // Only a valid, deliberate loop can override selected text.
@@ -27,9 +26,15 @@ public enum ScreenFocus {
                 if circled.focusHint != nil { return circled }
             }
             selection.id = (screen.elements.map(\.id).max() ?? 0) + 1
+            var count = screen.elements.reduce(selection.label.count) { $0 + $1.label.count }
+            while screen.elements.count >= Screen.Limits.elements || count > Screen.Limits.characters {
+                // Preserve secure-field geometry and the IDs already drawn on a numbered picture.
+                guard let index = screen.elements.lastIndex(where: { !Scene.isSecret($0) }) else { return screen }
+                count -= screen.elements.remove(at: index).label.count
+                screen.cut = true
+            }
             screen.elements.append(selection)
-            screen.focusHint = "The user selected [\(selection.id)]. Use it for 'this' when relevant."
-            return screen
+            return focused(screen, window: window, box: selection.frame, hint: "The user selected [\(selection.id)].")
         }
         guard let gesture, let window = screen.window, !window.isEmpty else { return screen }
         let box: CGRect
@@ -74,8 +79,13 @@ public enum ScreenFocus {
                 ids = related.isEmpty ? "the marked area" : related
             }
         }
-        var hint = "The user \(verb) \(ids) while asking."
-        if let copy = screen.sentPicture, let ring = annotate(copy, window: window, focus: focus) {
+        return focused(result, window: window, box: focus, hint: "The user \(verb) \(ids) while asking.")
+    }
+
+    private static func focused(_ screen: Screen, window: CGRect, box: CGRect, hint: String) -> Screen {
+        var result = screen
+        var hint = hint
+        if let copy = screen.sentPicture, let ring = annotate(copy, window: window, focus: box) {
             result.forBrain = ring
             hint += " The orange outline on the picture shows that location."
         }

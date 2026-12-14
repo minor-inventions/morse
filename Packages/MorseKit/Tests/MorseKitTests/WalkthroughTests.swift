@@ -43,6 +43,18 @@ import Testing
         #expect(guide.instruction.contains("Return to Edit."))
     }
 
+    @Test("Changing windows during a check pauses it and ignores the old result")
+    func pausedDuringCheck() {
+        var guide = Walkthrough(goal: "Save", firstStep: "Click Save.")
+        guide.start()
+        #expect(guide.request(.button) == true)
+        guide.pause()
+        guide.heard("Done.", cues: [.complete])
+        #expect(guide.state == .paused && guide.step == 1)
+        #expect(guide.request(.button) == false)
+        #expect(guide.request(.continueHere) == true)
+    }
+
     @Test("Model tags outside a check cannot advance a guide or declare success")
     func completion() {
         var guide = Walkthrough(goal: "Export it", firstStep: "Open File.")

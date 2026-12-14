@@ -65,7 +65,8 @@ struct SampleProject {
         #expect(throws: CodingError.stale) { try change.apply(references: [reference]) }
         try change.source.verify()
         try change.apply()
-        try change.verifyApplied()
+        let tested = try change.verifyApplied()
+        #expect(tested.contents == change.updated && tested.file == change.source.file)
         try Data("let result = 5".utf8).write(to: project.file)
         #expect(throws: CodingError.stale) { try change.verifyApplied() }
         #expect(throws: CodingError.stale) { try change.undo() }

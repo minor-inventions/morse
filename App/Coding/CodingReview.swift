@@ -207,15 +207,15 @@ final class CodingReview: Identifiable {
     func revise(includeFailures: Bool = false) {
         guard work == nil, let project else { return }
         do {
-            let current = try source.map { try CodingSource(project: project, file: $0.file) }
-            let context = try references.map { try CodingSource(project: project, file: $0.file) }
-            if includeFailures, let report, !report.failures.isEmpty {
+            if includeFailures {
+                guard let report, !report.failures.isEmpty else { return }
+                source = try verifyFiles()
                 let failures = report.failures.prefix(5).map { $0.excerpt(in: project) }
                 brief += "\n\nFailing tests\n" + failures.joined(separator: "\n")
-            }
-            source = current
-            references = context
-            if !includeFailures {
+            } else {
+                let current = try source.map { try CodingSource(project: project, file: $0.file) }
+                references = try references.map { try CodingSource(project: project, file: $0.file) }
+                source = current
                 report = nil
                 if applied { undoable = nil }
             }
@@ -224,7 +224,11 @@ final class CodingReview: Identifiable {
             baseline = nil
             problem = nil
             section = .brief
-        } catch { problem = error.localizedDescription }
+        } catch {
+            report = nil
+            baseline = nil
+            problem = error.localizedDescription
+        }
     }
 
     func runTests() {
@@ -240,9 +244,11 @@ final class CodingReview: Identifiable {
         }
     }
 
-    private func verifyFiles() throws {
-        if applied { try proposal?.verifyApplied() } else { try source?.verify() }
+    @discardableResult private func verifyFiles() throws -> CodingSource? {
         try references.forEach { try $0.verify() }
+        if applied, let proposal { return try proposal.verifyApplied() }
+        try source?.verify()
+        return source
     }
 
     func readResult() {

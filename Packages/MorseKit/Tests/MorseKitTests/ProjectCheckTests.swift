@@ -44,10 +44,21 @@ import Testing
         let project = try SampleProject()
         defer { project.close() }
         let report = TestReport(
-            output: "✘ Test pickup() recorded an issue at Shop/Checkout.swift:2:5: mismatch", exit: 1)
+            output: "✘ Test pickup() recorded an issue at Checkout.swift:2:5: mismatch", exit: 1)
         let failure = try #require(report.failures.first)
         #expect(try failure.location(in: [project.source])?.line == 2)
         #expect(failure.location(in: []) == nil)
+        let nested = project.root.appending(path: "Sources/Shop/Checkout.swift")
+        try FileManager.default.createDirectory(
+            at: nested.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("let total = 40".utf8).write(to: nested)
+        let source = try CodingSource(project: project.root, file: nested)
+        let module = TestReport(
+            output: "✘ Test pickup() recorded an issue at Shop/Checkout.swift:2:5: mismatch", exit: 1)
+        #expect(module.failures.first?.location(in: [source])?.line == 2)
+        let other = TestReport(output: "Tests/Checkout.swift:7: error: -[Shop testA] : failed", exit: 1)
+        #expect(other.failures.first?.location(in: [source]) == nil)
+        #expect(try failure.location(in: [source, project.source]) == nil)
         let test = TestReport(output: "Other.swift:7: error: -[Shop testA] : failed", exit: 1)
         #expect(try test.failures.first?.location(in: [project.source]) == nil)
         let absolute = TestReport(output: "\(project.file.path):7: error: -[Shop testA] : failed", exit: 1)

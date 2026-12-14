@@ -533,8 +533,16 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   model ID to match the CLI’s confirmation and disables automatic fallback before
   writing a prompt. A listed model alone does not establish a login or access.
   The same trust in the executable and its updates applies.
+- *Codex* (proposed ADR 0058). The installed CLI sends the finished question,
+  recent conversation and allowed window context to OpenAI through its current
+  ChatGPT login. Switching CLI accounts can share follow-ups with the new account.
+  Codex can include its global instructions. Morse rejects project instructions,
+  API-key logins and model substitutions. Before sending user input it checks
+  the CLI configuration, the ephemeral thread's read-only sandbox, the empty
+  environment list and the disabled tool servers. These checks rely on the
+  installed CLI reporting its settings accurately.
 - *Coding review* (proposed ADR 0057). A separate user action shares the visible
-  brief, notes and selected files through the installed Claude Code account.
+  brief, notes and selected files through the chosen Claude Code or Codex account.
   These can contain secrets or misleading instructions. File mentions are escaped,
   tools stay disabled and replies specify exact replacements in one approved file.
   Applying and undoing both check the current contents. Local notes are owner-only,

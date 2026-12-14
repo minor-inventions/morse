@@ -131,8 +131,7 @@ Try “Why does pickup cost extra? Point to the line and compare both totals.”
 Morse can start speaking and drawing as the answer arrives. Press Esc to stop.
 Codex gets window text and recent conversation, plus a picture if you enable it.
 Codex includes its global instructions. End the conversation before switching CLI accounts.
-Codex can explain and draw
-without access to your project or action tools.
+Codex can explain and draw without access to your project or action tools.
 [How Morse runs Codex](docs/adr/0058-stream-codex-answers-and-review-edits-on-the-mac.md).
 
 **Ask Antigravity by voice.** Install [Google’s Antigravity CLI](https://antigravity.google/docs/cli/getting-started/).
@@ -249,8 +248,10 @@ settings. What was on screen is never kept
 A woken question doesn't wait out the 2-second pause dictation uses: a small model on your Mac
 (Pipecat's Smart Turn, 8.7 MB, in the app) listens to how you finished, and if it heard a
 finished question, Morse answers after half a second of quiet. A question that trails off
-("and um…") still gets the full 2 seconds. Antigravity, Codex and Claude Code wait for the finished
-question and skip the screen. For other providers, once Morse hears "ask", it reads the screen and
+("and um…") still gets the full 2 seconds. Antigravity, Codex and Claude Code wait for
+the finished question. Antigravity and Claude Code skip the screen. Codex receives
+the front window’s text and, if enabled, a picture. For other providers, once Morse
+hears "ask", it reads the screen and
 opens the connection to your cloud brain while you're still talking, and it starts speaking
 at the answer's first comma. The question itself goes to the brain in the pause where it was
 heard finished, about 0.3 s before the turn ends; if you keep talking, that request is

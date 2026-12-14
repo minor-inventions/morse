@@ -65,10 +65,11 @@ public struct CodingSource: Sendable {
 
     public func verify() throws { try verify(contents) }
 
-    fileprivate func verify(_ expected: String) throws {
+    @discardableResult fileprivate func verify(_ expected: String) throws -> CodingSource {
         guard let fresh = try? Self(project: project, file: file),
             fresh.file == file, fresh.mode == mode, fresh.contents.utf8.elementsEqual(expected.utf8)
         else { throw CodingError.stale }
+        return fresh
     }
 
     /// Write next to the destination. Check its identity and all bytes immediately
@@ -145,7 +146,8 @@ public struct CodingProposal: Sendable {
         updated = proposed
     }
 
-    public func verifyApplied() throws { try source.verify(updated) }
+    /// A follow-up brief can reuse exactly the bytes that were tested, without reopening the file.
+    @discardableResult public func verifyApplied() throws -> CodingSource { try source.verify(updated) }
     public func apply(references: [CodingSource] = []) throws {
         try references.forEach { try $0.verify() }
         try source.replace(source.contents, with: updated)
