@@ -9,7 +9,8 @@ struct UpdateFeedTests {
 
     @Test func aReleaseBuildWithFeedAndKeyChecks() {
         let feed = UpdateFeed(
-            url: "https://github.com/minor-inventions/morse-releases/releases/latest/download/appcast.xml", publicKey: key)
+            url: "https://github.com/minor-inventions/morse-releases/releases/latest/download/appcast.xml",
+            publicKey: key)
         #expect(feed.isConfigured)
     }
 
