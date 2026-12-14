@@ -95,6 +95,7 @@ run guards ok "" scripts/from-main.sh scripts/guards.sh
 run file-size ok "" scripts/from-main.sh scripts/file-size-ratchet.sh
 run package-resolved ok "" scripts/resolved-guard.sh
 run guardrails ok "" scripts/test-guardrails.sh
+run beta ok "" scripts/test-beta.sh
 # A fresh worktree borrows the package downloads another checkout already has (no network).
 scripts/seed-packages.sh >/dev/null
 run tests tests_summary "$test_filter" bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions'

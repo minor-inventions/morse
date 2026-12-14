@@ -73,3 +73,5 @@ assistant can see and when it checks a step. [Coding review](adr/0057-reviewed-c
 covers sharing files, applying changes and running tests.
 [Codex](adr/0058-stream-codex-answers-and-review-edits-on-the-mac.md) covers streaming
 and the installed CLI’s ChatGPT login.
+The [beta proposal](adr/0059-morse-builds-signed-opt-in-betas-from-main.md)
+covers opt-in updates, hosted signing and the switch that enables publishing.
