@@ -144,7 +144,7 @@ private struct TestAgent {
             text: "How often?", screen: screen, capabilities: Capabilities(cloud: true, actions: true))
         question.history = [Exchange(question: "What do seedlings need?", answer: "Water.")]
         question.round = ToolRound(text: "PrivateTool", calls: [], results: ["PrivateResult"])
-        let assistant = AntigravityAssistant(name: "b", client: agent.client)
+        let assistant = AgentAssistant(name: "b", client: agent.client)
         var events: [AssistantEvent] = []
         for try await event in assistant.events(question) { events.append(event) }
         #expect(events == [.text("Twice "), .text("a week.")])
@@ -176,7 +176,7 @@ private struct TestAgent {
             receive
             """)
         defer { agent.remove() }
-        let assistant = AntigravityAssistant(name: model, client: agent.client)
+        let assistant = AgentAssistant(name: model, client: agent.client)
         await #expect(throws: AssistantError.badModel) {
             for try await _ in assistant.answer(Question(text: "Don't send this.")) {}
         }
@@ -199,7 +199,7 @@ private struct TestAgent {
             receive
             """)
         defer { agent.remove() }
-        let assistant = AntigravityAssistant(name: "a", client: agent.client)
+        let assistant = AgentAssistant(name: "a", client: agent.client)
         await #expect(throws: AssistantError.refused) {
             for try await _ in assistant.answer(Question(text: "Question")) {}
         }
@@ -217,7 +217,7 @@ private struct TestAgent {
             """)
         defer { agent.remove() }
         let (heard, first) = AsyncStream<Void>.makeStream()
-        let assistant = AntigravityAssistant(name: "a", client: agent.client)
+        let assistant = AgentAssistant(name: "a", client: agent.client)
         let pending = Task {
             defer { first.finish() }
             for try await _ in assistant.events(Question(text: "Question")) { first.finish() }
@@ -262,7 +262,7 @@ private struct TestAgent {
             echo '\(response)'
             """)
         defer { agent.remove() }
-        let assistant = AntigravityAssistant(name: "a", client: agent.client)
+        let assistant = AgentAssistant(name: "a", client: agent.client)
         await #expect(throws: AssistantError.cutOff) {
             for try await _ in assistant.answer(Question(text: "Question")) { Issue.record("Unexpected text") }
         }
@@ -305,7 +305,7 @@ private struct TestAgent {
             echo '{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}'
             """)
         defer { agent.remove() }
-        let assistant = AntigravityAssistant(name: "second", client: agent.client)
+        let assistant = AgentAssistant(name: "second", client: agent.client)
         let answer = try await assistant.answer(Question(text: "Question")).reduce("", +)
         #expect(answer == "Yes.")
         let choice = try #require(try agent.requests().first { $0["method"] as? String == "session/set_model" })
@@ -357,7 +357,7 @@ private struct TestAgent {
                 echo '{"id":3,"jsonrpc":"2.0","error":{"code":\(code),"message":"private"}}'
                 """)
             defer { agent.remove() }
-            let assistant = AntigravityAssistant(name: "b", client: agent.client)
+            let assistant = AgentAssistant(name: "b", client: agent.client)
             await #expect(throws: expected) {
                 for try await _ in assistant.answer(Question(text: "Question")) {}
             }
@@ -374,7 +374,7 @@ private struct TestAgent {
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"one","update":{"sessionUpdate":"config_option_update","configOptions":[{"type":"select","id":"model","currentValue":"b"}]}}}'
             """)
         defer { agent.remove() }
-        let assistant = AntigravityAssistant(name: "a", client: agent.client)
+        let assistant = AgentAssistant(name: "a", client: agent.client)
         await #expect(throws: AssistantError.badModel) {
             for try await _ in assistant.answer(Question(text: "Question")) {}
         }
@@ -386,7 +386,7 @@ private struct TestAgent {
         defer { agent.remove() }
         let profile = agent.root.appending(path: "profile")
         try Data().write(to: profile)
-        let assistant = AntigravityAssistant(name: "a", client: agent.client)
+        let assistant = AgentAssistant(name: "a", client: agent.client)
         await #expect(throws: AssistantError.unreachable) {
             for try await _ in assistant.answer(Question(text: "Question")) {}
         }

@@ -3,11 +3,11 @@ import Foundation
 /// Agent Client Protocol v1, one request at a time over the installed CLI's standard streams.
 final class AntigravitySession {
     private typealias Object = [String: Any]
-    private let pipe: AntigravityProcess
+    private let pipe: AgentProcess
     private let workspace: URL
     private var nextID = 0
 
-    init(pipe: AntigravityProcess, workspace: URL) throws {
+    init(pipe: AgentProcess, workspace: URL) throws {
         self.pipe = pipe
         self.workspace = workspace
         let hello = try request(
@@ -35,21 +35,12 @@ final class AntigravitySession {
     func start() throws -> Session {
         let result = try request("session/new", ["cwd": workspace.path, "mcpServers": []])
         guard let id = result["sessionId"] as? String, !id.isEmpty else { throw AntigravityError.incompatible }
-        var seen = Set<String>()
-        var names = Set<String>()
-        func model(_ value: Any?, _ label: Any?) -> ProviderModel? {
-            guard let key = value as? String, !key.isEmpty, key == key.trimmingCharacters(in: .whitespacesAndNewlines),
-                seen.insert(key).inserted
-            else { return nil }
-            let title = (label as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let name = title.isEmpty ? key : title
-            return ProviderModel(id: key, name: names.insert(name).inserted ? name : "\(name) (\(key))")
-        }
+        var list = AgentModelList()
         if let config = modelOption(result), let key = config["id"] as? String,
             let choices = config["options"] as? [Object]
         {
             let models = choices.flatMap { $0["options"] as? [Object] ?? [$0] }.compactMap {
-                model($0["value"], $0["name"])
+                list.model($0["value"], $0["name"])
             }
             return Session(id: id, models: models, selected: config["currentValue"] as? String, configID: key)
         }
@@ -57,7 +48,7 @@ final class AntigravitySession {
         guard let legacy = result["models"] as? Object, let choices = legacy["availableModels"] as? [Object] else {
             throw AntigravityError.incompatible
         }
-        let models = choices.compactMap { model($0["modelId"], $0["name"]) }
+        let models = choices.compactMap { list.model($0["modelId"], $0["name"]) }
         return Session(id: id, models: models, selected: legacy["currentModelId"] as? String, configID: nil)
     }
 
@@ -68,7 +59,7 @@ final class AntigravitySession {
         }
     }
 
-    func ask(_ question: Question, model: String, receive: (String) -> Void) throws {
+    func ask(_ prompt: String, model: String, receive: (String) -> Void) throws {
         let session = try start()
         guard session.models.contains(where: { $0.id == model }) else { throw AssistantError.badModel }
         if model != session.selected {
@@ -83,13 +74,6 @@ final class AntigravitySession {
                 _ = try request("session/set_model", ["sessionId": session.id, "modelId": model])
             }
         }
-        // No prompt builders that can add a screen, tools or a previous tool result.
-        var prompt = ""
-        if !question.history.isEmpty {
-            let history = try JSONSerialization.data(withJSONObject: AssistantPrompt.history(question))
-            prompt = "Earlier in this conversation:\n\(String(decoding: history, as: UTF8.self))\n\n"
-        }
-        prompt += "Spoken question: \(question.text)"
         var bytes = 0
         let result = try request(
             "session/prompt",
@@ -128,13 +112,11 @@ final class AntigravitySession {
     {
         nextID += 1
         let rpc: Object = ["jsonrpc": "2.0", "id": nextID, "method": method, "params": params]
-        var frame = try JSONSerialization.data(withJSONObject: rpc)
-        frame.append(10)
-        try pipe.send(frame)
+        try pipe.send(rpc)
         var finished = false
         defer {
             if !finished, method == "session/prompt", let id = params["sessionId"] as? String {
-                pipe.cancel(session: id)
+                pipe.cancel(["jsonrpc": "2.0", "method": "session/cancel", "params": ["sessionId": id]])
             }
         }
         while true {

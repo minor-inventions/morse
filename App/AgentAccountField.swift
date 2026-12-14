@@ -1,43 +1,57 @@
 import MorseModels
 import SwiftUI
 
-/// The CLI owns the Google sign-in. Disconnecting forgets the model in Morse
-/// without signing the user out of Antigravity in other apps.
-struct AntigravityAccountField: View {
-    private enum Request { case connect, signIn }
+/// Disconnecting forgets the model in Morse and leaves the installed agent signed in.
+struct AgentAccountField: View {
+    private enum Request { case connect, googleSignIn }
+    private enum Problem { case missing, signIn }
     @Bindable var settings: AssistantSettings
+    let connection: ProviderConnection
     @State private var request: Request?
-    @State private var problem: AntigravityError?
+    @State private var problem: Problem?
     @State private var message: String?
 
-    private var models: [ProviderModel]? { settings.antigravityModels }
+    private var models: [ProviderModel]? { settings.agentModels }
+    private var name: String { connection == .antigravity ? "Antigravity CLI" : connection.name }
 
     var body: some View {
         HStack {
             if let request {
-                LabeledContent(request == .signIn ? "Continue in your browser" : "Loading Antigravity models") {
+                LabeledContent(
+                    request == .googleSignIn ? "Continue in your browser" : "Loading \(connection.name) models"
+                ) {
                     ProgressView().controlSize(.small)
                     Button("Cancel") { self.request = nil }
                 }
             } else if problem == .missing {
-                Link(
-                    "Install Antigravity CLI",
-                    destination: URL(string: "https://antigravity.google/docs/cli/getting-started/")!)
+                if connection == .claudeCode {
+                    Link("Install Claude Code", destination: URL(string: "https://code.claude.com/docs/en/quickstart")!)
+                } else {
+                    Link(
+                        "Install Antigravity CLI",
+                        destination: URL(string: "https://antigravity.google/docs/cli/getting-started/")!)
+                }
                 Spacer()
                 Button("Try again") { request = .connect }
             } else if problem == .signIn {
-                Button("Continue with Google") { request = .signIn }
+                if connection == .claudeCode {
+                    Text("To sign in, run `claude auth login` in Terminal.").textSelection(.enabled)
+                    Spacer()
+                    Button("Try again") { request = .connect }
+                } else {
+                    Button("Continue with Google") { request = .googleSignIn }
+                }
             } else if models != nil || !settings.cloudModel.isEmpty {
-                LabeledContent("Antigravity CLI account") {
+                LabeledContent("\(name) account") {
                     Button("Disconnect") {
-                        settings.disconnectAntigravity()
+                        settings.disconnectAgent()
                         message = nil
                     }
                     .help("Remove the model from Morse and keep the CLI signed in")
                 }
             } else {
-                Button("Connect Antigravity CLI") { request = .connect }
-                    .help("Use the account signed in to Antigravity on this Mac")
+                Button("Connect \(name)") { request = .connect }
+                    .help("Use the account signed in to \(connection.name) on this Mac")
             }
         }
         .onAppear {
@@ -47,7 +61,7 @@ struct AntigravityAccountField: View {
         .onChange(of: settings.cloudModel) {
             if !settings.cloudModel.isEmpty { message = nil }
         }
-        .task(id: request) {
+        .task(id: request) { [request] in
             guard let request, !AppDefaults.snapshotting else { return }
             await load(request)
         }
@@ -69,22 +83,23 @@ struct AntigravityAccountField: View {
         message = nil
         let revision = settings.selectionRevision
         func current() -> Bool {
-            !Task.isCancelled && request == action && settings.connection == .antigravity
+            !Task.isCancelled && request == action && settings.connection == connection
                 && settings.selectionRevision == revision
         }
         defer { if !Task.isCancelled && request == action { request = nil } }
         do {
-            if action == .signIn {
+            if action == .googleSignIn {
+                guard connection == .antigravity else { return }
                 try await settings.providers.antigravity.signIn()
                 guard current() else { return }
                 problem = nil
                 request = .connect
                 return
             }
-            let list = try await settings.providers.models(for: .antigravity)
+            let list = try await settings.providers.models(for: connection)
             guard current() else { return }
             problem = nil
-            let removed = settings.reconcileModels(list, for: .antigravity)
+            let removed = settings.reconcileModels(list, for: connection)
             if list.isEmpty {
                 message = "This account has no available models."
             } else if removed {
@@ -92,17 +107,19 @@ struct AntigravityAccountField: View {
             }
         } catch {
             guard current() else { return }
-            if let failure = error as? AntigravityError, failure != .launch {
-                problem = failure
-                settings.disconnectAntigravity()
-                if failure == .signIn {
-                    if action == .signIn { message = "Couldn’t sign in. Try again." }
-                } else if failure != .missing {
-                    message = failure.localizedDescription
-                }
-            } else {
-                message = action == .signIn ? "Couldn’t sign in. Try again." : "Couldn’t load models. Try again."
+            switch error {
+            case AntigravityError.missing, ClaudeCodeError.missing: problem = .missing
+            case AntigravityError.signIn, ClaudeCodeError.signIn:
+                problem = .signIn
+                if action == .googleSignIn { message = "Couldn’t sign in. Try again." }
+            case is AntigravityError, is ClaudeCodeError:
+                problem = nil
+                message = error.localizedDescription
+            default:
+                message = action == .googleSignIn ? "Couldn’t sign in. Try again." : "Couldn’t load models. Try again."
+                return
             }
+            settings.disconnectAgent()
         }
     }
 }

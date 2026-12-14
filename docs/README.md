@@ -65,3 +65,5 @@ The [assistant provider proposal](adr/0052-choose-an-assistant-model-by-connecti
 explains model selection, ChatGPT sign-in and how Morse keeps accounts separate.
 The [Antigravity proposal](adr/0053-ask-an-installed-antigravity-agent-by-voice.md)
 explains which text goes to the CLI and how its history differs from Morse history.
+The [Claude Code proposal](adr/0054-ask-the-installed-claude-code-agent-by-voice.md)
+covers the installed agent’s login, billing, model selection and file mentions.
