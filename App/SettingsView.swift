@@ -25,11 +25,21 @@ struct SettingsView: View {
         .background(SettingsWindowStyle())
     }
 
+    /// The sidebar's selection, timed from click to drawn (`ClickTiming`).
+    private var timedSection: Binding<Section> {
+        Binding(
+            get: { section },
+            set: { new in
+                if new != section { ClickTiming.start("section " + new.rawValue) }
+                section = new
+            })
+    }
+
     private var settings: some View {
         // Read the window's contrast before the split view creates its own sidebar environment.
         let opaque = reduceTransparency || contrast == .increased
         return NavigationSplitView {
-            SettingsSidebar(section: $section)
+            SettingsSidebar(section: timedSection)
                 .toolbar(removing: .sidebarToggle)
                 .background(Look.paper.opacity(opaque ? 1 : 0.32))
                 .ignoresSafeArea(.container, edges: .top)
