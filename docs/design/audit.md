@@ -36,7 +36,7 @@ on the feed, and the DMG would mean mounting a disk image on Savi's screen.
 
 ## 1. The popover spreads one dictation out word by word (fixed)
 
-![Before](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/before-popover.png)
+![Before](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/before-popover.png)
 
 **What's wrong.** You click the mark and get a two-line "Ready. Hold Left ⌥ and talk…"
 sentence. Below it, only the last dictation, each word a separate click target four points
@@ -52,7 +52,7 @@ like menu items.
 
 | Light | Dark |
 |---|---|
-| ![](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-said.png) | ![](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-said-dark.png) |
+| ![](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-said.png) | ![](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-said-dark.png) |
 
 - The last six dictations, newest first. Each row has the app's real icon, up to two lines
   of what you said, and how long ago ("now", "14m", "9:38 AM", "Dec 6"). The app's name is in
@@ -69,7 +69,7 @@ like menu items.
 
 | Selected | Copied | Fixing a word | Empty |
 |---|---|---|---|
-| ![](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-selected.png) | ![](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-copied-dark.png) | ![](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-fix.png) | ![](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-empty-dark.png) |
+| ![](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-selected.png) | ![](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-copied-dark.png) | ![](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-fix.png) | ![](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-popover-empty-dark.png) |
 
 **What it cost.** Fixing a word is now one step further away, behind a right-click,
 where before it was the only thing in the popover. If people stop using it, add a small
@@ -81,7 +81,7 @@ fix button to the hovered row.
 days on this Mac ([ADR 0013](../adr/0013-local-history.md)), which replaces the rule quoted
 below. Search and day groups are still to do.
 
-![Home](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-home-said.png)
+![Home](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-home-said.png)
 
 **What's wrong.** Home keeps the last 50 dictations in memory only, by design: "Never log
 or store what the user said." Quit or update Morse, and they're gone. There's no search
@@ -99,7 +99,7 @@ length and a delete-all. The search and the day groups are M once storage exists
 
 ## 3. Nothing tells you the text landed (M)
 
-![Working](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-pill-working.png)
+![Working](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-pill-working.png)
 
 **What's wrong.** After the three dots the pill drops straight back to its faint idle
 mark. If the paste went into a field that ignores ⌘V, or into the wrong window, nothing
@@ -116,7 +116,7 @@ switches.
 
 | Before | After |
 |---|---|
-| ![](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/before-pill-problem-cleanup.png) | ![](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-pill-problem-cleanup.png) |
+| ![](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/before-pill-problem-cleanup.png) | ![](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/after-pill-problem-cleanup.png) |
 
 **What's wrong.** Longer messages were cut to one line: "…didn't accept your key. C…".
 **Now:** they wrap to a second line. The pill's panel is 16 pt taller to make room; it
@@ -156,7 +156,7 @@ window. The first release that uses `--notes` will show it.
 
 ## 8. Morse's own text ignores larger text settings (M)
 
-![Setup, dark](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-setup-new-dark.png)
+![Setup, dark](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-setup-new-dark.png)
 
 **What's wrong.** The display heading (44 pt), the reading text (15 pt), the popover rows
 and the pill all use fixed sizes. The Mac's own controls follow the system, so a larger
@@ -168,7 +168,7 @@ text setting leaves Morse's words small next to bigger controls.
 
 ## 9. Fix buttons are named three different ways (S)
 
-![No sound](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-pill-problem-mic.png)
+![No sound](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-pill-problem-mic.png)
 
 "Open Settings" opens System Settings, "Settings…" opens Morse's, and "Allow…" opens
 System Settings too. Name the place: "Microphone Settings", "Speech Settings", "Cleanup Settings",
@@ -183,7 +183,7 @@ would fix it; it needs a drawing and a place in ADR 11.
 
 ## 11. Speech choices put their radio buttons at the far right (S)
 
-![Speech](https://raw.githubusercontent.com/saviii/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-settings-speech.png)
+![Speech](https://raw.githubusercontent.com/minor-inventions/morse/a1f915b76dd889ac6a2410166d2ba065427ff080/design-audit/now-settings-speech.png)
 
 On a wide window the choice sits 500 pt from the model's name and reads like a status dot.
 System Settings puts the selection on the left in lists like this, or uses a checkmark on

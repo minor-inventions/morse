@@ -1,6 +1,6 @@
 ---
 name: to-tickets
-description: Split a spec issue on saviii/morse into vertical-slice tickets, each sized for one agent session, labeled ready-for-agent or needs-savi, with "Blocked by #N" links. Use after to-spec, or when Savi says "break this down", "make tickets", or "plan the work".
+description: Split a spec issue on minor-inventions/morse into vertical-slice tickets, each sized for one agent session, labeled ready-for-agent or needs-savi, with "Blocked by #N" links. Use after to-spec, or when Savi says "break this down", "make tickets", or "plan the work".
 ---
 
 # To tickets
@@ -9,7 +9,7 @@ Turn a spec into GitHub issues an agent can each finish in one session.
 
 ## 1. Read
 
-Fetch the spec with its comments: `gh issue view <N> --repo saviii/morse --comments`. Read
+Fetch the spec with its comments: `gh issue view <N> --repo minor-inventions/morse --comments`. Read
 the code it touches. Look for prep work that makes the rest easy ("make the change easy,
 then make the easy change"); that becomes the first ticket.
 
@@ -43,11 +43,11 @@ size? Right order? Anything he needs to do? Iterate until he says yes.
 
 ## 5. Publish
 
-Create the labels if missing (`gh label create ready-for-agent --repo saviii/morse`, same
+Create the labels if missing (`gh label create ready-for-agent --repo minor-inventions/morse`, same
 for `needs-savi`). Create issues blockers-first so you can link real numbers:
 
 ```sh
-gh issue create --repo saviii/morse --title "<title>" --label ready-for-agent --body-file <tmp>
+gh issue create --repo minor-inventions/morse --title "<title>" --label ready-for-agent --body-file <tmp>
 ```
 
 ```markdown

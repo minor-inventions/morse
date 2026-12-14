@@ -23,12 +23,12 @@ git diff <base>...HEAD --stat
 git log <base>..HEAD --oneline
 ```
 
-For a PR: `gh pr diff <N> --repo saviii/morse` and `gh pr view <N> --repo saviii/morse`.
+For a PR: `gh pr diff <N> --repo minor-inventions/morse` and `gh pr view <N> --repo minor-inventions/morse`.
 
 ## 2. Find the spec
 
 Issue numbers in the branch, commits or PR body (`#12`, `Closes #12`), then
-`gh issue view <N> --repo saviii/morse --comments`. Include the parent spec if the ticket
+`gh issue view <N> --repo minor-inventions/morse --comments`. Include the parent spec if the ticket
 says "Part of #N". No issue? Ask; if there is none, skip the Spec review and say so.
 
 ## 3. Find the standards

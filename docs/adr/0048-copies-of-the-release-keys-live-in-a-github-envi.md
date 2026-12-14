@@ -5,7 +5,7 @@ deciders: [Savi]
 area: [release, process]
 supersedes: []
 extends: [0015]
-related: [0010]
+related: [0010, 0047]
 code: [docs/RELEASING.md]
 ---
 
