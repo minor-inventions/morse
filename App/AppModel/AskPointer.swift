@@ -39,11 +39,11 @@ final class AskPointer {
                 else { return cancel() }
                 ticks += 1
                 sample()
-                if case .circle(let box) = gesture.focus, let observed, preview == nil {
-                    guard ScreenFocus.allows(box, on: observed.screen) else { continue }
+                if let box = gesture.preview, let observed, ScreenFocus.allows(box, on: observed.screen) {
+                    guard preview != box else { continue }
                     preview = box
                     feedback.draw([Placed(.circle, box)])
-                } else if case .point = gesture.focus, preview != nil {
+                } else if preview != nil {
                     feedback.clear()
                     preview = nil
                 }

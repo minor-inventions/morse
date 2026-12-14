@@ -9,12 +9,18 @@ public struct ScreenGesture: Sendable {
 
     public private(set) var points: [CGPoint] = []
     public private(set) var focus: Focus?
+    /// Wait one sample for the hand to settle before showing a ring. A key release
+    /// still uses the latest focus immediately, even between samples.
+    public private(set) var preview: CGRect?
 
     public init() {}
 
     public mutating func add(_ point: CGPoint) {
         guard point.x.isFinite, point.y.isFinite else { return }
-        if let last = points.last, hypot(last.x - point.x, last.y - point.y) < 3 { return }
+        if let last = points.last, hypot(last.x - point.x, last.y - point.y) < 3 {
+            if case .circle(let box) = focus { preview = box }
+            return
+        }
         points.append(point)
         if points.count > 120 { points.removeFirst() }
         if let loop = closedLoop(ending: point) {
@@ -24,6 +30,7 @@ public struct ScreenGesture: Sendable {
         } else {
             focus = .point(point)
         }
+        if let preview, focus != .circle(preview) { self.preview = nil }
     }
 
     /// Walk backwards so moving *to* the thing before circling it doesn't enlarge the box.
@@ -37,9 +44,16 @@ public struct ScreenGesture: Sendable {
             twiceArea += (p.x - end.x) * (last.y - end.y) - (p.y - end.y) * (last.x - end.x)
             last = p
             let short = min(bounds.width, bounds.height)
-            guard i >= 7, short >= 18, hypot(p.x - end.x, p.y - end.y) <= max(9, short * 0.28),
+            let tolerance = short * 0.28
+            guard i >= 7, short >= 18, hypot(p.x - end.x, p.y - end.y) <= max(9, tolerance),
                 abs(twiceArea) > bounds.width * bounds.height
             else { continue }
+            // The approach can cross the arc halfway around. A stroke through
+            // the center of the proposed target isn't part of its outline.
+            let crosses = points.suffix(i + 1).contains {
+                hypot($0.x - bounds.midX, $0.y - bounds.midY) < tolerance
+            }
+            if crosses { continue }
             return bounds
         }
         return nil
