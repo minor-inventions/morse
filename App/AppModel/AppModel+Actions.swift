@@ -11,7 +11,7 @@ extension AppModel {
     /// Whether this brain may act (ADR 0038 call 2): `ActionGate`, with the hidden switch.
     var assistantMayAct: Bool {
         ActionGate.allows(
-            cloud: assistant.brain == .cloud, model: assistant.cloudModel,
+            cloud: assistant.allowsActionTools, model: assistant.cloudModel,
             switchOn: AppDefaults.shared.bool(forKey: ActionGate.switchKey))
     }
 

@@ -48,7 +48,8 @@ stands; update it in the PR that changes it.
   0033, Kokoro takes over if it fails). Not yet: lowering other apps' sound while Morse talks
   on speakers (it happens only under Apple's canceller, ADR 0044).
 - **Assistant model selection** (proposed ADR 0052) keeps a connection and model ID
-  together. Settings can list models for API keys and local servers. The assistant
+  together. Settings can list models for API keys and local servers. ChatGPT plan
+  sign-in is limited to development builds during the private beta. The assistant
   release hold above still applies.
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn

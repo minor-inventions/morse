@@ -6,7 +6,7 @@ import Observation
 /// this Mac, and whether it may see a picture of the window
 /// (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md,
 /// docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md). Off out of the box.
-/// Preferences hold model choices. API keys stay in Keychain.
+/// Preferences hold choices and opaque account IDs. Keys and ChatGPT credentials live in Keychain.
 @MainActor
 @Observable
 public final class AssistantSettings {
@@ -22,19 +22,30 @@ public final class AssistantSettings {
 
     /// The cloud providers with an assistant adapter.
     public enum Cloud: String, CaseIterable, Sendable {
-        case openAI, anthropic
+        case openAI, anthropic, chatGPT
+
+        /// Limit ChatGPT sign-in to development builds during the private beta (ADR 0052).
+        public static var available: [Cloud] {
+            #if DEBUG
+                [.chatGPT, .openAI, .anthropic]
+            #else
+                [.openAI, .anthropic]
+            #endif
+        }
 
         public var name: String {
             switch self {
+            case .chatGPT: "ChatGPT"
             case .openAI: CleanupProvider.openAI.name
             case .anthropic: CleanupProvider.anthropic.name
             }
         }
 
-        var apiConnection: ProviderConnection {
+        var apiConnection: ProviderConnection? {
             switch self {
             case .openAI: .openAI
             case .anthropic: .anthropic
+            case .chatGPT: nil
             }
         }
 
@@ -42,6 +53,7 @@ public final class AssistantSettings {
         /// pictures, with reasoning off (docs/research/assistant.md §4). Editable.
         public var suggestedModel: String {
             switch self {
+            case .chatGPT: ""
             case .openAI: CleanupModel.gptLuna.id
             case .anthropic: CleanupModel.claudeHaiku.id
             }
@@ -54,9 +66,16 @@ public final class AssistantSettings {
     public static let localAddress = "http://127.0.0.1:8080/v1"
     public static let localModel = "mlx-community/Qwen3-VL-4B-Instruct-4bit"
 
-    public var brain: Brain { didSet { saveChoice(brain.rawValue, for: Keys.brain) } }
-    public var cloud: Cloud { didSet { saveChoice(cloud.rawValue, for: Keys.cloud) } }
-    /// The model typed for each cloud provider, by `Cloud` raw value.
+    public var brain: Brain { didSet { saveDestination() } }
+    public var cloud: Cloud { didSet { saveDestination() } }
+    public var chatGPTID: UUID? { chatGPTAccount?.status == .signedOut ? nil : chatGPTAccount?.id }
+    public private(set) var chatGPTAccount: ChatGPTAccount? {
+        didSet { saveChoice(chatGPTID?.uuidString, for: Keys.chatGPTID) }
+    }
+    public private(set) var chatGPTIDs: [UUID] {
+        didSet { defaults.set(chatGPTIDs.map(\.uuidString), forKey: Keys.chatGPTIDs) }
+    }
+    /// API key providers keep their old slots. Each ChatGPT registration gets its own.
     private var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
     public var localAddress: String {
         // Keep invalid edits in the field, never in preferences. An empty address also
@@ -82,6 +101,9 @@ public final class AssistantSettings {
         static let brain = "assistantBrain"
         static let cloud = "assistantCloud"
         static let models = "assistantModels"
+        static let chatGPTID = "assistantChatGPTID"
+        static let chatGPTIDs = "assistantChatGPTIDs"
+        static let hostID = "chatGPTHostID"
         static let address = "assistantLocalAddress"
         static let localModel = "assistantLocalModel"
         static let pictures = "assistantPictures"
@@ -92,16 +114,35 @@ public final class AssistantSettings {
 
     private let defaults: UserDefaults
     private let keys: any KeyStore
-    public let providers: ModelProviders
+    private let http: any HTTP
+    @ObservationIgnored public private(set) lazy var providers = ModelProviders(keys: keys, http: http) {
+        [weak self] account in
+        guard let self else { return }
+        self.remember(account)
+        if self.chatGPTID == account.id { self.chatGPTAccount = account }
+    }
 
     public init(
         defaults: UserDefaults = .standard, keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup
     ) {
         self.defaults = defaults
         self.keys = keys
-        providers = ModelProviders(keys: keys, http: http)
-        brain = defaults.string(forKey: Keys.brain).flatMap(Brain.init(rawValue:)) ?? .off
-        cloud = defaults.string(forKey: Keys.cloud).flatMap(Cloud.init(rawValue:)) ?? .openAI
+        self.http = http
+        let savedCloud = defaults.string(forKey: Keys.cloud).flatMap(Cloud.init(rawValue:)) ?? .openAI
+        let mode = defaults.string(forKey: Keys.brain)
+        let savedBrain =
+            mode == Cloud.chatGPT.rawValue && savedCloud == .chatGPT
+            ? Brain.cloud : mode.flatMap(Brain.init(rawValue:)) ?? .off
+        let available = Cloud.available.contains(savedCloud)
+        brain = !available && savedBrain == .cloud ? .off : savedBrain
+        cloud = available ? savedCloud : .openAI
+        chatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
+        if Cloud.available.contains(.chatGPT),
+            let id = defaults.string(forKey: Keys.chatGPTID).flatMap(UUID.init(uuidString:)),
+            let account = ChatGPTAccounts.savedProfile(id, keys: keys), account.status != .signedOut
+        {
+            chatGPTAccount = account
+        }
         cloudModels = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
         localAddress = defaults.string(forKey: Keys.address) ?? Self.localAddress
         localModel = defaults.string(forKey: Keys.localModel) ?? Self.localModel
@@ -112,27 +153,77 @@ public final class AssistantSettings {
         updateSelection()
     }
 
+    private func saveDestination() {
+        // Earlier builds interpret an unknown cloud provider as paid OpenAI, but
+        // an unknown brain as off. Keep plan mode distinct even while signed out.
+        let plan = brain == .cloud && cloud == .chatGPT
+        defaults.set(plan ? Cloud.chatGPT.rawValue : brain.rawValue, forKey: Keys.brain)
+        saveChoice(cloud.rawValue, for: Keys.cloud)
+    }
+
     private func saveChoice(_ value: Any?, for key: String) {
         defaults.set(value, forKey: key)
         updateSelection()
     }
 
+    /// Only the original API adapters implement action tools. ActionGate still has the final say.
+    public var allowsActionTools: Bool { brain == .cloud && cloud.apiConnection != nil }
+
+    public var chatGPTHostID: UUID {
+        if let saved = defaults.string(forKey: Keys.hostID).flatMap(UUID.init(uuidString:)) { return saved }
+        let id = UUID()
+        defaults.set(id.uuidString, forKey: Keys.hostID)
+        return id
+    }
+
+    private func remember(_ account: ChatGPTAccount) {
+        if !chatGPTIDs.contains(account.id) { chatGPTIDs.append(account.id) }
+    }
+
+    public func chooseChatGPT(_ account: ChatGPTAccount?) {
+        guard let account else {
+            chatGPTAccount = nil
+            return
+        }
+        // A different job could have lost access since this menu was opened.
+        remember(account)
+        chatGPTAccount =
+            ChatGPTAccounts.savedProfile(account.id, keys: keys)
+            ?? ChatGPTAccount(id: account.id, label: account.label, status: .signedOut)
+    }
+
+    /// A credential failure can stop the current answer before the stream reports
+    /// its error. Keep the reason available to the speaker even with Settings closed.
+    public var accountIssue: ChatGPTError? {
+        guard brain == .cloud, cloud == .chatGPT else { return nil }
+        return switch chatGPTAccount?.status {
+        case .signedOut: .signIn
+        case .limited: .usageLimit
+        case .needsPermission, .denied: .permission
+        case .ready, nil: nil
+        }
+    }
+
+    private var modelSlot: String? {
+        cloud == .chatGPT ? chatGPTID.map { "chatGPT.\($0.uuidString)" } : cloud.rawValue
+    }
+
     /// The model for the picked cloud provider: typed, or the suggestion.
     public var cloudModel: String {
-        get { cloudModels[cloud.rawValue] ?? cloud.suggestedModel }
-        set { cloudModels[cloud.rawValue] = newValue }
+        get { modelSlot.flatMap { cloudModels[$0] } ?? cloud.suggestedModel }
+        set { if let modelSlot { cloudModels[modelSlot] = newValue } }
     }
 
     /// Whether a key is saved for the picked cloud provider. Doesn't read it.
     public var hasKey: Bool {
         _ = keysChanged
-        return cloud.apiConnection.keyAccount.map(keys.contains) ?? false
+        return cloud.apiConnection?.keyAccount.map(keys.contains) ?? false
     }
 
     /// Saves a key for the picked cloud provider, in the item cleanup uses too. Blank does nothing.
     public func setKey(_ key: String, for provider: Cloud? = nil) throws {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let account = (provider ?? cloud).apiConnection.keyAccount, !key.isEmpty else { return }
+        guard let account = (provider ?? cloud).apiConnection?.keyAccount, !key.isEmpty else { return }
         try keys.setKey(key, for: account)
         keysChanged += 1
     }
@@ -230,6 +321,11 @@ public final class AssistantSettings {
         switch brain {
         case .off: return nil
         case .cloud:
+            guard Cloud.available.contains(cloud) else { return nil }
+            if cloud == .chatGPT {
+                guard let chatGPTAccount, chatGPTAccount.status == .ready else { return nil }
+                return .chatGPT(chatGPTAccount.id)
+            }
             return cloud.apiConnection
         case .local: return localServer.map(ProviderConnection.local)
         }
@@ -249,10 +345,12 @@ public final class AssistantSettings {
     @ObservationIgnored public var onSelectionChange: ((_ activationChanged: Bool) -> Void)?
 
     private func updateSelection() {
-        let choice = connection.map {
-            ModelSelection(connection: $0, modelID: brain == .local ? localModel : cloudModel)
+        let choice = connection.flatMap { connection -> ModelSelection? in
+            let model = ModelSelection(connection: connection, modelID: brain == .local ? localModel : cloudModel)
+            if case .chatGPT = connection, model.modelID.isEmpty { return nil }
+            return model
         }
-        let enabled = brain != .off
+        let enabled = brain == .cloud && cloud == .chatGPT ? choice != nil : brain != .off
         let activationChanged = enabled != isOn
         guard activationChanged || selection != choice else { return }
         selection = choice
@@ -277,6 +375,7 @@ public final class AssistantSettings {
         switch cloud {
         case .anthropic: return AnthropicCleanup.endpoint
         case .openAI: return OpenAICompatibleCleanup.openAI
+        case .chatGPT: return nil
         }
     }
 

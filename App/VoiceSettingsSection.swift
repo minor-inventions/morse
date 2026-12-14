@@ -61,7 +61,7 @@ struct VoiceSettingsSection: View {
     private var footer: String {
         switch settings.voice {
         case .mac:
-            "Answers are spoken on this Mac. Nothing leaves it."
+            "Morse turns answers into speech on this Mac."
         case .fishAudio:
             "Each answer's text goes to Fish Audio to be spoken; your voice and the screen don't. Paste a voice's ID from fish.audio, or leave it blank for the default. Without a key, or if Fish Audio fails, this Mac speaks."
         }

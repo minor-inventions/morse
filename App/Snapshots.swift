@@ -85,6 +85,12 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             model.assistant.voice = .fishAudio
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("settings-assistant-fish.png"))
+            let cloud = model.assistant.cloud
+            model.assistant.cloud = .chatGPT
+            model.assistant.brain = .cloud
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("settings-assistant-chatgpt.png"))
+            model.assistant.cloud = cloud
             (model.assistant.brain, model.assistant.voice) = (brain, voice)
 
             await shootHome(window, into: folder)

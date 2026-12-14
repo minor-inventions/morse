@@ -1,6 +1,7 @@
 import MorseModels
 import SwiftUI
 
+/// Scoped to one connection by the parent view. Only a plan requires a catalog pick.
 /// API and local servers keep working when they don't implement model discovery.
 struct AssistantModelField: View {
     let settings: AssistantSettings
@@ -12,20 +13,35 @@ struct AssistantModelField: View {
     @State private var message: String?
     @State private var request = 0
 
+    private var plan: Bool {
+        if case .chatGPT = connection { return true }
+        return false
+    }
+
     var body: some View {
         HStack {
-            TextField("Model", text: $modelID, prompt: Text(suggestion))
-            if !models.isEmpty {
-                Menu("Choose…") {
-                    ForEach(models) { item in
-                        Button(item.name) { modelID = item.id }
+            if plan {
+                Picker("Model", selection: $modelID) {
+                    if !models.contains(where: { $0.id == modelID }) {
+                        Text(modelID.isEmpty ? "Choose a model" : modelID).tag(modelID)
                     }
+                    ForEach(models) { Text($0.name).tag($0.id) }
                 }
-                .fixedSize()
+                .disabled(models.isEmpty)
+            } else {
+                TextField("Model", text: $modelID, prompt: Text(suggestion))
+                if !models.isEmpty {
+                    Menu("Choose…") {
+                        ForEach(models) { item in
+                            Button(item.name) { modelID = item.id }
+                        }
+                    }
+                    .fixedSize()
+                }
             }
             if loading {
                 ProgressView().controlSize(.small)
-            } else if !models.isEmpty {
+            } else if plan || !models.isEmpty {
                 Button {
                     request += 1
                 } label: {
@@ -38,7 +54,7 @@ struct AssistantModelField: View {
             }
         }
         .task(id: request) {
-            guard let connection, request > 0, !AppDefaults.snapshotting else { return }
+            guard let connection, plan || request > 0, !AppDefaults.snapshotting else { return }
             loading = true
             message = nil
             defer { loading = false }
@@ -46,13 +62,22 @@ struct AssistantModelField: View {
                 let found = try await settings.providers.models(for: connection)
                 guard !Task.isCancelled, connection == settings.connection else { return }
                 models = found
-                if found.isEmpty { message = "No models listed. Enter a model ID." }
+                let removed = settings.reconcileModels(found, for: connection)
+                if found.isEmpty {
+                    message = plan ? "This account has no available models." : "No models listed. Enter a model ID."
+                } else if removed {
+                    message = "The previous model is unavailable. Choose another model."
+                }
+            } catch is CancellationError {
+                return
             } catch {
                 guard !Task.isCancelled, connection == settings.connection else { return }
-                if let failure = error as? AssistantError, failure != .cutOff {
+                if let failure = error as? ChatGPTError {
+                    message = failure.localizedDescription
+                } else if let failure = error as? AssistantError, failure != .cutOff {
                     message = failure.spoken(provider: connection.name)
                 } else {
-                    message = "Couldn’t load models. Enter a model ID."
+                    message = plan ? "Couldn’t load models. Try again." : "Couldn’t load models. Enter a model ID."
                 }
             }
         }

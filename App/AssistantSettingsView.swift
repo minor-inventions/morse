@@ -51,6 +51,7 @@ struct AssistantSettingsView: View {
 
     /// Names the assistant's key as set in Settings → Keys (ADR 0037).
     private var howToAsk: String {
+        guard settings.isOn else { return "The assistant shortcut and wake word are off. You can still dictate." }
         let key = model.askKeys.holdKey?.label ?? model.askKeys.tapKey?.label
         let wake = model.wakeTesting ? ", or say “\(WakeModel.bundled.shown)” when listening is on in Keys" : ""
         let start = key.map { "Ask with \($0)\(wake)." } ?? "Set a key to ask with in Keys\(wake)."
@@ -60,14 +61,18 @@ struct AssistantSettingsView: View {
     @ViewBuilder private var cloud: some View {
         SwiftUI.Section {
             Picker("Provider", selection: $settings.cloud) {
-                ForEach(AssistantSettings.Cloud.allCases, id: \.self) { Text($0.name).tag($0) }
+                ForEach(AssistantSettings.Cloud.available, id: \.self) { Text($0.name).tag($0) }
             }
-            AssistantKeyField(settings: settings, provider: settings.cloud).id(settings.cloud)
-            AssistantModelField(
-                settings: settings, connection: settings.connection, modelID: $settings.cloudModel,
-                suggestion: settings.cloud.suggestedModel
-            )
-            .id(settings.connection)
+            if settings.cloud == .chatGPT {
+                ChatGPTAccountField(settings: settings)
+            } else {
+                AssistantKeyField(settings: settings, provider: settings.cloud).id(settings.cloud)
+                AssistantModelField(
+                    settings: settings, connection: settings.connection, modelID: $settings.cloudModel,
+                    suggestion: settings.cloud.suggestedModel
+                )
+                .id(settings.connection)
+            }
         } footer: {
             note(
                 "Your question and the text in the front window go to \(settings.cloud.name). Your voice stays on this Mac."

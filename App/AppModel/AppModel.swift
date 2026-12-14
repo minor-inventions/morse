@@ -193,7 +193,11 @@ final class AppModel {
     /// Listens for the wake word while the setting is on: owns the mic then.
     var wakeListener: WakeListener?
     /// Settings → Assistant: off, a cloud model, or a server on this Mac (ADR 0026).
-    let assistant = AssistantSettings(defaults: AppDefaults.shared)
+    // Snapshot preferences are copied from the user. Their saved account IDs
+    // must never resolve to a real email or credential in a screenshot.
+    let assistant = AssistantSettings(
+        defaults: AppDefaults.shared,
+        keys: AppDefaults.snapshotting ? Keychain(service: "fyi.savi.morse.snapshots") : Keychain())
     /// How this request started, which decides dictation or a question (ADR 0037).
     var start = Route.Start.dictationKey
     /// When the last request's recording ended: where "end of question → first audio" starts.

@@ -138,5 +138,9 @@ extension AppModel {
         }
         screen?.cancel()
         screen = nil
+        if listening || answering, let issue = assistant.accountIssue {
+            status = issue.localizedDescription
+            say(status)
+        }
     }
 }

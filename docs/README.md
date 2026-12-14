@@ -62,4 +62,4 @@ The dictation proposals cover [starter phrases and cleanup](adr/0049-starter-phr
 [clipboard recovery and privacy](adr/0050-keep-interrupted-dictation-on-this-mac.md)
 and [local recording trials](adr/0051-local-dictation-trials.md).
 The [assistant provider proposal](adr/0052-choose-an-assistant-model-by-connection-and-mode.md)
-explains model selection and how Morse keeps provider requests separate.
+explains model selection, ChatGPT sign-in and how Morse keeps accounts separate.

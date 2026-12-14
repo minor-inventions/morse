@@ -488,9 +488,21 @@ picked, and speaks the streamed answer.
   All provider requests use the no-redirect, no-cookie connection in section 3. A local
   brain must use a loopback address and gets no credentials. Loading models uses only
   the chosen connection and sends no question, conversation or screen.
-- *Switching providers.* A question keeps its selection revision while it is transcribed.
+- *ChatGPT sign-in* (proposed ADR 0052, development builds). A temporary listener
+  bound to IPv4 loopback receives the browser redirect. A different local app could
+  try to inject a callback. Morse checks the request target, host and random state,
+  exchanges the code using PKCE at the fixed OpenAI issuer, and verifies the signed
+  ID token, audience, issuer, nonce and expiry. A returning registration must match
+  its saved client and subject. Morse checks plan permission separately. Token sets
+  and identity stay in Keychain, one item per registration, even for identical emails.
+  Preferences hold opaque IDs and choices. Browser URLs, tokens and account labels
+  stay out of logs. The authentication service receives a stable random host ID.
+- *Crossing accounts.* A question keeps its selection revision while it is transcribed.
   Changing the destination cancels pending questions, drops speculative work and ends
-  the conversation. Morse never retries on another provider or API key.
+  the conversation. Morse never retries on another account or API key. Signed-out,
+  limited and unapproved plan connections cannot make requests. Sign-out cancels
+  outstanding requests and clears local tokens before attempting remote revocation.
+  If revocation fails, the account owner can disconnect Morse in ChatGPT settings.
 - *A cloud voice.* With Fish Audio picked as the voice (off by default; needs the user's
   own key), each sentence of the answer goes to `api.fish.audio` as text, with the voice's
   ID: never the question, the screen or audio. Same Keychain service, its own item
@@ -503,8 +515,8 @@ picked, and speaks the streamed answer.
   it reads the screen then rather than after the end, with the same ADR 0016 checks, and
   checks them again before anything is sent. For an OpenAI or Anthropic API key it also
   sends one `HEAD` to the provider's root (`MorseModels/Warmup.swift`) to open the
-  connection over HTTPS without a key, question, screen or cookie. Local connections
-  skip this step. The API provider learns only that a
+  connection over HTTPS without a key, question, screen or cookie. ChatGPT plan and
+  local connections skip this step. The API provider learns only that a
   question may follow. A woken dictation's audio is also transcribed in its pauses, on this
   Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there; nothing from
   either leaves the Mac or is logged beyond scores and times.
@@ -548,7 +560,7 @@ you turned on.*
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent (ADR 0020). A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake pastes what's said after it, like a stray tap |
-| Network calls only for models, updates and chosen providers | Checked by `just network-guard` and `just guards` | Assistant questions go to the chosen brain (ADR 0026). Model discovery uses the selected connection (proposed ADR 0052). Optional cloud speech sends sentences to Fish Audio (ADR 0033). With actions enabled, web search can send a query to Exa (ADR 0043). |
+| Network calls only for models, updates and chosen providers | Checked by `just network-guard` and `just guards` | Assistant questions go to the chosen brain (ADR 0026). Model discovery and development-only ChatGPT authentication use the selected connection (proposed ADR 0052). Optional cloud speech sends sentences to Fish Audio (ADR 0033). With actions enabled, web search can send a query to Exa (ADR 0043). |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps
