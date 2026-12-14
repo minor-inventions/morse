@@ -27,31 +27,41 @@ struct HomeView: View {
                 let matches = HistorySearch(
                     model.recent, query: query, scope: scope, bundleID: app?.id, calendar: calendar)
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: space.size.width < 340 ? 5 : 10) {
-                        PageTitle(title: scope == .dictations ? "History" : "Assistant")
-                            .layoutPriority(1)
-                        Spacer(minLength: 0)
-                        if hasEntries {
-                            search(matches, scroll: scroll)
-                                .frame(minWidth: 108, maxWidth: 230)
-                        }
-                        if !apps.isEmpty { appFilter(apps) }
-                        if let openAssistantSettings {
-                            Button(action: openAssistantSettings) {
-                                Label("Assistant settings", systemImage: "gearshape")
-                                    .labelStyle(.iconOnly)
-                                    .font(.system(size: 16))
-                                    .frame(width: 26, height: 26)
-                                    .contentShape(.rect)
+                    HStack(alignment: .top, spacing: space.size.width < 340 ? 5 : 10) {
+                        Group {
+                            if scope == .dictations {
+                                HomeHeader(model: model)
+                            } else {
+                                PageTitle(title: "Assistant")
                             }
-                            .buttonStyle(.borderless)
-                            .tint(Look.quiet)
-                            .help("Assistant settings")
                         }
-                        historyControls
+                        .layoutPriority(1)
+                        Spacer(minLength: 0)
+                        // The controls stay on one line with the first line of the header.
+                        HStack(spacing: space.size.width < 340 ? 5 : 10) {
+                            if hasEntries {
+                                search(matches, scroll: scroll)
+                                    .frame(minWidth: 108, maxWidth: 230)
+                            }
+                            if !apps.isEmpty { appFilter(apps) }
+                            if let openAssistantSettings {
+                                Button(action: openAssistantSettings) {
+                                    Label("Assistant settings", systemImage: "gearshape")
+                                        .labelStyle(.iconOnly)
+                                        .font(.system(size: 16))
+                                        .frame(width: 26, height: 26)
+                                        .contentShape(.rect)
+                                }
+                                .buttonStyle(.borderless)
+                                .tint(Look.quiet)
+                                .help("Assistant settings")
+                            }
+                            historyControls
+                        }
+                        .frame(height: Look.headerHeight)
                     }
                     .padding(.top, Look.headerTop)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, scope == .dictations ? 20 : 12)
 
                     if let app {
                         Button {
@@ -173,12 +183,8 @@ struct HomeView: View {
                         Button("Assistant settings…", action: openAssistantSettings)
                     }
                 }
-            } else if let key = model.holdKey {
-                Text(
-                    "Nothing yet. Hold \(Text(key).fontWeight(.semibold).foregroundStyle(Look.ink)) in any app and talk. What you say shows up here too."
-                )
             } else {
-                Text("Nothing yet. Set a dictation key in Settings → Keys, then talk in any app.")
+                Text("Nothing yet. What you say in any app shows up here.")
             }
         }
         .font(Look.reading)
@@ -238,7 +244,7 @@ struct HomeView: View {
                     .padding(.top, day.id == matches.days.first?.id ? 0 : 16)
                     .padding(.bottom, 2)
                 ForEach(day.entries) { entry in
-                    Row(
+                    HistoryRow(
                         entry: entry, selected: entry.id == selected, keyboardFocus: focus == .results,
                         copy: { Inserter.copy(entry.text) },
                         makeBrief: {
@@ -302,92 +308,5 @@ struct HomeView: View {
         selected = entry.id
         focus = .results
         scroll.scrollTo(entry.id)
-    }
-}
-
-/// One dictation: when, what you said, and where it went.
-private struct Row: View {
-    let entry: RecentDictations.Entry
-    let selected: Bool
-    let keyboardFocus: Bool
-    let copy: () -> Void
-    let makeBrief: () -> Void
-
-    @State private var hovered = false
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            transcript(entry.text)
-            if let answer = entry.answer {
-                transcript(answer).foregroundStyle(Look.quiet)
-            }
-            HStack(spacing: 6) {
-                Text(entry.app.isEmpty ? "Unknown app" : entry.app)
-                    .fontWeight(.medium)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text("·").accessibilityHidden(true)
-                Text(entry.date, format: .dateTime.hour().minute())
-                    .monospacedDigit()
-                    .fixedSize()
-                Spacer(minLength: 0)
-                if selected {
-                    if entry.answer == nil {
-                        Button(action: makeBrief) { actionLabel("Make Brief…", symbol: "square.and.pencil") }
-                            .help("Make Brief…")
-                    } else {
-                        Button("Review coding task…", action: makeBrief)
-                    }
-                }
-                Button(action: copy) {
-                    actionLabel("Copy", symbol: "doc.on.doc")
-                }
-                .help("Copy (⌘C)")
-                .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
-                .opacity(selected || hovered ? 1 : 0)
-                .disabled(!selected && !hovered)
-                .accessibilityHidden(!selected)
-            }
-            .buttonStyle(.borderless)
-            .tint(Look.quiet)
-            .font(.callout)
-            .foregroundStyle(Look.quiet)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(selected ? Look.ink.opacity(0.09) : hovered ? Look.hover : .clear, in: .rect(cornerRadius: 7))
-        .overlay {
-            if selected && contrast == .increased {
-                RoundedRectangle(cornerRadius: 7)
-                    .strokeBorder(Look.quiet, lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
-        }
-        .padding(.horizontal, -12)
-        .contentShape(.rect)
-        .onHover { hovered = $0 }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityActions {
-            Button("Copy", action: copy)
-            if selected { Button(entry.answer == nil ? "Make Brief…" : "Review coding task…", action: makeBrief) }
-        }
-    }
-
-    private func actionLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .labelStyle(.iconOnly)
-            .font(.system(size: 14))
-            .frame(width: 26, height: 26)
-            .contentShape(.rect)
-    }
-
-    private func transcript(_ text: String) -> some View {
-        Text(text)
-            .font(Look.reading)
-            .lineSpacing(Look.readingLeading)
-            .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
     }
 }

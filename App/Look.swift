@@ -24,6 +24,8 @@ enum Look {
     static let reading = Font.title3
     static let readingLeading: CGFloat = 3
     static let section = Font.title3.weight(.semibold)
+    /// Home's top line: how to talk to Morse.
+    static let homeLine = Font.system(size: 24, weight: .semibold)
 
     static let pageInset: CGFloat = 32
     static let pageTop: CGFloat = 20
