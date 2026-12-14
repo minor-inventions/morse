@@ -6,12 +6,29 @@ public struct ProviderModel: Identifiable, Equatable, Sendable {
 }
 
 extension AssistantSettings {
-    /// Plan access is determined by the account's list. Only a successful response
+    /// The CLI owns its Google sign-in. Disconnect only the selection in Morse.
+    public func disconnectAntigravity() {
+        guard connection == .antigravity else { return }
+        antigravityModels = nil
+        cloudModel = ""
+    }
+
+    /// If the CLI stopped recognizing the account or model between questions,
+    /// release the shortcut and wake word even while Settings is closed.
+    public func answerFailed(_ error: AssistantError, for revision: Int) {
+        guard revision == selectionRevision else { return }
+        switch error {
+        case .notSetUp, .badModel: disconnectAntigravity()
+        default: break
+        }
+    }
+
+    /// Account access is determined by the provider's list. Only a successful response
     /// from the current account can invalidate a saved choice.
     public func reconcileModels(_ models: [ProviderModel], for source: ProviderConnection) -> Bool {
-        guard case .chatGPT = source, connection == source, !cloudModel.isEmpty,
-            !models.contains(where: { $0.id == cloudModel })
-        else { return false }
+        guard source.requiresCatalog, connection == source else { return false }
+        if source == .antigravity { antigravityModels = models }
+        guard !cloudModel.isEmpty, !models.contains(where: { $0.id == cloudModel }) else { return false }
         cloudModel = ""
         return true
     }
@@ -22,6 +39,7 @@ extension ModelProviders {
     public func models(for connection: ProviderConnection) async throws -> [ProviderModel] {
         var request: URLRequest
         switch connection {
+        case .antigravity: return try await antigravity.models()
         case .chatGPT(let id):
             return try await chatGPT.withAccess(to: id) { token in
                 var request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))

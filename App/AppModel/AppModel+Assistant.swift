@@ -33,8 +33,10 @@ extension AppModel {
     /// `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO`.
     static let earlyQuestionsKey = "assistantEarlyQuestions"
 
-    /// The early start, unless switched off.
-    var earlyQuestions: Bool { AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true }
+    /// An agent that can keep history should never receive a guess made during a pause.
+    var earlyQuestions: Bool {
+        !assistant.spokenQuestionsOnly && (AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true)
+    }
 
     /// Listens for the assistant's keys and the wake word only while a model is picked
     /// (ADR 0037): with the assistant off, ⌥⇧Space reaches other apps and the mic stays closed.
@@ -70,7 +72,9 @@ extension AppModel {
     /// One look at the front window, off the main thread: Accessibility, then a picture
     /// when the user allowed pictures. Nothing when the window is private (ADR 0025).
     func startLooking() {
-        guard let front = frontApp, !passwordShowing(fresh: false) else { return screen = nil }
+        guard !assistant.spokenQuestionsOnly, let front = frontApp, !passwordShowing(fresh: false) else {
+            return screen = nil
+        }
         let pictures = assistant.seesPictures
         let numbered = AppDefaults.shared.bool(forKey: Self.numberedPicturesKey)
         let turn = turn
@@ -119,7 +123,8 @@ extension AppModel {
             return fail(.assistant(error.localizedDescription))
         }
         if screen == nil { startLooking() }
-        let looking = screen
+        let spokenOnly = assistant.spokenQuestionsOnly
+        let looking = spokenOnly ? nil : screen
         screen = nil
         phase = .looking
         keyMonitor.catchEscape(true)
@@ -139,7 +144,8 @@ extension AppModel {
         }
         // What the brain may use (ADR 0038): the canvas only for cloud brains (ADR 0036), and
         // its block-everything rule is compiled while the brain thinks.
-        let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud, actions: assistantMayAct)
+        let capabilities =
+            spokenOnly ? Capabilities() : .standard(cloud: assistant.brain == .cloud, actions: assistantMayAct)
         let canvas = capabilities.offers("canvas", TurnFacts(cloud: capabilities.cloud))
         if canvas { Task { await OverlayPage.prepare() } }
         let released = released
@@ -149,6 +155,7 @@ extension AppModel {
         let log = log
         let voice = voice
         let provider = assistant.destination
+        let revision = assistant.selectionRevision
         let mac = macActions
         let pointing = AppDefaults.shared.bool(forKey: Self.debugSnapshotsKey) ? PointingLog() : nil
         let timeline = turn
@@ -180,7 +187,7 @@ extension AppModel {
             }
             let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
             self?.marks = stage
-            let board = self?.board ?? self?.boardStage(over: seen?.window, of: front)
+            let board = spokenOnly ? nil : (self?.board ?? self?.boardStage(over: seen?.window, of: front))
             board?.hold()
             self?.board = board
             let page = canvas ? (self?.page ?? self?.pageStage(over: seen?.window, of: front)) : nil
@@ -246,6 +253,8 @@ extension AppModel {
             self?.answered(
                 question, answer: answer, app: app, bundleID: bundleID, speaker: speaker,
                 turn: answerTurn, voiceHint: fallback)
+            // Interrupting the spoken error stops the speaker, but the account still needs attention.
+            if let error = answer.error { self?.assistant.answerFailed(error, for: revision) }
             if let pointing, seen != nil {
                 // Local only; the log line says that one was saved, never what's in it.
                 let saved = await DebugSnapshot.write(pointing) != nil

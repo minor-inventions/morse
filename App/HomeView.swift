@@ -157,7 +157,7 @@ struct HomeView: View {
             }
         } message: {
             Text(
-                "This deletes all dictations, questions and answers on this Mac, including hidden entries. This can't be undone."
+                "This permanently deletes all dictations, questions and answers in Morse, including hidden entries. Your provider’s own history stays separate."
             )
         }
     }

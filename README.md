@@ -104,7 +104,21 @@ A direct correction like “Old.swift, no, New.swift” can keep just the replac
 choose OpenAI or Anthropic with the same API key cleanup uses, or a server on your Mac
 that speaks OpenAI's API, such as `mlx_vlm.server` running Qwen3-VL-4B. Enter a model ID
 or click **Load models** to ask the provider for its list. Changing the model or account
-ends the conversation. Voice and dictation cleanup keep their own settings.
+in Morse ends the conversation. Voice and dictation cleanup keep their own settings.
+
+**Ask Antigravity by voice.** Install [Google’s Antigravity CLI](https://antigravity.google/docs/cli/getting-started/).
+In **Model & Voice**, choose **A cloud model → Antigravity** and click
+**Connect Antigravity CLI**. Morse uses the CLI’s current account. If it needs a
+sign-in, click **Continue with Google** and finish in your browser. Pick a model
+from the list to turn on Ask. You can keep **Voice** set to **On this Mac**.
+
+Press ⌥⇧Space and ask a question. Google receives the text of the question and recent
+exchanges in this conversation. Each turn uses the CLI’s current account. End the
+conversation before switching accounts outside Morse, or a follow-up
+can send earlier exchanges to the new account. Antigravity gets no window contents
+or audio and can’t use Morse’s actions. **Disconnect** turns off Ask and keeps the CLI signed in.
+Antigravity can keep its own history, even if you turn off or clear Morse history.
+[How the CLI works with Morse](docs/adr/0053-ask-an-installed-antigravity-agent-by-voice.md).
 
 **ChatGPT plans in development builds.** Choose ChatGPT under the cloud providers,
 click **Continue with ChatGPT** and approve plan access in your browser. Pick a model
@@ -116,7 +130,7 @@ different account or sign in again after access changes. Sign out to clear that 
 tokens from the Mac. The account stays in the menu for signing in again.
 [How Morse handles credentials](docs/adr/0052-choose-an-assistant-model-by-connection-and-mode.md).
 
-**Ask about the screen.** Press ⌥⇧Space and ask, or
+**Ask about the screen.** With a provider that supports the screen, press ⌥⇧Space and ask, or
 say the wake phrase ("Hey Jarvis, what's on my screen?"). The wake phrase only ever asks, and
 listens only while a brain is picked; ⌥Space only ever dictates. Both keys can be changed in
 Settings → Keys ([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Morse reads the text of the window in front, sends it with your
@@ -165,7 +179,8 @@ settings. What was on screen is never kept
 A woken question doesn't wait out the 2-second pause dictation uses: a small model on your Mac
 (Pipecat's Smart Turn, 8.7 MB, in the app) listens to how you finished, and if it heard a
 finished question, Morse answers after half a second of quiet. A question that trails off
-("and um…") still gets the full 2 seconds. Once Morse hears "ask", it reads the screen and
+("and um…") still gets the full 2 seconds. Antigravity waits for the finished question
+and skips the screen. For other providers, once Morse hears "ask", it reads the screen and
 opens the connection to your cloud brain while you're still talking, and it starts speaking
 at the answer's first comma. The question itself goes to the brain in the pause where it was
 heard finished, about 0.3 s before the turn ends; if you keep talking, that request is
@@ -182,8 +197,8 @@ passed yet, so actions are off unless you turn on the hidden switch
 (`defaults write <bundle id> assistantActions -bool YES`). Morse never sends, buys, deletes
 or types into another app on its own.
 
-**Privacy.** What you say stays on your Mac. The only things that leave are the ones you turn
-on: the cleanup call, the assistant's questions, a cloud voice, and web searches. Morse listens only while you hold the key or have tapped it on, and your
+**Privacy.** Morse transcribes audio on your Mac. You choose whether to send text to
+cleanup, the assistant, a cloud voice or web search. Morse listens only while you hold the key or have tapped it on, and your
 voice is never kept. The wake word is the exception. It's still in testing: its setting
 shows only after `defaults write fyi.savi.morse wakeWordTesting -bool YES` and a relaunch,
 it's off until you turn it on, and it listens only while a brain is picked. While it's on,
@@ -197,8 +212,8 @@ the question, unless the phrase was misheard
 History and Assistant share one local history of up to 500 entries from the last 7 days.
 Open **History options** (•••) on either page to turn off saving and keep only this
 session in memory. **Clear History…** clears both pages, including entries hidden by
-search or an app filter. While saving
-is on, the assistant's timings
+search or an app filter. Neither setting changes Antigravity’s own history.
+While saving is on, the assistant's timings
 (how long each step of an answer took, never the words) are kept beside it for `just
 turn-times`, and go when you clear it ([ADR 0046](docs/adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is
 kept, and what you said never goes into logs ([ADR 0013](docs/adr/0013-local-history.md)).
@@ -219,9 +234,11 @@ It goes online for these, and nothing else:
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Development builds also contact OpenAI to sign in, renew access and sign out of ChatGPT.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
-- The assistant, if you pick a cloud brain: your question and the window's text, plus the
-  picture if you allowed it, to that provider; in a conversation, also its earlier questions
+- With OpenAI, ChatGPT or Anthropic, your question and the window's text, plus the
+  picture if you allowed it, go to that provider. Follow-ups include earlier questions
   and answers as text, never earlier screens.
+- With Antigravity, the installed CLI handles Google sign-in, lists models and sends
+  the spoken conversation as text. Its account, usage limits and history apply.
 - The answer's text to Fish Audio, if you picked it as the voice.
 - A web search to Exa, only with actions switched on (the hidden switch above) and your Exa
   key: just the query the brain wrote, never the screen, your voice or the conversation.

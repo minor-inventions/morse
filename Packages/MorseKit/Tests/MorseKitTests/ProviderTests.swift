@@ -210,3 +210,79 @@ extension ProviderTests {
         #expect((try settings.makeAssistant() as? OpenAICompatibleAssistant)?.key == "openai-only")
     }
 }
+
+extension ProviderTests {
+    @Test("Ask requires a chosen Antigravity model, keeps the voice independent and never uses the paid API")
+    @MainActor func antigravity() throws {
+        let defaults = UserDefaults(suiteName: "providers-\(UUID())")!
+        let keys = ProviderTestKeys()
+        let settings = AssistantSettings(defaults: defaults, keys: keys)
+        settings.brain = .cloud
+        settings.cloud = .openAI
+        try settings.setKey("paid-key")
+        settings.cloudModel = "paid"
+        settings.localVoice = .phonon
+        settings.seesPictures = true
+        let agent = try #require(AssistantSettings.Cloud.available.first { $0.rawValue == "antigravity" })
+        settings.cloud = agent
+        let connection = try #require(settings.connection)
+        #expect(connection == .antigravity && connection.name == "Antigravity")
+        #expect(settings.spokenQuestionsOnly)
+        #expect(!settings.isOn && settings.selection == nil)
+        #expect(!settings.hasKey && settings.warmupURL == nil && !settings.allowsActionTools)
+        #expect(throws: AssistantError.self) { try settings.makeAssistant() }
+        settings.cloudModel = "gemini-test"
+        #expect(settings.isOn)
+        #expect(try settings.makeAssistant() is AntigravityAssistant)
+        #expect(settings.voice == .mac && settings.localVoice == .phonon)
+        #expect(defaults.string(forKey: "assistantBrain").flatMap(AssistantSettings.Brain.init(rawValue:)) == nil)
+        let restored = AssistantSettings(defaults: defaults, keys: keys)
+        #expect(restored.selection == ModelSelection(connection: connection, modelID: "gemini-test"))
+        restored.cloud = .openAI
+        #expect(!restored.spokenQuestionsOnly)
+        #expect(!restored.reconcileModels([], for: connection))
+        #expect(restored.seesPictures && restored.cloudModel == "paid" && restored.hasKey)
+        restored.cloud = agent
+        var deactivated = false
+        restored.onSelectionChange = { deactivated = $0 }
+        #expect(restored.reconcileModels([], for: connection))
+        #expect(deactivated && !restored.isOn)
+        let disconnected = AssistantSettings(defaults: defaults, keys: keys)
+        #expect(disconnected.cloud == agent && !disconnected.isOn && disconnected.cloudModel.isEmpty)
+    }
+}
+
+extension ProviderTests {
+    @Test("A missing CLI account or model releases Ask, a timeout keeps it, and an API provider is untouched")
+    @MainActor func agentFailure() throws {
+        let settings = AssistantSettings(
+            defaults: UserDefaults(suiteName: "providers-\(UUID())")!, keys: ProviderTestKeys())
+        settings.brain = .cloud
+        settings.cloud = .antigravity
+        let list = [ProviderModel(id: "one", name: "First"), ProviderModel(id: "two", name: "Second")]
+        #expect(!settings.reconcileModels(list, for: .antigravity))
+        settings.cloudModel = "one"
+        let first = settings.selectionRevision
+        settings.answerFailed(.timeout, for: first)
+        #expect(settings.isOn && settings.antigravityModels == list)
+        settings.answerFailed(.notSetUp("Sign in again."), for: first)
+        #expect(!settings.isOn && settings.cloudModel.isEmpty && settings.antigravityModels == nil)
+        #expect(!settings.reconcileModels(list, for: .antigravity))
+        settings.cloudModel = "two"
+        settings.answerFailed(.badModel, for: settings.selectionRevision)
+        #expect(!settings.isOn && settings.cloudModel.isEmpty && settings.antigravityModels == nil)
+        #expect(!settings.reconcileModels(list, for: .antigravity))
+        settings.cloudModel = "one"
+        // An interrupted spoken error can arrive after reconnecting to the same model.
+        settings.answerFailed(.badModel, for: first)
+        #expect(settings.isOn && settings.cloudModel == "one" && settings.antigravityModels == list)
+        #expect(settings.reconcileModels([list[1]], for: .antigravity))
+        #expect(!settings.isOn && settings.antigravityModels == [list[1]])
+        settings.cloud = .anthropic
+        settings.cloudModel = "api"
+        settings.answerFailed(.badModel, for: settings.selectionRevision)
+        #expect(settings.isOn && settings.cloudModel == "api" && settings.antigravityModels == nil)
+        #expect(!settings.reconcileModels(list, for: .antigravity))
+        #expect(settings.antigravityModels == nil)
+    }
+}

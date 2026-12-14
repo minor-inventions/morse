@@ -1,7 +1,23 @@
 import MorseModels
 import SwiftUI
 
-/// Scoped to one connection by the parent view. Only a plan requires a catalog pick.
+/// A model from the account's list, with no implicit choice while it loads.
+struct AssistantModelPicker: View {
+    let models: [ProviderModel]
+    @Binding var modelID: String
+
+    var body: some View {
+        Picker("Model", selection: $modelID) {
+            if !models.contains(where: { $0.id == modelID }) {
+                Text(modelID.isEmpty ? "Choose a model" : modelID).tag(modelID)
+            }
+            ForEach(models) { Text($0.name).tag($0.id) }
+        }
+        .disabled(models.isEmpty)
+    }
+}
+
+/// Scoped to one connection by the parent view.
 /// API and local servers keep working when they don't implement model discovery.
 struct AssistantModelField: View {
     let settings: AssistantSettings
@@ -21,13 +37,7 @@ struct AssistantModelField: View {
     var body: some View {
         HStack {
             if plan {
-                Picker("Model", selection: $modelID) {
-                    if !models.contains(where: { $0.id == modelID }) {
-                        Text(modelID.isEmpty ? "Choose a model" : modelID).tag(modelID)
-                    }
-                    ForEach(models) { Text($0.name).tag($0.id) }
-                }
-                .disabled(models.isEmpty)
+                AssistantModelPicker(models: models, modelID: $modelID)
             } else {
                 TextField("Model", text: $modelID, prompt: Text(suggestion))
                 if !models.isEmpty {
