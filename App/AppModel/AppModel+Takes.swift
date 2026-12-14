@@ -28,7 +28,7 @@ extension AppModel {
         let edges: SpokenEdges?
         let nothingSaid: Bool
         let endedByVoice: Bool
-        private let cleanupChoice: (String?, String, String)?
+        private let cleanupChoice: (String?, String, String, Int)?
         private(set) var withheldCleanup = false
 
         init(_ model: AppModel, endedByVoice: Bool) {
@@ -41,13 +41,20 @@ extension AppModel {
             edges = model.spokenEdges
             nothingSaid = model.dictationEnd.map { $0.lastSpeech == nil } ?? false
             let settings = model.cleanup
-            cleanupChoice = settings.enabled ? (settings.provider?.id, settings.model, settings.address) : nil
+            cleanupChoice =
+                settings.enabled
+                ? (settings.provider?.id, settings.model, settings.address, settings.credentialRevision) : nil
+        }
+
+        func matchesCleanup(_ settings: CleanupSettings) -> Bool {
+            guard settings.enabled, let cleanupChoice else { return false }
+            return cleanupChoice == (
+                settings.provider?.id, settings.model, settings.address, settings.credentialRevision
+            )
         }
 
         func maySend(_ settings: CleanupSettings) -> Bool {
-            guard !privacy.secret, settings.enabled, let cleanupChoice,
-                cleanupChoice == (settings.provider?.id, settings.model, settings.address)
-            else {
+            guard !privacy.secret, matchesCleanup(settings) else {
                 withheldCleanup = true
                 return false
             }

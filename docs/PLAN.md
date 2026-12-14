@@ -48,7 +48,8 @@ stands; update it in the PR that changes it.
   0033, Kokoro takes over if it fails). Not yet: lowering other apps' sound while Morse talks
   on speakers (it happens only under Apple's canceller, ADR 0044).
 - **Assistant model selection** (proposed ADR 0052) keeps a connection and model ID
-  together. Settings can list models for API keys and local servers. ChatGPT plan
+  together. Settings → Providers manages connections and separate defaults for Assistant,
+  Cleanup and Voice. It can list models for API keys and local servers. ChatGPT plan
   sign-in is limited to development builds during the private beta. Ask also works
   with installed Antigravity and Claude Code agents for spoken questions and answers
   without the screen or actions (proposed ADRs 0053 and 0054). The assistant release hold still applies.

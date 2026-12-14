@@ -43,7 +43,7 @@ was given to.
   Morse refuses a key macOS itself uses or the other action already has, but it can't see
   other apps' shortcuts: if a key does nothing, another app probably holds it.
 - **⌥⇧Space does nothing.** The assistant's keys and its wake word work only while a brain
-  is picked in Settings → Model & Voice.
+  is picked in Settings → Providers.
 - **A modifier worked until you switched apps.** If you change apps before a tap
   or hold starts recording, release the key and try again in the intended app.
 

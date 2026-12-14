@@ -121,7 +121,8 @@ final class AppModel {
     let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: SpeechEngines.loader)
     /// Settings → Cleanup: when it's on, every dictation is cleaned up by the
     /// user's chosen model before it's pasted.
-    let cleanup = CleanupSettings(defaults: AppDefaults.shared)
+    @ObservationIgnored lazy var providers = ProviderSettings(assistant: assistant, cleanup: cleanup)
+    let cleanup = CleanupSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys)
     let keyMonitor = KeyMonitor()
     /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
     let pill = PillPanel()
@@ -197,7 +198,7 @@ final class AppModel {
     // must never resolve to a real email or credential in a screenshot.
     let assistant = AssistantSettings(
         defaults: AppDefaults.shared,
-        keys: AppDefaults.snapshotting ? Keychain(service: "fyi.savi.morse.snapshots") : Keychain())
+        keys: AppDefaults.providerKeys)
     /// How this request started, which decides dictation or a question (ADR 0037).
     var start = Route.Start.dictationKey
     /// When the last request's recording ended: where "end of question → first audio" starts.

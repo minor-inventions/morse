@@ -17,10 +17,10 @@ to its unmodified agent through the [Agent Client Protocol](https://antigravity.
 The CLI manages its own sign-in, network connections and conversation store.
 
 **Decision.** Ask is off by default. When the user chooses Antigravity and clicks
-Connect, Morse runs the installed `agy acp` to list the models for its current
+Check sign-in, Morse runs the installed `agy acp` to list the models for its current
 account. The CLI can reuse the sign-in on this Mac. Only Continue with Google starts
-a browser sign-in. Morse never reads the credentials. It refreshes the list when
-the user reopens the picker with a saved choice. Disconnect clears that choice and
+a browser sign-in. Morse never reads the credentials. Only another explicit check
+refreshes the list. Disconnect clears that choice and
 leaves the CLI signed in. Older Morse builds treat an Antigravity choice as off.
 
 Each question starts a new agent session. Morse checks the exact model before

@@ -77,7 +77,7 @@ public final class AssistantSettings {
         didSet { defaults.set(chatGPTIDs.map(\.uuidString), forKey: Keys.chatGPTIDs) }
     }
     /// API key providers keep their old slots. Each ChatGPT registration gets its own.
-    private var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
+    var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
     /// The CLI can invalidate this list while the picker is open. Never persist it.
     public internal(set) var agentModels: [ProviderModel]?
     public var localAddress: String {
@@ -98,7 +98,7 @@ public final class AssistantSettings {
     /// The Fish Audio voice's ID; blank is `FishAudioVoice.defaultVoice`.
     public var fishVoice: String { didSet { defaults.set(fishVoice, forKey: Keys.fishVoice) } }
     /// Bumped when a key is saved, so views asking `hasKey` update.
-    private var keysChanged = 0
+    var keysChanged = 0
 
     private enum Keys {
         static let brain = "assistantBrain"
@@ -116,13 +116,19 @@ public final class AssistantSettings {
     }
 
     private let defaults: UserDefaults
-    private let keys: any KeyStore
+    let keys: any KeyStore
     private let http: any HTTP
     @ObservationIgnored public private(set) lazy var providers = ModelProviders(keys: keys, http: http) {
         [weak self] account in
         guard let self else { return }
         self.remember(account)
-        if self.chatGPTID == account.id { self.chatGPTAccount = account }
+        self.profileRevision += 1
+        if self.chatGPTID == account.id {
+            self.chatGPTAccount = account
+        } else if self.chatGPTAccount?.id == account.id {
+            // Signing back in clears the failure. Only picking a model can restart listening.
+            self.chatGPTAccount = nil
+        }
     }
 
     public init(
@@ -235,50 +241,6 @@ public final class AssistantSettings {
         keysChanged += 1
     }
 
-    /// The voices to pick from. Each cloud one needs the user's own key; the next ones
-    /// (ElevenLabs, OpenAI, Cartesia) go here as cases, each with an adapter and an ADR row.
-    public enum Voice: String, CaseIterable, Sendable {
-        /// The voice on this Mac the user picked (`localVoice`), Apple's while it downloads. Nothing leaves.
-        case mac
-        /// Fish Audio: each sentence's text goes to Fish Audio to be spoken.
-        case fishAudio
-
-        public var name: String {
-            switch self {
-            case .mac: "On this Mac"
-            case .fishAudio: "Fish Audio"
-            }
-        }
-
-        /// The Keychain item for its key, beside the cleanup and assistant keys.
-        var account: String? {
-            switch self {
-            case .mac: nil
-            case .fishAudio: "fish-audio"
-            }
-        }
-    }
-
-    /// Whether a key is saved for the picked cloud voice. Doesn't read it.
-    public var hasVoiceKey: Bool {
-        _ = keysChanged
-        return voice.account.map(keys.contains) ?? false
-    }
-
-    /// Saves a key for the picked cloud voice. Blank does nothing.
-    public func setVoiceKey(_ key: String) throws {
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let account = voice.account, !key.isEmpty else { return }
-        try keys.setKey(key, for: account)
-        keysChanged += 1
-    }
-
-    public func removeVoiceKey() throws {
-        guard let account = voice.account else { return }
-        try keys.setKey(nil, for: account)
-        keysChanged += 1
-    }
-
     /// The cloud voice picked, with its key read from the Keychain, or nil to speak on this
     /// Mac: when none is picked, or its key is missing.
     public func makeCloudVoice(base: URL = FishAudioVoice.address, http: any HTTP = URLSession.cleanup)
@@ -340,6 +302,11 @@ public final class AssistantSettings {
         }
     }
 
+    /// A suggested localhost URL is not evidence that the user has configured a server.
+    var hasLocalChoice: Bool {
+        brain == .local || defaults.string(forKey: Keys.localModel) != nil
+    }
+
     private var localServer: URL? {
         guard let url = URL(string: localAddress.trimmingCharacters(in: .whitespacesAndNewlines)),
             ProviderConnection.isLocalServer(url)
@@ -353,7 +320,36 @@ public final class AssistantSettings {
     public private(set) var selectionRevision = 0
     @ObservationIgnored public var onSelectionChange: ((_ activationChanged: Bool) -> Void)?
 
+    var profileRevision = 0
+    @ObservationIgnored private var applying = false
+
+    /// Publish the destination, account and model together, even when leaving local mode.
+    func apply(_ choice: ModelSelection, cloud provider: Cloud?, profile: ChatGPTAccount?) {
+        applying = true
+        if let provider {
+            if let profile { chatGPTAccount = profile }
+            cloud = provider
+            cloudModel = choice.modelID
+            brain = .cloud
+        } else if case .local(let url) = choice.connection {
+            localAddress = url.absoluteString
+            localModel = choice.modelID
+            brain = .local
+        }
+        applying = false
+        updateSelection()
+    }
+
+    func credentialChanged(_ account: String) {
+        keysChanged += 1
+        if selection?.connection.keyAccount == account {
+            selectionRevision += 1
+            onSelectionChange?(false)
+        }
+    }
+
     private func updateSelection() {
+        guard !applying else { return }
         let choice = connection.flatMap { connection -> ModelSelection? in
             let model = ModelSelection(connection: connection, modelID: brain == .local ? localModel : cloudModel)
             if connection.requiresCatalog, model.modelID.isEmpty { return nil }

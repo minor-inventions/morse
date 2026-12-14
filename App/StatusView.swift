@@ -41,6 +41,7 @@ struct StatusView: View {
                 list
                 Hairline().padding(.vertical, 6)
             }
+            AssistantSwitchRow(model: model)
             MenuItem("Open Morse", shortcut: "⌘,") { SettingsWindow.open(with: openWindow, at: .home) }
                 .keyboardShortcut(",")
             if updates.isAvailable {

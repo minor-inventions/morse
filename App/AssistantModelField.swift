@@ -1,129 +1,99 @@
 import MorseModels
 import SwiftUI
 
-/// A model from the account's list, with no implicit choice while it loads.
-struct AssistantModelPicker: View {
-    let models: [ProviderModel]
-    @Binding var modelID: String
-
-    var body: some View {
-        Picker("Model", selection: $modelID) {
-            if !models.contains(where: { $0.id == modelID }) {
-                Text(modelID.isEmpty ? "Choose a model" : modelID).tag(modelID)
-            }
-            ForEach(models) { Text($0.name).tag($0.id) }
-        }
-        .disabled(models.isEmpty)
-    }
-}
-
-/// Scoped to one connection by the parent view.
-/// API and local servers keep working when they don't implement model discovery.
+/// A draft for the choices that permit manual IDs. Closing the sheet discards every edit.
 struct AssistantModelField: View {
-    let settings: AssistantSettings
-    let connection: ProviderConnection?
-    @Binding var modelID: String
-    var suggestion = ""
-    @State private var models: [ProviderModel] = []
+    let settings: ProviderSettings
+    let task: ProviderTask
+    let item: ProviderItem
+    let submit: (ProviderChoice) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var address = ""
+    @State private var model = ""
     @State private var loading = false
     @State private var message: String?
-    @State private var request = 0
 
-    private var plan: Bool {
-        if case .chatGPT = connection { return true }
-        return false
+    private var source: ProviderConnection? {
+        item == .local ? ProviderSettings.local(address) : settings.connection(item)
+    }
+
+    private var draft: ProviderChoice? {
+        let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        if item == .fish { return .fish(id) }
+        if id.isEmpty { return nil }
+        if case .api(let provider) = item, !settings.canUse(provider) { return nil }
+        if task == .cleanup, case .api(let provider) = item { return .cleanup(provider, id, address) }
+        return source.map { .assistant(ModelSelection(connection: $0, modelID: id)) }
     }
 
     var body: some View {
-        HStack {
-            if plan {
-                AssistantModelPicker(models: models, modelID: $modelID)
+        VStack(alignment: .leading, spacing: 16) {
+            Label {
+                Text(settings.title(item)).font(Look.section)
+            } icon: {
+                ProviderMark(item: item)
+            }
+            if item == .local {
+                TextField("Server", text: $address, prompt: Text(AssistantSettings.localAddress))
+                Text("Use an OpenAI-compatible server on this Mac, such as Ollama or LM Studio.").settingsNote()
+            }
+            if item == .fish {
+                VoiceSettingsSection(settings: settings.assistant, voice: $model)
             } else {
-                TextField("Model", text: $modelID, prompt: Text(suggestion))
-                if !models.isEmpty {
-                    Menu("Choose…") {
-                        ForEach(models) { item in
-                            Button(item.name) { modelID = item.id }
+                TextField("Model ID", text: $model)
+                if let source, task == .assistant {
+                    HStack {
+                        Button("Load models") { loading = true }.disabled(loading)
+                        if loading { ProgressView().controlSize(.small) }
+                        if let models = settings.catalogs[source], !models.isEmpty {
+                            Menu("Choose…") {
+                                ForEach(models) { entry in Button(entry.name) { model = entry.id } }
+                            }
                         }
                     }
-                    .fixedSize()
+                    .task(id: loading) {
+                        guard loading, !AppDefaults.snapshotting else { return }
+                        defer { if !Task.isCancelled { loading = false } }
+                        do {
+                            try await settings.load(source)
+                            message =
+                                settings.catalogs[source]?.isEmpty == true ? "No models listed. Enter a model ID." : nil
+                        } catch {
+                            if !Task.isCancelled { message = modelLoadFailure(error) }
+                        }
+                    }.id(source)
                 }
             }
-            if loading {
-                ProgressView().controlSize(.small)
-            } else if plan || !models.isEmpty {
-                Button {
-                    request += 1
-                } label: {
-                    Label("Refresh models", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
-                }
-                .help("Refresh models")
+            if let message { Text(message).settingsNote() }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Continue") { if let draft { submit(draft) } }
+                    .keyboardShortcut(.defaultAction).disabled(draft == nil)
+            }
+        }
+        .onAppear {
+            if item == .fish {
+                model = settings.assistant.fishVoice
+            } else if task == .cleanup, case .api(let provider) = item {
+                model = settings.cleanup.model(for: provider)
+                address = settings.cleanup.address(for: provider)
             } else {
-                Button("Load models") { request += 1 }
-                    .disabled(connection == nil || (settings.brain == .cloud && !settings.hasKey))
+                address = settings.assistant.localAddress
+                if let source { model = settings.assistant.model(for: source) }
             }
         }
-        .task(id: request) {
-            guard let connection, plan || request > 0, !AppDefaults.snapshotting else { return }
-            loading = true
-            message = nil
-            defer { loading = false }
-            do {
-                let found = try await settings.providers.models(for: connection)
-                guard !Task.isCancelled, connection == settings.connection else { return }
-                models = found
-                let removed = settings.reconcileModels(found, for: connection)
-                if found.isEmpty {
-                    message = plan ? "This account has no available models." : "No models listed. Enter a model ID."
-                } else if removed {
-                    message = "The previous model is unavailable. Choose another model."
-                }
-            } catch is CancellationError {
-                return
-            } catch {
-                guard !Task.isCancelled, connection == settings.connection else { return }
-                if let failure = error as? ChatGPTError {
-                    message = failure.localizedDescription
-                } else if let failure = error as? AssistantError, failure != .cutOff {
-                    message = failure.spoken(provider: connection.name)
-                } else {
-                    message = plan ? "Couldn’t load models. Try again." : "Couldn’t load models. Enter a model ID."
-                }
-            }
+        .onChange(of: message) { _, value in
+            if let value { AccessibilityNotification.Announcement(value).post() }
         }
-        if let message { Text(message).settingsNote() }
+        .onChange(of: address) {
+            loading = false; message = nil
+        }
+        .padding(22).frame(width: 390)
     }
 }
 
-struct AssistantKeyField: View {
-    let settings: AssistantSettings
-    let provider: AssistantSettings.Cloud
-    @State private var key = ""
-    @State private var error: String?
-
-    var body: some View {
-        if settings.hasKey {
-            LabeledContent("API key") {
-                Text("Uses the \(provider.name) key in your Keychain").foregroundStyle(Look.quiet)
-            }
-        } else {
-            HStack {
-                SecureField("API key", text: $key, prompt: Text("Paste your key")).onSubmit { save() }
-                Button("Save") { save() }.disabled(key.isEmpty)
-            }
-            .onDisappear { save() }
-            if let error { Text(error).foregroundStyle(.red) }
-        }
-    }
-
-    private func save() {
-        guard !key.isEmpty else { return }
-        do {
-            try settings.setKey(key, for: provider)
-            key = ""
-            error = nil
-        } catch {
-            self.error = "Couldn’t save this key in Keychain."
-        }
-    }
+func modelLoadFailure(_ error: any Error) -> String {
+    if case AssistantError.badKey = error { return "Key rejected. Replace the key in Connections." }
+    return "Couldn’t load models. Try again or enter a model ID."
 }

@@ -1,125 +1,72 @@
 import MorseModels
 import SwiftUI
 
-/// Disconnecting forgets the model in Morse and leaves the installed agent signed in.
-struct AgentAccountField: View {
-    private enum Request { case connect, googleSignIn }
-    private enum Problem { case missing, signIn }
-    @Bindable var settings: AssistantSettings
-    let connection: ProviderConnection
-    @State private var request: Request?
-    @State private var problem: Problem?
-    @State private var message: String?
+private let claudeHelp = URL(string: "https://code.claude.com/docs/en/quickstart")!  // network-ok: Browser link.
+private let antigravityHelp = URL(string: "https://antigravity.google/docs/cli/getting-started/")!  // network-ok: Link.
 
-    private var models: [ProviderModel]? { settings.agentModels }
-    private var name: String { connection == .antigravity ? "Antigravity CLI" : connection.name }
+struct AgentAccountField: View {
+    let settings: ProviderSettings
+    let item: ProviderItem
+    @State private var request: Request?
+    @State private var message: String?
+    private enum Request { case check, signIn }
 
     var body: some View {
+        if item == .claudeCode {
+            Text(
+                "Claude Code uses its default profile. Your question and recent conversation go to Claude as text. Usage can cost credits even with a subscription. Your screen and audio stay on this Mac."
+            ).settingsNote()
+        } else {
+            Text(
+                "Google receives your question and recent conversation as text under the CLI’s current account. Antigravity can save chats even when Morse history is off. Your screen and audio stay on this Mac."
+            ).settingsNote()
+        }
+        Text(
+            "End your conversation before changing accounts outside Morse. A follow-up can send earlier exchanges to the new account."
+        ).settingsNote()
+        if settings.problem(item) == "Not installed" {
+            if item == .claudeCode {
+                Link("Install Claude Code", destination: claudeHelp)
+            } else {
+                Link("Install Antigravity CLI", destination: antigravityHelp)
+            }
+        } else if settings.problem(item) == "Sign in again" {
+            if item == .claudeCode {
+                Text("To sign in, run `claude auth login` in Terminal.").textSelection(.enabled)
+            } else {
+                Button("Continue with Google") { request = .signIn }.disabled(request != nil)
+            }
+        }
         HStack {
             if let request {
-                LabeledContent(
-                    request == .googleSignIn ? "Continue in your browser" : "Loading \(connection.name) models"
-                ) {
-                    ProgressView().controlSize(.small)
-                    Button("Cancel") { self.request = nil }
-                }
-            } else if problem == .missing {
-                if connection == .claudeCode {
-                    Link("Install Claude Code", destination: URL(string: "https://code.claude.com/docs/en/quickstart")!)
-                } else {
-                    Link(
-                        "Install Antigravity CLI",
-                        destination: URL(string: "https://antigravity.google/docs/cli/getting-started/")!)
-                }
-                Spacer()
-                Button("Try again") { request = .connect }
-            } else if problem == .signIn {
-                if connection == .claudeCode {
-                    Text("To sign in, run `claude auth login` in Terminal.").textSelection(.enabled)
-                    Spacer()
-                    Button("Try again") { request = .connect }
-                } else {
-                    Button("Continue with Google") { request = .googleSignIn }
-                }
-            } else if models != nil || !settings.cloudModel.isEmpty {
-                LabeledContent("\(name) account") {
-                    Button("Disconnect") {
-                        settings.disconnectAgent()
-                        message = nil
-                    }
-                    .help("Remove the model from Morse and keep the CLI signed in")
-                }
+                ProgressView().controlSize(.small)
+                Text(request == .check ? "Checking sign-in…" : "Continue in your browser")
+                Button("Cancel") { self.request = nil }
             } else {
-                Button("Connect \(name)") { request = .connect }
-                    .help("Use the account signed in to \(connection.name) on this Mac")
+                Button("Check sign-in") { request = .check }
+                    .accessibilityLabel("Check \(item.name) sign-in")
             }
         }
-        .onAppear {
-            if !settings.cloudModel.isEmpty && !AppDefaults.snapshotting { request = .connect }
-        }
-        .onDisappear { request = nil }
-        .onChange(of: settings.cloudModel) {
-            if !settings.cloudModel.isEmpty { message = nil }
-        }
-        .task(id: request) { [request] in
-            guard let request, !AppDefaults.snapshotting else { return }
-            await load(request)
-        }
-        if request == nil, models != nil || !settings.cloudModel.isEmpty {
-            HStack {
-                AssistantModelPicker(models: models ?? [], modelID: $settings.cloudModel)
-                Button {
-                    request = .connect
-                } label: {
-                    Label("Refresh models", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
+        .task(id: request) {
+            guard let request, let source = settings.connection(item), !AppDefaults.snapshotting else { return }
+            message = nil
+            defer { if !Task.isCancelled { self.request = nil } }
+            do {
+                if request == .signIn {
+                    try await settings.signInToAntigravity()
+                } else {
+                    try await settings.load(source)
                 }
-                .help("Refresh models")
+                message =
+                    settings.catalogs[source]?.isEmpty == true
+                    ? "This account has no available models." : "Choose a model under Defaults."
+            } catch {
+                if !Task.isCancelled { message = settings.problem(item) ?? "Couldn’t check sign-in. Try again." }
             }
         }
-        if let message { Text(message).settingsNote() }
-    }
-
-    private func load(_ action: Request) async {
-        message = nil
-        let revision = settings.selectionRevision
-        func current() -> Bool {
-            !Task.isCancelled && request == action && settings.connection == connection
-                && settings.selectionRevision == revision
-        }
-        defer { if !Task.isCancelled && request == action { request = nil } }
-        do {
-            if action == .googleSignIn {
-                guard connection == .antigravity else { return }
-                try await settings.providers.antigravity.signIn()
-                guard current() else { return }
-                problem = nil
-                request = .connect
-                return
-            }
-            let list = try await settings.providers.models(for: connection)
-            guard current() else { return }
-            problem = nil
-            let removed = settings.reconcileModels(list, for: connection)
-            if list.isEmpty {
-                message = "This account has no available models."
-            } else if removed {
-                message = "The previous model is unavailable. Choose another model."
-            }
-        } catch {
-            guard current() else { return }
-            switch error {
-            case AntigravityError.missing, ClaudeCodeError.missing: problem = .missing
-            case AntigravityError.signIn, ClaudeCodeError.signIn:
-                problem = .signIn
-                if action == .googleSignIn { message = "Couldn’t sign in. Try again." }
-            case is AntigravityError, is ClaudeCodeError:
-                problem = nil
-                message = error.localizedDescription
-            default:
-                message = action == .googleSignIn ? "Couldn’t sign in. Try again." : "Couldn’t load models. Try again."
-                return
-            }
-            settings.disconnectAgent()
+        if let message {
+            Text(message).settingsNote()
+                .onAppear { AccessibilityNotification.Announcement(item.name + ". " + message).post() }
         }
     }
 }
