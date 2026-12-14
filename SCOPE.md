@@ -26,7 +26,7 @@ brain passes the must-not-act evals (ADR 0043).
 
 The exception lets you point or circle while asking, see a diagram beside the
 source, revisit steps and ask Morse to check one step at a time. A separate
-review window can send chosen files and notes to Claude Code, apply a proposed
+review window can send chosen files and notes to Claude Code or Codex, apply a proposed
 edit to one file and check the result with local tests. Each of those actions
 requires a user choice. General desktop control and background monitoring stay
 out of scope.

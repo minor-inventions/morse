@@ -27,7 +27,8 @@ struct ReviewSource: View {
             ContentUnavailableView(
                 "No source selected", systemImage: "doc.text",
                 description: Text(
-                    "Choose the file you want Claude Code to edit. You can inspect it here before sending."))
+                    "Choose the file you want \(review.provider.name) to edit. You can inspect it here before sending.")
+            )
         }
     }
 }

@@ -52,7 +52,8 @@ stands; update it in the PR that changes it.
   Cleanup and Voice. It can list models for API keys and local servers. ChatGPT plan
   sign-in is limited to development builds during the private beta. Ask also works
   with installed Antigravity and Claude Code agents for spoken questions and answers
-  without the screen or actions (proposed ADRs 0053 and 0054). The assistant release hold still applies.
+  without the screen or actions (proposed ADRs 0053 and 0054). Codex streams screen-aware answers through the
+  installed CLI’s ChatGPT login (proposed ADR 0058). The assistant release hold still applies.
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
   as its sentence starts and normally gone 3 s after speaking ends (ADR 0028, `MorseOverlay`).
@@ -62,7 +63,7 @@ stands; update it in the PR that changes it.
 - **Stage 2, guided explanations and coding review:** implemented for review. Morse
   uses the user's selection, circle or pointer, can keep a source mark beside a
   diagram and lets the user revisit its steps. A walkthrough checks one requested
-  step at a time. The user can separately review a Claude Code brief, save notes,
+  step at a time. The user can separately review a Claude Code or Codex brief, save notes,
   approve a one-file edit, undo it and compare local test runs. `just checkout-demo`
   exercises the regression case offline (proposed ADRs 0055–0057).
 - **Stage 2, conversations:** built. Questions one after another share the last six

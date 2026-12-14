@@ -9,7 +9,7 @@ extension ProviderItem {
         case .api(let provider): provider.id
         case .antigravity: "antigravity"
         case .claudeCode: "claude"
-        case .chatGPT: "chatgpt"
+        case .chatGPT, .codex: "chatgpt"
         case .fish: "fish"
         case .exa: "exa"
         }

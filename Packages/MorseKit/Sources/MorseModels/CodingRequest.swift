@@ -53,7 +53,10 @@ public struct CodingRequest: Sendable {
 
 extension ModelProviders {
     public func propose(_ task: CodingRequest, using choice: ModelSelection) async throws -> CodingProposal {
-        guard choice.connection == .claudeCode else { throw AssistantError.badModel }
-        return try await claudeCode.propose(task, model: choice.modelID)
+        switch choice.connection {
+        case .codex: return try await codex.propose(task, model: choice.modelID)
+        case .claudeCode: return try await claudeCode.propose(task, model: choice.modelID)
+        default: throw AssistantError.badModel
+        }
     }
 }

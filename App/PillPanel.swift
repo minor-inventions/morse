@@ -281,6 +281,7 @@ struct OpensSettings: ViewModifier {
                     model.say(text)
                     return true
                 }
+                if model.assistant.connection == .codex { review.provider = .codex }
                 model.codingReviews[review.id] = review
                 NSApp.activate()
                 openWindow(id: CodingReview.windowID, value: review.id)

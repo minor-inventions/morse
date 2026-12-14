@@ -8,7 +8,7 @@ public struct ProviderModel: Identifiable, Equatable, Sendable {
 extension AssistantSettings {
     /// Leave the installed agent signed in. Disconnect only the selection in Morse.
     public func disconnectAgent() {
-        guard spokenQuestionsOnly else { return }
+        guard connection?.item.agent == true else { return }
         agentModels = nil
         cloudModel = ""
     }
@@ -27,7 +27,7 @@ extension AssistantSettings {
     /// from the current account can invalidate a saved choice.
     public func reconcileModels(_ models: [ProviderModel], for source: ProviderConnection) -> Bool {
         guard source.requiresCatalog, connection == source else { return false }
-        if spokenQuestionsOnly { agentModels = models }
+        if source.item.agent { agentModels = models }
         guard !cloudModel.isEmpty, !models.contains(where: { $0.id == cloudModel }) else { return false }
         cloudModel = ""
         return true
@@ -40,6 +40,7 @@ extension ModelProviders {
         var request: URLRequest
         switch connection {
         case .antigravity: return try await antigravity.models()
+        case .codex: return try await codex.models()
         case .claudeCode: return try await claudeCode.models()
         case .chatGPT(let id):
             return try await chatGPT.withAccess(to: id) { token in

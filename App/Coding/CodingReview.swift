@@ -25,6 +25,14 @@ final class CodingReview: Identifiable {
     var references: [CodingSource] = []
     var selected: URL?
     var highlightedLine: Int?
+    var provider: ProviderConnection = .claudeCode {
+        didSet {
+            guard provider != oldValue else { return }
+            models = []
+            model = ""
+            problem = nil
+        }
+    }
     var models: [ProviderModel] = []
     var model = ""
     var check: ProjectCheck?
@@ -57,7 +65,7 @@ final class CodingReview: Identifiable {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.prompt = "Choose project"
-        panel.message = "Choose a trusted project. Only files you pick can go to Claude Code."
+        panel.message = "Choose a trusted project. Only files you pick can go to \(provider.name)."
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         setProject(folder)
     }
@@ -140,22 +148,22 @@ final class CodingReview: Identifiable {
         } catch { problem = "Couldn’t remove the saved notes." }
     }
 
-    func loadClaudeModels() {
+    func loadModels() {
         guard !locked else { return }
         models = []
         model = ""
         begin(.connect) {
-            let choices = try await self.providers.models(for: .claudeCode)
+            let choices = try await self.providers.models(for: self.provider)
             try Task.checkCancellation()
             self.models = choices
             self.model = choices.first?.id ?? ""
-            if choices.isEmpty { self.problem = "Claude Code has no available models." }
+            if choices.isEmpty { self.problem = "\(self.provider.name) has no available models." }
         }
     }
 
     func propose() {
         guard canSend, let source else { return }
-        let choice = ModelSelection(connection: .claudeCode, modelID: model)
+        let choice = ModelSelection(connection: provider, modelID: model)
         begin(.propose) {
             let request = try CodingRequest(
                 brief: self.brief, source: source, references: self.references, notes: self.notes.text)
@@ -259,7 +267,7 @@ final class CodingReview: Identifiable {
             } catch is CancellationError {
                 problem = "Stopped."
             } catch let error as AssistantError {
-                problem = error.spoken(provider: "Claude Code")
+                problem = error.spoken(provider: provider.name)
             } catch {
                 problem = error.localizedDescription
             }

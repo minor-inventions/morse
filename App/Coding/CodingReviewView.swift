@@ -1,4 +1,5 @@
 import MorseCore
+import MorseModels
 import SwiftUI
 
 /// A review starts with a brief, before any project file or account is touched.
@@ -116,16 +117,24 @@ struct CodingReviewView: View {
             Spacer(minLength: 4)
             Divider()
             VStack(alignment: .leading, spacing: 8) {
-                heading("Claude Code")
+                Picker("Provider", selection: $review.provider) {
+                    ForEach([ProviderConnection.claudeCode, .codex], id: \.self) { provider in
+                        Text(provider.name).tag(provider)
+                    }
+                }.labelsHidden()
                 if review.models.isEmpty {
-                    Text("Uses the installed app’s account. Usage charges may apply.")
-                        .font(.callout).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
-                    Button("Check sign-in", action: review.loadClaudeModels)
+                    Text(
+                        review.provider == .codex
+                            ? "Uses your ChatGPT plan and global Codex instructions."
+                            : "Uses the CLI’s account. Usage charges may apply."
+                    )
+                    .font(.callout).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
+                    Button("Check sign-in", action: review.loadModels)
                 } else {
                     Picker("Model", selection: $review.model) {
                         ForEach(review.models) { model in Text(model.name).tag(model.id) }
                     }.labelsHidden().help(review.model)
-                    Button("Refresh models", action: review.loadClaudeModels).buttonStyle(.link)
+                    Button("Refresh models", action: review.loadModels).buttonStyle(.link)
                 }
             }
             .disabled(review.locked)
@@ -162,7 +171,7 @@ struct CodingReviewView: View {
                 .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Look.rule) }
             if review.project != nil {
                 HStack(alignment: .firstTextBaseline) {
-                    heading("Notes for Claude Code")
+                    heading("Notes for \(review.provider.name)")
                     Spacer()
                     Button("Remember on this Mac", action: review.saveNotes)
                         .disabled(review.locked || review.savedNotes == review.notes)
@@ -189,7 +198,7 @@ struct CodingReviewView: View {
                 .disabled(review.locked)
             }
             Text(
-                "Check for secrets. Claude Code gets this brief, both notes and the files you choose. You review each change before applying it. Usage charges may apply."
+                "Check for secrets. \(review.provider.name) gets this brief, both notes and the files you choose. You review each change before applying it. Usage charges may apply."
             )
             .font(.callout).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
         }
@@ -226,7 +235,7 @@ struct CodingReviewView: View {
                         } else {
                             if review.source != nil { Button("Reload files") { review.revise() } }
                             if review.section == .brief {
-                                Button("Send to Claude Code", action: review.propose)
+                                Button("Send to \(review.provider.name)", action: review.propose)
                                     .reviewButton(prominent: true).disabled(!review.canSend)
                             } else {
                                 Button("Review brief") { review.section = .brief }.reviewButton(prominent: true)

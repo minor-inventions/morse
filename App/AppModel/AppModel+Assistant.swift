@@ -35,7 +35,8 @@ extension AppModel {
 
     /// An agent that can keep history should never receive a guess made during a pause.
     var earlyQuestions: Bool {
-        !assistant.spokenQuestionsOnly && (AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true)
+        assistant.connection?.item.agent != true
+            && (AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true)
     }
 
     /// Listens for the assistant's keys and the wake word only while a model is picked

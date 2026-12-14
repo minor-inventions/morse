@@ -121,6 +121,20 @@ that speaks OpenAI's API, such as `mlx_vlm.server` running Qwen3-VL-4B. Enter a 
 or click **Load models** to ask the provider for its list. Changing the model or account
 in Morse ends the conversation. Voice and dictation cleanup keep their own settings.
 
+**Ask Codex by voice.** Install the [Codex CLI](https://developers.openai.com/codex/cli/)
+and run `codex login` in Terminal with ChatGPT. In **Providers → Add connection…**
+choose **Codex**, click **Check sign-in**, then pick a model in **Defaults → Assistant**.
+This uses the CLI’s current ChatGPT plan or credits. An API-key login won’t work.
+Disconnecting in Morse leaves Codex signed in.
+
+Try “Why does pickup cost extra? Point to the line and compare both totals.”
+Morse can start speaking and drawing as the answer arrives. Press Esc to stop.
+Codex gets window text and recent conversation, plus a picture if you enable it.
+Codex includes its global instructions. End the conversation before switching CLI accounts.
+Codex can explain and draw
+without access to your project or action tools.
+[How Morse runs Codex](docs/adr/0058-stream-codex-answers-and-review-edits-on-the-mac.md).
+
 **Ask Antigravity by voice.** Install [Google’s Antigravity CLI](https://antigravity.google/docs/cli/getting-started/).
 In **Providers → Add connection…**, choose **Antigravity** and click
 **Check sign-in**. Morse uses the CLI’s current account. If it needs a
@@ -235,7 +249,7 @@ settings. What was on screen is never kept
 A woken question doesn't wait out the 2-second pause dictation uses: a small model on your Mac
 (Pipecat's Smart Turn, 8.7 MB, in the app) listens to how you finished, and if it heard a
 finished question, Morse answers after half a second of quiet. A question that trails off
-("and um…") still gets the full 2 seconds. Antigravity and Claude Code wait for the finished
+("and um…") still gets the full 2 seconds. Antigravity, Codex and Claude Code wait for the finished
 question and skip the screen. For other providers, once Morse hears "ask", it reads the screen and
 opens the connection to your cloud brain while you're still talking, and it starts speaking
 at the answer's first comma. The question itself goes to the brain in the pause where it was
@@ -253,7 +267,7 @@ passed yet, so actions are off unless you turn on the hidden switch
 (`defaults write <bundle id> assistantActions -bool YES`). Morse never sends, buys, deletes
 or types into another app on its own.
 
-**Review a coding task.** Ask a screen-aware assistant to plan a change for Claude Code,
+**Review a coding task.** Ask a screen-aware assistant to plan a change,
 then choose **Review coding task…**. You can also select a past answer in **Assistant**
 or choose **Make Brief… → Review task…** on a dictation.
 
@@ -264,9 +278,9 @@ or choose **Make Brief… → Review task…** on a dictation.
    future briefs. Personal notes appear in every project, project notes only in that
    folder. Clear a field and save again to remove it, or use **Forget all saved notes…**
    in the notes menu. Clearing history leaves saved notes alone.
-3. In **Tests**, run the displayed command once to get a baseline. Then choose
-   **Check sign-in**, pick a model and check the brief, notes and files for secrets.
-   **Send to Claude Code** sends those items through the installed CLI. Its account
+3. In **Tests**, run the displayed command once to get a baseline. Choose
+   **Claude Code** or **Codex**, click **Check sign-in**, pick a model and check the brief, notes and files for secrets.
+   **Send to Codex** or **Send to Claude Code** sends those items through the installed CLI. Its account
    and usage charges apply. This leaves your usual Ask model alone.
 4. Review the changes before choosing **Apply to file**. Run the tests again.
    Morse flags new Swift test failures, even if the count stays the same. Click the
@@ -321,6 +335,10 @@ It goes online for these, and nothing else:
   and the window's text, including the selected target, plus the picture if you
   allowed it, go to that provider. Follow-ups include earlier questions
   and answers as text, never earlier screens.
+- With Codex, the CLI checks your ChatGPT login and lists models. OpenAI gets the
+  same question and window context as above. A separate coding request shares
+  the brief, notes and selected files when you click Send. The CLI also includes
+  its global instructions for both kinds of request.
 - With Antigravity, the installed CLI handles Google sign-in, lists models and sends
   the spoken conversation as text. Its account, usage limits and history apply.
 - With Claude Code, the installed CLI lists models and sends the spoken conversation

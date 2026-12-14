@@ -3,13 +3,14 @@ import Observation
 
 /// A settings row. The two shared APIs have exactly one credential each.
 public enum ProviderItem: Hashable, Sendable {
-    case api(CleanupProvider), claudeCode, antigravity, chatGPT(UUID?), local, fish, exa
+    case api(CleanupProvider), claudeCode, codex, antigravity, chatGPT(UUID?), local, fish, exa
 
     public var name: String {
         switch self {
         case .api(let provider):
             if provider == .openAI || provider == .anthropic { return provider.name + " API" }
             return provider.name
+        case .codex: return "Codex"
         case .claudeCode: return "Claude Code"
         case .antigravity: return "Antigravity"
         case .chatGPT: return "ChatGPT"
@@ -19,12 +20,13 @@ public enum ProviderItem: Hashable, Sendable {
         }
     }
 
-    public var agent: Bool { self == .claudeCode || self == .antigravity }
+    public var agent: Bool { self == .codex || self == .claudeCode || self == .antigravity }
 
     public var cloud: AssistantSettings.Cloud? {
         switch self {
         case .api(.openAI): .openAI
         case .api(.anthropic): .anthropic
+        case .codex: .codex
         case .claudeCode: .claudeCode
         case .antigravity: .antigravity
         case .chatGPT: .chatGPT
@@ -38,6 +40,7 @@ extension ProviderConnection {
         switch self {
         case .openAI: .api(.openAI)
         case .anthropic: .api(.anthropic)
+        case .codex: .codex
         case .claudeCode: .claudeCode
         case .antigravity: .antigravity
         case .chatGPT(let id): .chatGPT(id)
@@ -81,7 +84,7 @@ public final class ProviderSettings {
     }
 
     public var all: [ProviderItem] {
-        var items: [ProviderItem] = [.claudeCode, .antigravity]
+        var items: [ProviderItem] = [.claudeCode, .codex, .antigravity]
         if AssistantSettings.Cloud.available.contains(.chatGPT) {
             items += assistant.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
         }
@@ -97,6 +100,7 @@ public final class ProviderSettings {
     public func connection(_ item: ProviderItem) -> ProviderConnection? {
         switch item {
         case .antigravity: return .antigravity
+        case .codex: return .codex
         case .claudeCode: return .claudeCode
         case .chatGPT(let id?): return .chatGPT(id)
         case .local: return Self.local(assistant.localAddress)
@@ -228,13 +232,17 @@ public final class ProviderSettings {
             if case .notSetUp(let message) = error, item.agent, let source = connection(item) {
                 requests[item] = nil
                 catalogs[source] = []
-                let missing =
-                    item == .claudeCode
-                    ? ClaudeCodeError.missing.localizedDescription : AntigravityError.missing.localizedDescription
-                let login =
-                    item == .claudeCode
-                    ? ClaudeCodeError.signIn.localizedDescription : AntigravityError.signIn.localizedDescription
-                issues[item] = message == missing ? "Not installed" : (message == login ? "Sign in again" : message)
+                let missing: [any AgentSetupError] = [
+                    ClaudeCodeError.missing, AntigravityError.missing, CodexError.missing,
+                ]
+                let login: [any AgentSetupError] = [ClaudeCodeError.signIn, AntigravityError.signIn, CodexError.signIn]
+                if missing.contains(where: { $0.localizedDescription == message }) {
+                    issues[item] = "Not installed"
+                } else if login.contains(where: { $0.localizedDescription == message }) {
+                    issues[item] = "Sign in again"
+                } else {
+                    issues[item] = message
+                }
             }
         }
         assistant.answerFailed(error, for: revision)
@@ -302,7 +310,7 @@ public final class ProviderSettings {
         case .anthropic: return canUse(.anthropic)
         case .chatGPT:
             guard profile(source.item)?.status == .ready else { return false }
-        case .antigravity, .claudeCode: break
+        case .antigravity, .claudeCode, .codex: break
         }
         if let models = catalogs[source] { return models.contains { $0.id == choice.modelID } }
         return assistant.model(for: source) == choice.modelID
@@ -355,13 +363,13 @@ public final class ProviderSettings {
             guard connection(item) == source else { throw error }
             switch error {
             case AssistantError.badKey: rejectKey(item)
-            case AntigravityError.missing, ClaudeCodeError.missing:
+            case CodexError.missing, AntigravityError.missing, ClaudeCodeError.missing:
                 catalogs[source] = []
                 issues[item] = "Not installed"
-            case AntigravityError.signIn, ClaudeCodeError.signIn:
+            case CodexError.signIn, AntigravityError.signIn, ClaudeCodeError.signIn:
                 catalogs[source] = []
                 issues[item] = "Sign in again"
-            case is ClaudeCodeError, is AntigravityError: issues[item] = error.localizedDescription
+            case is AgentSetupError: issues[item] = error.localizedDescription
             default: issues[item] = item == .local ? "Server unavailable" : "Can’t check right now"
             }
             throw error
