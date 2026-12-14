@@ -71,14 +71,15 @@ download one by hand.
 Put that file's contents in your password manager, then delete the file
 (`rm -P ~/Desktop/morse-update-key`).
 
-**4. The releases repo.** Testers can't see `saviii/morse` while it's private, so downloads
-and the feed live in a public repo of their own:
+**4. The releases repo.** Testers can't see `minor-inventions/morse` while it's private, so
+downloads and the feed live in a public repo of their own, `minor-inventions/morse-releases`.
+It already exists. It was made as `saviii/morse-releases` and moved to the org on
+2026-12-11 (ADR 0047).
 
-```bash
-gh repo create saviii/morse-releases --public --description "Morse downloads and update feed" --add-readme
-```
-
-Every copy of Morse has this address built in, so don't rename or delete it.
+Every copy of Morse has its address built in, so don't rename or delete it. Copies from 0.3.6
+and earlier have the old `saviii/` address built in and reach the feed through GitHub's
+redirect, so never make a new repo called `saviii/morse-releases`: it would take over the
+redirect.
 
 ## The release keychain
 
@@ -312,12 +313,13 @@ identity, and see ADR 0048 for the update key, which can't simply be swapped.
    The same file becomes the GitHub release's notes in the publish command it prints.
 5. Try the DMG yourself: open it, drag Morse to Applications, open it. No Gatekeeper warning
    should appear.
-6. Publish with the two commands it printed: a git tag on `saviii/morse`, and a GitHub release
-   on `saviii/morse-releases` with `Morse.dmg` and `appcast.xml`. Copies already out there see
+6. Publish with the two commands it printed: a git tag on `minor-inventions/morse`, and a
+   GitHub release on `minor-inventions/morse-releases` with `Morse.dmg` and `appcast.xml`. Copies already out there see
    it within a day, or right away with "Check for Updates…".
 
 The download link for the landing page and for testers never changes:
-`https://github.com/saviii/morse-releases/releases/latest/download/Morse.dmg`
+`https://github.com/minor-inventions/morse-releases/releases/latest/download/Morse.dmg`
+(the old `saviii/` link redirects to it)
 
 ## Trying it without the keys
 
@@ -368,5 +370,5 @@ release script. Don't hand that DMG to anyone: Gatekeeper will block it on other
 - Keeping the `gh` login that can publish to `morse-releases` away from agent sessions.
   The release keychain covers the signing keys only (`docs/security/threat-model.md`,
   brief 1).
-- Moving the feed. If it ever has to leave `saviii/morse-releases`, publish one last release
-  there whose build points at the new address.
+- Moving the feed again. If it ever has to leave `minor-inventions/morse-releases`, publish
+  one last release there whose build points at the new address.

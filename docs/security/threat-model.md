@@ -267,8 +267,9 @@ No dictation, no settings.
 ## 6. Sparkle, the feed and `morse-releases`
 
 **How it works.** Builds from `just release` check
-`https://github.com/saviii/morse-releases/releases/latest/download/appcast.xml` once a day
-(ADR 0010). Both the feed and the DMG are signed with an EdDSA key whose private half is in
+`https://github.com/minor-inventions/morse-releases/releases/latest/download/appcast.xml` once a day
+(ADR 0010, 0047; copies from 0.3.6 and earlier still ask the old `saviii/` address, which
+GitHub redirects). Both the feed and the DMG are signed with an EdDSA key whose private half is in
 Savi's release keychain (ADR 0015); Morse carries the public key (`project.yml`, `MORSE_UPDATE_PUBLIC_KEY`) and
 refuses a feed or update that doesn't verify (`SURequireSignedFeed`,
 `SUVerifyUpdateBeforeExtraction`). Nothing installs without a click
@@ -416,7 +417,7 @@ manifest.
 **What's on it.** Savi's login Keychain held the Developer ID Application certificate
 and private key and the Sparkle EdDSA private key; ADR 0015 moves those two to the release
 keychain. The `morse-notary` app-specific password, cleanup API keys and the `gh` login
-that can publish to `saviii/morse-releases` stay where they are (`docs/RELEASING.md`). The same Mac runs several AI agent sessions at once with a shell as
+that can publish to `minor-inventions/morse-releases` stay where they are (`docs/RELEASING.md`). The same Mac runs several AI agent sessions at once with a shell as
 Savi's user.
 
 **Copies in GitHub (ADR 0048).** The Developer ID identity, the Sparkle key, an App Store

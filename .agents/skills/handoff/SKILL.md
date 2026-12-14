@@ -15,7 +15,7 @@ If Savi says what the next session is for, shape the note around that.
 # Handoff: <one-line goal>
 
 **Branch / worktree:** <branch> at <path>; last commit <sha> "<message>"
-**Issue:** saviii/morse#<N> (spec #<M>)
+**Issue:** minor-inventions/morse#<N> (spec #<M>)
 **State:** done / in progress / blocked, in one line
 
 ## Done

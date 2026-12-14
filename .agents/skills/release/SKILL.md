@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a Morse release for testers - signed, notarized DMG and update feed with just release, then publish to saviii/morse-releases. Only when Savi types /release.
+description: Cut a Morse release for testers - signed, notarized DMG and update feed with just release, then publish to minor-inventions/morse-releases. Only when Savi types /release.
 disable-model-invocation: true
 ---
 
@@ -118,12 +118,12 @@ git tag v<version> <commit> && git push origin v<version>
 ```
 
 ```bash
-gh release create v<version> --repo saviii/morse-releases --title "Morse <version>" --notes-file <notes> <dmg> <appcast>
+gh release create v<version> --repo minor-inventions/morse-releases --title "Morse <version>" --notes-file <notes> <dmg> <appcast>
 ```
 
-Check `gh release list --repo saviii/morse-releases -L 1` shows it as Latest. The download
+Check `gh release list --repo minor-inventions/morse-releases -L 1` shows it as Latest. The download
 link never changes:
-`https://github.com/saviii/morse-releases/releases/latest/download/Morse.dmg`.
+`https://github.com/minor-inventions/morse-releases/releases/latest/download/Morse.dmg`.
 
 ## When it fails
 

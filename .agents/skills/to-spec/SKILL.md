@@ -1,6 +1,6 @@
 ---
 name: to-spec
-description: Turn an agreed feature (usually after grill-me) into a spec published as a GitHub issue on saviii/morse, with a "Done when" section. Use when Savi says "write it up", "spec this", "make an issue", or a grill-me session just finished.
+description: Turn an agreed feature (usually after grill-me) into a spec published as a GitHub issue on minor-inventions/morse, with a "Done when" section. Use when Savi says "write it up", "spec this", "make an issue", or a grill-me session just finished.
 ---
 
 # To spec
@@ -20,11 +20,11 @@ something important is still open, ask that one question, or go back to `grill-m
 4. Show Savi the draft. Publish only after he says yes:
 
 ```sh
-gh issue create --repo saviii/morse --title "<what the user gets, in plain words>" \
+gh issue create --repo minor-inventions/morse --title "<what the user gets, in plain words>" \
   --body-file <tmpfile> --label spec
 ```
 
-   Create the label first if it's missing (`gh label create spec --repo saviii/morse`).
+   Create the label first if it's missing (`gh label create spec --repo minor-inventions/morse`).
 5. Give him the issue link and suggest `to-tickets`.
 
 ## Template
