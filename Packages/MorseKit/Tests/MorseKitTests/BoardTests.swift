@@ -299,28 +299,24 @@ final class FakeBoard: Board {
         #expect(answer.boardPieces == 3 && answer.droppedBoard == 1)
     }
 
-    @Test("An answer draws a board or marks, whichever comes first, never both")
-    func boardOrMarks() async throws {
+    @Test("Marks and board pieces can share one spoken sentence in either order", arguments: [true, false])
+    func boardAndMarks(markFirst: Bool) async throws {
         let board = FakeBoard()
         let drawing = FakeDrawing()
-        let screen = DrawingTurnTests.screen
+        let picture = #"[[board flow "Menu"]] [[node a "File"]]"#
+        let mark = "[[circle 2]]"
+        let line = (markFirst ? mark + picture : picture + mark) + " Start here."
         let turn = AssistantTurn(
-            assistant: Writer(pieces: [#"[[board flow "T"]] [[node a "A"]] First. [[circle 2]]Then the File menu."#]),
+            assistant: Writer(pieces: line.map(String.init)),
             voice: Ears(), output: Queue(), provider: "Fake", drawing: drawing, board: board)
-        let answer = await playThrough(turn, Question(text: "q", screen: screen))
-        try await until { board.calls.last == .finish }
-        #expect(drawing.calls.allSatisfy { if case .show = $0 { false } else { true } })
-        #expect(answer.boardPieces == 1 && answer.marks == 0 && answer.droppedMarks == 1)
-
-        let board2 = FakeBoard()
-        let drawing2 = FakeDrawing()
-        let turn2 = AssistantTurn(
-            assistant: Writer(pieces: [#"[[circle 2]]The File menu. [[board flow "T"]] [[node a "A"]] Then this."#]),
-            voice: Ears(), output: Queue(), provider: "Fake", drawing: drawing2, board: board2)
-        let answer2 = await playThrough(turn2, Question(text: "q", screen: screen))
-        #expect(board2.calls.allSatisfy { if case .show = $0 { false } else { true } })
-        // The mark itself may be drawn or miss its sentence here: this test plays sentences as fast as it can.
-        #expect(answer2.boardPieces == 0 && answer2.droppedBoard == 1)
+        let answer = await playThrough(turn, Question(text: "q", screen: DrawingTurnTests.screen))
+        #expect(answer.boardPieces == 1 && answer.marks == 1)
+        #expect(answer.droppedBoard == 0 && answer.droppedMarks == 0)
+        #expect(answer.text == "Start here.")
+        #expect(drawing.calls.first == .show([.draw(Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20)))]))
+        #expect(
+            board.calls.first == .show(Visual.Step(kind: .flow, title: "Menu", pieces: [.node(id: "a", label: "File")]))
+        )
     }
 
     @Test("Stopping clears the board at once")

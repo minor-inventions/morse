@@ -28,6 +28,10 @@ extension AppModel {
     func openWindow() {
         guard let open = conversation else { return }
         closeWindow()
+        if guidance.pinned {
+            stopCanceller()
+            return showGuidance()
+        }
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let listener = wakeListener?.isListening == true ? wakeListener : nil
         waitingForMore = listener != nil
@@ -118,6 +122,7 @@ extension AppModel {
     /// Over: forgotten, and the board and page leave as they would after a lone answer.
     func endConversation(_ why: Conversation.End) {
         closeWindow()
+        resetGuidance()
         guard let open = conversation else { return }
         conversation = nil
         playing = []

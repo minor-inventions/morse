@@ -117,6 +117,7 @@ struct SelectionReview: Equatable {
                 switch selected.connection {
                 case .openAI, .anthropic: lines.append("Usage is billed to this API key.")
                 case .chatGPT: lines.append("Answers use this account’s plan or credits.")
+                case .codex: lines.append("Codex uses the CLI’s ChatGPT plan or credits and its global instructions.")
                 case .claudeCode: lines.append("Claude Code can use credits even with a subscription.")
                 case .antigravity: lines.append("Antigravity can save chats even when Morse history is off.")
                 case .local: break
@@ -162,7 +163,9 @@ extension AppModel {
     }
 
     func access(for choice: ModelSelection) -> String {
-        if choice.connection.item.agent { return "Only your question and recent conversation go to this agent." }
+        if choice.connection == .claudeCode || choice.connection == .antigravity {
+            return "Only your question and recent conversation go to this agent."
+        }
         if case .local = choice.connection { return "Your question and window context stay on this Mac." }
         let window = assistant.seesPictures ? "window text and a window picture" : "window text"
         let actions = actions(for: choice) ? " Action tools are available." : ""

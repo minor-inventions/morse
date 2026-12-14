@@ -130,6 +130,13 @@ extension AppModel {
 }
 
 extension AppModel {
+    /// Escape, silence and failed takes must release the detached read and its result.
+    func discardLook() {
+        if screen != nil { guidance.stopScrolling() }
+        screen?.cancel()
+        screen = nil
+    }
+
     /// Changing the destination ends the old conversation, including any speculative
     /// request and captured window. A released question also checks its original choice.
     func assistantSelectionChanged() {
@@ -143,8 +150,7 @@ extension AppModel {
             dropSpeculation()
             endConversation(.escape)
         }
-        screen?.cancel()
-        screen = nil
+        discardLook()
         if listening || answering, let issue = assistant.accountIssue {
             status = issue.localizedDescription
             say(status)

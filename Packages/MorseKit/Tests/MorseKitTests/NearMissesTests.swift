@@ -40,7 +40,8 @@ let morseNames: WordList = {
 let morseList = WordList.starter.adding(morseNames)
 let morseMatcher = NearMisses(names: morseNames)
 
-@Suite struct NearMissesTests {
+// Run the full-project cases one at a time so they do not occupy every test worker.
+@Suite(.serialized) struct NearMissesTests {
     @Test("Savi's example: in ~/morse, \"app modal dot switch\" is AppModel.swift")
     func appModel() {
         #expect(morseNames.entries.contains { $0.written == "AppModel.swift" })

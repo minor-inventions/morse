@@ -26,8 +26,8 @@ Morse takes them out before anything is spoken, as it does marks.
 
 At most eight boxes or bars, six events or rows, four columns: as many as fit without any
 text dropping under 11 pt. Anything that doesn't fit the board it's on is dropped and counted
-(a row on a flow, an arrow to a box never drawn, a second board). An answer draws a board or
-marks, whichever comes first, never both.
+(a row on a flow, an arrow to a box never drawn, a second board). An answer can mark
+the original window while drawing one board or canvas beside it (proposed ADR 0055).
 
 ## The look
 
@@ -36,11 +36,17 @@ page, light or dark with the Mac and switching live when it changes.
 
 - **The panel** is Liquid Glass (`NSGlassEffectView`; the popover material before macOS 26)
   with the desktop showing through, 26 pt corners, a soft shadow outside the glass and no
-  title bar. It's 744 pt wide and only as tall as what's on it plus its frame, from 156 to
+  title bar. It's up to 744 pt wide and only as tall as what's on it plus its frame, from 156 to
   520 pt. Its largest size is centred a little above the middle of the display the front
-  window is on, clear of the pill. Its top never moves: it grows down.
+  window is on, clear of the pill and the walkthrough controls. With a source
+  mark, the panel fits beside the target where space permits. The controls move
+  above a low target or beside a tall one when there's room. The panel reserves
+  that space before the controls appear and grows down from its top edge. A new
+  mark below a short diagram leaves it still. Morse checks again as it grows.
 - **On the glass**: a dot grid every 20 pt, and the title small (12 pt semibold, full-strength
   text) with a dot of ink at the top left, like a frame's name on a Figma canvas.
+  In dark mode the letters have a soft shadow so the title stays readable over
+  bright windows. The glass has no tint.
 - **The frame**: a near-solid card (97%) with 14 pt corners, 20 pt in from the panel's
   sides and bottom, holding the picture with 20 pt round it. The picture has 664 × 420 pt
   at most. While a canvas page loads, the frame is an empty dashed outline in ink.
@@ -110,14 +116,18 @@ size, out the way it came and quicker.
 - The board appears with its first piece, when the voice starts the sentence that piece was
   written before. A `[[board]]` tag alone shows nothing.
 - Each later sentence adds its pieces as it starts, in ink; earlier ones turn chalk.
-- It leaves 3 s after Morse stops speaking, like marks. Esc, the key or the wake word clears
-  it at once.
+- It stays for follow-ups. Arrows on the separate control strip revisit diagram
+  steps already shown, without another model call. The arrows and step count
+  share a glass capsule. Walkthrough actions and the close button have their own
+  surfaces. The primary action is charcoal on light glass and pale on dark glass.
+  Reduce Transparency or Increase Contrast makes the controls solid. Esc ends the session.
 - It shows the brain's words, never the screen, so unlike marks it doesn't need the window to
   stay put. It never takes a click, a key or focus.
 
 ## The film
 
-`just marks-film <folder>` films the board scenes after the marks: how LLMs work (a flow that
+`just marks-film <folder> checkout` shows a marked test failure beside a comparison of two
+totals. `just marks-film <folder>` films the board scenes after the marks: how LLMs work (a flow that
 wraps and loops back), Postgres, MySQL and SQLite compared (a table), revenue charted from
 the mock's Totals table (bars), and the space race with Reduce Motion (a timeline). The
 answers go through the real parser, sentence cutter, builder and stage, and the frames are

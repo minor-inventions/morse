@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 public enum ClaudeCodeError: AgentSetupError {
     case missing, signIn, incompatible, configuration, customizations
@@ -37,7 +38,21 @@ struct ClaudeCode: SpokenAgent {
         }
     }
 
-    private func launch(in workspace: URL) throws -> Process {
+    /// Like a spoken question, a reviewed coding task gets an isolated, single turn.
+    /// Only the caller can decide whether to apply the resulting proposal.
+    func propose(_ task: CodingRequest, model: String) async throws -> CodingProposal {
+        let answer = try await AgentProcess.run(
+            on: DispatchQueue(label: "fyi.savi.morse.proposal", qos: .userInitiated), timeout: timeout ?? 180,
+            launch: { try launch(in: $0, instructions: CodingRequest.instructions) }
+        ) { pipe, _ in
+            var reply = ""
+            try ClaudeSession(pipe: pipe).ask(task.reviewedText(), model: model) { reply += $0 }
+            return reply
+        }
+        return try CodingProposal(answer: answer, source: task.source)
+    }
+
+    private func launch(in workspace: URL, instructions: String? = nil) throws -> Process {
         guard let file = executable ?? AgentProcess.executable(named: "claude", mise: "claude"),
             AgentProcess.isExecutable(file)
         else { throw ClaudeCodeError.missing }
@@ -63,11 +78,11 @@ struct ClaudeCode: SpokenAgent {
             "--fallback-model=", "--settings",
             #"{"disableAllHooks":true,"autoMemoryEnabled":false,"switchModelsOnFlag":false}"#,
             "--system-prompt",
-            """
-            You are Claude Code answering a spoken question in Morse. Give a few short, plain spoken sentences.
-            Use only the conversation provided. You cannot see the screen, use tools or take actions.
-            If the words clearly weren’t meant for you, say only [[pass]]. Never say the wake phrase.
-            """,
+            instructions ?? """
+                You are Claude Code answering a spoken question in Morse. Give a few short, plain spoken sentences.
+                Use only the conversation provided. You cannot see the screen, use tools or take actions.
+                If the words clearly weren’t meant for you, say only [[pass]]. Never say the wake phrase.
+                """,
         ]
         return process
     }
@@ -159,12 +174,12 @@ private struct ClaudeSession {
         return message
     }
 
-    func ask(_ prompt: String, model: String, receive: (String) -> Void) throws {
+    func ask(_ prompt: @autoclosure () throws -> String, model: String, receive: (String) -> Void) throws {
         guard let choice = choices.first(where: { $0.model.id == model }) else { throw AssistantError.badModel }
         let selected = try Self.request("set_model", on: pipe, model: choice.value)
         guard selected["model"] as? String == model else { throw AssistantError.badModel }
         // Keep file mentions inert even on versions that ignore the attachment setting.
-        let text = prompt.replacingOccurrences(of: "@", with: "＠")
+        let text = try prompt().replacingOccurrences(of: "@", with: "＠")
         try pipe.send([
             "type": "user", "message": ["role": "user", "content": text],
             "session_id": "", "parent_tool_use_id": NSNull(),

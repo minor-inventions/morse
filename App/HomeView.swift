@@ -241,7 +241,11 @@ struct HomeView: View {
                         copy: { Inserter.copy(entry.text) },
                         makeBrief: {
                             focus = nil
-                            previewing = entry.id
+                            if let answer = entry.answer {
+                                model.openCodingReview(entry.text + "\n\n" + answer)
+                            } else {
+                                previewing = entry.id
+                            }
                         }
                     )
                     .id(entry.id)
@@ -251,9 +255,12 @@ struct HomeView: View {
                     }
                     .contextMenu {
                         Button("Copy") { Inserter.copy(entry.text) }
+                        if let answer = entry.answer {
+                            Button("Review coding task…") { model.openCodingReview(entry.text + "\n\n" + answer) }
+                        }
                     }
                     if previewing == entry.id, selected == entry.id {
-                        BriefPreview(entry: entry) {
+                        BriefPreview(entry: entry, review: model.openCodingReview) {
                             previewing = nil
                             focus = .results
                         }
@@ -322,11 +329,13 @@ private struct Row: View {
                     .monospacedDigit()
                     .fixedSize()
                 Spacer(minLength: 0)
-                if selected && entry.answer == nil {
-                    Button(action: makeBrief) {
-                        actionLabel("Make Brief…", symbol: "square.and.pencil")
+                if selected {
+                    if entry.answer == nil {
+                        Button(action: makeBrief) { actionLabel("Make Brief…", symbol: "square.and.pencil") }
+                            .help("Make Brief…")
+                    } else {
+                        Button("Review coding task…", action: makeBrief)
                     }
-                    .help("Make Brief…")
                 }
                 Button(action: copy) {
                     actionLabel("Copy", symbol: "doc.on.doc")
@@ -359,7 +368,7 @@ private struct Row: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityActions {
             Button("Copy", action: copy)
-            if selected && entry.answer == nil { Button("Make Brief…", action: makeBrief) }
+            if selected { Button(entry.answer == nil ? "Make Brief…" : "Review coding task…", action: makeBrief) }
         }
     }
 

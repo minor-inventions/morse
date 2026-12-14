@@ -45,6 +45,8 @@ public final class PageStage: Page {
     private var pending: Task<Void, Never>?
     private var spoken = false
     public private(set) var opened = false
+    public private(set) var steps: [Int] = []
+    public private(set) var currentStep: Int?
     /// A conversation is open: speaking ending doesn't take the page away.
     public private(set) var holding = false
     /// The page so far, for tests.
@@ -69,6 +71,8 @@ public final class PageStage: Page {
             canvas.clear()
         }
         guard !opened else { return }
+        steps = []
+        currentStep = nil
         opened = true
         spoken = false
         canvas.open(title)
@@ -90,7 +94,16 @@ public final class PageStage: Page {
     public func light(_ step: Int) {
         guard opened else { return }
         flush()
+        if !steps.contains(step), steps.count < 32 { steps.append(step) }
+        currentStep = steps.firstIndex(of: step)
         canvas.light(step)
+    }
+
+    /// Replay only steps the voice already reached, through the trusted page shell.
+    public func revisit(_ index: Int) {
+        guard holding, opened, spoken, steps.indices.contains(index) else { return }
+        currentStep = index
+        canvas.light(steps[index])
     }
 
     public func finish() {
@@ -113,6 +126,8 @@ public final class PageStage: Page {
         leaving = nil
         pending = nil
         opened = false
+        steps = []
+        currentStep = nil
         html = ""
         canvas.clear()
     }

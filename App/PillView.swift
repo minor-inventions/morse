@@ -42,7 +42,7 @@ struct PillView: View {
                     alignment: .bottom)
             }
             .clipShape(Capsule())
-            .background(PillSurface(surface: stage.surface))
+            .background(PillSurface(stage: stage))
     }
 
     /// The face for the current state has its size: the capsule moves to fit it.
@@ -226,11 +226,11 @@ private struct ProblemFace: View {
             if let fix = problem.fix {
                 Button(action: model.fix) {
                     Text(fix.label)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.black)
                         .padding(.horizontal, 10)
                         .frame(height: 22)
-                        .background(Capsule().fill(Look.accent))
+                        .background(.white.opacity(0.9), in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -280,34 +280,6 @@ private struct DownloadFace: View {
         .frame(height: 30)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(download.message)
-    }
-}
-
-/// The capsule's fill. Its colour changes with the same timing as its size.
-private struct PillSurface: View {
-    let surface: Pill.Surface
-
-    var body: some View {
-        Capsule()
-            .fill(fill)
-            .overlay(Capsule().strokeBorder(stroke, lineWidth: 0.5))
-            .shadow(color: .black.opacity(surface == .solid ? 0.25 : 0), radius: 6, y: 3)
-    }
-
-    private var fill: Color {
-        switch surface {
-        case .faint: .black.opacity(0.28)
-        case .frosted: .white.opacity(0.35)
-        case .solid: Look.capsule
-        }
-    }
-
-    private var stroke: Color {
-        switch surface {
-        case .faint: .white.opacity(0.35)
-        case .frosted: .black.opacity(0.15)
-        case .solid: .white.opacity(0.14)
-        }
     }
 }
 

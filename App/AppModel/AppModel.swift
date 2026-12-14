@@ -31,6 +31,8 @@ final class AppModel {
 
     var phase = Phase.loading {
         didSet {
+            if oldValue == .listening, phase != .listening { askPointer.cancel() }
+            if phase == .idle || phase == .problem { discardLook() }
             if phase != .problem { currentProblem = nil }
             if phase != .working {
                 slowCleanup?.cancel()
@@ -54,6 +56,9 @@ final class AppModel {
     var blockedBy: String?
     /// Opens Morse Settings. Set by the menu bar label, which can open windows.
     @ObservationIgnored var openSettings: () -> Void = {}
+    @ObservationIgnored var openCodingReview: (String) -> Void = { _ in }
+    var codingReviews: [UUID: CodingReview] = [:]
+    @ObservationIgnored var guidance = GuidanceSession()
     var status = "Getting ready…"
     /// Home and the popover: the last week of what you said, read back at launch
     /// (docs/adr/0013-local-history.md).
@@ -205,7 +210,8 @@ final class AppModel {
     var released = ContinuousClock.now
     /// The look at the front window for this question (ADR 0025), started at key-down for
     /// the assistant key, after routing for the wake word.
-    var screen: Task<Screen?, Never>?
+    let askPointer = AskPointer()
+    var screen: Task<ScreenReader.Observation?, Never>?
     /// The active answer or local notice. Its speaker identifies callbacks from this playback.
     var activeAnswer: (speaker: Speaker, task: Task<Void, Never>)?
     var speaker: Speaker? { activeAnswer?.speaker }
@@ -244,7 +250,11 @@ final class AppModel {
     var turn: TurnTimeline?
     /// A question sent in pause `pause`, before the turn's end was sure (ADR 0035): used if
     /// the final question is the same, dropped if the user talks on.
-    var speculation: (pause: Int, question: String, early: Task<(answer: EarlyAnswer, seen: Screen?)?, Never>)?
+    var speculation:
+        (
+            pause: Int, question: String, focus: ScreenGesture.Focus?,
+            early: Task<(answer: EarlyAnswer, look: ScreenReader.Observation?)?, Never>
+        )?
     /// The assistant's conversation (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md):
     /// earlier questions and what was heard of their answers, in memory only, never logged.
     var conversation: Conversation?

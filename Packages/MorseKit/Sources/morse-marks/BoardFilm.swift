@@ -15,6 +15,7 @@ struct BoardScene {
 }
 
 let boardScenes = [
+    BoardScene(name: "checkout", answer: CheckoutFilm.answer),
     BoardScene(
         name: "board-how-llms-work",
         answer: """
@@ -70,7 +71,12 @@ final class BoardRecorder: BoardCanvas {
 }
 
 @MainActor
-func film(_ scene: BoardScene, mock: Mock, into folder: URL) throws {
+func film(_ scene: BoardScene, mock original: Mock, into folder: URL) async throws {
+    let mock = scene.name == "checkout" ? CheckoutFilm.editor(over: original) : original
+    let bounds = CGRect(origin: .zero, size: size)
+    let placement = Placement(screen: Screen(app: "Editor", window: mock.window, elements: mock.elements))
+    let marks = Recorder()
+    let ink = MarkStage(canvas: marks, window: nil, windowNow: { nil }, allowed: { true })
     var cutter = MarkedSentences()
     let sentences = cutter.add(scene.answer) + cutter.finish()
     var builder = Visual.Builder()
@@ -80,6 +86,10 @@ func film(_ scene: BoardScene, mock: Mock, into folder: URL) throws {
     var spokenAt: [(start: Double, end: Double, text: String)] = []
     for sentence in sentences {
         recorder.now = clock
+        marks.now = clock
+        for mark in sentence.marks {
+            if let result = await placement.place(mark) { ink.show([result]) }
+        }
         if let step = builder.add(sentence.visuals) { stage.show(step) }
         let length = Double(sentence.text.count) / charactersPerSecond + 0.25
         spokenAt.append((clock, clock + length, sentence.text))
@@ -95,7 +105,15 @@ func film(_ scene: BoardScene, mock: Mock, into folder: URL) throws {
 
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     // The panel's top-left at its largest, in top-left coordinates, up 10.
-    let corner = CGPoint(
+    let drawn = marks.calls.compactMap { call -> (at: Double, mark: DrawnMark, target: CGRect)? in
+        guard let item = call.marks?.first else { return nil }
+        let local = CGRect(
+            x: item.rect.minX, y: size.height - item.rect.maxY,
+            width: item.rect.width, height: item.rect.height)
+        return (call.at, DrawnMark(item, at: local, in: bounds, style: .morse, scale: scale), local)
+    }
+    var last: CGRect?
+    let centered = CGPoint(
         x: (size.width - BoardStyle.morse.size.width) / 2, y: (size.height - BoardStyle.morse.size.height) / 2 - 10)
     let frames = Int((end * fps).rounded(.up))
     for frame in 0..<frames {
@@ -103,6 +121,17 @@ func film(_ scene: BoardScene, mock: Mock, into folder: URL) throws {
         let saying = spokenAt.first { t >= $0.start && t < $0.end }?.text
         try renderFrame(to: folder.appendingPathComponent(String(format: "frame-%05d.png", frame))) { ctx in
             ctx.draw(mock.image, in: CGRect(origin: .zero, size: size))
+            if let current = drawn.last(where: { $0.at <= t }) {
+                let left = recorder.leaving ?? end
+                current.mark.pose(at: t - min(left, current.at), reduceMotion: scene.reduceMotion)
+                if t >= left { current.mark.pose(at: t - left, leaving: true, reduceMotion: scene.reduceMotion) }
+                current.mark.root.render(in: ctx)
+                last = DiagramPlacement.frame(
+                    size: BoardStyle.morse.size, in: bounds.insetBy(dx: 20, dy: 20),
+                    avoiding: current.target, current: last, height: painter.panelHeight(at: t))
+            }
+            let corner = last.map { CGPoint(x: $0.minX, y: size.height - $0.maxY) } ?? centered
+            let factor = (last?.width ?? BoardStyle.morse.size.width) / BoardStyle.morse.size.width
             let shown = painter.starts.first.map { t >= $0 && !painter.gone(at: t) } ?? false
             let (alpha, rise) = FilmGlass.presence(
                 at: t, opened: painter.starts.first ?? 0, left: scene.reduceMotion ? nil : painter.leaving)
@@ -112,8 +141,8 @@ func film(_ scene: BoardScene, mock: Mock, into folder: URL) throws {
                 ctx.beginTransparencyLayer(auxiliaryInfo: nil)
                 FilmGlass.draw(
                     CGRect(
-                        x: corner.x, y: corner.y + rise, width: BoardStyle.morse.size.width,
-                        height: painter.panelHeight(at: t)), in: ctx, over: mock.image)
+                        x: corner.x, y: corner.y + rise, width: BoardStyle.morse.size.width * factor,
+                        height: painter.panelHeight(at: t) * factor), in: ctx, over: mock.image)
                 ctx.endTransparencyLayer()
                 ctx.restoreGState()
             }
@@ -125,7 +154,9 @@ func film(_ scene: BoardScene, mock: Mock, into folder: URL) throws {
             ctx.saveGState()
             ctx.setAlpha(scene.reduceMotion ? 1 : alpha)
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-            painter.draw(in: ctx, origin: CGPoint(x: corner.x, y: corner.y + rise), at: t)
+            ctx.translateBy(x: corner.x, y: corner.y + rise)
+            ctx.scaleBy(x: factor, y: factor)
+            painter.draw(in: ctx, origin: .zero, at: t)
             ctx.endTransparencyLayer()
             ctx.restoreGState()
             // What's being said, under the board: for review only, the app shows no captions.

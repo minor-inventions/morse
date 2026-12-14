@@ -12,7 +12,11 @@ struct AgentAccountField: View {
     private enum Request { case check, signIn }
 
     var body: some View {
-        if item == .claudeCode {
+        if item == .codex {
+            Text(
+                "Codex uses the CLI’s ChatGPT plan or credits. OpenAI receives your question, recent conversation and front window text. Pictures are optional. Your audio stays on this Mac. Codex includes its global instructions."
+            ).settingsNote()
+        } else if item == .claudeCode {
             Text(
                 "Claude Code uses its default profile. Your question and recent conversation go to Claude as text. Usage can cost credits even with a subscription. Your screen and audio stay on this Mac."
             ).settingsNote()
@@ -25,13 +29,17 @@ struct AgentAccountField: View {
             "End your conversation before changing accounts outside Morse. A follow-up can send earlier exchanges to the new account."
         ).settingsNote()
         if settings.problem(item) == "Not installed" {
-            if item == .claudeCode {
+            if item == .codex {
+                Text("Install the Codex CLI, then run `codex login` in Terminal.").textSelection(.enabled)
+            } else if item == .claudeCode {
                 Link("Install Claude Code", destination: claudeHelp)
             } else {
                 Link("Install Antigravity CLI", destination: antigravityHelp)
             }
         } else if settings.problem(item) == "Sign in again" {
-            if item == .claudeCode {
+            if item == .codex {
+                Text("Run `codex login` in Terminal and sign in with ChatGPT.").textSelection(.enabled)
+            } else if item == .claudeCode {
                 Text("To sign in, run `claude auth login` in Terminal.").textSelection(.enabled)
             } else {
                 Button("Continue with Google") { request = .signIn }.disabled(request != nil)

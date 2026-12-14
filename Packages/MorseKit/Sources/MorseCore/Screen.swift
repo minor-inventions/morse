@@ -47,6 +47,10 @@ public struct Screen: Sendable, Equatable {
     public var forBrain: Data?
     /// The picture the brain gets.
     public var sentPicture: Data? { forBrain ?? numbered ?? picture }
+    /// A pointer or loop the user made while asking. Only visible element numbers, never a path.
+    public var focusHint: String?
+    /// Candidate from the focused text field. Only ScreenFocus may promote it to a target.
+    public var selection: Element?
     /// The walk stopped early (time or size limit): there was more on screen.
     public var cut: Bool
 
@@ -115,6 +119,7 @@ public struct Screen: Sendable, Equatable {
         if numbered != nil {
             lines.append("In the picture, each control's number is drawn in a small orange tag at its top-left corner.")
         }
+        if let focusHint { lines.append(focusHint) }
         return lines.joined(separator: "\n")
     }
 

@@ -12,7 +12,10 @@ extension CanvasCapability {
         short explainer worth reading. Don't write one for a simple fact, a yes or no or small \
         talk, such as "what time is it in Tokyo?", "is ibuprofen OK with coffee?" or "how do \
         you spell necessary?", and don't write one when the user wants to find something on \
-        their screen: point at it with a mark instead. Never a page and marks in the same answer, and at most one page.
+        their screen: point at it with a mark instead. At most one page. For an explanation of \
+        something on screen, use the actual names and values and mark the source on the same \
+        sentence as the matching step. For example, when the total is visible, pair step 2 with \
+        a highlight of that total before you explain its calculation.
 
         How to write one. Start your answer with [[canvas "A short title"]], always: without that \
         tag nothing is shown. Then say one or two \

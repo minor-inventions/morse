@@ -60,7 +60,7 @@ public enum NearbyText {
         return status == .success ? text as? String : nil
     }
 
-    private static func selection(of element: AXUIElement) -> CFRange? {
+    static func selection(of element: AXUIElement) -> CFRange? {
         var selected: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &selected) == .success,
             let selected, CFGetTypeID(selected) == AXValueGetTypeID()

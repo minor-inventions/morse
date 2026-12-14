@@ -270,8 +270,28 @@ struct OpensSettings: ViewModifier {
     @Environment(\.openWindow) private var openWindow
 
     func body(content: Content) -> some View {
-        content.task {
+        content.task { [model, openWindow] in
             model.openSettings = { SettingsWindow.open(with: openWindow) }
+            model.openCodingReview = { [weak model] brief in
+                guard let model else { return }
+                let review = CodingReview(brief: brief, providers: model.assistant.providers) { [weak model] text in
+                    guard let model, model.phase == .idle, model.activeAnswer == nil, model.takes.isEmpty,
+                        model.conversation == nil
+                    else { return false }
+                    model.say(text)
+                    return true
+                }
+                if model.assistant.connection == .codex { review.provider = .codex }
+                review.notesChanged = { [weak model, weak review] forgotten in
+                    guard let model else { return }
+                    for other in model.codingReviews.values where other !== review {
+                        other.refreshNotes(forgotten: forgotten)
+                    }
+                }
+                model.codingReviews[review.id] = review
+                NSApp.activate()
+                openWindow(id: CodingReview.windowID, value: review.id)
+            }
             // The first launch ever: the window opens on the setup screen, once.
             if model.startSetupAtLaunch() { SettingsWindow.open(with: openWindow) }
         }

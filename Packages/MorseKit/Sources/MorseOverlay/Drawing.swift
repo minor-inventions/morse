@@ -40,6 +40,8 @@ public final class MarkStage: Drawing {
     /// False once the screen mustn't be drawn on: a password field or password manager
     /// came to the front.
     private let allowed: @MainActor () -> Bool
+    /// Only a mark that passed every check may move an explanation out of its way.
+    public var onTarget: (@MainActor (CGRect) -> Void)?
     private let linger: Duration
     private var leaving: Task<Void, Never>?
     private var watching: Task<Void, Never>?
@@ -47,6 +49,10 @@ public final class MarkStage: Drawing {
     private let check: Duration
     /// Speaking has ended: a mark still on its way is drawn, then leaves on time too.
     private var spoken = false
+    private var holding = false
+    private var invalidated = false
+    private var original: Placed?
+    private var shownAt: CGRect?
     /// What's on screen now, for tests.
     public private(set) var shown: [Placed] = []
 
@@ -64,7 +70,7 @@ public final class MarkStage: Drawing {
     }
 
     public func show(_ marks: [Placement.Result]) {
-        guard !marks.isEmpty else { return }
+        guard !invalidated, !marks.isEmpty else { return }
         leaving?.cancel()
         guard allowed() else { return clear() }
         if marks.contains(.clear), !shown.isEmpty {
@@ -73,16 +79,15 @@ public final class MarkStage: Drawing {
         }
         // One mark per sentence: the first that can still be drawn.
         let now = window == nil ? nil : windowNow()
-        for case .draw(var placed) in marks {
-            guard let moved = Placement.follow(placed.rect, from: window, to: now) else { continue }
-            let shift = CGVector(dx: moved.minX - placed.rect.minX, dy: moved.minY - placed.rect.minY)
-            placed.avoid = placed.avoid.map { $0.offsetBy(dx: shift.dx, dy: shift.dy) }
-            placed.rect = moved
-            shown = [placed]
-            canvas.draw(shown)
+        var replaced = false
+        for case .draw(let placed) in marks {
+            guard draw(placed, at: now) else { continue }
+            original = placed
+            replaced = true
             watch()
             break
         }
+        if !replaced, !shown.isEmpty { clear() }
         // Speaking already ended: whatever is up still leaves on time.
         if spoken { finish() }
     }
@@ -96,19 +101,51 @@ public final class MarkStage: Drawing {
             while !Task.isCancelled {
                 try? await Task.sleep(for: every)
                 guard !Task.isCancelled, let self, !self.shown.isEmpty else { break }
-                if !self.allowed() {
-                    self.clear()
-                    break
-                }
+                guard self.allowed() else { return self.clear() }
+                self.followWindow()
             }
-            self?.watching = nil
+            if !Task.isCancelled { self?.watching = nil }
         }
+    }
+
+    private func followWindow() {
+        guard let original, window != nil else { return }
+        let now = windowNow()
+        if shownAt != now, !draw(original, at: now) { clear() }
+    }
+
+    /// Always compare against the capture, even when resizing a point at a time.
+    private func draw(_ source: Placed, at now: CGRect?) -> Bool {
+        guard let next = Placement.follow(source.rect, from: window, to: now) else { return false }
+        var placed = source
+        let dx = next.minX - source.rect.minX
+        let dy = next.minY - source.rect.minY
+        placed.avoid = source.avoid.map { $0.offsetBy(dx: dx, dy: dy) }
+        placed.rect = next
+        shownAt = now
+        shown = [placed]
+        onTarget?(next)
+        canvas.draw(shown)
+        return true
+    }
+
+    /// Give the user time to act on a guide. Privacy checks keep running.
+    public func hold() {
+        holding = true
+        leaving?.cancel()
+    }
+
+    /// Scrolling changes coordinates inside the window without moving the window.
+    /// No later sentence based on this snapshot can safely restore those marks.
+    public func invalidate() {
+        invalidated = true
+        clear()
     }
 
     public func finish() {
         spoken = true
         leaving?.cancel()
-        guard !shown.isEmpty else { return }
+        guard !holding, !shown.isEmpty else { return }
         let linger = linger
         leaving = Task { [weak self] in
             try? await Task.sleep(for: linger)

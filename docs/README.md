@@ -67,5 +67,11 @@ The [Antigravity proposal](adr/0053-ask-an-installed-antigravity-agent-by-voice.
 explains which text goes to the CLI and how its history differs from Morse history.
 The [Claude Code proposal](adr/0054-ask-the-installed-claude-code-agent-by-voice.md)
 covers the installed agent’s login, billing, model selection and file mentions.
+[Pointing and diagrams](adr/0055-morse-points-and-draws-beside-what-you-point-at.md)
+and [walkthroughs](adr/0056-walkthroughs-check-one-step-at-a-time.md) cover what the
+assistant can see and when it checks a step. [Coding review](adr/0057-reviewed-coding-tasks-and-project-notes-stay-und.md)
+covers sharing files, applying changes and running tests.
+[Codex](adr/0058-stream-codex-answers-and-review-edits-on-the-mac.md) covers streaming
+and the installed CLI’s ChatGPT login.
 The [beta proposal](adr/0059-morse-builds-signed-opt-in-betas-from-main.md)
 covers opt-in updates, hosted signing and the switch that enables publishing.

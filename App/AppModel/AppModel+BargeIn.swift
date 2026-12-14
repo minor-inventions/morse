@@ -277,6 +277,7 @@ extension AppModel {
             case .echo: bargeInCount.echoes += 1
             case .closer:
                 bargeInCount.closers += 1
+                if guidance.guide?.checking == true { return stopAnswer(ending: true) }
                 stopAnswer()
                 openWindow()
             case .question:

@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0055]
 date: 2026-12-08
 deciders: [Savi]
 note: "Savi decided on 2026-12-09: the board now, then a canvas panel for strong cloud brains (panel opens at once with title and loading state, spoken intro while the page is written, page streams in, later sentences light up its parts). Decisions 2-4 take the recommendations: over the middle of the front window's display, leaves 3 s after the voice, keeps the small dim title. Names in the body are from before ADR 0038's registry: Question.canvas is now TurnFacts.cloud, and CanvasCapability is offered only for a cloud brain (MorseAgent/Capabilities/)."

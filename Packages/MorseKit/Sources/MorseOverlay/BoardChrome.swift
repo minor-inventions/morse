@@ -14,12 +14,20 @@ struct BoardChrome {
             x: panel.minX + BoardStyle.margin + 1, y: panel.minY + BoardStyle.titleY + 5, width: 7, height: 7)
         ctx.setFillColor(style.theme.accent.cg)
         ctx.fillEllipse(in: mark)
-        let words = NSAttributedString(
-            string: title,
-            attributes: [
-                .font: BoardStyle.font(12, .semibold),
-                .foregroundColor: NSColor(cgColor: style.theme.fg.cg) ?? .labelColor,
-            ])
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: BoardStyle.font(12, .semibold),
+            .foregroundColor: NSColor(cgColor: style.theme.fg.cg) ?? .labelColor,
+        ]
+        // A white window can brighten dark glass behind the title. Keep the
+        // contrast at the letter edges so the glass itself stays untinted.
+        if style.theme.dark {
+            let shadow = NSShadow()
+            shadow.shadowOffset = .zero
+            shadow.shadowBlurRadius = 2
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.8)
+            attributes[.shadow] = shadow
+        }
+        let words = NSAttributedString(string: title, attributes: attributes)
         words.draw(
             with: CGRect(
                 x: mark.maxX + 7, y: panel.minY + BoardStyle.titleY, width: panel.width - 2 * BoardStyle.margin - 14,

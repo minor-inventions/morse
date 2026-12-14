@@ -70,8 +70,12 @@ the user has looked.
   lands a beat before it's named: what people do when they point.
 - One mark per sentence. A new one replaces the last (the old one leaves as the new one
   enters).
-- All marks leave 3 s after Morse stops speaking. Esc, the key or the wake word clears them
-  at once, with no exit animation.
+- Marks normally leave 3 s after Morse stops speaking. A walkthrough can hold
+  the last target while the user reads it. Scrolling or clicking during the
+  walkthrough clears stale ink. Esc ends the session.
+- An intentional loop during an Ask takes priority over selected text, then
+  the resting pointer. A confirmed target can have a mark even while the board
+  or canvas shows another part of the explanation.
 - Before each one, Morse reads the window's frame again: moved, the mark moves with it;
   resized or closed, or another app in front, or a password showing, nothing is drawn.
 

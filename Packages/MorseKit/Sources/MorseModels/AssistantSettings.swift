@@ -22,14 +22,14 @@ public final class AssistantSettings {
 
     /// The cloud providers with an assistant adapter.
     public enum Cloud: String, CaseIterable, Sendable {
-        case openAI, anthropic, chatGPT, antigravity, claudeCode
+        case openAI, anthropic, chatGPT, antigravity, claudeCode, codex
 
         /// Limit ChatGPT sign-in to development builds during the private beta (ADR 0052).
         public static var available: [Cloud] {
             #if DEBUG
-                [.chatGPT, .antigravity, .claudeCode, .openAI, .anthropic]
+                [.chatGPT, .antigravity, .claudeCode, .codex, .openAI, .anthropic]
             #else
-                [.antigravity, .claudeCode, .openAI, .anthropic]
+                [.antigravity, .claudeCode, .codex, .openAI, .anthropic]
             #endif
         }
 
@@ -37,6 +37,7 @@ public final class AssistantSettings {
             switch self {
             case .chatGPT: "ChatGPT"
             case .antigravity: ProviderConnection.antigravity.name
+            case .codex: ProviderConnection.codex.name
             case .claudeCode: ProviderConnection.claudeCode.name
             case .openAI: CleanupProvider.openAI.name
             case .anthropic: CleanupProvider.anthropic.name
@@ -47,14 +48,14 @@ public final class AssistantSettings {
             switch self {
             case .openAI: .openAI
             case .anthropic: .anthropic
-            case .chatGPT, .antigravity, .claudeCode: nil
+            case .chatGPT, .antigravity, .claudeCode, .codex: nil
             }
         }
 
         /// API providers suggest a fast model that reads pictures (docs/research/assistant.md §4).
         public var suggestedModel: String {
             switch self {
-            case .chatGPT, .antigravity, .claudeCode: ""
+            case .chatGPT, .antigravity, .claudeCode, .codex: ""
             case .openAI: CleanupModel.gptLuna.id
             case .anthropic: CleanupModel.claudeHaiku.id
             }
@@ -179,7 +180,7 @@ public final class AssistantSettings {
     /// Only the original API adapters implement action tools. ActionGate still has the final say.
     public var allowsActionTools: Bool { brain == .cloud && cloud.apiConnection != nil }
 
-    /// Installed agents get only finished questions and spoken follow-ups (ADRs 0053 and 0054).
+    /// Antigravity and Claude Code get only finished questions and spoken follow-ups (ADRs 0053 and 0054).
     public var spokenQuestionsOnly: Bool { brain == .cloud && (cloud == .antigravity || cloud == .claudeCode) }
 
     public var chatGPTHostID: UUID {
@@ -292,6 +293,7 @@ public final class AssistantSettings {
         case .cloud:
             guard Cloud.available.contains(cloud) else { return nil }
             if cloud == .antigravity { return .antigravity }
+            if cloud == .codex { return .codex }
             if cloud == .claudeCode { return .claudeCode }
             if cloud == .chatGPT {
                 guard let chatGPTAccount, chatGPTAccount.status == .ready else { return nil }
@@ -380,7 +382,7 @@ public final class AssistantSettings {
         switch cloud {
         case .anthropic: return AnthropicCleanup.endpoint
         case .openAI: return OpenAICompatibleCleanup.openAI
-        case .chatGPT, .antigravity, .claudeCode: return nil
+        case .chatGPT, .antigravity, .claudeCode, .codex: return nil
         }
     }
 

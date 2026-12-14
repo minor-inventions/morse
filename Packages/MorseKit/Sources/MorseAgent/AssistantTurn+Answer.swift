@@ -6,16 +6,18 @@ extension AssistantTurn {
     /// How it went. `text` is the whole answer as spoken, without marks (for history), never logged.
     public struct Answer: Sendable, Equatable {
         public var text = ""
+        public var cues: Set<GuidanceCue> = []
         /// From `start` to the model's first words, and to the first sentence queued to play.
         public var firstText: Duration?
         public var firstAudio: Duration?
         public var sentences = 0
+        /// Every instruction started playing and the voice and output reported no failure.
+        public internal(set) var delivered = false
         /// Marks sent to be drawn, and marks dropped: malformed, not found surely enough,
         /// or found after their sentence was over. Counts only, for the logs.
         public var marks = 0
         public var droppedMarks = 0
-        /// Board pieces put up, and board tags dropped (malformed, not fitting the board, or
-        /// in an answer that pointed with marks first). Counts only.
+        /// Board pieces shown and tags dropped (malformed, too many, or the wrong diagram).
         public var boardPieces = 0
         public var droppedBoard = 0
         /// The canvas opened, and how much page it was given.

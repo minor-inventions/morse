@@ -13,6 +13,7 @@ import Testing
 @Suite struct CapabilityTests {
     /// A tag of each name that its module reads.
     static let samples: [String: String] = [
+        "guide": "guide", "progressed": "progressed", "complete": "complete", "handoff": "handoff",
         "point": #"point "Export button""#, "circle": #"circle 12 "Export""#, "highlight": #"highlight "Denied""#,
         "underline": #"underline "Total""#, "arrow": #"arrow "Export" "then Export""#,
         "label": #"label "Format" "PDF""#, "clear": "clear", "board": #"board flow "How""#,
@@ -55,8 +56,8 @@ import Testing
     func availability() {
         let local = Question(text: "q", capabilities: .standard(cloud: false))
         let cloud = Question(text: "q", capabilities: .standard(cloud: true))
-        #expect(local.available.map(\.id) == ["marks", "board"])
-        #expect(cloud.available.map(\.id) == ["marks", "canvas"])
+        #expect(local.available.map(\.id) == ["marks", "guidance", "board"])
+        #expect(cloud.available.map(\.id) == ["marks", "guidance", "canvas"])
         #expect(cloud.offers("canvas") && !local.offers("canvas"))
         #expect(Question(text: "q").available.isEmpty)
         #expect(AssistantPrompt.instructions(Question(text: "q")) == AssistantPrompt.core)

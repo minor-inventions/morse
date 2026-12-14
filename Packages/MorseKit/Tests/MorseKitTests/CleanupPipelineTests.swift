@@ -115,13 +115,13 @@ private let said = "so um I think we should we should ship it today"
     func timeout() async throws {
         let slow = FakeCleanup(.success("too late"), delay: .seconds(10))
         let pipeline = Pipeline(speech: Heard(text: said), cleanup: slow, cleanupTimeout: .milliseconds(50))
-        let started = ContinuousClock.now
-        let result = try await pipeline.run(speech, context: Context(), mode: .clean)
-        // `.timeout` already proves the 10 s reply wasn't waited for; this bound only
-        // catches a hang, and sits far from the 10 s so a busy Mac can't trip it.
-        #expect(started.duration(to: .now) < .seconds(5))
-        #expect(result.outcome == .paste(said))
-        #expect(result.cleanup == .failed(.timeout))
+        try await withTaskExecutorPreference(TimerTestExecutor()) {
+            let started = ContinuousClock.now
+            let result = try await pipeline.run(speech, context: Context(), mode: .clean)
+            #expect(started.duration(to: .now) < .seconds(5))
+            #expect(result.outcome == .paste(said))
+            #expect(result.cleanup == .failed(.timeout))
+        }
     }
 
     @Test(

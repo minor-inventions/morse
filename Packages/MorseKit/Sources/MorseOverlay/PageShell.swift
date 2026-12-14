@@ -38,6 +38,7 @@ enum PageShell {
               box-shadow: 0 6px 18px rgb(0 0 0 / 0.1), inset 0 0 0 1px rgb(0 0 0 / 0.07);
               transition: background-color 200ms \(ease), box-shadow 200ms \(ease); }
             @media (prefers-color-scheme: dark) {
+              #title span { text-shadow: 0 0 2px rgb(0 0 0 / 0.8); }
               #frame { box-shadow: 0 6px 18px rgb(0 0 0 / 0.32), inset 0 0 0 1px rgb(255 255 255 / 0.08); } }
             #frame.loading { background-color: transparent; box-shadow: inset 0 0 0 1.5px transparent; }
             #frame.loading::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
