@@ -74,19 +74,27 @@ struct SettingsSidebar: View {
     }
 }
 
+/// One sidebar page. The list highlights a row on mouse-down, before the selection
+/// changes on mouse-up: the label follows the highlight, so it never sits quiet-colored
+/// on the accent color (unreadable for the length of a click).
 private struct SidebarRow: View {
     let title: String
     let symbol: String
     let selected: Bool
+    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
+        let highlighted = prominence == .increased
         Label {
             Text(title)
-                .fontWeight(selected ? .semibold : .regular)
-                .foregroundStyle(selected ? Color.primary : Look.quiet)
+                .fontWeight(selected || highlighted ? .semibold : .regular)
+                .foregroundStyle(
+                    highlighted ? AnyShapeStyle(.primary) : AnyShapeStyle(selected ? Color.primary : Look.quiet)
+                )
                 .padding(.leading, 6)
         } icon: {
-            Image(systemName: symbol).foregroundStyle(Look.quiet)
+            Image(systemName: symbol)
+                .foregroundStyle(highlighted ? AnyShapeStyle(.primary) : AnyShapeStyle(Look.quiet))
         }
         .padding(.vertical, 3)
     }
