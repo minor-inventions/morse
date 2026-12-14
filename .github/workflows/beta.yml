@@ -1,0 +1,61 @@
+name: Morse beta
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  beta:
+    if: >-
+      github.repository == 'minor-inventions/morse' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && vars.MORSE_AUTO_BETA == 'enabled'))
+    runs-on: xcode-27
+    timeout-minutes: 45
+    environment: beta-release
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare a full-history build
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          echo "VERSION=0.4.0-beta.$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          xcodebuild -version
+          brew install xcodegen
+          if ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+          cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+
+      - name: Check beta routing and build unsigned
+        run: |
+          scripts/test-beta.sh
+          scripts/release.sh "$VERSION" --beta-archive
+
+      - name: Sign, notarize and verify the app, DMG and feed
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: scripts/release.sh "$VERSION" --beta-sign
+
+      - name: Verify the signed beta points to its own prerelease
+        run: python3 scripts/beta_publish.py verify "$VERSION"
+
+      - name: Publish only on opted-in main pushes
+        if: github.event_name == 'push' && vars.MORSE_AUTO_BETA == 'enabled'
+        env:
+          MORSE_AUTO_BETA: ${{ vars.MORSE_AUTO_BETA }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: python3 scripts/beta_publish.py publish "$VERSION"

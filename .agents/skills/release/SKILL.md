@@ -18,7 +18,7 @@ tag (`git tag --sort=-v:refname | head -1`): patch for fixes, minor for a new fe
 - On `main` in the main checkout (not a worktree branch), up to date, clean:
   `git fetch origin && git status` shows nothing to commit and not behind. Never release
   from a commit older than the last release: Sparkle compares the build number, which is
-  the commit count on `main`.
+  the commit count on `main` followed by `.99` for stable and `.1` for beta.
 - `just check` passes on that commit.
 - The `qa` skill's checklist has run on that commit (`docs/qa/compat-matrix.md`): no new
   ❌ in paste or password handling.
@@ -124,6 +124,9 @@ gh release create v<version> --repo minor-inventions/morse-releases --title "Mor
 Check `gh release list --repo minor-inventions/morse-releases -L 1` shows it as Latest. The download
 link never changes:
 `https://github.com/minor-inventions/morse-releases/releases/latest/download/Morse.dmg`.
+
+After stable publication, follow step 7 of “Each stable release” in `docs/RELEASING.md`
+to offer that same signed update to beta subscribers if it is newer.
 
 ## When it fails
 

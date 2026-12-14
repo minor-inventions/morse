@@ -283,6 +283,9 @@ You can use Morse locally without an account or subscription. The decisions behi
 the microphone, and text that didn't paste.
 
 **Updates.** Morse checks for a new version about once a day and asks before installing it.
+On builds with a beta feed, turn on **Get beta updates** in the menu bar popover. Turn it off to
+check for stable releases again. Morse will offer the next stable build newer than the one
+you have. Beta checks go to `raw.githubusercontent.com` with the same request data.
 "Check for Updates…" in the menu bar popover checks now. What a check sends:
 [ADR 0010](docs/adr/0010-update-checks.md).
 
@@ -406,9 +409,10 @@ decides you've finished, `research/turn-taking`) and 10 messy dictations
 
 `just release <version>` builds a signed, notarized DMG and an update feed and uploads
 nothing. Downloads and the feed are published to
-[minor-inventions/morse-releases](https://github.com/minor-inventions/morse-releases). The signing keys live in a
-keychain of their own that stays locked except during a release, so it asks for that
-keychain's password once (`scripts/release-keychain.sh`, ADR 0015). Steps and one-time setup:
+[minor-inventions/morse-releases](https://github.com/minor-inventions/morse-releases). Local signing requires
+the dedicated release keychain (ADR 0015). GitHub Actions uses the `beta-release`
+environment for betas. A manual run signs and notarizes a test build without publishing.
+For setup and the opt-in publishing switch, see
 [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Contributing

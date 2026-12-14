@@ -269,8 +269,9 @@ No dictation, no settings.
 **How it works.** Builds from `just release` check
 `https://github.com/minor-inventions/morse-releases/releases/latest/download/appcast.xml` once a day
 (ADR 0010, 0047; copies from 0.3.6 and earlier still ask the old `saviii/` address, which
-GitHub redirects). Both the feed and the DMG are signed with an EdDSA key whose private half is in
-Savi's release keychain (ADR 0015); Morse carries the public key (`project.yml`, `MORSE_UPDATE_PUBLIC_KEY`) and
+GitHub redirects). Opting into betas switches checks to `beta/appcast.xml` on
+`raw.githubusercontent.com` (ADR 0059). Both the feed and the DMG are signed with the
+EdDSA key (ADR 0015, 0048). Morse carries the public key (`project.yml`, `MORSE_UPDATE_PUBLIC_KEY`) and
 refuses a feed or update that doesn't verify (`SURequireSignedFeed`,
 `SUVerifyUpdateBeforeExtraction`). Nothing installs without a click
 (`SUAutomaticallyUpdate: false`). `just release` verifies its own signatures before
@@ -408,9 +409,8 @@ manifest.
   when asked to (`verbose`), which Morse never does. Likelihood low, impact high, as for
   FluidAudio; the same mitigation (exact pins, a PR that measures again to move them).
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
-- **No CI.** GitHub Actions is off and the pre-push hook is the gate, so checks run on the
-  same Mac as the keys (section 10). Fine for checks; it means there's no second machine
-  that could notice a tampered build.
+- **Build checks.** The pre-push hook runs locally. The hosted beta job rebuilds from
+  the merged commit but does not independently verify what ran before the push.
 
 ## 10. The release Mac and its keys
 
@@ -425,7 +425,10 @@ Connect API key (notarization only) and a token that can publish to `morse-relea
 also secrets in the `beta-release` environment of `minor-inventions/morse`. Only jobs on
 `main` get them, and `main` takes changes only through pull requests, with no bypass. That
 makes a merge into `main` the way to reach the keys: a PR that changes a workflow using
-`beta-release` gets read for where the secrets go.
+`beta-release` gets read for where the secrets go. The beta job builds first and
+receives the signing secrets in a later step on the same hosted Mac. A compromised build
+tool could persist until signing. The workflow uses pinned packages and checkout, no shared
+cache, a temporary keychain and a separate publish step skipped for all manual tests.
 
 **Threats.**
 - **An agent misled into releasing.** A prompt injection in something an agent reads (a web
