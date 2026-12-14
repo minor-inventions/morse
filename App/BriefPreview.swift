@@ -5,6 +5,7 @@ import SwiftUI
 /// A throwaway draft for one selected row. Editing never writes back into history.
 struct BriefPreview: View {
     let entry: RecentDictations.Entry
+    let review: (String) -> Void
     let close: () -> Void
     @State private var text = ""
     @FocusState private var editing: Bool
@@ -38,6 +39,8 @@ struct BriefPreview: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button("Close", action: close)
+                Button("Review task…") { review(text) }
+                    .disabled(text.allSatisfy(\.isWhitespace))
                 Button("Copy Brief") { Inserter.copy(text) }
                     .buttonStyle(.borderedProminent)
                     .tint(Look.accent)

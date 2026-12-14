@@ -25,6 +25,10 @@ public final class OverlayPage: PageCanvas {
     private var queued: [String] = []
     /// The front window when the question was asked, in Accessibility coordinates.
     public var window: CGRect?
+    /// A source mark may arrive before the picture, or during a later sentence.
+    public var target: CGRect? {
+        didSet { if let target { panel?.makeRoom(for: target) } }
+    }
     private var reduce = false
     private var leaving: Task<Void, Never>?
     private static let world = WKContentWorld.world(name: "morse")
@@ -51,7 +55,8 @@ public final class OverlayPage: PageCanvas {
         guard let web = Self.makeWebView(size: size) else { return }
         reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let panel = GlassPanel(
-            over: OverlayCanvas.area(for: window), height: BoardStyle.panelHeight(content: 0), content: web)
+            over: OverlayCanvas.area(for: window), height: BoardStyle.panelHeight(content: 0), content: web,
+            avoiding: target)
         web.navigationDelegate = delegate
         ready = false
         queued = ["return open(\(Self.json(title)), \(reduce))"]

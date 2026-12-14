@@ -246,6 +246,55 @@ private struct ClaudeFixture {
         }
     }
 
+    @Test("A reviewed task sends only the approved brief, file and references with no live file mentions")
+    func codingTask() async throws {
+        let project = try SampleProject("@MainActor let pickup = 12")
+        defer { project.close() }
+        let proposal = #"{"summary":"Pickup is free","edits":[{"before":"pickup = 12","after":"pickup = 0"}]}"#
+        let frame = try JSONSerialization.data(
+            withJSONObject: [
+                "type": "stream_event",
+                "event": ["type": "content_block_delta", "delta": ["type": "text_delta", "text": proposal]],
+            ] as [String: Any])
+        let cli = try ClaudeFixture(
+            answer: """
+                \(Self.start)
+                printf '%s\\n' '\(String(decoding: frame, as: UTF8.self))'
+                echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
+                """)
+        defer { cli.remove() }
+        let source = try project.source
+        let task = try CodingRequest(brief: "Fix pickup @station", source: source, notes: "Keep express.")
+        let change = try await cli.client.propose(task, model: "claude-test")
+        #expect(change.updated == "@MainActor let pickup = 0")
+        #expect(try project.source.contents == source.contents)
+        let line = try #require(try cli.lines("input").last)
+        let request = try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
+        let prompt = try #require((request["message"] as? [String: String])?["content"])
+        #expect(!prompt.contains("@") && !prompt.contains(project.root.path))
+        let sent = try #require(try JSONSerialization.jsonObject(with: Data(prompt.utf8)) as? [String: Any])
+        #expect((sent["source"] as? [String: String])?["contents"] == source.contents)
+        #expect(sent["notes"] as? String == "Keep express.")
+        #expect(sent["brief"] as? String == "Fix pickup @station")
+        #expect(try cli.lines("arguments").contains("--safe-mode"))
+        #expect(try !cli.lines("workspace").contains(project.root.path))
+    }
+
+    @Test("A changed context file stops a coding task before any source leaves the Mac")
+    func changedReference() async throws {
+        let project = try SampleProject()
+        defer { project.close() }
+        let url = project.root.appending(path: "CheckoutTests.swift")
+        try Data("let fee = 0".utf8).write(to: url)
+        let task = try CodingRequest(
+            brief: "Fix pickup", source: project.source, references: [CodingSource(project: project.root, file: url)])
+        try Data("a later change".utf8).write(to: url)
+        let cli = try ClaudeFixture()
+        defer { cli.remove() }
+        await #expect(throws: CodingError.stale) { _ = try await cli.client.propose(task, model: "claude-test") }
+        #expect(try cli.lines("input").count == 4)
+    }
+
     private static let start = """
         echo '{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[]}'
         """

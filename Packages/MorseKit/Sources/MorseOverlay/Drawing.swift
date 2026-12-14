@@ -40,6 +40,8 @@ public final class MarkStage: Drawing {
     /// False once the screen mustn't be drawn on: a password field or password manager
     /// came to the front.
     private let allowed: @MainActor () -> Bool
+    /// Only a mark that passed every check may move an explanation out of its way.
+    public var onTarget: (@MainActor (CGRect) -> Void)?
     private let linger: Duration
     private var leaving: Task<Void, Never>?
     private var watching: Task<Void, Never>?
@@ -47,6 +49,8 @@ public final class MarkStage: Drawing {
     private let check: Duration
     /// Speaking has ended: a mark still on its way is drawn, then leaves on time too.
     private var spoken = false
+    private var holding = false
+    private var shownAt: CGRect?
     /// What's on screen now, for tests.
     public private(set) var shown: [Placed] = []
 
@@ -79,6 +83,8 @@ public final class MarkStage: Drawing {
             placed.avoid = placed.avoid.map { $0.offsetBy(dx: shift.dx, dy: shift.dy) }
             placed.rect = moved
             shown = [placed]
+            shownAt = now
+            onTarget?(placed.rect)
             canvas.draw(shown)
             watch()
             break
@@ -96,19 +102,38 @@ public final class MarkStage: Drawing {
             while !Task.isCancelled {
                 try? await Task.sleep(for: every)
                 guard !Task.isCancelled, let self, !self.shown.isEmpty else { break }
-                if !self.allowed() {
-                    self.clear()
-                    break
-                }
+                guard self.allowed() else { return self.clear() }
+                if self.holding { self.followWindow() }
             }
             self?.watching = nil
         }
     }
 
+    private func followWindow() {
+        guard var placed = shown.first, let before = shownAt else { return }
+        let now = windowNow()
+        guard before != now else { return }
+        guard let next = Placement.follow(placed.rect, from: before, to: now) else { return clear() }
+        let dx = next.minX - placed.rect.minX
+        let dy = next.minY - placed.rect.minY
+        placed.avoid = placed.avoid.map { $0.offsetBy(dx: dx, dy: dy) }
+        placed.rect = next
+        shownAt = now
+        shown = [placed]
+        onTarget?(next)
+        canvas.draw(shown)
+    }
+
+    /// Give the user time to act on a guide. Privacy checks keep running.
+    public func hold() {
+        holding = true
+        leaving?.cancel()
+    }
+
     public func finish() {
         spoken = true
         leaving?.cancel()
-        guard !shown.isEmpty else { return }
+        guard !holding, !shown.isEmpty else { return }
         let linger = linger
         leaving = Task { [weak self] in
             try? await Task.sleep(for: linger)

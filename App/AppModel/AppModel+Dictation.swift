@@ -26,7 +26,12 @@ extension AppModel {
         start = route
         switched = false
         // A dictation ends the assistant's conversation; a question joins it (ADR 0040).
-        if start.asks { closeWindow() } else { endConversation(.dictation) }
+        if start.asks {
+            interruptGuidance()
+            closeWindow()
+        } else {
+            endConversation(.dictation)
+        }
         lookUpContext(front)
         let recorder = recorder
         // The wake word's listener has the mic while it's on: record from it, not a second time.
@@ -154,6 +159,7 @@ extension AppModel {
     func finish(trimQuiet: Bool, stalled: Bool = false, endedByVoice: Bool = false) {
         guard phase == .listening, let take = takes.recording else { return }
         released = .now
+        if start.asks { screen = askPointer.focused(screen) }
         let job = ReleasedTake(self, endedByVoice: endedByVoice)
         let trial = paused
         discardTrial()

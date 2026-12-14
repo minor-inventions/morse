@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 import Synchronization
 
 private final class AgentJob: Sendable {
@@ -53,7 +54,9 @@ final class AgentProcess {
                                 defer { pipe.close() }
                                 return try action(pipe, workspace)
                             } catch {
-                                if error is AgentSetupError || error is AssistantError || error is CancellationError {
+                                if error is AgentSetupError || error is AssistantError || error is CancellationError
+                                    || error is CodingError
+                                {
                                     throw error
                                 }
                                 throw AssistantError.unreachable

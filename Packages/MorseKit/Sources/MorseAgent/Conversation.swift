@@ -42,8 +42,23 @@ public struct Conversation: Identifiable, Sendable {
     public var page = false
     /// How loud the user's last turn was at the mic (`FollowUp`).
     public var userLevel: Float?
-    /// The text of the last screen sent, to send "unchanged" instead of it again.
-    private var lastScreen: String?
+    /// Remember neither the window text nor the picture. A chart or video can change
+    /// without changing a single Accessibility label.
+    private struct ScreenKey: Equatable, Sendable {
+        let description: Int
+        let picture: Int?
+
+        init(_ screen: Screen) {
+            description = screen.described.hashValue
+            // Data.hashValue can sample only a prefix. Feed every byte to the hasher.
+            picture = screen.sentPicture?.withUnsafeBytes { bytes in
+                var hasher = Hasher()
+                hasher.combine(bytes: bytes)
+                return hasher.finalize()
+            }
+        }
+    }
+    private var lastScreen: ScreenKey?
     public private(set) var active: Double
 
     public init(at time: Double) { active = time }
@@ -64,15 +79,13 @@ public struct Conversation: Identifiable, Sendable {
     }
 
     /// The next question, with the history. The screen goes only with the newest question;
-    /// when its text is what was sent last turn, the brain is told it hasn't changed instead
-    /// of getting it again, picture and all (`Question.screenUnchanged`).
+    /// only a match on both the description and the sent picture can skip it.
     public mutating func question(_ text: String, screen: Screen?, capabilities: Capabilities) -> Question {
         var question = Question(text: text, screen: screen, capabilities: capabilities)
         question.history = history
-        if let screen {
-            question.screenUnchanged = screen.described == lastScreen
-            lastScreen = screen.described
-        }
+        let current = screen.map(ScreenKey.init)
+        question.screenUnchanged = !question.history.isEmpty && current != nil && current == lastScreen
+        lastScreen = current
         return question
     }
 

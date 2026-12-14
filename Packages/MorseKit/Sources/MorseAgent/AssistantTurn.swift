@@ -18,7 +18,7 @@ import Synchronization
 /// a mark found after its sentence is over is dropped. Board tags ride the same stream
 /// and each sentence's new pieces go on the board as it starts
 /// (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md); an answer draws a
-/// board or marks, never both, whichever comes first. A strong cloud brain may write a page
+/// board alongside its marks. A strong cloud brain may write a page
 /// for the canvas instead (`Page`): it opens the moment its tag is read, the page is written
 /// into it while the intro is spoken, and later sentences light up its parts.
 ///
@@ -128,12 +128,13 @@ public struct AssistantTurn: Sendable {
         }
         return answer.withLock { answer in
             if Task.isCancelled { answer.stopped = true }
+            if answer.stopped || answer.error != nil || answer.passed { answer.cues = [] }
             return answer
         }
     }
 
-    /// What an answer draws: the first of a board, marks or a page wins.
-    enum Drawn { case nothing, marks, board, canvas }
+    /// At most one diagram. Marks are independent of it (ADR 0055).
+    enum Drawn { case nothing, board, canvas }
 
     /// The model's answer, cut into sentences for `speak`. Each sentence's marks start
     /// being found the moment the sentence is whole, alongside its voice.
@@ -147,7 +148,9 @@ public struct AssistantTurn: Sendable {
         var drawn = Drawn.nothing
         var raw = Raw()
         defer {
+            let cues = question.offers("guidance") ? cutter.cues : []
             answer.withLock { [builder, raw] in
+                $0.cues = cues
                 $0.board = builder; $0.passed = raw.passed
             }
         }
@@ -193,7 +196,7 @@ public struct AssistantTurn: Sendable {
                     let before = builder.dropped
                     let step = builder.add(boardTags)
                     var dropped = builder.dropped - before
-                    if let step, board != nil, drawn != .marks {
+                    if let step, board != nil {
                         drawn = .board
                         said.step = step
                     } else if let step {
@@ -201,16 +204,8 @@ public struct AssistantTurn: Sendable {
                     }
                     answer.withLock { $0.droppedBoard += dropped }
                 }
-                // A board or page is up: marks in the same answer are dropped.
-                let other = drawn == .board || drawn == .canvas
-                if other, !sentence.marks.isEmpty {
-                    answer.withLock { [count = sentence.marks.count] in $0.droppedMarks += count }
-                }
-                let marks = other ? [] : sentence.marks
+                let marks = sentence.marks
                 if drawing != nil, !marks.isEmpty {
-                    // Pointing at the screen: the conversation's board goes (ADR 0040).
-                    if drawn == .nothing, carried.board?.kind != nil, let board { Task { @MainActor in board.fade() } }
-                    drawn = .marks
                     said.marks = Task {
                         guard let placement = await placement.value else { return [] }
                         var results: [Placement.Result] = []
@@ -352,7 +347,7 @@ public struct AssistantTurn: Sendable {
         if !Task.isCancelled, let drawing { await drawing.finish() }
         if !Task.isCancelled, let board { await board.finish() }
         if !Task.isCancelled { pages.yield(.finish) }
-        pages.finish()
+        await pages.finish()
     }
 
     /// What to call when sentence `index` starts playing: put its pieces on the board, and
@@ -364,16 +359,14 @@ public struct AssistantTurn: Sendable {
         let marks = said.marks
         let step = said.step
         let board = board
-        if let light = said.light {
-            return {
-                playing.started(index)
-                guard !over.isSet, !playing.isOver else { return }
-                pages.yield(.light(light))
-            }
-        }
-        if let step, let board {
-            return {
-                playing.started(index)
+        let light = said.light
+        let drawing = drawing
+        let log = log
+        return {
+            playing.started(index)
+            guard !over.isSet, !playing.isOver else { return }
+            if let light { pages.yield(.light(light)) }
+            if let step, let board {
                 playing.add(
                     Task { @MainActor in
                         guard !over.isSet, !playing.isOver else { return }
@@ -381,12 +374,7 @@ public struct AssistantTurn: Sendable {
                         playing.addPieces(step.pieces.count)
                     })
             }
-        }
-        guard let drawing else { return { playing.started(index) } }
-        let log = log
-        return {
-            playing.started(index)
-            guard let marks else { return }
+            guard let marks, let drawing else { return }
             playing.add(
                 Task { @MainActor in
                     let found = await marks.value

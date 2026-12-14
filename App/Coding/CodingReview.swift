@@ -1,0 +1,257 @@
+import AppKit
+import MorseCore
+import MorseModels
+import Observation
+
+/// State belongs to one review window. Nothing starts until the corresponding
+/// native button is pressed. Only deliberately saved notes outlive this window.
+@MainActor
+@Observable
+final class CodingReview: Identifiable {
+    static let windowID = "coding-task"
+
+    enum Section: String, CaseIterable { case brief = "Brief", source = "Source", changes = "Changes", tests = "Tests" }
+    enum Work: String { case connect = "Checking sign-in…", propose = "Preparing changes…", tests = "Running tests…" }
+
+    let id = UUID()
+    let providers: ModelProviders
+    let speak: @MainActor (String) -> Bool
+    var section = Section.brief
+    var brief: String
+    var notes = ProjectNotes.Notes()
+    var savedNotes = ProjectNotes.Notes()
+    var project: URL?
+    var source: CodingSource?
+    var references: [CodingSource] = []
+    var selected: URL?
+    var highlightedLine: Int?
+    var models: [ProviderModel] = []
+    var model = ""
+    var check: ProjectCheck?
+    var report: TestReport?
+    var baseline: TestReport?
+    var proposal: CodingProposal?
+    var applied = false
+    var work: Work?
+    var problem: String?
+    @ObservationIgnored private var job: Task<Void, Never>?
+
+    init(brief: String, providers: ModelProviders, speak: @MainActor @escaping (String) -> Bool = { _ in false }) {
+        self.brief = brief
+        self.providers = providers
+        self.speak = speak
+    }
+
+    var files: [CodingSource] { [source].compactMap { $0 } + references }
+    var locked: Bool { work != nil || proposal != nil }
+
+    var canSend: Bool {
+        !locked && source != nil && !brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && models.contains(where: { $0.id == model })
+    }
+
+    func chooseProject() {
+        guard !locked else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.prompt = "Choose project"
+        panel.message = "Choose a trusted project. Only files you pick can go to Claude Code."
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        setProject(folder)
+    }
+
+    func setProject(_ folder: URL) {
+        let root = folder.standardizedFileURL.resolvingSymlinksInPath()
+        guard !locked, project != root else { return }
+        project = root
+        source = nil
+        references = []
+        selected = nil
+        section = .brief
+        check = ProjectCheck(project: root)
+        report = nil
+        baseline = nil
+        problem = nil
+        notes = .init()
+        savedNotes = .init()
+        do {
+            notes = try ProjectNotes.standard.load(for: root)
+            savedNotes = notes
+        } catch { problem = "Couldn’t read the saved notes for this project." }
+    }
+
+    func chooseFile(reference: Bool) {
+        guard !locked, let project else { return }
+        let panel = NSOpenPanel()
+        panel.directoryURL = project
+        panel.resolvesAliases = false
+        panel.prompt = reference ? "Add reference" : "Choose source"
+        panel.message = reference ? "Choose a read-only example or test." : "Choose the one file you want to change."
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        do {
+            let picked = try CodingSource(project: project, file: file)
+            guard !files.contains(where: { $0.file == picked.file }) else {
+                return problem = "That file is already included."
+            }
+            if reference {
+                guard references.count < 3 else { return }
+                references.append(picked)
+            } else {
+                source = picked
+            }
+            report = nil
+            show(picked)
+            problem = nil
+        } catch { problem = error.localizedDescription }
+    }
+
+    func show(_ file: CodingSource, line: Int? = nil) {
+        highlightedLine = line
+        selected = file.file
+        section = .source
+    }
+
+    func removeReference(_ file: CodingSource) {
+        guard !locked else { return }
+        references.removeAll { $0.file == file.file }
+        report = nil
+        if selected == file.file { selected = source?.file }
+    }
+
+    func saveNotes() {
+        guard let project, !locked else { return }
+        do {
+            try ProjectNotes.standard.save(notes, for: project)
+            savedNotes = notes
+            problem = nil
+        } catch { problem = error.localizedDescription }
+    }
+
+    func forgetNotes() {
+        do {
+            try ProjectNotes.standard.forgetAll()
+            savedNotes = .init()
+            notes = .init()
+            problem = nil
+        } catch { problem = "Couldn’t remove the saved notes." }
+    }
+
+    func loadClaudeModels() {
+        guard !locked else { return }
+        models = []
+        model = ""
+        begin(.connect) {
+            let choices = try await self.providers.models(for: .claudeCode)
+            try Task.checkCancellation()
+            self.models = choices
+            self.model = choices.first?.id ?? ""
+            if choices.isEmpty { self.problem = "Claude Code has no available models." }
+        }
+    }
+
+    func propose() {
+        guard canSend, let source else { return }
+        let choice = ModelSelection(connection: .claudeCode, modelID: model)
+        begin(.propose) {
+            let request = try CodingRequest(
+                brief: self.brief, source: source, references: self.references, notes: self.notes.text)
+            let result = try await self.providers.propose(request, using: choice)
+            try Task.checkCancellation()
+            self.proposal = result
+            self.section = .changes
+        }
+    }
+
+    func apply() {
+        guard let proposal, work == nil, !applied else { return }
+        do {
+            try proposal.apply(references: references)
+            applied = true
+            baseline = report
+            report = nil
+            problem = nil
+            section = .tests
+        } catch { problem = error.localizedDescription }
+    }
+
+    func undo() {
+        guard let proposal, work == nil, applied else { return }
+        do {
+            try proposal.undo()
+            applied = false
+            baseline = nil
+            report = nil
+            problem = nil
+            section = .changes
+        } catch { problem = error.localizedDescription }
+    }
+
+    /// A second edit always starts from disk. No previous diff is silently applied,
+    /// and diagnostics go into the editable brief only at the user's request.
+    func revise(includeFailures: Bool = false) {
+        guard work == nil, let project else { return }
+        do {
+            let current = try source.map { try CodingSource(project: project, file: $0.file) }
+            let context = try references.map { try CodingSource(project: project, file: $0.file) }
+            if includeFailures, let report, !report.failures.isEmpty {
+                brief += "\n\nFailing tests\n" + report.failures.prefix(5).map(\.detail).joined(separator: "\n")
+            }
+            source = current
+            references = context
+            if !includeFailures { report = nil }
+            proposal = nil
+            applied = false
+            baseline = nil
+            problem = nil
+            section = .brief
+        } catch { problem = error.localizedDescription }
+    }
+
+    func runTests() {
+        guard let check, work == nil else { return }
+        section = .tests
+        report = nil
+        begin(.tests) {
+            try self.verifyFiles()
+            let result = try await check.run()
+            try Task.checkCancellation()
+            try self.verifyFiles()
+            self.report = result
+        }
+    }
+
+    private func verifyFiles() throws {
+        if applied { try proposal?.verifyApplied() } else { try source?.verify() }
+        try references.forEach { try $0.verify() }
+    }
+
+    func readResult() {
+        guard let report else { return }
+        problem = speak(report.readout(since: baseline)) ? nil : "Finish the current recording or answer first."
+    }
+
+    func cancel() { job?.cancel() }
+
+    private func begin(_ action: Work, operation: @MainActor @escaping () async throws -> Void) {
+        guard work == nil else { return }
+        work = action
+        problem = nil
+        job = Task {
+            defer {
+                work = nil
+                job = nil
+            }
+            do {
+                try Task.checkCancellation()
+                try await operation()
+            } catch is CancellationError {
+                problem = "Stopped."
+            } catch let error as AssistantError {
+                problem = error.spoken(provider: "Claude Code")
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+}

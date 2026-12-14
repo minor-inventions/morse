@@ -4,7 +4,7 @@
 mattpocock/skills line by line, plus research on the dictation and assistant market. Decisions
 marked **needs Savi** wait for a yes.*
 
-## Status, 2026-12-13
+## Status, 2026-12-14
 
 The rest of this file is the plan as written on 2026-11-23. This section says where it
 stands; update it in the PR that changes it.
@@ -27,8 +27,8 @@ stands; update it in the PR that changes it.
   in Settings for fast speech and code words; Parakeet stays the default (ADR 0030).
 - **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
-  whether ten testers have it. Until ten use dictation daily, the assistant gets no new
-  features (`SCOPE.md`).
+  whether ten testers have it. The assistant release hold stays in place. See
+  `SCOPE.md` for the limited development exception.
 - **Week 4, launch:** not started. The repo is still private.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
   pressed by character so Dvorak works, and `just check` flags new network calls without an ADR.
@@ -55,10 +55,16 @@ stands; update it in the PR that changes it.
   without the screen or actions (proposed ADRs 0053 and 0054). The assistant release hold still applies.
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
-  as its sentence starts and gone 3 s after speaking ends (ADR 0028, `MorseOverlay`).
+  as its sentence starts and normally gone 3 s after speaking ends (ADR 0028, `MorseOverlay`).
   The model names what it means ("the Export button") and Morse finds it itself, in the
   Accessibility list and then in text read off the window's picture, drawing nothing when
   unsure (ADR 0032, `MorseLocator`; numbers in `docs/research/assistant-locator.md`).
+- **Stage 2, guided explanations and coding review:** implemented for review. Morse
+  uses the user's selection, circle or pointer, can keep a source mark beside a
+  diagram and lets the user revisit its steps. A walkthrough checks one requested
+  step at a time. The user can separately review a Claude Code brief, save notes,
+  approve a one-file edit, undo it and compare local test runs. `just checkout-demo`
+  exercises the regression case offline (proposed ADRs 0055–0057).
 - **Stage 2, conversations:** built. Questions one after another share the last six
   exchanges in memory; with the wake word on, the mic listens 8 s after each answer for a
   follow-up, and a closer, a new app or the window passing ends it; the key or the wake word

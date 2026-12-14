@@ -91,12 +91,16 @@ extension AppModel {
         // While the assistant answers, a key, a click or Esc stops it. A key then listens for
         // the next question, a click waits for one, and Esc ends the conversation (ADR 0040).
         // A local notice plays while idle. A click there still starts dictation.
+        if event == .escape, phase == .idle, guidance.panel.visible {
+            return stopAnswer(ending: true)
+        }
         let answering = phase == .looking || phase == .answering
         if answering || (phase == .idle && activeAnswer != nil) {
             switch event {
             case .down, .wake: stopAnswer()
             case .click:
                 stopAnswer()
+                guidance.guide?.retry()
                 if answering { return openWindow() }
             case .escape: return stopAnswer(ending: true)
             default: return  // Leave Escape with the active playback.
@@ -147,7 +151,7 @@ extension AppModel {
             status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
             prepareQuestionIfNeeded()
         }
-        keyMonitor.catchEscape(trigger.isListening)
+        keyMonitor.catchEscape(trigger.isListening || guidance.panel.visible)
         schedule()
         // Hands-free starts and stops while the phase stays "listening".
         showPill()
@@ -171,6 +175,10 @@ extension AppModel {
         } else {
             privacy.refresh()
             dropSpeculation()
+            askPointer.cancel()
+            screen?.cancel()
+            screen = nil
+            preparedToAnswer = false
             endConversation(.dictation)
             // Tapped dictation ends on a tap, as always; a woken one keeps the 2 s pause.
             if woke == nil { stopWatchingEnding() }

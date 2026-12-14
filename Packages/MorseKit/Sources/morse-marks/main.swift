@@ -383,7 +383,7 @@ Task { @MainActor in
                 try await film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
             }
             for scene in boardScenes where only == nil || only == scene.name {
-                try film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
+                try await film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))
             }
             for scene in canvasScenes where only == nil || only == scene.name {
                 try await film(scene, mock: mock, into: folder.appendingPathComponent("film/\(scene.name)"))

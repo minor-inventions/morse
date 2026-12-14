@@ -169,7 +169,7 @@ final class FakePage: Page {
         #"[[circle "File menu"]]That's all."#,
     ]
 
-    @Test("Opens first, page written before the steps light, never spoken; board tags and marks dropped")
+    @Test("A canvas can point at its source and still refuses a second diagram")
     func flow() async throws {
         let page = FakePage()
         let ears = Ears()
@@ -190,7 +190,26 @@ final class FakePage: Page {
         #expect(said.first == "Here's how they differ.")
         #expect(!said.joined().contains("<"))
         #expect(answer.canvas && answer.pageCharacters > 0)
-        #expect(answer.boardPieces == 0 && answer.droppedBoard == 1 && answer.marks == 0)
+        #expect(answer.boardPieces == 0 && answer.droppedBoard == 1 && answer.marks == 1)
+    }
+
+    @Test("The same sentence lights a page step and points at the matching source")
+    func stepAndSource() async throws {
+        let page = FakePage()
+        let drawing = FakeDrawing()
+        let turn = AssistantTurn(
+            assistant: Writer(pieces: [
+                #"[[canvas "Menu"]] Look here. "#, "```html\n<b data-step=\"1\">File</b>\n```\n",
+                "[[step 1]][[circle 2]] Open File.",
+            ]),
+            voice: Ears(), output: Queue(), provider: "Fake", drawing: drawing, page: page)
+        let answer = await playThrough(
+            turn, Question(text: "q", screen: DrawingTurnTests.screen, capabilities: .standard(cloud: true)))
+        try await until { page.calls.last == .finish }
+        #expect(page.calls.contains(.light(1)))
+        #expect(answer.marks == 1 && answer.droppedMarks == 0)
+        #expect(answer.text == "Look here. Open File.")
+        #expect(drawing.calls.first == .show([.draw(Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20)))]))
     }
 
     @Test("With no page given (a local brain), the canvas tags and page are dropped and nothing is spoken of them")

@@ -13,6 +13,10 @@ public final class OverlayBoard: BoardCanvas {
     /// The front window when the question was asked, in Accessibility coordinates: the board
     /// goes over the middle of its display. Set before each answer; nil uses the main display.
     public var window: CGRect?
+    /// A source mark may arrive before the picture, or during a later sentence.
+    public var target: CGRect? {
+        didSet { if let target { panel?.makeRoom(for: target) } }
+    }
     /// Reduce Motion, read when a board opens; a setting for tests.
     var reduceMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -21,7 +25,7 @@ public final class OverlayBoard: BoardCanvas {
     public func show(_ layout: BoardLayout) {
         let now = CACurrentMediaTime()
         if let view, view.painter.leaving == nil, view.painter.layout.kind == layout.kind,
-            view.painter.starts.count < layout.steps
+            view.painter.starts.count + 1 == layout.steps
         {
             view.painter.layout = layout
             view.painter.starts.append(now)
@@ -36,7 +40,8 @@ public final class OverlayBoard: BoardCanvas {
             style: .matching(NSApp.effectiveAppearance))
         let view = BoardView(frame: .zero, painter: painter)
         let panel = GlassPanel(
-            over: OverlayCanvas.area(for: window), height: painter.panelHeight(at: now), content: view)
+            over: OverlayCanvas.area(for: window), height: painter.panelHeight(at: now), content: view, avoiding: target
+        )
         view.panel = panel
         view.onGone = { [weak self, weak panel] in
             guard let self, let panel, self.panel === panel else { return }
@@ -45,6 +50,13 @@ public final class OverlayBoard: BoardCanvas {
         panel.enter(reduceMotion: reduce)
         self.panel = panel
         self.view = view
+        view.animate()
+    }
+
+    public func replay(_ layout: BoardLayout) {
+        guard let view, view.painter.leaving == nil else { return }
+        view.painter.layout = layout
+        view.painter.starts = Array(repeating: CACurrentMediaTime() - 10, count: layout.steps)
         view.animate()
     }
 

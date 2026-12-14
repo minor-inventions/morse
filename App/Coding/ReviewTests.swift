@@ -1,0 +1,105 @@
+import MorseCore
+import SwiftUI
+
+struct ReviewTests: View {
+    let review: CodingReview
+    @State private var expanded = false
+
+    var body: some View {
+        if let check = review.check {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    PageTitle(title: review.applied ? "Check the edit" : "Project tests")
+                    Text(verbatim: check.command)
+                        .font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                    if let baseline = review.baseline {
+                        Text("Before the edit · \(baseline.headline)").foregroundStyle(Look.quiet)
+                    }
+                    if let report = review.report {
+                        results(report)
+                    } else if review.work == .tests {
+                        Text("Waiting for the command to finish.").foregroundStyle(Look.quiet)
+                    } else {
+                        Text(
+                            review.applied
+                                ? "This change hasn’t been tested yet."
+                                : "Run once before the edit to catch new failures after it.")
+                        Text("Test output stays on this Mac. Only run projects you trust.")
+                            .font(.callout).foregroundStyle(Look.quiet)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            ContentUnavailableView(
+                "No test command", systemImage: "checklist",
+                description: Text("Choose a project with a Swift package or a justfile and an installed copy of just."))
+        }
+    }
+
+    @ViewBuilder
+    private func results(_ report: TestReport) -> some View {
+        let new = review.baseline.map { report.newFailures(since: $0) } ?? []
+        HStack {
+            Label(report.headline, systemImage: symbol(report.status))
+                .font(Look.pageTitle)
+                .foregroundStyle(report.status == .failed ? Color.red : Look.ink)
+            Spacer()
+            Button("Read result", systemImage: "speaker.wave.2", action: review.readResult)
+                .help("Read the test count and any expected and actual values with this Mac’s voice.")
+        }
+        if !new.isEmpty {
+            Text(new.count == 1 ? "One new failure since the edit" : "\(new.count) new failures since the edit")
+                .font(.headline)
+        }
+        let ordered = new + report.failures.filter { !new.contains($0) }
+        ForEach(ordered, id: \.name) { failure in
+            VStack(alignment: .leading, spacing: 6) {
+                if new.contains(failure) { Text("New failure").font(.callout.bold()).foregroundStyle(.red) }
+                Text(verbatim: failure.name).font(.headline).textSelection(.enabled)
+                if let comparison = failure.comparison {
+                    HStack(spacing: 22) {
+                        value("Expected", comparison.expected)
+                        value("Got", comparison.actual)
+                    }.padding(.vertical, 5)
+                }
+                Text(verbatim: failure.detail)
+                    .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let location = failure.location(in: review.files) {
+                    Button("Show \(location.file.file.lastPathComponent) at line \(location.line)") {
+                        review.show(location.file, line: location.line)
+                    }.buttonStyle(.link)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.red.opacity(0.08), in: .rect(cornerRadius: 8))
+        }
+        if !ordered.isEmpty {
+            Button("Add failures to brief") { review.revise(includeFailures: true) }
+                .help("Copy up to five diagnostics into the editable brief for review. Send nothing yet.")
+        }
+        DisclosureGroup("Last 64 KB of output", isExpanded: $expanded) {
+            if expanded {
+                Text(verbatim: report.output).textSelection(.enabled)
+                    .font(.system(.caption, design: .monospaced))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func value(_ caption: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(caption).font(.callout).foregroundStyle(Look.quiet)
+            Text(value).font(.title2.weight(.semibold).monospacedDigit())
+        }
+    }
+
+    private func symbol(_ status: TestReport.Status) -> String {
+        switch status {
+        case .passed: "checkmark.circle"
+        case .failed: "xmark.circle"
+        case .unknown: "questionmark.circle"
+        }
+    }
+}

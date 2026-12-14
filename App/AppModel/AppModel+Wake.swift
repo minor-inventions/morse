@@ -200,18 +200,21 @@ extension AppModel {
             !question.isEmpty, !passwordShowing(), let model = try? assistant.makeAssistant()
         else { return }
         if screen == nil { startLooking() }
-        let looking = screen
+        let looking = askPointer.focused(screen)
         let id = take
         let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud, actions: assistantMayAct)
-        let early = Task { () -> (answer: EarlyAnswer, seen: Screen?)? in
-            let seen = await looking?.value
-            guard !Task.isCancelled, takes.recording == id, !passwordShowing() else { return nil }
+        let early = Task { () -> (answer: EarlyAnswer, look: ScreenReader.Observation?)? in
+            let look = await looking?.value
+            let seen = look?.screen
+            guard !Task.isCancelled, takes.recording == id, !passwordShowing(), look?.window.isCurrent != false,
+                seen?.sentPicture == nil || assistant.seesPictures
+            else { return nil }
             return (
                 EarlyAnswer(
                     model,
                     question: Question(
                         text: question, screen: seen, capabilities: capabilities, page: BoardStyle.canvasPage)
-                ), seen
+                ), look
             )
         }
         speculation = (pause, question, early)

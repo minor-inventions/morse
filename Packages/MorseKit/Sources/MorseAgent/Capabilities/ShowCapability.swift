@@ -21,7 +21,9 @@ extension ShowCapability {
 /// depends on the brain (the board on this Mac, the canvas in the cloud), so local servers and
 /// provider caches reuse the longest prefix (ADR 0038, 0040).
 public enum ShowCapabilities {
-    public static let all: [any ShowCapability] = [MarksCapability(), BoardCapability(), CanvasCapability()]
+    public static let all: [any ShowCapability] = [
+        MarksCapability(), GuidanceCapability(), BoardCapability(), CanvasCapability(),
+    ]
 
     /// Reads a tag's inside with the first module that knows it. Every registered module reads,
     /// whatever this turn offers: a tag the brain wasn't offered is still never spoken, and the

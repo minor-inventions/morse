@@ -28,6 +28,7 @@ public struct MarkedSentences: Sendable {
     }
 
     /// Knows the tags of every registered show capability (ADR 0038).
+    public private(set) var cues: Set<GuidanceCue> = []
     private var parser = MarkParser(read: ShowCapabilities.read)
     private var splitter = PageSplitter()
     /// Page read since the last `takePage`.
@@ -106,6 +107,7 @@ public struct MarkedSentences: Sendable {
         var done: [Sentence] = []
         for piece in pieces {
             switch piece {
+            case .cue(let cue): cues.insert(cue)
             case .mark(let mark): waiting.marks.append(mark)
             case .visual(let tag):
                 if case .canvas(let title) = tag, canvas == nil { canvas = title }

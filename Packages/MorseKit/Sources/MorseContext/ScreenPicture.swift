@@ -17,16 +17,27 @@ public enum ScreenPicture {
     @discardableResult
     public static func askToAllow() -> Bool { CGRequestScreenCaptureAccess() }
 
-    /// The frontmost window of the app with `pid`, as JPEG, or nil when it isn't allowed
-    /// or there's no such window. Morse's own windows are never in it: they belong to
-    /// another process.
-    public static func capture(pid: Int32) async -> Data? {
+    /// Accessibility and ScreenCaptureKit both report global points, but can round
+    /// differently on a scaled display. Two stacked windows are indistinguishable.
+    static func index(in frames: [CGRect], matching expected: CGRect) -> Int? {
+        guard expected.width > 50, expected.height > 0 else { return nil }
+        let matches = frames.indices.filter { index in
+            let frame = frames[index]
+            return abs(frame.minX - expected.minX) <= 1 && abs(frame.minY - expected.minY) <= 1
+                && abs(frame.maxX - expected.maxX) <= 1 && abs(frame.maxY - expected.maxY) <= 1
+        }
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    /// A JPEG of the window the user was asking about. Never take the first
+    /// window by process ID alone: it may be a different document or a sheet.
+    public static func capture(pid: Int32, matching frame: CGRect) async -> Data? {
         guard isAllowed,
-            let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true),
-            let window = content.windows.first(where: {
-                $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.frame.width > 50
-            })
+            let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         else { return nil }
+        let candidates = content.windows.filter { $0.owningApplication?.processID == pid && $0.windowLayer == 0 }
+        guard let chosen = index(in: candidates.map(\.frame), matching: frame) else { return nil }
+        let window = candidates[chosen]
         let configuration = SCStreamConfiguration()
         let scale = min(2, Double(longestSide) / max(window.frame.width, window.frame.height))
         configuration.width = Int(window.frame.width * scale)

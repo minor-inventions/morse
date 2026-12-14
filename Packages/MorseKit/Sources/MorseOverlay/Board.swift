@@ -26,10 +26,16 @@ extension Board {
 public protocol BoardCanvas: AnyObject {
     /// The board as it is now, one step more than last time.
     func show(_ layout: BoardLayout)
+    /// Already shown to the user. Present it immediately, without another entrance.
+    func replay(_ layout: BoardLayout)
     /// It leaves the way it came.
     func fade()
     /// It's gone, now.
     func clear()
+}
+
+extension BoardCanvas {
+    public func replay(_ layout: BoardLayout) { show(layout) }
 }
 
 /// The rules for when the board appears and goes: it appears with its first piece (a
@@ -46,6 +52,9 @@ public final class BoardStage: Board {
     private var spoken = false
     /// What's on the board, for tests.
     public private(set) var layout: BoardLayout?
+    private var frames: [BoardLayout] = []
+    public var stepCount: Int { frames.count }
+    public private(set) var currentStep: Int?
     /// A conversation is open: speaking ending doesn't take the board away.
     public private(set) var holding = false
 
@@ -57,6 +66,8 @@ public final class BoardStage: Board {
     public func show(_ step: Visual.Step) {
         if step.fresh { layout = nil }
         if layout == nil {
+            frames = []
+            currentStep = nil
             guard step.pieces.contains(where: \.visible) else { return }
             layout = BoardLayout(kind: step.kind, title: step.title, unit: step.unit)
         }
@@ -64,8 +75,17 @@ public final class BoardStage: Board {
         leaving?.cancel()
         board.add(step.pieces)
         layout = board
+        if frames.count == 32 { frames.removeFirst() }
+        frames.append(board)
+        currentStep = frames.count - 1
         canvas.show(board)
         if spoken { finish() }
+    }
+
+    public func revisit(_ index: Int) {
+        guard holding, spoken, frames.indices.contains(index) else { return }
+        currentStep = index
+        canvas.replay(frames[index])
     }
 
     public func finish() {
@@ -77,6 +97,8 @@ public final class BoardStage: Board {
             try? await Task.sleep(for: linger)
             guard !Task.isCancelled, let self else { return }
             self.layout = nil
+            self.frames = []
+            self.currentStep = nil
             self.canvas.fade()
         }
     }
@@ -85,6 +107,8 @@ public final class BoardStage: Board {
         leaving?.cancel()
         leaving = nil
         layout = nil
+        frames = []
+        currentStep = nil
         canvas.clear()
     }
 
@@ -93,6 +117,8 @@ public final class BoardStage: Board {
         leaving = nil
         guard layout != nil else { return }
         layout = nil
+        frames = []
+        currentStep = nil
         canvas.fade()
     }
 

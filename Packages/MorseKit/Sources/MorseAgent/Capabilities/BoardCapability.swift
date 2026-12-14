@@ -26,8 +26,8 @@ public struct BoardCapability: ShowCapability {
         something works, the steps of a process, a comparison of options, events over time, or \
         a few numbers to compare. When the screen holds the steps or numbers, you may draw \
         them. Don't draw for a simple fact or a yes or no, and don't draw when the user wants \
-        to find something on the screen: point at it with a mark instead. Never draw and mark \
-        in the same answer. At most one picture an answer; when you draw, you may use up to \
+        to find something on the screen: point at it with a mark instead. When explaining something on \
+        screen, mark the source as you add the matching piece. Use its actual names and values. At most one picture an answer; when you draw, you may use up to \
         six sentences.
 
         To draw, open the board just before the first words it goes with, with its kind and a \

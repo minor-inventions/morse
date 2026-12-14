@@ -13,6 +13,7 @@ public struct MarkParser: Sendable {
         case mark(Mark)
         /// A tag for the board (`Visual`).
         case visual(Visual.Tag)
+        case cue(GuidanceCue)
     }
 
     /// The longest a mark's inside may be before it's treated as broken.
@@ -51,6 +52,7 @@ public struct MarkParser: Sendable {
     /// A mark, else a board or canvas tag.
     @Sendable public static func marksAndTags(_ inside: String) -> Piece? {
         if let mark = Mark(parsing: inside) { return .mark(mark) }
+        if let cue = GuidanceCue(rawValue: inside) { return .cue(cue) }
         return Visual.Tag(parsing: inside).map(Piece.visual)
     }
 

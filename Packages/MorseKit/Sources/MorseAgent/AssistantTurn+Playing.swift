@@ -74,19 +74,21 @@ final class PageFeed: Sendable {
         case finish
     }
 
+    private let consumer: Task<Void, Never>?
     private let continuation: AsyncStream<Event>.Continuation?
     /// Set on a stop: what's still queued is never shown.
     private let stopped = Stopped()
 
     init(page: (any Page)?) {
         guard let page else {
+            consumer = nil
             continuation = nil
             return
         }
         let (stream, continuation) = AsyncStream<Event>.makeStream()
         self.continuation = continuation
         let stopped = stopped
-        Task { @MainActor in
+        consumer = Task { @MainActor in
             for await event in stream where !stopped.isSet {
                 switch event {
                 case .open(let title): page.open(title)
@@ -99,7 +101,10 @@ final class PageFeed: Sendable {
     }
 
     func yield(_ event: Event) { continuation?.yield(event) }
-    func finish() { continuation?.finish() }
+    func finish() async {
+        continuation?.finish()
+        await consumer?.value
+    }
     func stop() {
         stopped.set()
         continuation?.finish()

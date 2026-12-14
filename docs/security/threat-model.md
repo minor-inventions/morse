@@ -469,21 +469,28 @@ in `docs/RELEASING.md`, "Moving the keys"; until then `just release` refuses to 
 they set, or the wake phrase, which only ever asks: ADR 0037), Morse reads the front window's Accessibility text (up to 300 elements and
 12,000 characters, `MorseContext/ScreenReader.swift`), adds one screenshot only if the user
 turned that on (`ScreenPicture.swift`), sends both with the question to the brain they
-picked, and speaks the streamed answer. Antigravity and Claude Code skip the window entirely.
+picked, and speaks the streamed answer. Spoken Ask through Antigravity and Claude Code
+skips the window entirely. A walkthrough can check one step at the user's request.
 
 **Risks.**
 - *The screen goes to a cloud provider.* Whatever is in the front window (an email, a
   document, a chat) goes with the question. Mitigation: off by default; only on a question
-  the user started; only the front window; a local brain keeps it on the Mac. The settings
+  or walkthrough check the user started, only the front window. A local brain keeps it on the Mac. The settings
   footer says what's sent.
 - *Passwords on screen.* With secure input on or a password manager in front, Morse reads
   and sends nothing and says so (`ScreenPrivacy.swift`, ADR 0016). Elsewhere, a password
   field is named in the element list but its value is never read.
-- *Prompt injection from the screen.* A page can carry text written to steer the model. The
-  answer is only spoken and kept in history: never pasted, typed or acted on, so the worst
-  case is a wrong or rude answer. The system prompt marks screen text as content, not
-  instructions (`MorseModels/Assistant.swift`). This changes when v2 points and stage 3
-  acts; those need their own look.
+- *Prompt injection from the screen.* The system prompt treats window text as data.
+  A misleading answer can still offer to guide the user or propose a coding task.
+  Only the user's interaction with native controls can accept either offer. Model
+  drawings are click-through. A walkthrough disables tools.
+- *Wrong window or step.* A screen-aware Ask can include a selection or the target
+  of a point or circle. The pointer path stays in memory during that question.
+  Morse skips pictures if a window cannot be matched uniquely by process and frame.
+  A requested check is bound to the original Accessibility window. Switching
+  windows pauses the guide. Continuing in the new window needs a click. A click
+  can trigger one armed check. Only the changed window can support a progress
+  claim, and a model can still misinterpret it. No continuous screen recording.
 - *Keys and redirects.* OpenAI and Anthropic API keys reuse cleanup's Keychain items.
   Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. A local
   brain must use a loopback address and gets no credentials. Loading models uses only
@@ -525,6 +532,19 @@ picked, and speaks the streamed answer. Antigravity and Claude Code skip the win
   model ID to match the CLI’s confirmation and disables automatic fallback before
   writing a prompt. A listed model alone does not establish a login or access.
   The same trust in the executable and its updates applies.
+- *Coding review* (proposed ADR 0057). A separate user action shares the visible
+  brief, notes and selected files through the installed Claude Code account.
+  These can contain secrets or misleading instructions. File mentions are escaped,
+  tools stay disabled and replies specify exact replacements in one approved file.
+  Applying and undoing both check the current contents. Local notes are owner-only,
+  keyed by project folder plus a personal field, and survive clearing history.
+  The user can remove all of them from the review window.
+- *Project tests.* After confirmation Morse runs the displayed test command
+  with the user's permissions. Project code can modify files or contact services,
+  and its output can be inaccurate. Use trusted projects only. Diagnostic links
+  resolve only to files the user selected. Test output stays in memory unless
+  the user adds failures to the editable brief and sends it. The local voice
+  reads counts and numeric comparisons only.
 - *A cloud voice.* With Fish Audio picked as the voice (off by default; needs the user's
   own key), each sentence of the answer goes to `api.fish.audio` as text, with the voice's
   ID: never the question, the screen or audio. Same Keychain service, its own item
@@ -564,8 +584,8 @@ picked, and speaks the streamed answer. Antigravity and Claude Code skip the win
   `@font-face`, `image-set()`, CSS escapes, SMIL aimed at links, handlers or styles, and
   Morse's own ids and keyframes; style blocks are parsed by WebKit, checked rule by rule
   and scoped to the page (`PageSanitizerTests` covers each); no storage is kept; the panel is click-through, takes no focus and sits on Morse's own dark panel
-  with the brain's title. The worst left is a misleading picture while the answer is
-  spoken, gone 3 s after. Not offered to local brains.
+  with the brain's title. A misleading picture may stay up during a conversation
+  or walkthrough. Esc closes it. Local brains do not get the canvas.
 - *Logs and history.* Logs keep timings and counts, never the question, the screen or the
   answer. History keeps the question and answer like a dictation (ADR 0013), never the
   screen or the picture.

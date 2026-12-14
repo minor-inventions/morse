@@ -76,16 +76,25 @@ extension AppModel {
             return screen = nil
         }
         let pictures = assistant.seesPictures
+        let selection = phase == .listening && start.asks
         let numbered = AppDefaults.shared.bool(forKey: Self.numberedPicturesKey)
         let turn = turn
+        let expected = guidance.guide?.checking == true ? guidance.window : nil
         screen = Task.detached {
             defer { turn?.mark(.screenRead) }
-            guard var seen = ScreenReader.read(front) else { return nil }
-            if pictures, let pid = front.pid { seen.picture = await ScreenPicture.capture(pid: pid) }
-            if numbered { seen.numbered = NumberedPicture.draw(seen) }
+            guard var look = ScreenReader.observe(front, includeSelection: selection, matching: expected),
+                !Task.isCancelled
+            else { return nil }
+            if pictures, let frame = look.screen.window, await look.window.isCurrent {
+                look.screen.picture = await ScreenPicture.capture(pid: look.window.pid, matching: frame)
+            }
+            if numbered { look.screen.numbered = NumberedPicture.draw(look.screen) }
             // The brain's copy is smaller, for a quicker first word; the locator keeps this one.
-            seen.shrinkForBrain()
-            return seen
+            look.screen.shrinkForBrain()
+            return look
+        }
+        if phase == .listening, start.asks, let screen {
+            askPointer.start(looking: screen, front: front, privacy: privacy)
         }
     }
 
@@ -96,7 +105,7 @@ extension AppModel {
     }
 
     /// The question is in (`Route` said so): look if not already looking, then answer out loud.
-    func ask(_ question: String) {
+    func ask(_ question: String, checking: Bool = false) {
         // "Thanks" or "mm-hmm" in a conversation: nothing to ask (ADR 0040).
         if handledInConversation(question) { return dropSpeculation() }
         // Checked again now: a woken question was transcribed after the facts were read.
@@ -144,8 +153,9 @@ extension AppModel {
         }
         // What the brain may use (ADR 0038): the canvas only for cloud brains (ADR 0036), and
         // its block-everything rule is compiled while the brain thinks.
+        let canAct = !guidance.pinned && assistantMayAct
         let capabilities =
-            spokenOnly ? Capabilities() : .standard(cloud: assistant.brain == .cloud, actions: assistantMayAct)
+            spokenOnly ? Capabilities() : .standard(cloud: assistant.brain == .cloud, actions: canAct)
         let canvas = capabilities.offers("canvas", TurnFacts(cloud: capabilities.cloud))
         if canvas { Task { await OverlayPage.prepare() } }
         let released = released
@@ -162,8 +172,9 @@ extension AppModel {
         turn = nil
         let task = Task { [weak self] in
             let prepared = await early?.value
-            let seen: Screen?
-            if let prepared { seen = prepared.seen } else { seen = await looking?.value }
+            let look: ScreenReader.Observation?
+            if let prepared { look = prepared.look } else { look = await looking?.value }
+            let seen = look?.window.isCurrent == true ? look?.screen : nil
             if let prepared { timeline?.mark(.requestSent, at: prepared.answer.sent) }
             // Sizes only, never what was on screen.
             log.info("assistant: looked at \(seen?.summary ?? "nothing", privacy: .public)")
@@ -180,12 +191,13 @@ extension AppModel {
             }
             // A stopped answer carries its question into the next exchange.
             // If the screen became private while we waited, end the conversation instead.
-            if self?.passwordShowing() == true {
+            if self?.passwordShowing() == true || (seen?.sentPicture != nil && self?.assistant.seesPictures != true) {
                 prepared?.answer.cancel()
                 self?.stopAnswer(ending: true)
                 return
             }
-            let stage = seen.flatMap { self?.markStage(for: $0, in: front) }
+            if checking, self?.prepareCheck(seen) != true { return }
+            let stage = look.flatMap { self?.markStage(for: $0) }
             self?.marks = stage
             let board = spokenOnly ? nil : (self?.board ?? self?.boardStage(over: seen?.window, of: front))
             board?.hold()
@@ -196,6 +208,10 @@ extension AppModel {
             var asked =
                 self?.conversation?.question(question, screen: seen, capabilities: capabilities)
                 ?? Question(text: question, screen: seen, capabilities: capabilities)
+            if let guide = self?.guidance.guide, guide.checking {
+                asked.screenUnchanged = false
+                asked.text = guide.instruction
+            }
             asked.page = BoardStyle.canvasPage
             let turn = AssistantTurn(
                 assistant: prepared?.answer ?? model, voice: voice, output: speaker, provider: provider, drawing: stage,
@@ -252,7 +268,7 @@ extension AppModel {
             }
             self?.answered(
                 question, answer: answer, app: app, bundleID: bundleID, speaker: speaker,
-                turn: answerTurn, voiceHint: fallback)
+                turn: answerTurn, voiceHint: fallback, look: seen == nil ? nil : look, checking: checking)
             // Interrupting the spoken error stops the speaker, but the account still needs attention.
             if let error = answer.error { self?.providers.answerFailed(error, for: revision) }
             if let pointing, seen != nil {
@@ -264,40 +280,10 @@ extension AppModel {
         activeAnswer = (speaker, task)
     }
 
-    /// Draws this answer's marks over the window Morse looked at, while it stays in front,
-    /// where it was, and clear of passwords (ADR 0028).
-    func markStage(for seen: Screen, in front: FrontApp?) -> MarkStage? {
-        guard let pid = front?.pid else { return nil }
-        return MarkStage(
-            canvas: overlay, window: seen.window,
-            windowNow: { ScreenReader.windowFrame(pid: pid) },
-            allowed: {
-                let now = FrontApp.current()
-                guard now?.pid == pid else { return false }
-                return ScreenPrivacy.verdict(
-                    front: now, secureInput: SecureInput.isSecret(front: now), passwordField: FocusedField.isPassword())
-                    == .look
-            })
-    }
-
-    /// A new picture for this answer, over the middle of the display the front window is on
-    /// (ADR 0036). It shows the brain's words, never the screen, so unlike marks it doesn't
-    /// need the window to stay put.
-    func boardStage(over window: CGRect?, of front: FrontApp?) -> BoardStage {
-        boardOverlay.window = window ?? front?.pid.flatMap { ScreenReader.windowFrame(pid: $0) }
-        return BoardStage(canvas: boardOverlay)
-    }
-
-    /// The canvas for this answer, in the same place as the board (ADR 0036).
-    func pageStage(over window: CGRect?, of front: FrontApp?) -> PageStage {
-        pageOverlay.window = window ?? front?.pid.flatMap { ScreenReader.windowFrame(pid: $0) }
-        return PageStage(canvas: pageOverlay)
-    }
-
     /// The answer is over, or was stopped: back to idle, and into history (ADR 0013, 0026).
     private func answered(
         _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
-        turn: Conversation.Turn, voiceHint: String? = nil
+        turn: Conversation.Turn, voiceHint: String? = nil, look: ScreenReader.Observation? = nil, checking: Bool = false
     ) {
         conversation?.add(question, answer, at: ProcessInfo.processInfo.systemUptime, from: turn)
         // Only if this turn is still the current one: a new request may have started.
@@ -313,6 +299,7 @@ extension AppModel {
                 } else if answer.error != nil {
                     endConversation(.failed)
                 } else if !answer.stopped {
+                    offerGuidance(question, answer: answer, look: look)
                     openWindow()
                 }
             }
@@ -320,7 +307,8 @@ extension AppModel {
             playing = []
             answerEnded()
         }
-        guard !answer.text.isEmpty else { return }
+        // Checks are in-memory walkthrough turns, never synthetic entries in spoken history.
+        guard !checking, !answer.text.isEmpty else { return }
         recent.add(question, app: app, bundleID: bundleID, answer: answer.text)
         if keepHistory { saveHistory() }
     }
