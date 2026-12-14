@@ -4,7 +4,9 @@ import Testing
 
 @Suite("Find a prompt in History")
 struct HistorySearchTests {
-    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    // 08:07 UTC: seven minutes past a quarter hour, so no time zone has midnight between
+    // `now` and the minute or two before it. At 08:00 UTC it is midnight in Pacific time.
+    let now = Date(timeIntervalSince1970: 1_800_000_420)
 
     @Test("The filter lists each identified dictation app once, newest first, using its latest name")
     func apps() {
@@ -93,7 +95,7 @@ struct HistorySearchTests {
     func days() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: -8 * 3600)!
-        let midnight = now  // 08:00 UTC
+        let midnight = Date(timeIntervalSince1970: 1_800_000_000)  // 08:00 UTC
         var recent = RecentDictations()
         recent.add("Fix A", app: "Code", at: midnight - 86401)
         recent.add("Skip", app: "Mail", at: midnight - 1)
