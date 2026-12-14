@@ -7,17 +7,18 @@ struct CodingReviewView: View {
     @State private var forgetting = false
     @State private var testing = false
     @FocusState private var editing: Bool
+    @Environment(\.solidAssistantControls) private var solid
 
     var body: some View {
         HStack(spacing: 0) {
             ScrollView {
                 sidebar
-                    .frame(maxWidth: .infinity, minHeight: 570, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, minHeight: 542, alignment: .topLeading)
             }
-            .frame(width: 246)
+            .frame(width: 224)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(.bar)
-            Divider()
+            .assistantGlass(in: RoundedRectangle(cornerRadius: 22))
+            .padding(12)
             VStack(spacing: 0) {
                 Picker("View", selection: $review.section) {
                     ForEach(CodingReview.Section.allCases, id: \.self) { section in
@@ -26,8 +27,11 @@ struct CodingReviewView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(maxWidth: 400)
-                .padding(.top, 20)
+                .controlSize(.large)
+                .frame(maxWidth: 380)
+                .padding(4)
+                .assistantGlass(in: Capsule())
+                .padding(.top, 16)
                 Group {
                     switch review.section {
                     case .brief: brief
@@ -37,15 +41,23 @@ struct CodingReviewView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(22)
-                Divider()
+                .padding(.horizontal, 22)
+                .padding(.top, 18)
                 footer
             }
-            .background(Look.paper)
         }
         .foregroundStyle(Look.ink)
-        .tint(Look.accent)
+        .tint(.primary)
         .frame(minWidth: 790, minHeight: 570)
+        .background(alignment: .leading) {
+            if !solid {
+                LinearGradient(
+                    colors: [Color.primary.opacity(0.07), .clear], startPoint: .leading, endPoint: .trailing
+                )
+                .frame(width: 300)
+            }
+        }
+        .background(Look.paper)
         .onAppear { editing = true }
         .onDisappear { review.cancel() }
         .confirmationDialog("Forget all saved coding notes on this Mac?", isPresented: $forgetting) {
@@ -190,36 +202,40 @@ struct CodingReviewView: View {
                 Text(problem).foregroundStyle(.red).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 10) {
-                if let work = review.work {
-                    ProgressView().controlSize(.small)
-                    Text(work.rawValue)
-                    Spacer()
-                    Button("Stop", action: review.cancel)
-                } else {
-                    if review.undoable != nil { Button("Undo edit", action: review.undo) }
-                    Spacer()
-                    if review.section == .tests, let check = review.check {
-                        Button("Run \(check.command)") { testing = true }.buttonStyle(.borderedProminent)
-                    } else if review.proposal != nil {
-                        Button(review.applied ? "Start next edit" : "Revise brief") { review.revise() }
-                        if review.applied {
-                            if review.check != nil { Button("See tests") { review.section = .tests } }
-                        } else if review.section == .changes {
-                            Button("Apply to file", action: review.apply).buttonStyle(.borderedProminent)
-                        } else {
-                            Button("Review changes") { review.section = .changes }
-                        }
+            AssistantGlassGroup {
+                HStack(spacing: 10) {
+                    if let work = review.work {
+                        ProgressView().controlSize(.small)
+                        Text(work.rawValue)
+                        Spacer()
+                        Button("Stop", action: review.cancel)
                     } else {
-                        if review.source != nil { Button("Reload files") { review.revise() } }
-                        if review.section == .brief {
-                            Button("Send to Claude Code", action: review.propose)
-                                .buttonStyle(.borderedProminent).disabled(!review.canSend)
+                        if review.undoable != nil { Button("Undo edit", action: review.undo) }
+                        Spacer()
+                        if review.section == .tests, let check = review.check {
+                            Button("Run \(check.command)") { testing = true }.reviewButton(prominent: true)
+                        } else if review.proposal != nil {
+                            Button(review.applied ? "Start next edit" : "Revise brief") { review.revise() }
+                            if review.applied {
+                                if review.check != nil { Button("See tests") { review.section = .tests } }
+                            } else if review.section == .changes {
+                                Button("Apply to file", action: review.apply).reviewButton(prominent: true)
+                            } else {
+                                Button("Review changes") { review.section = .changes }
+                            }
                         } else {
-                            Button("Review brief") { review.section = .brief }.buttonStyle(.borderedProminent)
+                            if review.source != nil { Button("Reload files") { review.revise() } }
+                            if review.section == .brief {
+                                Button("Send to Claude Code", action: review.propose)
+                                    .reviewButton(prominent: true).disabled(!review.canSend)
+                            } else {
+                                Button("Review brief") { review.section = .brief }.reviewButton(prominent: true)
+                            }
                         }
                     }
                 }
+                .reviewButton()
+                .controlSize(.large)
             }
         }
         .padding(.horizontal, 22).padding(.vertical, 16)

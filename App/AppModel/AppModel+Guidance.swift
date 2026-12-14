@@ -53,7 +53,9 @@ extension AppModel {
             count: (usePage ? page?.steps.count : board?.stepCount) ?? 0, review: session.brief != nil,
             message: session.notice)
         session.stopWatching()
-        session.panel.show(state, over: session.frame) { [weak self] in self?.guideAction($0) }
+        session.panel.show(state, over: session.frame, avoiding: marks?.shown.first?.rect) { [weak self] in
+            self?.guideAction($0)
+        }
         guard state.hasControls else {
             if session.pinned { endConversation(.windowPassed) }
             return
@@ -149,7 +151,8 @@ extension AppModel {
         guard guidance.window?.isCurrent == true else { return pauseGuidance() }
         guard guidance.guide?.request(source) == true else { return }
         guidance.stopWatching()
-        guidance.panel.show(.init(guide: guidance.guide), over: guidance.frame) { [weak self] action in
+        guidance.panel.show(.init(guide: guidance.guide), over: guidance.frame, avoiding: marks?.shown.first?.rect) {
+            [weak self] action in
             if action == .end { self?.stopAnswer(ending: true) }
         }
         closeWindow()

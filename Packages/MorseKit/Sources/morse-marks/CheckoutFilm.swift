@@ -32,15 +32,16 @@ enum CheckoutFilm {
             color.setFill()
             NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
         }
-        let ink = color(32, 40, 56)
-        let muted = color(89, 101, 120)
+        let ink = NSColor(white: 0.13, alpha: 1)
+        let muted = NSColor(white: 0.39, alpha: 1)
+        let rule = NSColor(white: 0.85, alpha: 1)
         func text(_ value: String, x: CGFloat, y: CGFloat, font: NSFont, color: NSColor) -> CGRect {
             let words = NSAttributedString(string: value, attributes: [.font: font, .foregroundColor: color])
             words.draw(at: CGPoint(x: x, y: y))
             return CGRect(origin: CGPoint(x: x, y: y), size: words.size())
         }
-        fill(CGRect(origin: .zero, size: size), color(48, 60, 86))
-        fill(mock.window, color(248, 249, 252), radius: 14)
+        fill(CGRect(origin: .zero, size: size), ink)
+        fill(mock.window, NSColor(white: 0.98, alpha: 1), radius: 14)
         for (index, c) in [NSColor.systemRed, .systemYellow, .systemGreen].enumerated() {
             fill(CGRect(x: 58 + index * 18, y: 48, width: 11, height: 11), c, radius: 6)
         }
@@ -48,7 +49,7 @@ enum CheckoutFilm {
         let title = NSFont.systemFont(ofSize: 16, weight: .semibold)
         let code = NSFont.monospacedSystemFont(ofSize: 14, weight: .regular)
         _ = text("Checkout.swift", x: 134, y: 45, font: small, color: muted)
-        fill(CGRect(x: 40, y: 78, width: 880, height: 1), color(214, 219, 227))
+        fill(CGRect(x: 40, y: 78, width: 880, height: 1), rule)
         // Soft-wrap the fixture as a narrow editor would, retaining its real
         // line numbers when the comparison sits alongside the source.
         let lines: [(Int?, String)] = [
@@ -64,10 +65,10 @@ enum CheckoutFilm {
             if row.0 == 4 {
                 charge = text(row.1, x: 101, y: y, font: editor, color: ink)
             } else {
-                _ = text(row.1, x: 85, y: y, font: editor, color: i < 7 ? color(54, 64, 142) : ink)
+                _ = text(row.1, x: 85, y: y, font: editor, color: ink)
             }
         }
-        fill(CGRect(x: 40, y: 271, width: 880, height: 1), color(214, 219, 227))
+        fill(CGRect(x: 40, y: 271, width: 880, height: 1), rule)
         _ = text("Test results", x: 63, y: 296, font: title, color: ink)
         _ = text("1 of 2 failed", x: 63, y: 320, font: small, color: muted)
         let error = color(171, 42, 37)

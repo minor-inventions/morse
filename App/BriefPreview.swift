@@ -36,17 +36,20 @@ struct BriefPreview: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 6).strokeBorder(Look.rule).allowsHitTesting(false)
                 }
-            HStack(spacing: 8) {
-                Spacer()
-                Button("Close", action: close)
-                Button("Review task…") { review(text) }
-                    .disabled(text.allSatisfy(\.isWhitespace))
-                Button("Copy Brief") { Inserter.copy(text) }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Look.accent)
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(text.allSatisfy(\.isWhitespace))
+            AssistantGlassGroup {
+                HStack(spacing: 8) {
+                    Spacer()
+                    Button("Close", action: close)
+                    Button("Review task…") { review(text) }
+                        .disabled(text.allSatisfy(\.isWhitespace))
+                    Button("Copy Brief") { Inserter.copy(text) }
+                        .reviewButton(prominent: true)
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .disabled(text.allSatisfy(\.isWhitespace))
+                }
+                .reviewButton()
             }
+            .tint(.primary)
         }
         .padding(12)
         .background(Look.paper2, in: .rect(cornerRadius: 12))

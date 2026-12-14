@@ -12,6 +12,12 @@ the key and that same capsule darkens and grows into the voice bars. Let go and 
 to the three dots. When the text lands it shrinks back to the mark, stays bright for a
 moment, then dims.
 
+The capsule has one backing view (`App/PillSurface.swift`). On macOS 26 and later
+it uses Liquid Glass. Its tint changes with the state. The white voice bars stay
+on dark glass, even over a light window. Earlier systems use a tinted material.
+Reduce Transparency or Increase Contrast gives the mark a solid background.
+The voice levels move inside the capsule without resizing its glass.
+
 Three parts move, and only these:
 
 | Part | What changes | How |

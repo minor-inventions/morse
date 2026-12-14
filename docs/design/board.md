@@ -36,11 +36,13 @@ page, light or dark with the Mac and switching live when it changes.
 
 - **The panel** is Liquid Glass (`NSGlassEffectView`; the popover material before macOS 26)
   with the desktop showing through, 26 pt corners, a soft shadow outside the glass and no
-  title bar. It's 744 pt wide and only as tall as what's on it plus its frame, from 156 to
+  title bar. It's up to 744 pt wide and only as tall as what's on it plus its frame, from 156 to
   520 pt. Its largest size is centred a little above the middle of the display the front
-  window is on, clear of the pill. With a source mark, the panel fits beside the
-  target where space permits. It keeps that position until a new mark needs the
-  space. Within that position it grows down.
+  window is on, clear of the pill and the walkthrough controls. With a source
+  mark, the panel fits beside the target where space permits. The controls move
+  above a low target or beside a tall one when there's room. The panel reserves
+  that space before the controls appear and grows down from its top edge. A new
+  mark below a short diagram leaves it still. Morse checks again as it grows.
 - **On the glass**: a dot grid every 20 pt, and the title small (12 pt semibold, full-strength
   text) with a dot of ink at the top left, like a frame's name on a Figma canvas.
 - **The frame**: a near-solid card (97%) with 14 pt corners, 20 pt in from the panel's
@@ -113,7 +115,10 @@ size, out the way it came and quicker.
   written before. A `[[board]]` tag alone shows nothing.
 - Each later sentence adds its pieces as it starts, in ink; earlier ones turn chalk.
 - It stays for follow-ups. Arrows on the separate control strip revisit diagram
-  steps already shown, without another model call. Esc ends the session.
+  steps already shown, without another model call. The arrows and step count
+  share a glass capsule. Walkthrough actions and the close button have their own
+  surfaces. The primary action is charcoal on light glass and pale on dark glass.
+  Reduce Transparency or Increase Contrast makes the controls solid. Esc ends the session.
 - It shows the brain's words, never the screen, so unlike marks it doesn't need the window to
   stay put. It never takes a click, a key or focus.
 

@@ -25,6 +25,7 @@ extension AppModel {
         stage.onTarget = { [weak self] rect in
             self?.boardOverlay.target = rect
             self?.pageOverlay.target = rect
+            self?.guidance.panel.makeRoom(for: rect)
         }
         guidance.watchScroll(stage)
         return stage

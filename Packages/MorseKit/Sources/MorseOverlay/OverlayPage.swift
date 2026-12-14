@@ -27,7 +27,7 @@ public final class OverlayPage: PageCanvas {
     public var window: CGRect?
     /// A source mark may arrive before the picture, or during a later sentence.
     public var target: CGRect? {
-        didSet { if let target { panel?.makeRoom(for: target) } }
+        didSet { panel?.makeRoom(for: target) }
     }
     private var reduce = false
     private var leaving: Task<Void, Never>?

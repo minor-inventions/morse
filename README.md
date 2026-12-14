@@ -186,6 +186,11 @@ pickup and express side by side.” Use the arrows below a multi-step diagram to
 back or forward without asking the model again. When only the picture changes,
 a follow-up gets the new picture.
 
+On macOS 26 and later, the voice pill, walkthrough controls and coding review
+use monochrome Liquid Glass controls. Code and test results stay on a solid background. For
+solid controls too, turn on **Reduce transparency** or **Increase contrast**
+in System Settings → Accessibility → Display.
+
 **Ask for a walkthrough.** Try “Walk me through exporting this as a PDF.” Choose
 **Start walkthrough** to keep the step on screen. Make the change and choose
 **Check step**, or choose **Check after click** for one check after your next click

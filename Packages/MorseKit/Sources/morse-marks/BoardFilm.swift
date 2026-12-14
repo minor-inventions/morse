@@ -128,7 +128,7 @@ func film(_ scene: BoardScene, mock original: Mock, into folder: URL) async thro
                 current.mark.root.render(in: ctx)
                 last = DiagramPlacement.frame(
                     size: BoardStyle.morse.size, in: bounds.insetBy(dx: 20, dy: 20),
-                    avoiding: current.target, current: last)
+                    avoiding: current.target, current: last, height: painter.panelHeight(at: t))
             }
             let corner = last.map { CGPoint(x: $0.minX, y: size.height - $0.maxY) } ?? centered
             let factor = (last?.width ?? BoardStyle.morse.size.width) / BoardStyle.morse.size.width

@@ -49,6 +49,7 @@ struct ReviewTests: View {
             .font(Look.pageTitle)
             Spacer()
             Button("Read result", systemImage: "speaker.wave.2", action: review.readResult)
+                .reviewButton()
                 .help("Read the test count and any expected and actual values with this Mac’s voice.")
         }
         let recovered = review.baseline.map { report.recovered(since: $0) } ?? []
@@ -90,6 +91,7 @@ struct ReviewTests: View {
         }
         if !ordered.isEmpty {
             Button("Add failures to brief") { review.revise(includeFailures: true) }
+                .reviewButton()
                 .help("Copy up to five diagnostics into the editable brief for review. Send nothing yet.")
         }
         DisclosureGroup("Last 64 KB of output", isExpanded: $expanded) {

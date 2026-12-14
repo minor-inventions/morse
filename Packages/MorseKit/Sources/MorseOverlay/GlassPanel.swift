@@ -4,7 +4,7 @@ import QuartzCore
 
 /// The board's and the canvas's panel on screen (docs/design/board.md): Liquid Glass with the
 /// desktop showing through (`NSGlassEffectView`; before macOS 26, the closest material), a soft
-/// shadow, 26 pt corners. Always 744 pt wide; only as tall as what's on it, growing down from
+/// shadow, 26 pt corners. Up to 744 pt wide and as tall as the content, growing down from
 /// a fixed top, so nothing already drawn moves. What's drawn goes in `content`, a flipped view
 /// over the whole window, laid out in window points with the panel's top-left at `origin`.
 ///
@@ -19,6 +19,7 @@ final class GlassPanel {
     private let shadow: NSView
     private let glass: NSView
     private let area: CGRect
+    private var target: CGRect?
     private var diagram: CGRect
     private var resting: CGRect
     private(set) var height: CGFloat
@@ -30,7 +31,8 @@ final class GlassPanel {
         let full = BoardStyle.morse.size
         let size = CGSize(width: full.width + 2 * room, height: full.height + 2 * room)
         self.area = area
-        diagram = DiagramPlacement.frame(size: full, in: area, avoiding: target.map(OverlayCanvas.appKit))
+        self.target = target.map(OverlayCanvas.appKit)
+        diagram = DiagramPlacement.frame(size: full, in: area, avoiding: self.target)
         resting = Self.outside(diagram)
         self.height = height
         window = OverlayCanvas.makePanel(frame: resting)
@@ -68,9 +70,15 @@ final class GlassPanel {
         root.bounds = CGRect(x: 0, y: 0, width: full.width + pad, height: full.height + pad)
     }
 
-    func makeRoom(for target: CGRect) {
+    func makeRoom(for target: CGRect?) {
+        self.target = target.map(OverlayCanvas.appKit)
+        fitBesideTarget()
+    }
+
+    private func fitBesideTarget() {
+        guard let target else { return }
         let next = DiagramPlacement.frame(
-            size: BoardStyle.morse.size, in: area, avoiding: OverlayCanvas.appKit(target), current: diagram)
+            size: BoardStyle.morse.size, in: area, avoiding: target, current: diagram, height: height)
         guard diagram != next else { return }
         diagram = next
         resting = Self.outside(next)
@@ -84,7 +92,9 @@ final class GlassPanel {
     /// Grows or shrinks to `height`, on the view curve, or at once.
     func resize(_ height: CGFloat, animated: Bool) {
         guard height != self.height else { return }
+        let growing = height > self.height
         self.height = height
+        if growing { fitBesideTarget() }
         guard animated else { return place(height) }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = BoardMotion.view.duration
@@ -171,6 +181,11 @@ extension OverlayCanvas {
     @MainActor static func appKit(_ rect: CGRect) -> CGRect {
         let displays = NSScreen.screens.map { Display(frame: $0.frame, scale: $0.backingScaleFactor) }
         return ScreenGeometry.appKit(rect, displays: displays)
+    }
+
+    /// The control strip uses the same display and coordinate space as the picture.
+    @MainActor public static func guideFrame(size: CGSize, over window: CGRect?, avoiding mark: CGRect?) -> CGRect {
+        DiagramPlacement.controls(size: size, in: area(for: window), avoiding: mark.map(appKit)).integral
     }
 
     /// The visible frame of the display `window` (Accessibility coordinates) is on, else the

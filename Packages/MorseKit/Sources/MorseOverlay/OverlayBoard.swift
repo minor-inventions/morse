@@ -15,7 +15,7 @@ public final class OverlayBoard: BoardCanvas {
     public var window: CGRect?
     /// A source mark may arrive before the picture, or during a later sentence.
     public var target: CGRect? {
-        didSet { if let target { panel?.makeRoom(for: target) } }
+        didSet { panel?.makeRoom(for: target) }
     }
     /// Reduce Motion, read when a board opens; a setting for tests.
     var reduceMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
