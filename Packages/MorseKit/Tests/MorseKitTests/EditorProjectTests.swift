@@ -183,7 +183,8 @@ private let repository = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().deletingLastPathComponent()
 
-@Suite struct EditorDictationTests {
+// Share the repository scan without blocking a worker for each editor.
+@Suite(.serialized) struct EditorDictationTests {
     /// One scan of the repo for all three editors: the cache is shared.
     static let words: ProjectWords = {
         var scanner = ProjectScanner()

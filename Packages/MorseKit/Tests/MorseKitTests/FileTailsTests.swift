@@ -22,7 +22,8 @@ private func writtenBefore(_ text: String, names: WordList, in place: Place) -> 
 
 private func files(_ files: String...) -> WordList { SpokenForms.words(files: files) }
 
-@Suite struct FileTailsTests {
+// These cases share a full repository scan. Let one case at a time use a worker.
+@Suite(.serialized) struct FileTailsTests {
     /// What Morse pasted when Savi said "app model dot swift" fast, from his history on
     /// 2026-12-08: in Terminal (in ~/morse) and in the Claude app's Code tab. Each is fed
     /// back in as heard, along with the spoken form the speech model most likely wrote.

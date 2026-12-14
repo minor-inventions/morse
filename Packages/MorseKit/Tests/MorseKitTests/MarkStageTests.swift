@@ -22,6 +22,10 @@ final class FakeCanvas: Canvas {
     func clear() { calls.append(.clear) }
 }
 
+@MainActor private func until(waitMilliseconds: Int = 2500, _ condition: @MainActor () -> Bool) async throws {
+    for _ in 0..<(waitMilliseconds / 5) where !condition() { try await Task.sleep(for: .milliseconds(5)) }
+}
+
 /// When marks appear and go (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct MarkStageTests {
@@ -60,7 +64,7 @@ final class FakeCanvas: Canvas {
         stage.finish()
         try await Task.sleep(for: .milliseconds(50))
         #expect(canvas.calls == [.draw([Self.a])])
-        try await Task.sleep(for: .milliseconds(400))
+        try await until(waitMilliseconds: 400) { canvas.calls.count > 1 }
         #expect(canvas.calls == [.draw([Self.a]), .fade])
         #expect(stage.shown.isEmpty)
     }
@@ -71,7 +75,7 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas)
         stage.finish()
         stage.show([.draw(Self.a)])
-        try await Task.sleep(for: .milliseconds(400))
+        try await until(waitMilliseconds: 400) { canvas.calls.count > 1 }
         #expect(canvas.calls == [.draw([Self.a]), .fade])
     }
 
@@ -118,7 +122,7 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas, world)
         stage.show([.draw(Self.a)])
         world.allowed = false
-        try await Task.sleep(for: .milliseconds(200))
+        try await until(waitMilliseconds: 200) { canvas.calls.count > 1 }
         #expect(canvas.calls == [.draw([Self.a]), .clear])
     }
 
@@ -173,52 +177,51 @@ final class Ears: TextToSpeech {
 /// Calls `started` for each sentence only when the one before it has "played": the test
 /// plays them one by one.
 final class Queue: AudioOutput {
-    let starts = Mutex<[@Sendable () -> Void]>([])
-    let queued = Mutex(0)
+    private struct State {
+        var permits = 1  // The first sentence starts immediately. next() may arrive before play().
+        var pending: [@Sendable () -> Void] = []
+        var starting = 0
+    }
+    private let state = Mutex(State())
+    private let stopped = AsyncStream<Void>.makeStream()
     let holds: Bool
-    private let waiting = Mutex<[CheckedContinuation<Void, Never>]>([])
     init(holds: Bool = false) { self.holds = holds }
 
     func play(_ audio: SpokenAudio) async throws {}
     func play(_ audio: SpokenAudio, started: @escaping @Sendable () -> Void) async throws {
-        let first = queued.withLock { count in
-            defer { count += 1 }
-            return count == 0
+        let ready = state.withLock { state in
+            guard state.permits > 0 else {
+                state.pending.append(started)
+                return false
+            }
+            state.permits -= 1
+            return true
         }
-        // A `next()` that came before this sentence was queued starts it now: on a busy Mac
-        // the test can move on before the turn has handed over the next piece.
-        let early =
-            !first
-            && ahead.withLock { count in
-                guard count > 0 else { return false }
-                count -= 1
-                return true
-            }
-        if first || early { started() } else { starts.withLock { $0.append(started) } }
+        if ready { started() }
     }
-    /// `next()` calls that found nothing queued yet.
-    private let ahead = Mutex(0)
-    /// The sentence playing ends; the next one starts, now or as soon as it's queued.
+
     func next() {
-        let start = starts.withLock { $0.isEmpty ? nil : $0.removeFirst() }
-        if let start { start() } else { ahead.withLock { $0 += 1 } }
+        let start = state.withLock { state -> (@Sendable () -> Void)? in
+            guard !state.pending.isEmpty else { state.permits += 1; return nil }
+            state.starting += 1
+            return state.pending.removeFirst()
+        }
+        guard let start else { return }
+        start()
+        state.withLock { $0.starting -= 1 }
     }
-    /// Waits for every queued sentence to have started (or for `stop`, when `holds`).
+
     func drain() async {
-        guard holds else {
-            // Gives up when cancelled, so a suite's time limit can stop a test that never plays on.
-            while !Task.isCancelled, !starts.withLock({ $0.isEmpty }) {
-                do { try await Task.sleep(for: .milliseconds(5)) } catch { return }
-            }
+        if holds {
+            for await _ in stopped.stream {}
             return
         }
-        await withCheckedContinuation { continuation in waiting.withLock { $0.append(continuation) } }
+        // A dequeued callback can still be registering its drawing task.
+        while !Task.isCancelled, state.withLock({ !$0.pending.isEmpty || $0.starting > 0 }) {
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { return }
+        }
     }
-    func stop() async {
-        for continuation in waiting.withLock({ list in
-            defer { list = [] }; return list
-        }) { continuation.resume() }
-    }
+    func stop() async { stopped.continuation.finish() }
 }
 
 struct Writer: Assistant {
@@ -250,10 +253,6 @@ struct Writer: Assistant {
             Screen.Element(
                 id: 2, role: "MenuButton", label: "File", frame: CGRect(x: 10, y: 10, width: 40, height: 20)),
         ])
-
-    private func until(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<500 where !condition() { try await Task.sleep(for: .milliseconds(5)) }
-    }
 
     @Test("Each sentence's mark is drawn when that sentence starts, never sooner; the voice hears no markup")
     func markPerSentence() async throws {

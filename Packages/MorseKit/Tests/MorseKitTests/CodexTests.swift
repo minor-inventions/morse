@@ -1,6 +1,7 @@
 import Foundation
 import MorseAgent
 import MorseCore
+import MorseOverlay
 import Testing
 
 @testable import MorseModels
@@ -73,8 +74,11 @@ struct CodexTests {
         let ears = Ears()
         let output = Queue()
         output.next()
+        // The locator runs alongside speech. Starting sentence two before the mark
+        // lands correctly drops it, so the fake CLI waits for both first-sentence events.
+        let drawing = MenuDrawing(signal: cli.root.appending(path: "drawn"))
         let turn = AssistantTurn(
-            assistant: cli.assistant, voice: ears, output: output, provider: "Codex", drawing: FakeDrawing())
+            assistant: cli.assistant, voice: ears, output: output, provider: "Codex", drawing: drawing)
         let resume = cli.root.appending(path: "continue")
         let answer = await turn.run(Question(text: "How do I save?", screen: screen)) { event in
             if event == .sentence("Open the File menu.") { try? Data().write(to: resume) }
@@ -144,6 +148,18 @@ struct CodexTests {
         try proposal.undo()
         #expect(try project.source.contents == request.source.contents)
     }
+}
+
+@MainActor private final class MenuDrawing: Drawing {
+    let signal: URL
+    init(signal: URL) { self.signal = signal }
+
+    func show(_ marks: [Placement.Result]) {
+        #expect(marks == [.draw(Placed(.circle, CGRect(x: 12, y: 23, width: 40, height: 20)))])
+        do { try Data().write(to: signal) } catch { Issue.record(error) }
+    }
+    func finish() {}
+    func clear() {}
 }
 
 /// Drive the real pipes. No account, Keychain access or network required.
@@ -223,7 +239,8 @@ private struct CodexFixture {
                     if mode=="speech":
                         event("item/agentMessage/delta",itemId="a",delta="Open the [[cir")
                         event("item/agentMessage/delta",itemId="a",delta="cle 1]]File menu. Then")
-                        while not os.path.exists(root+"/continue"): time.sleep(.01)
+                        while not (os.path.exists(root+"/continue") and os.path.exists(root+"/drawn")):
+                            time.sleep(.01)
                         text="Open the [[circle 1]]File menu. Then click Save."
                     elif mode=="edit":
                         text=json.dumps(dict(summary="Pickup",edits=[dict(before="pickup = 12",after="pickup = 0")]))

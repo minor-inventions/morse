@@ -405,21 +405,21 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
 
     @Test("A lookup still running after the limit is given up on, not waited for")
     func slowLookupSkipped() async {
-        let slow = Task<Context, Never> {
-            try? await Task.sleep(for: .seconds(5))
-            return Context(words: WordList(entries: [.init(said: "late", written: "Late")]))
-        }
-        defer { slow.cancel() }
-        let started = ContinuousClock.now
-        let context = await Context.ready(slow, within: .milliseconds(20))
-        #expect(context == nil)
-        #expect(started.duration(to: .now) < .seconds(3))  // far from the 5 s, so load can't trip it
+        await Task(priority: .userInitiated) {
+            let slow = Task<Context, Never> {
+                try? await Task.sleep(for: .seconds(5))
+                return Context()
+            }
+            defer { slow.cancel() }
+            let started = ContinuousClock.now
+            #expect(await Context.ready(slow, within: .milliseconds(20)) == nil)
+            #expect(started.duration(to: .now) < .seconds(3))
+        }.value
     }
 
     @Test("A finished lookup is used")
     func readyLookupUsed() async {
         let words = WordList(entries: [.init(said: "app model", written: "AppModel")])
-        let done = Task<Context, Never> { Context(words: words) }
-        #expect(await Context.ready(done, within: .seconds(1))?.words == words)
+        #expect(await Context.ready(Task { Context(words: words) }, within: .seconds(1))?.words == words)
     }
 }

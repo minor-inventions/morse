@@ -100,11 +100,12 @@ private final class SlowEngine: AudioSource, @unchecked Sendable {
         try listener.start()
     }
 
-    /// Waits for the listener's detection queue to catch up.
-    func drain() async { try? await Task.sleep(for: .milliseconds(150)) }
+    /// Each fake chunk enqueues detection before say() returns. Wait for exactly that work.
+    /// Sleeping can let the real watchdog reopen the idle fake mic and erase the buffer.
+    func drain() { listener.queue.sync {} }
 
     @Test("Before the phrase, only the last 3 s are held, in memory; stopping forgets them")
-    func noAudioKept() async {
+    func noAudioKept() {
         for _ in 0..<100 { mic.say(0.01) }  // 10 s of a quiet room
         #expect(listener.heldSeconds <= WakeListener.keep + 0.1 + 1e-9)
         #expect(listener.heldSeconds >= WakeListener.keep - 1e-9)
@@ -112,48 +113,48 @@ private final class SlowEngine: AudioSource, @unchecked Sendable {
         #expect(listener.heldSeconds == 0)
         #expect(!listener.isListening)
         mic.say(0.5)  // late audio after stop: ignored
-        await drain()
+        drain()
         #expect(listener.heldSeconds == 0)
         #expect(wakes.list.isEmpty)
     }
 
     @Test("The phrase wakes it once, with the room's level before it; it then rests until resumed")
-    func wakesOnce() async throws {
+    func wakesOnce() throws {
         for _ in 0..<10 { mic.say(0.02) }
         let at = mic.say(0.5)
         mic.say(0.5)
-        await drain()
+        drain()
         let wake = try #require(wakes.list.first)
         #expect(wakes.list.count == 1)
         #expect(wake.at == at)
         #expect(abs(wake.background - Float(0.02 / 2.0.squareRoot())) < 0.003)  // a sine's RMS
         listener.resume()
         mic.say(0.5)
-        await drain()
+        drain()
         #expect(wakes.list.count == 2)
     }
 
     @Test("A conversation's mic takes over and gives back; the old one is closed, nothing held carries over")
-    func switchesMic() async {
+    func switchesMic() {
         for _ in 0..<5 { mic.say(0.02) }
         let other = FakeMic()
         #expect(listener.use(other))
         #expect(listener.heldSeconds == 0)
         mic.say(0.5)  // the old mic is closed: not heard
         for _ in 0..<5 { other.say(0.05) }
-        await drain()
+        drain()
         #expect(wakes.list.isEmpty)
         #expect(abs(listener.loudness(last: 0.2) - Float(0.05 / 2.0.squareRoot())) < 0.005)
         #expect(!listener.use(other))  // already in use
         #expect(listener.use(nil))
         #expect(mic.opened == 2)
         other.say(0.5)  // closed now
-        await drain()
+        drain()
         #expect(wakes.list.isEmpty)
     }
 
     @Test("Handing the mic back: the watchdog firing mid-swap opens nothing, and the usual mic is live at once")
-    func handBackIsLive() async {
+    func handBackIsLive() {
         let engine = SlowEngine()
         #expect(listener.use(engine))
         var checkedMidSwap = false
@@ -169,38 +170,38 @@ private final class SlowEngine: AudioSource, @unchecked Sendable {
         for _ in 0..<10 { mic.say(0.02) }
         let at = mic.say(0.5)
         mic.say(0.5)
-        await drain()
+        drain()
         #expect(wakes.list.count == 1)
         #expect(wakes.list.first.map { $0.at >= at } == true)
     }
 
     @Test("A mic that sends only zeros for 2 s is noticed; any sound and it isn't")
-    func onlyZeros() async {
+    func onlyZeros() {
         for _ in 0..<15 { mic.say(0) }
-        await drain()
+        drain()
         #expect(!listener.heardOnlyZeros(for: 2))  // 1.5 s so far
         for _ in 0..<6 { mic.say(0) }
-        await drain()
+        drain()
         #expect(listener.heardOnlyZeros(for: 2))
         mic.say(0.001)
-        await drain()
+        drain()
         #expect(!listener.heardOnlyZeros(for: 2))
     }
 
     @Test("While Morse plays, a wake needs a higher score; after, the usual one")
-    func threshold() async {
+    func threshold() {
         listener.require(1.5)
         mic.say(0.5)
-        await drain()
+        drain()
         #expect(wakes.list.isEmpty)
         listener.require(0.5)
         mic.say(0.5)
-        await drain()
+        drain()
         #expect(wakes.list.count == 1)
     }
 
     @Test("What was said since a moment comes back at 16 kHz, from what's held")
-    func samplesSince() async {
+    func samplesSince() {
         mic.say(0.02)
         let from = mic.say(0.02)
         mic.say(0.3)
@@ -211,11 +212,11 @@ private final class SlowEngine: AudioSource, @unchecked Sendable {
     }
 
     @Test("The recorder gets the audio from just before the phrase, then live audio, from the same mic")
-    func handOver() async throws {
+    func handOver() throws {
         for _ in 0..<5 { mic.say(0.02) }
         let before = mic.say(0.02)  // the moment the recording should start after
         let phrase = mic.say(0.5)
-        await drain()
+        drain()
         #expect(wakes.list.first?.at == phrase)
 
         let recorder = Recorder(mic: { fatalError("the recorder must not open a mic of its own") })
@@ -230,16 +231,16 @@ private final class SlowEngine: AudioSource, @unchecked Sendable {
         // While it records, the detector rests; after, the buffer is empty and listening starts afresh.
         let fedBefore = detector.fed
         #expect(listener.heldSeconds == 0)
-        await drain()
+        drain()
         #expect(detector.fed == fedBefore)
         #expect(detector.resets >= 1)
         mic.say(0.5)
-        await drain()
+        drain()
         #expect(wakes.list.count == 2)
     }
 
     @Test("Turned off mid-dictation: the dictation keeps its audio, then the mic closes and nothing is held")
-    func stopDuringDictation() async throws {
+    func stopDuringDictation() throws {
         let now = mic.say(0.02)
         let recorder = Recorder(mic: { fatalError("the recorder must not open a mic of its own") })
         try recorder.start(from: listener.handOff(from: now))
@@ -250,7 +251,7 @@ private final class SlowEngine: AudioSource, @unchecked Sendable {
         #expect(abs(recorder.stop().count - 3_200) <= 64)
         #expect(listener.heldSeconds == 0)
         mic.say(0.5)  // the mic is closed: nothing arrives, nothing wakes
-        await drain()
+        drain()
         #expect(listener.heldSeconds == 0)
         #expect(wakes.list.isEmpty)
     }
