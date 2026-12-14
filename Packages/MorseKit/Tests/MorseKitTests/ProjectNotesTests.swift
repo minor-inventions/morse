@@ -4,6 +4,19 @@ import Testing
 @testable import MorseCore
 
 @Suite struct ProjectNotesTests {
+    @Test("Saving a project draft after Forget cannot restore an old personal note")
+    func concurrentReviews() {
+        let saved = ProjectNotes.Notes(personal: "Old", project: "Pickup")
+        var other = saved
+        other.project = "Express"
+        let updated = other.refresh(from: saved, to: .init(personal: "New", project: "Pickup"))
+        #expect(!updated)
+        #expect(other == .init(personal: "New", project: "Express"))
+        let conflict = other.refresh(from: .init(personal: "New", project: "Pickup"), to: .init())
+        #expect(conflict)
+        #expect(other == .init(project: "Express"))
+    }
+
     @Test("Personal preferences carry across briefs and project constraints stay with their folder")
     func memory() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

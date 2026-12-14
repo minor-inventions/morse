@@ -11,6 +11,12 @@ import Testing
     let window = CGRect(x: -920, y: 230, width: 840, height: 480)
     let field = CGRect(x: -900, y: 240, width: 72, height: 28)
 
+    @Test("Ask excludes Morse’s own windows, including unsent coding reviews")
+    func ownWindow() {
+        let front = FrontApp(name: "Morse", bundleID: "fyi.savi.morse", pid: getpid())
+        #expect(ScreenReader.observe(front, includeSelection: true) == nil)
+    }
+
     @Test("A picture must match the window read through Accessibility, never a sibling or an ambiguous stack")
     func pictureWindow() {
         let second = window.offsetBy(dx: 0, dy: 70)

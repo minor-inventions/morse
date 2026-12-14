@@ -1,7 +1,7 @@
 ---
 status: proposed
 date: 2026-12-14
-deciders: [coordinator]
+deciders: [Savi, coordinator]
 area: [network, dependencies, privacy, pipeline, ui]
 supersedes: []
 extends: [0026, 0040, 0052, 0057]

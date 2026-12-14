@@ -128,6 +128,28 @@ struct CodexTests {
         #expect(try cli.input.contains("turn/interrupt"))
     }
 
+    @Test("A pending proposal leaves the same account available for other requests")
+    func independentProposal() async throws {
+        let cli = try CodexFixture("interrupt")
+        let project = try SampleProject()
+        defer {
+            cli.remove()
+            project.close()
+        }
+        let request = try CodingRequest(brief: "Free pickup", source: project.source)
+        let pending = Task { try await cli.client.propose(request, model: "demo") }
+        defer { pending.cancel() }
+        for _ in 0..<1000 where (try? cli.input.contains("turn/start")) != true {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try #require(try cli.input.contains("turn/start"))
+        let models = try await cli.client.models()
+        #expect(!models.isEmpty)
+        pending.cancel()
+        await #expect(throws: CancellationError.self) { try await pending.value }
+        #expect(try cli.input.contains("turn/interrupt"))
+    }
+
     @Test("A completed proposal is reviewed before any write and stale source stays private")
     func review() async throws {
         let cli = try CodexFixture("edit")

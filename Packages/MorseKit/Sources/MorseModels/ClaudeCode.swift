@@ -42,7 +42,8 @@ struct ClaudeCode: SpokenAgent {
     /// Only the caller can decide whether to apply the resulting proposal.
     func propose(_ task: CodingRequest, model: String) async throws -> CodingProposal {
         let answer = try await AgentProcess.run(
-            on: queue, timeout: timeout ?? 180, launch: { try launch(in: $0, instructions: CodingRequest.instructions) }
+            on: DispatchQueue(label: "fyi.savi.morse.proposal", qos: .userInitiated), timeout: timeout ?? 180,
+            launch: { try launch(in: $0, instructions: CodingRequest.instructions) }
         ) { pipe, _ in
             var reply = ""
             try ClaudeSession(pipe: pipe).ask(task.reviewedText(), model: model) { reply += $0 }

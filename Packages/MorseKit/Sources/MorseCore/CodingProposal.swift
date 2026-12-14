@@ -76,16 +76,34 @@ public struct CodingSource: Sendable {
     /// before replacing it. An interrupted write never leaves half a source file.
     fileprivate func replace(_ expected: String, with text: String) throws {
         try verify(expected)
-        guard mode & 0o222 != 0, access(file.path, W_OK) == 0 else { throw CodingError.cannotSave }
+        let original = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard original >= 0 else { throw CodingError.stale }
+        defer { close(original) }
+        var before = stat()
+        guard fstat(original, &before) == 0, before.st_mode & S_IFMT == S_IFREG, before.st_nlink == 1,
+            before.st_mode & 0o7777 == mode, mode & 0o222 != 0, access(file.path, W_OK) == 0
+        else { throw CodingError.cannotSave }
         let temporary = file.deletingLastPathComponent().appendingPathComponent(".morse-\(UUID().uuidString)")
         let fd = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw CodingError.cannotSave }
         defer { try? FileManager.default.removeItem(at: temporary) }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         try handle.write(contentsOf: Data(text.utf8))
-        guard fchmod(fd, mode) == 0 else { throw CodingError.cannotSave }
+        // Keep the replacement private until its access rules and extended attributes
+        // (including Finder tags) are in place. Never silently change the owner or group.
+        var replacement = stat()
+        guard fstat(fd, &replacement) == 0, replacement.st_uid == before.st_uid,
+            replacement.st_gid == before.st_gid,
+            fcopyfile(original, fd, nil, copyfile_flags_t(COPYFILE_XATTR | COPYFILE_ACL)) == 0,
+            fchmod(fd, mode) == 0
+        else { throw CodingError.cannotSave }
         try handle.close()
         try verify(expected)
+        var current = stat()
+        guard lstat(file.path, &current) == 0, current.st_ino == before.st_ino, current.st_dev == before.st_dev,
+            current.st_ctimespec.tv_sec == before.st_ctimespec.tv_sec,
+            current.st_ctimespec.tv_nsec == before.st_ctimespec.tv_nsec
+        else { throw CodingError.stale }
         guard rename(temporary.path, file.path) == 0 else { throw CodingError.cannotSave }
     }
 }

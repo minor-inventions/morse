@@ -12,6 +12,14 @@ public struct ProjectNotes: Sendable {
             self.project = project
         }
 
+        /// Propagate saves to other reviews without replacing their unsaved drafts.
+        public mutating func refresh(from saved: Self, to latest: Self) -> Bool {
+            if personal == saved.personal { personal = latest.personal }
+            if project == saved.project { project = latest.project }
+            return (personal != latest.personal && saved.personal != latest.personal)
+                || (project != latest.project && saved.project != latest.project)
+        }
+
         public var text: String {
             [personal, project].filter { !$0.isEmpty }.joined(separator: "\n\n")
         }

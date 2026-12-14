@@ -19,12 +19,18 @@ final class GuidanceSession {
     var watching: Task<Void, Never>?
     private var monitor: Any?
     private var scrollMonitor: Any?
+    private weak var target: MarkStage?
+    private var scrolled = false
     private var settling: Task<Void, Never>?
     private var pressedInside = false
 
     func stopWatching() {
         watching?.cancel()
         watching = nil
+        stopPointer()
+    }
+
+    func stopPointer() {
         settling?.cancel()
         settling = nil
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -35,16 +41,28 @@ final class GuidanceSession {
     func hide() {
         panel.hide()
         stopWatching()
+        stopScrolling()
+    }
+
+    func stopScrolling() {
         if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
         scrollMonitor = nil
+        target = nil
     }
 
     /// Window geometry alone can't detect a scroll, even in an ordinary Ask.
-    func watchScroll(_ stage: MarkStage) {
-        if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
-        scrollMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel, .leftMouseDown]) { [weak stage] _ in
-            stage?.invalidate()
+    func watchScroll() {
+        stopScrolling()
+        scrolled = false
+        scrollMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel, .leftMouseDown]) { [weak self] _ in
+            self?.scrolled = true
+            self?.target?.invalidate()
         }
+    }
+
+    func track(_ stage: MarkStage) {
+        target = stage
+        if scrolled || scrollMonitor == nil { stage.invalidate() }
     }
 
     /// Only a single armed click inside this window may request a check.

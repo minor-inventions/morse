@@ -5,6 +5,24 @@ import Testing
 @testable import MorseModels
 
 @Suite struct ProjectCheckTests {
+    @Test("Two suites can fail tests with the same display name")
+    func duplicateTitles() {
+        func failure(_ file: String) -> String {
+            """
+            ✘ Test "Save" recorded an issue at \(file).swift:12:4: Expectation failed
+            ✘ Test "Save" failed after 0.02 seconds.
+
+            """
+        }
+        let a = TestReport(output: failure("Editor"), exit: 1)
+        let b = TestReport(output: failure("Files"), exit: 1)
+        let both = TestReport(output: failure("Editor") + failure("Files"), exit: 1)
+        #expect(both.failures.count == 2)
+        #expect(b.newFailures(since: a) == b.failures)
+        #expect(both.newFailures(since: a) == b.failures)
+        #expect(both.newFailures(since: both).isEmpty)
+    }
+
     @Test("A pickup fix can introduce a different failure even when the failure count stays flat")
     func regression() throws {
         func report(_ test: String) -> TestReport {

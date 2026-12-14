@@ -20,6 +20,7 @@ final class CodingReview: Identifiable {
     var brief: String
     var notes = ProjectNotes.Notes()
     var savedNotes = ProjectNotes.Notes()
+    var notesChanged: @MainActor (_ forgotten: Bool) -> Void = { _ in }
     var project: URL?
     var source: CodingSource?
     var references: [CodingSource] = []
@@ -130,11 +131,22 @@ final class CodingReview: Identifiable {
         if selected == file.file { selected = source?.file }
     }
 
+    func refreshNotes(forgotten: Bool) {
+        guard let project else { return }
+        do {
+            let current = forgotten ? ProjectNotes.Notes() : try ProjectNotes.standard.load(for: project)
+            let conflict = notes.refresh(from: savedNotes, to: current)
+            savedNotes = current
+            if conflict { problem = "Another review changed these notes. Check your draft before saving." }
+        } catch { problem = "Couldn’t refresh saved notes." }
+    }
+
     func saveNotes() {
         guard let project, !locked else { return }
         do {
             try ProjectNotes.standard.save(notes, for: project)
             savedNotes = notes
+            notesChanged(false)
             problem = nil
         } catch { problem = error.localizedDescription }
     }
@@ -144,6 +156,7 @@ final class CodingReview: Identifiable {
             try ProjectNotes.standard.forgetAll()
             savedNotes = .init()
             notes = .init()
+            notesChanged(true)
             problem = nil
         } catch { problem = "Couldn’t remove the saved notes." }
     }
@@ -227,6 +240,13 @@ final class CodingReview: Identifiable {
         } catch {
             report = nil
             baseline = nil
+            // A deleted reference must not trap the user behind a locked proposal.
+            // Send still verifies every file. Keep any independent Undo available.
+            if !includeFailures {
+                proposal = nil
+                applied = false
+                section = .brief
+            }
             problem = error.localizedDescription
         }
     }

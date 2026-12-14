@@ -21,6 +21,40 @@ struct SampleProject {
         {"summary":"Remove the pickup fee.","edits":[{"before":"pickup = 12","after":"pickup = 0"}]}
         """#
 
+    @Test("Applying and undoing keep extended attributes and file access rules")
+    func metadata() throws {
+        let project = try SampleProject()
+        defer { project.close() }
+        let path = project.file.path
+        let key = "com.morse.test"
+        let tag = Data("keep me".utf8)
+        let written = tag.withUnsafeBytes { setxattr(path, key, $0.baseAddress, $0.count, 0, 0) }
+        try #require(written == 0)
+        let chmod = Process()
+        chmod.executableURL = URL(fileURLWithPath: "/bin/chmod")
+        chmod.arguments = ["+a", "everyone deny execute", path]
+        try chmod.run()
+        chmod.waitUntilExit()
+        try #require(chmod.terminationStatus == 0)
+        func rules() throws -> String {
+            let acl = try #require(acl_get_file(path, ACL_TYPE_EXTENDED))
+            defer { acl_free(UnsafeMutableRawPointer(acl)) }
+            let text = try #require(acl_to_text(acl, nil))
+            defer { acl_free(text) }
+            return String(cString: text)
+        }
+        let original = try rules()
+        try #require(original.contains("deny"))
+        let change = try CodingProposal(answer: reply, source: project.source)
+        for undo in [false, true] {
+            if undo { try change.undo() } else { try change.apply() }
+            var value = Data(count: tag.count)
+            let count = value.withUnsafeMutableBytes { getxattr(path, key, $0.baseAddress, $0.count, 0, 0) }
+            #expect(count == tag.count && value == tag)
+            #expect(try rules() == original)
+        }
+    }
+
     @Test("Review never writes. Applying affects only the approved file and can be undone")
     func approve() throws {
         let project = try SampleProject()

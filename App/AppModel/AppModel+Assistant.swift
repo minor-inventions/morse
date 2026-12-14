@@ -70,12 +70,12 @@ extension AppModel {
         }
     }
 
-    /// One look at the front window, off the main thread: Accessibility, then a picture
-    /// when the user allowed pictures. Nothing when the window is private (ADR 0025).
+    /// One off-main-thread look at the allowed front window (ADR 0025).
     func startLooking() {
         guard !assistant.spokenQuestionsOnly, let front = frontApp, !passwordShowing(fresh: false) else {
             return screen = nil
         }
+        guidance.watchScroll()
         let pictures = assistant.seesPictures
         let selection = phase == .listening && start.asks
         let numbered = AppDefaults.shared.bool(forKey: Self.numberedPicturesKey)
@@ -189,6 +189,7 @@ extension AppModel {
             guard !Task.isCancelled, self?.speaker === speaker, self?.conversation?.id == answerTurn.conversationID
             else {
                 prepared?.answer.cancel()
+                if checking { return }
                 var stopped = AssistantTurn.Answer()
                 stopped.stopped = true
                 self?.answered(
@@ -293,6 +294,7 @@ extension AppModel {
         _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
         turn: Conversation.Turn, voiceHint: String? = nil, look: ScreenReader.Observation? = nil, checking: Bool = false
     ) {
+        if checking, !acceptsCheck(speaker, turn) { return }
         conversation?.add(question, answer, at: ProcessInfo.processInfo.systemUptime, from: turn)
         // Only if this turn is still the current one: a new request may have started.
         if self.speaker === speaker {

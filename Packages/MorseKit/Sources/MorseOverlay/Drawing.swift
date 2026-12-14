@@ -51,6 +51,7 @@ public final class MarkStage: Drawing {
     private var spoken = false
     private var holding = false
     private var invalidated = false
+    private var original: Placed?
     private var shownAt: CGRect?
     /// What's on screen now, for tests.
     public private(set) var shown: [Placed] = []
@@ -79,15 +80,9 @@ public final class MarkStage: Drawing {
         // One mark per sentence: the first that can still be drawn.
         let now = window == nil ? nil : windowNow()
         var replaced = false
-        for case .draw(var placed) in marks {
-            guard let moved = Placement.follow(placed.rect, from: window, to: now) else { continue }
-            let shift = CGVector(dx: moved.minX - placed.rect.minX, dy: moved.minY - placed.rect.minY)
-            placed.avoid = placed.avoid.map { $0.offsetBy(dx: shift.dx, dy: shift.dy) }
-            placed.rect = moved
-            shown = [placed]
-            shownAt = now
-            onTarget?(placed.rect)
-            canvas.draw(shown)
+        for case .draw(let placed) in marks {
+            guard draw(placed, at: now) else { continue }
+            original = placed
             replaced = true
             watch()
             break
@@ -114,18 +109,24 @@ public final class MarkStage: Drawing {
     }
 
     private func followWindow() {
-        guard var placed = shown.first, let before = shownAt else { return }
+        guard let original, window != nil else { return }
         let now = windowNow()
-        guard before != now else { return }
-        guard let next = Placement.follow(placed.rect, from: before, to: now) else { return clear() }
-        let dx = next.minX - placed.rect.minX
-        let dy = next.minY - placed.rect.minY
-        placed.avoid = placed.avoid.map { $0.offsetBy(dx: dx, dy: dy) }
+        if shownAt != now, !draw(original, at: now) { clear() }
+    }
+
+    /// Always compare against the capture, even when resizing a point at a time.
+    private func draw(_ source: Placed, at now: CGRect?) -> Bool {
+        guard let next = Placement.follow(source.rect, from: window, to: now) else { return false }
+        var placed = source
+        let dx = next.minX - source.rect.minX
+        let dy = next.minY - source.rect.minY
+        placed.avoid = source.avoid.map { $0.offsetBy(dx: dx, dy: dy) }
         placed.rect = next
         shownAt = now
         shown = [placed]
         onTarget?(next)
         canvas.draw(shown)
+        return true
     }
 
     /// Give the user time to act on a guide. Privacy checks keep running.

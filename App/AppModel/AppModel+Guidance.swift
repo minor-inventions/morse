@@ -5,6 +5,7 @@ import MorseCore
 import MorseModels
 import MorseOverlay
 import MorsePipeline
+import MorseVoice
 import MorseWake
 
 extension AppModel {
@@ -28,8 +29,10 @@ extension AppModel {
                 session.guide = Walkthrough(goal: question, firstStep: answer.text)
             }
         }
-        if session.guide != nil, let seen {
-            session.evidence = Walkthrough.Evidence(seen)
+        if session.guide != nil, let look {
+            var observed = look.screen
+            observed.elements = look.observedElements
+            session.evidence = Walkthrough.Evidence(observed)
             if session.guide?.finished != true { marks?.hold() }
         }
         session.frame = seen?.window
@@ -71,23 +74,43 @@ extension AppModel {
         session.watching = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(350))
-                guard !Task.isCancelled, let self, let open = conversation else { return }
-                if guidance.guide?.finished == true,
-                    ProcessInfo.processInfo.systemUptime - open.active >= FollowUp.window
-                {
-                    return endConversation(.windowPassed)
-                }
-                if let end = open.over(at: ProcessInfo.processInfo.systemUptime) {
-                    return endConversation(end)
-                }
-                if assistant.selectionRevision != guidance.revision || passwordShowing() {
-                    return endConversation(.failed)
-                }
-                if guidance.guide?.state != .paused, guidance.window?.isCurrent == false {
-                    return pauseGuidance()
-                }
+                guard !Task.isCancelled, let self, self.validateGuidance() else { return }
             }
         }
+    }
+
+    func acceptsCheck(_ speaker: Speaker, _ turn: Conversation.Turn) -> Bool {
+        self.speaker === speaker && conversation?.id == turn.conversationID
+            && guidance.guide?.checking == true && validateGuidance()
+    }
+
+    /// The timer protects a running check. Recheck synchronously on delivery too,
+    /// since focus may change between the last tick and the final sentence.
+    func validateGuidance() -> Bool {
+        guard let open = conversation else { return false }
+        let now = ProcessInfo.processInfo.systemUptime
+        if guidance.guide?.finished == true, now - open.active >= FollowUp.window {
+            endConversation(.windowPassed)
+            return false
+        }
+        if let end = open.over(at: now) {
+            if guidance.guide?.checking == true { stopAnswer() }
+            endConversation(end)
+            return false
+        }
+        if assistant.selectionRevision != guidance.revision || passwordShowing() {
+            if guidance.guide?.checking == true { stopAnswer(ending: true) } else { endConversation(.failed) }
+            return false
+        }
+        if guidance.guide?.state != .paused, guidance.window?.isCurrent != true {
+            if guidance.guide?.checking == true {
+                stopAnswer()
+                stopCanceller()
+            }
+            pauseGuidance()
+            return false
+        }
+        return true
     }
 
     private func guideAction(_ action: GuidancePanel.Action) {
@@ -150,7 +173,7 @@ extension AppModel {
         if source == .continueHere { guidance.window = ScreenReader.currentWindow(front) }
         guard guidance.window?.isCurrent == true else { return pauseGuidance() }
         guard guidance.guide?.request(source) == true else { return }
-        guidance.stopWatching()
+        guidance.stopPointer()
         guidance.panel.show(.init(guide: guidance.guide), over: guidance.frame, avoiding: marks?.shown.first?.rect) {
             [weak self] action in
             if action == .end { self?.stopAnswer(ending: true) }

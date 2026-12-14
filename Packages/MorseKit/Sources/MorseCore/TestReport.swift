@@ -6,8 +6,14 @@ public struct TestReport: Sendable {
     public enum Status: Sendable { case passed, failed, unknown }
 
     public struct Failure: Sendable, Equatable {
-        public let name: String
+        fileprivate let title: String
+        fileprivate let file: String?
+        public var name: String { String(title.prefix(250)) }
         public let detail: String
+
+        fileprivate func matches(_ other: String, _ origin: String?) -> Bool {
+            title == other && (file == nil || origin == nil || file == origin)
+        }
 
         /// Only a user-requested excerpt goes back to the editable brief. XCTest
         /// often prints the full checkout path at the start of an issue.
@@ -85,7 +91,6 @@ public struct TestReport: Sendable {
         fileprivate var incomplete = false
         private var skipped = 0
         private var readingIssue = false
-        private var seen = Set<String>()
 
         package init() {}
 
@@ -119,7 +124,7 @@ public struct TestReport: Sendable {
             if readingIssue, line.hasPrefix("↳") || line.hasPrefix("\u{100135}"), let last = failures.last {
                 if last.detail.count < 800 {
                     let detail = String((last.detail + "\n↳" + line.dropFirst()).prefix(800))
-                    failures[failures.count - 1] = Failure(name: last.name, detail: detail)
+                    failures[failures.count - 1] = Failure(title: last.title, file: last.file, detail: detail)
                 }
                 return
             }
@@ -153,17 +158,23 @@ public struct TestReport: Sendable {
             }
         }
 
-        private func name(_ raw: Substring) -> String {
+        private mutating func name(_ raw: Substring) -> String {
             let unquoted = raw.first == "\"" && raw.last == "\"" ? raw.dropFirst().dropLast() : raw
-            return String(unquoted.prefix(250))
+            guard unquoted.utf8.count <= 1024 else {
+                incomplete = true
+                return String(unquoted.prefix(250))
+            }
+            return String(unquoted)
         }
 
         private mutating func record(_ title: String, _ line: String) {
             failed = true
-            guard !seen.contains(title) else { return }
+            // Swift prints the source on the issue and repeats only the title on
+            // the summary. Distinct suites can use the same display title.
+            let file = line.firstMatch(of: #/recorded an issue at (.+?):\d+:/#).map { String($0.1) }
+            guard !failures.contains(where: { $0.matches(title, file) }) else { return }
             guard failures.count < 48 else { return incomplete = true }
-            seen.insert(title)
-            failures.append(Failure(name: title, detail: String(line.prefix(800))))
+            failures.append(Failure(title: title, file: file, detail: String(line.prefix(800))))
             readingIssue = true
         }
 
@@ -187,22 +198,26 @@ public struct TestReport: Sendable {
 
     /// Only compare named tests. The same failure count can hide a regression.
     public func newFailures(since earlier: Self) -> [Failure] {
-        guard !earlier.incomplete, earlier.status == .passed || !earlier.failures.isEmpty else { return [] }
-        let known = Set(earlier.failures.map(\.name))
-        return failures.filter { !known.contains($0.name) }
+        guard !incomplete, !earlier.incomplete, earlier.status == .passed || !earlier.failures.isEmpty else {
+            return []
+        }
+        return failures.filter { failure in
+            !earlier.failures.contains { $0.matches(failure.title, failure.file) }
+        }
     }
 
     /// A missing diagnostic alone tells us nothing. Look for an explicit pass.
     public func recovered(since earlier: Self) -> [String] {
         guard !incomplete else { return [] }
-        let passing = passes.subtracting(failures.map(\.name))
-        return earlier.failures.map(\.name).filter { passing.contains($0) }
+        let passing = passes.subtracting(failures.map(\.title))
+        let counts = Dictionary(grouping: earlier.failures, by: \.title)
+        return earlier.failures.filter { passing.contains($0.title) && counts[$0.title]?.count == 1 }.map(\.name)
     }
 
     /// Name every passing case only for a small run with a complete list.
     public var passingTests: [String] {
         guard status == .passed, count <= 6, count == passes.count else { return [] }
-        return passes.sorted()
+        return passes.sorted().map { String($0.prefix(250)) }
     }
 
     /// Morse reads only a count and diagnostic numbers, never arbitrary log text.

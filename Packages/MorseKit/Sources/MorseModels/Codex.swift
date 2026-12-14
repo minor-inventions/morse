@@ -45,7 +45,10 @@ struct Codex: Sendable {
     }
 
     func propose(_ task: CodingRequest, model: String) async throws -> CodingProposal {
-        let reply = try await AgentProcess.run(on: queue, timeout: timeout ?? 180, launch: launch) { pipe, directory in
+        let reply = try await AgentProcess.run(
+            on: DispatchQueue(label: "fyi.savi.morse.proposal", qos: .userInitiated), timeout: timeout ?? 180,
+            launch: launch
+        ) { pipe, directory in
             let session = try CodexSession(pipe)
             try session.start(in: directory, model: model, instructions: CodingRequest.instructions)
             var text = ""

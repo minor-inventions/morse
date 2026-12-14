@@ -8,6 +8,21 @@ import Testing
 
 @MainActor
 @Suite struct GuidanceTests {
+    @Test("A gradual resize still invalidates a mark placed on the original window")
+    func gradualResize() async throws {
+        let canvas = FakeCanvas()
+        let world = MarkStageTests.World()
+        let stage = MarkStageTests().stage(canvas, world)
+        stage.show([.draw(MarkStageTests.a)])
+        world.window?.origin.x += 10
+        world.window?.size.width += 2
+        for _ in 0..<500 where canvas.calls.count == 1 { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(stage.shown.first?.rect == MarkStageTests.a.rect.offsetBy(dx: 10, dy: 0))
+        world.window?.size.width += 2
+        for _ in 0..<500 where canvas.calls.count == 2 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(stage.shown.isEmpty)
+    }
+
     @Test("Split offers never enter speech or conversation and can never run an action", arguments: [true, false])
     func offers(enabled: Bool) async {
         let voice = Ears()

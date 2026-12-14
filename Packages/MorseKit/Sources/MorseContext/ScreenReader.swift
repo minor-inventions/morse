@@ -76,6 +76,9 @@ public enum ScreenReader {
     public struct Observation: Sendable {
         public var screen: Screen
         public let window: Window
+        /// A selection can displace the last real label in the provider copy.
+        /// Step checks compare the unmodified Accessibility observations.
+        public let observedElements: [Screen.Element]
     }
 
     /// Bind the screen to the actual AX handle we walked. Looking up the window
@@ -84,7 +87,8 @@ public enum ScreenReader {
         _ front: FrontApp, deadline limit: Duration = Screen.Limits.walk, includeSelection: Bool = false,
         matching expected: Window? = nil
     ) -> Observation? {
-        guard let pid = front.pid, AXIsProcessTrusted() else { return nil }
+        // Morse's own review can contain source, diagnostics and unsent notes.
+        guard let pid = front.pid, pid != getpid(), AXIsProcessTrusted() else { return nil }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.05)
         guard let window = element(app, kAXFocusedWindowAttribute) ?? element(app, kAXMainWindowAttribute) else {
@@ -119,7 +123,9 @@ public enum ScreenReader {
             }
             queue += children(of: element)
         }
-        return Observation(screen: screen.limited(), window: Window(pid: pid, element: window))
+        let limited = screen.limited()
+        return Observation(
+            screen: limited, window: Window(pid: pid, element: window), observedElements: limited.elements)
     }
 
     /// What an element says, or nil for one that only holds others. Never a secure field's value.

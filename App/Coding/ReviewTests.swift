@@ -63,7 +63,7 @@ struct ReviewTests: View {
             .font(.headline)
         }
         let ordered = new + report.failures.filter { !new.contains($0) }
-        ForEach(ordered, id: \.name) { failure in
+        ForEach(Array(ordered.enumerated()), id: \.offset) { _, failure in
             VStack(alignment: .leading, spacing: 6) {
                 if new.contains(failure) {
                     Text("New failure since the edit").font(.callout.bold()).foregroundStyle(Look.ink)

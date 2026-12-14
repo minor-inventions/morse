@@ -27,7 +27,7 @@ extension AppModel {
             self?.pageOverlay.target = rect
             self?.guidance.panel.makeRoom(for: rect)
         }
-        guidance.watchScroll(stage)
+        guidance.track(stage)
         return stage
     }
 

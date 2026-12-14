@@ -282,6 +282,12 @@ struct OpensSettings: ViewModifier {
                     return true
                 }
                 if model.assistant.connection == .codex { review.provider = .codex }
+                review.notesChanged = { [weak model, weak review] forgotten in
+                    guard let model else { return }
+                    for other in model.codingReviews.values where other !== review {
+                        other.refreshNotes(forgotten: forgotten)
+                    }
+                }
                 model.codingReviews[review.id] = review
                 NSApp.activate()
                 openWindow(id: CodingReview.windowID, value: review.id)
