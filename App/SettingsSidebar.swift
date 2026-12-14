@@ -51,16 +51,32 @@ struct SettingsSidebar: View {
     }
 
     private func page(_ item: SettingsView.Section) -> some View {
+        SidebarLabel(item: item, current: section == item).tag(item)
+    }
+}
+
+/// One sidebar page. The list highlights a row on mouse-down, before the selection
+/// changes on mouse-up: the label follows the highlight, so it never sits quiet-colored
+/// on the accent color (unreadable for the length of a click).
+private struct SidebarLabel: View {
+    let item: SettingsView.Section
+    let current: Bool
+    @Environment(\.backgroundProminence) private var prominence
+
+    var body: some View {
+        let highlighted = prominence == .increased
         Label {
             Text(item == .assistant ? "Model & Voice" : item.title)
-                .fontWeight(section == item ? .semibold : .regular)
-                .foregroundStyle(section == item ? Color.primary : Look.quiet)
+                .fontWeight(current || highlighted ? .semibold : .regular)
+                .foregroundStyle(
+                    highlighted ? AnyShapeStyle(.primary) : AnyShapeStyle(current ? Color.primary : Look.quiet)
+                )
                 .padding(.leading, 6)
         } icon: {
-            Image(systemName: item.symbol).foregroundStyle(Look.quiet)
+            Image(systemName: item.symbol)
+                .foregroundStyle(highlighted ? AnyShapeStyle(.primary) : AnyShapeStyle(Look.quiet))
         }
         .padding(.vertical, 3)
-        .tag(item)
     }
 }
 
