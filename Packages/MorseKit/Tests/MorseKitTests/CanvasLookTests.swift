@@ -18,6 +18,40 @@ import Testing
         }
     }
 
+    @Test("The title stays readable on dark glass over a bright editor")
+    func titleOnGlass() throws {
+        // The title is the only text directly on glass. Replay the gray sampled
+        // on the Mac and draw just the 160 × 17 pt title area at 2×.
+        let width = 320
+        let height = 34
+        let ctx = try #require(
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.setFillColor(RGBA(130, 130, 130).cg)
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        ctx.translateBy(x: 0, y: CGFloat(height))
+        ctx.scaleBy(x: 2, y: -2)
+        let previous = NSGraphicsContext.current
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
+        defer { NSGraphicsContext.current = previous }
+        var layout = BoardLayout(kind: .compare, title: "What each order should cost")
+        layout.add([.columns(["Pickup", "Express"])])
+        BoardPainter(layout: layout, starts: [0], reduceMotion: true)
+            .draw(in: ctx, origin: CGPoint(x: -35, y: -13), at: 1)
+
+        // Compare the letters to their surround. Ignore single-pixel extremes
+        // and allow antialiasing and font metrics to vary between systems.
+        let bytes = try #require(ctx.data).assumingMemoryBound(to: UInt8.self)
+        let luminance = stride(from: 0, to: width * height * 4, by: 4).map { i in
+            RGBA(Double(bytes[i]), Double(bytes[i + 1]), Double(bytes[i + 2])).luminance
+        }.sorted()
+        let edge = luminance.count / 20
+        let ratio = (luminance[luminance.count - edge] + 0.05) / (luminance[edge] + 0.05)
+        #expect(ratio >= 4.5)
+    }
+
     @Test("The six hues pass 4.5:1 on the frame over a white and a black desktop", arguments: [true, false])
     func hues(dark: Bool) {
         let theme: CanvasTheme = dark ? .dark : .light

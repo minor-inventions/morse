@@ -45,6 +45,8 @@ page, light or dark with the Mac and switching live when it changes.
   mark below a short diagram leaves it still. Morse checks again as it grows.
 - **On the glass**: a dot grid every 20 pt, and the title small (12 pt semibold, full-strength
   text) with a dot of ink at the top left, like a frame's name on a Figma canvas.
+  In dark mode the letters have a soft shadow so the title stays readable over
+  bright windows. The glass has no tint.
 - **The frame**: a near-solid card (97%) with 14 pt corners, 20 pt in from the panel's
   sides and bottom, holding the picture with 20 pt round it. The picture has 664 × 420 pt
   at most. While a canvas page loads, the frame is an empty dashed outline in ink.
