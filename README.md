@@ -13,6 +13,15 @@ open it and drag Morse to Applications. You need macOS 15 or later on Apple Sili
 
 With Homebrew, run `brew install --cask minor-inventions/tap/morse`.
 
+**Want to try the beta?** Open Morse’s menu bar icon and turn on **Get beta updates**.
+If you don’t see that option, download `Morse.dmg` from the newest entry marked
+**Pre-release** on the [releases page](https://github.com/minor-inventions/morse-releases/releases).
+If none is listed, stay on stable until a beta is available.
+Quit Morse, open the disk image and drag Morse to Applications. Choose **Replace** if asked.
+Open Morse and turn on **Get beta updates**.
+Choose **Check for Updates…** to check right away. Turning beta updates off keeps your
+current build until a newer stable release is available.
+
 Morse lives in the menu bar as a dot and a dash. The dash waves while it listens, breaks into
 three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
@@ -283,11 +292,8 @@ You can use Morse locally without an account or subscription. The decisions behi
 the microphone, and text that didn't paste.
 
 **Updates.** Morse checks for a new version about once a day and asks before installing it.
-On builds with a beta feed, turn on **Get beta updates** in the menu bar popover. Turn it off to
-check for stable releases again. Morse will offer the next stable build newer than the one
-you have. Beta checks go to `raw.githubusercontent.com` with the same request data.
-"Check for Updates…" in the menu bar popover checks now. What a check sends:
-[ADR 0010](docs/adr/0010-update-checks.md).
+Beta checks go to `raw.githubusercontent.com` with the same request data.
+See [what an update check sends](docs/adr/0010-update-checks.md).
 
 ## Build it
 
