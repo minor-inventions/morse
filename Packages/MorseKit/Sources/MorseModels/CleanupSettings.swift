@@ -26,7 +26,7 @@ public final class CleanupSettings {
         didSet { defaults.set(addresses, forKey: Keys.addresses) }
     }
     /// Bumped when a key is saved or removed, so views asking `hasKey` update.
-    private var keysChanged = 0
+    public internal(set) var keysChanged = 0
 
     private enum Keys {
         static let enabled = "cleanupEnabled"
@@ -83,27 +83,35 @@ public final class CleanupSettings {
 
     /// The model for the current provider: picked from its list, or typed.
     public var model: String {
-        get { provider.flatMap { models[$0.id] } ?? "" }
+        get { provider.map { model(for: $0) } ?? "" }
         set { if let provider { models[provider.id] = newValue } }
     }
 
     /// The address for the current provider. Fixed for cloud presets; for
     /// local runners it starts at their usual address and can be changed.
     public var address: String {
-        get {
-            guard let provider else { return "" }
-            if provider.editableAddress, let typed = addresses[provider.id] { return typed }
-            return provider.address?.absoluteString ?? ""
-        }
+        get { provider.map { address(for: $0) } ?? "" }
         set {
             guard let provider, provider.editableAddress else { return }
             addresses[provider.id] = newValue
         }
     }
 
+    public func model(for provider: CleanupProvider) -> String { models[provider.id] ?? "" }
+
+    public func address(for provider: CleanupProvider) -> String {
+        if provider.editableAddress, let typed = addresses[provider.id] { return typed }
+        return provider.address?.absoluteString ?? ""
+    }
+
+    public func setAddress(_ address: String, for provider: CleanupProvider) {
+        guard provider.editableAddress, let url = Self.server(at: address) else { return }
+        addresses[provider.id] = url.absoluteString
+    }
+
     /// The Keychain item for the current choice: one for Anthropic, one per
     /// server for the rest, so a key only goes where it was saved for.
-    private var account: String? { provider.flatMap { Self.account(for: $0.api, server: server) } }
+    var account: String? { provider.flatMap { Self.account(for: $0.api, server: server) } }
 
     /// The Keychain item for a provider's key: one for Anthropic, one per server for the
     /// rest. The assistant reads the same items (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md),
@@ -138,7 +146,9 @@ public final class CleanupSettings {
     }
 
     /// The server, if the address is usable: https, or plain http only to this Mac.
-    var server: URL? {
+    var server: URL? { Self.server(at: address) }
+
+    public static func server(at address: String) -> URL? {
         let text = address.trimmingCharacters(in: .whitespaces)
         guard let url = URL(string: text), url.host()?.isEmpty == false else { return nil }
         switch url.scheme?.lowercased() {

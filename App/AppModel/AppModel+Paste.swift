@@ -56,6 +56,9 @@ extension AppModel {
         let passwordField = job.privacy.passwordField
         let target = PasteTarget(pid: job.privacy.pastePID, secureInput: privatePaste, passwordField: passwordField)
         let result = trace.measure("paste") { Inserter.paste(text, target: target) }
+        if case .failed(.badKey) = report, job.maySend(cleanup), let provider = cleanup.provider {
+            providers.rejectKey(.api(provider))
+        }
         switch result {
         case .paste:
             trace.finish()

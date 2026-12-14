@@ -19,6 +19,7 @@ struct SettingsSidebar: View {
                         page(.speech)
                         page(.cleanup)
                         page(.assistant)
+                        page(.providers)
                     } header: {
                         Text("Settings").font(.callout.weight(.medium)).foregroundStyle(Look.quiet)
                     }
@@ -66,13 +67,13 @@ struct SettingsSidebar: View {
 extension SettingsView {
     enum Section: String, CaseIterable, Identifiable {
         // Keep the saved page names, including "words" for Dictionary and "assistant" for configuration.
-        case home, questions, words, shortcuts, speech, cleanup, assistant
+        case home, questions, words, shortcuts, speech, cleanup, assistant, providers
         var id: Self { self }
 
         var isSetting: Bool {
             switch self {
             case .home, .questions, .words: false
-            case .shortcuts, .speech, .cleanup, .assistant: true
+            case .shortcuts, .speech, .cleanup, .assistant, .providers: true
             }
         }
 
@@ -85,6 +86,7 @@ extension SettingsView {
             case .words: "Dictionary"
             case .cleanup: "Cleanup"
             case .assistant: "Assistant settings"
+            case .providers: "Providers"
             }
         }
 
@@ -97,6 +99,7 @@ extension SettingsView {
             case .words: "book"
             case .cleanup: "text.alignleft"
             case .assistant: "slider.horizontal.3"
+            case .providers: "square.stack.3d.up"
             }
         }
     }

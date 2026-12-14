@@ -254,7 +254,7 @@ extension AppModel {
                 question, answer: answer, app: app, bundleID: bundleID, speaker: speaker,
                 turn: answerTurn, voiceHint: fallback)
             // Interrupting the spoken error stops the speaker, but the account still needs attention.
-            if let error = answer.error { self?.assistant.answerFailed(error, for: revision) }
+            if let error = answer.error { self?.providers.answerFailed(error, for: revision) }
             if let pointing, seen != nil {
                 // Local only; the log line says that one was saved, never what's in it.
                 let saved = await DebugSnapshot.write(pointing) != nil

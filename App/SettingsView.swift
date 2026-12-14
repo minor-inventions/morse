@@ -42,9 +42,13 @@ struct SettingsView: View {
                 case .shortcuts: SettingsPage(section.title) { ShortcutsSettings(model: model) }
                 case .speech: SettingsPage(section.title) { SpeechModelSettings(models: model.speechModels) }
                 case .words: SettingsPage(section.title) { WordsSettings() }
-                case .cleanup: SettingsPage(section.title) { CleanupSettingsView(settings: model.cleanup) }
+                case .providers: ProvidersSettingsView(model: model)
+                case .cleanup:
+                    SettingsPage(section.title) { CleanupSettingsView(model: model) { section = .providers } }
                 case .assistant:
-                    SettingsPage(section.title) { AssistantSettingsView(model: model, settings: model.assistant) }
+                    SettingsPage(section.title) {
+                        AssistantSettingsView(model: model, settings: model.assistant) { section = .providers }
+                    }
                 }
             }
             .ignoresSafeArea(.container, edges: .top)
@@ -219,153 +223,55 @@ struct SpeechModelSettings: View {
     }
 }
 
-/// Which model cleans up what you say, and its key. Nothing is
-/// picked until the user picks it.
 struct CleanupSettingsView: View {
-    @Bindable var settings: CleanupSettings
-    @State private var key = ""
-    @State private var keyError: String?
-    @FocusState private var keyFocused: Bool
+    @State private var review: SelectionReview?
+    let model: AppModel
+    let open: () -> Void
 
     var body: some View {
         Form {
             SwiftUI.Section {
-                Toggle("Clean up what I say", isOn: $settings.enabled)
+                Toggle(
+                    "Clean up what I say",
+                    isOn: Binding(
+                        get: { model.cleanup.enabled },
+                        set: { enabled in
+                            if !enabled {
+                                model.cleanup.enabled = false
+                            } else if let provider = model.cleanup.provider, model.providers.canUse(provider),
+                                !model.cleanup.model.isEmpty
+                            {
+                                review = SelectionReview(
+                                    .cleanup(provider, model.cleanup.model, model.cleanup.address), model: model)
+                            } else {
+                                open()
+                            }
+                        }))
+                ProviderSummary(model: model, task: .cleanup, open: open)
             } footer: {
                 Text(
-                    "Fixes grammar and cuts repeats, nothing added. When on, a dictation with fillers, repeats or corrections is sent to the provider you pick below, which adds a moment. Anything else is pasted right away and not sent."
-                )
-                .settingsNote()
+                    "When on, dictations with fillers, repeats or corrections go to the provider you chose. Morse pastes everything else right away without sending it."
+                ).settingsNote()
             }
-
-            Group {
-                cleanupChoices
+            if model.cleanup.enabled, let note = model.cleanup.provider?.note {
+                Text(note).settingsNote()
             }
-            .disabled(!settings.enabled)
         }
         .formStyle(.grouped)
-        // Closing the window or switching section saves a typed key too.
-        .onDisappear { save(key) }
-        .onChange(of: settings.provider) { clearKeyField() }
-        .onChange(of: settings.address) { clearKeyField() }
-    }
-
-    /// Provider, model and key: used only while the switch is on.
-    @ViewBuilder private var cleanupChoices: some View {
-        SwiftUI.Section {
-            Picker("Provider", selection: $settings.provider) {
-                Text("None").tag(CleanupProvider?.none)
-                ForEach(CleanupProvider.all) { Text($0.name).tag(Optional($0)) }
-            }
-            if let provider = settings.provider {
-                if let note = provider.note {
-                    Text(note)
-                        .settingsNote()
-                }
-                if provider.editableAddress {
-                    TextField("Server", text: $settings.address, prompt: Text("https://…/v1"))
-                }
-                modelChoice(provider)
-            }
-        }
-
-        if settings.provider != nil {
-            SwiftUI.Section {
-                if settings.hasKey {
-                    LabeledContent("API key") {
-                        HStack {
-                            Text("Saved in your Keychain").foregroundStyle(Look.quiet)
-                            Button("Remove") { remove() }
-                        }
-                    }
-                } else {
-                    SecureField(
-                        "API key", text: $key,
-                        prompt: Text(settings.needsKey ? "Paste your key" : "Not needed for this server")
-                    )
-                    .focused($keyFocused)
-                    .onSubmit { save(key) }
-                    // A typed key is saved when you click elsewhere, too,
-                    // so it can't be lost by forgetting Save Key.
-                    .onChange(of: keyFocused) { _, focused in
-                        if !focused { save(key) }
-                    }
-                    HStack {
-                        Spacer()
-                        Button("Save Key") { save(key) }.disabled(key.isEmpty)
-                    }
-                }
-                if let keyError {
-                    Text(keyError).foregroundStyle(.red)
-                }
-            } footer: {
-                footer
-            }
-        }
-    }
-
-    private var footer: some View {
-        Text("Your words go only to \(settings.destination), as text. Nothing else is sent.")
-            .settingsNote()
-    }
-
-    /// Anthropic's listed models as a list to pick from; everyone else takes
-    /// any model name, with the listed ones a click away.
-    @ViewBuilder private func modelChoice(_ provider: CleanupProvider) -> some View {
-        if provider.api == .anthropicMessages {
-            Picker("Model", selection: pickedModel) {
-                ForEach(provider.models) { model in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(model.name)
-                        Text(model.purpose).font(.callout).foregroundStyle(Look.quiet)
-                    }
-                    .padding(.vertical, 6)
-                    .tag(Optional(model.id))
+        .alert(
+            review?.title ?? "",
+            isPresented: Binding(
+                get: { review != nil }, set: { if !$0 { review = nil } }
+            ), presenting: review
+        ) { proposed in
+            Button("Turn on Cleanup") {
+                if proposed != SelectionReview(proposed.choice, model: model) || !model.apply(proposed.choice) {
+                    open()
                 }
             }
-            .pickerStyle(.radioGroup)
-        } else {
-            HStack {
-                TextField("Model", text: $settings.model, prompt: Text(provider.modelPrompt))
-                if !provider.models.isEmpty {
-                    Menu("Suggested") {
-                        ForEach(provider.models) { model in
-                            Button("\(model.name): \(model.purpose)") { settings.model = model.id }
-                        }
-                    }
-                    .fixedSize()
-                }
-            }
-        }
-    }
-
-    /// The listed model, or nil (no row selected) until one is picked.
-    private var pickedModel: Binding<String?> {
-        Binding(get: { settings.model.isEmpty ? nil : settings.model }, set: { settings.model = $0 ?? "" })
-    }
-
-    private func clearKeyField() {
-        key = ""
-        keyError = nil
-    }
-
-    /// Saves a typed key. Blank does nothing, so leaving the field empty is safe.
-    private func save(_ text: String) {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        do {
-            try settings.setKey(text)
-            clearKeyField()
-        } catch {
-            keyError = "Couldn't save the key in your Keychain: \(error)"
-        }
-    }
-
-    private func remove() {
-        do {
-            try settings.removeKey()
-            clearKeyField()
-        } catch {
-            keyError = "Couldn't remove the key from your Keychain: \(error)"
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text($0.message)
         }
     }
 }

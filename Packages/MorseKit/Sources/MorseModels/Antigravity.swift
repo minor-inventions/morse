@@ -6,7 +6,7 @@ public enum AntigravityError: AgentSetupError {
     public var errorDescription: String? {
         switch self {
         case .missing: "Install the Antigravity CLI on this Mac, then try again."
-        case .signIn: "Sign in to Antigravity in Model & Voice."
+        case .signIn: "Sign in to Antigravity in Providers."
         case .incompatible: "Update the Antigravity CLI and try again."
         case .customizations: "Ask can't run with hooks or tool servers in its Antigravity profile."
         }

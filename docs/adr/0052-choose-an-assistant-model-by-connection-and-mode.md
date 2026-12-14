@@ -28,7 +28,7 @@ model or billing method.
   server's models endpoint. The user can still enter a model ID. The OpenAI and
   Anthropic addresses are fixed. A local address must be on this Mac and gets no key.
   A ChatGPT connection loads its own list from https://api.openai.com/v1/models
-  when its picker appears. Only the selected credential goes with a list request.
+  only when the user clicks Load models. Only the selected credential goes with a list request.
   If a successful list omits the selected plan model, the user must pick another.
   A failed request leaves the last choice intact.
 - **ChatGPT sign-in.** Development builds only while the beta is private.
@@ -40,11 +40,11 @@ model or billing method.
   random installation ID on authorization. A user who signs in without granting
   plan access can enable it later using the same registration. No Morse server is involved.
   [OpenAI’s usage guidance](https://developers.openai.com/siwc/ui-ux-guidelines)
-  calls for a one-time notice and a usage link beside the model selector.
+  calls for a one-time notice and a usage link. Manage usage appears with Load models in the connection details.
 - **Accounts.** Each registration has its own Keychain item with the issued client,
   verified identity, email, granted scopes, expiry and tokens. Only opaque IDs, choices
   and whether the plan notice was shown go in preferences. Older builds interpret a
-  plan choice as off. Settings snapshots read a separate Keychain service so they
+  plan choice as off. Settings snapshots use synthetic credentials so they
   cannot show a real account. Concurrent jobs share one
   renewal per account. [Signing out](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
   cancels requests for that account and clears the local tokens before contacting

@@ -17,8 +17,8 @@ lets Swift run the installed agent without bundling another runtime. Claude Code
 handles sign-in, account access and billing. The Anthropic API key for cleanup
 and screen-aware answers stays separate.
 
-**Decision.** Ask is off by default. Connect, Refresh and reopening Settings
-with a saved choice ask the unmodified CLI for its account status and models.
+**Decision.** Ask is off by default. Check sign-in asks the unmodified CLI for its
+account status and models. Opening Settings never starts the CLI.
 If necessary the user signs in with `claude auth login` in Terminal. Morse never
 reads credentials or starts its own Claude login. It saves only the model ID
 for this provider. Disconnect clears that choice and leaves Claude Code signed in.

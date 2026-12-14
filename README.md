@@ -18,7 +18,7 @@ three dots while it works, and turns into `!` when something's wrong. A pill at 
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 Choose **Open Morse** from the menu bar for History, Assistant and Dictionary.
-**Settings** at the bottom of the sidebar opens Keys, Speech, Cleanup and Model & Voice.
+**Settings** at the bottom of the sidebar opens Keys, Speech, Cleanup, Model & Voice and Providers.
 
 Settings → Speech also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
@@ -90,9 +90,24 @@ It separates labels you supplied, like “Goal:” and “Constraints:”.
 Edit the draft and press ⌘Return to copy it. Closing discards edits. The draft stays
 local and leaves history unchanged.
 
+**Connect providers.** In **Settings → Providers**, use **Add connection…** to save
+an API key or check an installed agent’s login. You can keep several connections at
+once. Opening the page doesn’t contact a provider. “Key saved” means the key is in
+Keychain. Click **Check sign-in** to ask an installed agent about its current login.
+
+Under **Defaults**, choose Assistant, Cleanup and Voice independently. Adding a
+connection leaves those choices alone. Open a connection to see which tasks share
+its key before replacing or removing it. Morse never switches to a different paying
+account on its own. Speech recognition runs on your Mac.
+
+With Assistant on and at least two assistants configured, click the Morse menu bar
+icon and use **Assistant** below recent dictations to switch. The row is disabled
+while Morse listens, processes a recording or speaks. Changing the assistant ends
+the current conversation. Morse asks before changing accounts or sharing more context.
+
 **Cleanup (optional, off by default).** In Settings → Cleanup, “Clean up what I say”
-lets a model fix grammar and cut repeats. Pick Anthropic, OpenAI, OpenRouter, Google
-Gemini, Groq, Ollama or LM Studio on your Mac, or a server that speaks OpenAI’s API.
+lets a model fix grammar and cut repeats. In **Providers → Cleanup**, pick Anthropic,
+OpenAI, OpenRouter, Google Gemini, Groq, Ollama or LM Studio on your Mac, or a server that speaks OpenAI’s API.
 Morse sends only the current text when it needs cleanup. It skips private dictations.
 If the reply is slow or changes a number or a negation like “without”, Morse falls
 back to the text from before cleanup. In code apps it also checks the spelling and
@@ -100,17 +115,17 @@ order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and 
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement
 ([proposed extension to ADR 0005](docs/adr/0049-starter-phrases-and-cleanup.md)).
 
-**Choose an assistant model (optional, off by default).** In Settings → Model & Voice,
-choose OpenAI or Anthropic with the same API key cleanup uses, or a server on your Mac
+**Choose an assistant model (optional, off by default).** In **Providers → Assistant**,
+choose OpenAI API or Anthropic API with the same key cleanup uses, or a server on your Mac
 that speaks OpenAI's API, such as `mlx_vlm.server` running Qwen3-VL-4B. Enter a model ID
 or click **Load models** to ask the provider for its list. Changing the model or account
 in Morse ends the conversation. Voice and dictation cleanup keep their own settings.
 
 **Ask Antigravity by voice.** Install [Google’s Antigravity CLI](https://antigravity.google/docs/cli/getting-started/).
-In **Model & Voice**, choose **A cloud model → Antigravity** and click
-**Connect Antigravity CLI**. Morse uses the CLI’s current account. If it needs a
+In **Providers → Add connection…**, choose **Antigravity** and click
+**Check sign-in**. Morse uses the CLI’s current account. If it needs a
 sign-in, click **Continue with Google** and finish in your browser. Pick a model
-from the list to turn on Ask. You can keep **Voice** set to **On this Mac**.
+under **Defaults → Assistant** to turn on Ask. You can keep **Voice** set to **On this Mac**.
 
 Press ⌥⇧Space and ask a question. Google receives the text of the question and recent
 exchanges in this conversation. Each turn uses the CLI’s current account. End the
@@ -121,8 +136,8 @@ Antigravity can keep its own history, even if you turn off or clear Morse histor
 [How the CLI works with Morse](docs/adr/0053-ask-an-installed-antigravity-agent-by-voice.md).
 
 **Ask Claude Code by voice.** [Install Claude Code](https://code.claude.com/docs/en/quickstart)
-and sign in with `claude auth login` in Terminal. In **Model & Voice**, choose
-**A cloud model → Claude Code**, click **Connect Claude Code** and pick a model.
+and sign in with `claude auth login` in Terminal. In **Providers → Add connection…**, choose
+**Claude Code**, click **Check sign-in** and pick a model under **Defaults → Assistant**.
 Press ⌥⇧Space to ask and Esc to stop. **Disconnect** turns off Ask and leaves
 Claude Code signed in. You can still choose **Anthropic** to use your API key.
 
@@ -135,10 +150,10 @@ disables tools and asks the CLI to skip saving the session. If your organization
 requires hooks or tool servers, Morse keeps the question on your Mac.
 [How Morse runs Claude Code](docs/adr/0054-ask-the-installed-claude-code-agent-by-voice.md).
 
-**ChatGPT plans in development builds.** Choose ChatGPT under the cloud providers,
-click **Continue with ChatGPT** and approve plan access in your browser. Pick a model
-from that account’s list. Use the Account menu to add another workspace or switch
-accounts. Requests use the chosen plan or credits and never fall back to a paid API
+**ChatGPT plans in development builds.** Choose ChatGPT in **Providers → Add connection…**,
+click **Continue with ChatGPT** and approve plan access in your browser. Click **Load models**
+and pick a model under **Defaults → Assistant**. Use **Add connection…** to add
+another workspace and **Assistant** to switch accounts. Requests use the chosen plan or credits and never fall back to a paid API
 key. If Morse pauses at a limit, check **Manage usage** and click **Resume** when
 you have usage available again. If your workspace denies plan access, choose a
 different account or sign in again after access changes. Sign out to clear that account’s
@@ -177,8 +192,8 @@ and takes it as your next question ("stop" or "never mind" stop it and wait). If
 nothing, its voice comes back up after a moment. On speakers this works only while the echo
 canceller runs, and Morse ignores its own words heard back
 ([ADR 0040](docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md)). The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
-until it's ready. Under Voice → Model you can pick Phonon instead (about 170 MB, also on your
-Mac), which starts speaking sooner. Or pick Fish Audio under Voice and paste your own Fish Audio key: each
+until it's ready. Under Providers → Voice you can pick Phonon instead (about 170 MB, also on your
+Mac), which starts speaking sooner. Or add a Fish Audio key in Providers and pick Fish Audio under Voice. Each
 sentence of the answer goes to Fish Audio as text to be spoken, in its default voice, one
 of yours, or any voice ID from its library. If Fish Audio fails (a bad key, no network, out
 of credit), your Mac's voice says so in one line and finishes the answer
@@ -203,8 +218,8 @@ cancelled and its answer thrown away, which costs a fraction of a cent on your a
 ([ADR 0035](docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md)).
 
 **Actions (off for now).** A cloud brain can also open an app, set a timer or search the
-web when you plainly ask it to. Search uses Exa with your own key (Settings → Model & Voice →
-Web search) and the brain answers from the results; with no key, your browser opens the
+web when you plainly ask it to. Search uses Exa with your own key (Settings → Providers →
+Add connection… → Exa) and the brain answers from the results; with no key, your browser opens the
 search. It acts only once it passes Morse's evals of
 requests where it must not act (`just must-not-act`,
 [ADR 0043](docs/adr/0043-the-assistant-s-first-actions-open-an-app-set-a.md)). No brain has
@@ -403,4 +418,23 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), then [AGENTS.md](AGENTS.md) for the rul
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Provider marks belong to their respective owners and
+are excluded from the MIT license. Morse bundles the icons locally for identification.
+
+<details>
+<summary>Provider icon sources</summary>
+
+- [Claude Code](https://claude.com/icon.png)
+- [OpenAI API](https://platform.openai.com/favicon-platform.png)
+- [Anthropic](https://anthropic.com/images/icons/favicon-32x32.png)
+- [Gemini](https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png)
+- [Antigravity](https://antigravity.google/assets/image/antigravity-logo.png)
+- [Fish Audio](https://fish.audio/favicon-96x96.png)
+- [Exa](https://exa.ai/apple-touch-icon.png?v=2026-12-01)
+- [Ollama](https://ollama.com/public/icon-64x64.png)
+- [OpenRouter](https://openrouter.ai/favicon/glyph.png)
+- [LM Studio](https://lmstudio.ai/assets/marketing/logo-192x192.png)
+- [Groq](https://groq.com/apple-touch-icon.png)
+- [ChatGPT](https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/favicon-48x48.7d42b2e65f.png)
+
+</details>
