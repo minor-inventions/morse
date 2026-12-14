@@ -43,7 +43,8 @@ struct StatusView: View {
                 Hairline().padding(.vertical, 6)
             }
             AssistantSwitchRow(model: model)
-            MenuItem("Open Morse", shortcut: "⌘,") { SettingsWindow.open(with: openWindow, at: .home) }
+            MenuItem("Open Morse") { MainWindow.open(with: openWindow, at: .home) }
+            MenuItem("Settings…", symbol: "gearshape", shortcut: "⌘,") { SettingsWindow.open(with: openWindow) }
                 .keyboardShortcut(",")
             if updates.isAvailable {
                 if updates.hasBeta {

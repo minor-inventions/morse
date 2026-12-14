@@ -32,6 +32,9 @@ enum Look {
     /// The sidebar label, detail heading and search share one line below the buttons.
     static let headerTop: CGFloat = 32
     static let headerHeight: CGFloat = 30
+    /// The sidebar title sits lower than page headings, clear of the window buttons.
+    static let sidebarTitleTop: CGFloat = 36
+    static let sidebarTitleBottom: CGFloat = 20
     static let pageWidth: CGFloat = 680
     static let formMargin: CGFloat = 20
     static let setupWidth: CGFloat = 960
@@ -72,17 +75,21 @@ struct PageTitle: View {
     }
 }
 
+/// The name at the top of a sidebar: a title, with room above and below it.
 struct SidebarTitle: View {
+    var title = "Morse"
+    var showsMark = true
+
     var body: some View {
-        Label {
-            Text("Morse").font(.title3.weight(.semibold))
-        } icon: {
-            Mark.idle.view(height: 13)
-                .accessibilityHidden(true)
+        HStack(spacing: 9) {
+            if showsMark {
+                Mark.idle.view(height: 17).accessibilityHidden(true)
+            }
+            Text(title).font(.system(size: 20, weight: .semibold)).tracking(-0.3)
         }
-        .labelStyle(.titleAndIcon)
         .foregroundStyle(Look.ink)
         .frame(minHeight: Look.headerHeight)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

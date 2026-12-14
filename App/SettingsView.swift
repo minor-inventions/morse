@@ -4,42 +4,18 @@ import MorseModels
 import MorseSpeech
 import SwiftUI
 
-/// The window and each split column get separate top safe areas from SwiftUI.
+/// The Settings window: its own sidebar of pages, separate from the main window.
 struct SettingsView: View {
     let model: AppModel
-    @AppStorage("settingsSection", store: AppDefaults.shared) private var section = Section.home
+    @AppStorage(SettingsWindow.pageKey, store: AppDefaults.shared) private var section = Section.shortcuts
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Group {
-            if model.setupOpen {
-                SetupView(model: model)
-            } else {
-                settings
-            }
-        }
-        .frame(minWidth: 560, minHeight: 340)
-        .ignoresSafeArea(.container, edges: .top)
-        .toolbarBackground(.hidden, for: .windowToolbar)
-        .background(SettingsWindowStyle())
-    }
-
-    /// The sidebar's selection, timed from click to drawn (`ClickTiming`).
-    private var timedSection: Binding<Section> {
-        Binding(
-            get: { section },
-            set: { new in
-                if new != section { ClickTiming.start("section " + new.rawValue) }
-                section = new
-            })
-    }
-
-    private var settings: some View {
         // Read the window's contrast before the split view creates its own sidebar environment.
         let opaque = reduceTransparency || contrast == .increased
-        return NavigationSplitView {
-            SettingsSidebar(section: timedSection)
+        NavigationSplitView {
+            SettingsSidebar(section: $section)
                 .toolbar(removing: .sidebarToggle)
                 .background(Look.paper.opacity(opaque ? 1 : 0.32))
                 .ignoresSafeArea(.container, edges: .top)
@@ -47,11 +23,8 @@ struct SettingsView: View {
         } detail: {
             Group {
                 switch section {
-                case .home: HomeView(model: model, scope: .dictations)
-                case .questions: HomeView(model: model, scope: .questions) { section = .assistant }
                 case .shortcuts: SettingsPage(section.title) { ShortcutsSettings(model: model) }
                 case .speech: SettingsPage(section.title) { SpeechModelSettings(models: model.speechModels) }
-                case .words: SettingsPage(section.title) { WordsSettings() }
                 case .providers: ProvidersSettingsView(model: model)
                 case .cleanup:
                     SettingsPage(section.title) { CleanupSettingsView(model: model) { section = .providers } }
@@ -65,11 +38,15 @@ struct SettingsView: View {
             .navigationTitle(section.title)
             .toolbar(removing: .title)
         }
+        .frame(minWidth: 560, minHeight: 340)
+        .ignoresSafeArea(.container, edges: .top)
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .background(WindowStyle(frameName: "MorseSettingsPages"))
     }
 }
 
 /// Keep settings forms aligned with the History header.
-private struct SettingsPage<Content: View>: View {
+struct SettingsPage<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
 

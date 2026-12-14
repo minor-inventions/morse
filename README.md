@@ -27,7 +27,8 @@ three dots while it works, and turns into `!` when something's wrong. A pill at 
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 Choose **Open Morse** from the menu bar for History, Assistant and Dictionary.
-**Settings** at the bottom of the sidebar opens Keys, Speech, Cleanup, Model & Voice and Providers.
+**Settings…** (⌘,, in the menu bar or the window's sidebar) opens its own window with Keys, Speech,
+Cleanup, Model & Voice and Providers.
 
 Settings → Speech also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on

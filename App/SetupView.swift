@@ -101,7 +101,7 @@ struct SetupView: View {
             if setup.finished {
                 SetupButton("Done", primary: true) {
                     model.setupOpen = false
-                    dismissWindow(id: SettingsWindow.id)
+                    dismissWindow(id: MainWindow.id)
                 }
                 .keyboardShortcut(.defaultAction)
                 .padding(.top, 24)
