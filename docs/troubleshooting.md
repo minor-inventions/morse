@@ -9,11 +9,10 @@ that button can't.
 Morse needs two, both in System Settings → Privacy & Security:
 
 - **Microphone**, to hear you.
-- **Accessibility**, to press ⌘V in the app you're in. Without it Morse copies the text
-  instead, and the pill says "Copied, not pasted." Press ⌘V yourself, then turn Morse on
-  under Accessibility. A modifier on its own as the dictation key (Right ⌥, Fn) also needs
-  it: without it macOS never tells Morse the key was pressed, and the pill says "Allow
-  Accessibility so … reaches Morse."
+- **Accessibility**, to press ⌘V in the app you're in. Without it Morse copies ordinary
+  dictation for you to paste yourself. It discards private dictation. A modifier on
+  its own as the dictation key (Right ⌥, Fn) also needs this permission for macOS to
+  tell Morse the key was pressed.
 
 **Morse is on in the list but it still doesn't work.** This happens after updating or
 reinstalling. Select Morse in the Accessibility list, remove it with −, then turn it on
@@ -44,17 +43,24 @@ was given to.
   Morse refuses a key macOS itself uses or the other action already has, but it can't see
   other apps' shortcuts: if a key does nothing, another app probably holds it.
 - **⌥⇧Space does nothing.** The assistant's keys and its wake word work only while a brain
-  is picked in Settings → Assistant.
+  is picked in Settings → Providers.
+- **A modifier worked until you switched apps.** If you change apps before a tap
+  or hold starts recording, release the key and try again in the intended app.
 
 ## The text didn't paste
 
-- **It landed in the wrong window.** Click where it should go and press ⌘V: the last
-  dictation pastes again. It stays on the clipboard after every paste (but not after
-  one into a password field, which puts your clipboard back), so copy what you need again
-  after dictating.
-- **Nothing appeared, no `!`.** The app in front may not have had a text field selected.
-  Click into the field and press ⌘V.
-- **"Copied, not pasted."** Accessibility is off. See Permissions above.
+- **Morse copied the text.** Check Accessibility above. Morse also copies ordinary
+  dictation if you switched apps or it couldn't verify the starting app. Click
+  where you want the words and press ⌘V. If another dictation replaced the copy,
+  open History and copy the earlier one.
+- **It landed in the wrong window, or nothing appeared.** Morse can't tell two fields,
+  tabs or windows in the same app process apart. For ordinary dictation, select the
+  intended field and paste the text from History.
+- **Nothing copied or pasted.** Morse discards private dictation if it can't paste
+  safely. Check Accessibility, focus the intended field and dictate again.
+- **Microphone disconnected.** Check the input device in System Settings → Sound.
+  If the pill says “Partial text copied”, paste it somewhere you can review it first.
+  Morse never pastes a fragment automatically or saves it in History.
 - **A non-QWERTY keyboard.** Morse finds the key that types V on your layout, so Dvorak and
   AZERTY work. If you use a layout where no key types V, it presses the QWERTY one.
 - **Morse never presses Return.** In a terminal or a chat box the text waits for you, so
@@ -65,8 +71,8 @@ was given to.
 - **`localhost 3000` instead of `localhost:3000`.** These fixes only happen in terminals,
   code editors and the Claude and ChatGPT apps. In a browser, Notes or Mail, what you said
   stays as you said it, and that includes claude.ai and chatgpt.com in a browser.
-- **It changed a word you said.** Click it in the menu bar popover to fix it for next
-  time, or add it in Settings → Words.
+- **It changed a word you said.** Right-click the dictation in the menu bar popover
+  and choose **Fix a Word…**, or add your spelling in **Dictionary**.
 
 Still stuck? Open an issue (see [CONTRIBUTING.md](../CONTRIBUTING.md)) with what you did, what happened,
 and the lines from `/usr/bin/log show --last 5m --predicate 'subsystem == "fyi.savi.morse"'`.

@@ -1,9 +1,7 @@
 import Foundation
 
-/// Checks that cleanup kept what the user meant: the same numbers, and the
-/// same "not"s. "Don't deploy" pasted as "deploy", or "port 3000" as "port
-/// 300", is worse than an um left in, so a reply that changes either is
-/// thrown away and the text as heard is pasted instead.
+/// Checks that cleanup kept what the user meant. Losing a "don't", a digit
+/// or `--dry-run` is worse than an um left in, so the original text wins.
 ///
 /// The rules:
 /// - **Numbers.** Compared by value, so "3" and "three", "1st" and "first",
@@ -12,20 +10,24 @@ import Foundation
 ///   corrected themselves (`CleanupGate` found a correction: "at 3, no, at 4"
 ///   becomes "at 4"), since dropping the first number is the point.
 /// - **Negations.** Counted: not, no, never, nothing, nobody, none, neither,
-///   nor, nowhere, cannot and every "n't". "Do not" → "don't" is a swap, so
+///   nor, nowhere, cannot, without and every "n't". "Do not" → "don't" is a swap, so
 ///   it's fine; a reply with more negations than were said is never fine, and
 ///   one with fewer only after a correction ("don't, scratch that, do deploy"),
 ///   where the "no" or "don't" taken back is meant to go. "No no no" counts once,
 ///   so a repeat can be cut.
+/// - **Code.** In code places, keep the same tokens in order, including
+///   repeats, even when the speech model spelled them right on its own.
+///   A direct self-correction can replace a token with the next one.
 public enum MeaningGuard {
     /// What a reply changed. Names only, so they can be logged.
     public enum Change: String, Sendable, Equatable {
         case numbers
         case negation
+        case code
     }
 
     /// What `cleaned` changed about the meaning of `said`, or nil if it kept it.
-    public static func change(from said: String, to cleaned: String) -> Change? {
+    public static func change(from said: String, to cleaned: String, in place: Place = .prose) -> Change? {
         let corrected = CleanupGate.signals(in: said).contains(.correction)
         let saidNumbers = numbers(in: said)
         let cleanedNumbers = numbers(in: cleaned)
@@ -34,7 +36,97 @@ public enum MeaningGuard {
         let saidNots = negations(in: said)
         let cleanedNots = negations(in: cleaned)
         if cleanedNots > saidNots || (!corrected && cleanedNots < saidNots) { return .negation }
+        if saidNots > 0, !keptWithout(from: said, to: cleaned, corrected: corrected) { return .negation }
+        if Place.code.contains(place), !keptCode(from: said, to: cleaned, corrected: corrected) { return .code }
         return nil
+    }
+
+    /// "With" and "without" must stay in order even if the negation count is unchanged.
+    /// "Without logs, no, with logs" takes back "without". A date correction doesn't.
+    private static func keptWithout(from said: String, to cleaned: String, corrected: Bool) -> Bool {
+        let words = tokens(said)
+        guard words.contains("without") else { return true }
+        func polarity(_ word: String) -> Bool { word == "with" || word == "without" }
+        let after = tokens(cleaned).filter(polarity)
+        if words.filter(polarity) == after { return true }
+
+        var expected: [String] = []
+        for (index, word) in words.enumerated() where polarity(word) {
+            let prefix = words[..<index]
+            if prefix.last == word { continue }
+            if corrected, !expected.isEmpty,
+                corrections.contains(prefix.last ?? "")
+                    || corrections.contains(prefix.suffix(2).joined(separator: " "))
+            {
+                expected.removeLast()
+            }
+            expected.append(word)
+        }
+        return expected == after
+    }
+
+    /// A correction elsewhere in the sentence mustn't excuse a lost flag. Allow
+    /// just the name taken back in "Old.swift, no, New.swift" to disappear.
+    private static func keptCode(from said: String, to cleaned: String, corrected: Bool) -> Bool {
+        let (before, forbidden) = codeTokens(in: said)
+        let (after, stillForbidden) = codeTokens(in: cleaned)
+        guard forbidden == stillForbidden else { return false }
+        if before == after { return true }
+        guard corrected, after.count < before.count else { return false }
+
+        var expected: [Substring] = []
+        for token in before {
+            if let previous = expected.last, previous.hasPrefix("-") == token.hasPrefix("-"),
+                isCorrection(said[previous.endIndex..<token.startIndex], before: token)
+            {
+                expected.removeLast()
+            }
+            expected.append(token)
+        }
+        return expected == after
+    }
+
+    private static let corrections: Set<String> = [
+        "no", "sorry", "actually", "i mean", "i meant", "scratch that", "or rather", "make that",
+    ]
+
+    /// “No --force” can forbid a flag. Require a verb for “no, use --release”.
+    private static func isCorrection(_ gap: Substring, before token: Substring) -> Bool {
+        var words = gap.lowercased().split { !$0.isLetter && !$0.isNumber }
+        if token.hasPrefix("-"), words == ["no"] { return false }
+        if let last = words.last, ["use", "open", "edit", "set", "run", "try"].contains(last) {
+            words.removeLast()
+        }
+        return corrections.contains(words.joined(separator: " "))
+    }
+
+    /// Keep punctuation inside names, but leave off quotes, commas and sentence endings.
+    private static func codeTokens(in text: String) -> (tokens: [Substring], forbidden: [Substring]) {
+        // Keep subscripts attached to the name. Surrounding brackets stay punctuation.
+        let words = text.matches(of: #/[\w./~@=$-]+(?:\[[\w-]+\])*/#)
+        var forbidden: [Substring] = []
+        let tokens: [Substring] = words.indices.compactMap { index in
+            var token = words[index].output
+            // "go test ./..." can itself be followed by a full stop.
+            while token.last == ".", !token.hasSuffix("/..."), !token.hasSuffix("/..") { token.removeLast() }
+            if token.hasPrefix("-"), token.contains(where: { $0.isLetter || $0.isNumber }) {
+                // Both flags can survive while “--dry-run. No --force” becomes “--dry-run --force”.
+                if index > 0, words[index - 1].output.lowercased() == "no" { forbidden.append(token) }
+                return token
+            }
+            if token == "--" || token.contains("/") || token.contains("[") { return token }
+            // Of the code-initials spellings, CI/CD already has a slash. Keep PR without freezing UM or OK.
+            if token == "PR" { return token }
+            guard token.contains(where: \.isLetter) else { return nil }
+            if token.hasPrefix("@") || token.hasPrefix("$") || token.contains("_") { return token }
+            if token.contains(".") {
+                return ["a.m", "p.m", "e.g", "i.e"].contains(token.lowercased()) ? nil : token
+            }
+            // tokenCount, AppModel and URLParser, but not an ordinary capital at the start of a sentence.
+            if token.dropFirst().contains(where: \.isUppercase), token.contains(where: \.isLowercase) { return token }
+            return nil
+        }
+        return (tokens, forbidden)
     }
 
     /// Every number in `text`, by value: digits, ordinals and number words.
@@ -67,7 +159,7 @@ public enum MeaningGuard {
     }
 
     static let negativeWords: Set<String> = [
-        "not", "no", "never", "nothing", "nobody", "none", "neither", "nor", "nowhere", "cannot",
+        "not", "no", "never", "nothing", "nobody", "none", "neither", "nor", "nowhere", "cannot", "without",
     ]
 
     /// Lowercased words and numbers. Digits keep their "." and "," ("3.5",

@@ -98,7 +98,7 @@ extension AppModel {
         }
     }
 
-    /// For `listen()`: where the recording comes from when the wake word's listener has
+    /// For `listen(front:)`: where the recording comes from when the wake word's listener has
     /// the mic. After a wake, a moment before it, so words said straight after the phrase
     /// are kept; after the key, from now. Nil when the listener isn't on.
     func wakeSource() -> (any AudioSource)? {
@@ -192,17 +192,20 @@ extension AppModel {
     /// it's dropped (ADR 0035). The question is the one `ask` will get from this transcript.
     private func speculate(_ heard: String, pause: Int) {
         // A follow-up's question carries the conversation, which an early one doesn't.
-        guard speculation == nil, conversation == nil, let pipeline = pipeline() else { return }
+        guard takes.canPrepareQuestion, speculation == nil, conversation == nil, let pipeline = pipeline() else {
+            return
+        }
         let routing = Routing(start: start)
         guard case .ask(let question) = pipeline.route(heard, place: place, edges: spokenEdges, routing: routing),
             !question.isEmpty, !passwordShowing(), let model = try? assistant.makeAssistant()
         else { return }
         if screen == nil { startLooking() }
         let looking = screen
+        let id = take
         let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud, actions: assistantMayAct)
         let early = Task { () -> (answer: EarlyAnswer, seen: Screen?)? in
             let seen = await looking?.value
-            guard !Task.isCancelled else { return nil }
+            guard !Task.isCancelled, takes.recording == id, !passwordShowing() else { return nil }
             return (
                 EarlyAnswer(
                     model,
@@ -253,6 +256,7 @@ extension AppModel {
     /// is queued on `audio`, so a listener turned on meanwhile opens the mic after it closes.
     func dictationEnded() {
         stopWatchingEnding()
+        if taking == .ask, !start.asks, !assistant.isOn { useAskKeys() }
         if wakeListener == nil { useWakeWord(asking: false) }
     }
 }

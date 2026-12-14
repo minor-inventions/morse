@@ -74,14 +74,12 @@ final class AppModel {
             if keepHistory { saveHistory() } else { clearHistoryFile() }
         }
     }
-    /// At key-down: the app in front held secure input (`SecureInput.isSecret`), or the
-    /// focused field was a password field. Then nothing from this dictation is listed or kept.
-    var secureInput = false
-    var passwordField = false
+    /// At key-down and through the last effect, even after a switch to Ask.
+    var privacy = TakePrivacy(front: nil)
     /// The app in front when the key went down: where the text is going.
     var frontName = ""
     var frontBundleID: String?
-    var frontApp: FrontApp?
+    var frontApp: FrontApp? { privacy.front }
 
     /// The menu bar mark: idle, listening, working, or something's wrong
     /// (decision record 11). Each is a template image in `Assets.xcassets`.
@@ -123,7 +121,8 @@ final class AppModel {
     let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: SpeechEngines.loader)
     /// Settings → Cleanup: when it's on, every dictation is cleaned up by the
     /// user's chosen model before it's pasted.
-    let cleanup = CleanupSettings(defaults: AppDefaults.shared)
+    @ObservationIgnored lazy var providers = ProviderSettings(assistant: assistant, cleanup: cleanup)
+    let cleanup = CleanupSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys)
     let keyMonitor = KeyMonitor()
     /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
     let pill = PillPanel()
@@ -144,21 +143,28 @@ final class AppModel {
     /// Starting the mic can take a few hundred ms. Doing it here, in order,
     /// keeps the main thread free to time key presses.
     let audio = DispatchQueue(label: "fyi.savi.morse.audio")
-    /// Counts mic starts, so a late failure from an earlier one is ignored.
-    var take = 0
-    /// Times key release → paste for the dictation being finished.
-    var trace = Trace()
+    /// Local trial only. Register a released take before closing the mic.
+    @ObservationIgnored var takes = TakeQueue<Recording>(
+        overlap: ProcessInfo.processInfo.environment["MORSE_OVERLAP"] == "1")
+    var take: Int { takes.lastID }
+    var clipboardReady: ContinuousClock.Instant?
+    @ObservationIgnored var trialTask: Task<Void, Never>?
+    @ObservationIgnored var paused: PauseDictation?
+    var switched = false
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
         var liveTestFeed: (url: URL, gain: Float)?
     #endif
-    /// Built from the current choices at transcribe time, so a model switch or
-    /// the Cleanup switch applies to the next dictation. The cleanup key is
-    /// read from the Keychain only when cleanup is on.
+    /// Context preparation, pause trials and assistant lookups use no cleanup provider.
     func pipeline() -> Pipeline? {
-        speechModels.engine.map {
-            Pipeline(speech: $0, starter: .starter, words: WordSources.user(), cleanup: cleanup.forDictation)
-        }
+        speechModels.engine.map { pipeline(speech: $0) }
+    }
+
+    func pipeline(speech: any SpeechToText, job: ReleasedTake? = nil) -> Pipeline {
+        Pipeline(
+            speech: speech, starter: .starter,
+            words: WordSources.user(words: AppDefaults.words, learned: AppDefaults.learned),
+            cleanup: job.flatMap(cleanupForTake))
     }
     let log = Log.make("app")
     /// Finds the project Claude Code is working on in the terminal in front.
@@ -188,7 +194,11 @@ final class AppModel {
     /// Listens for the wake word while the setting is on: owns the mic then.
     var wakeListener: WakeListener?
     /// Settings → Assistant: off, a cloud model, or a server on this Mac (ADR 0026).
-    let assistant = AssistantSettings(defaults: AppDefaults.shared)
+    // Snapshot preferences are copied from the user. Their saved account IDs
+    // must never resolve to a real email or credential in a screenshot.
+    let assistant = AssistantSettings(
+        defaults: AppDefaults.shared,
+        keys: AppDefaults.providerKeys)
     /// How this request started, which decides dictation or a question (ADR 0037).
     var start = Route.Start.dictationKey
     /// When the last request's recording ended: where "end of question → first audio" starts.
@@ -220,10 +230,6 @@ final class AppModel {
     /// (nil when the key did).
     var pendingWake: Wake?
     var woke: Wake?
-    /// For `logUnanswered`: the take's levels after the phrase, and whether it ended with
-    /// nobody talking.
-    var afterPhrase: AfterPhrase?
-    var nothingSaid = false
     /// When a dictation the wake word started is over (`DictationEnd`), and the loop feeding it.
     var dictationEnd: DictationEnd?
     var ending: Task<Void, Never>?
@@ -280,6 +286,10 @@ final class AppModel {
         askTrigger = Trigger(.oneKey(lone: false))
         if keepHistory { recent = history.load() }
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
+        assistant.onSelectionChange = { [weak self] activationChanged in
+            self?.assistantSelectionChanged()
+            if activationChanged { self?.useAssistant() }
+        }
         useKeys()
         Task { await prepare() }
         pill.onClick = { [weak self] in self?.handle(.click) }
@@ -299,7 +309,7 @@ final class AppModel {
         // Nothing is asked for here: the microphone on the first dictation, Accessibility
         // on the first paste (or when a lone-modifier key is set).
         // So there's a word list to open and edit. Read on every dictation.
-        try? WordFile.standard.createIfMissing()
+        try? AppDefaults.words.createIfMissing()
 
         let loading = ContinuousClock.now
         await speechModels.start()

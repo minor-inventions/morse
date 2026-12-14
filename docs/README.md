@@ -57,3 +57,13 @@ that adds a doc.
 
 The index of decisions, with status, date and area, is in [adr/README.md](adr/README.md#index),
 along with when an ADR is required and how to write one. `scripts/adr-check.sh` writes it.
+
+The dictation proposals cover [starter phrases and cleanup](adr/0049-starter-phrases-and-cleanup.md),
+[clipboard recovery and privacy](adr/0050-keep-interrupted-dictation-on-this-mac.md)
+and [local recording trials](adr/0051-local-dictation-trials.md).
+The [assistant provider proposal](adr/0052-choose-an-assistant-model-by-connection-and-mode.md)
+explains model selection, ChatGPT sign-in and how Morse keeps accounts separate.
+The [Antigravity proposal](adr/0053-ask-an-installed-antigravity-agent-by-voice.md)
+explains which text goes to the CLI and how its history differs from Morse history.
+The [Claude Code proposal](adr/0054-ask-the-installed-claude-code-agent-by-voice.md)
+covers the installed agent’s login, billing, model selection and file mentions.

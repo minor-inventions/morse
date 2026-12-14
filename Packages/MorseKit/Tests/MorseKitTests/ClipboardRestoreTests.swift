@@ -55,6 +55,32 @@ struct ClipboardRestoreTests {
         #expect(!ClipboardRestore.isConcealed([]))
     }
 
+    @Test("Taking back a password restores the Mac-only dictation with its markers")
+    @MainActor func restoreDictation() {
+        let board = NSPasteboard(name: NSPasteboard.Name("morse-test-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        Inserter.put("earlier", on: board, concealed: false)
+        let saved = Inserter.snapshot(board)
+        Inserter.offer(PromisedText("private"), on: board, concealed: true)
+        Inserter.restore(saved, to: board, ifUnchanged: board.changeCount)
+
+        #expect(Inserter.contentsOptions == .currentHostOnly)
+        #expect(board.string(forType: .string) == "earlier")
+        for marker in Inserter.markers { #expect(board.types?.contains(marker) == true) }
+        #expect(board.types?.contains(Inserter.concealed) == false)
+    }
+
+    @Test("A newer copy survives even an immediate rollback")
+    @MainActor func rollbackAfterCopy() {
+        let board = NSPasteboard(name: NSPasteboard.Name("morse-test-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        Inserter.offer(PromisedText("private"), on: board, concealed: true)
+        let ours = board.changeCount
+        Inserter.put("newer", on: board, concealed: false)
+        Inserter.restore([], to: board, ifUnchanged: ours)
+        #expect(board.string(forType: .string) == "newer")
+    }
+
     @Test("The promised text is handed over when read, with its markers, and the read is noticed")
     @MainActor func promiseNoticesRead() async throws {
         let board = NSPasteboard(name: NSPasteboard.Name("morse-test-\(UUID().uuidString)"))

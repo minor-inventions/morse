@@ -7,11 +7,11 @@ import SwiftUI
 /// back, so comments and edits made in a text editor are kept, and the next
 /// dictation reads the new list.
 struct WordsSettings: View {
-    var words = Self.snapshotFile(WordFile.standard.url).map(WordFile.init) ?? .standard
-    var learned = Self.snapshotFile(LearnedWords.standard.url).map(LearnedWords.init) ?? .standard
+    var words = AppDefaults.words
+    var learned = AppDefaults.learned
 
-    @State private var mine: [WordList.Entry] = []
-    @State private var fixes: [WordList.Entry] = []
+    @State private var vocabulary: LearnedWords.Vocabulary?
+    @State private var sample = ""
     @State private var newSaid = ""
     @State private var newWritten = ""
     @State private var problem: String?
@@ -19,35 +19,67 @@ struct WordsSettings: View {
 
     var body: some View {
         Form {
-            Section("Your words") {
-                ForEach(mine, id: \.said) { entry in
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField("Code spelling", text: $sample, prompt: Text(""))
+                        .labelsHidden()
+                        .textFieldStyle(.plain)
+                        .fieldPrompt("Type the words you’d say", label: "Code spelling", when: sample.isEmpty)
+                        .accessibilityHint("Type the words you’d say")
+                        .font(Look.reading)
+                    if let vocabulary, !blank(sample) {
+                        Hairline()
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Code spelling").font(.callout).foregroundStyle(Look.quiet)
+                            Text(verbatim: vocabulary.list.spell(sample))
+                                .font(Look.reading.weight(.medium))
+                                .foregroundStyle(Look.ink)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(.vertical, 6)
+            } header: {
+                Text("Try a phrase").font(Look.section)
+            }
+            Section {
+                ForEach(vocabulary?.words.entries ?? [], id: \.said) { entry in
                     WordRow(
                         entry: entry, save: { save($0, replacing: entry.said) }, remove: { remove(entry, from: words) })
                 }
                 HStack {
-                    TextField("What you say", text: $newSaid, prompt: Text("What you say"))
+                    TextField("What you say", text: $newSaid, prompt: Text(""))
+                        .fieldPrompt("What you say", compact: "Spoken", when: newSaid.isEmpty)
                         .focused($newFocused)
-                    Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                    TextField("How it's written", text: $newWritten, prompt: Text("How it's written"))
+                    Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
+                    TextField("How it's written", text: $newWritten, prompt: Text(""))
+                        .fieldPrompt("How it's written", compact: "Written", when: newWritten.isEmpty)
                     Button("Add", action: add)
+                        .frame(width: 52)
                         .disabled(blank(newSaid) || blank(newWritten))
                 }
                 .labelsHidden()
                 .onSubmit(add)
+            } header: {
+                Text("Your words").font(Look.section)
             }
-            if !fixes.isEmpty {
-                Section("Learned") {
+            if let fixes = vocabulary?.learned.entries, !fixes.isEmpty {
+                Section {
                     ForEach(fixes, id: \.said) { entry in
                         HStack {
                             Text(entry.said)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                            Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
                             Text(entry.written)
+                                .fontWeight(.medium)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             RemoveButton { forget(entry) }
                         }
                         .textSelection(.enabled)
                     }
+                } header: {
+                    Text("Learned").font(Look.section)
                 }
             }
             if let problem {
@@ -56,13 +88,13 @@ struct WordsSettings: View {
         }
         .formStyle(.grouped)
         .onAppear(perform: reload)
+        .onDisappear { sample = "" }
         // Pick up edits made in a text editor, and fixes learned while Settings was open.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in reload() }
     }
 
     private func reload() {
-        mine = words.document().entries
-        fixes = learned.load().entries
+        vocabulary = learned.vocabulary(words: words)
     }
 
     private func add() {
@@ -121,17 +153,6 @@ struct WordsSettings: View {
     private func blank(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).isEmpty
     }
-
-    /// Debug builds: `MORSE_SNAPSHOT_WORDS=<folder>` reads and writes the word
-    /// files there instead, so screenshots never show your own words.
-    private static func snapshotFile(_ standard: URL) -> URL? {
-        #if DEBUG
-            if let folder = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_WORDS"] {
-                return URL(fileURLWithPath: folder).appendingPathComponent(standard.lastPathComponent)
-            }
-        #endif
-        return nil
-    }
 }
 
 /// One of your words, edited in place. A change is saved on Return or when
@@ -151,8 +172,8 @@ private struct WordRow: View {
     var body: some View {
         HStack {
             TextField("What you say", text: $said).focused($field, equals: .said)
-            Image(systemName: "arrow.right").foregroundStyle(.secondary)
-            TextField("How it's written", text: $written).focused($field, equals: .written)
+            Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
+            TextField("How it's written", text: $written).fontWeight(.medium).focused($field, equals: .written)
             RemoveButton {
                 done = true
                 remove()
@@ -193,6 +214,8 @@ private struct RemoveButton: View {
             Image(systemName: "minus.circle")
         }
         .buttonStyle(.borderless)
+        .frame(width: 52)
+        .foregroundStyle(Look.quiet)
         .help("Remove")
         .accessibilityLabel("Remove")
     }

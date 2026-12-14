@@ -30,13 +30,14 @@ extension Context {
         _ front: FrontApp?, with lookup: ProjectLookup, nearby: (@Sendable () -> String?)? = nil
     ) async -> Context {
         var context = Context(frontApp: front)  // its place, from the bundle ID
+        guard !Task.isCancelled else { return context }
         // Only where code is typed: in Notes or Mail, Morse doesn't read the field at all.
         // Read alongside the project scan, so a slow app can't hold up the project's words.
         let reading = Place.code.contains(context.place) ? nearby : nil
-        let nearbyText = Task.detached { reading?().map(NearbyNames.words(in:)) }
+        async let nearbyText = Task.isCancelled ? nil : reading?().map(NearbyNames.words(in:))
         var project: WordList?
         if let front, ProjectLookup.looksUp(front) { project = await lookup.lookUp(front)?.words }
-        context.words = await nearbyText.value ?? .empty
+        context.words = await nearbyText ?? .empty
         // The project's names win over what happens to be on screen.
         if let project { context.words = context.words.adding(project) }
         return context

@@ -1,20 +1,14 @@
 import Foundation
 
 public enum Transcript {
-    /// Drops the markers speech models emit for silence or noise, like
-    /// "[BLANK_AUDIO]" or "(keyboard clicking)", and tidies spacing.
+    /// Only known, freestanding model markers. Brackets can be part of a
+    /// name, an index or an instruction, even when the speaker never closes one.
+    private static let noise = try! NSRegularExpression(
+        pattern: #"(?<!\S)(?:\[BLANK_AUDIO\]|\(keyboard\s+clicking\))(?!\S)"#)
+
     public static func clean(_ raw: String) -> String {
-        var out = ""
-        var depth = 0
-        for character in raw {
-            if character == "[" || character == "(" {
-                depth += 1
-            } else if (character == "]" || character == ")") && depth > 0 {
-                depth -= 1
-            } else if depth == 0 {
-                out.append(character)
-            }
-        }
-        return out.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let range = NSRange(raw.startIndex..., in: raw)
+        let text = noise.stringByReplacingMatches(in: raw, range: range, withTemplate: "")
+        return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }

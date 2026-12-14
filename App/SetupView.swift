@@ -25,21 +25,30 @@ struct SetupView: View {
     }
 
     var body: some View {
-        // Uneven columns, 7 to 5: the permissions lead, the try-it page sits beside them.
         GeometryReader { space in
-            let columns = min(space.size.width - 2 * Look.pageInset, Look.setupWidth) - 32
-            HStack(alignment: .top, spacing: 32) {
-                permissions.frame(width: columns * 7 / 12, alignment: .leading)
-                tryIt.frame(width: columns * 5 / 12)
+            let compact = space.size.width < 800
+            let inset: CGFloat = compact ? 20 : Look.pageInset
+            let gap: CGFloat = compact ? 20 : 32
+            let columns = min(space.size.width - 2 * inset, Look.setupWidth) - gap
+            // Let the permissions scroll on short windows without moving the insertion point.
+            HStack(alignment: .top, spacing: gap) {
+                ScrollView {
+                    permissions(compact: compact)
+                        .padding(.bottom, Look.pageTop)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(width: columns * 7 / 12)
+                .padding(.top, Look.windowControlsInset)
+                tryIt(compact: compact)
+                    .padding(.vertical, Look.pageTop)
+                    .frame(width: columns * 5 / 12)
             }
-            .padding(.horizontal, Look.pageInset)
-            .padding(.bottom, Look.pageInset)
+            .padding(.horizontal, inset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .background(Look.paper)
         .foregroundStyle(Look.ink)
         .toolbar(removing: .title)
-        .toolbarBackground(.hidden, for: .windowToolbar)
         .task {
             before = model.recent.entries.first?.id
             trying = true
@@ -52,20 +61,22 @@ struct SetupView: View {
         .onDisappear { model.setupOpen = false }
     }
 
-    private var permissions: some View {
+    private func permissions(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Mark.idle.view(height: Self.markHeight)
                 .foregroundStyle(Look.ink)
                 .accessibilityLabel("Morse")
-                .padding(.top, Look.pageTop)
+
             Text(setup.heading)
-                .font(Look.display)
+                .font(compact ? Look.display : .largeTitle.weight(.semibold))
                 .tracking(Look.displayTracking)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.top, 24)
-            VStack(alignment: .leading, spacing: 24) {
+                .padding(.top, compact ? 8 : 12)
+            VStack(alignment: .leading, spacing: compact ? 10 : 20) {
+                Hairline()
                 Line(
-                    name: "Microphone",
+                    compact: compact, symbol: "mic", name: "Microphone",
                     sentence: setup.mic == .denied
                         ? "Morse is turned off in System Settings. Turn it on, and it listens only when you hold or tap the key."
                         : "Morse listens only when you hold or tap the key. Your voice is never kept.",
@@ -77,58 +88,61 @@ struct SetupView: View {
                         SetupButton("Allow", primary: true) { Task { await model.askForMic() } }
                     }
                 }
+                Hairline()
                 Line(
-                    name: "Accessibility", sentence: "So your words land in the app you’re using.",
+                    compact: compact, symbol: "accessibility", name: "Accessibility",
+                    sentence: "So your words land in the app you’re using.",
                     done: setup.accessibilityDone
                 ) {
                     SetupButton("Open System Settings", primary: setup.micDone, action: model.openAccessibility)
                 }
             }
-            .padding(.top, 48)
-            Spacer(minLength: 24)
+            .padding(.top, compact ? 12 : 32)
             if setup.finished {
                 SetupButton("Done", primary: true) {
                     model.setupOpen = false
                     dismissWindow(id: SettingsWindow.id)
                 }
                 .keyboardShortcut(.defaultAction)
+                .padding(.top, 24)
             }
         }
     }
 
-    private var tryIt: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            HStack(spacing: 8) {
-                Text("Your key").foregroundStyle(Look.quiet)
-                Spacer(minLength: 0)
+    private func tryIt(compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            let layout =
+                compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                Text("Your key").font(.headline)
+                if !compact { Spacer(minLength: 0) }
                 ShortcutField(
                     shortcut: model.keys.separate ? $model.keys.hold : $model.keys.one, monitor: model.keyMonitor,
                     refuse: model.refusal(for: .dictate), minWidth: nil)
             }
-            .font(.system(size: 13))
+            Hairline()
             TextEditor(text: triedText())
                 .font(Look.reading)
                 .lineSpacing(Look.readingLeading)
                 .scrollContentBackground(.hidden)
                 .focused($trying)
                 .accessibilityLabel("Try it")
+                .padding(.horizontal, -5)
                 .overlay(alignment: .topLeading) {
                     if triedText().wrappedValue.isEmpty {
                         Text(Setup.tryIt(key: model.holdKey, download: download))
                             .font(Look.reading)
                             .foregroundStyle(Look.quiet)
+                            .fixedSize(horizontal: false, vertical: true)
                             .padding(.leading, 5)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
                 }
         }
-        .padding(24)
+        .padding(compact ? 16 : 24)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Look.paper2, in: .rect(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Look.rule, lineWidth: 0.5))
-        // Starts just under the mark, as it did under the pen mark (22 pt tall, 24 pt down).
-        .padding(.top, Look.pageTop + Self.markHeight + 2)
+        .modifier(EditingSurface(focused: trying))
     }
 
     /// The first-time download, if the speech model is still arriving.
@@ -149,34 +163,44 @@ struct SetupView: View {
 
 /// One permission: its name, why, and its button, or "Allowed" once it's on.
 private struct Line<Action: View>: View {
+    let compact: Bool
+    let symbol: String
     let name: String
     let sentence: String
     let done: Bool
     @ViewBuilder let action: () -> Action
 
     var body: some View {
-        HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(name)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(done ? Look.quiet : Look.ink)
-                Text(sentence)
-                    .font(.system(size: 13))
-                    .lineSpacing(3)
-                    .foregroundStyle(Look.quiet)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Group {
-                if done {
-                    Label("Allowed", systemImage: "checkmark")
-                        .font(.system(size: 13))
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .frame(width: 20)
+                .foregroundStyle(Look.quiet)
+                .accessibilityHidden(true)
+            let layout =
+                compact
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
+            layout {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(name).font(Look.section)
+                    Text(sentence)
+                        .font(.body)
+                        .lineSpacing(3)
                         .foregroundStyle(Look.quiet)
-                } else {
-                    action()
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Group {
+                    if done {
+                        Label("Allowed", systemImage: "checkmark")
+                            .foregroundStyle(Look.quiet)
+                    } else {
+                        action()
+                    }
+                }
+                .fixedSize()
             }
-            .padding(.top, 2)
         }
         .accessibilityElement(children: .contain)
     }

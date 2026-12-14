@@ -4,7 +4,7 @@
 mattpocock/skills line by line, plus research on the dictation and assistant market. Decisions
 marked **needs Savi** wait for a yes.*
 
-## Status, 2026-12-10
+## Status, 2026-12-13
 
 The rest of this file is the plan as written on 2026-11-23. This section says where it
 stands; update it in the PR that changes it.
@@ -31,7 +31,13 @@ stands; update it in the PR that changes it.
   features (`SCOPE.md`).
 - **Week 4, launch:** not started. The repo is still private.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
-  pressed by character so Dvorak works, cleanup can't change numbers or negations, and `just check` flags new network calls without an ADR.
+  pressed by character so Dvorak works, and `just check` flags new network calls without an ADR.
+  The local dictation trial checks the starting process before paste, recovers partial
+  text after missing audio and checks code tokens as well as numbers and negations
+  during cleanup. History has app filters and a local brief preview. Assistant shows
+  past questions and answers. Dictionary holds custom spellings and spoken fixes.
+  [Pause transcription, a spoken stop and overlapping takes](../README.md#local-dictation-trials)
+  are off by default. Continuation spacing is test-only.
 - **Wake word:** decided (ADR 0018) and built in the app behind a test switch, off by
   default (ADR 0020, `MorseWake`), on LiveKit's stock "hey Jarvis" model until "hey Morse" is
   trained with Savi's LiveKit account. Ships to testers only after his voice test passes.
@@ -41,6 +47,12 @@ stands; update it in the PR that changes it.
   Kokoro or Phonon on this Mac (Apple's voice until it downloads, ADR 0034), or by Fish Audio with the user's own key (ADR
   0033, Kokoro takes over if it fails). Not yet: lowering other apps' sound while Morse talks
   on speakers (it happens only under Apple's canceller, ADR 0044).
+- **Assistant model selection** (proposed ADR 0052) keeps a connection and model ID
+  together. Settings → Providers manages connections and separate defaults for Assistant,
+  Cleanup and Voice. It can list models for API keys and local servers. ChatGPT plan
+  sign-in is limited to development builds during the private beta. Ask also works
+  with installed Antigravity and Claude Code agents for spoken questions and answers
+  without the screen or actions (proposed ADRs 0053 and 0054). The assistant release hold still applies.
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
   as its sentence starts and gone 3 s after speaking ends (ADR 0028, `MorseOverlay`).

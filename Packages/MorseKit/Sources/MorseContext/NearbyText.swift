@@ -12,7 +12,8 @@ public enum NearbyText {
     /// Up to `limit` characters around the cursor (the end, in a terminal), or
     /// nil without Accessibility, without a focused text element, in a password
     /// field, or if the app doesn't answer within 50 ms per question.
-    public static func read(limit: Int = mostCharacters) -> String? {
+    public static func read(in pid: Int32?, limit: Int = mostCharacters) -> String? {
+        guard let pid, pid > 0 else { return nil }
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.05)
         var focused: CFTypeRef?
@@ -21,6 +22,10 @@ public enum NearbyText {
         else { return nil }
         let element = focused as! AXUIElement  // Checked by type ID above.
         AXUIElementSetMessagingTimeout(element, 0.05)
+        // The user may have switched apps since the shortcut. Only the original
+        // app was checked for whether it's a place where code is typed.
+        var owner: pid_t = 0
+        guard AXUIElementGetPid(element, &owner) == .success, owner == pid else { return nil }
         // Never a password field, whatever the caller checked.
         var subrole: CFTypeRef?
         if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success,
@@ -33,24 +38,26 @@ public enum NearbyText {
         guard AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &count) == .success,
             let length = (count as? NSNumber)?.intValue, length > 0
         else { return nil }
-        if length <= limit {
-            var value: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success else {
-                return nil
-            }
-            return value as? String
-        }
         // A window around the cursor, mostly before it; the end when there's no cursor.
-        let cursor = selection(of: element)?.location ?? length
-        let start = max(0, min(cursor - limit * 3 / 4, length - limit))
-        var range = CFRange(location: start, length: limit)
-        guard let wanted = AXValueCreate(.cfRange, &range) else { return nil }
+        var wanted: AXValue?
+        if length > limit {
+            let cursor = selection(of: element)?.location ?? length
+            let start = max(0, min(cursor - limit * 3 / 4, length - limit))
+            var range = CFRange(location: start, length: limit)
+            wanted = AXValueCreate(.cfRange, &range)
+            guard wanted != nil else { return nil }
+        }
+        // A switch to Ask can cancel the lookup while the app reports the length or selection.
+        guard !Task.isCancelled else { return nil }
         var text: CFTypeRef?
-        guard
-            AXUIElementCopyParameterizedAttributeValue(
-                element, kAXStringForRangeParameterizedAttribute as CFString, wanted, &text) == .success
-        else { return nil }
-        return text as? String
+        let status =
+            if let wanted {
+                AXUIElementCopyParameterizedAttributeValue(
+                    element, kAXStringForRangeParameterizedAttribute as CFString, wanted, &text)
+            } else {
+                AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &text)
+            }
+        return status == .success ? text as? String : nil
     }
 
     private static func selection(of element: AXUIElement) -> CFRange? {

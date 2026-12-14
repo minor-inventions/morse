@@ -5,8 +5,8 @@
 #
 # Keep it to words developers say every day, and leave out anything that's also
 # ordinary English ("use context", "make file", "on change", "class name",
-# "main actor", "at published", "tail wind"): the
-# list is applied to everything you say. Entries said as plain words also go to
+# "main actor", "at published", "tail wind"). WordList.filteringAmbiguousPhrases(in:)
+# keeps ambiguous starter phrases out of prose. Plain words also go to
 # the word checker, which listens for at most 100 terms; the starter list gets
 # whatever room your project's and your own words leave.
 #
@@ -201,6 +201,7 @@ dot pie -> .py
 dot e n v -> .env
 dot env -> .env
 dot r s -> .rs
+dot rs -> .rs
 dot html -> .html
 dot css -> .css
 dot s h -> .sh

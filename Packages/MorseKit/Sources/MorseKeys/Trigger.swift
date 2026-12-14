@@ -9,7 +9,7 @@
 /// A held lone key starts listening after `tapLength`; a tapped one on release.
 ///
 /// Pure and clock-free: every event carries its time, so it's tested by
-/// feeding it key presses. The app calls `handle(.tick, at:)` at `deadline`,
+/// feeding it key presses. The app sends `.tick` at `deadline`,
 /// and `.sound` about once a second while hands-free.
 public struct Trigger: Sendable {
     /// Which keys there are, and whether each is a lone modifier.
@@ -27,6 +27,8 @@ public struct Trigger: Sendable {
         /// Another key or modifier was pressed while a lone key was down:
         /// it's a chord like ⌥e, not a press for Morse.
         case interrupted(Key)
+        /// A mouse button went down while a lone dictation key was down.
+        case mouseDown(Key)
         case escape
         /// Whether the last second had sound in it. Sent while hands-free.
         case sound(loud: Bool)
@@ -53,8 +55,9 @@ public struct Trigger: Sendable {
     public enum State: Equatable, Sendable {
         case idle
         /// A key is down and it isn't yet clear whether it's a hold or a tap.
-        case pressing(Key, since: Double, listening: Bool)
-        case holding(Key)
+        /// Only a lone modifier waits to listen. Keep its original process until then.
+        case pressing(Key, since: Double, deferredPID: Int32?)
+        case holding(Key, since: Double)
         case handsFree(lastSound: Double)
         /// Hands-free, and the tap key is down: releasing it finishes.
         case stopping(Key, lastSound: Double)
@@ -73,7 +76,7 @@ public struct Trigger: Sendable {
     public var isListening: Bool {
         switch state {
         case .idle: false
-        case .pressing(_, _, let listening): listening
+        case .pressing(_, _, let deferredPID): deferredPID == nil
         case .holding, .handsFree, .stopping: true
         }
     }
@@ -97,7 +100,14 @@ public struct Trigger: Sendable {
     /// Back to idle without a command, for when the app couldn't do what was asked.
     public mutating func reset() { state = .idle }
 
-    public mutating func handle(_ event: Event, at time: Double) -> [Command] {
+    /// Only a pending lone modifier needs a PID, at press and again before listening.
+    public mutating func handle(_ event: Event, at time: Double, frontPID: @autoclosure () -> Int32? = nil) -> [Command]
+    {
+        // Check before expire: even an up arriving after the deadline can open the mic.
+        if case .pressing(_, _, let pid?) = state, frontPID() != pid {
+            reset()
+            return []
+        }
         var commands = expire(at: time)
         switch (state, event) {
         case (_, .escape):
@@ -105,30 +115,41 @@ public struct Trigger: Sendable {
             state = .idle
 
         case (.idle, .down(let key)):
-            let lone = isLone(key)
             if canHold(key) || canTap(key) {
-                state = .pressing(key, since: time, listening: !lone)
-                if !lone { commands.append(.listen) }
+                if isLone(key) {
+                    guard let pid = frontPID(), pid > 0 else { return commands }
+                    state = .pressing(key, since: time, deferredPID: pid)
+                } else {
+                    state = .pressing(key, since: time, deferredPID: nil)
+                    commands.append(.listen)
+                }
             }
 
-        case (.pressing(let key, _, let listening), .up(let other)) where other == key:
+        case (.pressing(let key, _, let pid), .up(let other)) where other == key:
             if canTap(key) {
                 state = .handsFree(lastSound: time)
-                if !listening { commands.append(.listen) }
+                if pid != nil { commands.append(.listen) }
             } else {
                 state = .idle
-                if listening { commands.append(.finish) }
+                if pid == nil { commands.append(.finish) }
             }
 
-        case (.pressing(let key, _, let listening), .interrupted(let other)) where other == key:
+        case (.pressing(let key, _, let pid), .interrupted(let other)) where other == key,
+            (.pressing(let key, _, let pid), .mouseDown(let other)) where other == key:
             state = .idle
-            if listening { commands.append(.discard) }
+            if pid == nil { commands.append(.discard) }
 
-        case (.holding(let key), .up(let other)) where other == key:
+        case (.holding(let key, _), .up(let other)) where other == key:
             state = .idle
             commands.append(.finish)
 
-        case (.holding(let key), .interrupted(let other)) where other == key:
+        // After a second the hold is deliberate. A click can move focus without
+        // throwing away the take. Keyboard chords and Esc still cancel it.
+        case (.holding(_, let since), .mouseDown) where time >= since + 1:
+            break
+
+        case (.holding(let key, _), .interrupted(let other)) where other == key,
+            (.holding(let key, _), .mouseDown(let other)) where other == key:
             state = .idle
             commands.append(.discard)
 
@@ -154,7 +175,8 @@ public struct Trigger: Sendable {
             state = .idle
             commands.append(.finish)
 
-        case (.stopping(let key, let lastSound), .interrupted(let other)) where other == key:
+        case (.stopping(let key, let lastSound), .interrupted(let other)) where other == key,
+            (.stopping(let key, let lastSound), .mouseDown(let other)) where other == key:
             state = .handsFree(lastSound: lastSound)
 
         case (.stopping(let key, _), .sound(loud: true)):
@@ -171,9 +193,9 @@ public struct Trigger: Sendable {
     private mutating func expire(at time: Double) -> [Command] {
         guard let deadline, time >= deadline else { return [] }
         switch state {
-        case .pressing(let key, _, let listening):
-            state = .holding(key)
-            return listening ? [] : [.listen]
+        case .pressing(let key, let since, let pid):
+            state = .holding(key, since: since)
+            return pid == nil ? [] : [.listen]
         case .handsFree, .stopping:
             state = .idle
             return [.finish]
