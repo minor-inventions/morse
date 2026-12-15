@@ -2,12 +2,12 @@
 status: accepted
 date: 2026-12-15
 deciders: [Savi]
-note: "Savi chose Allo throughout Morse after comparing native Mac captures with SF Pro and with Allo on headings alone."
+note: "Savi chose Allo throughout Morse after comparing native Mac captures with SF Pro and with Allo on headings alone. All token, shared component, motion and guard rules from ADR 0061 remain binding."
 area: [ui, brand, dependencies]
 supersedes: [0061]
 extends: [0074]
 related: [0002, 0028, 0036, 0072]
-code: [App/Look.swift, App/Fonts/, App/Info.plist, App/HistoryRow.swift, App/StatusView.swift, App/Control/, Packages/MorseKit/Sources/MorseOverlay/, project.yml, docs/design/system.md]
+code: [App/Look.swift, App/Fonts/, App/Info.plist, App/HistoryRow.swift, App/StatusView.swift, App/Control/, Packages/MorseKit/Sources/MorseOverlay/, project.yml, docs/design/system.md, App/LookParts.swift, scripts/guards.sh, scripts/design-literals.txt, Packages/MorseKit/Sources/MorseCore/PillMotion.swift, Packages/MorseKit/Sources/MorseOverlay/MarkStyle.swift, Packages/MorseKit/Sources/MorseOverlay/CanvasTheme.swift]
 ---
 
 # 78. Use Allo throughout Morse

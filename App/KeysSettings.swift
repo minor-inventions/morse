@@ -13,7 +13,6 @@ struct ShortcutsSettings: View {
         Form {
             Section {
                 ActionKeys(model: model, action: .dictate)
-                    .disabled(model.shortcutEditorBusy)
             } header: {
                 Text("Dictation")
             } footer: {
@@ -37,7 +36,6 @@ struct ShortcutsSettings: View {
             }
             Section {
                 ActionKeys(model: model, action: .ask)
-                    .disabled(model.shortcutEditorBusy)
                 if model.wakeTesting {
                     SwitchRow("Listen for “\(WakeModel.bundled.shown)”", isOn: $model.wakeWord)
                         .disabled(!model.assistant.isOn)
@@ -93,7 +91,6 @@ struct ShortcutEditor: View {
         VStack(alignment: .leading, spacing: Look.Space.x12) {
             Text(title + " shortcut").font(Look.section).accessibilityAddTraits(.isHeader)
             ActionKeys(model: model, action: action)
-                .disabled(model.shortcutEditorBusy)
             Text(
                 model.shortcutEditorBusy
                     ? "Finish the current task to change shortcuts."
@@ -118,6 +115,10 @@ struct ActionKeys: View {
     @State private var conflict: String?
 
     var body: some View {
+        fields.disabled(model.shortcutEditorBusy)
+    }
+
+    @ViewBuilder private var fields: some View {
         let keys = action == .dictate ? $model.keys : $model.askKeys
         let refuse = model.refusal(for: action)
         LabeledContent("Keys") {

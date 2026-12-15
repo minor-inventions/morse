@@ -119,7 +119,11 @@ struct HomeView: View {
         // Dictionary is a page of this window: coming back here reads the file again.
         .task { hasOwnWords = !AppDefaults.dictionary.words.load().entries.isEmpty }
         .task {
-            guard scope == .questions, !AppDefaults.snapshotting, model.assistant.pausedSelection != nil else { return }
+            guard scope == .questions, !AppDefaults.snapshotting, let choice = model.assistant.pausedSelection else {
+                return
+            }
+            let item = choice.connection.item
+            if item.agent { await model.providers.discover(only: item) }
             await model.library.refresh()
         }
         .task(id: copyRevision) {

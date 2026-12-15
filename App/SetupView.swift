@@ -118,7 +118,9 @@ struct SetupView: View {
                 if !compact { Spacer(minLength: 0) }
                 ShortcutField(
                     shortcut: model.keys.separate ? $model.keys.hold : $model.keys.one, monitor: model.keyMonitor,
-                    refuse: model.refusal(for: .dictate))
+                    refuse: model.refusal(for: .dictate)
+                )
+                .disabled(model.shortcutEditorBusy)
             }
             Hairline()
             TextEditor(text: triedText())

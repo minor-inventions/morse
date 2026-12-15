@@ -71,8 +71,14 @@ public enum CleanupGate {
             }
             let retained = proposed.dropLast(replacement.count)
             guard retained.starts(with: fixed), before.starts(with: retained) else { return false }
-            if marker.isRestart { return retained.elementsEqual(fixed) }
             let dropped = before.dropFirst(retained.count)
+            if marker.isRestart {
+                // A second subject is enough to try cleanup, never proof that
+                // a complete clause can go. Require a dangling “...ing to”.
+                return retained.elementsEqual(fixed) && marker.word(-1) == "to"
+                    && marker.word(-2)?.hasSuffix("ing") == true
+                    && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
+            }
             if phrase == "scratch that" || phrase == "never mind" { return !dropped.isEmpty }
             // A short substitution may replace “at 3” with “at 4”. It cannot
             // silently reverse an instruction by swallowing its negation.

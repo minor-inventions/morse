@@ -254,7 +254,7 @@ struct AppIcon: View {
         .accessibilityHidden(true)
     }
 
-    @MainActor static func image(_ id: String?) -> NSImage? {
+    @MainActor private static func image(_ id: String?) -> NSImage? {
         guard let id else { return nil }
         if let cached = cache[id] { return cached }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }

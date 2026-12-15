@@ -24,6 +24,8 @@ in the menu and beta enrollment in Settings. Keep destination icons on recent wo
 
 When Settings opens, check the installed Codex and Claude Code CLIs with
 `codex login status` and `claude auth status`. Use the exit status and, for Codex, verify that the CLI reports a ChatGPT login.
+When the Assistant tab opens with a paused agent, check only that agent.
+A saved model name alone cannot establish a login after relaunch.
 Keep only the result in memory. A launch failure or timeout leaves the last
 confirmed status and catalog intact. A signed-out agent with no saved model
 belongs in Add provider.

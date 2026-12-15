@@ -154,11 +154,11 @@ public final class ProviderSettings {
     }
 
     public func problem(_ item: ProviderItem, checkingAssistant: Bool = true) -> String? {
-        if detected[item] == .missing { return "Not installed" }
+        if detected[item] == .missing { return ProviderIssue.install.message }
         if let key = account(item), rejected.contains(key) { return "Key rejected" }
         if case .chatGPT(let id?) = item {
             switch profile(.chatGPT(id))?.status {
-            case nil, .signedOut, .denied: return "Sign in again"
+            case nil, .signedOut, .denied: return ProviderIssue.signIn.message
             case .limited: return "Plan limit reached"
             case .needsPermission: return "Enable plan access"
             case .ready: break
@@ -298,7 +298,8 @@ public final class ProviderSettings {
         case .anthropic: return canUse(.anthropic)
         case .chatGPT:
             guard profile(source.item)?.status == .ready else { return false }
-        case .antigravity, .claudeCode, .codex: break
+        case .antigravity, .claudeCode, .codex:
+            guard hasAgentLogin(source.item) else { return false }
         }
         if let models = catalogs[source] { return models.contains { $0.id == choice.modelID } }
         return assistant.model(for: source) == choice.modelID

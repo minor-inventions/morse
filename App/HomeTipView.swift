@@ -1,8 +1,7 @@
 import MorseCore
 import SwiftUI
 
-/// Home's one tip: a few quiet words where they don't cover the history, and a way to close it
-/// for good (HomeTips).
+/// A tip can be dismissed for good without hiding any dictations.
 struct HomeTipView: View {
     let tip: HomeTip
     let place: HomeTips.Place
@@ -45,7 +44,6 @@ struct HomeTipView: View {
             .fixedSize()
     }
 
-    /// The shortcut is already at the top of Home. Show one example here.
     private func words(short: Bool) -> some View {
         VStack(alignment: .leading, spacing: Look.Space.x6) {
             switch tip {

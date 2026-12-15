@@ -59,6 +59,10 @@ for both gestures or a different one for each. If a saved key is now taken,
 Morse leaves that field empty so you can choose a replacement.
 **Settings → Shortcuts** has both editors and the Control Mac shortcut.
 
+If you paused an assistant that uses Codex or Claude Code, the Assistant tab
+checks that app’s sign-in on this Mac before you resume. If Morse can’t confirm
+the account, choose the model again in Settings.
+
 The first time you turn Assistant on, choose a model. If the saved model is
 still available, you can turn Assistant back on with the same switch. Morse
 asks you to review a required voice download or wake-word listening first.

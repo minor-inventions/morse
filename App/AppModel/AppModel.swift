@@ -63,7 +63,7 @@ final class AppModel {
     var codingReviews: [UUID: CodingReview] = [:]
     @ObservationIgnored var guidance = GuidanceSession()
     var status = "Getting ready…"
-    /// Home and the popover: the last week of what you said, read back at launch
+    /// Dictation and the popover share a week of history, read back at launch
     /// (docs/adr/0013-local-history.md).
     var historyClearFailures = 0
     var recent = RecentDictations()
@@ -74,8 +74,8 @@ final class AppModel {
         : .standard
     /// Preferences key for the history switch.
     static let historyKey = "keepHistory"
-    /// Home's switch: keep the last week on this Mac. On by default. Off deletes the file;
-    /// this run's dictations stay listed until Morse quits.
+    /// History retention is independent of the Dictation and Assistant switches.
+    /// Turning retention off deletes the file. New entries stay listed until Morse quits.
     var keepHistory: Bool {
         didSet {
             guard keepHistory != oldValue else { return }
@@ -367,13 +367,13 @@ final class AppModel {
 
     /// Preferences key: the setup screen has opened once, so it never opens by itself again.
     static let setupShownKey = "setupShown"
-    /// The Morse window shows the setup screen in place of Home and the settings.
+    /// Setup temporarily replaces the sidebar and its pages in the Morse window.
     var setupOpen = false
 
     #if DEBUG
         /// Snapshots only: a dictation to show, and words already picked to fix.
         @ObservationIgnored var snapshotPick: (from: Int, to: Int, typed: String)?
-        /// Snapshots only: dictations to show on Home, and which row is selected.
+        /// Sample dictations and the selected row for snapshots.
         @ObservationIgnored var snapshotHomeSelection: Int?
         @ObservationIgnored var snapshotHomeAppID: String?
         /// Snapshots only: the popover row to start on, and whether it shows as copied

@@ -68,6 +68,9 @@ struct HomeHeader: View {
         }
         .font(empty ? Look.reading : Look.body)
         .foregroundStyle(empty && active ? Look.ink : Look.windowHint)
+        .overlayPreferenceValue(ShortcutNote.self, alignment: .topLeading) { note in
+            note?.label.fixedSize().offset(y: Look.Space.x24 + Look.Space.x4).allowsHitTesting(false)
+        }
         .popover(isPresented: $editing, arrowEdge: .bottom) {
             ShortcutEditor(model: model, action: action, title: page.title)
         }
@@ -82,11 +85,5 @@ struct HomeHeader: View {
         .font(empty ? Look.rowTitle : Look.label)
         .foregroundStyle(Look.ink)
         .disabled(model.shortcutEditorBusy)
-    }
-
-    static func use(_ keys: KeyBindings, tapFirst: Bool = false) -> (verb: String, key: String)? {
-        let hold = keys.holdKey.map { ("Hold", $0.label) }
-        let tap = keys.tapKey.map { ("Tap", $0.label) }
-        return tapFirst ? tap ?? hold : hold ?? tap
     }
 }

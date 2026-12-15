@@ -272,6 +272,7 @@ struct KeyCap: View {
 }
 
 struct KeySurface: ViewModifier {
+    var highlighted = false
     @Environment(\.pixelLength) private var pixel
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -280,13 +281,18 @@ struct KeySurface: ViewModifier {
             .background(Look.paper2, in: .rect(cornerRadius: Look.Radius.sm))
             .overlay {
                 RoundedRectangle(cornerRadius: Look.Radius.sm)
-                    .strokeBorder(contrast == .increased ? Look.quiet : Look.rule, lineWidth: pixel)
+                    .strokeBorder(
+                        highlighted ? Look.accentText : (contrast == .increased ? Look.quiet : Look.rule),
+                        lineWidth: highlighted ? Look.Space.x2 : pixel
+                    )
+                    .allowsHitTesting(false)
             }
             .overlay(alignment: .bottom) {
                 // The key's front edge.
                 UnevenRoundedRectangle(bottomLeadingRadius: Look.Radius.sm, bottomTrailingRadius: Look.Radius.sm)
-                    .fill(Look.rule)
+                    .fill(highlighted ? Look.accentText : Look.rule)
                     .frame(height: Look.Space.x2)
+                    .allowsHitTesting(false)
             }
     }
 }

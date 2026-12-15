@@ -56,10 +56,7 @@ struct HistoryRow: View {
     /// Where it went, and what you can do with it.
     private var meta: some View {
         HStack(spacing: Look.Space.x6) {
-            if let icon = AppIcon.image(entry.bundleID) {
-                Image(nsImage: icon).resizable().frame(width: Look.Space.x16, height: Look.Space.x16)
-                    .accessibilityHidden(true)
-            }
+            AppIcon(bundleID: entry.bundleID)
             Text(entry.app.isEmpty ? "Unknown app" : entry.app)
                 .font(Look.detailLabel)
                 .lineLimit(1)

@@ -21,9 +21,13 @@ extension ProviderSettings {
         return issues[item]
     }
 
-    /// Only while Settings is open. Use the CLI's status command, never its login files or models API.
-    public func discover() async {
-        await discover { await Self.presence(of: $0) }
+    /// Settings checks installed agents. Assistant checks just its paused agent.
+    /// Use local status commands, never login files or a model request.
+    public func discover(only item: ProviderItem? = nil) async {
+        await discover { agent in
+            if let item, agent != item { return .unknown }
+            return await Self.presence(of: agent)
+        }
     }
 
     /// A local status check can establish a login without fetching a model list.

@@ -21,7 +21,7 @@ struct MorseApp: App {
             MainView(model: model, updates: updates)
         }
         .commands { SettingsCommand() }
-        // Room for Home's last-7-days column beside the history (HomeColumn), and it still fits
+        // Room for the weekly summary beside the dictations, while still fitting
         // a 13" MacBook Air (1470x956 points) with the Dock showing.
         .defaultSize(width: 1100, height: 720)
         .windowResizability(.contentMinSize)

@@ -147,13 +147,17 @@ struct DefaultsReview: View {
             }
         }
         guard !Task.isCancelled else { return }
-        let options = single.map { [$0] } ?? settings.recommended(from: item)
+        let options = offered
         guard !options.isEmpty else { issue = "There are no compatible models for this account."; return }
         proposals = options.filter { model.current($0.task) != $0 }.map { SelectionReview($0, model: model) }
     }
 
+    private var offered: [ProviderChoice] {
+        single.map { [$0] } ?? settings.recommended(from: item)
+    }
+
     private func apply() {
-        let current = single.map { [$0] } ?? settings.recommended(from: item)
+        let current = offered
         guard let changes = plan.validated(using: settings), let proposals, changes.allSatisfy(current.contains),
             changes.allSatisfy({ proposals.contains(SelectionReview($0, model: model)) })
         else {

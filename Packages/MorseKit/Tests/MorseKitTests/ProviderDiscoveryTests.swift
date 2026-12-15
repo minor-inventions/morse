@@ -150,6 +150,26 @@ import Testing
         #expect(presence == (response == "Logged in using ChatGPT" ? .signedIn : .installed))
     }
 
+    @Test("A paused CLI model needs evidence of sign-in after relaunch")
+    func pausedLogin() async throws {
+        let store = ProviderFixture()
+        let settings = store.providers
+        let choice = ModelSelection(connection: .codex, modelID: "one")
+        try await settings.load(.codex) { [.init(id: choice.modelID, name: "One")] }
+        try #require(settings.select(choice))
+        settings.assistant.pause()
+        let reopened = store.reopen()
+        let saved = try #require(reopened.assistant.pausedSelection)
+        #expect(saved == choice)
+        #expect(!reopened.select(saved))
+        await reopened.discover { _ in .unknown }
+        #expect(!reopened.canUse(saved))
+        await reopened.discover { _ in .installed }
+        #expect(!reopened.select(saved) && !reopened.assistant.isOn)
+        await reopened.discover { $0 == .codex ? .signedIn : .missing }
+        #expect(reopened.select(saved) && reopened.assistant.selection == choice)
+    }
+
     @Test("A later failed login check hides stale models without picking a different assistant")
     func staleLogin() async throws {
         let store = ProviderFixture()
