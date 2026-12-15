@@ -127,14 +127,18 @@ timed out on its first beta, and Savi doesn't want to pursue it. Option (a) cove
 
 ### Secrets in history
 
-- A pattern scan of all 676 commits on every local and remote ref, run locally with
+- A pattern scan of all commits on every local and remote ref, run locally with
   `git grep` (OpenAI, Anthropic, GitHub, AWS, Slack, Google, Groq key shapes, JWTs, PEM
   private keys), found nothing. The only key-like string is the test fixture
   `sk-fish-test-0123456789` in `FishAudioVoiceTests.swift`.
 - No `.p12`, `.p8`, `.pem`, `.key`, `.env` or keychain file was ever committed.
-- **Not yet run: gitleaks or trufflehog.** Neither is installed, and installing one needs
-  Savi's OK. Run `gitleaks git --redact -v .` over a full clone before flipping visibility;
-  it catches generic high-entropy strings the patterns above miss.
+- gitleaks 8.30.1 (Homebrew), run locally with `--redact` over every branch and all 163
+  pull request heads (575 commits), found 2 hits, both one test fixture:
+  rule `generic-api-key`, `Tools/speech-bench/CloudBench/Tests/CloudBenchTests/TranscriberTests.swift`
+  line 7, commits 400e255 and 7250a85 (#117). It's the constant `secret`, documented as "a key
+  that must never show up in anything the bench prints", a made-up value with `test` in it
+  that the test checks stays out of the output. Not a real key. The `git grep` scan above
+  agrees.
 
 ### Personal information
 
@@ -225,9 +229,9 @@ fork PRs get no secrets. The pre-push hook keeps running the signed check on Sav
 Go public, build betas on `xcode-27` with the newest 27.x it has, and move to 27.3 when the
 image gets it. About a day of work, most of it Savi's clicks.
 
-1. **Hygiene, before anything changes (about 1 hour, agent plus Savi).** Install and run
-   gitleaks over a full clone; Savi skims the `pr-assets` images; decide on the
-   job-interviews line and the commit email.
+1. **Hygiene, before anything changes (under an hour, Savi).** Gitleaks is done and clean.
+   Savi skims the `pr-assets` images and decides on the job-interviews line and the commit
+   email.
 2. **Lock down while still private (about 30 minutes, Savi in GitHub settings).** Move the
    seven secrets into `beta-release`; confirm `RELEASES_TOKEN` is fine-grained; add
    required reviewers to `beta-release` if he wants a second click before publishing;
