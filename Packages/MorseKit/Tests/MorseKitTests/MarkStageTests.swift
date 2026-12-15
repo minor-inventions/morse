@@ -1,4 +1,5 @@
 import AppKit
+import Synchronization
 import Testing
 
 @testable import MorseAgent
@@ -245,6 +246,16 @@ final class FakeDrawing: Drawing {
         }
     }
 
+    /// Finds the thing only once the test opens the gate: "too late" by order, not by clock.
+    final class Gate: Sendable { let isOpen = Mutex(false) }
+    struct GatedResolver: Resolver {
+        let gate: Gate
+        func locate(_ reference: Reference, in scene: MorseLocator.Scene) async -> Located? {
+            while !gate.isOpen.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(5)) }
+            return Located(CGRect(x: 10, y: 10, width: 40, height: 20), confidence: 1, resolver: "gated")
+        }
+    }
+
     @Test("A mark found a moment after its sentence started is still drawn, while that sentence plays")
     func lateButInTime() async throws {
         let drawing = FakeDrawing()
@@ -267,10 +278,11 @@ final class FakeDrawing: Drawing {
         let drawing = FakeDrawing()
         let output = Queue()
         let ears = Ears()
+        let gate = Gate()
         let turn = AssistantTurn(
             assistant: Writer(pieces: [#"Open the [[circle "File menu"]]File menu. Then Share."#]), voice: ears,
             output: output, provider: "Fake", drawing: drawing,
-            locator: Locator(resolvers: [SlowResolver(delay: .milliseconds(400))], threshold: 0.7))
+            locator: Locator(resolvers: [GatedResolver(gate: gate)], threshold: 0.7))
         let running = Task { await turn.run(Question(text: "Where?", screen: Self.screen)) }
         // Both sentences go to the voice without waiting for the mark (waited for, not slept
         // for: a fixed sleep failed on a busy Mac).
@@ -278,8 +290,10 @@ final class FakeDrawing: Drawing {
         #expect(ears.said.withLock { $0 } == ["Open the File menu.", "Then Share."])
         output.next()
         output.next()
+        // Found only now, after both sentences played (a fixed 400 ms lookup lost this race
+        // on GitHub's slower virtual Macs). The turn waits for the lookup before it ends.
+        gate.isOpen.withLock { $0 = true }
         let answer = await running.value
-        try await Task.sleep(for: .milliseconds(450))
         #expect(!drawing.calls.contains { if case .show = $0 { true } else { false } })
         #expect(answer.marks == 0 && answer.droppedMarks == 1)
     }
