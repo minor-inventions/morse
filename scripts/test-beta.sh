@@ -49,7 +49,7 @@ printf '    "%s"\n' "$HOME/Library/Keychains/login.keychain-db" \
     "$HOME/Library/Keychains/morse-release.keychain-db" \
     "$fake/tmp/morse-release.abc123/beta.keychain-db" \
     "/gone/morse-release.zzz999/beta.keychain-db" >"$fake/list"
-FAKE=$fake PATH="$fake/bin:$PATH" TMPDIR="$fake/tmp" GITHUB_WORKSPACE="$fake/work" \
+FAKE=$fake PATH="$fake/bin:$PATH" RUNNER_TEMP="$fake/tmp" GITHUB_WORKSPACE="$fake/work" \
     scripts/beta-runner-clean.sh >/dev/null
 [[ "$(grep -c . "$fake/list")" == 2 ]] && grep -q 'Keychains/morse-release.keychain-db' "$fake/list" &&
     ! grep -q beta.keychain-db "$fake/list" || { echo "Runner cleanup left the wrong keychains"; cat "$fake/list"; exit 1; }

@@ -33,6 +33,10 @@ Ctrl-C here, or a dropped connection, stops the check on the host too, or takes 
 the queue. A lock left by a check that was killed is noticed and taken over. Nothing goes
 anywhere but your own Mac, over SSH.
 
+The MacBook that is the check host also builds betas, as a self-hosted GitHub Actions
+runner in its own folder, `~/actions-runner-morse` ([beta-runner.md](beta-runner.md)). A
+beta runs at background priority, so a check there goes first.
+
 ## Setting one up
 
 On the check host (once):

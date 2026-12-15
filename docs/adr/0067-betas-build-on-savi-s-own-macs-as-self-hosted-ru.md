@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: proposed
 date: 2026-12-14
 deciders: [Savi, coordinator]
 area: [release, process]
@@ -34,12 +34,22 @@ ADR 0048 and 0059 set them.
   Mac while a job runs could sign and publish a bad update that every beta and stable
   copy would install. A runner Mac is therefore as sensitive as the release keychain: it
   belongs to someone with merge rights, stays at its owner's desk, has FileVault on, and
-  runs only this one runner. A second risk is new with self-hosting: any workflow on any
+  runs no other runner. A second risk is new with self-hosting: any workflow on any
   branch that asks for these labels runs on that Mac as its user, without the secrets
   (the environment still only serves `main`) but with everything else that user can
   reach. Only people and agents with write access can push a branch, and
-  `scripts/guards.sh` fails any workflow other than `beta.yml` that names `self-hosted`
-  or `morse-beta`, so an agent can't add one by accident.
+  `scripts/guards.sh` fails any workflow other than `beta.yml` whose `runs-on` names one
+  of the runner's labels or is an expression. That catches an agent's mistake, not
+  someone set on getting around it.
+- **Known gap: the check host.** The MacBook is also the `just check` host, so agents'
+  checks, `run` and `install` run branch code there as `savi` over SSH. While
+  `--beta-sign` runs, the decrypted `.p12`, the Sparkle key and the temporary keychain
+  sit in the runner's temp folder, readable by that same user, and the temporary
+  keychain is in that user's keychain search list. For those minutes, ADR 0015's promise
+  (an agent can't sign without Savi's password) doesn't hold on that Mac. The fix is to
+  run the runner as its own macOS user, kept logged in in the background (fast user
+  switching), so nothing `savi` runs can read its files. This ADR stays proposed until
+  Savi either accepts the gap or picks the separate user.
 - **Nothing persists.** `release.sh --beta-sign` makes a temporary keychain and key
   files in its own temp folder and deletes both from an `EXIT` trap, which INT, TERM and
   HUP reach too, so a failure or a cancel cleans up. The job points `TMPDIR` at the
@@ -47,17 +57,22 @@ ADR 0048 and 0059 set them.
   step and again as its last, whatever happened: it drops any leftover beta keychain from
   the search list and deletes it, removes leftover temp folders, and deletes the build
   products (`.build`, the generated project) from the checkout. The checkout itself is
-  what the runner keeps between jobs. No artifacts, no caches. Savi's release keychain
-  is never touched: the beta path never names it.
+  what the runner keeps between jobs. No artifacts and no caches of ours; Xcode's and
+  SwiftPM's per-user caches fill as they do for any build on that Mac, and hold no keys.
+  Savi's release keychain is never touched: the beta path never names it. The build and
+  signing steps `exec` into `release.sh`, so a cancel's signal reaches its trap; a kill
+  that skips the trap is what the cleanup script is for. Don't run a local
+  `just release` while a beta signs: the temporary keychain is in the search list then,
+  and `release-keychain.sh verify` would object.
 - **No collisions.** The runner works in its own folder (`~/actions-runner-morse`), never
   in `~/morse-check`, and builds with a derived-data path inside its checkout. It never
   launches Morse, so it doesn't need the app lock. Build and signing run at background
   priority (`taskpolicy -b`) and keep the Mac awake (`caffeinate -i`), so a `just check`
   on the same Mac goes first and the Mac stays usable. One beta job runs at a time; a
-  newer push replaces a waiting one.
+  newer push replaces a push still waiting, and manual runs queue apart from pushes.
 - **Pinned Xcode.** The job's first real step fails unless `xcodebuild -version` is the
-  pinned one, and fails with the fix if XcodeGen or the Metal toolchain is missing. It
-  installs nothing on the Mac.
+  pinned one, and fails with the fix if XcodeGen or the Metal toolchain is missing, or if
+  the runner isn't in a login (Aqua) session. It installs nothing on the Mac.
 - **No runner online.** The job waits in the queue. GitHub fails it after 24 hours
   waiting. When the Mac comes back, the newest waiting push builds; skipped commits get
   no beta of their own, and the next one includes them.

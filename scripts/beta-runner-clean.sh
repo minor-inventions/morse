@@ -7,8 +7,9 @@
 #   - a beta keychain (…/morse-release.XXXXXX/beta.keychain-db) still in the user's keychain
 #     search list or on disk is deleted, and a search-list entry whose file is gone is dropped.
 #     Savi's release keychain (~/Library/Keychains/morse-release.keychain-db) never matches;
-#   - release.sh temp folders in the runner's per-job temp folder (beta.yml points TMPDIR
-#     there) are deleted;
+#   - release.sh temp folders in the runner's per-job temp folder ($RUNNER_TEMP; beta.yml
+#     points TMPDIR there) are deleted. Only there: never the user's own temp folder, where
+#     a local `just release` may be running;
 #   - the build products in the checkout (.build, the generated Morse.xcodeproj) are deleted.
 #     The checkout itself is what the runner keeps between jobs.
 set -uo pipefail
@@ -34,7 +35,7 @@ if ((dropped && ${#keep[@]})) && security list-keychains -d user | grep -q 'mors
     security list-keychains -d user -s "${keep[@]}"
 fi
 
-tmp=${RUNNER_TEMP:-${TMPDIR:-}}
+tmp=${RUNNER_TEMP:-}
 if [[ -n $tmp && -d $tmp ]]; then
     for d in "${tmp%/}"/morse-release.*; do
         [[ -d $d ]] || continue

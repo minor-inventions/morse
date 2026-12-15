@@ -14,7 +14,7 @@ admin of `minor-inventions/morse`, so Savi does the steps below. Agents don't.
 
 A runner Mac holds the signing keys while a beta builds. Whoever controls it then could
 sign an update every copy of Morse would install. So: FileVault on, it stays with its
-owner, and it runs this one runner and nothing else.
+owner, and it runs no other runner.
 
 ## What the Mac needs
 
@@ -106,6 +106,13 @@ runner is idle:
 
 - In Morse with **Get beta updates** on, **Check for Updates…** offers it.
 
+## A known gap
+
+This Mac is also the `just check` host, where agents run branch code as `savi`. For the
+few minutes a beta signs, its keys sit in a temp folder that user can read. ADR 0067
+names the gap and the fix: run the runner as its own macOS user, kept logged in in the
+background. Until Savi decides, the steps below use his own user.
+
 ## What the job leaves on the Mac
 
 Only the runner's checkout of the repository, in `~/actions-runner-morse/_work`. The job
@@ -113,7 +120,7 @@ builds at background priority and keeps the Mac awake while it does. Its first a
 steps run `scripts/beta-runner-clean.sh`, even after a failure or a cancel: it deletes
 the temporary keychain (should `release.sh` not have), its temp folder, and the build
 (`.build`, the generated project). It never touches the release keychain or your login
-keychain's contents. A beta and a `just check` on the same Mac don't share folders; the
+keychain's contents. Don't run a local `just release` while a beta is signing. A beta and a `just check` on the same Mac don't share folders; the
 check goes first.
 
 ## Stopping or removing it
@@ -124,8 +131,9 @@ Pause betas without unregistering:
 cd ~/actions-runner-morse && ./svc.sh stop
 ```
 
-`./svc.sh start` resumes. Pushes in between wait in the queue (up to 24 hours; after
-that the newest push still builds when the next one comes).
+`./svc.sh start` resumes. While it's stopped, only the newest push waits in the queue
+(earlier ones are dropped, and their changes come with it), for up to 24 hours. After
+that, the next merge builds a beta again.
 
 Remove it for good: on the Runners page, open the runner, **Remove**, and copy the
 removal token it shows. Then:
