@@ -13,8 +13,7 @@
 // the app as seen from outside, where Morse sorted the app (terminal, editor, chat or
 // prose) and whether it saw a password field, then Morse's own trace per span.
 //
-// Needs: Morse's key set to Left ⌥, and Accessibility for whatever runs this
-// (to press the key and read the field).
+// Needs: Morse's key set to Left ⌥ (checked), and Accessibility for whatever runs this.
 //
 // Usage: just live-test, or swiftc -o .build/live-test scripts/live-test/*.swift, then
 //        .build/live-test <Morse.app> [--runs N] [--mode hold|tap|both] [--quiet] [--speakers]
@@ -97,11 +96,9 @@ guard AXIsProcessTrusted() else {
     print("This needs Accessibility (to press the key and read the field) for the app running it.")
     exit(1)
 }
-// The script presses Left ⌥; with any other dictation key every run comes back empty.
-guard let keys = UserDefaults(suiteName: "fyi.savi.morse")?.data(forKey: "dictateKeys"),
-    String(decoding: keys, as: UTF8.self).contains("\"leftOption\"")
-else {
-    print("Morse's dictation key here isn't Left ⌥, which this script presses. Set it in Morse's Settings → Shortcuts.")
+let keys = UserDefaults(suiteName: "fyi.savi.morse")?.data(forKey: "dictateKeys") ?? Data()
+guard String(decoding: keys, as: UTF8.self).contains("\"leftOption\"") else {  // the key it presses
+    print("Morse's dictation key here isn't Left ⌥, which this script presses. Set it in Settings → Shortcuts.")
     exit(1)
 }
 
