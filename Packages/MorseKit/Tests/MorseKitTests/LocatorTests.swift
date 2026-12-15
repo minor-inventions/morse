@@ -97,7 +97,9 @@ import Testing
         #expect(await locate(Reference(element: 99)) == nil)
     }
 
-    @Test("Text Accessibility didn't place is found by reading the picture, just the words named")
+    @Test(
+        "Text Accessibility didn't place is found by reading the picture, just the words named",
+        .disabled(if: HostedRunner.isActive, "Vision reads no text on GitHub's virtual Macs"))
     func readsThePicture() async throws {
         let lines = [
             "$ git push origin main", "error: Permission denied (publickey).",
@@ -120,7 +122,9 @@ import Testing
         #expect(await Locator.standard.locate(Reference("Connection refused"), in: scene).found == nil)
     }
 
-    @Test("A few words inside a big text element, with its number: the line, not the whole element")
+    @Test(
+        "A few words inside a big text element, with its number: the line, not the whole element",
+        .disabled(if: HostedRunner.isActive, "Vision reads no text on GitHub's virtual Macs"))
     func numberOfAContainer() async throws {
         let lines = ["$ git push origin main", "error: Permission denied (publickey)."]
         let text = Screen.Element(
@@ -160,9 +164,12 @@ import Testing
         // "Save", at 680–760 × 10–34 in the window: in the 800-pixel copy, the same numbers.
         let found = try #require(await locate(Reference(pixel: CGPoint(x: 720, y: 22)), screen))
         #expect(found.rect == Self.screen.elements[2].frame)
-        // The text is read off the full-size picture.
-        let scene = await Scene.prepare(screen)
-        #expect(scene.lines.contains { $0.text.contains("Export settings") })
+        // The text is read off the full-size picture (not on GitHub's virtual Macs, where
+        // Vision reads none).
+        if !HostedRunner.isActive {
+            let scene = await Scene.prepare(screen)
+            #expect(scene.lines.contains { $0.text.contains("Export settings") })
+        }
         // With Set-of-Mark on, the numbered copy goes as drawn: shrunk, its tags couldn't be read.
         screen.numbered = NumberedPicture.draw(screen)
         screen.shrinkForBrain(longestSide: 800)

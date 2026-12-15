@@ -179,7 +179,9 @@ private let morseMatcher = NearMisses(names: morseNames)
         }
     }
 
-    @Test("Matching against a whole project's names is quick")
+    @Test(
+        "Matching against a whole project's names is quick",
+        .disabled(if: HostedRunner.isActive, "GitHub's virtual Macs are slower than any Mac Morse runs on"))
     func speed() {
         let matcher = morseMatcher
         let sentence = "open app modal dot switch and check the parapet speech actor, then run the tests again"

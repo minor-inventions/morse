@@ -45,7 +45,10 @@ ADR 0048 and 0059 set them. ADR 0068's runner setup script is gone with the runn
   same runner, with `contents: read`, no secrets and no environment. A newer push cancels
   the run it replaces. It can't run the signed build: that needs Savi's Apple Development
   identity, and a fork's pull request gets no secrets. The pre-push hook, which runs the
-  signed check on a maintainer's Mac, stays as it is.
+  signed check on a maintainer's Mac, stays as it is. Three tests skip on GitHub's
+  virtual Macs (`HostedRunner` in the tests): two read text off a picture with Vision, which
+  reads none there, and one holds matching to a real Mac's speed. The pre-push hook still
+  runs them.
 - **No self-hosted runners.** Anyone can open a pull request on a public repository, and a
   workflow it adds can ask for any runner label. So no workflow uses a self-hosted runner:
   `scripts/guards.sh` fails any `runs-on` that names `self-hosted`, is a list, a group or
