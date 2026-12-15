@@ -46,7 +46,7 @@ struct SetupView: View {
             .padding(.horizontal, inset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(Look.paper)
+        .background(Look.surface)
         .foregroundStyle(Look.ink)
         .toolbar(removing: .title)
         .task {
@@ -68,12 +68,12 @@ struct SetupView: View {
                 .accessibilityLabel("Morse")
 
             Text(setup.heading)
-                .font(compact ? Look.display : .largeTitle.weight(.semibold))
+                .font(compact ? Look.display : Look.hero)
                 .tracking(Look.displayTracking)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, compact ? 8 : 12)
-            VStack(alignment: .leading, spacing: compact ? 10 : 20) {
+            VStack(alignment: .leading, spacing: compact ? Look.Space.x12 : Look.Space.x20) {
                 Hairline()
                 Line(
                     compact: compact, symbol: "mic", name: "Microphone",
@@ -114,7 +114,7 @@ struct SetupView: View {
             let layout =
                 compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
             layout {
-                Text("Your key").font(.headline)
+                Text("Your key").font(Look.bodyStrong)
                 if !compact { Spacer(minLength: 0) }
                 ShortcutField(
                     shortcut: model.keys.separate ? $model.keys.hold : $model.keys.one, monitor: model.keyMonitor,
@@ -127,14 +127,14 @@ struct SetupView: View {
                 .scrollContentBackground(.hidden)
                 .focused($trying)
                 .accessibilityLabel("Try it")
-                .padding(.horizontal, -5)
+                .padding(.horizontal, -5)  // guard-ok: undoes NSTextView's 5 pt inset
                 .overlay(alignment: .topLeading) {
                     if triedText().wrappedValue.isEmpty {
                         Text(Setup.tryIt(key: model.holdKey, download: download))
                             .font(Look.reading)
                             .foregroundStyle(Look.quiet)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.leading, 5)
+                            .padding(.leading, 5)  // guard-ok: NSTextView's own 5 pt text inset
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
