@@ -23,7 +23,7 @@ struct AssistantSettingsView: View {
 
             if settings.isOn && !settings.spokenQuestionsOnly {
                 SwiftUI.Section {
-                    Toggle("Also send a picture of the window", isOn: $settings.seesPictures)
+                    SwitchRow("Also send a picture of the window", isOn: $settings.seesPictures)
                 } footer: {
                     note(
                         "When you ask or check a walkthrough step, your assistant gets the front window’s text. Morse skips private screens. Pictures help with charts and require Screen Recording."
@@ -32,7 +32,7 @@ struct AssistantSettingsView: View {
             }
             if model.assistantMayAct { SearchSettingsSection(settings: settings, open: open) }
         }
-        .formStyle(.grouped)
+        .formStyle(.hairline)
         .onChange(of: settings.seesPictures) { _, on in
             // Asked only now, when the user turns pictures on.
             if on, !ScreenPicture.isAllowed { ScreenPicture.askToAllow() }

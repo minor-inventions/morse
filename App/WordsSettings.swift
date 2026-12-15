@@ -16,21 +16,24 @@ struct WordsSettings: View {
     @State private var newWritten = ""
     @State private var problem: String?
     @FocusState private var newFocused: Bool
+    @FocusState private var sampleFocused: Bool
+    @FocusState private var writtenFocused: Bool
 
     var body: some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: Look.Space.x12) {
                     TextField("Code spelling", text: $sample, prompt: Text(""))
                         .labelsHidden()
                         .textFieldStyle(.plain)
                         .fieldPrompt("Type the words you’d say", label: "Code spelling", when: sample.isEmpty)
                         .accessibilityHint("Type the words you’d say")
                         .font(Look.reading)
+                        .focused($sampleFocused)
                     if let vocabulary, !blank(sample) {
                         Hairline()
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Code spelling").font(.callout).foregroundStyle(Look.quiet)
+                        VStack(alignment: .leading, spacing: Look.Space.x4) {
+                            Text("Code spelling").font(Look.callout).foregroundStyle(Look.quiet)
                             Text(verbatim: vocabulary.list.spell(sample))
                                 .font(Look.reading.weight(.medium))
                                 .foregroundStyle(Look.ink)
@@ -39,9 +42,12 @@ struct WordsSettings: View {
                         }
                     }
                 }
-                .padding(.vertical, 6)
+                // A raised box to type into, like a composer, on the flat page.
+                .padding(Look.Space.x12)
+                .modifier(EditingSurface(focused: sampleFocused))
+                .padding(.vertical, Look.Space.x4)
             } header: {
-                Text("Try a phrase").font(Look.section)
+                Text("Try a phrase")
             }
             Section {
                 ForEach(vocabulary?.words.entries ?? [], id: \.said) { entry in
@@ -52,9 +58,12 @@ struct WordsSettings: View {
                     TextField("What you say", text: $newSaid, prompt: Text(""))
                         .fieldPrompt("What you say", compact: "Spoken", when: newSaid.isEmpty)
                         .focused($newFocused)
+                        .modifier(RowField(focused: newFocused))
                     Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
                     TextField("How it's written", text: $newWritten, prompt: Text(""))
                         .fieldPrompt("How it's written", compact: "Written", when: newWritten.isEmpty)
+                        .focused($writtenFocused)
+                        .modifier(RowField(focused: writtenFocused))
                     Button("Add", action: add)
                         .frame(width: 52)
                         .disabled(blank(newSaid) || blank(newWritten))
@@ -62,7 +71,7 @@ struct WordsSettings: View {
                 .labelsHidden()
                 .onSubmit(add)
             } header: {
-                Text("Your words").font(Look.section)
+                Text("Your words")
             }
             if let fixes = vocabulary?.learned.entries, !fixes.isEmpty {
                 Section {
@@ -79,14 +88,14 @@ struct WordsSettings: View {
                         .textSelection(.enabled)
                     }
                 } header: {
-                    Text("Learned").font(Look.section)
+                    Text("Learned")
                 }
             }
             if let problem {
                 Text(problem).foregroundStyle(Look.danger)
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.hairline)
         .onAppear(perform: reload)
         .onDisappear { sample = "" }
         // Pick up edits made in a text editor, and fixes learned while Settings was open.
@@ -172,8 +181,12 @@ private struct WordRow: View {
     var body: some View {
         HStack {
             TextField("What you say", text: $said).focused($field, equals: .said)
+                .accessibilityLabel("What you say")
+                .modifier(RowField(focused: field == .said))
             Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
             TextField("How it's written", text: $written).fontWeight(.medium).focused($field, equals: .written)
+                .accessibilityLabel("How it's written")
+                .modifier(RowField(focused: field == .written))
             RemoveButton {
                 done = true
                 remove()
