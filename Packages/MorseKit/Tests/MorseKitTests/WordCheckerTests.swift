@@ -19,14 +19,33 @@ import Testing
                 """)
         #expect(ParakeetSpeech.boostTerms(for: list) == ["parakeet speech"])
     }
-}
 
-@Suite struct WordCheckerSafetyTests {
-    @Test("A word checker fix that loses a number is thrown away")
-    func keepsNumbers() {
-        #expect(
-            !ParakeetSpeech.keepsNumbers(from: "kill the server on local host3000", in: "kill the server on local host")
-        )
-        #expect(ParakeetSpeech.keepsNumbers(from: "the parapet speech actor", in: "the parakeet speech actor"))
+    @Test(
+        "The word checker can fix a near miss without replacing a number or a listed file",
+        arguments: [
+            ("kill the server on local host3000", "kill the server on local host", false),
+            ("the parapet speech actor", "the parakeet speech actor", true),
+            ("run core tests dot swift", "run recorder tests dot swift", false),
+            ("run list dot swift", "run word list dot swift", false),
+            ("move café dot js then café dot js", "move café dot js then foo dot js", false),
+            ("move café dot js then list dot swift", "move list dot swift then café dot js", false),
+            ("edit café dot js after parapet speech", "edit café dot js after parakeet speech", true),
+            ("edit café.js after parapet speech", "edit café.js after parakeet speech", true),
+            ("use parapet speech dot swift", "use parakeet speech dot swift", true),
+        ])
+    func keepsMatches(heard: String, proposed: String, allowed: Bool) {
+        let words = WordList(
+            parsing: """
+                core tests dot swift -> CoreTests.swift
+                recorder tests dot swift -> RecorderTests.swift
+                list dot swift -> List.swift
+                word list dot swift -> WordList.swift
+                café dot js -> Café.js
+                dot swift -> .swift
+                speech -> Speech
+                parakeet speech -> ParakeetSpeech
+                parakeet speech dot swift -> ParakeetSpeech.swift
+                """)
+        #expect(ParakeetSpeech.keepsMatches(from: heard, in: proposed, words: words) == allowed)
     }
 }

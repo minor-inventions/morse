@@ -311,22 +311,21 @@ import Testing
         #expect(result.outcome == .paste("open AppModel.swift"))
     }
 
-    @Test("The user's own words win over the project's")
-    func userWordsWin() async throws {
-        let project = WordList(entries: [.init(said: "app model", written: "AppModel")])
-        let mine = WordList(entries: [.init(said: "app model", written: "app_model")])
-        let result = try await Pipeline(speech: FixedSpeech(text: "rename app model"), words: mine)
-            .run(testTone, context: Context(words: project), mode: .dictate)
-        #expect(result.outcome == .paste("rename app_model"))
-    }
-
-    @Test("The project's words win over the starter list, and the user's win over both")
-    func layers() async throws {
-        let starter = WordList(entries: [.init(said: "app model", written: "app model")])
-        let project = WordList(entries: [.init(said: "app model", written: "AppModel")])
-        let pipeline = Pipeline(speech: FixedSpeech(text: "rename app model"), starter: starter)
-        let result = try await pipeline.run(testTone, context: Context(words: project), mode: .dictate)
-        #expect(result.outcome == .paste("rename AppModel"))
+    @Test(
+        "The project overrides the starter spelling and the user's spelling overrides both",
+        arguments: [
+            ("app model -> app model", "", "AppModel"),
+            ("", "app model -> app_model", "app_model"),
+            ("app model -> app model", "app model -> app_model", "app_model"),
+        ])
+    func layers(starter: String, mine: String, expected: String) async throws {
+        let pipeline = Pipeline(
+            speech: FixedSpeech(text: "rename app model"), starter: WordList(parsing: starter),
+            words: WordList(parsing: mine))
+        let context = Context(words: WordList(parsing: "app model -> AppModel"))
+        #expect(ParakeetSpeech.boostTerms(for: pipeline.words(for: context)) == ["app model"])
+        let result = try await pipeline.run(testTone, context: context, mode: .dictate)
+        #expect(result.outcome == .paste("rename " + expected))
     }
 
     @Test("A long starter list never pushes the user's or the project's words out of the word checker")

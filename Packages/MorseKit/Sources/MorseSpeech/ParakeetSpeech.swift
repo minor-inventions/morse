@@ -191,7 +191,7 @@ public actor ParakeetSpeech: SpeechToText {
         if let session = await session(for: words), let timings = result.tokenTimings, !timings.isEmpty,
             session.hasCTCRescoringCandidates(text: text, tokenTimings: timings),
             let rescored = await session.rescore(text: text, tokenTimings: timings, audioSamples: audio),
-            rescored.wasModified, Self.keepsNumbers(from: text, in: rescored.text)
+            rescored.wasModified, Self.keepsMatches(from: text, in: rescored.text, words: words)
         {
             text = rescored.text
         }
@@ -223,11 +223,28 @@ public actor ParakeetSpeech: SpeechToText {
         return session
     }
 
-    /// The checker swaps whole words, so a number stuck to a misheard word
-    /// can go with it ("local host3000" → "local host"). Its fix is only
-    /// kept when every digit survives.
-    static func keepsNumbers(from heard: String, in rescored: String) -> Bool {
-        heard.filter(\.isNumber) == rescored.filter(\.isNumber)
+    /// A whole-word correction can drop a number ("local host3000") or trade
+    /// one project file for another. A suffix like ".swift" alone can still
+    /// belong to a longer name the checker is fixing.
+    static func keepsMatches(from heard: String, in rescored: String, words: WordList) -> Bool {
+        guard heard.filter(\.isNumber) == rescored.filter(\.isNumber) else { return false }
+        func files(_ text: String) -> [String] {
+            let revision = words.revise(text)
+            let written = revision.text as NSString
+            return revision.changes.compactMap { change in
+                let name = written.substring(with: NSRange(change.range))
+                return name.dropFirst().contains(".") ? name : nil
+            }
+        }
+
+        let original = files(heard)
+        guard !original.isEmpty else { return true }
+        var remaining = files(rescored)[...]
+        for file in original {
+            guard let match = remaining.firstIndex(of: file) else { return false }
+            remaining = remaining[(match + 1)...]
+        }
+        return true
     }
 
     /// FluidAudio's defaults favour finding every listed word; in dictation a
@@ -240,11 +257,9 @@ public actor ParakeetSpeech: SpeechToText {
     /// "dot" or "underscore" are left to the spelling step: their pieces
     /// ("create", "swift") are ordinary words the checker would only get wrong.
     public static func boostTerms(for words: WordList) -> [String] {
-        var seen = Set<String>()
         let terms = words.entries.map(\.said).filter { said in
             let parts = said.split(separator: " ")
             return said.count >= 4 && parts.allSatisfy { $0.count > 1 && $0 != "dot" && $0 != "underscore" }
-                && seen.insert(said).inserted
         }
         return Array(terms.suffix(mostBoostTerms))
     }
