@@ -5,6 +5,90 @@ import SwiftUI
 @testable import MorseControl
 
 extension InterfaceTest {
+    /// Delay a real planning turn until a button has interrupted it. Even a
+    /// provider that ignores cancellation must never revive the old request.
+    static func verifyInterruption(on desktop: MacControlDesktop) async throws {
+        let coordinator = ControlCoordinator(desktop: desktop)
+        let display = coordinator.display
+        let bar = FixtureBar(display: display)
+        defer { coordinator.close() }
+        for detached in [true, false] {
+            for keepOpen in [true, false] {
+                display.detached = detached
+                coordinator.present(in: bar)
+                let reply = DeferredStep()
+                let planner = ControlPlanner(name: "Fixture") { _ in await reply.waitForAnswer() }
+                let session = coordinator.session
+                let task = Task { await session.submit("Make this easier to read", local: planner) }
+                defer { reply.finish() }
+                try await wait("a pending plan") { display.busy && reply.waiting }
+                try await Task.sleep(for: .milliseconds(380))
+                bar.update(target: nil)
+                try await bar.press("--geometry", text: "Stop task")
+                try await bar.press(keepOpen ? "Stop task" : "Close Control")
+                guard bar.visible == keepOpen, coordinator.visible == keepOpen,
+                    display.phase == .entry, display.draft.isEmpty, display.title.isEmpty,
+                    session.state == .ready, session.request.isEmpty, !coordinator.voice.recording
+                else { throw Failure.unexpected("An interruption left the wrong session") }
+                if keepOpen {
+                    try await bar.press("--enter", text: "Next command")
+                    try await wait("a fresh draft") { display.draft == "Next command" }
+                }
+                reply.finish()
+                await task.value
+                guard session.state == .ready, display.phase == .entry,
+                    display.draft == (keepOpen ? "Next command" : "")
+                else { throw Failure.unexpected("A late response revived a task or replaced the draft") }
+                if keepOpen {
+                    try bar.escape()
+                    guard !bar.visible, !coordinator.visible else { throw Failure.unexpected("Escape after Stop") }
+                }
+            }
+        }
+        print("Control Stop kept a fresh command available, Close exited and both discarded late results")
+    }
+
+    static func verifyDismissal() async throws {
+        let display = ControlDisplay()
+        display.app = "Editor"
+        var actions: [String] = []
+        display.send = {
+            switch $0 {
+            case .finish: actions.append("finish")
+            case .close: actions.append("close")
+            default: actions.append("unexpected")
+            }
+        }
+        let bar = FixtureBar(display: display)
+        bar.show()
+        defer { bar.hide() }
+        for detached in [true, false] {
+            display.detached = detached
+            display.phase = .entry
+            bar.update(target: nil)
+            try await bar.press("--moving", text: "Speak a command")
+            try await Task.sleep(for: .milliseconds(370))
+            bar.update(target: nil)
+            try await bar.press("--geometry", text: "Speak a command")
+            display.phase = .listening
+            bar.update(target: nil)
+            try await bar.press("--moving", text: "Finish speaking")
+            try await Task.sleep(for: .milliseconds(370))
+            bar.update(target: nil)
+            try await bar.press("--geometry", text: "Finish speaking")
+            try await bar.press("Finish speaking")
+            try await bar.press("Close Control")
+            try bar.escape()
+            try bar.clickClose()
+            try await Task.sleep(for: .milliseconds(80))
+            guard actions == ["finish", "close", "close", "close"] else {
+                throw Failure.unexpected("Finish, Close and Escape were routed as \(actions)")
+            }
+            actions.removeAll()
+        }
+        print("Control recording finishes separately from Close and Escape in both layouts")
+    }
+
     static func verifyRoutine(in window: AXUIElement, on desktop: MacControlDesktop, fixture: String) async throws {
         let coordinator = ControlCoordinator(desktop: desktop)
         let display = coordinator.display
@@ -27,7 +111,10 @@ extension InterfaceTest {
         else { throw Failure.unexpected("The routine reported success too early") }
         let route = desktop.useCua ? "Cua" : "native"
         print("Control routine \(fixture) via \(route) made two verified changes in \(started.duration(to: .now))")
-        try await bar.press("Close Control (Esc)")
+        try await Task.sleep(for: .milliseconds(420))
+        bar.update(target: nil)
+        try await bar.press("--geometry", text: "New command")
+        try await bar.press("Close Control")
         guard !coordinator.visible, !bar.visible else {
             throw Failure.unexpected("Compact close did not dismiss Control")
         }
@@ -39,7 +126,7 @@ extension InterfaceTest {
         display.app = "Editor"
         let view = NSHostingView(rootView: ControlDock(display: display))
         let panel = NSPanel(
-            contentRect: CGRect(x: -30000, y: -30000, width: ControlBar.width, height: 90),
+            contentRect: CGRect(x: -30000, y: -30000, width: ControlDock.width, height: 76),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.alphaValue = 0
         panel.ignoresMouseEvents = true
@@ -49,7 +136,9 @@ extension InterfaceTest {
         defer { panel.orderOut(nil) }
         try await Task.sleep(for: .milliseconds(120))
         let open = view.fittingSize
-        guard open.width == ControlBar.width else { throw Failure.unexpected("The bar began at the wrong width") }
+        guard open.width == ControlDock.width else {
+            throw Failure.unexpected("The bar began at the wrong width")
+        }
         display.phase = .listening
         try await Task.sleep(for: .milliseconds(86))
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, view.fittingSize.width < open.width {
@@ -64,10 +153,40 @@ extension InterfaceTest {
         guard view.fittingSize == open else { throw Failure.unexpected("A late resize hid the editor") }
         display.phase = .busy
         try await wait("compact control") { view.fittingSize.width < listening.width }
-        guard view.fittingSize.height == 42 else { throw Failure.unexpected("The compact bar blocked the desktop") }
+        guard view.fittingSize.height == 42 else {
+            throw Failure.unexpected("The compact bar blocked the desktop")
+        }
         print(
             "Control glass resized from \(Int(open.width)) to \(Int(listening.width)) to \(Int(view.fittingSize.width)) points and handled reversal"
         )
+    }
+
+    static func verifyCommandFocus() async throws {
+        let display = ControlDisplay()
+        display.detached = true
+        display.app = "Editor"
+        let view = NSHostingView(rootView: ControlDock(display: display))
+        let panel = FocusPanel(
+            contentRect: .init(x: -30000, y: -30000, width: ControlDock.width, height: 76),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.ignoresMouseEvents = true
+        panel.alphaValue = 0
+        panel.contentView = view
+        panel.orderBack(nil)
+        defer { panel.orderOut(nil) }
+        for phase in [ControlDisplay.Phase.busy, .listening, .review(UUID(), continues: false)] {
+            display.phase = phase
+            try await Task.sleep(for: .milliseconds(110))
+            display.phase = .entry
+            display.focus += 1
+            display.draft = "Next request"
+            try await wait("command field to become first responder") {
+                guard let editor = panel.firstResponder as? NSTextView, editor.isFieldEditor else { return false }
+                return editor.string == display.draft && editor.selectedRange().location == display.draft.utf16.count
+            }
+            display.draft = ""
+        }
+        print("Control command field took focus after working, listening and review")
     }
 
     static func verifyCompanion() async throws {
@@ -143,5 +262,24 @@ extension InterfaceTest {
             }
         }
         print("Control placement passed at 48 display edges, pointer and dock positions")
+    }
+}
+
+/// Exercise the command field's focus path without stealing the user's keyboard.
+@MainActor private final class FocusPanel: NSPanel {
+    override var isKeyWindow: Bool { true }
+}
+
+@MainActor private final class DeferredStep {
+    private var answer: CheckedContinuation<String, Never>?
+    var waiting: Bool { answer != nil }
+
+    func waitForAnswer() async -> String {
+        await withCheckedContinuation { answer = $0 }
+    }
+
+    func finish() {
+        answer?.resume(returning: #"{"action":"key","key":"zoom in"}"#)
+        answer = nil
     }
 }

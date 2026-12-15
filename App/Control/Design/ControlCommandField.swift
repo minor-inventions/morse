@@ -15,7 +15,7 @@ struct ControlCommandField: NSViewRepresentable {
         field.focusRingType = .none
         field.usesSingleLineMode = true
         field.lineBreakMode = .byTruncatingTail
-        field.font = .systemFont(ofSize: 16, weight: .medium)
+        field.font = .preferredFont(forTextStyle: .title3)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setAccessibilityLabel("Command")

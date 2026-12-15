@@ -26,7 +26,9 @@ struct InterfaceTest {
     static func run() async throws {
         guard AXIsProcessTrusted() else { throw Failure.unexpected("Test host needs Accessibility") }
         try await verifyTransitions()
+        try await verifyDismissal()
         try await verifyDock()
+        try await verifyCommandFocus()
         try await verifyCompanion()
         let output = URL(fileURLWithPath: CommandLine.arguments[1])
         let executable = URL(fileURLWithPath: CommandLine.arguments[2])
@@ -117,6 +119,9 @@ struct InterfaceTest {
             throw Failure.unexpected("An app step lost the preceding window")
         }
         desktop.clear()
+        if driver == nil && fixture.lastPathComponent == "Fixture" {
+            try await verifyInterruption(on: desktop)
+        }
         let coordinator = ControlCoordinator(desktop: desktop, mode: .review)
         let display = coordinator.display
         let bar = FixtureBar(display: display)
@@ -239,10 +244,18 @@ struct InterfaceTest {
             guard case .performing = coordinator.session.state else {
                 throw Failure.unexpected("Expected pending Cua press")
             }
-            display.send(.close)
+            if fixture.lastPathComponent == "Fixture" {
+                display.send(.stop)
+                guard display.phase == .entry, display.draft.isEmpty, bar.visible,
+                    coordinator.session.state == .ready, coordinator.visible
+                else { throw Failure.unexpected("Stop failed to return to an empty bar") }
+                try await bar.press("Close Control")
+            } else {
+                display.send(.close)
+            }
             try await Task.sleep(for: .milliseconds(400))
         } else {
-            try await bar.press("Close Control (Esc)")
+            try await bar.press("Close Control")
         }
         let stopped = try await result(in: window, after: "Close")
         guard stopped.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false
@@ -303,7 +316,7 @@ struct InterfaceTest {
     var target: CGRect?
     private let view: NSHostingView<ControlDock>
     private let panel = CommandWindow(
-        contentRect: NSRect(x: -30000, y: -30000, width: ControlBar.width, height: 76),
+        contentRect: NSRect(x: -30000, y: -30000, width: ControlDock.width, height: 76),
         styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
     init(display: ControlDisplay) {
         self.display = display
@@ -329,7 +342,31 @@ struct InterfaceTest {
         try await press(display.submitLabel)
     }
 
+    /// Click in the invisible margin around the leading glyph in this fixture.
+    /// These events never leave the test process or move the user's pointer.
+    func clickClose() throws {
+        let location = view.convert(CGPoint(x: 12, y: view.bounds.midY), to: nil)
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            guard
+                let event = NSEvent.mouseEvent(
+                    with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            else { throw InterfaceTest.Failure.unexpected("No fixture mouse event") }
+            panel.sendEvent(event)
+        }
+    }
+
     /// Send a key equivalent only to this test panel. It never enters the system event queue.
+    func escape() throws {
+        guard
+            let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: panel.windowNumber, context: nil, characters: "\u{1b}",
+                charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53),
+            panel.performKeyEquivalent(with: event)
+        else { throw InterfaceTest.Failure.unexpected("The panel ignored Escape") }
+    }
+
     func commandReturn(repeated: Bool = false) throws {
         guard
             let event = NSEvent.keyEvent(

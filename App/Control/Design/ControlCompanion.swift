@@ -135,27 +135,28 @@ struct ControlCompanion: View {
             .shadow(color: palette.surface.opacity(0.9), radius: 1.3)
             .shadow(color: .black.opacity(0.21), radius: 3, y: 2)
             .frame(height: 55)
-            .animation(reduced ? nil : .spring(duration: 0.39, bounce: 0.12), value: scale)
+            .animation(
+                reduced ? nil : .spring(duration: Look.Motion.settle + Look.Motion.swap, bounce: 0.12), value: scale)
             if let feedback {
                 Text(feedback)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(Look.label)
                     .contentTransition(.opacity)
                     .lineLimit(1).truncationMode(.middle)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, Look.Space.x12)
                     .frame(minHeight: 27)
                     .foregroundStyle(palette.ink)
                     .background { CompanionGlass(palette: palette) }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, Look.Space.x8)
                     .shadow(color: .black.opacity(0.13), radius: 5, y: 2)
                     .transition(.opacity.combined(with: .scale(scale: 0.88, anchor: .top)))
             }
             Spacer(minLength: 0)
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .animation(reduced ? nil : .spring(duration: 0.265, bounce: 0.02), value: feedback)
-        .animation(reduced ? nil : .spring(duration: 0.34, bounce: 0.09), value: pose)
+        .animation(reduced ? nil : .spring(duration: Look.Motion.move, bounce: 0.02), value: feedback)
+        .animation(reduced ? nil : .spring(duration: Look.Motion.settle, bounce: 0.09), value: pose)
         .opacity(motion.pose == .gone ? 0 : 1)
-        .animation(.easeOut(duration: 0.08), value: motion.pose == .gone)
+        .animation(.easeOut(duration: Look.Motion.swap), value: motion.pose == .gone)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }

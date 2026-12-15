@@ -5,6 +5,14 @@ import SwiftUI
 /// behind the production bar in this process's offscreen window.
 struct ControlStage: View {
     let display: ControlDisplay
+    let motion: CompanionMotion
+
+    init(display: ControlDisplay, pose: CompanionPose = .awake) {
+        self.display = display
+        motion = CompanionMotion()
+        motion.pose = pose
+    }
+
     @Environment(\.colorScheme) private var scheme
     private var dark: Bool { scheme == .dark }
     private var completed: Bool { display.phase == .success }
@@ -20,9 +28,16 @@ struct ControlStage: View {
             wallpaper
             editor
                 .padding(.bottom, 78)
-            ControlBar(display: display)
+            Image(systemName: "cursorarrow").font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.black).shadow(color: .white, radius: 1)
+                .position(x: display.busy ? 426 : 469, y: 211)
+            ControlCompanion(display: display, motion: motion)
+                .position(
+                    x: pointing || completed ? 267 : 521, y: pointing || completed ? 162 : 184)
+            ControlDock(display: display)
                 .shadow(color: .black.opacity(dark ? 0.30 : 0.16), radius: 13, y: 7)
-                .padding(.bottom, 24)
+                .frame(height: 76)
+                .padding(.bottom, 17)
         }
         .frame(width: 650, height: 343)
     }
@@ -73,7 +88,7 @@ struct ControlStage: View {
                     }.padding(.leading, 17)
                 }
             Divider()
-            HStack(alignment: .top, spacing: 26) {
+            HStack(alignment: .top, spacing: 144) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Display").font(.system(size: 13, weight: .semibold))
                     Toggle("Line Numbers", isOn: .constant(completed))
@@ -105,7 +120,7 @@ struct ControlStage: View {
             .padding(.top, 28)
             Spacer(minLength: 0)
         }
-        .frame(width: 534, height: 232)
+        .frame(width: 604, height: 232)
         .background(dark ? Color(white: 0.16) : Color(white: 0.97), in: RoundedRectangle(cornerRadius: 20))
         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
         .compositingGroup()

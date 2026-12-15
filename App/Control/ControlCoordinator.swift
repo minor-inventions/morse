@@ -46,12 +46,8 @@ final class ControlCoordinator {
         session = ControlSession(desktop: desktop, mode: mode)
         display.automatic = mode == .routine
         display.useCua = desktop.useCua
-        let standard = Shortcut.combo(key: 49, modifiers: [.control, .shift])
-        shortcut =
-            KeyBindings.load(
-                from: AppDefaults.shared, key: Self.keyPreference,
-                default: KeyBindings(one: standard)
-            ).one
+        let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
+        shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
         display.hasCua = desktop.cuaAvailable
         display.send = { [weak self] in self?.handle($0) }
         session.onChange = { [weak self] in self?.show($0) }
@@ -115,7 +111,6 @@ final class ControlCoordinator {
         display.draft = ""
         display.title = ""
         display.app = ""
-        display.icon = nil
         display.options = []
         display.phase = .entry
         frontPID = nil
@@ -142,7 +137,6 @@ final class ControlCoordinator {
         let current = desktop.frontmost
         frontPID = current?.pid
         display.app = current?.name ?? ""
-        display.icon = current?.pid.flatMap { NSRunningApplication(processIdentifier: $0)?.icon }
     }
 
     private func edit(_ text: String, keepingPoint: Bool = false) {
@@ -174,6 +168,10 @@ final class ControlCoordinator {
         guard visible else { return }
         switch action {
         case .close: close()
+        case .stop:
+            guard display.busy else { return }
+            if launching { refreshApp() }
+            edit("")
         case .edit:
             switch display.phase {
             case .success, .notice, .point: edit("")

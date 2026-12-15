@@ -123,7 +123,7 @@ import SwiftUI
 
     static func occupiedWidth(_ caption: String?) -> CGFloat {
         guard let caption else { return 60 }
-        let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        let font = NSFont.preferredFont(forTextStyle: .callout)
         let label = (caption as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
         return min(ControlCompanion.size.width, max(64, label + 40))
     }

@@ -21,10 +21,18 @@ final class ControlDisplay {
     }
 
     enum Action {
-        case close, edit, submit, speak, finish, plan, permission, approve(UUID)
+        case close, stop, edit, submit, speak, finish, plan, permission, approve(UUID)
         case example(String), driver(Bool), expand, follow
         case choose(UUID, Int), page(UUID, forward: Bool)
         case confirm(UUID), suggest, look, pictures(Bool)
+
+        func help(_ label: String) -> String {
+            switch self {
+            case .stop: "Stop this task and keep Control open"
+            case .finish: "Finish speaking and use this command"
+            default: label
+            }
+        }
     }
 
     var phase = Phase.entry {
@@ -39,7 +47,6 @@ final class ControlDisplay {
     var title = ""
     var context = "On this Mac"
     var app = ""
-    var icon: NSImage?
     var shortcut = ""
     var levels = Array(repeating: 0.0, count: 22)
     var focus = 0
@@ -66,6 +73,11 @@ final class ControlDisplay {
     var empty: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var listening: Bool { phase == .listening }
     var busy: Bool { phase == .busy }
+    var closeHelp: String {
+        if listening { return "Discard recording and close Control (Esc)" }
+        if busy { return "Stop the task and close Control (Esc)" }
+        return "Close Control (Esc)"
+    }
     var recentLevel: Double { levels.suffix(4).max() ?? 0 }
 
     func startLevels() {
@@ -80,19 +92,9 @@ final class ControlDisplay {
 
 struct ControlPalette {
     let dark: Bool
-    var surface: Color {
-        dark ? Color(red: 0.147, green: 0.147, blue: 0.139) : Color(red: 0.993, green: 0.989, blue: 0.977)
-    }
-    var ink: Color {
-        dark ? Color(red: 0.984, green: 0.98, blue: 0.964) : Color(red: 0.129, green: 0.125, blue: 0.113)
-    }
-    var muted: Color {
-        dark ? Color(red: 0.925, green: 0.925, blue: 0.92) : Color(red: 0.225, green: 0.22, blue: 0.21)
-    }
-    var record: Color {
-        dark ? Color(red: 1, green: 0.53, blue: 0.40) : Color(red: 0.79, green: 0.243, blue: 0.126)
-    }
-    var focus: Color {
-        dark ? Color(red: 0.62, green: 0.77, blue: 1) : Color(red: 0.105, green: 0.313, blue: 0.72)
-    }
+    var surface: Color { Look.paper }
+    var ink: Color { Look.ink }
+    var muted: Color { Look.ink.opacity(0.85) }
+    var record: Color { Look.recording }
+    var focus: Color { Look.accentText }
 }

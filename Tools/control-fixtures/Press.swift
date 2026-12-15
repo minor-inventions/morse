@@ -8,8 +8,20 @@ func read(_ element: AXUIElement, _ key: String) -> AnyObject? {
     return result
 }
 
+func frame(_ element: AXUIElement) -> CGRect? {
+    var origin = CGPoint.zero
+    var size = CGSize.zero
+    guard let position = read(element, kAXPositionAttribute), let bounds = read(element, kAXSizeAttribute),
+        CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(bounds) == AXValueGetTypeID(),
+        AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+        AXValueGetValue(bounds as! AXValue, .cgSize, &size)
+    else { return nil }
+    return CGRect(origin: origin, size: size)
+}
+
 let parent = getppid()
 let request = CommandLine.arguments[1]
+let measuring = request == "--geometry" || request == "--moving"
 let application = AXUIElementCreateApplication(parent)
 AXUIElementSetMessagingTimeout(application, 0.4)
 var report: [String] = []
@@ -24,11 +36,15 @@ for _ in 0..<16 {
     }
     report = []
     var stack = [bar]
+    var buttons: [String: CGRect] = [:]
     while let element = stack.popLast(), report.count < 80 {
         let role = read(element, kAXRoleAttribute) as? String ?? ""
         let title = read(element, kAXTitleAttribute) as? String ?? ""
         let label = read(element, kAXDescriptionAttribute) as? String ?? ""
         report.append("\(role) [\(title)] [\(label)]")
+        if measuring, role == kAXButtonRole {
+            buttons[label.isEmpty ? title : label] = frame(element)
+        }
         if role == kAXTextFieldRole && request == "--enter" {
             let text = CommandLine.arguments[2]
             let status = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString)
@@ -41,6 +57,22 @@ for _ in 0..<16 {
             exit(status == .success ? 0 : 3)
         }
         stack += read(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+    }
+    if measuring, let window = frame(bar), let close = buttons["Close Control"],
+        let action = buttons[CommandLine.arguments[2]]
+    {
+        let clearance = action.minX - close.maxX
+        // Close stays at the leading edge, centered in the 42 pt capsule.
+        // During a morph the panel can be wider than the moving glass.
+        let aligned = abs(close.midX - window.minX - 22) <= 0.5 && abs(close.midY - action.midY) <= 1
+        guard window.contains(close), min(close.width, close.height) >= 28, clearance > 0,
+            request == "--moving" || (aligned && clearance >= 18)
+        else {
+            print("Unexpected Close frame \(close), action \(action), panel \(window)")
+            exit(3)
+        }
+        print("Control \(CommandLine.arguments[2]) and Close have \(Int(clearance)) pt between their targets")
+        exit(0)
     }
 }
 print("Missing \(request)", report.joined(separator: "\n"))

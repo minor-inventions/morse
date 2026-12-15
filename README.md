@@ -286,18 +286,23 @@ or type into another app.
 ### Control Mac
 
 Hold **⌃⇧Space** to speak a command or tap it to type. You can also choose
-**Control Mac…** in the menu bar and click the microphone. Click Stop when
-you're done speaking. Recording ends after 30 seconds. Change the shortcut
-in **Settings → Keys**. Dictation, Ask and the wake word can't start Control.
+**Control Mac…** in the menu bar and click the microphone. Click the coral
+square to finish speaking and use your command. Recording ends after
+30 seconds. Change the shortcut in **Settings → Keys**. Dictation, Ask and
+the wake word can't start Control.
 
 Try **“Turn on Line Numbers then turn on Wrap Lines”** in an editor with
 those settings. Morse starts routine steps immediately. He checks each
 switch before moving on. If several controls match, pick a number. If the
 app can't confirm the result, check it yourself before choosing **Continue**.
 
-**Esc** cancels pending work. You can also click the stop button, click
-outside Morse or take over in another app. Stopping can't undo an action
-already sent. If you see a preview, check the target and click **Run** or
+While Morse works, **■ Stop** cancels the task and leaves the bar ready for
+another command. The **×** on the left and **Esc** always close
+Control. They discard a recording or cancel any work still pending. Taking
+over in another app also closes Control. Neither button can undo an action
+already sent.
+
+If you see a preview, check the target and click **Run** or
 press **⌘Return** to approve that step. Use the pencil to change the request.
 
 | Try saying | What happens |

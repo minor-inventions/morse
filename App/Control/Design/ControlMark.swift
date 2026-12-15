@@ -38,7 +38,12 @@ private struct CompanionMeter: View, Animatable {
     var body: some View {
         CompanionInk(animatableData: form, levels: animatableData, palette: palette, floating: floating)
             .frame(width: 58 * magnification, height: 44 * magnification)
-            .animation(reduced ? nil : .spring(duration: 0.42, bounce: 0.11, blendDuration: 0.14), value: form)
+            .animation(
+                reduced
+                    ? nil
+                    : .spring(
+                        duration: Look.Motion.settle + Look.Motion.swap, bounce: 0.11, blendDuration: Look.Motion.hover),
+                value: form)
     }
 }
 
@@ -159,7 +164,7 @@ struct ControlWave: View {
 
     var body: some View {
         let levels = display.levels
-        HStack(spacing: 2.5) {
+        HStack(spacing: Look.Space.x2) {
             ForEach(levels.indices, id: \.self) { index in
                 Capsule().frame(width: 2.5, height: 20)
                     .scaleEffect(y: reduced ? 0.3 : 0.14 + levels[index] * 0.86)
@@ -179,17 +184,17 @@ struct ControlWave: View {
 struct ControlNumber: View {
     let value: Int
     var body: some View {
-        Text(String(value)).font(.system(size: 13, weight: .semibold, design: .rounded))
+        Text(String(value)).font(Look.bodyStrong)
             .foregroundStyle(.white)
             .frame(width: 26, height: 26)
-            .background(Color(red: 0.12, green: 0.32, blue: 0.72), in: Circle())
+            .background(Look.accent, in: Circle())
             .overlay(Circle().strokeBorder(.white.opacity(0.95), lineWidth: 1.5))
     }
 }
 struct ControlOutline: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Look.Radius.md, style: .continuous)
         shape.strokeBorder(.white.opacity(0.9), lineWidth: 4)
             .overlay(shape.inset(by: 1).strokeBorder(ControlPalette(dark: scheme == .dark).focus, lineWidth: 2))
             .accessibilityHidden(true)

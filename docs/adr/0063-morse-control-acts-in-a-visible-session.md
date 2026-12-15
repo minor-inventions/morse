@@ -4,7 +4,7 @@ date: 2026-12-14
 deciders: [Savi, coordinator]
 area: [pipeline, privacy, permissions, dependencies, network, ui, release]
 supersedes: []
-extends: [0025, 0037, 0043, 0055, 0056, 0058]
+extends: [0025, 0037, 0043, 0055, 0056, 0058, 0061, 0062]
 related: [0004, 0011, 0016, 0052]
 code: [App/Control/, Packages/MorseKit/Sources/MorseControl/, scripts/cua.sh, scripts/release.sh, project.yml]
 ---
@@ -56,10 +56,15 @@ fields. A pixel in an old image cannot authorize input.
 
 The companion stays near the pointer during Control only. It settles on
 pause, grows while listening or working, and leaves on dismissal. Its dot
-becomes three strokes while listening. Put the current action underneath.
-Keep Stop in a predictable spot. Preserve a glass bar for typing, correction,
-choices and review. Honor Reduce Motion, Reduce Transparency and Increase
-Contrast. Stopping a task does not wait for an animation.
+becomes three strokes while listening. Use the shared paper, ink and type
+from Look, with a recording color for the live mic. Give the eyes time to
+change expression without slowing feedback. Put the current action underneath.
+Keep Close visible at the leading end of the glass and the current action
+at the trailing end. Close and Escape cancel pending work and end the
+session. During recording the coral button finishes the command. During a
+task Stop cancels it and returns to an empty command field. Neither waits
+for animation. Preserve the bar for typing, correction, choices and review.
+Honor Reduce Motion, Reduce Transparency and Increase Contrast.
 
 **Consequences.** A user may need to finish a step manually when an app
 exposes too little information or cannot confirm a result. A prepared build

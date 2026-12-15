@@ -1,10 +1,15 @@
 import AppKit
 import SwiftUI
 
+#if canImport(MorseCore)
+    import MorseCore
+#endif
+
 /// Morse's design tokens: native chrome and controls, one near-white surface and ink inside
 /// the window (ADRs 0007, 0011, 0061 and 0062). Views take every color, font, space and corner from here;
 /// `just guards` counts the literals that don't (`scripts/design-literals.txt`).
 enum Look {
+    typealias Motion = MotionDuration
     // MARK: Color roles. Light, dark, and each with Increase Contrast.
 
     /// The window: sidebar and page on one surface, a breath warmer than the system's own.
@@ -35,6 +40,9 @@ enum Look {
     static let warning = color(Tone(0x8A5A00), Tone(0xF0B54A), Tone(0x6B4600), Tone(0xF6C873))
     /// A passed check.
     static let success = color(Tone(0x27702F), Tone(0x6FCF83), Tone(0x1D5A24), Tone(0x93DFA3))
+    /// A live microphone. Only the voice strokes and the recording control
+    /// use this color. Control always pairs it with a change of shape.
+    static let recording = color(Tone(0xC23727), Tone(0xFF866F), Tone(0x972416), Tone(0xFFAE98))
 
     /// The window's surface, under the sidebar and the page alike.
     static var surface: some View { paper }

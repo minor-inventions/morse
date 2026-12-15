@@ -23,7 +23,8 @@ struct ControlGallery {
             ("controls", .choosing(UUID()), "", "Choose a control"),
             ("done", .success, "Turned on Line Numbers", "On this Mac"),
             ("no-match", .problem(.edit), "I couldn’t find that control", "On this Mac"),
-            ("plan", .problem(.plan), "Share task and control labels with Codex?", "Plan a step"),
+            ("plan", .problem(.plan), "Share your task and control labels with Codex for each step?", "Plan a task"),
+            ("look", .problem(.look), "Use a picture of this window to find it?", "On this Mac"),
             ("suggest", .problem(.suggest), "Ask Apple Intelligence for a step?", "On this Mac"),
             ("check", .checking(UUID(), plan: false), "New tab", "Did this work?"),
             ("check-plan", .checking(UUID(), plan: true), "Scroll down", "Did this work? · Codex"),
@@ -40,12 +41,12 @@ struct ControlGallery {
                 let display = ControlDisplay()
                 display.phase = phase
                 display.app = "Editor"
-                display.icon = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
                 display.canFollow = phase == .point
                 display.title = title
                 display.draft = phase == .entry ? title : ""
                 display.context = context
                 display.hasCua = true
+                display.offersPicture = phase == .problem(.plan)
                 if case .choosing = phase {
                     display.options = (0..<(key == "choose" ? 2 : 6)).map { _ in .init(name: "Edit", frame: .zero) }
                     display.hasNext = key != "choose"
@@ -55,26 +56,43 @@ struct ControlGallery {
                     0.4, 0.63, 0.99, 0.82, 0.43, 0.18, 0.29, 0.6, 0.62, 0.25, 0.07,
                 ]
                 let name = key + (dark ? "-dark" : "")
-                try render(ControlBar(display: display), dark: dark, url: folder.appending(path: "\(name).png"))
-                if ["ready", "typed", "listening", "point", "review", "done"].contains(key) {
+                try render(ControlDock(display: display), dark: dark, url: folder.appending(path: "\(name).png"))
+                if ["ready", "typed", "listening", "reading", "point", "review", "done"].contains(key) {
+                    display.detached = true
                     try save(
                         ControlStage(display: display), dark: dark,
                         to: folder.appending(path: "editor-\(name).png"))
+                    if key == "ready" {
+                        try save(
+                            ControlStage(display: display, pose: .sleeping), dark: dark,
+                            to: folder.appending(path: "resting-\(name).png"))
+                    }
+                    let backdrop = LinearGradient(
+                        colors: dark
+                            ? [.indigo.opacity(0.72), .black, .teal.opacity(0.52)]
+                            : [.cyan.opacity(0.46), .white, .indigo.opacity(0.39)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing)
+                    try save(
+                        ControlDock(display: display).fixedSize()
+                            .shadow(color: .black.opacity(0.15), radius: 9, y: 5)
+                            .padding(18).background(backdrop), dark: dark,
+                        to: folder.appending(path: "dock-\(name).png"))
+                    display.detached = false
                 }
                 if key == "listening" || key == "review" {
                     for (label, background) in [("white", Color.white), ("black", .black)] {
                         try save(
-                            ControlBar(display: display).padding(15).background(background), dark: dark,
+                            ControlDock(display: display).padding(15).background(background), dark: dark,
                             to: folder.appending(path: "\(label)-\(name).png"))
                     }
                     try save(
-                        ControlBar(display: display).padding(15).background(Color.gray), dark: dark,
+                        ControlDock(display: display).padding(15).background(Color.gray), dark: dark,
                         contrast: true, to: folder.appending(path: "contrast-\(name).png"))
                 }
                 if display.needsExpansion {
                     display.expanded = true
                     try render(
-                        ControlBar(display: display), dark: dark, url: folder.appending(path: "\(name)-full.png"))
+                        ControlDock(display: display), dark: dark, url: folder.appending(path: "\(name)-full.png"))
                 }
             }
         }
@@ -82,7 +100,9 @@ struct ControlGallery {
 
     static func render(_ content: some View, dark: Bool, url: URL) throws {
         let size = NSHostingView(rootView: content).fittingSize
-        precondition(abs(size.width - ControlBar.width) < 1 && (68...252).contains(size.height), "\(url) \(size)")
+        precondition(
+            abs(size.width - ControlDock.width) < 1 && (68...252).contains(size.height),
+            "\(url) \(size)")
         let background = LinearGradient(
             colors: dark ? [.indigo, .black, .teal] : [.cyan, .white, .indigo],
             startPoint: .topLeading, endPoint: .bottomTrailing)

@@ -1,38 +1,28 @@
 import SwiftUI
 
-/// A single surface anchored to the same place as dictation. The target app,
-/// request and escape hatch stay put as control moves between you and Morse.
+/// The full row of the dock. Its actions only apply to the current command.
 struct ControlBar: View {
-    static let width: CGFloat = 478
     @Bindable var display: ControlDisplay
-    var drawsSurface = true
     @Environment(\.colorScheme) private var scheme
     private var palette: ControlPalette { ControlPalette(dark: scheme == .dark) }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: Look.Space.x12) {
             if !display.detached { ControlMark(display: display, palette: palette) }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Look.Space.x4) {
                 context
                 task
-                    .font(.system(size: 16, weight: .medium))
+                    .font(Look.reading.weight(.medium))
                     .frame(maxWidth: .infinity, minHeight: 23, alignment: .leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 6) {
+            HStack(spacing: Look.Space.x6) {
                 actions
-                icon("xmark", label: "Close Control (Esc)", action: .close, size: 28)
             }
         }
         .foregroundStyle(palette.ink)
-        .padding(.leading, 20)
-        .padding(.trailing, 12)
-        .padding(.vertical, 16)
-        .frame(width: Self.width)
-        .background {
-            if drawsSurface { ControlSurface(palette: palette).allowsHitTesting(false) }
-        }
-        .onExitCommand { display.send(.close) }
+        .padding(.trailing, Look.Space.x16)
+        .padding(.vertical, Look.Space.x16)
     }
 
     @ViewBuilder private var context: some View {
@@ -72,9 +62,9 @@ struct ControlBar: View {
                     }
                 }
             } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: Look.Space.x6) {
                     caption
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                    Image(systemName: "chevron.down").font(Look.caption)
                 }
                 .contentShape(Rectangle())
             }
@@ -101,10 +91,7 @@ struct ControlBar: View {
     }
 
     @ViewBuilder private var caption: some View {
-        HStack(spacing: 5) {
-            if let icon = display.icon {
-                Image(nsImage: icon).resizable().frame(width: 16, height: 16).accessibilityHidden(true)
-            }
+        HStack(spacing: Look.Space.x6) {
             if !display.app.isEmpty {
                 Text(display.app).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
                 if !display.context.isEmpty { Text("·").accessibilityHidden(true) }
@@ -113,7 +100,7 @@ struct ControlBar: View {
                 Text(display.context).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .font(.system(size: 12))
+        .font(Look.callout)
         .foregroundStyle(palette.muted)
         .frame(minHeight: 17, alignment: .leading)
     }
@@ -124,13 +111,13 @@ struct ControlBar: View {
             ControlCommandField(display: display, palette: palette)
                 .frame(maxWidth: .infinity, minHeight: 22)
         case .listening:
-            HStack(spacing: 12) {
+            HStack(spacing: Look.Space.x12) {
                 Text("Listening")
                 ControlWave(display: display, palette: palette)
                     .foregroundStyle(palette.record)
             }
         case .choosing(let id):
-            HStack(spacing: 5) {
+            HStack(spacing: Look.Space.x6) {
                 ForEach(Array(display.options.enumerated()), id: \.offset) { index, option in
                     let label = option.name
                     Button {
@@ -145,11 +132,11 @@ struct ControlBar: View {
                 }
             }
         case .problem(.plan):
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: Look.Space.x8) {
                 message
                 if display.offersPicture {
                     Toggle("Include a picture of this window", isOn: $display.sharePicture)
-                        .font(.system(size: 12))
+                        .font(Look.callout)
                         .toggleStyle(.checkbox)
                         .help("Share a new picture only when you ask for another step.")
                 }
@@ -188,7 +175,7 @@ struct ControlBar: View {
             icon("stop.fill", label: "Finish speaking", action: .finish, primary: palette.record)
                 .background { ControlLight(display: display, palette: palette, radius: 37) }
         case .busy:
-            ProgressView().controlSize(.small).frame(width: 36, height: 36)
+            icon("stop.fill", label: "Stop task", action: .stop, primary: palette.ink)
         case .choosing(let id):
             if display.hasPrevious || display.hasNext {
                 icon("chevron.left", label: "Previous controls", action: .page(id, forward: false), size: 26)
@@ -250,8 +237,8 @@ struct ControlBar: View {
             display.send(action)
         } label: {
             Text(label)
-                .font(.system(size: 14, weight: .semibold))
-                .padding(.horizontal, 16)
+                .font(Look.bodyStrong)
+                .padding(.horizontal, Look.Space.x16)
                 .frame(minHeight: 36)
                 .foregroundStyle(palette.surface)
                 .background(palette.ink, in: Capsule())
@@ -268,14 +255,14 @@ struct ControlBar: View {
             display.send(action)
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: primary == nil ? 12 : 16, weight: .semibold))
+                .font(primary == nil ? Look.label : Look.section)
                 .foregroundStyle(primary == nil ? palette.muted : palette.surface)
                 .frame(width: size, height: size)
                 .background(primary ?? .clear, in: Circle())
                 .contentShape(Circle())
         }
         .accessibilityLabel(label)
-        .help(label)
+        .help(action.help(label))
         .buttonStyle(ControlPress(secondary: primary == nil, light: display.listening ? palette.record : palette.focus))
     }
 }
@@ -294,7 +281,7 @@ struct ControlPress: ButtonStyle {
                 if !secondary && !solid {
                     Capsule().fill(light).blur(radius: 7)
                         .opacity(configuration.isPressed ? 0.42 : hovering ? 0.30 : 0.15)
-                        .animation(reduced ? nil : .easeInOut(duration: 0.12), value: hovering)
+                        .animation(reduced ? nil : .easeInOut(duration: Look.Motion.hover), value: hovering)
                         .allowsHitTesting(false)
                 }
             }

@@ -4,9 +4,10 @@ extension EnvironmentValues {
     // A host can request a stricter presentation for an offscreen rendering.
     // It can never turn off a system accessibility setting.
     @Entry var staticControlBar = false
+    var highContrastControlBar: Bool { staticControlBar || colorSchemeContrast == .increased }
     /// Keep text and action fills opaque when the backdrop can't be relied on.
     var solidControlBar: Bool {
-        staticControlBar || accessibilityReduceTransparency || colorSchemeContrast == .increased
+        highContrastControlBar || accessibilityReduceTransparency
     }
     var reducedControlMotion: Bool { staticControlBar || accessibilityReduceMotion }
 }
@@ -16,7 +17,7 @@ extension EnvironmentValues {
 struct ControlSurface: View {
     let palette: ControlPalette
     @Environment(\.solidControlBar) private var solid
-    private let shape = RoundedRectangle(cornerRadius: 25, style: .continuous)
+    private let shape = RoundedRectangle(cornerRadius: Look.Radius.xl, style: .continuous)
 
     var body: some View {
         if solid {
