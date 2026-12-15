@@ -17,5 +17,11 @@ final class TestFolder: Sendable {
         return file
     }
 
+    func executable(_ path: String, _ script: String) throws -> URL {
+        let file = try write(path, script)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
+        return file
+    }
+
     deinit { try? FileManager.default.removeItem(at: url) }
 }

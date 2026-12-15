@@ -6,6 +6,8 @@ import Testing
 @testable import MorseModels
 
 @Suite struct AntigravityTests {
+    private let scratch = TestFolder()
+
     private static let catalog = """
         receive
         echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"one","configOptions":[{"id":"model","type":"select","currentValue":"a","options":[{"value":"a","name":"First"},{"group":"More","options":[{"value":"b","name":"Second"},{"value":"b","name":"Duplicate"}]}]}]}}'
@@ -13,8 +15,7 @@ import Testing
 
     @Test("The picker lists only this agent’s models, in order, without signing in or sending a prompt")
     func catalog() async throws {
-        let agent = try FakeAntigravity(Self.catalog)
-        defer { agent.remove() }
+        let agent = try FakeAntigravity(scratch, Self.catalog)
         let models = try await agent.client.models()
         #expect(models.map(\.id) == ["a", "b"])
         #expect(models.map(\.name) == ["First", "Second"])
@@ -25,11 +26,11 @@ import Testing
     @Test("An expired sign-in is reported without opening a browser or showing CLI diagnostics")
     func signedOut() async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             receive
             echo '{"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"private diagnostic"}}'
             """)
-        defer { agent.remove() }
         await #expect(throws: AntigravityError.signIn) { try await agent.client.models() }
         #expect(try agent.requests().compactMap { $0["method"] as? String } == ["initialize", "session/new"])
     }
@@ -37,20 +38,20 @@ import Testing
     @Test("A session without any model catalog is incompatible")
     func missingCatalog() async throws {
         let agent = try FakeAntigravity(
+            scratch,
             "receive\necho '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"sessionId\":\"one\"}}'")
-        defer { agent.remove() }
         await #expect(throws: AntigravityError.incompatible) { _ = try await agent.client.models() }
     }
 
     @Test("Sign-in allows the CLI’s browser prompt and an empty acknowledgement", arguments: ["{}", "null"])
     func connect(_ reply: String) async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             receive
             echo 'Open the following link to authenticate the ACP server: https://accounts.google.com/ignored'
             echo '{"jsonrpc":"2.0","id":2,"result":\(reply)}'
             """)
-        defer { agent.remove() }
         try await agent.client.signIn()
         let requests = try agent.requests()
         #expect(requests.compactMap { $0["method"] as? String } == ["initialize", "authenticate"])
@@ -61,6 +62,7 @@ import Testing
     @Test("Each call isolates its workspace, denies tools, and inherits no API key or customizations")
     func isolated() async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             test "$HOME" = "$(dirname "$0")/profile"
             test "$PATH" = /usr/bin:/bin:/usr/sbin:/sbin
@@ -69,7 +71,6 @@ import Testing
             printf '%s\\n' "$@" > "$HOME/flags"
             \(Self.catalog)
             """)
-        defer { agent.remove() }
         _ = try await agent.client.models()
         let profile = agent.root.appending(path: "profile")
         let flags = try String(contentsOf: profile.appending(path: "flags"), encoding: .utf8)
@@ -97,6 +98,7 @@ import Testing
     @Test("The chosen model receives only the spoken conversation. Thoughts and other sessions stay silent")
     func ask() async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             \(Self.catalog)
             receive
@@ -108,7 +110,6 @@ import Testing
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"one","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"a week."}}}}'
             echo '{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}'
             """)
-        defer { agent.remove() }
         let screen = Screen(app: "PrivateApp", title: "PrivateTitle", picture: Data("PrivatePicture".utf8))
         var question = Question(
             text: "How often?", screen: screen, capabilities: Capabilities(cloud: true, actions: true))
@@ -139,13 +140,13 @@ import Testing
         "An unavailable model or rejected selection never sends the question to a fallback", arguments: ["gone", "b"])
     func unavailable(_ model: String) async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             \(Self.catalog)
             receive
             echo '{"jsonrpc":"2.0","id":3,"result":{"configOptions":[{"id":"model","type":"select","currentValue":"a"}]}}'
             receive
             """)
-        defer { agent.remove() }
         let assistant = AgentAssistant(name: model, client: agent.client)
         await #expect(throws: AssistantError.badModel) {
             for try await _ in assistant.answer(Question(text: "Don't send this.")) {}
@@ -162,13 +163,13 @@ import Testing
         ])
     func noTools(_ request: String) async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             \(Self.catalog)
             receive
             echo '\(request)'
             receive
             """)
-        defer { agent.remove() }
         let assistant = AgentAssistant(name: "a", client: agent.client)
         await #expect(throws: AssistantError.refused) {
             for try await _ in assistant.answer(Question(text: "Question")) {}
@@ -179,13 +180,13 @@ import Testing
     @Test("Stopping a reply cancels the agent turn and releases the CLI for another question")
     func stop() async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             \(Self.catalog)
             receive
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"one","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"First."}}}}'
             receive
             """)
-        defer { agent.remove() }
         let (heard, first) = AsyncStream<Void>.makeStream()
         let assistant = AgentAssistant(name: "a", client: agent.client)
         let pending = Task {
@@ -208,8 +209,7 @@ import Testing
 
     @Test("A stalled agent times out and leaves no workspace behind")
     func deadline() async throws {
-        let agent = try FakeAntigravity("receive\nreceive", timeout: 0.4)
-        defer { agent.remove() }
+        let agent = try FakeAntigravity(scratch, "receive\nreceive", timeout: 0.4)
         await #expect(throws: AssistantError.timeout) { _ = try await agent.client.models() }
         // The deadline starts at launch, so on a busy Mac it can pass before the fake CLI logs a
         // single request. Take the workspace from where Morse makes it, not from the CLI's log.
@@ -238,12 +238,12 @@ import Testing
         ])
     func broken(_ response: String) async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             \(Self.catalog)
             receive
             echo '\(response)'
             """)
-        defer { agent.remove() }
         let assistant = AgentAssistant(name: "a", client: agent.client)
         await #expect(throws: AssistantError.cutOff) {
             for try await _ in assistant.answer(Question(text: "Question")) { Issue.record("Unexpected text") }
@@ -252,8 +252,7 @@ import Testing
 
     @Test("A hook or tool server in the Ask profile blocks the launch", arguments: ["hooks.json", "mcp_config.json"])
     func customizations(_ name: String) async throws {
-        let agent = try FakeAntigravity(Self.catalog)
-        defer { agent.remove() }
+        let agent = try FakeAntigravity(scratch, Self.catalog)
         let config = agent.root.appending(path: "profile/.gemini/config")
         try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
         try Data("unexpected customization".utf8).write(to: config.appending(path: name))
@@ -264,11 +263,11 @@ import Testing
     @Test("Models with identical names can be told apart and a blank ID cannot turn on Ask")
     func distinctChoices() async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             receive
             echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"one","configOptions":[{"id":"choice","category":"model","type":"select","options":[{"value":" ","name":"Bad"},{"value":"fast","name":"Gemini"},{"value":"deep","name":"Gemini"},{"value":"fallback","name":""}]}]}}'
             """)
-        defer { agent.remove() }
         let models = try await agent.client.models()
         #expect(models.map(\.id) == ["fast", "deep", "fallback"])
         #expect(models.map(\.name) == ["Gemini", "Gemini (deep)", "fallback"])
@@ -277,6 +276,7 @@ import Testing
     @Test("A CLI using the earlier model list still selects the exact model before sending the question")
     func earlierModelList() async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             receive
             echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"one","models":{"availableModels":[{"modelId":"first","name":"First"},{"modelId":"second","name":"Second"}],"currentModelId":"first"}}}'
@@ -286,7 +286,6 @@ import Testing
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"one","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Yes."}}}}'
             echo '{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}'
             """)
-        defer { agent.remove() }
         let assistant = AgentAssistant(name: "second", client: agent.client)
         let answer = try await assistant.answer(Question(text: "Question")).reduce("", +)
         #expect(answer == "Yes.")
@@ -308,6 +307,7 @@ import Testing
     @Test("Only the CLI remembers sign-in across the next model check")
     func signInAndLoad() async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             if test -f "$HOME/signed-in"; then
                 \(Self.catalog)
@@ -319,7 +319,6 @@ import Testing
                 esac
             fi
             """)
-        defer { agent.remove() }
         await #expect(throws: AntigravityError.signIn) { _ = try await agent.client.models() }
         try await agent.client.signIn()
         #expect(try await agent.client.models().map(\.id) == ["a", "b"])
@@ -333,12 +332,12 @@ import Testing
     func modelRejected() async throws {
         for (code, expected) in [(-32602, AssistantError.badModel), (-32603, .unreachable)] {
             let agent = try FakeAntigravity(
+                scratch,
                 """
                 \(Self.catalog)
                 receive
                 echo '{"id":3,"jsonrpc":"2.0","error":{"code":\(code),"message":"private"}}'
                 """)
-            defer { agent.remove() }
             let assistant = AgentAssistant(name: "b", client: agent.client)
             await #expect(throws: expected) {
                 for try await _ in assistant.answer(Question(text: "Question")) {}
@@ -350,12 +349,12 @@ import Testing
     @Test("A mid-answer switch to a different model ends the turn")
     func changedModel() async throws {
         let agent = try FakeAntigravity(
+            scratch,
             """
             \(Self.catalog)
             receive
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"one","update":{"sessionUpdate":"config_option_update","configOptions":[{"type":"select","id":"model","currentValue":"b"}]}}}'
             """)
-        defer { agent.remove() }
         let assistant = AgentAssistant(name: "a", client: agent.client)
         await #expect(throws: AssistantError.badModel) {
             for try await _ in assistant.answer(Question(text: "Question")) {}
@@ -364,8 +363,7 @@ import Testing
 
     @Test("A temporary failure preparing the CLI can be retried without selecting a new model")
     func failedLaunch() async throws {
-        let agent = try FakeAntigravity(Self.catalog)
-        defer { agent.remove() }
+        let agent = try FakeAntigravity(scratch, Self.catalog)
         let profile = agent.root.appending(path: "profile")
         try Data().write(to: profile)
         let assistant = AgentAssistant(name: "a", client: agent.client)

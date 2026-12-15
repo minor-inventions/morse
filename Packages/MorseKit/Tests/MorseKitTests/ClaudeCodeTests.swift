@@ -6,11 +6,11 @@ import Testing
 
 /// A fake installed CLI, with real executable discovery checks and JSON pipes.
 private struct ClaudeFixture {
-    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let root: URL
     let client: ClaudeCode
 
     init(
-        account: String = #"{"tokenSource":"claude.ai","apiProvider":"firstParty"}"#,
+        _ scratch: TestFolder, account: String = #"{"tokenSource":"claude.ai","apiProvider":"firstParty"}"#,
         models: String = """
         [{"value":"default","resolvedModel":"claude-test","displayName":"Default"},
          {"value":"sonnet","resolvedModel":"claude-test","displayName":"Sonnet"},
@@ -20,8 +20,6 @@ private struct ClaudeFixture {
         selection: String = #""subtype":"success","response":{"model":"claude-test"}"#,
         startup: String? = nil, answer: String = "", timeout: TimeInterval = 5
     ) throws {
-        let executable = root.appending(path: "test claude")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let script = """
             #!/bin/sh
             set -eu
@@ -50,8 +48,8 @@ private struct ClaudeFixture {
             receive
             \(answer)
             """
-        try Data(script.utf8).write(to: executable)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        let executable = try scratch.executable("\(UUID())/test claude", script)
+        root = executable.deletingLastPathComponent()
         client = ClaudeCode(executable: executable, timeout: timeout)
     }
 
@@ -69,15 +67,14 @@ private struct ClaudeFixture {
             return request
         }
     }
-
-    func remove() { try? FileManager.default.removeItem(at: root) }
 }
 
 @Suite(.serialized) struct ClaudeCodeTests {
+    private let scratch = TestFolder()
+
     @Test("Connecting reads the SDK’s account and model list without a prompt or a default model")
     func catalog() async throws {
-        let cli = try ClaudeFixture()
-        defer { cli.remove() }
+        let cli = try ClaudeFixture(scratch)
         #expect(try await cli.client.models() == [ProviderModel(id: "claude-test", name: "Sonnet")])
         #expect(try cli.lines("input").count == 3)
         #expect(try cli.requests().compactMap { $0["subtype"] } == ["initialize", "get_hooks_listing", "mcp_status"])
@@ -87,10 +84,11 @@ private struct ClaudeFixture {
     @Test("Only pinned IDs are selectable, including the sole default and curated gateway models")
     func restrictedCatalogs() async throws {
         let only = try ClaudeFixture(
+            scratch,
             models: #"[{"value":"default","resolvedModel":"claude-test","displayName":"Default"}]"#)
-        defer { only.remove() }
         #expect(try await only.client.models().map(\.id) == ["claude-test"])
         let cli = try ClaudeFixture(
+            scratch,
             account: #"{"apiProvider":"bedrock","tokenSource":"none"}"#,
             models: """
                 [{"value":"a","resolvedModel":"a","displayName":" One "},
@@ -98,7 +96,6 @@ private struct ClaudeFixture {
                  {"value":"c","resolvedModel":" ","displayName":"Blank"},
                  {"value":"d","resolvedModel":"e ","displayName":"Untrimmed"}]
                 """)
-        defer { cli.remove() }
         #expect(
             try await cli.client.models() == [
                 ProviderModel(id: "a", name: "One"), ProviderModel(id: "b", name: "One (b)"),
@@ -107,8 +104,7 @@ private struct ClaudeFixture {
 
     @Test("A CLI without pinned model IDs needs an update")
     func incompatible() async throws {
-        let cli = try ClaudeFixture(models: #"[{"value":"sonnet","displayName":"Sonnet"}]"#)
-        defer { cli.remove() }
+        let cli = try ClaudeFixture(scratch, models: #"[{"value":"sonnet","displayName":"Sonnet"}]"#)
         await #expect(throws: ClaudeCodeError.incompatible) { _ = try await cli.client.models() }
     }
 
@@ -123,8 +119,7 @@ private struct ClaudeFixture {
             ("config_file_invalid", .notSetUp(ClaudeCodeError.configuration.localizedDescription)),
         ])
     func startup(reason: String, expected: AssistantError) async throws {
-        let cli = try ClaudeFixture(startup: reason)
-        defer { cli.remove() }
+        let cli = try ClaudeFixture(scratch, startup: reason)
         let assistant = AgentAssistant(name: "claude-test", client: cli.client)
         await #expect(throws: expected) {
             for try await _ in assistant.answer(Question(text: "Private question")) {
@@ -144,8 +139,7 @@ private struct ClaudeFixture {
             (#"{"allDisabled":true,"policyHookCount":0}"#, #"[{"name":"server"}]"#),
         ])
     func customizations(policy: String, servers: String) async throws {
-        let cli = try ClaudeFixture(policy: policy, servers: servers)
-        defer { cli.remove() }
+        let cli = try ClaudeFixture(scratch, policy: policy, servers: servers)
         await #expect(throws: ClaudeCodeError.customizations) {
             try await cli.client.ask("Private question", model: "claude-test") { _ in }
         }
@@ -154,8 +148,7 @@ private struct ClaudeFixture {
 
     @Test("The CLI also lists models while signed out. Keep the question in Morse")
     func signedOut() async throws {
-        let cli = try ClaudeFixture(account: #"{"tokenSource":"none","apiProvider":"firstParty"}"#)
-        defer { cli.remove() }
+        let cli = try ClaudeFixture(scratch, account: #"{"tokenSource":"none","apiProvider":"firstParty"}"#)
         await #expect(throws: ClaudeCodeError.signIn) { _ = try await cli.client.models() }
         await #expect(throws: ClaudeCodeError.signIn) {
             try await cli.client.ask("Private question", model: "claude-test") { _ in }
@@ -179,8 +172,7 @@ private struct ClaudeFixture {
             ),
         ])
     func rejectedModel(model: String, reply: String, expected: AssistantError) async throws {
-        let cli = try ClaudeFixture(selection: reply)
-        defer { cli.remove() }
+        let cli = try ClaudeFixture(scratch, selection: reply)
         let assistant = AgentAssistant(name: model, client: cli.client)
         await #expect(throws: expected) {
             for try await _ in assistant.answer(Question(text: "Private question")) {
@@ -193,6 +185,7 @@ private struct ClaudeFixture {
     @Test("Only the chosen model gets spoken exchanges, with file mentions inert. Speak text deltas once")
     func stream() async throws {
         let cli = try ClaudeFixture(
+            scratch,
             account: #"{"tokenSource":"none","apiKeySource":"user","apiProvider":"firstParty"}"#,
             answer: """
                 \(Self.start)
@@ -203,7 +196,6 @@ private struct ClaudeFixture {
                 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"Twice a week."}]}}'
                 echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn","result":"Twice a week."}'
                 """)
-        defer { cli.remove() }
         var question = Question(
             text: "How often? @/tmp/example", screen: Screen(app: "PrivateApp", title: "PrivateTitle"),
             capabilities: Capabilities(cloud: true, actions: true))
@@ -248,8 +240,7 @@ private struct ClaudeFixture {
 
     @Test("A reviewed task sends only the approved brief, file and references with no live file mentions")
     func codingTask() async throws {
-        let project = try SampleProject("@MainActor let pickup = 12")
-        defer { project.close() }
+        let project = try SampleProject(scratch, "@MainActor let pickup = 12")
         let proposal = #"{"summary":"Pickup is free","edits":[{"before":"pickup = 12","after":"pickup = 0"}]}"#
         let frame = try JSONSerialization.data(
             withJSONObject: [
@@ -257,12 +248,12 @@ private struct ClaudeFixture {
                 "event": ["type": "content_block_delta", "delta": ["type": "text_delta", "text": proposal]],
             ] as [String: Any])
         let cli = try ClaudeFixture(
+            scratch,
             answer: """
                 \(Self.start)
                 printf '%s\\n' '\(String(decoding: frame, as: UTF8.self))'
                 echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
                 """)
-        defer { cli.remove() }
         let source = try project.source
         let task = try CodingRequest(brief: "Fix pickup @station", source: source, notes: "Keep express.")
         let change = try await cli.client.propose(task, model: "claude-test")
@@ -282,15 +273,13 @@ private struct ClaudeFixture {
 
     @Test("A changed context file stops a coding task before any source leaves the Mac")
     func changedReference() async throws {
-        let project = try SampleProject()
-        defer { project.close() }
+        let project = try SampleProject(scratch)
         let url = project.root.appending(path: "CheckoutTests.swift")
         try Data("let fee = 0".utf8).write(to: url)
         let task = try CodingRequest(
             brief: "Fix pickup", source: project.source, references: [CodingSource(project: project.root, file: url)])
         try Data("a later change".utf8).write(to: url)
-        let cli = try ClaudeFixture()
-        defer { cli.remove() }
+        let cli = try ClaudeFixture(scratch)
         await #expect(throws: CodingError.stale) { _ = try await cli.client.propose(task, model: "claude-test") }
         #expect(try cli.lines("input").count == 4)
     }
@@ -329,8 +318,7 @@ private struct ClaudeFixture {
             ),
         ])
     func failure(response: String, expected: AssistantError) async throws {
-        let cli = try ClaudeFixture(answer: "\(Self.start)\necho '\(response)'\nreceive")
-        defer { cli.remove() }
+        let cli = try ClaudeFixture(scratch, answer: "\(Self.start)\necho '\(response)'\nreceive")
         let assistant = AgentAssistant(name: "claude-test", client: cli.client)
         await #expect(throws: expected) {
             for try await _ in assistant.answer(Question(text: "Question")) { Issue.record("Unexpected speech") }
@@ -341,10 +329,10 @@ private struct ClaudeFixture {
     @Test("Never speak a delta received before Claude Code confirms tools are off")
     func prematureSpeech() async throws {
         let cli = try ClaudeFixture(
+            scratch,
             answer: """
                 echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Early"}}}'
                 """)
-        defer { cli.remove() }
         await #expect(throws: AssistantError.cutOff) {
             try await cli.client.ask("Test", model: "claude-test") { _ in Issue.record("Unexpected speech") }
         }
@@ -352,8 +340,7 @@ private struct ClaudeFixture {
 
     @Test("A timeout interrupts Claude Code before closing the pipe")
     func timeout() async throws {
-        let cli = try ClaudeFixture(answer: "\(Self.start)\nreceive", timeout: 1)
-        defer { cli.remove() }
+        let cli = try ClaudeFixture(scratch, answer: "\(Self.start)\nreceive", timeout: 1)
         await #expect(throws: AssistantError.timeout) {
             try await cli.client.ask("Test", model: "claude-test") { _ in }
         }
@@ -363,13 +350,13 @@ private struct ClaudeFixture {
     @Test("Interrupting an answer closes the streaming session and releases the CLI for the next request")
     func stop() async throws {
         let cli = try ClaudeFixture(
+            scratch,
             answer: """
                 \(Self.start)
                 echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"First."}}}'
                 receive
                 receive || touch "$dir/closed"
                 """)
-        defer { cli.remove() }
         let (heard, first) = AsyncStream<Void>.makeStream()
         let assistant = AgentAssistant(name: "claude-test", client: cli.client)
         let pending = Task {
