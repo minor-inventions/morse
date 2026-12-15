@@ -65,7 +65,7 @@ final class ConversationPlayer {
     init() { engine.attach(player) }
 
     /// Always reconnect on restart. Use Kokoro's mono rate until a voice asks for another.
-    func prepare() throws { try connect(at: format?.sampleRate ?? 24_000) }
+    func prepare() throws { try connectToMixer(at: format?.sampleRate ?? 24_000) }
 
     /// Take responsibility for removing the owner's tap, even if the engine fails to start.
     func start(tapping node: AVAudioNode) throws {
@@ -91,12 +91,12 @@ final class ConversationPlayer {
         engine: AVAudioEngine, player: AVAudioPlayerNode, format: AVAudioFormat
     ) {
         guard isRunning else { throw RecorderError.noMicrophone }
-        if format?.sampleRate != sampleRate { try connect(at: sampleRate) }
+        if format?.sampleRate != sampleRate { try connectToMixer(at: sampleRate) }
         guard let format else { throw RecorderError.unsupportedFormat }
         return (engine, player, format)
     }
 
-    private func connect(at sampleRate: Double) throws {
+    private func connectToMixer(at sampleRate: Double) throws {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
             throw RecorderError.unsupportedFormat
         }
