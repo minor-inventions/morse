@@ -9,7 +9,7 @@ struct MainSidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             SidebarTitle()
                 .padding(.leading, 20)
-                .padding(.top, Look.sidebarTitleTop)
+                .padding(.top, Look.toolbarSidebarTitleTop)
                 .padding(.bottom, Look.sidebarTitleBottom)
             List(selection: Binding($page)) {
                 ForEach(MainView.Page.allCases) { item in

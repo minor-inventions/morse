@@ -51,12 +51,27 @@ struct MainView: View {
                     HomeView(model: model, scope: .questions) {
                         SettingsWindow.open(with: openWindow, at: .assistant)
                     }
-                case .words: SettingsPage(page.title) { WordsSettings() }
+                case .words:
+                    SettingsPage(page.title, top: Look.toolbarClearance) { WordsSettings() }
+                        .toolbar { SidebarSteady() }
                 }
             }
             .ignoresSafeArea(.container, edges: .top)
             .navigationTitle(page.title)
             .toolbar(removing: .title)
+        }
+    }
+}
+
+/// Home and Assistant have toolbar controls, which give the sidebar its full-height panel. A
+/// page without any keeps one invisible item, so the sidebar doesn't jump between pages.
+private struct SidebarSteady: ToolbarContent {
+    var body: some ToolbarContent {
+        if #available(macOS 26, *) {
+            ToolbarItem(placement: .primaryAction) {
+                Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+            }
+            .sharedBackgroundVisibility(.hidden)
         }
     }
 }
