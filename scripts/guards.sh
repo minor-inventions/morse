@@ -18,10 +18,12 @@
 #    per file. scripts/design-literals.txt lists the files that still have some; a count may
 #    only go down, and never above origin/main's copy. `--update-design` lowers the list to
 #    today's counts. Look.swift, LookParts.swift, Snapshots.swift and PillFilm.swift are exempt.
-# 6. Only .github/workflows/beta.yml may ask for the self-hosted runner (ADR 0067). A job
-#    whose runs-on names any of the runner's labels (self-hosted, macOS, ARM64, morse-beta;
-#    any case) or is built from an expression could land on Savi's Mac as his user. Hosted
-#    labels such as macos-15 pass. This catches mistakes, not someone set on getting around it.
+# 6. No workflow runs on a self-hosted runner (ADR 0073). The repository is public, and a
+#    fork's pull request can add a workflow that asks for any label, so every job runs on a
+#    GitHub-hosted machine that is thrown away after it. A `runs-on:` must be one plain
+#    hosted label on its own line (xcode-27, ubuntu-latest): not `self-hosted`, not a list,
+#    a group or an expression, which could name a runner nobody reviewed. This catches
+#    mistakes; GitHub refusing self-hosted runners is what stops someone set on it.
 #
 # Tests and Tools/ are skipped. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
@@ -184,15 +186,14 @@ fi
     "use Look's colors and text styles, Look.Space, Look.Radius and Look.Row. A literal that must stay ends in \`// guard-ok: <why>\`. After removing some, scripts/guards.sh --update-design lowers the list." \
     "$bad"
 
-# 6. Self-hosted runner labels only in beta.yml
-labels='(^|[^-a-z0-9_.])(self-hosted|morse-beta|macos|arm64)([^-a-z0-9_.]|$)'
+# 6. No self-hosted runners in any workflow
 bad=$({ git ls-files -- .github/workflows; git ls-files --others --exclude-standard -- .github/workflows; } |
-    sort -u | grep -vx '.github/workflows/beta.yml' | while IFS= read -r f; do
+    sort -u | while IFS= read -r f; do
         [[ -f $f ]] || continue
-        grep -niE "$labels|runs-on:.*\\$\{\{" "$f" /dev/null | grep -v 'guard-ok:'
+        grep -nE '^[^#]*(self-hosted|runs-on:[[:space:]]*($|[#[{]|.*\$\{\{))' "$f" /dev/null | grep -v 'guard-ok:'
     done)
-[[ -n "$bad" ]] && fail "a workflow other than beta.yml could run on the self-hosted runner. ADR 0067: it runs on Savi's Mac as his user." \
-    "use a GitHub-hosted label such as macos-15, or write an ADR that lets this workflow run there and add it here." \
+[[ -n "$bad" ]] && fail "a workflow could run on a self-hosted runner. ADR 0073: the repository is public, so every job runs on a GitHub-hosted machine." \
+    "use one GitHub-hosted label on the runs-on line, such as xcode-27." \
     "$bad"
 
 ((failures)) && exit 1

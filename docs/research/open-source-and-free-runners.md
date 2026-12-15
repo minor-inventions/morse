@@ -188,12 +188,11 @@ Checked with `gh api` on 2026-12-15:
   start a dispatch. Fine as is.
 - The `beta-release` environment allows only the `main` branch (custom branch policy) but
   has no required reviewers, and admins can bypass it.
-- **All seven secrets are repository secrets, not environment secrets**
-  (`APPLE_API_*`, `DEVELOPER_ID_P12_*`, `SPARKLE_EDDSA_PRIVATE_KEY`, `RELEASES_TOKEN`). The
-  environment's branch rule doesn't protect them: any workflow on any branch pushed by
-  someone with write access can read them. Forks get no secrets either way, but this should
-  be fixed before going public: move all seven into `beta-release`.
-- **The self-hosted runner must go first.** `savis-macbook` is registered with
+- **Secrets.** All seven (`APPLE_API_*`, `DEVELOPER_ID_P12_*`, `SPARKLE_EDDSA_PRIVATE_KEY`,
+  `RELEASES_TOKEN`) are environment secrets in `beta-release`, and there are no repository
+  secrets (`gh secret list --env beta-release`, checked again 2026-12-15). An earlier draft
+  of this doc said they were repository secrets; that was wrong.
+- **The self-hosted runner must go first.** The MacBook runner was registered with
   `[self-hosted, macOS, ARM64, morse-beta]`. GitHub's own advice is to use self-hosted runners
   only with private repositories, because a fork's pull request can add a workflow that asks
   for those labels. `scripts/guards.sh` would flag that workflow, but only after it ran.
@@ -233,9 +232,9 @@ image gets it. About a day of work, most of it Savi's clicks.
    Savi skims the `pr-assets` images and decides on the job-interviews line and the commit
    email.
 2. **Lock down while still private (about 30 minutes, Savi in GitHub settings).** Move the
-   seven secrets into `beta-release`; confirm `RELEASES_TOKEN` is fine-grained; add
+   seven secrets into `beta-release` (already there, see above); confirm `RELEASES_TOKEN` is fine-grained; add
    required reviewers to `beta-release` if he wants a second click before publishing;
-   deregister `savis-macbook` and stop the runner on the MacBook.
+   deregister the MacBook runner and stop the runner on the MacBook.
 3. **One PR (about 2 hours, agent).** `beta.yml` back on `runs-on: xcode-27`, selecting the
    newest installed 27.x and reporting it; drop or relax `MORSE_XCODE` and
    `beta-runner-check.sh`; a superseding ADR for 0067 (where betas build) that also records

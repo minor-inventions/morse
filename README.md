@@ -480,7 +480,7 @@ See [what an update check sends](docs/adr/0010-update-checks.md).
 
 ## Build it
 
-You need macOS 15 or later on Apple Silicon, Xcode 26 or later, and:
+You need macOS 15 or later on Apple Silicon, Xcode 27.1 or later, and:
 
 ```bash
 brew install xcodegen just
@@ -517,8 +517,7 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just` | Lists every recipe |
 | `just setup` | Once per clone: every `git push` runs `just check` first and stops if it fails |
 | `just check-host-setup <user@host>` | Once per Mac: run `just check` on another Mac of yours over SSH, so this one stays usable. Checks that Mac has what a check needs and says what to fix ([docs/check-host.md](docs/check-host.md)) |
-| `just beta-runner-setup` | Once per beta runner Mac, by its owner: makes the `morsebeta` user, installs its tools and registers GitHub's runner; `--check` says what's left ([docs/beta-runner.md](docs/beta-runner.md)) |
-| `just beta` | Build and publish a beta of `main` now on the runner Mac, and print the run's URL. Needs Morse Beta logged in there ([docs/beta-runner.md](docs/beta-runner.md)) |
+| `just beta` | Maintainers: build and publish a beta of `main` now on GitHub's free Xcode 27 runner, and print the run's URL ([docs/RELEASING.md](docs/RELEASING.md)) |
 | `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, signed app build, no compiler warnings. Add `--unsigned` for a local compile-only app build. Runs on your check host if you set one up, else on this Mac at background priority so it stays usable; `--local` skips the check host |
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just prepare-cua` | Fetch and verify Cua Driver 0.76.1 and its notices for builds in this worktree |
@@ -616,16 +615,19 @@ decides you've finished, `research/turn-taking`) and 10 messy dictations
 `just release <version>` builds a signed, notarized DMG and an update feed and uploads
 nothing. Downloads and the feed are published to
 [minor-inventions/morse-releases](https://github.com/minor-inventions/morse-releases). Local signing requires
-the dedicated release keychain (ADR 0015). Betas build only when asked:
-`just beta` starts one on a self-hosted runner Mac with the `beta-release` environment,
-which signs, notarizes and publishes it ([docs/beta-runner.md](docs/beta-runner.md)).
-For setup and the opt-in publishing switch, see
+the dedicated release keychain (ADR 0015). Betas build only when a maintainer asks:
+`just beta` starts the Morse beta workflow on GitHub's hosted `xcode-27` runner, free for
+public repositories. It builds `main` with the newest Xcode 27.x on that image, then signs,
+notarizes and publishes it with the keys in the `beta-release` environment, which only
+`main` can use (ADR 0073). For setup and the rest, see
 [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md), then [AGENTS.md](AGENTS.md) for the rules and
-[SCOPE.md](SCOPE.md) for what's being built now.
+Morse is open source and takes pull requests. Read [CONTRIBUTING.md](CONTRIBUTING.md),
+then [AGENTS.md](AGENTS.md) for the rules and [SCOPE.md](SCOPE.md) for what's being built
+now. Every pull request runs `just check --unsigned` on GitHub's Xcode 27 runner; a
+run from an outside contributor starts once a maintainer approves it.
 
 ## License
 

@@ -1,12 +1,13 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0073]
 date: 2026-12-14
 deciders: [Savi, coordinator]
 area: [release, process]
 supersedes: []
 extends: [0059, 0048]
 related: [0015]
-code: [.github/workflows/beta.yml, scripts/beta-runner-setup.sh, scripts/beta-runner-check.sh, scripts/beta-runner-clean.sh, scripts/beta-signing.sh, docs/beta-runner.md]
+code: [.github/workflows/beta.yml, scripts/beta-signing.sh]
 ---
 
 # 67. Betas build on Savi's own Macs, as a runner user of their own
@@ -25,7 +26,7 @@ ADR 0048 and 0059 set them.
 
 - **Which Macs.** The job asks for `[self-hosted, macOS, ARM64, morse-beta]`. Only a Mac
   registered as a runner for `minor-inventions/morse` with the `morse-beta` label can take
-  it. Today that is one: Savi's MacBook (Savis-MacBook-Pro-2.local). Nothing runs on a
+  it. Today that is one: Savi's MacBook. Nothing runs on a
   GitHub-hosted Mac.
 - **Its own user.** On that Mac the runner runs as its own standard, non-admin macOS user,
   `morsebeta`, as a launchd agent in that user's login session (codesign and the keychain
