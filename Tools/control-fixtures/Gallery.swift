@@ -9,6 +9,7 @@ struct ControlGallery {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         app.finishLaunching()
+        try checkCompanion()
         let folder = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let states: [(String, ControlDisplay.Phase, String, String)] = [
@@ -23,6 +24,9 @@ struct ControlGallery {
             ("done", .success, "Turned on Line Numbers", "On this Mac"),
             ("no-match", .problem(.edit), "I couldn’t find that control", "On this Mac"),
             ("plan", .problem(.plan), "Share task and control labels with Codex?", "Plan a step"),
+            ("suggest", .problem(.suggest), "Ask Apple Intelligence for a step?", "On this Mac"),
+            ("check", .checking(UUID(), plan: false), "New tab", "Did this work?"),
+            ("check-plan", .checking(UUID(), plan: true), "Scroll down", "Did this work? · Codex"),
             ("suggestion", .review(UUID(), continues: true), "Click Format", "Codex · Step 2"),
             (
                 "long", .review(UUID(), continues: false),
@@ -89,7 +93,9 @@ struct ControlGallery {
     /// As in App/Snapshots.swift, the compositor can render our own window
     /// without Screen Recording. A SwiftUI ImageRenderer omits native effects.
     static func save(_ content: some View, dark: Bool, contrast: Bool = false, to url: URL) throws {
-        let view = NSHostingView(rootView: content.environment(\.colorScheme, dark ? .dark : .light))
+        let view = NSHostingView(
+            rootView: content.environment(\.colorScheme, dark ? .dark : .light)
+                .environment(\.staticControlBar, contrast))
         let rect = NSRect(origin: CGPoint(x: -30_000, y: -30_000), size: view.fittingSize)
         let panel = NSPanel(
             contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
@@ -132,5 +138,41 @@ struct ControlGallery {
         try data.write(to: url)
     }
 
-    enum Capture: Error { case unavailable }
+    /// Compare silhouettes alone, so a tint or a new expression on the
+    /// neighbouring dash cannot accidentally satisfy the dot's state cues.
+    static func checkCompanion() throws {
+        let display = ControlDisplay()
+        func silhouette(_ phase: ControlDisplay.Phase, level: Double = 0, reduced: Bool = false) throws -> [Bool] {
+            display.phase = phase
+            display.startLevels()
+            display.level(level)
+            let renderer = ImageRenderer(
+                content: ControlMark(display: display, palette: ControlPalette(dark: false))
+                    .padding(.horizontal, 4)
+                    .environment(\.staticControlBar, reduced))
+            renderer.scale = 2
+            guard let image = renderer.cgImage, image.width == 92, image.height == 64 else {
+                throw Capture.unavailable
+            }
+            let pixels = NSBitmapImageRep(cgImage: image)
+            return (0..<28).flatMap { x in
+                (0..<64).map { y in (pixels.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 }
+            }
+        }
+        let states: [ControlDisplay.Phase] = [.entry, .listening, .point, .success]
+        let stills = try states.map { try silhouette($0) }
+        guard Set(stills).count == states.count, stills.allSatisfy({ $0.contains(true) }) else {
+            throw Capture.indistinctDots
+        }
+        for level in [0.0, 0.5, 1.0] {
+            let mask = try silhouette(.listening, level: level)
+            let columns = (0..<28).map { mask[$0 * 64 + 32] }
+            guard columns.split(separator: false).count == 3 else { throw Capture.voiceStrokes }
+        }
+        guard try silhouette(.listening, reduced: true) == silhouette(.listening, level: 1, reduced: true)
+        else { throw Capture.reducedMotion }
+        print("Companion silhouettes and Reduce Motion passed")
+    }
+
+    enum Capture: Error { case unavailable, indistinctDots, voiceStrokes, reducedMotion }
 }

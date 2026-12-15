@@ -74,13 +74,30 @@ struct ControlNodes: @unchecked Sendable {
             selection: focused ? ControlInput.selection(node) : nil)
     }
 
+    private enum ReadFailure: Error { case interrupted }
+
+    /// WebKit can replace an AX subtree during a read. Discard the whole
+    /// partial observation and start at the same window once, inside the
+    /// same deadline. Never retry a press, keystroke or insertion.
+    static func scan(window: AXUIElement) throws -> Self {
+        let deadline = ContinuousClock.now + .milliseconds(850)
+        for _ in 0..<2 {
+            try Task.checkCancellation()
+            do {
+                return try collect(window: window, deadline: deadline)
+            } catch ReadFailure.interrupted {
+                if ContinuousClock.now >= deadline { break }
+            }
+        }
+        throw ControlIssue.incomplete
+    }
+
     /// Only read interactive labels and checkbox state. Never the contents of a
     /// document, a text field or the clipboard. No truncated tree authorizes a click.
-    static func scan(window: AXUIElement) throws -> Self {
+    private static func collect(window: AXUIElement, deadline: ContinuousClock.Instant) throws -> Self {
         AXUIElementSetMessagingTimeout(window, 0.08)
         guard let frame = ScreenReader.frame(of: window), !frame.isEmpty else { throw ControlIssue.unavailable }
         let title = ScreenReader.string(window, kAXTitleAttribute) ?? ""
-        let deadline = ContinuousClock.now + .milliseconds(850)
         var queue = [(window, 0)]
         var targets: [ControlTarget] = []
         var handles: [AXUIElement] = []
@@ -91,7 +108,7 @@ struct ControlNodes: @unchecked Sendable {
                 throw ControlIssue.incomplete
             }
             AXUIElementSetMessagingTimeout(element, 0.08)
-            guard let role = ScreenReader.string(element, kAXRoleAttribute) else { throw ControlIssue.incomplete }
+            guard let role = ScreenReader.string(element, kAXRoleAttribute) else { throw ReadFailure.interrupted }
             if role == "AXSecureTextField" || (role == kAXTextFieldRole && secure(element)) {
                 protected = true
                 if value(element, kAXFocusedAttribute) as? Bool == true { throw ControlIssue.privateWindow }
@@ -109,6 +126,7 @@ struct ControlNodes: @unchecked Sendable {
             var result: CFTypeRef?
             let status = AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &result)
             if status == .noValue || status == .attributeUnsupported { continue }
+            if status == .cannotComplete || status == .invalidUIElement { throw ReadFailure.interrupted }
             guard status == .success, let children = result as? [AXUIElement], children.count < 2500 else {
                 throw ControlIssue.incomplete
             }

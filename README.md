@@ -294,33 +294,45 @@ Check the app and step, then click **Run** or press **⌘Return**. The pencil le
 you change your mind. **Esc** stops pending work. Taking over in another app or
 clicking outside the bar ends Control. Stopping can't undo an action already sent.
 
+The primary button has a faint glow at rest. While the microphone is on,
+the dot beside Morse’s eyes becomes three coral strokes that follow your voice.
+A sparkle means Morse found the control. The heart and smile appear when
+Morse knows the result. With Reduce Motion on, the shapes stay still.
+
 | Try saying | What happens |
 |---|---|
 | “Open Notes” | Review the name of an installed app before switching to it. |
 | “Show controls” | Pick a numbered control by voice, key or click. Use the arrows for more. |
 | “Click Bold” or “Turn off Wrap Lines” | Review the exact visible control. If several have the same name, pick a number. |
 | “Focus Search then type winter coats” | Review each step. Text after “type” goes into the focused field as one literal line. |
+| “New tab then type Morse” | Review the shortcut, confirm you see the new tab, then review the text. |
 | “Scroll down”, “New tab” or “Zoom in” | Send a scroll or a standard shortcut to the app. The app decides how to handle it. |
 
-Morse checks the window and control again before acting. It checks a switch's
-new value before reporting success. If it can't tell what happened, it stops
-and asks you to check. Some apps don't expose usable names to Accessibility.
+Morse checks the window and control again before acting. Moving the insertion
+point cancels a typing approval. Morse tells you if typing will replace a selection.
+It checks a switch's new value before reporting success. Some apps don't report
+the result of a click, shortcut or scroll. Check the app before choosing **Continue**
+to review another step. Close the bar if the result looks wrong. Some apps
+don't expose usable names to Accessibility.
 For recognizable sensitive buttons such as **Send**, **Buy** and **Delete**,
 Morse points and leaves the click to you. Always check what you're approving.
 
 **What stays local.** Commands work without an account. Control uses your Mac's
 speech model and Accessibility, takes no screenshots and adds nothing to Morse
 history. It skips recognized password managers and private fields. On macOS 26
-or later, if Apple Intelligence is available, it can suggest a step for other
-requests on this Mac. The menu next to the app name has examples and a switch
-for those suggestions. The bar uses Liquid Glass on macOS 26 and later, with
+or later, if Apple Intelligence is available, choose **Suggest** on an unmatched
+request to ask for a step on this Mac when no other assistant is selected.
+The menu next to the app name has examples and a switch to try Apple Intelligence
+automatically on unfamiliar requests. The bar uses Liquid Glass on macOS 26 and later, with
 a solid background for Reduce Transparency and Increase Contrast.
 
 **Optional help from a model.** If Morse can't match a request and you have a
 compatible assistant selected, **Share & plan** sends it your request, app name
 and available control labels, roles and states. Labels can include private names.
 **Run & plan** approves one step and asks for another suggestion after a verified
-change, including previous steps and fresh labels from that window. Each step
+change, including previous steps and fresh labels from that window. When Morse
+needs you to verify the result, **Next & plan** confirms it and shares the
+next set of control labels with that assistant. Each step
 needs approval. Morse leaves out field values, file contents, screenshots and
 audio. Your provider's retention and charges can apply.
 

@@ -31,6 +31,11 @@ public final class ControlSession {
         return [.unsupported, .noMatch, .ambiguous].contains(issue)
     }
 
+    public var checkpoint: ControlCheckpoint? {
+        if case .checking(let check) = state { return check }
+        return nil
+    }
+
     @ObservationIgnored private let desktop: any ControlDesktop
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var observation: ControlScene?
@@ -264,6 +269,9 @@ public final class ControlSession {
             let receipt = try await desktop.perform(review.step, in: fresh)
             guard current(id) else { return }
             if !receipt.verified {
+                if review.step.canCheck, review.continues || !remaining.isEmpty {
+                    return try await checkResult(of: review, in: fresh, id: id)
+                }
                 end(.uncertain(receipt.message))
             } else if review.continues {
                 previousSteps.append(review.step.title)
@@ -275,6 +283,39 @@ public final class ControlSession {
             }
         } catch {
             if current(id) { end(.failed(error as? ControlIssue ?? .driver)) }
+        }
+    }
+
+    private func checkResult(of review: ControlReview, in scene: ControlScene, id: UUID) async throws {
+        // A shortcut may intentionally open a different tab. Let the app
+        // settle, then bind the question to the result the user can see.
+        try await Task.sleep(for: .milliseconds(160))
+        guard current(id) else { return }
+        let result = try await desktop.observe(.window)
+        guard current(id) else { return }
+        guard result.pid == scene.pid, result.app == scene.app else { throw ControlIssue.changed }
+        observation = result
+        state = .checking(
+            ControlCheckpoint(title: review.step.title, provider: review.continues ? review.provider : nil))
+    }
+
+    public func confirm(_ checkID: UUID) async {
+        guard let checkpoint, checkpoint.id == checkID, let result = observation else { return }
+        observation = nil
+        if checkpoint.provider != nil {
+            previousSteps.append(checkpoint.title)
+            await propose(generation, previous: result)
+        } else {
+            await advance(generation, previous: result)
+        }
+    }
+}
+
+private extension ControlStep {
+    var canCheck: Bool {
+        switch self {
+        case .scroll, .key, .press: true
+        case .open, .focus, .set, .type, .show: false
         }
     }
 }

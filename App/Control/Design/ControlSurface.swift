@@ -1,8 +1,14 @@
 import SwiftUI
 
 extension EnvironmentValues {
+    // A host can request a stricter presentation for an offscreen rendering.
+    // It can never turn off a system accessibility setting.
+    @Entry var staticControlBar = false
     /// Keep text and action fills opaque when the backdrop can't be relied on.
-    var solidControlBar: Bool { accessibilityReduceTransparency || colorSchemeContrast == .increased }
+    var solidControlBar: Bool {
+        staticControlBar || accessibilityReduceTransparency || colorSchemeContrast == .increased
+    }
+    var reducedControlMotion: Bool { staticControlBar || accessibilityReduceMotion }
 }
 
 /// One stationary piece of glass. Only the content in front of it follows the
@@ -20,7 +26,7 @@ struct ControlSurface: View {
             // Keep just enough ink behind the content to read over a window of
             // the opposite appearance, even while the target app remains active.
             shape.inset(by: 1)
-                .fill(palette.surface.opacity(palette.dark ? 0.49 : 0.43))
+                .fill(palette.surface.opacity(palette.dark ? 0.635 : 0.47))
                 .glassEffect(.regular, in: shape)
                 .environment(\.appearsActive, true)
         } else {
@@ -37,12 +43,12 @@ struct ControlLight: View {
     let display: ControlDisplay
     let palette: ControlPalette
     let radius: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.reducedControlMotion) private var reduced
     @Environment(\.solidControlBar) private var solid
 
     var body: some View {
         if !solid {
-            let energy = reduced ? 0.3 : (display.levels.suffix(4).max() ?? 0)
+            let energy = reduced ? 0.3 : display.recentLevel
             RadialGradient(
                 colors: [palette.record, palette.record.opacity(0)], center: .center,
                 startRadius: radius * 0.17, endRadius: radius

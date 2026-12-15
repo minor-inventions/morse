@@ -10,7 +10,7 @@ struct ControlBar: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            ControlMark(phase: display.phase, palette: palette)
+            ControlMark(display: display, palette: palette)
             VStack(alignment: .leading, spacing: 4) {
                 context
                 task
@@ -181,6 +181,12 @@ struct ControlBar: View {
                     .keyboardShortcut(.return, modifiers: .command)
                     .help("Approve this step only (⌘Return)")
             }
+        case .checking(let id, let plan):
+            primary(plan ? "Next & plan" : "Continue", action: .confirm(id))
+                .help(
+                    plan
+                        ? "Confirm the result and share fresh control labels for another suggestion"
+                        : "Confirm the result and review the next step")
         case .problem(let recovery):
             switch recovery {
             case .permission:
@@ -189,6 +195,9 @@ struct ControlBar: View {
             case .plan:
                 edit
                 primary("Share & plan", action: .plan)
+            case .suggest:
+                edit
+                primary("Suggest", action: .suggest)
             case .type: primary("Type", action: .edit)
             case .edit: primary("Edit", action: .edit)
             }
@@ -233,7 +242,7 @@ struct ControlBar: View {
         }
         .accessibilityLabel(label)
         .help(label)
-        .buttonStyle(ControlPress(secondary: primary == nil, light: primary ?? .clear))
+        .buttonStyle(ControlPress(secondary: primary == nil, light: display.listening ? palette.record : palette.focus))
     }
 }
 
@@ -241,7 +250,7 @@ private struct ControlPress: ButtonStyle {
     var secondary = false
     var light: Color = .clear
     @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.reducedControlMotion) private var reduced
     @Environment(\.solidControlBar) private var solid
 
     func makeBody(configuration: Configuration) -> some View {
@@ -250,7 +259,7 @@ private struct ControlPress: ButtonStyle {
             .background {
                 if !secondary && !solid {
                     Capsule().fill(light).blur(radius: 7)
-                        .opacity(configuration.isPressed ? 0.40 : hovering ? 0.29 : 0.11)
+                        .opacity(configuration.isPressed ? 0.42 : hovering ? 0.30 : 0.15)
                         .animation(reduced ? nil : .easeInOut(duration: 0.12), value: hovering)
                         .allowsHitTesting(false)
                 }

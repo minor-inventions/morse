@@ -85,12 +85,21 @@ public struct ControlReview: Identifiable, Sendable, Equatable {
     public var continues = false
 }
 
+/// When an app can't report the result of a shortcut or click, the user
+/// can confirm it. This token can only move on to another review.
+public struct ControlCheckpoint: Identifiable, Sendable, Equatable {
+    public let id = UUID()
+    public let title: String
+    public let provider: String?
+}
+
 public enum ControlState: Sendable, Equatable {
     case ready
     case reading
     case planning(String)
     case choosing(ControlChoices)
     case review(ControlReview)
+    case checking(ControlCheckpoint)
     case performing(String)
     case pointing(ControlTarget)
     case finished(String)

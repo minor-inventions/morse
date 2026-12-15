@@ -224,7 +224,7 @@ private extension NSScreen {
     }
 }
 
-private final class CommandWindow: NSPanel {
+final class CommandWindow: NSPanel {
     weak var displayModel: ControlDisplay?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }

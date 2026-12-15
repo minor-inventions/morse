@@ -18,6 +18,9 @@ import WebKit
         panel.isReleasedWhenClosed = false
         let conf = WKWebViewConfiguration()
         conf.websiteDataStore = .nonPersistent()
+        // Model a foreground page even though this isolated window is hidden.
+        // Otherwise WebKit can suspend the fixture partway through an AX read.
+        conf.preferences.inactiveSchedulingPolicy = .none
         web = WKWebView(frame: panel.contentView!.bounds, configuration: conf)
         web.navigationDelegate = self
         panel.contentView!.addSubview(web)

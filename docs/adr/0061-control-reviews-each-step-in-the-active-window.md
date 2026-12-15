@@ -25,18 +25,24 @@ step, once. A correction, cancel or different window invalidates it. Keep a
 short-lived handle to the window. Only a click on Run or a deliberate ⌘Return
 can approve a step. Numbered targets resolve ambiguity, and a request to point
 cannot press the control. Check for secure input and protected apps.
-Recheck before delivery and read back a change when possible. An uncertain
-outcome ends the step without a retry.
+Recheck before delivery, including the cursor or range a typing request would
+replace. Read back a change when possible. Never retry an uncertain action.
+After a click, scroll or shortcut without a verifiable result, the person
+can confirm the result and request the next review. Bind that confirmation
+to what is now in front. A different app or another change cancels it.
 
 A separate MorseControl target owns commands and runs the same checks regardless
 of the planner or driver. Use local commands first. On macOS 26 or later,
 Foundation Models can pick an index from local suggestions or decline. It gets
-no execution tools and cannot generate arbitrary commands.
+no execution tools and cannot generate arbitrary commands. The user opts in
+with Suggest for one request or in the bar's menu for unfamiliar commands.
 
 Share & plan sends the goal, app name, available control labels, roles, temporary
 numbers, focus and switch states to the selected assistant. Labels may contain
 personal information. Recheck window identity before sending. Run & plan includes
-the prior steps and asks for a new step only after a verified change. Stop at
+the prior steps and asks for a new step only after a verified change. When
+human verification is needed, Next & plan explicitly shares the current
+window's controls and the confirmed step with the named assistant. Stop at
 six suggestions. The existing assistant transport carries just a text request,
 with no tools, prior conversations, screenshots, audio, documents or field values.
 Keep this exchange out of Morse history and logs. Provider retention and charges
@@ -52,8 +58,12 @@ It gets one approved click on a matching control with a current snapshot token.
 Morse verifies the result independently. No global helper or Screen Recording
 permission is required for this path.
 
-Give the command its own nonactivating bar. A dot and dash borrow the menu
-mark's shapes. The waveform and glow respond to audio only during a take.
+Give the command its own nonactivating bar. The dot and dash borrow the menu
+mark's shapes. The dot becomes three strokes while listening, a thought bubble
+while working and a sparkle when pointing. A smile and heart belong to a
+known result. Keep the text visible for each state. The waveform and glow
+respond to audio only during a take. Keep the primary action softly lit at rest
+and skip movement with Reduce Motion.
 Use a single Liquid Glass surface on macOS 26, regular material on older Macs
 and an opaque treatment with increased contrast or reduced transparency.
 

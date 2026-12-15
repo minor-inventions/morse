@@ -48,29 +48,9 @@ final class ControlCoordinator {
                 from: AppDefaults.shared, key: Self.keyPreference,
                 default: KeyBindings(one: standard)
             ).one
-        display.hasCua = MacControlDesktop.cuaAvailable
+        display.hasCua = desktop.cuaAvailable
         display.send = { [weak self] in self?.handle($0) }
         session.onChange = { [weak self] in self?.show($0) }
-    }
-
-    func refused(_ key: Shortcut) -> String? {
-        guard let model else { return nil }
-        if key.isLone { return "Use a combination with ⌃, ⌥ or ⌘." }
-        if model.keys.active.values.contains(key) { return "That’s the dictation key." }
-        if model.askKeys.active.values.contains(key) { return "That’s the assistant key." }
-        if SystemShortcuts.enabled().contains(key) { return "macOS already uses \(key.label)." }
-        return nil
-    }
-
-    func useKey() {
-        let heard = shortcut.flatMap { refused($0) == nil ? $0 : nil }
-        // A first-run default never takes over an existing shortcut.
-        if heard == nil, shortcut != nil, AppDefaults.shared.data(forKey: Self.keyPreference) == nil {
-            shortcut = nil
-            return
-        }
-        display.shortcut = heard?.label ?? ""
-        model?.keyMonitor.useControl(heard)
     }
 
     func key(down: Bool) {
@@ -217,6 +197,19 @@ final class ControlCoordinator {
         case .speak: speak(holding: false)
         case .finish: voice.finish()
         case .plan: plan()
+        case .suggest:
+            guard session.canPlan, display.phase == .problem(.suggest), let local = ControlPlanner.onDevice
+            else { return problem(.provider) }
+            activity = Task { [weak self] in
+                guard !Task.isCancelled else { return }
+                await self?.session.plan(with: local)
+            }
+        case .confirm(let id):
+            guard session.checkpoint?.id == id, frontPID == desktop.frontmost?.pid else { return }
+            activity = Task { [weak self] in
+                guard !Task.isCancelled else { return }
+                await self?.session.confirm(id)
+            }
         case .choose(let id, let number):
             guard session.choices?.id == id else { return }
             activity = Task { [weak self] in
@@ -249,6 +242,7 @@ final class ControlCoordinator {
             }
         case .example(let text): edit(text)
         case .driver(let use):
+            guard display.phase == .entry, desktop.cuaAvailable else { return }
             desktop.useCua = use
             display.useCua = use
             edit(display.draft)
@@ -325,12 +319,18 @@ final class ControlCoordinator {
         case .planning(let provider): present(.busy, "Planning a step…", context: provider)
         case .performing(let title): pending(title, context: "Working")
         case .review(let review):
+            // "Do it" and spoken numbers select an earlier request. Edit
+            // should restore that request, not the selection phrase.
+            display.draft = session.request
             let context =
                 review.provider.map { "\($0) · Step \(step)" } ?? (step == 1 ? "Ready to run" : "Step \(step)")
             present(
                 .review(review.id, continues: review.continues), review.step.title,
                 context: context, target: review.step.target?.frame)
         case .finished(let text): present(.success, text)
+        case .checking(let check):
+            let caption = check.provider.map { "Did this work? · \($0)" } ?? "Did this work?"
+            present(.checking(check.id, plan: check.provider != nil), check.title, context: caption)
         case .pointing(let target):
             display.canFollow = session.canFollow
             present(.point, target.name, context: session.canFollow ? "Here it is" : "In the app", target: target.frame)
@@ -352,9 +352,13 @@ final class ControlCoordinator {
     private func problem(_ issue: ControlIssue) {
         if issue == .cancelled { return close() }
         permission = issue
-        if session.canPlan, let provider {
+        let canSuggest = session.canPlan && session.state == .failed(issue)
+        if canSuggest, let provider {
             offeredRevision = model?.assistant.selectionRevision
             return present(.problem(.plan), "Share task and control labels with \(provider)?", context: "Plan a step")
+        }
+        if canSuggest, display.hasLocalModel, !display.useLocalModel {
+            return present(.problem(.suggest), "Ask Apple Intelligence for a step?")
         }
         let recovery: ControlDisplay.Recovery
         switch issue {

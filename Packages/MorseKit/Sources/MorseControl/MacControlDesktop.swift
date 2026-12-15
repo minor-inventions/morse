@@ -5,8 +5,8 @@ import MorseContext
 /// receives an executable reference to another application's controls.
 @MainActor
 public final class MacControlDesktop: ControlDesktop {
-    public var useCua: Bool
-    public static var cuaAvailable: Bool { CuaDriver.bundled != nil }
+    public var useCua = false
+    public var cuaAvailable: Bool { cua != nil }
     private let installed: () -> [String: URL]
     private let focus: Focus
     private let cua: CuaDriver?
@@ -26,16 +26,15 @@ public final class MacControlDesktop: ControlDesktop {
     private var reviewedApps: [String: URL] = [:]
     private var revision = UUID()
 
-    public convenience init(useCua: Bool = false, installed: @escaping () -> [String: URL]) {
+    public convenience init(installed: @escaping () -> [String: URL]) {
         self.init(
-            useCua: useCua, installed: installed,
+            installed: installed,
             focus: Focus(
                 current: FrontApp.current, window: ScreenReader.focusedWindow,
                 allowed: Self.allowed), cua: CuaDriver.bundled)
     }
 
-    init(useCua: Bool, installed: @escaping () -> [String: URL], focus: Focus, cua: CuaDriver?) {
-        self.useCua = useCua
+    init(installed: @escaping () -> [String: URL], focus: Focus, cua: CuaDriver?) {
         self.installed = installed
         self.focus = focus
         self.cua = cua
@@ -68,7 +67,9 @@ public final class MacControlDesktop: ControlDesktop {
             guard focus.allowed(app) else { throw ControlIssue.privateWindow }
             self.app = app
             self.pid = pid
-            if scope == .application {
+            // A standalone launch needs no window. A launch later in a
+            // sequence must still belong to the preceding reviewed window.
+            if scope == .application, previous?.window == nil {
                 window = nil
                 frame = nil
                 title = nil

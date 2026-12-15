@@ -11,18 +11,20 @@ final class ControlDisplay {
         case entry, listening, busy
         case choosing(UUID)
         case review(UUID, continues: Bool)
+        case checking(UUID, plan: Bool)
         case success, point, notice
         case problem(Recovery)
     }
 
     enum Recovery {
-        case edit, permission, plan, type
+        case edit, permission, plan, suggest, type
     }
 
     enum Action {
         case close, edit, submit, speak, finish, plan, permission, approve(UUID)
         case example(String), driver(Bool), expand, follow
         case choose(UUID, Int), page(UUID, forward: Bool)
+        case confirm(UUID), suggest
     }
 
     var phase = Phase.entry {
@@ -44,7 +46,7 @@ final class ControlDisplay {
     var hasCua = false
     var useCua = false
     var hasLocalModel = false
-    var useLocalModel = true
+    var useLocalModel = false
     var canFollow = false
     struct Choice: Equatable {
         let name: String
@@ -58,6 +60,7 @@ final class ControlDisplay {
     var empty: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var listening: Bool { phase == .listening }
     var busy: Bool { phase == .busy }
+    var recentLevel: Double { levels.suffix(4).max() ?? 0 }
 
     func startLevels() {
         levels = levels.map { _ in 0 }
@@ -78,7 +81,7 @@ struct ControlPalette {
         dark ? Color(red: 0.984, green: 0.98, blue: 0.964) : Color(red: 0.129, green: 0.125, blue: 0.113)
     }
     var muted: Color {
-        dark ? Color(red: 0.885, green: 0.885, blue: 0.87) : Color(red: 0.25, green: 0.245, blue: 0.23)
+        dark ? Color(red: 0.925, green: 0.925, blue: 0.92) : Color(red: 0.225, green: 0.22, blue: 0.21)
     }
     var record: Color {
         dark ? Color(red: 1, green: 0.53, blue: 0.40) : Color(red: 0.79, green: 0.243, blue: 0.126)

@@ -70,6 +70,20 @@ struct InterfaceTest {
         return windows.first { ControlNodes.value($0, kAXTitleAttribute) as? String == "Morse Synthetic Editor" }
     }
 
+    /// The independent assertion can wait for the disposable editor to
+    /// publish a complete tree. No click or command is ever repeated.
+    static func result(in window: AXUIElement, after operation: String) async throws -> ControlNodes {
+        let end = ContinuousClock.now + .seconds(2)
+        repeat {
+            do {
+                let snapshot = try ControlNodes.scan(window: window)
+                if snapshot.targets.contains(where: { $0.name == "Wrap Lines" }) { return snapshot }
+            } catch ControlIssue.incomplete {}
+            try await Task.sleep(for: .milliseconds(60))
+        } while ContinuousClock.now < end
+        throw Failure.unexpected("The fixture did not report its checkbox state after \(operation)")
+    }
+
     static func exercise(_ fixture: URL, driver: CuaDriver?, speech: (any SpeechToText)?) async throws {
         let child = Process()
         child.executableURL = fixture
@@ -88,19 +102,41 @@ struct InterfaceTest {
             current: { child.isRunning ? targetApp : nil },
             window: { requested in requested == pid && child.isRunning ? window(pid) : nil },
             allowed: { child.isRunning && $0 == targetApp })
-        let desktop = MacControlDesktop(useCua: driver != nil, installed: { [:] }, focus: focus, cua: driver)
+        let desktop = MacControlDesktop(installed: { [:] }, focus: focus, cua: driver)
         for _ in 0..<20 {
             if let window = window(pid), let nodes = try? ControlNodes.scan(window: window), nodes.targets.count >= 2 {
                 break
             }
             try await Task.sleep(for: .milliseconds(50))
         }
+        let origin = try await desktop.observe(.window)
+        let launch = try await desktop.observe(.application)
+        guard launch.sameWindow(as: origin) else {
+            throw Failure.unexpected("An app step lost the preceding window")
+        }
+        desktop.clear()
         let coordinator = ControlCoordinator(desktop: desktop)
         let display = coordinator.display
         let bar = FixtureBar(display: display)
         coordinator.present(in: bar)
         defer { coordinator.close() }
         try await wait("entry") { display.phase == .entry && bar.visible }
+        guard display.hasCua == (driver != nil), !display.useCua, !desktop.useCua else {
+            throw Failure.unexpected("The driver menu didn't reflect the available helper and native default")
+        }
+        // Use the same action as the app menu. An unavailable driver stays off.
+        display.send(.driver(true))
+        guard display.useCua == (driver != nil), desktop.useCua == display.useCua else {
+            throw Failure.unexpected("The driver menu disagrees with the actual click handler")
+        }
+        if driver != nil {
+            display.send(.driver(false))
+            guard !display.useCua, !desktop.useCua else { throw Failure.unexpected("Couldn't return to native clicks") }
+            display.send(.driver(true))
+            guard display.context == "Cua Driver", desktop.useCua else {
+                throw Failure.unexpected("Couldn't select Cua")
+            }
+        }
         try await bar.enter("Turn on Wrap Lines")
         try await wait("first review") { coordinator.session.review != nil }
         guard let old = coordinator.session.review, bar.target == old.step.target?.frame else {
@@ -114,8 +150,12 @@ struct InterfaceTest {
             try await bar.enter("Show me where to turn on Line Numbers")
         }
         try await wait("point") { display.phase == .point }
+        let original = display.draft
         try await bar.press("Review")
         try await wait("second review") { coordinator.session.review != nil }
+        guard display.draft == original else { throw Failure.unexpected("Follow-up lost the original command") }
+        display.send(.driver(driver == nil))
+        guard desktop.useCua == (driver != nil) else { throw Failure.unexpected("A stale menu changed the driver") }
         display.send(.approve(old.id))
         guard let review = coordinator.session.review, review.id != old.id, review.step.title == "Turn on Line Numbers",
             display.title == review.step.title, bar.target == review.step.target?.frame
@@ -129,7 +169,7 @@ struct InterfaceTest {
             return display.phase == .success
         }
         guard let window = window(pid) else { throw Failure.unexpected("Fixture exited") }
-        let nodes = try ControlNodes.scan(window: window)
+        let nodes = try await result(in: window, after: "Run")
         guard nodes.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false,
             nodes.targets.first(where: { $0.name == "Line Numbers" })?.checked == true,
             bar.target == nil
@@ -137,12 +177,28 @@ struct InterfaceTest {
         let elapsed = start.duration(to: .now)
         if fixture.lastPathComponent == "Fixture" && driver == nil {
             try await bar.press("New command")
+            let long = "Type I can read the whole sentence before I decide to put these words into my note."
+            try await bar.enter(long)
+            try await wait("long review") { coordinator.session.review != nil }
+            guard let pending = coordinator.session.review, display.needsExpansion, !display.expanded else {
+                throw Failure.unexpected("A long command lost its preview")
+            }
+            display.send(.approve(pending.id))
+            try bar.commandReturn()
+            try bar.commandReturn(repeated: true)
+            try await Task.sleep(for: .milliseconds(80))
+            guard display.expanded, coordinator.session.review?.id == pending.id else {
+                throw Failure.unexpected("Expanded or repeated approval executed a command")
+            }
+            try await bar.press("Edit command")
+            try await wait("restored draft") { display.phase == .entry && display.draft == long && !display.expanded }
+            print("Control interface expanded long text and ignored repeated approval")
             try await bar.enter("Type Hello from Morse")
             try await wait("text review") {
                 if case .problem = display.phase { throw Failure.unexpected("Text review " + display.title) }
                 return coordinator.session.review != nil
             }
-            try await bar.press("Run")
+            try bar.commandReturn()
             try await wait("insertion") {
                 if case .problem = display.phase { throw Failure.unexpected("Insertion " + display.title) }
                 return display.phase == .success || display.phase == .notice
@@ -152,11 +208,25 @@ struct InterfaceTest {
                 let element = after.element(for: field),
                 ControlNodes.value(element, kAXValueAttribute) as? String == "Hello from Morse"
             else { throw Failure.unexpected("Unexpected text in synthetic field") }
-            print("Control interface typed literal text into the target text view")
+            print("Control interface inserted one copy into the slow text view")
+            try await bar.press("New command")
+            try await bar.enter("Scroll down then turn on Wrap Lines")
+            try await wait("scroll review") { coordinator.session.review?.step == .scroll(.down) }
+            try await bar.press("Run")
+            try await wait("check result") { coordinator.session.checkpoint != nil }
+            guard coordinator.session.review == nil else { throw Failure.unexpected("Automatic continuation") }
+            try await bar.press("Continue")
+            try await wait("continuation") { coordinator.session.review?.step.title == "Turn on Wrap Lines" }
+            try await bar.press("Edit command")
+            print("Control interface required confirmation, then a new review after a scroll")
+        } else {
+            try await bar.press("New command")
         }
-        try await bar.press("New command")
         try await bar.enter("Show controls")
-        try await wait("numbered controls") { coordinator.session.choices != nil }
+        try await wait("numbered controls") {
+            if case .problem = display.phase { throw Failure.unexpected("Numbering " + display.title) }
+            return coordinator.session.choices != nil
+        }
         guard let index = display.options.firstIndex(where: { $0.name == "Wrap Lines" })
         else { throw Failure.unexpected("No number for Wrap Lines") }
         try await bar.press("Choose \(index + 1), Wrap Lines")
@@ -171,7 +241,7 @@ struct InterfaceTest {
         } else {
             try await bar.press("Close Control (Esc)")
         }
-        let stopped = try ControlNodes.scan(window: window)
+        let stopped = try await result(in: window, after: "Close")
         guard stopped.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false
         else { throw Failure.unexpected("Late press after cancellation") }
         guard !coordinator.visible, coordinator.session.review == nil, !bar.visible, display.draft.isEmpty
@@ -228,7 +298,7 @@ struct InterfaceTest {
     let display: ControlDisplay
     var target: CGRect?
     private let view: NSHostingView<ControlBar>
-    private let panel = NSPanel(
+    private let panel = CommandWindow(
         contentRect: NSRect(x: -30000, y: -30000, width: ControlBar.width, height: 76),
         styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
     init(display: ControlDisplay) {
@@ -238,6 +308,7 @@ struct InterfaceTest {
         panel.alphaValue = 0
         panel.hidesOnDeactivate = false
         panel.ignoresMouseEvents = true
+        panel.displayModel = display
         panel.contentView = view
     }
     var visible: Bool { panel.isVisible }
@@ -252,6 +323,17 @@ struct InterfaceTest {
         try await press("--enter", text: command)
         try await InterfaceTest.wait("field to accept command") { display.draft == command }
         try await press("Review command (Return)")
+    }
+
+    /// Send a key equivalent only to this test panel. It never enters the system event queue.
+    func commandReturn(repeated: Bool = false) throws {
+        guard
+            let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: panel.windowNumber, context: nil, characters: "\r",
+                charactersIgnoringModifiers: "\r", isARepeat: repeated, keyCode: 36),
+            panel.performKeyEquivalent(with: event)
+        else { throw InterfaceTest.Failure.unexpected("The panel ignored Command-Return") }
     }
 
     func press(_ label: String, text: String? = nil) async throws {
