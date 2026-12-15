@@ -71,9 +71,7 @@ import Testing
         }
         #expect(text == expected)
 
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let history = HistoryFile(url: folder.appendingPathComponent("history.json"))
+        let history = HistoryFile(url: scratch.url.appendingPathComponent("history.json"))
         var recent = RecentDictations()
         recent.add(text, app: "Ghostty")
         recent.add("Unrelated", app: "Mail")

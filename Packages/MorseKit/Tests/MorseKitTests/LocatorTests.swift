@@ -13,6 +13,8 @@ import Testing
 /// The locator finds what the brain named, exactly, or says it isn't sure
 /// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md).
 @Suite struct LocatorTests {
+    private let scratch = TestFolder()
+
     static let window = CGRect(x: 100, y: 100, width: 800, height: 500)
 
     static func element(_ id: Int, _ role: String, _ label: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat = 80)
@@ -171,8 +173,7 @@ import Testing
         "The debug snapshot keeps the picture, the boxes, every guess and only marks that reached the screen; the newest turns"
     )
     func debugSnapshot() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "morse-debug-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
+        let folder = scratch.url
         var screen = Self.screen
         screen.picture = Self.picture(["Export settings"], size: Self.window.size)
         let log = PointingLog()

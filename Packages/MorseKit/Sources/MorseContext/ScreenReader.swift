@@ -102,11 +102,11 @@ public enum ScreenReader {
                 break
             }
             let element = queue.removeFirst()
-            let role = string(element, kAXRoleAttribute) ?? ""
-            // Check once before reading any content. A secure field contributes
-            // only a placeholder and its bounds. Never visit its descendants.
-            let secure =
-                role == "AXSecureTextField" || string(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole
+            // Check before reading any content. Never visit a secure field's children.
+            guard let (role, secure) = kind(of: element) else {
+                screen.cut = true
+                continue
+            }
             if let label = secure ? Screen.Element.passwordLabel : label(of: element, role: role) {
                 screen.elements.append(
                     Screen.Element(
@@ -148,6 +148,64 @@ public enum ScreenReader {
         return element(app, kAXFocusedWindowAttribute) ?? element(app, kAXMainWindowAttribute)
     }
 
+    /// Some apps mark a password in the role, others in the subrole. Ask for
+    /// both in one round trip, including on the dictation shortcut path.
+    package static func kind(of element: AXUIElement) -> (role: String, secure: Bool)? {
+        guard let values = Attributes(element, [kAXRoleAttribute, kAXSubroleAttribute]) else { return nil }
+        let role = values.string(kAXRoleAttribute)
+        let secure =
+            role == kAXSecureTextFieldSubrole || values.string(kAXSubroleAttribute) == kAXSecureTextFieldSubrole
+        guard let role else { return secure ? (kAXSecureTextFieldSubrole, true) : nil }
+        return (role, secure)
+    }
+
+    /// Read related attributes in one call. An unsupported attribute may be
+    /// absent, but an interrupted read invalidates the entire observation.
+    package struct Attributes {
+        private let values: [String: AnyObject]
+
+        package init?(_ node: AXUIElement, _ keys: [String]) {
+            var result: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(node, keys as CFArray, [], &result) == .success,
+                let items = result as? [AnyObject], items.count == keys.count
+            else { return nil }
+            var found: [String: AnyObject] = [:]
+            for (key, item) in zip(keys, items) {
+                if CFGetTypeID(item) == AXValueGetTypeID(), AXValueGetType(item as! AXValue) == .axError {
+                    // AppKit can return .failure for an unnamed text view's description.
+                    var error = AXError.success
+                    guard AXValueGetValue(item as! AXValue, .axError, &error),
+                        error == .attributeUnsupported || error == .noValue
+                            || (error == .failure && key == kAXDescriptionAttribute)
+                    else { return nil }
+                } else {
+                    found[key] = item
+                }
+            }
+            values = found
+        }
+
+        package var focused: Bool { values[kAXFocusedAttribute] as? Bool == true }
+        package var enabled: Bool? { values[kAXEnabledAttribute] as? Bool }
+        package var number: Int? { values[kAXValueAttribute] as? Int }
+
+        package func string(_ key: String) -> String? {
+            ScreenReader.text(values[key])
+        }
+
+        package var frame: CGRect? {
+            guard let position = values[kAXPositionAttribute], let size = values[kAXSizeAttribute],
+                CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID()
+            else { return nil }
+            var point = CGPoint.zero
+            var extent = CGSize.zero
+            guard AXValueGetValue(position as! AXValue, .cgPoint, &point),
+                AXValueGetValue(size as! AXValue, .cgSize, &extent)
+            else { return nil }
+            return CGRect(origin: point, size: extent)
+        }
+    }
+
     static func children(of element: AXUIElement) -> [AXUIElement] {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) == .success,
@@ -167,21 +225,15 @@ public enum ScreenReader {
     package static func string(_ element: AXUIElement, _ attribute: String) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+        return text(value)
+    }
+
+    private static func text(_ value: AnyObject?) -> String? {
         let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         return text?.isEmpty == false ? text : nil
     }
 
     package static func frame(of element: AXUIElement) -> CGRect? {
-        var position: CFTypeRef?
-        var size: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
-            AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
-            let position, let size, CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID()
-        else { return nil }
-        var point = CGPoint.zero
-        var extent = CGSize.zero
-        AXValueGetValue(position as! AXValue, .cgPoint, &point)  // Checked by type ID above.
-        AXValueGetValue(size as! AXValue, .cgSize, &extent)
-        return CGRect(origin: point, size: extent)
+        Attributes(element, [kAXPositionAttribute, kAXSizeAttribute])?.frame
     }
 }

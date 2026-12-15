@@ -295,12 +295,11 @@ import Testing
 
     @Test("Without the installed CLI, Connect asks to install it and starts nothing")
     func missing() async throws {
-        let path = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let path = scratch.url
         let client = Antigravity(executable: path.appending(path: "agy"), profile: path, timeout: 1)
         await #expect(throws: AntigravityError.missing) { _ = try await client.models() }
         #expect(!FileManager.default.fileExists(atPath: path.path))
         try FileManager.default.createDirectory(at: path.appending(path: "agy"), withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: path) }
         await #expect(throws: AntigravityError.missing) { _ = try await client.models() }
     }
 

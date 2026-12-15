@@ -43,6 +43,9 @@ actor CuaConnection {
         self.pictures = pictures
     }
 
+    // Hash on the driver's queue without starting a process or inspecting the desktop.
+    var verified: Bool { driver.verified }
+
     nonisolated func owns(_ source: Int64) -> Bool {
         cancellation.withLock { state in
             guard !state.stopped, source > 0, let pid = state.pid else { return false }

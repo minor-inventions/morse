@@ -180,6 +180,7 @@ extension ProviderSettingsTests {
         #expect(assistant.model(for: first.connection) == "one")
         let restored = test.reopen()
         #expect(restored.assistant.selection == second && !restored.assistant.allowsActionTools)
+        #expect(restored.assistant.model(for: .openAI) == "paid")
         #expect(restored.assistant.chatGPTIDs == [a.id, b.id])
         #expect(restored.assistant.chatGPTHostID == assistant.chatGPTHostID)
         #expect(restored.select(first) && restored.assistant.selection == first)

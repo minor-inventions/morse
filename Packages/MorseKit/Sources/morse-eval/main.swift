@@ -41,14 +41,6 @@ struct Failure: Error, CustomStringConvertible {
     let description: String
 }
 
-func clip(for prompt: Prompt, at index: Int, in set: TestSet, setURL: URL, scratch: URL) throws -> [Float] {
-    if let recorded = set.clipURL(for: prompt, in: setURL) { return try Clip.read(recorded) }
-    guard let text = prompt.say else { throw Failure(description: "\(prompt.id) has neither say nor audio") }
-    let wav = scratch.appendingPathComponent("\(prompt.id).wav")
-    try Clip.synthesize(text, voice: set.voice(for: index), rate: set.rate, to: wav)
-    return try Clip.read(wav)
-}
-
 func main() async throws {
     var arguments = CommandLine.arguments.dropFirst()
     var setPath: String?
@@ -151,7 +143,10 @@ func main() async throws {
     let voices = set.voices.isEmpty ? "recorded" : "voices: \(set.voices.joined(separator: ", "))"
     print("Preparing \(set.prompts.count) clips (\(set.name), \(voices))…")
     let clips = try set.prompts.enumerated().map { index, prompt in
-        try clip(for: prompt, at: index, in: set, setURL: setURL, scratch: scratch)
+        guard let wav = try set.prepareClip(at: index, in: setURL, scratch: scratch, reuse: false) else {
+            throw Failure(description: "\(prompt.id) has neither say nor audio")
+        }
+        return try Clip.read(wav)
     }
 
     print("Loading the speech model…")

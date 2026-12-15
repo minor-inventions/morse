@@ -9,10 +9,8 @@ import Security
 struct CuaDriver: Sendable {
     let executable: URL
 
-    static var bundled: Self? {
-        let file = Bundle.main.bundleURL.appending(path: "Contents/Helpers/cua-driver")
-        return FileManager.default.isExecutableFile(atPath: file.path) ? Self(executable: file) : nil
-    }
+    static let bundled = Self(executable: Bundle.main.bundleURL.appending(path: "Contents/Helpers/cua-driver"))
+    var present: Bool { FileManager.default.isExecutableFile(atPath: executable.path) }
 
     func launch(_ workspace: URL, pictures: Bool) throws -> Process {
         guard verified else { throw ControlIssue.needsCua }
@@ -33,7 +31,7 @@ struct CuaDriver: Sendable {
     /// distribution build signs the same helper after verifying that pin.
     /// Its new digest is sealed into the signed app's Info.plist.
     var verified: Bool {
-        guard
+        guard present,
             let file = try? executable.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
             file.isRegularFile == true, file.isSymbolicLink == false,
             let size = file.fileSize, (50_000_000...60_000_000).contains(size),
@@ -41,7 +39,7 @@ struct CuaDriver: Sendable {
         else { return false }
         let digest = SHA256.hash(data: binary).map { String(format: "%02x", $0) }.joined()
         if digest == "686d33f68150143b64b41e360bf0651a38d242540a7f9d51740743600aa34832" { return true }
-        guard Self.bundled?.executable == executable,
+        guard Self.bundled.executable == executable,
             let sealed = Bundle.main.object(forInfoDictionaryKey: "MorseCuaDriverSHA256") as? String,
             sealed == digest
         else { return false }

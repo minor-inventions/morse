@@ -42,6 +42,19 @@ public struct TestSet: Codable, Sendable {
     public func clipURL(for prompt: Prompt, in setURL: URL) -> URL? {
         prompt.audio.map { URL(fileURLWithPath: $0, relativeTo: setURL.deletingLastPathComponent()) }
     }
+
+    /// Both tools prefer a real recording and use the same voice and rate for synthetic clips.
+    public func prepareClip(at index: Int, in setURL: URL, scratch: URL, reuse: Bool) throws -> URL? {
+        let prompt = prompts[index]
+        if let audio = clipURL(for: prompt, in: setURL) { return audio }
+        guard let text = prompt.say else { return nil }
+        guard !voices.isEmpty else { throw Clip.Unreadable(description: "\(name) needs a voice for \(prompt.id)") }
+        let wav = scratch.appendingPathComponent("\(prompt.id).wav")
+        if !reuse || !FileManager.default.fileExists(atPath: wav.path) {
+            try Clip.synthesize(text, voice: voice(for: index), rate: rate, to: wav)
+        }
+        return wav
+    }
 }
 
 public struct Prompt: Codable, Sendable {

@@ -94,21 +94,14 @@ func loadClips(_ setPaths: [String], limit: Int) throws -> [Clip] {
     for path in setPaths {
         let url = evaluationURL(path)
         let set = try TestSet.load(url)
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("speech-bench/\(set.name)")
+        let rate = set.rate.map { "-\($0)wpm" } ?? ""
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("speech-bench/\(set.name)\(rate)")
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         let place = set.place.flatMap(Place.init(rawValue:)) ?? .terminal
         for (index, prompt) in set.prompts.enumerated().prefix(limit) {
-            var wav = scratch.appendingPathComponent("\(prompt.id).wav")
-            if let recorded = set.clipURL(for: prompt, in: url) {
-                wav = recorded
-            } else if let text = prompt.say {
-                if !FileManager.default.fileExists(atPath: wav.path) {
-                    try MorseEval.Clip.synthesize(text, voice: set.voice(for: index), to: wav)
-                }
-            } else {
-                continue
-            }
-            clips.append(Clip(set: set.name, wav: wav, prompt: prompt, place: place, samples: try MorseEval.Clip.read(wav)))
+            guard let wav = try set.prepareClip(at: index, in: url, scratch: scratch, reuse: true) else { continue }
+            clips.append(
+                Clip(set: set.name, wav: wav, prompt: prompt, place: place, samples: try MorseEval.Clip.read(wav)))
         }
     }
     return clips

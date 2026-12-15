@@ -9,7 +9,9 @@ public struct ControlTarget: Sendable, Equatable, Identifiable {
     }
 
     public let id: Int
-    public let name: String
+    /// Keep the real label for identity checks, even if it equals the display fallback.
+    let label: String
+    public var name: String { label.isEmpty && role == .field ? "Text field" : label }
     public let role: Role
     public let frame: CGRect
     public let enabled: Bool
@@ -24,7 +26,7 @@ public struct ControlTarget: Sendable, Equatable, Identifiable {
         checked: Bool? = nil, focused: Bool = false, selection: NSRange? = nil
     ) {
         self.id = id
-        self.name = name
+        label = name
         self.role = role
         self.frame = frame
         self.enabled = enabled

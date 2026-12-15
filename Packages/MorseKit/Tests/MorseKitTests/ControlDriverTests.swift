@@ -34,18 +34,29 @@ struct ControlDriverTests {
     func textView() throws {
         let bounds = CGRect(x: 1, y: 2, width: 18, height: 20)
         let field = ControlTarget(id: 1, name: "Notes", role: .field, frame: bounds)
-        let active = ControlTarget(
-            id: 1, name: "Text field", role: .field, frame: bounds, focused: true,
-            selection: NSRange(location: 2, length: 0))
+        func focused(_ label: String) -> ControlTarget {
+            ControlTarget(
+                id: 1, name: label, role: .field, frame: bounds, focused: true,
+                selection: NSRange(location: 2, length: 0))
+        }
+        let active = focused("")
+        let named = focused("Text field")
+        #expect(active.name == named.name)
+        #expect(throws: ControlIssue.changed) { try ControlAnchor(field: named).focusedField(in: [active]) }
         var row: [String: Any] = [
             "label": "Notes", "description": "Notes", "role": "AXTextArea", "actions": ["AXShowMenu"],
             "frame": ["x": 1, "y": 2, "w": 18, "h": 20], "element_token": "s01:1",
+        ]
+        // Cua also says “Notes” for this unnamed field whose contents happen to match.
+        let other: [String: Any] = [
+            "label": "Notes", "value": "Notes", "role": "AXTextArea",
+            "frame": ["x": 22, "y": 2, "w": 18, "h": 20], "element_token": "s01:2",
         ]
         func request(_ step: ControlStep) throws -> (String, [String: Any]) {
             try CuaDriver.Wire.request(for: step, window: window, id: 155, image: nil, layout: nil) {
                 [
                     "snapshot_id": "s01", "ui_tree_revision": 451, "pid": 23, "window_id": 155,
-                    "elements": [row], "truncated": false,
+                    "elements": [row, other], "truncated": false,
                 ]
             }
         }
@@ -63,12 +74,17 @@ struct ControlDriverTests {
         row["value"] = "draft"
         #expect(throws: ControlIssue.changed) { _ = try request(type) }
         row["description"] = nil
+        #expect(throws: ControlIssue.changed) { _ = try request(.type(named, "hello")) }
         let (insert, args) = try request(type)
         #expect(insert == "type_text" && args["text"] as? String == "hello" && args["literal"] as? Bool == true)
         #expect(args["delivery_mode"] as? String == "background" && args["ui_tree_revision"] as? Int == 451)
         #expect(args["element_token"] as? String == "s01:1" && args["value"] == nil)
         row["label"] = nil
         row["value"] = nil
+        #expect(try request(type).0 == "type_text")
+        row["label"] = "Search here"
+        #expect(throws: ControlIssue.changed) { _ = try request(type) }
+        row["placeholder"] = "Search here"
         #expect(try request(type).0 == "type_text")
         row["enabled"] = false
         #expect(throws: ControlIssue.changed) { _ = try request(type) }

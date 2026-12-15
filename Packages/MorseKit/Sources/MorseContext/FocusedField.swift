@@ -7,19 +7,16 @@ public enum FocusedField {
     /// that doesn't answer within 50 ms, it's false.
     @MainActor
     public static func isPassword() -> Bool {
-        let system = AXUIElementCreateSystemWide()
-        // This runs at key-down: an app that doesn't answer mustn't hold up listening.
-        AXUIElementSetMessagingTimeout(system, 0.05)
-        var focused: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-            let focused, CFGetTypeID(focused) == AXUIElementGetTypeID()
-        else { return false }
-        let element = focused as! AXUIElement  // Checked by type ID above.
-        var subrole: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success else {
-            return false
-        }
-        return (subrole as? String) == (kAXSecureTextFieldSubrole as String)
+        guard let field = current() else { return false }
+        return ScreenReader.kind(of: field)?.secure == true
     }
 
+    static func current() -> AXUIElement? {
+        // At key-down neither the system nor the focused app may hold up listening.
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, 0.05)
+        guard let field = ScreenReader.element(system, kAXFocusedUIElementAttribute) else { return nil }
+        AXUIElementSetMessagingTimeout(field, 0.05)
+        return field
+    }
 }

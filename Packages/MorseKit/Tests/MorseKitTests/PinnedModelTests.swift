@@ -7,30 +7,20 @@ import Testing
 /// (docs/adr/0014-pinned-model-downloads.md).
 @Suite("Pinned speech models")
 struct PinnedModelTests {
-    private let weights = Data("weights".utf8)
-    private let vocab = Data("{}".utf8)
+    private let scratch = TestFolder()
 
-    /// A pinned model of two files, and a folder holding exactly them.
+    /// A pinned model of two files and their known SHA-256 digests.
     private func setUp() throws -> (PinnedModel, URL) {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-model-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(
-            at: folder.appendingPathComponent("Encoder.mlmodelc/weights"), withIntermediateDirectories: true)
-        try weights.write(to: folder.appendingPathComponent("Encoder.mlmodelc/weights/weight.bin"))
-        try vocab.write(to: folder.appendingPathComponent("vocab.json"))
+        let file = "Encoder.mlmodelc/weights/weight.bin"
+        try scratch.write(file, "weights")
+        try scratch.write("vocab.json", "{}")
         let pinned = PinnedModel(
             repo: "FluidInference/test-coreml", revision: String(repeating: "a", count: 40), folder: "test",
             files: [
-                "Encoder.mlmodelc/weights/weight.bin": .init(weights.count, sha256(weights)),
-                "vocab.json": .init(vocab.count, sha256(vocab)),
+                file: .init(7, "9a129038d9a00aed0cf6a7ea059ca50a813449061ab87848cf1a13eafdf33b2c"),
+                "vocab.json": .init(2, "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"),
             ])
-        return (pinned, folder)
-    }
-
-    private func sha256(_ data: Data) -> String {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try? data.write(to: url)
-        defer { try? FileManager.default.removeItem(at: url) }
-        return PinnedModel.sha256(of: url) ?? ""
+        return (pinned, scratch.url)
     }
 
     @Test("Files that match are loaded; the revision marker and half-downloaded files don't count")
@@ -168,10 +158,11 @@ struct InstalledModelsTests {
 /// the hashes Morse ships.
 @Suite("Pinned download", .enabled(if: ProcessInfo.processInfo.environment["MORSE_LIVE_MODELS"] == "1"))
 struct PinnedDownloadTests {
+    private let scratch = TestFolder()
+
     @Test("The word checker downloads from its pinned commit and matches every hash")
     func wordChecker() async throws {
-        let parent = FileManager.default.temporaryDirectory.appendingPathComponent("morse-pinned-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: parent) }
+        let parent = scratch.url
         let wrong = try await ParakeetSpeech.downloadWordChecker(into: parent)
         #expect(wrong == [])
         let marker = parent.appendingPathComponent("parakeet-ctc-110m-coreml/.fluidaudio-revision")
@@ -180,8 +171,7 @@ struct PinnedDownloadTests {
 
     @Test("Cohere Nano downloads through Morse's own path, from its pinned commit, and loads")
     func cohereNano() async throws {
-        let store = FileManager.default.temporaryDirectory.appendingPathComponent("morse-pinned-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: store) }
+        let store = scratch.url
         let steps = Steps()
         let speech = try await CohereSpeech.load(store: store) { step in Task { await steps.add(step) } }
         let folder = store.appendingPathComponent(PinnedModel.cohereNano.folder)

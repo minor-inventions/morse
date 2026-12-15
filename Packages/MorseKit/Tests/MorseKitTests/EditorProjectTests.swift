@@ -74,43 +74,27 @@ private func lookup(
     }
 }
 
-/// A VS Code-style Application Support folder with workspaces it has opened.
-private struct Support {
-    let url: URL
-
-    init() throws {
-        url = FileManager.default.temporaryDirectory.appendingPathComponent("morse-support-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    }
+@Suite struct EditorWorkspaceTests {
+    private let support = TestFolder()
 
     /// A workspace `app` ("Cursor", "Code") opened, last used `age` seconds ago.
-    func opened(_ app: String, _ json: String, age: TimeInterval = 0) throws {
-        let folder = url.appendingPathComponent("\(app)/User/workspaceStorage/\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try json.write(to: folder.appendingPathComponent("workspace.json"), atomically: true, encoding: .utf8)
+    private func opened(_ app: String, _ json: String, age: TimeInterval = 0) throws {
+        let file = try support.write("\(app)/User/workspaceStorage/\(UUID())/workspace.json", json)
         try FileManager.default.setAttributes(
-            [.modificationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: folder.path)
+            [.modificationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: file.deletingLastPathComponent().path)
     }
 
-    func remove() { try? FileManager.default.removeItem(at: url) }
-}
-
-@Suite struct EditorWorkspaceTests {
     @Test("With no file open, Cursor's workspace is found by the folder name in its title")
     func workspaceByTitle() throws {
-        let support = try Support()
-        defer { support.remove() }
-        try support.opened("Cursor", #"{"folder":"file://\#(home)/morse"}"#)
-        try support.opened("Cursor", #"{"folder":"file://\#(home)/savi-portfolio"}"#)
+        try opened("Cursor", #"{"folder":"file://\#(home)/morse"}"#)
+        try opened("Cursor", #"{"folder":"file://\#(home)/savi-portfolio"}"#)
         let window = EditorWindow(document: nil, title: "Cursor Agent — morse")
         #expect(lookup(window, support: support.url).folder(for: cursor)?.path == path("morse"))
     }
 
     @Test("A folder open with no file: the title is the folder's name alone")
     func titleIsFolderName() throws {
-        let support = try Support()
-        defer { support.remove() }
-        try support.opened("Cursor", #"{"folder":"file://\#(home)/morse"}"#)
+        try opened("Cursor", #"{"folder":"file://\#(home)/morse"}"#)
         #expect(
             lookup(EditorWindow(document: nil, title: "morse"), support: support.url).folder(for: cursor)?.path
                 == path("morse"))
@@ -118,49 +102,39 @@ private struct Support {
 
     @Test("Past the cap on workspaces read, the newest are kept")
     func capKeepsNewest() throws {
-        let support = try Support()
-        defer { support.remove() }
         for index in 0..<ProjectLookup.mostWorkspaces {
-            try support.opened("Code", #"{"folder":"file://\#(home)/old/morse\#(index)"}"#, age: 3600)
+            try opened("Code", #"{"folder":"file://\#(home)/old/morse\#(index)"}"#, age: 3600)
         }
-        try support.opened("Code", #"{"folder":"file://\#(home)/morse"}"#, age: 1)
+        try opened("Code", #"{"folder":"file://\#(home)/morse"}"#, age: 1)
         let window = EditorWindow(document: nil, title: "Welcome — morse")
         #expect(lookup(window, support: support.url).folder(for: vsCode)?.path == path("morse"))
     }
 
     @Test("Two workspaces with the same name: the one used last wins")
     func sameNameNewestWins() throws {
-        let support = try Support()
-        defer { support.remove() }
-        try support.opened("Code", #"{"folder":"file://\#(home)/old/morse"}"#, age: 3600)
-        try support.opened("Code", #"{"folder":"file://\#(home)/code/morse"}"#, age: 10)
+        try opened("Code", #"{"folder":"file://\#(home)/old/morse"}"#, age: 3600)
+        try opened("Code", #"{"folder":"file://\#(home)/code/morse"}"#, age: 10)
         let window = EditorWindow(document: nil, title: "Welcome — morse")
         #expect(lookup(window, support: support.url).folder(for: vsCode)?.path == path("code/morse"))
     }
 
     @Test("Folder names with spaces and %-escapes, and a dirty-file mark, still match")
     func escapedNames() throws {
-        let support = try Support()
-        defer { support.remove() }
-        try support.opened("Code", #"{"folder":"file://\#(home)/my%20app"}"#)
+        try opened("Code", #"{"folder":"file://\#(home)/my%20app"}"#)
         let window = EditorWindow(document: nil, title: "● notes.md — my app")
         #expect(lookup(window, support: support.url).folder(for: vsCode)?.path == path("my app"))
     }
 
     @Test("A multi-root workspace file gives the folder it's in")
     func workspaceFile() throws {
-        let support = try Support()
-        defer { support.remove() }
-        try support.opened("Code", #"{"workspace":"file://\#(home)/morse/morse.code-workspace"}"#)
+        try opened("Code", #"{"workspace":"file://\#(home)/morse/morse.code-workspace"}"#)
         let window = EditorWindow(document: nil, title: "Welcome — morse (Workspace)")
         #expect(lookup(window, support: support.url).folder(for: vsCode)?.path == path("morse"))
     }
 
     @Test("Another editor's workspaces aren't used, and no name in the title gives nothing")
     func otherEditorsWorkspaces() throws {
-        let support = try Support()
-        defer { support.remove() }
-        try support.opened("Code", #"{"folder":"file://\#(home)/morse"}"#)
+        try opened("Code", #"{"folder":"file://\#(home)/morse"}"#)
         let window = EditorWindow(document: nil, title: "Cursor Agent — morse")
         #expect(lookup(window, support: support.url).folder(for: cursor) == nil)
         let untitled = EditorWindow(document: nil, title: "Untitled-1")
@@ -169,9 +143,7 @@ private struct Support {
 
     @Test("The document wins over the title's workspace")
     func documentFirst() throws {
-        let support = try Support()
-        defer { support.remove() }
-        try support.opened("Code", #"{"folder":"file://\#(home)/morse"}"#)
+        try opened("Code", #"{"folder":"file://\#(home)/morse"}"#)
         let window = EditorWindow(document: file("other/Sources/a.swift"), title: "a.swift — morse")
         #expect(lookup(window, support: support.url).folder(for: vsCode)?.path == path("other/Sources"))
     }

@@ -228,19 +228,33 @@ public actor ParakeetSpeech: SpeechToText {
     /// belong to a longer name the checker is fixing.
     static func keepsMatches(from heard: String, in rescored: String, words: WordList) -> Bool {
         guard heard.filter(\.isNumber) == rescored.filter(\.isNumber) else { return false }
+        // Correctly written filenames produce no spelling edit. Compare the
+        // spelled text so spoken and literal forms count alike, in order.
+        let original = words.spell(heard)
+        guard original.dropLast().contains(".") else { return true }
+        let names = Set(
+            words.entries.lazy.map(\.written).filter { $0.dropFirst().contains(".") && original.contains($0) })
+        guard !names.isEmpty else { return true }
+
+        // Count a path component, never the suffix of a different filename.
         func files(_ text: String) -> [String] {
-            let revision = words.revise(text)
-            let written = revision.text as NSString
-            return revision.changes.compactMap { change in
-                let name = written.substring(with: NSRange(change.range))
-                return name.dropFirst().contains(".") ? name : nil
+            func joined(_ c: Character?) -> Bool {
+                guard let c else { return false }
+                return c.isLetter || c.isNumber || "_+-".contains(c)
             }
+            return names.flatMap { text.ranges(of: $0) }
+                .filter { range in
+                    let start = text[..<range.lowerBound].last
+                    let end = text[range.upperBound...]
+                    return !joined(start) && start != "." && !joined(end.first)
+                        && !(end.first == "." && joined(end.dropFirst().first))
+                }
+                .sorted { $0.lowerBound < $1.lowerBound }
+                .map { String(text[$0]) }
         }
 
-        let original = files(heard)
-        guard !original.isEmpty else { return true }
-        var remaining = files(rescored)[...]
-        for file in original {
+        var remaining = files(words.spell(rescored))[...]
+        for file in files(original) {
             guard let match = remaining.firstIndex(of: file) else { return false }
             remaining = remaining[(match + 1)...]
         }

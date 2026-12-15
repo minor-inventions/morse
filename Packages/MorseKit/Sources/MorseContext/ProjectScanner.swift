@@ -129,7 +129,8 @@ public struct ProjectScanner: Sendable {
                     continue
                 }
                 if seen.files.count < maxNames, seen.files.insert(name).inserted { names.files.append(name) }
-                guard Self.sourceExtensions.contains(item.pathExtension.lowercased()), sourcesRead < maxSourceFiles
+                guard sourcesRead < maxSourceFiles, seen.symbols.count < maxNames || seen.modules.count < maxNames,
+                    Self.sourceExtensions.contains(item.pathExtension.lowercased())
                 else { continue }
                 sourcesRead += 1
                 let text = Self.head(of: item, bytes: maxBytesPerFile)

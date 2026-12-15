@@ -26,6 +26,13 @@ import Testing
             ("kill the server on local host3000", "kill the server on local host", false),
             ("the parapet speech actor", "the parakeet speech actor", true),
             ("run core tests dot swift", "run recorder tests dot swift", false),
+            ("run CoreTests.swift", "run recorder tests dot swift", false),
+            ("run core tests dot swift", "run CoreTests.swift", true),
+            ("run CoreTests.swift then core tests dot swift", "run CoreTests.swift", false),
+            ("run CoreTests.swift", "run CoreTests.swift.old", false),
+            ("run Tests/CoreTests.swift.", "run Tests/More+CoreTests.swift.", false),
+            ("read Important Notes.txt", "read Notes.txt", false),
+            ("edit CoreTests.swift after parapet speech", "edit CoreTests.swift after parakeet speech", true),
             ("run list dot swift", "run word list dot swift", false),
             ("move café dot js then café dot js", "move café dot js then foo dot js", false),
             ("move café dot js then list dot swift", "move list dot swift then café dot js", false),
@@ -45,6 +52,7 @@ import Testing
                 speech -> Speech
                 parakeet speech -> ParakeetSpeech
                 parakeet speech dot swift -> ParakeetSpeech.swift
+                text file -> Important Notes.txt
                 """)
         #expect(ParakeetSpeech.keepsMatches(from: heard, in: proposed, words: words) == allowed)
     }

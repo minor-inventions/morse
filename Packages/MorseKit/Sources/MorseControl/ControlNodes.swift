@@ -16,13 +16,12 @@ struct ControlNodes: @unchecked Sendable {
         return object
     }
 
-    static func secure(_ node: AXUIElement) -> Bool {
-        ScreenReader.string(node, kAXRoleAttribute) == "AXSecureTextField"
-            || ScreenReader.string(node, kAXSubroleAttribute) == kAXSecureTextFieldSubrole
+    static func checked(_ node: AXUIElement) -> Bool? {
+        checked(value(node, kAXValueAttribute) as? Int)
     }
 
-    static func checked(_ node: AXUIElement) -> Bool? {
-        switch value(node, kAXValueAttribute) as? Int {
+    private static func checked(_ value: Int?) -> Bool? {
+        switch value {
         case 0: false
         case 1: true
         default: nil
@@ -30,18 +29,12 @@ struct ControlNodes: @unchecked Sendable {
     }
 
     static func selection(_ node: AXUIElement) -> NSRange? {
-        guard let object = value(node, kAXSelectedTextRangeAttribute),
-            CFGetTypeID(object) == AXValueGetTypeID()
-        else { return nil }
-        var range = CFRange()
-        guard AXValueGetValue(object as! AXValue, .cfRange, &range), range.location >= 0, range.length >= 0,
-            range.location < Int.max - 4000
-        else { return nil }
+        guard let range = ScreenReader.selectedRange(of: node), range.location < Int.max - 4000 else { return nil }
         return NSRange(location: range.location, length: range.length)
     }
 
     static func isFocused(_ node: AXUIElement, pid: Int32) -> Bool {
-        guard !secure(node), value(node, kAXFocusedAttribute) as? Bool == true,
+        guard role(of: node) == .field, value(node, kAXFocusedAttribute) as? Bool == true,
             let focused = ScreenReader.element(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute)
         else { return false }
         return CFEqual(node, focused)
@@ -66,43 +59,46 @@ struct ControlNodes: @unchecked Sendable {
     }
 
     static func role(of node: AXUIElement) -> ControlTarget.Role? {
-        guard let raw = ScreenReader.string(node, kAXRoleAttribute) else { return nil }
-        return ControlTarget.Role(accessibility: raw)
+        guard let kind = ScreenReader.kind(of: node), !kind.secure else { return nil }
+        return ControlTarget.Role(accessibility: kind.role)
     }
 
-    private static func target(_ node: AXUIElement, role: ControlTarget.Role, id: Int) -> ControlTarget? {
-        guard let bounds = ScreenReader.frame(of: node), !bounds.isEmpty,
+    private static func target(_ node: AXUIElement, role: ControlTarget.Role, id: Int) throws -> ControlTarget? {
+        var keys = [
+            kAXPositionAttribute, kAXSizeAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXEnabledAttribute,
+        ]
+        if role == .field { keys.append(kAXFocusedAttribute) }
+        if role == .checkbox { keys.append(kAXValueAttribute) }
+        guard let info = ScreenReader.Attributes(node, keys) else { throw ReadFailure.interrupted }
+        guard let bounds = info.frame, !bounds.isEmpty,
             bounds.origin.x.isFinite, bounds.origin.y.isFinite, bounds.width.isFinite, bounds.height.isFinite
         else { return nil }
-        let focused = role == .field && value(node, kAXFocusedAttribute) as? Bool == true
-        let label =
-            ScreenReader.string(node, kAXTitleAttribute) ?? ScreenReader.string(node, kAXDescriptionAttribute)
-            ?? (focused ? "Text field" : "")
-        guard !label.isEmpty, label.count <= 160, ControlPolicy.printable(label) else { return nil }
-        let enabled = value(node, kAXEnabledAttribute) as? Bool ?? true
+        let focused = info.focused
+        let label = info.string(kAXTitleAttribute) ?? info.string(kAXDescriptionAttribute) ?? ""
+        guard focused || !label.isEmpty, label.count <= 160, ControlPolicy.printable(label) else { return nil }
         if role != .field {
             var actions: CFArray?
-            guard AXUIElementCopyActionNames(node, &actions) == .success,
-                (actions as? [String])?.contains(kAXPressAction) == true
-            else { return nil }
+            let status = AXUIElementCopyActionNames(node, &actions)
+            if status == .cannotComplete || status == .invalidUIElement { throw ReadFailure.interrupted }
+            guard status == .success, (actions as? [String])?.contains(kAXPressAction) == true else { return nil }
         }
         return ControlTarget(
-            id: id, name: label, role: role, frame: bounds, enabled: enabled,
-            checked: role == .checkbox ? checked(node) : nil, focused: focused,
+            id: id, name: label, role: role, frame: bounds, enabled: info.enabled ?? true,
+            checked: checked(info.number), focused: focused,
             selection: focused ? selection(node) : nil)
     }
 
     private enum ReadFailure: Error { case interrupted }
 
     /// WebKit can replace an AX subtree during a read. Discard the whole
-    /// partial observation and start at the same window once, inside the
-    /// same deadline. Never retry a press, keystroke or insertion.
+    /// partial observation and give slow replies more time on the second
+    /// read, within the original deadline. Never repeat an input.
     static func scan(window: AXUIElement) throws -> Self {
         let deadline = ContinuousClock.now + .milliseconds(850)
-        for _ in 0..<2 {
+        for timeout: Float in [0.08, 0.20] {
             try Task.checkCancellation()
             do {
-                return try collect(window: window, deadline: deadline)
+                return try collect(window: window, deadline: deadline, timeout: timeout)
             } catch ReadFailure.interrupted {
                 if ContinuousClock.now >= deadline { break }
             }
@@ -112,8 +108,8 @@ struct ControlNodes: @unchecked Sendable {
 
     /// Only read interactive labels and checkbox state. Never the contents of a
     /// document, a text field or the clipboard. No truncated tree authorizes a click.
-    private static func collect(window: AXUIElement, deadline: ContinuousClock.Instant) throws -> Self {
-        AXUIElementSetMessagingTimeout(window, 0.08)
+    private static func collect(window: AXUIElement, deadline: ContinuousClock.Instant, timeout: Float) throws -> Self {
+        AXUIElementSetMessagingTimeout(window, timeout)
         guard let frame = ScreenReader.frame(of: window), !frame.isEmpty else { throw ControlIssue.unavailable }
         let title = ScreenReader.string(window, kAXTitleAttribute) ?? ""
         var queue = [(window, 0)]
@@ -125,15 +121,15 @@ struct ControlNodes: @unchecked Sendable {
             guard ContinuousClock.now < deadline, depth < 40, targets.count < 500, queue.count < 2500 else {
                 throw ControlIssue.incomplete
             }
-            AXUIElementSetMessagingTimeout(element, 0.08)
-            guard let role = ScreenReader.string(element, kAXRoleAttribute) else { throw ReadFailure.interrupted }
-            if role == "AXSecureTextField" || (ControlTarget.Role(accessibility: role) == .field && secure(element)) {
+            AXUIElementSetMessagingTimeout(element, timeout)
+            guard let (role, secure) = ScreenReader.kind(of: element) else { throw ReadFailure.interrupted }
+            if secure {
                 protected = true
                 if value(element, kAXFocusedAttribute) as? Bool == true { throw ControlIssue.privateWindow }
                 continue
             }
             if let kind = ControlTarget.Role(accessibility: role),
-                let item = target(element, role: kind, id: targets.count + 1),
+                let item = try target(element, role: kind, id: targets.count + 1),
                 frame.intersects(item.frame)
             {
                 targets.append(item)
@@ -150,6 +146,7 @@ struct ControlNodes: @unchecked Sendable {
             }
             queue.append(contentsOf: children.reversed().map { ($0, depth + 1) })
         }
+        guard ContinuousClock.now < deadline else { throw ControlIssue.incomplete }
         return Self(
             window: window, title: title, frame: frame, targets: targets, handles: handles,
             containsProtectedField: protected)
@@ -162,8 +159,8 @@ struct ControlNodes: @unchecked Sendable {
 
     /// Check the actual handle again. Matching titles alone cannot detect a replaced control.
     func stillMatches(_ item: ControlTarget) -> Bool {
-        guard let element = element(for: item), Self.role(of: element) == item.role, !Self.secure(element),
-            Self.target(element, role: item.role, id: item.id) == item,
+        guard let element = element(for: item), Self.role(of: element) == item.role,
+            (try? Self.target(element, role: item.role, id: item.id)) == item,
             let owner = ScreenReader.element(element, kAXWindowAttribute)
         else { return false }
         return CFEqual(window, owner)

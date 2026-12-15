@@ -349,8 +349,9 @@ window’s Accessibility tree, including text. It needs no separate installation
 account or CUDA.
 
 Building from source? Run `just prepare-cua` before you build to enable Control.
-Without the helper, you can still dictate and use Ask. The install and release
-recipes prepare it automatically.
+Morse checks the helper before reading a window for a command and again
+before starting the helper. You can still dictate and use Ask if that check
+fails. The install and release recipes prepare the helper automatically.
 
 **Window pictures.** If a control is drawn without an accessible label,
 choose **Look** or enable window pictures from the bar's menu. If a planner
@@ -533,7 +534,7 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed. `--model cohere-nano` for the other engine |
 | `just scoreboard` | Speed and accuracy for the next release, checked against budgets. History in `docs/quality/scoreboard.md` |
 | `just must-not-act` | The assistant's evals for acting: requests where it must not open, time or search anything. A brain may act only with none (ADR 0043) |
-| `just speech-bench` | Compares speech engines (Parakeet, other local models, Deepgram) on the eval clips. `--cloud` measures the cloud speech providers and voices with your own keys, after showing the cost. Research only |
+| `just speech-bench` | Compares Parakeet, other local engines and Deepgram on the eval clips. Synthetic clips use the same voice and speaking rate as `just eval`. `--cloud` measures the cloud speech providers and voices with your own keys, after showing the cost. Research only |
 | `just test-e2e` | `say` speaks a prompt and Parakeet and Cohere Nano transcribe it; also checks Cohere Nano's memory and speed |
 | `just live-test` | Drives the real app with recordings in place of the mic, into TextEdit or `--app <name>`. Takes over the keyboard. App results: [docs/qa/compat-matrix.md](docs/qa/compat-matrix.md) |
 | `just logs` | Streams the app's logs |

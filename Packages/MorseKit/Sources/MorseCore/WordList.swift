@@ -205,10 +205,9 @@ public struct WordList: Hashable, Sendable {
             let range = words[index].range.lowerBound..<words[last].range.upperBound
             let written = text[range]
             if let entry = joined[key] {
+                // Keep an exact filename intact even if its stem has another spelling.
                 guard last > index || written.dropFirst().contains(where: \.isUppercase), written != entry.written
-                else {
-                    continue
-                }
+                else { return nil }
                 return (entry, Match(start: range.lowerBound, end: range.upperBound, next: last + 1))
             }
             // A file name with the word before it run on: "OpenStatusView.swift",

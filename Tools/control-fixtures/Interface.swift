@@ -97,7 +97,7 @@ struct InterfaceTest {
         let pid = child.processIdentifier
         let announced = String(decoding: pipe.fileHandleForReading.availableData, as: UTF8.self)
         guard announced == "ready \(kind)\n" else { throw Failure.unexpected("Fixture didn't launch") }
-        func editor(_ name: String, using helper: CuaDriver? = driver) -> MacControlDesktop {
+        func editor(_ name: String, using helper: CuaDriver = driver) -> MacControlDesktop {
             let targetApp = FrontApp(name: name, bundleID: "fixture", pid: pid)
             let focus = MacControlDesktop.Focus(
                 current: { child.isRunning ? targetApp : nil },
@@ -119,7 +119,8 @@ struct InterfaceTest {
         }
         desktop.clear()
         if kind == "AppKit" {
-            try await verifyUnavailable(on: editor("Editor", using: nil))
+            let missing = CuaDriver(executable: fixture.appendingPathExtension("missing"))
+            try await verifyUnavailable(on: editor("Editor", using: missing))
             try await verifyUnavailable(on: editor("Editor", using: CuaDriver(executable: fixture)))
             try await verifyInterruption(on: desktop)
         }

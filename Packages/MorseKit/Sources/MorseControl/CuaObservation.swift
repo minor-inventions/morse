@@ -48,15 +48,23 @@ enum CuaObservation {
         }
 
         func matchesLabel(_ row: Object) -> Bool {
-            if row["label"] as? String == target.name { return true }
-            // Cua uses a field's contents as its label when it has no accessible
-            // name. Match only the focused field at the verified insertion point.
-            guard case .type = step, target.name == "Text field", matchesFrame(row),
+            let label = row["label"] as? String
+            if target.role != .field { return label == target.label }
+            // Cua may display another field's contents as its label. A named
+            // field must still have its own matching title or description.
+            if !target.label.isEmpty {
+                let name = row["title"] as? String ?? row["description"] as? String
+                return name == target.label && label == target.label
+            }
+            // Only the unnamed, focused field at the verified insertion point
+            // may be described by its contents or empty-state placeholder.
+            guard case .type = step, matchesFrame(row),
                 row["title"] == nil, row["description"] == nil
             else { return false }
-            if row["label"] == nil { return row["value"] == nil || row["value"] as? String == "" }
-            guard let label = row["label"] as? String else { return false }
-            return label == row["value"] as? String
+            let empty = row["value"] == nil || row["value"] as? String == ""
+            if row["label"] == nil { return empty }
+            guard let label else { return false }
+            return label == row["value"] as? String || (empty && label == row["placeholder"] as? String)
         }
 
         // WebKit can expose the text beside a checkbox as a second, static label.

@@ -178,12 +178,14 @@ import Testing
     @Test("Collect imports after the symbol limit, without joining declarations across lines")
     func independentLimits() throws {
         try folder.write("A.swift", "import\nNotAnImport\nstruct Project\r\n\tstatic let main = 1\r\n")
-        try folder.write("B.swift", "@testable import Extra\nstruct More {}\n")
+        try folder.write("B.swift", "@testable import Extra\nimport Another\nstruct More {}\n")
+        try folder.write("Later/C.swift", "import Last\n")
         var scanner = ProjectScanner()
         scanner.maxNames = 2
         let names = scanner.scan(folder.url)
         #expect(names.symbols == ["Project", "Project.main"])
-        #expect(names.modules == ["Extra"])
+        #expect(names.modules == ["Extra", "Another"])
+        #expect(names.folders == ["Later"])
     }
 
     @Test("What .gitignore leaves out isn't scanned, at any depth")

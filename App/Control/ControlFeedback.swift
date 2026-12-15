@@ -5,11 +5,8 @@ import MorseControl
 extension ControlCoordinator {
     func missingDriver() {
         display.app = ""
-        #if DEBUG
-            let message = "Run just prepare-cua and rebuild Morse"
-        #else
-            let message = "Reinstall Morse to use Control"
-        #endif
+        let distributed = Bundle.main.object(forInfoDictionaryKey: "MorseCuaDriverSHA256") != nil
+        let message = distributed ? "Reinstall Morse to use Control" : "Run just prepare-cua and rebuild Morse"
         present(.problem(.unavailable), message, context: ControlIssue.needsCua.message)
     }
 

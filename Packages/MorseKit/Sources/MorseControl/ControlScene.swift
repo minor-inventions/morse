@@ -26,6 +26,12 @@ public struct ControlScene: Sendable, Equatable {
     func validate(_ step: ControlStep, against original: Self, numbered: Bool = false) throws {
         guard sameWindow(as: original) else { throw ControlIssue.changed }
         if numbered && targets != original.targets { throw ControlIssue.changed }
+        // Type is addressed to the one focused field. Another control can
+        // have the same title, such as a combo box and its disclosure button.
+        if case .type(_, let text) = step {
+            guard ControlCommand.type(text).resolve(in: targets) == .ready(step) else { throw ControlIssue.changed }
+            return
+        }
         for item in [step.target, step.destination].compactMap({ $0 }) {
             guard targets.contains(item), (numbered || targets.filter({ $0.matches(item.name) }).count == 1)
             else { throw ControlIssue.changed }
@@ -75,8 +81,10 @@ public struct ControlAnchor: Sendable {
     func focusedField(in targets: [ControlTarget]) throws -> ControlTarget? {
         guard let field else { return nil }
         let focused = targets.filter { $0.role == .field && $0.focused }
-        guard focused.count == 1, let current = focused.first, current.enabled, current.id == field.id,
-            current.name == field.name, current.frame == field.frame
+        // Losing focus can remove an unnamed field and renumber the others.
+        // The desktop also checks that this is the same native field.
+        guard focused.count == 1, let current = focused.first, current.enabled,
+            current.label == field.label, current.frame == field.frame
         else { throw ControlIssue.changed }
         return current
     }

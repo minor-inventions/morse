@@ -44,14 +44,15 @@ import MorseContext
 
         switch step {
         case .window:
-            for _ in 0..<6 {
+            for attempt in 0..<6 {
+                guard active() else { throw ControlIssue.changed }
                 if let actual = ScreenReader.frame(of: window), let layout,
                     abs(actual.minX - layout.minX) <= 2, abs(actual.minY - layout.minY) <= 2,
                     abs(actual.width - layout.width) <= 2, abs(actual.height - layout.height) <= 2
                 {
                     return .init(arrangedFrame: actual)
                 }
-                try await Task.sleep(for: .milliseconds(50))
+                if attempt < 5 { try await Task.sleep(for: .milliseconds(50)) }
             }
             // A window can enforce a minimum size. Keep its measured frame
             // for the confirmation only, without declaring the move successful.

@@ -85,6 +85,7 @@ struct ControlFixtureTests {
         #expect(session.state == .finished("Text inserted"))
         #expect(ControlNodes.value(field, kAXValueAttribute) as? String == "winter coats")
         #expect(ControlNodes.value(draft, kAXValueAttribute) as? String == "snow")
+        try await movedSelection(in: field, on: desk)
         let size = try #require(initial.targets.first { $0.name == "Size" })
         let menu = try #require(initial.element(for: size))
         #expect(ControlNodes.value(menu, kAXValueAttribute) as? String == "Small")
@@ -102,6 +103,27 @@ struct ControlFixtureTests {
         let cleanup = try #require(desk.stopDriver())
         await cleanup.value
         print("Cua named insertion, menu value and two-step window arrangement checked against the child")
+    }
+
+    /// Move a real selection after the review's fresh read, before Cua gets the command.
+    @MainActor private func movedSelection(in field: AXUIElement, on desk: MacControlDesktop) async throws {
+        func select(_ start: Int) throws {
+            var range = CFRange(location: start, length: 6)
+            let value = try #require(AXValueCreate(.cfRange, &range))
+            try #require(
+                AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value) == .success)
+            try #require(ControlNodes.selection(field) == NSRange(location: start, length: 6))
+        }
+        try select(0)
+        let first = try await desk.read(.controls)
+        let fresh = try await desk.read(.controls, after: first)
+        let target = try #require(fresh.targets.first { $0.focused && $0.name == "Message" })
+        try #require(target.selection == NSRange(location: 0, length: 6))
+        try select(6)
+        await #expect(throws: ControlIssue.changed) { @MainActor in
+            _ = try await desk.perform(.type(target, "snow"), in: fresh)
+        }
+        #expect(ControlNodes.value(field, kAXValueAttribute) as? String == "winter coats")
     }
 
     private func containsStatus(_ node: AXUIElement, depth: Int) -> Bool {

@@ -17,10 +17,10 @@ public final class MacControlDesktop: ControlDesktop {
     private var live: CuaConnection?
     private var closing: Task<Void, Never>?
     private var image: CuaImage?
-    public var available: Bool { cua != nil }
+    public var available: Bool { cua.present }
     private let installed: () -> [String: URL]
     private let focus: Focus
-    private let cua: CuaDriver?
+    private let cua: CuaDriver
     public var frontmost: FrontApp? { focus.current() }
 
     /// Exempt just the active helper's events. A real keystroke or click
@@ -52,7 +52,7 @@ public final class MacControlDesktop: ControlDesktop {
                 allowed: Self.allowed), cua: CuaDriver.bundled)
     }
 
-    init(installed: @escaping () -> [String: URL], focus: Focus, cua: CuaDriver?) {
+    init(installed: @escaping () -> [String: URL], focus: Focus, cua: CuaDriver) {
         self.installed = installed
         self.focus = focus
         self.cua = cua
@@ -79,8 +79,7 @@ public final class MacControlDesktop: ControlDesktop {
         revision = UUID()
     }
 
-    private func connection() throws -> CuaConnection {
-        guard let cua else { throw ControlIssue.needsCua }
+    private func connection() -> CuaConnection {
         if let live { return live }
         let channel = CuaConnection(driver: cua, pictures: allowsPicture)
         live = channel
@@ -156,13 +155,15 @@ public final class MacControlDesktop: ControlDesktop {
             return CFEqual(a, b)
         }
 
-        @MainActor var valid: Bool {
+        @MainActor var focused: Bool {
             guard focus.current() == app, focus.allowed(app) else { return false }
             guard let window else { return true }
-            guard let focused = focus.window(pid), CFEqual(focused, window),
-                ScreenReader.string(focused, kAXTitleAttribute) == title
-            else { return false }
-            return ScreenReader.frame(of: focused) == frame
+            guard let current = focus.window(pid), CFEqual(current, window) else { return false }
+            return ScreenReader.string(current, kAXTitleAttribute) == title
+        }
+
+        @MainActor var valid: Bool {
+            focused && window.flatMap { ScreenReader.frame(of: $0) } == frame
         }
     }
 
@@ -176,7 +177,7 @@ public final class MacControlDesktop: ControlDesktop {
         AXUIElementSetMessagingTimeout(app, 0.05)
         if let field = ScreenReader.element(app, kAXFocusedUIElementAttribute) {
             AXUIElementSetMessagingTimeout(field, 0.05)
-            if ControlNodes.secure(field) { return false }
+            guard ScreenReader.kind(of: field)?.secure == false else { return false }
         }
         return !FocusedField.isPassword()
     }
@@ -184,12 +185,19 @@ public final class MacControlDesktop: ControlDesktop {
     public func observe(_ scope: ControlRead, matching anchor: ControlAnchor) async throws -> ControlScene {
         try Task.checkCancellation()
         guard available else { throw ControlIssue.needsCua }
+        let stamp = UUID()
+        revision = stamp
+        // Even app launches and label-only plans require a working installation.
+        // Launch checks the file again before executing it.
+        if binding == nil {
+            guard await connection().verified else { throw ControlIssue.needsCua }
+            try Task.checkCancellation()
+            guard revision == stamp else { throw ControlIssue.changed }
+        }
         if let expected = anchor.window {
             guard let binding, binding.id == expected, binding.valid else { throw ControlIssue.changed }
         }
         if let pid = anchor.pid, focus.current()?.pid != pid { throw ControlIssue.changed }
-        let stamp = UUID()
-        revision = stamp
         let current = try Binding(scope: scope, previous: binding, focus: focus)
         guard anchor.accepts(pid: current.pid, window: current.id) else { throw ControlIssue.changed }
         let nodes: ControlNodes?
@@ -244,6 +252,7 @@ public final class MacControlDesktop: ControlDesktop {
 
     public func perform(_ step: ControlStep, in scene: ControlScene) async throws -> ControlReceipt {
         try Task.checkCancellation()
+        guard available else { throw ControlIssue.needsCua }
         guard let binding, binding.pid == scene.pid, binding.id == scene.window, binding.valid else {
             throw ControlIssue.changed
         }
@@ -263,7 +272,12 @@ public final class MacControlDesktop: ControlDesktop {
         let receipt = try await ControlDelivery.execute(
             step, at: address, driver: connection(), image: step.needsPicture ? image : nil,
             window: binding.window, element: element
-        ) { self.revision == stamp && self.binding?.valid == true }
+        ) {
+            guard self.revision == stamp else { return false }
+            // A move changes the frame. The window itself must stay focused.
+            if case .window = step { return binding.focused }
+            return binding.valid
+        }
 
         guard revision == stamp else { throw ControlIssue.changed }
         if let frame = receipt.arrangedFrame {

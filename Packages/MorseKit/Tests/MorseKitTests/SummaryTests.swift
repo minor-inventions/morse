@@ -5,6 +5,8 @@ import Testing
 
 @Suite("Scoreboard summary")
 struct SummaryTests {
+    private let scratch = TestFolder()
+
     @Test func percentileIsNearestRank() {
         let twenty = Array(1...20)
         #expect(percentile(twenty, 0.5) == 10)
@@ -45,8 +47,8 @@ struct SummaryTests {
             set: "synthetic", model: "Parakeet", report: Report(clips: [clip]), modelLoadMilliseconds: 900)
         #expect(abs(summary.wordErrorRate - 0.1) < 0.0001)
         #expect(summary.transcribeP95Milliseconds == 80)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("summary-\(UUID()).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        try FileManager.default.createDirectory(at: scratch.url, withIntermediateDirectories: true)
+        let url = scratch.url.appending(path: "summary.json")
         try summary.write(to: url)
         #expect(try JSONDecoder().decode(EvalSummary.self, from: Data(contentsOf: url)) == summary)
     }

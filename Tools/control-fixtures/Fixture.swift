@@ -11,6 +11,20 @@ private final class SlowTextView: NSTextView {
     }
 }
 
+/// Hold the first title past the short read timeout. Both choices must
+/// appear together when Morse takes a fresh look at the window.
+private final class SlowCheckbox: NSButton {
+    private var first = true
+
+    override func accessibilityTitle() -> String? {
+        if first {
+            first = false
+            Thread.sleep(forTimeInterval: 0.11)
+        }
+        return super.accessibilityTitle()
+    }
+}
+
 @main @MainActor final class Fixture: NSObject, WKNavigationDelegate {
     let panel: NSPanel
     let label = NSTextField(labelWithString: "Hidden")
@@ -36,7 +50,7 @@ private final class SlowTextView: NSTextView {
 
     private func loadEditor() {
         for (name, y) in [("Line Numbers", 82), ("Wrap Lines", 49)] {
-            let box = NSButton(checkboxWithTitle: name, target: self, action: #selector(checked(_:)))
+            let box = SlowCheckbox(checkboxWithTitle: name, target: self, action: #selector(checked(_:)))
             box.frame = NSRect(x: 20, y: y, width: 170, height: 26)
             panel.contentView!.addSubview(box)
         }

@@ -50,6 +50,7 @@ import Testing
             ("Open it with GHPR create.", "Open it with gh pr create."),
             ("Open appmodel.swift now.", "Open AppModel.swift now."),
             ("Open AppModel.swift now.", "Open AppModel.swift now."),
+            ("Open PillFilm.swift now.", "Open PillFilm.swift now."),
             ("I can attest to that.", "I can attest to that."),
             ("The appmodel is fine.", "The appmodel is fine."),
             ("OpenAppModel.swift now.", "Open AppModel.swift now."),
@@ -62,6 +63,8 @@ import Testing
                 py test -> pytest
                 g h p r -> gh pr
                 app model dot swift -> AppModel.swift
+                pill film dot swift -> PillFilm.swift
+                pill film -> pill-film
                 at test -> @Test
                 app model -> AppModel
                 """)

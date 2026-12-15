@@ -33,8 +33,10 @@ There is no new service or permission. A development build needs
 already prepare the helper.
 
 **Consequences.** Everyone gets the same set of commands and the bar has no
-engine picker. A missing helper makes Control unavailable. If verification
-fails at launch, stop the command before delivering any input.
+engine picker. Verify the helper before the first desktop observation for a
+command, even for an app launch or a request to plan from control labels.
+Verify it again immediately before launching the helper. A missing or
+untrusted helper stops the command.
 Dictation and Ask still work. If a future driver can report the exact
 selection and identify the focused element across reads, repeat the text
 view experiment before removing those native checks.

@@ -11,7 +11,7 @@ extension InterfaceTest {
         coordinator.present(in: bar)
         defer { coordinator.close() }
         if desktop.available {
-            try await bar.enter("Type snow")
+            try await bar.enter("Open Notes")
             try await wait("helper verification") { !coordinator.display.busy }
             guard coordinator.session.state == .failed(.needsCua) else {
                 throw Failure.unexpected("Expected a helper error, got \(coordinator.session.state)")
