@@ -101,6 +101,16 @@ scripts/seed-packages.sh >/dev/null
 run tests tests_summary "$test_filter" bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions'
 run build ok "$build_filter" just "$build_recipe"
 
+# On CI (GitHub's virtual Macs) some tests skip because they need a real Mac
+# (`.needsRealMac`, ADR 0073). Say which, so a skip never goes unnoticed.
+if [[ ${GITHUB_ACTIONS:-} == true || ${CI:-} == true ]]; then
+    skipped=$(strip <"$logs/tests.log" | grep -E 'skipped: "needs a real Mac' | sed -E 's/^.*Test "([^"]*)" skipped: "needs a real Mac: ([^"]*)".*$/    \1 (\2)/' | sort -u)
+    if [[ -n "$skipped" ]]; then
+        echo "skipped here, need a real Mac: $(printf '%s\n' "$skipped" | wc -l | tr -d ' ')"
+        printf '%s\n' "$skipped"
+    fi
+fi
+
 # Warnings only show when a file recompiles, so a warm build may not repeat one.
 cat "$logs/tests.log" "$logs/build.log" >"$logs/all.log" 2>/dev/null
 warnings=$(warnings_in "$logs/all.log")

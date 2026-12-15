@@ -27,14 +27,8 @@ setup:
 check-host-setup host:
     scripts/check-host-setup.sh {{host}}
 
-# Once per runner Mac, as yourself (an admin): the morsebeta user, its tools, GitHub's runner
-# registered and installed; asks for your passwords itself. `--check` reports, `--dry-run`
-# prints. docs/beta-runner.md
-beta-runner-setup *args:
-    scripts/beta-runner-setup.sh {{args}}
-
-# Build and publish a beta of main now (ADR 0068): starts the Morse beta workflow and prints
-# its run's URL. It builds only while Morse Beta is logged in on a runner Mac.
+# Build and publish a beta of main now (ADR 0068, 0073): starts the Morse beta workflow on
+# GitHub's free Xcode 27 runner and prints its run's URL. About 20 minutes.
 beta:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -48,15 +42,12 @@ beta:
         [[ -n $url ]] && break
         sleep 2
     done
-    echo "${url:-Started, but the run isn't listed yet: gh run list --repo $repo --workflow beta.yml}"
-    online=$(gh api "repos/$repo/actions/runners" --jq \
-        '[.runners[] | select(any(.labels[]; .name == "morse-beta")) | select(.status == "online") | .name] | join(", ")' \
-        2>/dev/null) || online="?"
-    case $online in
-        "?") echo "It builds only while Morse Beta is logged in on the runner Mac (docs/beta-runner.md)." ;;
-        "") echo "No beta runner is online: log into Morse Beta on the runner Mac (Fast User Switching), then switch back. The run waits up to 24 hours." ;;
-        *) echo "Runner online: $online." ;;
-    esac
+    # No apostrophe inside "${…:-…}": macOS's bash 3.2 reads it as an opening quote.
+    if [[ -n $url ]]; then
+        echo "$url"
+    else
+        echo "Started, but the run is not listed yet: gh run list --repo $repo --workflow beta.yml"
+    fi
 
 # Generate Morse.xcodeproj from project.yml
 gen:
