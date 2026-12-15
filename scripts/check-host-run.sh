@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Runs on the check host, sent over SSH by scripts/check-dispatch.sh (it isn't run from
+# the host's own copy of the repo):
+#   check-host-run.sh <dir under home> <id> <commit> <caller's Xcode> <caller's worktree> [check.sh options...]
+#
+# Checks <commit> out in one worktree, ~/<dir>/worktree (under home: EditorProjectTests
+# needs that), and runs scripts/check.sh there at normal priority, in your login session on
+# the host (for the signing key, below) and keeping the host awake. The worktree is kept, so
+# builds are incremental and packages aren't fetched again; each run resets it to exactly
+# <commit> first, removing every untracked file except ignored build products.
+#
+# One check at a time: a second one waits for the first, saying whose it is, rather than
+# sharing the worktree and the caches or slowing both down.
+#
+# Exits with check.sh's status (0, 1 or 2), or 75 when the host itself can't run the signed
+# check (another Xcode, nobody logged in), so the caller can check elsewhere.
+set -uo pipefail
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+dir=$1 id=$2 commit=$3 caller_xcode=$4 who=$5
+shift 5
+base="$HOME/$dir"
+repo="$base/repo.git"
+slot="$base/worktree"
+lock="$base/lock"
+host=$(hostname -s)
+
+cd "$repo" || exit 75
+
+# Another Xcode can compile or format the same code differently, so a pass here would not
+# mean a pass there.
+xcode=$(xcodebuild -version 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')
+if [[ $xcode != "$caller_xcode" ]]; then
+    echo "check host: $host has ${xcode:-no Xcode}, the Mac checking has $caller_xcode. Install the same one there (just check-host-setup)."
+    exit 75
+fi
+
+job_label=""
+owned=0
+cleanup() {
+    [[ -n $job_label ]] && launchctl bootout "gui/$(id -u)/$job_label" 2>/dev/null
+    git -C "$repo" update-ref -d "refs/check/$id" 2>/dev/null
+    ((owned)) && rm -rf "$lock"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+# Wait for any check already running. The lock is a folder (mkdir is atomic) holding the
+# runner's pid, the host's boot time and whose check it is. A lock whose runner is gone
+# (killed, or from before a restart, when its pid may belong to something else now) is
+# stale. It's taken over by renaming it away first, which only one waiter can do.
+boot=$(sysctl -n kern.boottime | sed 's/.*sec = \([0-9]*\).*/\1/')
+waiting_for=""
+while ! mkdir "$lock" 2>/dev/null; do
+    holder=$(cat "$lock/pid" 2>/dev/null)
+    holder_boot=$(cat "$lock/boot" 2>/dev/null)
+    stale=0
+    if [[ -n $holder ]]; then
+        [[ $holder_boot != "$boot" ]] || ! kill -0 "$holder" 2>/dev/null && stale=1
+    elif [[ -n $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+        stale=1 # made, then its runner died before writing its pid
+    fi
+    if ((stale)); then
+        mv "$lock" "$lock.stale.$$" 2>/dev/null && rm -rf "$lock.stale.$$"
+        continue
+    fi
+    owner=$(cat "$lock/who" 2>/dev/null)
+    if [[ -n $owner && $owner != "$waiting_for" ]]; then
+        echo "check host: waiting for $owner's check on $host"
+        waiting_for=$owner
+    fi
+    waited=$SECONDS
+    if ! read -r -t 5 _ && ((SECONDS - waited < 3)); then exit 130; fi
+done
+echo "$boot" >"$lock/boot"
+echo $$ >"$lock/pid"
+echo "$who" >"$lock/who"
+owned=1
+# A runner that was killed outright may have left its check running.
+launchctl bootout "gui/$(id -u)/fyi.morse.check" 2>/dev/null
+
+# Exactly <commit>: tracked files as committed, untracked files gone, ignored build
+# products (.build, Morse.xcodeproj) kept for an incremental build. Housekeeping first:
+# refs of runs that died a day ago or more (a run deletes its own when it ends), and
+# worktrees whose folder is gone.
+now=$(date +%s)
+git for-each-ref --format='%(refname)' refs/check/ | while read -r ref; do
+    started=${ref#refs/check/}
+    started=${started%%-*}
+    [[ $started =~ ^[0-9]+$ ]] && ((now - started > 86400)) && git update-ref -d "$ref"
+done
+git worktree prune
+if [[ -e $slot/.git ]]; then
+    git -C "$slot" checkout -q --detach --force "$commit" && git -C "$slot" clean -ffdq || exit 75
+else
+    rm -rf "$slot"
+    git worktree add -q --detach "$slot" "$commit" || exit 75
+fi
+
+cd "$slot" || exit 75
+
+# The check runs in your login (Aqua) session on the host, as a short-lived launchd job,
+# not in this SSH session: SSH sessions can't use the login keychain ("User interaction is
+# not allowed"), so codesign fails there. That needs you logged in on the host.
+uid=$(id -u)
+if ! launchctl print "gui/$uid" >/dev/null 2>&1; then
+    echo "check host: nobody is logged in on $host, so the signing key can't be used"
+    exit 75
+fi
+label=fyi.morse.check
+log="$lock/output.log"
+status_file="$lock/status"
+plist="$lock/job.plist"
+: >"$log"
+script="cd $(printf '%q' "$slot") && caffeinate -i bash scripts/check.sh"
+for arg in "$@"; do script+=" $(printf '%q' "$arg")"; done
+script="($script) >>$(printf '%q' "$log") 2>&1; echo \$? >$(printf '%q' "$status_file")"
+plutil -create xml1 "$plist" &&
+    plutil -insert Label -string "$label" "$plist" &&
+    plutil -insert ProgramArguments -array "$plist" &&
+    plutil -insert ProgramArguments -string /bin/bash -append "$plist" &&
+    plutil -insert ProgramArguments -string -c -append "$plist" &&
+    plutil -insert ProgramArguments -string "$script" -append "$plist" &&
+    plutil -insert EnvironmentVariables -dictionary "$plist" &&
+    plutil -insert EnvironmentVariables.PATH -string "$PATH" "$plist" &&
+    plutil -insert RunAtLoad -bool true "$plist" || exit 75
+launchctl bootout "gui/$uid/$label" 2>/dev/null
+launchctl bootstrap "gui/$uid" "$plist" || exit 75
+job_label=$label
+
+# Stream the output until the job writes its status. The caller keeps our stdin open while
+# it waits; when it closes (the caller is gone) the job is stopped. Stopping a launchd job
+# also stops everything it started.
+tail -n +1 -f "$log" &
+tailer=$!
+exec 3<&0 </dev/null
+(
+    cat >/dev/null
+    launchctl bootout "gui/$uid/$label" 2>/dev/null
+    echo 143 >"$status_file"
+) <&3 2>/dev/null &
+watcher=$!
+while [[ ! -s $status_file ]]; do sleep 1; done
+sleep 1
+pkill -P "$watcher" 2>/dev/null # its cat, which holds ssh's stdin
+kill "$tailer" "$watcher" 2>/dev/null
+wait "$tailer" "$watcher" 2>/dev/null
+status=$(cat "$status_file")
+[[ $status =~ ^[0-9]+$ ]] || status=1
+
+# A build that failed only because codesign couldn't use the signing key is the host's
+# problem, not the commit's.
+if ((status != 0)) && grep -qE 'errSecInternalComponent|User interaction is not allowed|The specified item could not be found in the keychain' .build/check/build.log 2>/dev/null; then
+    echo "check host: codesign couldn't use the signing key on $host."
+    echo "  Fix it once on that Mac: docs/check-host.md, \"Signing\"."
+    exit 75
+fi
+exit "$status"

@@ -3,17 +3,20 @@
 # beta builds. This hook checks branches before they reach GitHub. Install it once per clone with `just setup`
 # (it covers every worktree of the clone).
 #
-# It checks the working tree as it is, so commit or stash unrelated edits first.
+# On your check host (docs/check-host.md) it checks each commit going up, as committed. On
+# this Mac (no check host, or it doesn't answer) it checks the working tree as it is, at
+# background priority, so commit or stash unrelated edits first.
 # A push that only deletes branches isn't checked.
 set -uo pipefail
 
 # Git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>. A delete
 # has an all-zero local sha. Only deletes: nothing new is going up, so skip the check.
-only_deletes=1
+commits=()
 while read -r _ local_sha _ _; do
-    [[ "$local_sha" =~ ^0+$ ]] || only_deletes=0
+    [[ "$local_sha" =~ ^0+$ ]] && continue
+    [[ " ${commits[*]-} " == *" $local_sha "* ]] || commits+=("$local_sha")
 done
-((only_deletes)) && exit 0
+((${#commits[@]})) || exit 0
 
 # GUI git clients start hooks with a bare PATH, without Homebrew's folders.
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
@@ -30,8 +33,10 @@ if ! command -v just >/dev/null 2>&1; then
     exit 1
 fi
 
+args=()
+for commit in "${commits[@]}"; do args+=(--commit "$commit"); done
 echo "pre-push: running just check"
-if ! just check; then
+if ! just check "${args[@]}"; then
     echo "pre-push: just check failed, so the push was refused. Fix what it lists and push again." >&2
     exit 1
 fi

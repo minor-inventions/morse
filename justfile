@@ -19,7 +19,13 @@ default:
 # worktree of the clone, since they share one git config.
 setup:
     git config core.hooksPath .githooks
-    @echo "pre-push hook on: every git push runs just check first."
+    @echo "pre-push hook on: every git push runs just check first (on your check host if you set one up: just check-host-setup)."
+
+# Once per Mac: run `just check` on another Mac of yours over SSH, so this one stays usable.
+# Checks the host has what a check needs and prints what to fix; `off` stops using one.
+# docs/check-host.md
+check-host-setup host:
+    scripts/check-host-setup.sh {{host}}
 
 # Generate Morse.xcodeproj from project.yml
 gen:
@@ -117,9 +123,10 @@ assistant-timing test="":
 # Format check, no audio in git, no unrecorded network calls, the guards, tests, an app
 # build and no compiler warnings. One line per stage; a failing stage shows what failed. `--verbose`
 # prints everything. `--unsigned` skips signing for the app build. The signed check runs
-# before every push once `just setup` is done.
+# before every push once `just setup` is done. Runs on the check host when one is set up
+# and answers, else here; `--local` always here. Here is always at background priority.
 check *args:
-    @scripts/check.sh {{args}}
+    @scripts/check-dispatch.sh {{args}}
 
 # Catch a new failure in a throwaway Swift project, then verify the fix. No provider calls.
 checkout-demo:
