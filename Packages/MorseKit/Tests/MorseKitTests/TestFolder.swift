@@ -9,5 +9,13 @@ let morseRepository = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
 final class TestFolder: Sendable {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("morse-tests-\(UUID().uuidString)")
 
+    @discardableResult func write(_ path: String, _ text: String = "") throws -> URL {
+        let file = url.appendingPathComponent(path)
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        return file
+    }
+
     deinit { try? FileManager.default.removeItem(at: url) }
 }

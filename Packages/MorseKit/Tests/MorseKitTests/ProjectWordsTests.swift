@@ -155,30 +155,11 @@ import Testing
 
 // MARK: - Scanning a project
 
-/// A throwaway project folder on disk.
-private struct Folder {
-    let url: URL
-
-    init() throws {
-        url = FileManager.default.temporaryDirectory.appendingPathComponent("morse-project-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    }
-
-    func write(_ path: String, _ text: String = "") throws {
-        let file = url.appendingPathComponent(path)
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: file, atomically: true, encoding: .utf8)
-    }
-
-    func remove() { try? FileManager.default.removeItem(at: url) }
-}
-
 @Suite struct ProjectScannerTests {
+    private let folder = TestFolder()
+
     @Test("File, folder and code names are found")
     func findsNames() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write("App/AppModel.swift", "final class AppModel {\n    func startListening() {}\n}\n")
         try folder.write(
             "Sources/MorseCore/Transcript.swift", "public enum Transcript {\n    public static func clean() {}\n}\n")
@@ -194,10 +175,19 @@ private struct Folder {
         #expect(names.symbols.contains("appModel.startListening"))
     }
 
+    @Test("Collect imports after the symbol limit, without joining declarations across lines")
+    func independentLimits() throws {
+        try folder.write("A.swift", "import\nNotAnImport\nstruct Project\r\n\tstatic let main = 1\r\n")
+        try folder.write("B.swift", "@testable import Extra\nstruct More {}\n")
+        var scanner = ProjectScanner()
+        scanner.maxNames = 2
+        let names = scanner.scan(folder.url)
+        #expect(names.symbols == ["Project", "Project.main"])
+        #expect(names.modules == ["Extra"])
+    }
+
     @Test("What .gitignore leaves out isn't scanned, at any depth")
     func respectsGitIgnore() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write(".gitignore", "Generated/\n*.secret.swift\n")
         try folder.write("Generated/BigGenerated.swift", "struct BigGenerated {}")
         try folder.write("Sources/ApiKeys.secret.swift", "struct ApiKeys {}")
@@ -216,8 +206,6 @@ private struct Folder {
 
     @Test("Heavy folders are skipped even without a .gitignore")
     func skipsHeavyFolders() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write("node_modules/leftPad/index.js")
         try folder.write(".git/HEAD")
         try folder.write("src/RealCode.ts")
@@ -229,8 +217,6 @@ private struct Folder {
 
     @Test("A repository inside the project, like a worktree, isn't scanned")
     func skipsNestedRepositories() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write(".claude/worktrees/copy/.git", "gitdir: elsewhere")
         try folder.write(".claude/worktrees/copy/CopiedFile.swift")
         try folder.write("Mine.swift")
@@ -242,8 +228,6 @@ private struct Folder {
 
     @Test("The number of files looked at is capped")
     func capsFiles() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         for index in 0..<30 { try folder.write("File\(index).swift") }
 
         var scanner = ProjectScanner()
@@ -253,8 +237,6 @@ private struct Folder {
 
     @Test("Only the start of a big file is read for names")
     func capsBytes() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         let padding = String(repeating: "// filler line\n", count: 200)
         try folder.write("Big.swift", "struct EarlyType {}\n" + padding + "struct LateType {}\n")
 
@@ -267,8 +249,6 @@ private struct Folder {
 
     @Test("The scan stops at its time limit")
     func capsTime() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         for index in 0..<50 { try folder.write("Dir\(index)/File\(index).swift") }
 
         var scanner = ProjectScanner()
@@ -301,10 +281,10 @@ private struct Folder {
 // MARK: - Caching per project
 
 @Suite struct ProjectWordsCacheTests {
+    private let folder = TestFolder()
+
     @Test("A project is scanned once, then again once its words go stale")
     func refreshesWhenStale() async throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write("FirstFile.swift")
 
         let cache = ProjectWords(freshFor: .seconds(60))
@@ -370,10 +350,10 @@ private struct Folder {
 }
 
 @Suite struct ContextLookupTests {
+    private let folder = TestFolder()
+
     @Test("A terminal running Claude Code gives a context with the project's words")
     func terminalWithClaude() async throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write("AppModel.swift")
         let table = FakeProcesses(fakes: [
             process(100, parent: 1, "Terminal"),
