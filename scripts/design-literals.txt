@@ -15,5 +15,4 @@
 11 App/ProvidersSettingsView.swift
 4 App/SettingsSidebar.swift
 2 App/SettingsView.swift
-1 App/SetupView.swift
 1 App/WordsSettings.swift
