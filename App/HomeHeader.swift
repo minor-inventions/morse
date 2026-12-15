@@ -1,12 +1,40 @@
+import MorseCore
 import MorseKeys
 import SwiftUI
 
 /// The top of Home: how to talk to Morse, with the real keys drawn as key caps.
 struct HomeHeader: View {
     let model: AppModel
+    var tip: HomeTip?
+    var closeTip: () -> Void = {}
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            line
+            tipCard
+        }
+    }
+
+    @ViewBuilder private var tipCard: some View {
+        if tip == .projectNames {
+            TipCard(close: closeTip) {
+                Text("Morse spells your project's names").fontWeight(.semibold)
+                Text(
+                    "In a terminal it reads the repo you're in, so “app model dot swift” comes out as AppModel.swift. Add any other word in Dictionary."
+                )
+                .foregroundStyle(Look.quiet)
+                Button("Open Dictionary") { MainWindow.open(with: openWindow, at: .words) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Look.accent)
+                    .fontWeight(.semibold)
+                    .padding(.top, 6)
+            }
+            .padding(.top, 16)
+        }
+    }
+
+    private var line: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let talk = Self.use(model.keys) {
                 // Smaller rather than broken over two lines in a narrow window.
@@ -41,6 +69,7 @@ struct HomeHeader: View {
         }
         .foregroundStyle(Look.ink)
         .frame(minHeight: Look.headerHeight, alignment: .leading)
+
     }
 
     /// The key to name and what to do with it. Talking is held by default; asking is
@@ -74,5 +103,30 @@ struct KeyCap: View {
                     .frame(height: 2)
             }
             .accessibilityLabel(label)
+    }
+}
+
+/// A tip on Home: a few words, one action, and a way to close it for good.
+struct TipCard<Content: View>: View {
+    let close: () -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Close tip", systemImage: "xmark", action: close)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Look.quiet)
+                .frame(width: 22, height: 22)
+                .help("Close tip")
+        }
+        .padding(.leading, 14)
+        .padding([.vertical, .trailing], 10)
+        .background(Look.paper2, in: .rect(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
     }
 }
