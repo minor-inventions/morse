@@ -80,3 +80,5 @@ The [beta proposal](adr/0059-morse-builds-signed-opt-in-betas-from-main.md)
 covers opt-in updates, signing in Actions and the switch that enables publishing.
 The [runner decision](adr/0067-betas-build-on-savi-s-own-macs-as-self-hosted-ru.md)
 moves that job onto Savi's own Mac.
+The [Control proposal](adr/0069-morse-control-acts-in-a-visible-session.md)
+covers routine commands, previewing suggestions, window identity, provider consent and Cua Driver.

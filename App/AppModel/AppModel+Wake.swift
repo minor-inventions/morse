@@ -25,6 +25,7 @@ extension AppModel {
     /// Starts or stops listening to match the setting. `asking`: the user just turned it
     /// on, so macOS may ask for the mic. Never asked at launch.
     func useWakeWord(asking: Bool) {
+        guard !control.visible else { return stopWakeWord() }
         let wanted =
             wakeWord && wakeTesting && assistant.isOn && !AppDefaults.snapshotting && speechModels.engine != nil
         guard wanted else { return stopWakeWord() }
@@ -77,6 +78,7 @@ extension AppModel {
     /// The phrase was heard: start a question the way a tap of the assistant's key does. Said
     /// over an answer, it stops the answer and listens for the next question.
     func heard(_ wake: Wake) {
+        guard !control.visible else { return }
         // Morse's own voice saying the phrase (ADR 0040): not the user.
         if phase == .answering, SelfWake.isOwn(playing: playing, phrase: WakeModel.bundled.phrase) {
             log.info("wake word: ignored, Morse was saying it")

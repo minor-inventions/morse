@@ -235,6 +235,7 @@ fi
 # ── Build ────────────────────────────────────────────────────────────────────────────
 if [[ "$phase" != sign ]]; then
     step "Building Release"
+    scripts/cua.sh ensure
     xcodegen generate --quiet
     # Hosted Macs have no Apple Development identity. Sign inside-out below.
     archive_flags=()
@@ -245,6 +246,7 @@ if [[ "$phase" != sign ]]; then
         MARKETING_VERSION="$short_version" CURRENT_PROJECT_VERSION="$build" \
         MORSE_UPDATE_FEED="$FEED_URL" MORSE_BETA_UPDATE_FEED="$BETA_FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
         CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO ${archive_flags[@]+"${archive_flags[@]}"}
+    scripts/cua.sh check "$archive/Products/Applications/Morse.app"
     if [[ "$phase" == archive ]]; then exit 0; fi
 fi
 
@@ -253,6 +255,7 @@ fi
 step "Signing"
 app="$work/Morse.app"
 ditto "$archive/Products/Applications/Morse.app" "$app"
+scripts/cua.sh check "$app"
 # Xcode signs Morse but leaves Sparkle's helpers with Sparkle's own signature. Sign every
 # piece inside-out with our identity and the hardened runtime, as Sparkle's docs say for a
 # non-sandboxed app, then Morse itself last with its entitlements.
@@ -272,6 +275,12 @@ codesign "${sign_flags[@]}" "$app/Contents/Frameworks/Sparkle.framework"
 if [[ -n "$beta_number" ]]; then
     codesign "${sign_flags[@]}" "$app/Contents/Frameworks/onnxruntime.framework"
 fi
+# The vendor hash was checked again on the copied app before signing.
+# Seal the re-signed helper's digest in the outer signature.
+driver="$app/Contents/Helpers/cua-driver"
+codesign "${sign_flags[@]}" --identifier "$BUNDLE_ID.cua-driver" "$driver"
+driver_hash=$(shasum -a 256 "$driver" | awk '{print $1}')
+plutil -insert MorseCuaDriverSHA256 -string "$driver_hash" "$app/Contents/Info.plist"
 codesign "${sign_flags[@]}" --entitlements App/Morse.entitlements "$app"
 
 # ── Check the signature before Apple does ─────────────────────────────────────────────
@@ -296,7 +305,7 @@ while IFS= read -r -d '' code; do
         grep -q "^Timestamp=" <<<"$details" || fail "$name has no secure timestamp"
     fi
 done < <(find "$app" \( -name "*.app" -o -name "*.xpc" -o -name "*.framework" -o -perm -u+x -type f -path "*/MacOS/*" \
-    -o -name Autoupdate -type f \) -print0)
+    -o -name Autoupdate -type f -o -name cua-driver -type f \) -print0)
 
 # Entitlements: only the microphone. Accessibility needs none: it's a grant in Privacy &
 # Security, tied to this signature. get-task-allow (debugging) would fail notarization.

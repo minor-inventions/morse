@@ -39,6 +39,18 @@ final class PillPanel {
 
     private let model = Model()
     private let panel: NSPanel
+    var suspended = false {
+        didSet {
+            if suspended {
+                setHovering(false)
+                panel.orderOut(nil)
+            } else {
+                place()
+                panel.orderFrontRegardless()
+                pointerMoved()
+            }
+        }
+    }
     private var observers: [NSObjectProtocol] = []
     private var mouse: [Any] = []
     /// The next change to idle is because the text was just pasted.
@@ -220,6 +232,7 @@ final class PillPanel {
     /// The pill takes the mouse only where it can be clicked: the idle line (to start
     /// talking) and hands-free (to finish). Everywhere else, clicks pass through.
     private func pointerMoved() {
+        guard !suspended else { return }
         let area = Pill.clickArea(model.stage.pill, panel: panel.frame, drawn: model.drawn)
         let over = area?.contains(NSEvent.mouseLocation) ?? false
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }

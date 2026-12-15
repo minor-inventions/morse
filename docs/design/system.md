@@ -12,7 +12,8 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
   object on the page, `Look.rule` for edges, `Look.hover` and `Look.selected` for rows.
   `Look.accent` is a fill for the one action that moves you forward; as text it's
   `Look.accentText`. Problems are `Look.danger`, attention `Look.warning`, passed checks
-  `Look.success`. Never a hex value or `.red`.
+  `Look.success`. Reserve `Look.recording` for the voice strokes and microphone control.
+  Never a hex value or `.red`.
 - **Type**: `Look.hero` (Setup only), `display`, `pageTitle`, `section`, `reading`, `body`,
   `bodyStrong`, `barTitle` (the window's top row), `label`, `sectionLabel`, `callout`, `meta`,
   `caption`, `code`. All are macOS text styles; never `.system(size:)`.
@@ -39,7 +40,8 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
   `Look.hitTarget` (22), `.help(…)` and an accessibility label.
 - **Motion**: enter 200 ms, exit 150, a crossfade's old face 100, shape changes 250 on the
   drawer curve, settle 300; nothing in the window animates on navigation. The values live
-  in `MotionDuration` (MorseCore), which the pill, `MarkMotion` and `BoardMotion` use.
+  in `MorseCore/MotionDuration.swift`. The pill, `MarkMotion`, `BoardMotion` and the
+  Control companion use them. App views reach them through `Look.Motion`.
 
 ## Feedback and overlays
 

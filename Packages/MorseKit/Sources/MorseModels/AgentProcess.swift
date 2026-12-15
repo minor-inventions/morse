@@ -12,7 +12,7 @@ private final class AgentJob: Sendable {
 
 /// All blocking I/O runs on the agent's serial dispatch queue. Neither a line of
 /// agent output nor the command line should ever appear in the app log.
-final class AgentProcess {
+package final class AgentProcess {
     static func executable(named name: String, mise: String) -> URL? {
         let home = FileManager.default.homeDirectoryForCurrentUser
         // Finder launches with a minimal PATH. Never search the foreground project or invoke a login shell.
@@ -31,7 +31,7 @@ final class AgentProcess {
             && (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     }
 
-    static func run<Result: Sendable>(
+    package static func run<Result: Sendable>(
         on queue: DispatchQueue, timeout: TimeInterval, launch: @escaping @Sendable (URL) throws -> Process,
         _ action: @escaping @Sendable (AgentProcess, URL) throws -> Result
     ) async throws -> Result {
@@ -75,7 +75,7 @@ final class AgentProcess {
     private let input = Pipe()
     private let output = Pipe()
     private let job: AgentJob
-    private let deadline: ContinuousClock.Instant
+    private var deadline: ContinuousClock.Instant
     private var pending = Data()
 
     private init(_ child: Process, job: AgentJob, timeout: TimeInterval) throws {
@@ -94,7 +94,20 @@ final class AgentProcess {
         try child.run()
     }
 
-    private func close() {
+    /// A long-lived local helper has one serial owner and a separate deadline
+    /// per transaction. No change to the lifetime of a single provider request.
+    package convenience init(helper: Process, timeout: TimeInterval) throws {
+        try self.init(helper, job: AgentJob(), timeout: timeout)
+    }
+
+    package var interrupt: @Sendable () -> Void { { [job] in job.cancel() } }
+    package func beginRequest(timeout: TimeInterval) throws {
+        try job.check()
+        guard child.isRunning else { throw AssistantError.cutOff }
+        deadline = .now + .seconds(timeout)
+    }
+
+    package func close() {
         try? input.fileHandleForWriting.close()
         try? output.fileHandleForReading.close()
         // EOF lets the CLI finish its own storage. An unresponsive agent must
@@ -129,7 +142,7 @@ final class AgentProcess {
         }
     }
 
-    func send(_ message: [String: Any]) throws {
+    package func send(_ message: [String: Any]) throws {
         var frame = try JSONSerialization.data(withJSONObject: message)
         frame.append(10)
         let file = input.fileHandleForWriting.fileDescriptor
@@ -145,9 +158,8 @@ final class AgentProcess {
         }
     }
 
-    func line() throws -> Data {
+    package func line(limit: Int = 2 * 1024 * 1024) throws -> Data {
         let file = output.fileHandleForReading.fileDescriptor
-        let limit = 2 * 1024 * 1024
         while true {
             try job.check()
             guard .now < deadline else { throw AssistantError.timeout }

@@ -11,6 +11,7 @@ struct StatusView: View {
     let model: AppModel
     let updates: Updates
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
     @AppStorage(UpdateFeed.betaUpdatesKey, store: AppDefaults.shared) private var betaUpdates = false
     @State private var selected: RecentDictations.Entry.ID?
     @State private var hovered: RecentDictations.Entry.ID?
@@ -44,6 +45,17 @@ struct StatusView: View {
                 Hairline().padding(.vertical, 6)
             }
             AssistantSwitchRow(model: model)
+            MenuItem(
+                "Control Mac…", symbol: "cursorarrow.motionlines",
+                shortcut: model.control.display.shortcut
+            ) {
+                dismiss()
+                Task { @MainActor in
+                    await Task.yield()
+                    model.control.open()
+                }
+            }
+            .disabled(model.phase == .listening || model.phase == .working)
             MenuItem("Open Morse") { MainWindow.open(with: openWindow, at: .home) }
             MenuItem("Settings…", symbol: "gearshape", shortcut: "⌘,") { SettingsWindow.open(with: openWindow) }
                 .keyboardShortcut(",")

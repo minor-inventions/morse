@@ -151,7 +151,7 @@ public enum ScreenReader {
     }
 
     /// Opaque identity only, to bind a user-requested check to the same focused window.
-    private static func focusedWindow(pid: Int32) -> AXUIElement? {
+    package static func focusedWindow(pid: Int32) -> AXUIElement? {
         guard AXIsProcessTrusted() else { return nil }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.05)
@@ -166,7 +166,7 @@ public enum ScreenReader {
         return children
     }
 
-    static func element(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? {
+    package static func element(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(parent, attribute as CFString, &value) == .success, let value,
             CFGetTypeID(value) == AXUIElementGetTypeID()
@@ -174,14 +174,14 @@ public enum ScreenReader {
         return (value as! AXUIElement)  // Checked by type ID above.
     }
 
-    static func string(_ element: AXUIElement, _ attribute: String) -> String? {
+    package static func string(_ element: AXUIElement, _ attribute: String) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
         let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         return text?.isEmpty == false ? text : nil
     }
 
-    static func frame(of element: AXUIElement) -> CGRect? {
+    package static func frame(of element: AXUIElement) -> CGRect? {
         var position: CFTypeRef?
         var size: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,

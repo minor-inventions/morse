@@ -9,6 +9,15 @@ Copies installed from that DMG check for updates about once a day and offer the 
 (what a check sends: `docs/adr/0010-update-checks.md`). Builds from `just run` and
 `just install` never check.
 
+The install and archive recipes prepare Cua Driver 0.76.1 in the worktree.
+The first run needs access to the pinned GitHub release and its notices.
+The Xcode build phase copies the verified helper and notices. The archive and
+the copy used for signing must match the vendor's hashes and signature.
+The signing step then signs the helper with the app's identity, records its
+new digest in the app and checks the team and hardened runtime. Run
+`just prepare-cua` and `just test-control-package` to check the vendor copy
+and both build configurations without accessing signing keys.
+
 ## One-time setup (Savi)
 
 These steps set up signing on the release Mac. None of them go in chat, in a

@@ -81,10 +81,17 @@ stands; update it in the PR that changes it.
 - **Capability registry:** built. What the brain can do is one module each behind
   `Capability` (`MorseAgent/Capabilities/`): marks, the board and the canvas show by tags in
   the answer, and actions are tool calls (ADR 0038).
-- **First actions:** built, off. A cloud brain can open an app, set a timer or search the
+- **First actions in Ask:** built, off. A cloud brain can open an app, set a timer or search the
   web (Exa with the user's own key, else the browser), only once it passes the must-not-act
   evals (`just must-not-act`, ADR 0043). No model has passed yet, so it's behind a hidden
   switch (`assistantActions`).
+- **Stage 3, Control Mac** is implemented for review. Tap ⌃⇧Space to type or hold
+  it to speak. Routine steps start immediately. The pointer companion follows
+  the task until Control closes. Morse checks the result before continuing and
+  asks about uncertain steps. Local commands work without an account. Prepared
+  builds use Cua Driver with Accessibility. Window pictures, model suggestions
+  and sharing a picture each need a user choice (proposed ADR 0069).
+  Dictation and Ask have no access to this session.
 - **Echo cancelling on speakers:** built. In a conversation on speakers, LocalVQE (a 5.3 MB
   model run on this Mac, downloaded the first time) takes Morse's own voice out of the mic
   in place of Apple's canceller; headphones keep Apple's (ADR 0044, `CancelledMic`).

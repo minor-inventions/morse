@@ -2,7 +2,8 @@
 
 Dictation for talking to AI tools on a Mac. Hold ⌥Space, say what you want, let go, and the
 text lands in the app where you started if it’s still in front. Speech is
-turned into text on your Mac. Open source, MIT.
+turned into text on your Mac. To ask Morse to operate the app, use
+[Control Mac](#control-mac). Open source, MIT.
 
 It's early. Where it's headed: [VISION.md](VISION.md).
 
@@ -50,8 +51,8 @@ two windows, tabs or fields in the same app process apart. If the microphone sto
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
 
-**Permissions.** Setup asks for Microphone to hear you and Accessibility to press ⌘V
-and detect a modifier used alone. Without Accessibility, paste ordinary dictation
+**Permissions.** Setup asks for Microphone to hear you and Accessibility to press ⌘V,
+detect a modifier used alone and work with controls you request. Without Accessibility, paste ordinary dictation
 yourself. Morse treats a password field or secure input detected in the starting
 or current app as private for the rest of the take. If the target changes or
 becomes unknown while the take is private, Morse discards the text even if
@@ -280,15 +281,99 @@ heard finished, about 0.3 s before the turn ends; if you keep talking, that requ
 cancelled and its answer thrown away, which costs a fraction of a cent on your account
 ([ADR 0035](docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md)).
 
-**Actions (off for now).** A cloud brain can also open an app, set a timer or search the
+**Actions in Ask (off for now).** A cloud brain can also open an app, set a timer or search the
 web when you plainly ask it to. Search uses Exa with your own key (Settings → Providers →
 Add connection… → Exa) and the brain answers from the results; with no key, your browser opens the
 search. It acts only once it passes Morse's evals of
 requests where it must not act (`just must-not-act`,
 [ADR 0043](docs/adr/0043-the-assistant-s-first-actions-open-an-app-set-a.md)). No brain has
 passed yet, so actions are off unless you turn on the hidden switch
-(`defaults write <bundle id> assistantActions -bool YES`). Morse never sends, buys, deletes
-or types into another app on its own.
+(`defaults write <bundle id> assistantActions -bool YES`). Ask cannot send, buy, delete
+or type into another app.
+
+### Control Mac
+
+Hold **⌃⇧Space** to speak a command or tap it to type. You can also choose
+**Control Mac…** in the menu bar and click the microphone. Click the coral
+square to finish speaking and use your command. Recording ends after
+30 seconds. Change the shortcut in **Settings → Shortcuts**. Dictation, Ask and
+the wake word can't start Control.
+
+Try **“Turn on Line Numbers then turn on Wrap Lines”** in an editor with
+those settings. Morse starts routine steps immediately. He checks each
+switch before moving on. If several controls match, pick a number. If the
+app can't confirm the result, check it yourself before choosing **Continue**.
+
+While Morse works, **■ Stop** cancels the task and leaves the bar ready for
+another command. The **×** on the left and **Esc** always close
+Control. They discard a recording or cancel any work still pending. Taking
+over in another app also closes Control. Neither button can undo an action
+already sent.
+
+If you see a preview, check the target and click **Run** or
+press **⌘Return** to approve that step. Use the pencil to change the request.
+
+| Try saying | What happens |
+|---|---|
+| “Open Notes” | Switch to the installed app. |
+| “Show me where to turn on Wrap Lines” | Point to the switch. Say “Do it” or click **Review** for a preview. |
+| “Show controls” | Choose a numbered control by voice, key or click. Use the arrows for more. |
+| “Focus Search then type winter coats” | Focus the named field and insert a single line. Morse asks before replacing selected text. |
+| “Choose Large from Size” | Select Large in a named pop-up menu with Cua. A text field called Size stays untouched. |
+| “Scroll down” or “New tab” | Send a scroll or shortcut. The app decides how to handle it. |
+| “Right click Inbox” or “Move this window to the left half” | Use Cua Driver for the context menu or window layout. |
+| “Drag Apricot to Basket” | Find both labels in the same window and use Cua to drag between them. This needs a window picture. |
+
+Morse checks the app, window and target again before acting. Moving the
+insertion point invalidates a typing approval. For recognizable sensitive
+actions like sending, buying, deleting or changing an account, Morse leaves
+the final click to you. Apps don't always expose clear names or report the
+result of an action. Check what you're approving.
+
+**While Control is open**, Morse rests by the pointer and moves beside the
+current target. His dot stretches into three coral strokes while listening.
+A glint means he found a control. The smile and heart signal a known result.
+The command bar shrinks while he works. With VoiceOver, the full bar stays
+in one place. Reduce Motion keeps the shapes still. On macOS 26 and later
+the bar uses Liquid Glass, with a solid background for Reduce Transparency
+or Increase Contrast.
+
+**On this Mac.** Standard commands use local speech and Accessibility.
+Prepared builds use [Cua Driver](https://cua.ai/docs/cua-driver) alongside
+Accessibility. Both ways of controlling a window need macOS Accessibility
+permission. Morse checks the active field and any selected text before typing.
+Switch between them from the bar's app menu. Cua runs as a
+local child process and can read the target window's Accessibility tree,
+including text. It doesn't need a separate installation, account or CUDA.
+Run `just prepare-cua` to include the pinned driver in a development build.
+The install and release recipes prepare it automatically.
+
+**Window pictures.** If a control is drawn without an accessible label,
+choose **Look** or enable window pictures from the bar's menu. If a planner
+is available, **Use labels instead** shows the options without taking a picture.
+Morse needs Screen Recording permission to read the active window. It checks the
+picture on this Mac, including matching text with Vision. A visual step can
+take a fresh picture before acting. Closing Control clears the session choice.
+Morse skips recognized private apps and password fields. It doesn't keep
+a Control history. Resting by the pointer doesn't use the microphone or camera
+or take pictures.
+
+**Optional help.** Morse previews every step a model suggests. Apple Intelligence
+can suggest a step on supported Macs from the bar's app menu.
+If a command doesn't match and a compatible assistant
+is selected, **Share & plan** shares your task, the app name, available control
+labels, roles and states, and prior steps for this task. Names may be private.
+The assistant gets no audio, field values or picture by default. If pictures
+are enabled in Assistant settings and Cua is available, **Include a picture
+of this window** also shares the window, including any visible text. The
+checkbox starts off for each request. **Run & plan** approves a step and
+requests another observation after it succeeds. **Next & plan** confirms a
+result the app couldn't verify. A new picture for a follow-up requires one
+of these choices. Your provider's charges and retention rules can apply.
+
+[Control design and privacy](docs/adr/0069-morse-control-acts-in-a-visible-session.md)
+
+### Coding review
 
 **Review a coding task.** Ask a screen-aware assistant to plan a change,
 then choose **Review coding task…**. You can also select a past answer in **Assistant**
@@ -317,8 +402,11 @@ with a justfile and `just` installed, or Swift tests for a Swift package. It ask
 before each run. The brief, code and results stay out of Morse history. Ordinary
 dictations and spoken questions follow your history setting.
 
-**Privacy.** Morse transcribes audio on your Mac. You choose whether to send text to
-cleanup, the assistant, a cloud voice or web search. Morse listens only while you hold the key or have tapped it on, and your
+### Privacy
+
+Morse transcribes audio on your Mac. You choose whether to send text to
+cleanup, the assistant, a cloud voice or web search. Morse listens while you hold the key,
+tap to record or use the Control microphone, and your
 voice is never kept. The wake word is the exception. It's still in testing: its setting
 shows only after `defaults write fyi.savi.morse wakeWordTesting -bool YES` and a relaunch,
 it's off until you turn it on, and it listens only while a brain is picked. While it's on,
@@ -351,6 +439,9 @@ It goes online for these, and nothing else:
   for speakers (LocalVQE), each from a fixed version on Hugging Face, checked against hashes
   built into Morse ([ADR 0014](docs/adr/0014-pinned-model-downloads.md)).
 - Cleanup, if you turn it on: text only, to the provider you picked.
+- In [Control](#control-mac), **Share & plan** lets the selected assistant see your
+  task, app name, offered controls and previous steps. Sharing a window picture
+  requires a separate choice.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Development builds also contact OpenAI to sign in, renew access and sign out of ChatGPT.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
@@ -425,6 +516,13 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just beta` | Build and publish a beta of `main` now on the runner Mac, and print the run's URL. Needs Morse Beta logged in there ([docs/beta-runner.md](docs/beta-runner.md)) |
 | `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, signed app build, no compiler warnings. Add `--unsigned` for a local compile-only app build. Runs on your check host if you set one up, else on this Mac at background priority so it stays usable; `--local` skips the check host |
 | `just test` | Unit tests for `Packages/MorseKit` |
+| `just prepare-cua` | Fetch and verify Cua Driver 0.76.1 and its notices for builds in this worktree |
+| `just test-control-package` | Check the helper and its notices in temporary Debug and Release bundles |
+| `just test-control-visual` | Click and drag on a synthetic canvas with no accessible buttons. Requires a prepared driver and existing Accessibility and Screen Recording access for the test host. |
+| `just test-control` | Try real controls in isolated native and WebKit windows, also using Cua when prepared. The test host needs Accessibility. |
+| `just test-control-voice` / `just test-control-planner` | Test local Parakeet with synthetic speech or the on-device model with Apple Intelligence available |
+| `just test-control-interface` | Exercise the Debug bar and both fixture windows. Prefix with `MORSE_CONTROL_SPEECH=1` to include a synthetic recording. |
+| `just control-snapshots <folder>` | Render the Control bar in both appearances without starting Morse or recording your screen |
 | `just checkout-demo` | Run the offline checkout example with two scripted proposals and a real temporary Swift package. Catch a new express failure, undo, then check both totals |
 | `just marks-film <folder> checkout` | Film the failing test, spoken captions and side-by-side totals offscreen. Requires ffmpeg for MP4 and GIF |
 | `just run` / `just install` | Debug build and launch / Release build into /Applications. One at a time per Mac: a second one waits. With a check host, `run` happens there and `install` builds there once and installs on both Macs; `--here` keeps them on this Mac |
@@ -482,7 +580,9 @@ that the cursor stayed in the same field.
 
 - `App/`: the thin Mac app (menu bar, pill, Settings, hotkey). `App/AppModel/` is the
   app's state, one file per concern: keys, dictation, paste, history, setup, problems,
-  the pill.
+  the pill. `App/Control/` owns the glass bar, pointer companion and microphone.
+- `Packages/MorseKit/Sources/MorseControl/` resolves commands, checks each step and
+  operates the front app through Accessibility and Cua. `Tools/control-fixtures/` supplies isolated test windows.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   [AGENTS.md](AGENTS.md) says what each one does.
 - `evals/`: test sets for `just eval`.

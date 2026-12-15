@@ -11,6 +11,7 @@ extension KeyboardShortcuts.Name {
     /// The assistant's keys, registered only while an assistant model is picked.
     static let ask = Self("ask")
     static let askTap = Self("askTap")
+    static let controlMac = Self("controlMac")
     /// Esc, registered only while Morse is listening, so it doesn't also
     /// reach the app in front.
     static let cancelListening = Self("cancelListening")
@@ -40,11 +41,12 @@ final class KeyMonitor {
     /// A key event, and the action whose key it was. Esc has no action: it goes to
     /// whichever is listening.
     var onEvent: (Trigger.Event, Action?) -> Void = { _, _ in }
+    var onControl: (Bool) -> Void = { _ in }
 
     /// Ignore every key, while Settings records a new shortcut.
     var paused = false {
         didSet {
-            let names = KeyboardShortcuts.Name.actionKeys + [.cancelListening]
+            let names = KeyboardShortcuts.Name.actionKeys + [.cancelListening, .controlMac]
             paused ? KeyboardShortcuts.disable(names) : KeyboardShortcuts.enable(names)
         }
     }
@@ -60,6 +62,11 @@ final class KeyMonitor {
     private var monitors: [Any] = []
 
     init() {
+        KeyboardShortcuts.onKeyDown(for: .controlMac) { [weak self] in
+            self?.otherInput()
+            self?.onControl(true)
+        }
+        KeyboardShortcuts.onKeyUp(for: .controlMac) { [weak self] in self?.onControl(false) }
         for name in KeyboardShortcuts.Name.actionKeys {
             KeyboardShortcuts.onKeyDown(for: name) { [weak self] in self?.combo(name, down: true) }
             KeyboardShortcuts.onKeyUp(for: name) { [weak self] in self?.combo(name, down: false) }
@@ -67,6 +74,10 @@ final class KeyMonitor {
         // Never left on from a previous run that quit while listening.
         KeyboardShortcuts.setShortcut(nil, for: .cancelListening)
         KeyboardShortcuts.onKeyDown(for: .cancelListening) { [weak self] in self?.onEvent(.escape, nil) }
+    }
+
+    func useControl(_ shortcut: Shortcut?) {
+        KeyboardShortcuts.setShortcut(shortcut?.hotkey, for: .controlMac)
     }
 
     /// Watching every key and click is only needed for a lone modifier, to
