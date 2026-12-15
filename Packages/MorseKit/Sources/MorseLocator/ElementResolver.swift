@@ -105,7 +105,7 @@ public struct TextResolver: Resolver {
     public func locate(_ reference: Reference, in scene: Scene) async -> Located? {
         let query = Matching.Query(reference.description)
         guard !query.isEmpty, !scene.lines.isEmpty else { return nil }
-        let secrets = scene.screen.elements.filter(Scene.isSecret).map(\.frame)
+        let secrets = scene.screen.elements.filter(\.isPasswordField).map(\.frame)
         var guesses = Guesses()
         for line in scene.lines where !secrets.contains(where: { $0.intersects(line.rect) }) {
             let words = line.words.map(\.text)

@@ -20,6 +20,11 @@ public struct Screen: Sendable, Equatable {
         /// Points, top-left origin of the main display, as Accessibility gives it.
         public var frame: CGRect
 
+        // A secure subrole can have an ordinary TextField role. The reader
+        // keeps its frame and replaces its label so marks can keep clear.
+        package static let passwordLabel = "(password field)"
+        package var isPasswordField: Bool { role == "SecureTextField" || label == Self.passwordLabel }
+
         public init(id: Int, role: String, label: String, frame: CGRect = .zero) {
             self.id = id
             self.role = role

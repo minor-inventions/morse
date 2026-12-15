@@ -27,7 +27,7 @@ public enum NumberedPicture {
             screen.elements.filter { element in
                 let frame = element.frame.standardized
                 return tagged.contains(element.role) && frame.width >= 6 && frame.height >= 6
-                    && window.intersects(frame) && element.label != "(password field)"
+                    && window.intersects(frame) && !element.isPasswordField
             }.prefix(most))
     }
 

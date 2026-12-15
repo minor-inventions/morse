@@ -103,29 +103,26 @@ public enum ScreenReader {
             }
             let element = queue.removeFirst()
             let role = string(element, kAXRoleAttribute) ?? ""
-            if let label = label(of: element, role: role) {
+            // Check once before reading any content. A secure field contributes
+            // only a placeholder and its bounds. Never visit its descendants.
+            let secure =
+                role == "AXSecureTextField" || string(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole
+            if let label = secure ? Screen.Element.passwordLabel : label(of: element, role: role) {
                 screen.elements.append(
                     Screen.Element(
                         id: screen.elements.count + 1, role: String(role.dropFirst(2)), label: label,
                         frame: frame(of: element) ?? .zero))
                 characters += label.count
             }
-            // Secure fields have nothing worth walking into, and their value is never read.
-            if role == "AXSecureTextField" || string(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole {
-                continue
-            }
-            queue += children(of: element)
+            if !secure { queue += children(of: element) }
         }
         let limited = screen.limited()
         return Observation(
             screen: limited, window: Window(pid: pid, element: window), observedElements: limited.elements)
     }
 
-    /// What an element says, or nil for one that only holds others. Never a secure field's value.
-    static func label(of element: AXUIElement, role: String) -> String? {
-        if role == "AXSecureTextField" || string(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole {
-            return "(password field)"
-        }
+    /// The label of a non-secure element, or nil for one that only holds others.
+    private static func label(of element: AXUIElement, role: String) -> String? {
         let title = string(element, kAXTitleAttribute) ?? ""
         let description = string(element, kAXDescriptionAttribute) ?? ""
         let value = textRoles.contains(role) ? string(element, kAXValueAttribute) ?? "" : ""

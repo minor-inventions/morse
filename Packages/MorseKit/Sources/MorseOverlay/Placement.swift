@@ -54,16 +54,12 @@ public struct Placement: Sendable {
     public init(scene: Scene, locator: Locator = .standard) {
         self.scene = scene
         self.locator = locator
-        secrets = scene.screen.elements.filter(Self.isSecret).map(\.frame).filter { !$0.isEmpty }
+        secrets = scene.screen.elements.filter(\.isPasswordField).map(\.frame).filter { !$0.isEmpty }
     }
 
     /// Without text read off the picture: Accessibility and spots only.
     public init(screen: Screen, locator: Locator = .standard) {
         self.init(scene: Scene(screen: screen), locator: locator)
-    }
-
-    static func isSecret(_ element: Screen.Element) -> Bool {
-        element.role == "SecureTextField" || element.label == "(password field)"
     }
 
     /// The mark's place, or nil when it mustn't be drawn.

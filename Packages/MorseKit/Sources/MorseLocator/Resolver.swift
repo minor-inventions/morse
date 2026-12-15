@@ -27,14 +27,10 @@ public struct Scene: Sendable, Equatable {
     var elements: [Screen.Element] {
         screen.elements.filter { element in
             let frame = element.frame.standardized
-            guard frame.width >= 1, frame.height >= 1, !Self.isSecret(element) else { return false }
+            guard frame.width >= 1, frame.height >= 1, !element.isPasswordField else { return false }
             if let window = screen.window, !window.isEmpty { return window.intersects(frame) }
             return true
         }
-    }
-
-    static func isSecret(_ element: Screen.Element) -> Bool {
-        element.role == "SecureTextField" || element.label == "(password field)"
     }
 }
 
