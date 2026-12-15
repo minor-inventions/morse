@@ -106,7 +106,7 @@ private struct PillFace: View {
             .accessibilityHint("Click to talk to Morse")
         case .dots:
             HStack(spacing: 8) {
-                Mark.working.view(height: Look.Space.x16).foregroundStyle(.white)
+                Mark.working.view(height: Look.Space.x16).foregroundStyle(Look.capsuleInk)
                 if case .cleaning(let provider) = pill {
                     Text(Pill.cleaningMessage(provider: provider))
                         .font(Look.callout)
@@ -152,7 +152,7 @@ private struct ProblemFace: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Mark.problem.view(height: Look.Space.x16).foregroundStyle(.white)
+            Mark.problem.view(height: Look.Space.x16).foregroundStyle(Look.capsuleInk)
                 .accessibilityHidden(true)
             // Two lines rather than cut off mid-sentence.
             Text(problem.message)

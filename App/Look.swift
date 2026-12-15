@@ -40,6 +40,7 @@ enum Look {
     /// The dark capsule, opaque: the pill's solid surface (Reduce Transparency, Increase
     /// Contrast); with some transparency, the pill's pre-26 fallback and the label under a mark.
     static let capsule = color(Tone(0x211F1B), Tone(0x211F1B))
+    static let capsuleInk = Color.white
     /// Only the action that moves you forward, as a fill. White on it is 8.5:1 and 6.7:1.
     static let accent = color(Tone(0x2D4A8A), Tone(0x3F5A99), Tone(0x223A70), Tone(0x3A548F))
     /// The accent as text, such as a plain button in a tip (7.7:1 on dark paper).

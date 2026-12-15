@@ -20,15 +20,14 @@ struct VoiceFace: View {
     var body: some View {
         let finish = pill == .handsFree && model.stage.showsFinish
         ZStack {
+            // Mask off the template dot so a single dot travels with the meter.
             Mark.idle.view(height: Look.Space.x12)
-                .foregroundStyle(.white)
+                .mask { Rectangle().offset(x: 5) }
                 .opacity(resting ? 1 : 0)
             // Match the dot and head of the 22 × 16 template at 75% size.
             Circle()
-                .fill(.white)
                 .frame(width: resting ? 3.75 : 5, height: resting ? 3.75 : 5)
                 .offset(x: resting ? -6 : playback ? 19 : -19)
-                .opacity(resting ? 0 : 1)
             ForEach(model.levels.indices, id: \.self) { index in
                 let level = model.levels[index]
                 // Keep the cell fixed while the meter opens. A 50 ms sample
@@ -36,7 +35,6 @@ struct VoiceFace: View {
                 Color.clear.frame(width: 3, height: Look.Space.x16)
                     .overlay {
                         Capsule()
-                            .fill(.white)
                             .frame(width: resting ? 2 : 3, height: resting ? 2 : 3 + 13 * level)
                             .animation(
                                 resting || model.motion.shape == nil ? nil : .linear(duration: 0.05), value: level)
@@ -49,7 +47,6 @@ struct VoiceFace: View {
                 Button(action: model.click) {
                     Text("Finish")
                         .font(Look.callout)
-                        .foregroundStyle(.white)
                         .opacity(finish ? 1 : 0)
                         .offset(x: Look.Space.x6)
                         .frame(width: size.width, height: size.height)
@@ -60,6 +57,7 @@ struct VoiceFace: View {
                 .accessibilityHint(askingForAccessibility ? "Finish asking your question" : "Finish dictating")
             }
         }
+        .foregroundStyle(Look.capsuleInk)
         .frame(width: size.width, height: size.height)
         .opacity(resting && !bright ? 0.65 : pill == .followUp ? 0.4 : 1)
         .accessibilityElement(children: pill == .handsFree ? .contain : .ignore)

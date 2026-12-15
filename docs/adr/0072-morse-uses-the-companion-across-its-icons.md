@@ -3,10 +3,10 @@ status: accepted
 date: 2026-12-15
 deciders: [Savi]
 area: [ui, brand]
-supersedes: [0070]
-extends: [0031, 0061, 0066]
+supersedes: [0066, 0070]
+extends: [0031, 0061]
 related: [0069]
-code: [App/Mark.swift, App/PillView.swift, App/VoiceFace.swift, App/AppIcon.icon, App/Assets.xcassets, scripts/brand.swift, docs/brand/, scripts/dmg/]
+code: [App/Mark.swift, App/Look.swift, App/PillView.swift, App/VoiceFace.swift, App/AppIcon.icon, App/Assets.xcassets, scripts/brand.swift, docs/brand/, scripts/dmg/]
 ---
 
 # 72. Morse uses the companion across its icons
@@ -21,9 +21,11 @@ its left. A dot means idle, sound bars mean listening, three thought dots mean
 working and an exclamation point means something went wrong. Switch the four
 22 × 16 pt template images without animation.
 
-Use the same marks in the popover, sidebar, setup and pill. Keep the live
-[voice meter](0066-one-dot-for-every-listening-mode.md) and its single dot
-while listening or speaking. The wordmark and installer use the idle face.
+Use the same marks in the popover, sidebar, setup and pill. Keep all decisions
+in [ADR 0066](0066-one-dot-for-every-listening-mode.md) except how the resting
+dash becomes the meter. The companion’s head fades as seven bars spread out
+from behind it. The same dot moves to the left for input. Playback keeps one
+dot on the right and its halo. The wordmark and installer use the idle face.
 Run `just brand` after editing `scripts/brand.swift`.
 
 **Consequences.** The menu bar stays still as Morse changes state. The smaller
