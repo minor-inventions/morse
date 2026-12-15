@@ -41,29 +41,21 @@ struct ControlBar: View {
                     example("Click ", label: "Click a control…")
                     example("Turn on ", label: "Turn on a setting…")
                     example("Type ", label: "Type into a field…")
-                    if display.useCua {
-                        example("Right click ", label: "Open a shortcut menu…")
-                        example("Drag ", label: "Drag one item to another…")
-                        example("Move this window to the left half")
-                    }
+                    example("Right click ", label: "Open a shortcut menu…")
+                    example("Drag ", label: "Drag one item to another…")
+                    example("Move this window to the left half")
                 }
                 if display.hasLocalModel {
                     Section("Other requests") {
                         Toggle("Suggest a step with Apple Intelligence", isOn: $display.useLocalModel)
                     }
                 }
-                if display.hasCua {
-                    Section("Control this Mac with") {
-                        driver(false, "macOS Accessibility")
-                        driver(true, "Cua Driver + macOS")
-                        if display.useCua {
-                            Toggle(
-                                "Use window pictures for this session",
-                                isOn: Binding(
-                                    get: { display.usesPictures }, set: { display.send(.pictures($0)) }
-                                ))
-                        }
-                    }
+                Section {
+                    Toggle(
+                        "Use window pictures for this session",
+                        isOn: Binding(
+                            get: { display.usesPictures }, set: { display.send(.pictures($0)) }
+                        ))
                 }
             } label: {
                 HStack(spacing: Look.Space.x6) {
@@ -84,14 +76,6 @@ struct ControlBar: View {
 
     private func example(_ text: String, label: String? = nil) -> some View {
         Button(label ?? text) { display.send(.example(text)) }
-    }
-
-    private func driver(_ useCua: Bool, _ title: String) -> some View {
-        Button {
-            display.send(.driver(useCua))
-        } label: {
-            if display.useCua == useCua { Label(title, systemImage: "checkmark") } else { Text(title) }
-        }
     }
 
     @ViewBuilder private var caption: some View {
@@ -231,6 +215,7 @@ struct ControlBar: View {
             case .suggest:
                 edit
                 primary("Suggest", action: .suggest)
+            case .unavailable: EmptyView()
             case .type: primary("Type", action: .edit)
             case .edit: primary("Edit", action: .edit)
             }

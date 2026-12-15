@@ -29,6 +29,24 @@ struct ControlNodes: @unchecked Sendable {
         }
     }
 
+    static func selection(_ node: AXUIElement) -> NSRange? {
+        guard let object = value(node, kAXSelectedTextRangeAttribute),
+            CFGetTypeID(object) == AXValueGetTypeID()
+        else { return nil }
+        var range = CFRange()
+        guard AXValueGetValue(object as! AXValue, .cfRange, &range), range.location >= 0, range.length >= 0,
+            range.location < Int.max - 4000
+        else { return nil }
+        return NSRange(location: range.location, length: range.length)
+    }
+
+    static func isFocused(_ node: AXUIElement, pid: Int32) -> Bool {
+        guard !secure(node), value(node, kAXFocusedAttribute) as? Bool == true,
+            let focused = ScreenReader.element(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute)
+        else { return false }
+        return CFEqual(node, focused)
+    }
+
     struct PressState: Equatable {
         let selected: Bool?
         let expanded: Bool?
@@ -47,7 +65,7 @@ struct ControlNodes: @unchecked Sendable {
             expanded: value(node, kAXExpandedAttribute) as? Bool)
     }
 
-    private static func role(of node: AXUIElement) -> ControlTarget.Role? {
+    static func role(of node: AXUIElement) -> ControlTarget.Role? {
         guard let raw = ScreenReader.string(node, kAXRoleAttribute) else { return nil }
         return ControlTarget.Role(accessibility: raw)
     }
@@ -71,7 +89,7 @@ struct ControlNodes: @unchecked Sendable {
         return ControlTarget(
             id: id, name: label, role: role, frame: bounds, enabled: enabled,
             checked: role == .checkbox ? checked(node) : nil, focused: focused,
-            selection: focused ? ControlInput.selection(node) : nil)
+            selection: focused ? selection(node) : nil)
     }
 
     private enum ReadFailure: Error { case interrupted }
@@ -149,24 +167,5 @@ struct ControlNodes: @unchecked Sendable {
             let owner = ScreenReader.element(element, kAXWindowAttribute)
         else { return false }
         return CFEqual(window, owner)
-    }
-
-    static func press(_ element: AXUIElement) -> Bool {
-        AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
-    }
-
-    @MainActor static func verify(
-        _ element: AXUIElement, target: ControlTarget, desired: Bool,
-        valid: () -> Bool = { true }
-    ) async -> ControlReceipt {
-        for attempt in 0..<6 {
-            if Task.isCancelled || !valid() { break }
-            guard role(of: element) == .checkbox else { break }
-            if checked(element) == desired {
-                return ControlReceipt("Turned \(desired ? "on" : "off") \(target.name)", verified: true)
-            }
-            if attempt < 5 { try? await Task.sleep(for: .milliseconds(60)) }
-        }
-        return ControlReceipt("Check \(target.name) in the app", verified: false)
     }
 }

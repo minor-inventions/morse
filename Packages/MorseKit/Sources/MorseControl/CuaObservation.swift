@@ -1,28 +1,28 @@
 import CoreGraphics
 import Foundation
 
-/// Cua's snapshot tokens never go to a model. Match both the exact native
-/// Accessibility observation and Cua's representation before authorizing a press.
+/// Match a native observation to the exact Cua window and element. Only the
+/// driver sees the snapshot tokens, never a planner.
 enum CuaObservation {
-    typealias Object = [String: Any]
+    typealias Object = CuaDriver.Wire.Object
 
-    struct Press {
-        let token: String
-        let revision: Int
+    // Window bounds use width/height. Element frames use w/h.
+    private static func rect(_ value: Any?, width: String = "w", height: String = "h") -> CGRect? {
+        guard let data = value as? Object, let x = data["x"] as? NSNumber, let y = data["y"] as? NSNumber,
+            let w = data[width] as? NSNumber, let h = data[height] as? NSNumber
+        else { return nil }
+        return CGRect(x: x.doubleValue, y: y.doubleValue, width: w.doubleValue, height: h.doubleValue)
     }
 
     static func window(in response: Object, pid: Int32, title: String, frame: CGRect) -> Int? {
         guard let windows = response["windows"] as? [Object] else { return nil }
         let matches = windows.filter {
             guard $0["pid"] as? Int == Int(pid), $0["is_on_screen"] as? Bool == true,
-                let bounds = $0["bounds"] as? Object,
-                let x = (bounds["x"] as? NSNumber)?.doubleValue, let y = (bounds["y"] as? NSNumber)?.doubleValue,
-                let w = (bounds["width"] as? NSNumber)?.doubleValue,
-                let h = (bounds["height"] as? NSNumber)?.doubleValue
+                let bounds = rect($0["bounds"], width: "width", height: "height")
             else { return false }
             let actual = $0["title"] as? String ?? ""
             return (title.isEmpty || actual.isEmpty || title == actual)
-                && equal(CGRect(x: x, y: y, width: w, height: h), frame)
+                && equal(bounds, frame)
         }
         guard matches.count == 1 else { return nil }
         return matches[0]["window_id"] as? Int
@@ -33,53 +33,61 @@ enum CuaObservation {
             && abs(a.width - b.width) <= 1 && abs(a.height - b.height) <= 1
     }
 
-    private static func matchesFrame(_ element: Object, _ target: ControlTarget) -> Bool {
-        guard let frame = element["frame"] as? Object, let x = (frame["x"] as? NSNumber)?.doubleValue,
-            let y = (frame["y"] as? NSNumber)?.doubleValue, let w = (frame["w"] as? NSNumber)?.doubleValue,
-            let h = (frame["h"] as? NSNumber)?.doubleValue
-        else { return false }
-        return equal(CGRect(x: x, y: y, width: w, height: h), target.frame)
-    }
-
-    static func press(in response: Object, pid: Int32, window: Int, target: ControlTarget, numbered: Bool = false)
-        -> Press?
+    static func token(in response: Object, window: CuaWindow, id: Int, for step: ControlStep)
+        -> (token: String, revision: Int)?
     {
-        token(in: response, pid: pid, window: window, target: target, numbered: numbered, press: true)
-    }
-
-    static func token(
-        in response: Object, pid: Int32, window: Int, target: ControlTarget, numbered: Bool = false,
-        press: Bool = false, typing: Bool = false
-    ) -> Press? {
-        guard response["pid"] as? Int == Int(pid), response["window_id"] as? Int == window,
-            response["truncated"] as? Bool == false,
+        guard let target = step.target, target.enabled, response["pid"] as? Int == Int(window.pid),
+            response["window_id"] as? Int == id, response["truncated"] as? Bool == false,
             let snapshot = response["snapshot_id"] as? String, !snapshot.isEmpty,
-            let revision = response["ui_tree_revision"] as? Int,
-            let elements = response["elements"] as? [Object]
+            let revision = response["ui_tree_revision"] as? Int, let elements = response["elements"] as? [Object]
         else { return nil }
-        // WebKit can expose the text beside a checkbox as a second, static label.
-        let matches = elements.filter {
-            $0["label"] as? String == target.name
-                && (!press || ($0["actions"] as? [String])?.contains("AXPress") == true)
-                && (press || ($0["role"] as? String).flatMap(ControlTarget.Role.init(accessibility:)) == target.role)
-                && (!numbered || matchesFrame($0, target))
+
+        func matchesFrame(_ row: Object) -> Bool {
+            guard let frame = rect(row["frame"]) else { return false }
+            return equal(frame, target.frame)
         }
-        guard matches.count == 1, let match = matches.first, let role = match["role"] as? String,
-            ControlTarget.Role(accessibility: role) == target.role,
-            target.enabled,
-            matchesFrame(match, target),
+
+        func matchesLabel(_ row: Object) -> Bool {
+            if row["label"] as? String == target.name { return true }
+            // Cua uses a field's contents as its label when it has no accessible
+            // name. Match only the focused field at the verified insertion point.
+            guard case .type = step, target.name == "Text field", matchesFrame(row),
+                row["title"] == nil, row["description"] == nil
+            else { return false }
+            if row["label"] == nil { return row["value"] == nil || row["value"] as? String == "" }
+            guard let label = row["label"] as? String else { return false }
+            return label == row["value"] as? String
+        }
+
+        // WebKit can expose the text beside a checkbox as a second, static label.
+        let matches = elements.filter { row in
+            guard matchesLabel(row), !window.numbered || matchesFrame(row) else { return false }
+            switch step {
+            case .set, .press:
+                return (row["actions"] as? [String])?.contains("AXPress") == true
+            default:
+                return (row["role"] as? String).flatMap(ControlTarget.Role.init(accessibility:)) == target.role
+            }
+        }
+        guard matches.count == 1, let match = matches.first, matchesFrame(match),
+            let role = match["role"] as? String, ControlTarget.Role(accessibility: role) == target.role,
             let token = match["element_token"] as? String, token.hasPrefix(snapshot + ":"),
             Int(token.dropFirst(snapshot.count + 1)) != nil
         else { return nil }
-        // An NSTextView can omit AXEnabled. Only a validated insertion at the
-        // current selection may use such a row. Explicitly disabled always wins.
-        if match["enabled"] as? Bool != true {
-            guard match["enabled"] == nil, typing, !press, target.role == .field,
-                target.focused, target.selection != nil
-            else { return nil }
+        // NSTextView can omit AXEnabled. An explicitly disabled field
+        // always wins. Typing additionally requires an exact native selection.
+        let enabled = match["enabled"] as? Bool == true
+        switch step {
+        case .type:
+            guard target.focused, target.selection != nil else { return nil }
+            fallthrough
+        case .focus:
+            guard target.role == .field, enabled || match["enabled"] == nil else { return nil }
+        default:
+            guard enabled else { return nil }
         }
         if let checked = target.checked, match["value"] as? String != (checked ? "1" : "0") { return nil }
-        return Press(token: token, revision: revision)
+        return (token, revision)
     }
 }
 

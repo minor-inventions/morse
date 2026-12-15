@@ -16,13 +16,8 @@ struct ControlFixtureTests {
     @MainActor func fixture(_ name: String) async throws {
         let folder = URL(fileURLWithPath: try #require(Self.root))
         let driver = folder.deletingLastPathComponent().appending(path: "cua/cua-driver")
-        let modes: [URL?] = FileManager.default.isExecutableFile(atPath: driver.path) ? [nil, driver] : [nil]
-        for mode in modes {
-            try await exercise(folder.appendingPathComponent(name), driver: mode)
-        }
-    }
-
-    @MainActor private func exercise(_ executable: URL, driver: URL?) async throws {
+        try #require(FileManager.default.isExecutableFile(atPath: driver.path), "Run just prepare-cua")
+        let executable = folder.appendingPathComponent(name)
         let child = Process()
         child.executableURL = executable
         let output = Pipe()
@@ -52,35 +47,6 @@ struct ControlFixtureTests {
         let target = try #require(nodes.targets.first(where: { $0.name == "Line Numbers" }))
         #expect(target.checked == false)
         #expect(nodes.stillMatches(target))
-        let control = try #require(nodes.element(for: target))
-        let t = ContinuousClock.now
-        if let driver {
-            let channel = CuaConnection(driver: CuaDriver(executable: driver), pictures: false)
-            defer { channel.stop() }
-            let address = CuaWindow(pid: pid, title: nodes.title, frame: nodes.frame) {
-                child.isRunning && child.processIdentifier == pid
-            }
-            let result = try await channel.press(target, numbered: false, at: address)
-            #expect(result == .delivered)
-        } else {
-            #expect(ControlNodes.press(control))
-        }
-        let receipt = await ControlNodes.verify(control, target: target, desired: true)
-        #expect(receipt.verified)
-        try await Task.sleep(for: .milliseconds(100))
-        let after = try ControlNodes.scan(window: window)
-        #expect(after.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false)
-        #expect(containsStatus(window, depth: 0))
-        if let driver, executable.lastPathComponent == "Fixture" {
-            try await exerciseCommands(in: window, child: child, driver: CuaDriver(executable: driver))
-        }
-        print(
-            "Control fixture \(executable.lastPathComponent) via \(driver == nil ? "native" : "Cua") in \(t.duration(to: .now)) including 100 ms settle"
-        )
-    }
-
-    @MainActor private func exerciseCommands(in window: AXUIElement, child: Process, driver: CuaDriver) async throws {
-        let pid = child.processIdentifier
         let front = FrontApp(name: "Editor", bundleID: "fixture", pid: pid)
         let desk = MacControlDesktop(
             installed: { [:] },
@@ -95,16 +61,29 @@ struct ControlFixtureTests {
                     }
                 },
                 allowed: { child.isRunning && $0 == front }),
-            cua: driver)
+            cua: CuaDriver(executable: driver))
         let session = ControlSession(desktop: desk)
         defer { session.stop() }
+        await session.submit("Turn on Line Numbers")
+        #expect(session.state == .finished("Turned on Line Numbers"))
+        try await Task.sleep(for: .milliseconds(100))
+        let after = try ControlNodes.scan(window: window)
+        #expect(after.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false)
+        #expect(containsStatus(window, depth: 0))
+        print("Control fixture \(name) verified a single Cua press in the right window")
+        guard name == "Fixture" else { return }
+        await session.submit("Type snow")
+        #expect(session.state == .finished("Text inserted"))
         let initial = try ControlNodes.scan(window: window)
         let message = try #require(initial.targets.first { $0.name == "Message" })
         let field = try #require(initial.element(for: message))
-        #expect(ControlStep.type(message, "winter coats").sentThroughDriver)
+        let anonymous = try #require(initial.targets.first { $0.focused && $0.name == "Text field" })
+        let draft = try #require(initial.element(for: anonymous))
+        #expect(ControlNodes.value(draft, kAXValueAttribute) as? String == "snow")
         await session.submit("Focus Message then type winter coats")
         #expect(session.state == .finished("Text inserted"))
         #expect(ControlNodes.value(field, kAXValueAttribute) as? String == "winter coats")
+        #expect(ControlNodes.value(draft, kAXValueAttribute) as? String == "snow")
         let size = try #require(initial.targets.first { $0.name == "Size" })
         let menu = try #require(initial.element(for: size))
         #expect(ControlNodes.value(menu, kAXValueAttribute) as? String == "Small")

@@ -14,15 +14,8 @@ struct CuaDriver: Sendable {
         return FileManager.default.isExecutableFile(atPath: file.path) ? Self(executable: file) : nil
     }
 
-    enum Outcome: Sendable {
-        /// A complete preflight found no compatible route. No input was attempted.
-        case unsupported
-        case changed
-        case delivered
-    }
-
     func launch(_ workspace: URL, pictures: Bool) throws -> Process {
-        guard verified else { throw ControlIssue.driver }
+        guard verified else { throw ControlIssue.needsCua }
         let process = Process()
         process.executableURL = executable
         process.currentDirectoryURL = workspace

@@ -196,13 +196,12 @@ public final class ControlSession {
         _ next: ControlCommand, scene: ControlScene, id: UUID,
         selection: ControlTarget? = nil, looked: Bool = false
     ) async throws {
-        if next.requiresCua && !scene.supportsCua { throw ControlIssue.needsCua }
         let targets = selection.map { [$0] } ?? scene.targets
         switch next.resolve(in: targets, applications: scene.applications) {
         case .missing:
             if case .open = next { throw ControlIssue.appNotFound }
             if case .type = next { throw ControlIssue.noField }
-            if scene.supportsCua, !looked, selection == nil, next.mayLook {
+            if !looked, selection == nil, next.mayLook {
                 awaitingPicture = next
                 observation = scene
                 if desktop.allowsPicture { return await look() }

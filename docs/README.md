@@ -82,3 +82,5 @@ The [runner decision](adr/0067-betas-build-on-savi-s-own-macs-as-self-hosted-ru.
 moves that job onto Savi's own Mac.
 The [Control proposal](adr/0069-morse-control-acts-in-a-visible-session.md)
 covers routine commands, previewing suggestions, window identity, provider consent and Cua Driver.
+[Control delivery](adr/0071-cua-delivers-control-actions.md) explains why Morse
+checks the target on the Mac and uses Cua for input.

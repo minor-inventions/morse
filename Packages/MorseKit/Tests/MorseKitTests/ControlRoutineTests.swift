@@ -19,17 +19,14 @@ struct ControlRoutineTests {
         var pid: Int32 = 42
         var opened: Int32?
         var allowsPicture = false
-        var supportsCua = true
         var captures = 0
         func observe(_ scope: ControlRead, matching anchor: ControlAnchor) async throws -> ControlScene {
             reads += 1
             onRead?(reads)
             guard anchor.accepts(pid: pid, window: window) else { throw ControlIssue.changed }
             if scope == .visual { captures += 1 }
-            var scene = ControlScene(
+            return ControlScene(
                 window: window, pid: pid, app: app, targets: targets, applications: ["Editor", "Notes"])
-            scene.supportsCua = supportsCua
-            return scene
         }
         func perform(_ step: ControlStep, in scene: ControlScene) async throws -> ControlReceipt {
             actions.append(step)
@@ -94,15 +91,29 @@ struct ControlRoutineTests {
     }
 
     @Test(
-        "A disabled driver never leads to a picture prompt or a step that cannot run",
-        arguments: ["Drag Wrap Lines to Line Numbers", "Hover Line Numbers", "Choose View > Zoom", "Tile left"])
+        "Without the helper, Control stops before inspecting the desktop",
+        arguments: [
+            "Drag Wrap Lines to Line Numbers", "Hover Line Numbers", "Choose View > Zoom", "Tile left",
+            "Type snow", "Focus Search", "Show controls", "Open Notes", "Turn on Wrap Lines",
+        ])
     func needsDriver(_ request: String) async {
-        let desk = Desk()
-        desk.supportsCua = false
+        let desk = MacControlDesktop(
+            installed: {
+                Issue.record("Read applications"); return [:]
+            },
+            focus: .init(
+                current: {
+                    Issue.record("Read the front app"); return nil
+                },
+                window: { _ in
+                    Issue.record("Read a window"); return nil
+                },
+                allowed: { _ in false }),
+            cua: nil)
         let session = ControlSession(desktop: desk)
         await session.submit(request)
         #expect(session.state == .failed(.needsCua))
-        #expect(!session.canLook && desk.actions.isEmpty)
+        #expect(!session.canLook && !session.canPlan)
     }
 
     @Test("The new setting cannot fire if the app changed during the previous step")

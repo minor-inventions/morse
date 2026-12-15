@@ -23,15 +23,13 @@ extension CuaDriver.Wire {
                 throw ControlIssue.unsupported
             }
             if let image {
+                guard step.needsPicture else { throw ControlIssue.unsupported }
                 let p = try image.point(for: target)
                 args["x"] = p.x
                 args["y"] = p.y
             } else {
                 let state = try elements()
-                let typing = if case .type = step { true } else { false }
-                guard
-                    let token = CuaObservation.token(
-                        in: state, pid: window.pid, window: id, target: target, typing: typing)
+                guard let token = CuaObservation.token(in: state, window: window, id: id, for: step)
                 else { throw ControlIssue.changed }
                 args["element_token"] = token.token
                 args["ui_tree_revision"] = token.revision
@@ -41,6 +39,9 @@ extension CuaDriver.Wire {
         case .press where image != nil:
             tool = "click"
             args["capture_id"] = image?.capture
+        case .press, .set, .focus:
+            tool = "click"
+            args["action"] = "press"
         case .gesture(let kind, let source, let destination):
             switch kind {
             case .rightClick: tool = "right_click"

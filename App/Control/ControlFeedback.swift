@@ -3,8 +3,18 @@ import MorseContext
 import MorseControl
 
 extension ControlCoordinator {
+    func missingDriver() {
+        display.app = ""
+        #if DEBUG
+            let message = "Run just prepare-cua and rebuild Morse"
+        #else
+            let message = "Reinstall Morse to use Control"
+        #endif
+        present(.problem(.unavailable), message, context: ControlIssue.needsCua.message)
+    }
+
     func allowPictures(_ on: Bool) -> Bool {
-        guard !on || (desktop.useCua && (ScreenPicture.isAllowed || ScreenPicture.askToAllow())) else {
+        guard !on || ScreenPicture.isAllowed || ScreenPicture.askToAllow() else {
             display.usesPictures = false
             desktop.pictures = false
             if visible {

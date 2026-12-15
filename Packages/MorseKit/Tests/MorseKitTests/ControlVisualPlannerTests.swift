@@ -13,11 +13,9 @@ struct ControlVisualPlannerTests {
     private let secret = ControlTarget(id: 3, name: "Delete account", role: .button)
     private let painted = ControlTarget(id: 4, name: "Cantaloupe", role: .canvas)
     private let menu = ControlTarget(id: 5, name: "Zoom", role: .menu)
-    private func scene(driver: Bool = true) -> ControlScene {
-        var result = ControlScene(
+    private func scene() -> ControlScene {
+        ControlScene(
             window: UUID(), pid: 44, app: "Editor", targets: [first, second, secret, painted, menu])
-        result.supportsCua = driver
-        return result
     }
 
     @Test("Label-only planning cannot share local OCR, field contents or screenshot tokens")
@@ -49,7 +47,7 @@ struct ControlVisualPlannerTests {
         }
     }
 
-    @Test("Only driver-backed sessions offer app gestures")
+    @Test("The planner can suggest gestures on controls offered by the window")
     func capabilities() async throws {
         for (message, expected) in [
             (#"{"action":"double_click","target":1}"#, ControlStep.gesture(.doubleClick, first, nil)),
@@ -60,9 +58,6 @@ struct ControlVisualPlannerTests {
             let planner = ControlPlanner(name: "Assistant") { _ in message }
             let next = try await planner.suggest(goal: "Organize my notes", scene: scene(), previous: [])
             #expect(next?.0 == expected)
-            await #expect(throws: ControlIssue.provider) {
-                _ = try await planner.suggest(goal: "Organize my notes", scene: scene(driver: false), previous: [])
-            }
         }
     }
 

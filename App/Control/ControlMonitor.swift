@@ -13,7 +13,7 @@ import MorseControl
         takeover = NSEvent.addGlobalMonitorForEvents(matching: events) { [weak session] event in
             MainActor.assumeIsolated {
                 guard let session else { return }
-                if let raw = event.cgEvent, MacControlDesktop.issued(raw) || session.desktop.issuedByHelper(raw) {
+                if let raw = event.cgEvent, session.desktop.issuedByHelper(raw) {
                     return
                 }
                 session.close()

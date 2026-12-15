@@ -5,7 +5,6 @@ import MorseContext
 /// receives an executable reference to another application's controls.
 @MainActor
 public final class MacControlDesktop: ControlDesktop {
-    public var useCua: Bool
     public var pictures = false {
         didSet {
             if oldValue != pictures {
@@ -14,11 +13,11 @@ public final class MacControlDesktop: ControlDesktop {
             }
         }
     }
-    public var allowsPicture: Bool { useCua && pictures && ScreenPicture.isAllowed }
+    public var allowsPicture: Bool { pictures && ScreenPicture.isAllowed }
     private var live: CuaConnection?
     private var closing: Task<Void, Never>?
     private var image: CuaImage?
-    public var cuaAvailable: Bool { cua != nil }
+    public var available: Bool { cua != nil }
     private let installed: () -> [String: URL]
     private let focus: Focus
     private let cua: CuaDriver?
@@ -54,7 +53,6 @@ public final class MacControlDesktop: ControlDesktop {
     }
 
     init(installed: @escaping () -> [String: URL], focus: Focus, cua: CuaDriver?) {
-        self.useCua = cua != nil
         self.installed = installed
         self.focus = focus
         self.cua = cua
@@ -82,7 +80,7 @@ public final class MacControlDesktop: ControlDesktop {
     }
 
     private func connection() throws -> CuaConnection {
-        guard useCua, let cua else { throw ControlIssue.needsCua }
+        guard let cua else { throw ControlIssue.needsCua }
         if let live { return live }
         let channel = CuaConnection(driver: cua, pictures: allowsPicture)
         live = channel
@@ -91,11 +89,18 @@ public final class MacControlDesktop: ControlDesktop {
 
     private func address(for current: Binding, stamp: UUID, step: ControlStep? = nil) throws -> CuaWindow {
         guard let frame = current.frame else { throw ControlIssue.changed }
-        return CuaWindow(pid: current.pid, title: current.title ?? "", frame: frame) { [weak self] in
+        let numbered =
+            step?.target.map { target in
+                (observation?.targets.filter { $0.matches(target.name) }.count ?? 0) > 1
+            } ?? false
+        return CuaWindow(pid: current.pid, title: current.title ?? "", frame: frame, numbered: numbered) {
+            [weak self] in
             guard let self, self.revision == stamp, self.binding?.valid == true else { return false }
+            // stillMatches below checks the selection. Also require the very
+            // same element to hold application focus immediately before typing.
             if case .type(let field, _) = step {
                 guard let element = self.observation?.element(for: field),
-                    ControlInput.insertionPoint(in: element, target: field, pid: current.pid) != nil
+                    ControlNodes.isFocused(element, pid: current.pid)
                 else { return false }
             }
             return [step?.target, step?.destination].compactMap { $0 }.allSatisfy {
@@ -178,6 +183,7 @@ public final class MacControlDesktop: ControlDesktop {
 
     public func observe(_ scope: ControlRead, matching anchor: ControlAnchor) async throws -> ControlScene {
         try Task.checkCancellation()
+        guard available else { throw ControlIssue.needsCua }
         if let expected = anchor.window {
             guard let binding, binding.id == expected, binding.valid else { throw ControlIssue.changed }
         }
@@ -233,7 +239,6 @@ public final class MacControlDesktop: ControlDesktop {
             window: current.id, pid: current.pid, app: current.app.name, targets: targets,
             applications: Array(apps.keys))
         scene.picture = image
-        scene.supportsCua = useCua && cuaAvailable
         return scene
     }
 
@@ -242,106 +247,35 @@ public final class MacControlDesktop: ControlDesktop {
         guard let binding, binding.pid == scene.pid, binding.id == scene.window, binding.valid else {
             throw ControlIssue.changed
         }
-        let stamp = revision
-        if useCua, step.sentThroughDriver {
-            if observation?.containsProtectedField == true { throw ControlIssue.privateWindow }
-            let handles = [step.target, step.destination].compactMap { $0 }
-            for target in handles where target.role != .canvas {
-                guard let fresh = observation?.element(for: target), let old = reviewed?.element(for: target),
-                    CFEqual(fresh, old)
-                else { throw ControlIssue.changed }
-            }
-            let address = try address(for: binding, stamp: stamp, step: step)
-            let snapshot = step.needsPicture ? image : nil
-            if step.needsPicture && (snapshot == nil || !allowsPicture) { throw ControlIssue.picture }
-            let receipt = try await ControlDelivery.execute(
-                step, at: address, driver: connection(), image: snapshot, window: binding.window,
-                element: step.target.flatMap { observation?.element(for: $0) })
-            if let frame = receipt.arrangedFrame {
-                // Only the geometry the driver measured may change. Keep the
-                // same AX window, title and process for the next step.
-                var moved = binding
-                moved.frame = frame
-                guard revision == stamp, moved.valid else { throw ControlIssue.changed }
-                self.binding = moved
-            }
-            return receipt
+        if case .open(let app) = step { return try await open(app, from: binding) }
+        if case .show = step { throw ControlIssue.unsupported }
+        guard !step.needsPicture || (image != nil && allowsPicture) else { throw ControlIssue.picture }
+        guard observation?.containsProtectedField != true else { throw ControlIssue.privateWindow }
+        for target in [step.target, step.destination].compactMap({ $0 }) where target.role != .canvas {
+            guard let fresh = observation?.element(for: target), let old = reviewed?.element(for: target),
+                CFEqual(fresh, old)
+            else { throw ControlIssue.changed }
         }
-        switch step {
-        case .open(let app):
-            return try await open(app, from: binding)
-        case .scroll(let direction):
-            guard let frame = binding.frame else { throw ControlIssue.changed }
-            return try ControlInput.scroll(direction, pid: scene.pid, frame: frame)
-        case .key(let key):
-            return try ControlInput.key(key, pid: scene.pid, app: scene.app)
-        case .show: throw ControlIssue.unsupported
-        case .menu, .window, .gesture: throw ControlIssue.needsCua
-        default: break
-        }
-        guard let target = step.target, let nodes = observation, nodes.stillMatches(target),
-            let node = nodes.element(for: target), let approved = reviewed?.element(for: target),
-            CFEqual(node, approved)
-        else { throw ControlIssue.changed }
-        let current: @MainActor @Sendable () -> Bool = { [weak self] in
-            guard let self, self.revision == stamp, self.binding?.valid == true else { return false }
-            return self.observation?.stillMatches(target) == true
-        }
-        switch step {
-        case .focus:
-            guard current() else { throw ControlIssue.changed }
-            let receipt = try ControlInput.focus(node, target: target)
-            if receipt.verified { focusedElement = node }
-            return receipt
-        case .type(_, let text):
-            guard current() else { throw ControlIssue.changed }
-            let receipt = try await ControlInput.type(text, in: node, target: target, pid: binding.pid)
-            guard revision == stamp, binding.valid else {
-                return ControlReceipt("Check the text field", verified: false)
-            }
-            return receipt
-        case .set, .press:
-            let before = ControlNodes.pressState(node)
-            if useCua {
-                guard !nodes.containsProtectedField else { throw ControlIssue.privateWindow }
-                let numbered = nodes.targets.filter { $0.matches(target.name) }.count > 1
-                let address = CuaWindow(pid: scene.pid, title: nodes.title, frame: nodes.frame, valid: current)
-                let result = try await connection().press(target, numbered: numbered, at: address)
-                switch result {
-                case .delivered: break
-                case .changed: throw ControlIssue.changed
-                case .unsupported: throw ControlIssue.noMatch
-                }
-            } else {
-                guard current() else { throw ControlIssue.changed }
-                if !ControlNodes.press(node), target.checked == nil { throw ControlIssue.driver }
-            }
-            if case .set(_, let desired) = step {
-                return await ControlNodes.verify(node, target: target, desired: desired) { [weak self] in
-                    self?.revision == stamp && self?.binding?.valid == true
-                }
-            }
-            return await verifyPress(node, target: target, before: before, stamp: stamp)
-        default: throw ControlIssue.unsupported
-        }
-    }
 
-    private func verifyPress(
-        _ node: AXUIElement, target: ControlTarget,
-        before: ControlNodes.PressState, stamp: UUID
-    ) async -> ControlReceipt {
-        // An unrelated control moving, a spinner appearing or a window closing
-        // isn't evidence that this button did what the user wanted.
-        for attempt in 0..<4 {
-            guard !Task.isCancelled, revision == stamp, binding?.valid == true else { break }
-            let after = ControlNodes.pressState(node)
-            if before.confirmed(by: after) {
-                return ControlReceipt("Clicked \(target.name)", verified: true)
-            }
-            if before == .unknown { break }
-            if attempt < 3 { try? await Task.sleep(for: .milliseconds(50)) }
+        let stamp = revision
+        let address = try address(for: binding, stamp: stamp, step: step)
+        let element = step.target.flatMap { observation?.element(for: $0) }
+        let receipt = try await ControlDelivery.execute(
+            step, at: address, driver: connection(), image: step.needsPicture ? image : nil,
+            window: binding.window, element: element
+        ) { self.revision == stamp && self.binding?.valid == true }
+
+        guard revision == stamp else { throw ControlIssue.changed }
+        if let frame = receipt.arrangedFrame {
+            // Only the measured geometry may change. Keep the same AX
+            // window, title and process for the next step.
+            var moved = binding
+            moved.frame = frame
+            guard moved.valid else { throw ControlIssue.changed }
+            self.binding = moved
         }
-        return ControlReceipt("Check \(target.name) in the app", verified: false)
+        if receipt.verified, case .focus = step { focusedElement = element }
+        return receipt
     }
 
     private func open(_ title: String, from origin: Binding) async throws -> ControlReceipt {

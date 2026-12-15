@@ -8,6 +8,8 @@ struct CuaWindow: Sendable {
     let pid: Int32
     let title: String
     let frame: CGRect
+    /// The user picked one of several controls with the same name.
+    var numbered = false
     let valid: @MainActor @Sendable () -> Bool
 
     func check() throws {
@@ -102,8 +104,8 @@ actor CuaConnection {
     }
 
     /// A timeout invalidates the channel. In particular, a lost response
-    /// after posting input never causes Morse to try another delivery route.
-    func run<Value>(_ window: CuaWindow, _ operation: (Wire, Int) throws -> Value) throws -> Value {
+    /// after posting input never causes Morse to send it again.
+    private func run<Value>(_ window: CuaWindow, _ operation: (Wire, Int) throws -> Value) throws -> Value {
         do {
             guard !cancellation.withLock({ $0.stopped }) else { throw CancellationError() }
             try window.check()
@@ -116,30 +118,6 @@ actor CuaConnection {
         } catch {
             close()
             throw error
-        }
-    }
-
-    func press(_ target: ControlTarget, numbered: Bool, at window: CuaWindow) throws -> CuaDriver.Outcome {
-        latest = nil
-        do {
-            return try run(window) { wire, id in
-                let state = try wire.elements(window.pid, id)
-                guard
-                    let match = CuaObservation.press(
-                        in: state, pid: window.pid, window: id, target: target, numbered: numbered)
-                else { return .unsupported }
-                try window.check()
-                _ = try wire.call(
-                    "click",
-                    [
-                        "pid": window.pid, "window_id": id, "element_token": match.token,
-                        "ui_tree_revision": match.revision,
-                        "action": "press", "post_action_wait": "none", "delivery_mode": "background",
-                    ])
-                return .delivered
-            }
-        } catch ControlIssue.changed {
-            return .changed
         }
     }
 

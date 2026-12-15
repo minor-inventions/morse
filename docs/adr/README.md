@@ -214,6 +214,7 @@ it by hand; `just check` fails if it's out of date.
 | [0066](0066-one-dot-for-every-listening-mode.md) | One dot for every listening mode | Accepted; replaces 0037, 0065; extends 0011, 0031, 0061; extended by 0069, 0070; "Savi asked to remove the second question dot after seeing it on a woken take." | 2026-12-14 | ui, brand |
 | [0067](0067-betas-build-on-savi-s-own-macs-as-self-hosted-ru.md) | Betas build on Savi's own Macs, as a runner user of their own | Accepted; extends 0059, 0048; extended by 0068 | 2026-12-14 | release, process |
 | [0068](0068-betas-build-only-when-asked-on-a-runner-set-up-b.md) | Betas build only when asked, on a runner set up by one script | Accepted; extends 0059, 0067 | 2026-12-14 | release, process |
-| [0069](0069-morse-control-acts-in-a-visible-session.md) | Morse Control acts in a visible session | Proposed; extends 0025, 0043, 0055, 0056, 0058, 0061, 0066 | 2026-12-14 | pipeline, privacy, permissions, dependencies, network, ui, release |
+| [0069](0069-morse-control-acts-in-a-visible-session.md) | Morse Control acts in a visible session | Proposed; extends 0025, 0043, 0055, 0056, 0058, 0061, 0066; extended by 0071 | 2026-12-14 | pipeline, privacy, permissions, dependencies, network, ui, release |
 | [0070](0070-the-morse-app-icon-uses-the-control-companion.md) | The Morse app icon uses the Control companion | Accepted; replaces 0011; extends 0061, 0066 | 2026-12-15 | ui, brand |
+| [0071](0071-cua-delivers-control-actions.md) | Cua delivers Control actions and Morse checks the target | Proposed; extends 0069 | 2026-12-15 | pipeline, permissions, dependencies, privacy, ui |
 <!-- adr-index:end -->

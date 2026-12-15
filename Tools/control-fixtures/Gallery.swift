@@ -45,7 +45,6 @@ struct ControlGallery {
                 display.title = title
                 display.draft = phase == .entry ? title : ""
                 display.context = context
-                display.hasCua = true
                 display.offersPicture = phase == .problem(.plan)
                 display.offersLabels = phase == .problem(.look)
                 if case .choosing = phase {

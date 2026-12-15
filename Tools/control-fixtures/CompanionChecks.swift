@@ -5,6 +5,32 @@ import SwiftUI
 @testable import MorseControl
 
 extension InterfaceTest {
+    static func verifyUnavailable(on desktop: MacControlDesktop) async throws {
+        let coordinator = ControlCoordinator(desktop: desktop)
+        let bar = FixtureBar(display: coordinator.display)
+        coordinator.present(in: bar)
+        defer { coordinator.close() }
+        if desktop.available {
+            try await bar.enter("Type snow")
+            try await wait("helper verification") { !coordinator.display.busy }
+            guard coordinator.session.state == .failed(.needsCua) else {
+                throw Failure.unexpected("Expected a helper error, got \(coordinator.session.state)")
+            }
+        }
+        let state = coordinator.session.state
+        coordinator.key(down: true)
+        coordinator.display.send(.speak)
+        coordinator.display.send(.submit)
+        try await Task.sleep(for: .milliseconds(200))
+        coordinator.key(down: false)
+        guard coordinator.display.phase == .problem(.unavailable), !coordinator.voice.recording,
+            coordinator.session.state == state, !desktop.pictures
+        else { throw Failure.unexpected("A build without Cua started Control") }
+        try await bar.press("Close Control")
+        guard !coordinator.visible else { throw Failure.unexpected("The missing helper notice would not close") }
+        print("Control refused the \(desktop.available ? "invalid" : "missing") helper and stayed quiet")
+    }
+
     /// Delay a real planning turn until a button has interrupted it. Even a
     /// provider that ignores cancellation must never revive the old request.
     static func verifyInterruption(on desktop: MacControlDesktop) async throws {
@@ -149,8 +175,7 @@ extension InterfaceTest {
         guard after.targets.first(where: { $0.name == "Wrap Lines" })?.checked == true,
             after.targets.first(where: { $0.name == "Line Numbers" })?.checked == false
         else { throw Failure.unexpected("The routine reported success too early") }
-        let route = desktop.useCua ? "Cua" : "native"
-        print("Control routine \(fixture) via \(route) made two verified changes in \(started.duration(to: .now))")
+        print("Control routine \(fixture) via Cua made two verified changes in \(started.duration(to: .now))")
         try await Task.sleep(for: .milliseconds(420))
         bar.update(target: nil)
         try await bar.press("--geometry", text: "New command")

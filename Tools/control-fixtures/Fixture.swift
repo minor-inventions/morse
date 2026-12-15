@@ -38,11 +38,14 @@ private final class SlowTextView: NSTextView {
         panel.contentView!.addSubview(size)
         label.frame = NSRect(x: 20, y: 10, width: 270, height: 25)
         panel.contentView!.addSubview(label)
-        let message = SlowTextView(frame: NSRect(x: 20, y: 117, width: 300, height: 48))
+        let message = SlowTextView(frame: NSRect(x: 20, y: 117, width: 176, height: 48))
         message.setAccessibilityLabel("Message")
         message.isRichText = false
         panel.contentView!.addSubview(message)
-        panel.makeFirstResponder(message)
+        let draft = SlowTextView(frame: NSRect(x: 200, y: 117, width: 134, height: 48))
+        draft.isRichText = false
+        panel.contentView!.addSubview(draft)
+        panel.makeFirstResponder(draft)
         panel.orderBack(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) { exit(0) }
         FileHandle.standardOutput.write(Data("ready\n".utf8))

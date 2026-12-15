@@ -8,7 +8,6 @@ public struct ControlScene: Sendable, Equatable {
     public let targets: [ControlTarget]
     public let applications: [String]
     var picture: CuaImage?
-    var supportsCua = false
 
     public init(window: UUID, pid: Int32, app: String, targets: [ControlTarget], applications: [String] = []) {
         self.window = window
@@ -25,7 +24,7 @@ public struct ControlScene: Sendable, Equatable {
     /// Both endpoints must still be unique in the same window. For numbered
     /// choices the order of every item is part of the user's selection.
     func validate(_ step: ControlStep, against original: Self, numbered: Bool = false) throws {
-        guard sameWindow(as: original), supportsCua == original.supportsCua else { throw ControlIssue.changed }
+        guard sameWindow(as: original) else { throw ControlIssue.changed }
         if numbered && targets != original.targets { throw ControlIssue.changed }
         for item in [step.target, step.destination].compactMap({ $0 }) {
             guard targets.contains(item), (numbered || targets.filter({ $0.matches(item.name) }).count == 1)
@@ -116,7 +115,7 @@ public enum ControlIssue: Error, Equatable, Sendable {
         switch self {
         case .cancelled: "Cancelled"
         case .picture: "Allow a window picture to find drawn controls"
-        case .needsCua: "This command needs Cua Driver"
+        case .needsCua: "Control needs Cua Driver"
         case .question: "Use Ask for questions, or type a command"
         case .accessibility: "Allow Accessibility to control this app"
         case .privateWindow: "Control is off in private fields and apps"
