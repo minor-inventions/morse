@@ -70,13 +70,6 @@ public actor CohereSpeech: SpeechToText {
         return speech
     }
 
-    /// For `SpeechModels`: loads a model, reporting progress on the main actor.
-    public static func loader(
-        _ model: SpeechModel, progress: @escaping @MainActor @Sendable (LoadStep) -> Void
-    ) async throws -> any SpeechToText {
-        try await load(model) { step in Task { @MainActor in progress(step) } }
-    }
-
     /// A complete repair plan also verifies a cache hit. After downloading, check the
     /// entire model again, including the files that were already in the cache.
     static func prepare(

@@ -23,12 +23,13 @@ private func prompt(_ id: String, expected: String = "Run just check.", codeWord
 
     @Test("A recorded clip goes through the same pipeline and scoring as the synthetic set")
     func recordedClipRunsThroughPipeline() async throws {
-        try recordings.save(testTone, for: prompt("just-check"))
+        let samples = testTone + testTone  // Cross the reader’s buffer boundary.
+        try recordings.save(samples, for: prompt("just-check"))
 
         let set = try TestSet.load(recordings.listURL)
         let recorded = try #require(set.prompts.first)
         let clip = try Clip.read(try #require(set.clipURL(for: recorded, in: recordings.listURL)))
-        #expect(clip.count == testTone.count)
+        #expect(clip.elementsEqual(samples))
 
         let pipeline = Pipeline(speech: FixedSpeech(text: "Run just check."))
         let dictation = try await pipeline.run(clip, context: Context(), mode: .dictate)

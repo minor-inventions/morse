@@ -139,13 +139,6 @@ public actor ParakeetSpeech: SpeechToText {
         directory.deletingLastPathComponent().appendingPathComponent(pinned.folder, isDirectory: true)
     }
 
-    /// For `SpeechModels`: loads a model, reporting progress on the main actor.
-    public static func loader(
-        _ model: SpeechModel, progress: @escaping @MainActor @Sendable (LoadStep) -> Void
-    ) async throws -> any SpeechToText {
-        try await load(model) { step in Task { @MainActor in progress(step) } }
-    }
-
     /// One of FluidAudio's progress reports, as a share of the whole load. A model
     /// already on the Mac reports "downloading" with no files: that isn't a download.
     static func step(_ progress: DownloadProgress, from start: Double, width: Double, last: Bool) -> LoadStep {

@@ -1,5 +1,5 @@
-import AVFoundation
 import Foundation
+import MorseEval
 import Testing
 
 @testable import MorseSpeech
@@ -11,9 +11,9 @@ import Testing
 struct EndToEndTests {
     @Test func transcribesASpokenPrompt() async throws {
         let said = "Refactor the use effect hook in the React component and open a PR on GitHub."
-        let samples = try spoken(said)
+        let samples = try spokenSamples(said)
 
-        let speech = try await ParakeetSpeech.load()
+        let speech = try await SpeechEngines.loader(.standard) { _ in }
         _ = try await speech.transcribe(samples)  // first run warms up the Neural Engine
         let started = ContinuousClock.now
         let heard = try await speech.transcribe(samples)
@@ -27,7 +27,7 @@ struct EndToEndTests {
 
     @Test("Verbatim keeps the \"um\"s that Clean drops")
     func verbatimKeepsFillers() async throws {
-        let samples = try spoken("So, um, I think we should, um, ship it today.")
+        let samples = try spokenSamples("So, um, I think we should, um, ship it today.")
         let clean = try await ParakeetSpeech.load(.clean).transcribe(samples)
         let verbatim = try await ParakeetSpeech.load(.verbatim).transcribe(samples)
         print("clean:    \(clean)\nverbatim: \(verbatim)")
@@ -38,9 +38,9 @@ struct EndToEndTests {
     @Test("Cohere Nano: loads, hears a prompt, and answers quickly once warm")
     func cohereTranscribes() async throws {
         let said = "Run pie test on test underscore pipeline dot pie, then open app model dot swift."
-        let samples = try spoken(said)
+        let samples = try spokenSamples(said)
         let loadStarted = ContinuousClock.now
-        let speech = try await CohereSpeech.load()
+        let speech = try await SpeechEngines.loader(.cohereNano) { _ in }
         let load = loadStarted.duration(to: .now)
         var times: [Duration] = []
         var heard = ""
@@ -61,7 +61,7 @@ struct EndToEndTests {
             "Open app model dot swift and run the tests.",
             "The quarterly report is attached, and revenue grew eight percent, mostly from the new plan.",
             "Push the branch.",
-        ].map(spoken)
+        ].map(spokenSamples)
         let speech = try await CohereSpeech.load()
         for clip in clips { _ = try await speech.transcribe(clip) }
         let before = processMemoryMB()
@@ -75,7 +75,7 @@ struct EndToEndTests {
 
     @Test("Switching engines gives the other one's memory back, and each still works after")
     func switchingGivesMemoryBack() async throws {
-        let samples = try spoken("Push the branch and open a pull request.")
+        let samples = try spokenSamples("Push the branch and open a pull request.")
         let start = processMemoryMB()
         var cohere: CohereSpeech? = try await CohereSpeech.load()
         _ = try await cohere?.transcribe(samples)
@@ -95,24 +95,14 @@ struct EndToEndTests {
     private func words(_ text: String) -> [String] {
         text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
     }
+}
 
-    /// 16 kHz mono samples of macOS `say` speaking `text`.
-    func spoken(_ text: String) throws -> [Float] {
-        let wav = FileManager.default.temporaryDirectory.appendingPathComponent("morse-e2e-\(UUID().uuidString).wav")
-        defer { try? FileManager.default.removeItem(at: wav) }
-        let say = Process()
-        say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-        say.arguments = ["--data-format=LEF32@16000", "-o", wav.path, text]
-        try say.run()
-        say.waitUntilExit()
-        #expect(say.terminationStatus == 0)
-
-        let file = try AVAudioFile(forReading: wav)
-        let buffer = try #require(
-            AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
-        try file.read(into: buffer)
-        return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
-    }
+/// Speak a test prompt in the Mac's default voice without playing it.
+func spokenSamples(_ text: String) throws -> [Float] {
+    let wav = FileManager.default.temporaryDirectory.appendingPathComponent("morse-e2e-\(UUID()).wav")
+    defer { try? FileManager.default.removeItem(at: wav) }
+    try Clip.synthesize(text, to: wav)
+    return try Clip.read(wav)
 }
 
 /// What Activity Monitor calls this process's memory, GPU memory included, in MB.

@@ -37,7 +37,7 @@ struct ControlVoiceTests {
     func spokenCommands() async throws {
         let engine = try await ParakeetSpeech.load(.clean, boosting: false)
         for command in ["Open Notes", "Scroll down", "Turn on Line Numbers", "Click Wrap Lines"] {
-            let samples = try EndToEndTests().spoken(command)
+            let samples = try spokenSamples(command)
             let start = ContinuousClock.now
             let heard = try await ControlVoice.transcript(samples, interrupted: false) {
                 try await engine.transcribe($0)

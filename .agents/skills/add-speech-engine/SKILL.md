@@ -5,8 +5,8 @@ description: Add a speech-to-text engine or model to Morse behind the SpeechToTe
 
 # Add a speech engine
 
-Morse hears through Parakeet (FluidAudio) today. ADR 0012 (proposed) says every other
-engine, local or cloud, goes behind `SpeechToText`, Parakeet stays the default, and the
+Morse uses Parakeet through FluidAudio and Cohere Nano through MLX. ADR 0012 requires
+each engine to implement `SpeechToText`. Parakeet stays the default and the
 app never imports a vendor SDK. `docs/research/speech-providers.md` has the measured
 numbers any new engine is judged against (Parakeet: 64 ms p50 after release).
 
@@ -30,11 +30,11 @@ Mac), stop and report; that's a research PR, not an engine.
 
 | File | Change |
 |---|---|
-| `Packages/MorseKit/Sources/MorseSpeech/<Engine>Speech.swift` | New type conforming to `SpeechToText` (`SpeechToText.swift`): `name`, `transcribe(_:)`; `transcribe(_:words:)` and `prepare(words:)` only if it can be steered toward a word list. Mirror `ParakeetSpeech.swift`: a `load` and a `loader` matching `SpeechModels.Loader`, with `LoadStep` progress |
+| `Packages/MorseKit/Sources/MorseSpeech/<Engine>Speech.swift` | Implement `SpeechToText` with `name` and `transcribe(_:)`. Add `transcribe(_:words:)` and `prepare(words:)` only if the engine supports a word list. Follow `ParakeetSpeech.load` and report progress with `LoadStep` |
 | `Packages/MorseKit/Sources/MorseSpeech/SpeechModel.swift` | A `static let` per model: stable `id` (saved in preferences, never renamed), `name`, `purpose`, `megabytes`. Add to `all`. Don't change `standard` |
 | `Packages/MorseKit/Package.swift` | A vendor package, if any, is a dependency of `MorseSpeech` only. Commit `Package.resolved` with it |
-| The app's speech loader | Today `SpeechModels` is built with `ParakeetSpeech.loader`, in the app model where speech is set up. Route by model to the right engine's loader, ideally with a small dispatch in `MorseSpeech` so the app still imports no vendor module |
-| `Packages/MorseKit/Sources/morse-eval/main.swift` | Let `just eval` run the new engine (it loads Parakeet directly today) |
+| `Packages/MorseKit/Sources/MorseSpeech/SpeechEngines.swift` | Dispatch to the new engine in `SpeechEngines.load`. The app uses `SpeechEngines.loader`, which matches `SpeechModels.Loader` and forwards progress on the main actor |
+| `Packages/MorseKit/Sources/morse-eval/main.swift` | Check that `just eval --model <id>` reaches the same engine through `SpeechEngines.load` |
 | `App/SettingsView.swift` | Usually nothing: the speech picker lists `SpeechModel.all` |
 
 Cloud engines also need: a key in the Keychain (as cleanup's `Keychain`/`KeyStore` in
