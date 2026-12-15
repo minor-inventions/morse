@@ -19,6 +19,7 @@ extension AppModel {
 
     /// At launch: someone who has never dictated, and never seen setup, gets it once.
     func startSetupAtLaunch() -> Bool {
+        logGrants()
         guard !AppDefaults.snapshotting else { return false }
         let shown = AppDefaults.shared.bool(forKey: Self.setupShownKey)
         guard Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) else { return false }
@@ -26,6 +27,14 @@ extension AppModel {
         setupOpen = true
         log.notice("first launch: showing setup")
         return true
+    }
+
+    /// What macOS has granted this build, for `just logs`, at launch: a build signed
+    /// differently (another Mac's certificate, an ad-hoc signature) shows up here first.
+    private func logGrants() {
+        let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized ? "allowed" : "not allowed"
+        let paste = Inserter.isAllowed(prompt: false) ? "allowed" : "not allowed"
+        log.notice("launch: microphone \(mic, privacy: .public), accessibility \(paste, privacy: .public)")
     }
 
     /// The microphone as the setup screen shows it.

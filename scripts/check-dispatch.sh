@@ -17,8 +17,8 @@
 #
 # On the host, commits go into a bare repository at ~/morse-check/repo.git, along with this
 # Mac's origin/main, so the guard scripts judge the commit against the same main as here
-# (scripts/from-main.sh). scripts/check-host-run.sh checks the commit out in the worktree
-# under ~/morse-check and runs scripts/check.sh there.
+# (scripts/from-main.sh). scripts/host-lib.sh sends it; scripts/check-host-run.sh checks it
+# out in ~/morse-check/worktree and runs scripts/check.sh there.
 set -uo pipefail
 
 # All of it in one function, read in full before it starts: bash reads a script as it
@@ -62,45 +62,25 @@ main() {
         check_local
     fi
 
-    host=${MORSE_CHECK_HOST:-}
-    config="$HOME/.config/morse/check.env"
-    if [[ -z "$host" && -f "$config" ]]; then
-        host=$(sed -n 's/^[[:space:]]*MORSE_CHECK_HOST=["'\'']\{0,1\}\([^"'\'' ]*\).*/\1/p' "$config" | tail -1)
-    fi
-
-    if [[ -z "$host" ]]; then
+    # shellcheck source=scripts/host-lib.sh
+    source scripts/host-lib.sh
+    if ! host_find; then
         echo "check: no check host set up (docs/check-host.md), so checking on this Mac at background priority"
         check_local
     fi
-
-    ssh_opts=(-o BatchMode=yes -o ConnectTimeout=3 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
-    remote_dir=morse-check
-    remote_repo=$remote_dir/repo.git
-
-    # Reachable, signed in without a password, and a repository to push into (made the first time).
-    if ! ssh "${ssh_opts[@]}" "$host" "test -d $remote_repo || git init --bare -q $remote_repo" 2>/dev/null; then
+    if ! host_answers; then
         echo "check: $host didn't answer (asleep, off or away), so checking on this Mac at background priority"
         check_local
     fi
 
-    # What to check. Without --commit, the working tree as it is: a commit made from a
-    # throwaway index, so nothing here changes (not the index, not the stash).
+    # What to check. Without --commit, the working tree as it is.
     if ((${#commits[@]} == 0)); then
-        commit=$(git rev-parse HEAD)
-        index=$(mktemp -t morse-check-index)
-        tree=$(GIT_INDEX_FILE=$index bash -c 'git read-tree HEAD && git add -A && git write-tree')
-        rm -f "$index"
-        if [[ -n "$tree" && "$tree" != "$(git rev-parse 'HEAD^{tree}')" ]]; then
-            commit=$(git commit-tree "$tree" -p HEAD -m "just check: working tree")
-            echo "check: uncommitted changes included"
-        fi
-        commits=("$commit")
+        commits=("$(host_snapshot)")
+        [[ ${commits[0]} != "$(git rev-parse HEAD)" ]] && echo "check: uncommitted changes included"
     fi
 
-    # ssh joins its arguments into one command line for the host's shell, so quote them.
-    quoted_args=()
-    for arg in ${args[@]+"${args[@]}"}; do quoted_args+=("$(printf '%q' "$arg")"); done
-    xcode=$(xcodebuild -version 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')
+    command="bash scripts/check.sh"
+    for arg in ${args[@]+"${args[@]}"}; do command+=" $(printf '%q' "$arg")"; done
     for commit in "${commits[@]}"; do
         commit=$(git rev-parse --verify "$commit^{commit}") || exit 1
         check_remote
@@ -111,37 +91,22 @@ main() {
 # Checks $commit on $host, and returns if it passed. Anything else ends the script: a failed
 # check exits with its status; a host that can't run it checks on this Mac instead.
 check_remote() {
-    id="$(date +%s)-${commit:0:8}-$$"
-    refs=("+$commit:refs/check/$id")
-    main=$(git rev-parse --verify -q origin/main) && refs+=("+$main:refs/remotes/origin/main")
-
     started=$SECONDS
-    if ! git push -q --no-verify "$host:$remote_repo" "${refs[@]}" 2>&1; then
+    if ! host_send "$commit"; then
         echo "check: couldn't send ${commit:0:8} to $host, so checking on this Mac at background priority"
         check_local
     fi
     echo "check: running on $host (${commit:0:8}; --local to run on this Mac)"
-
-    # ssh's stdin stays open while this runs. When it closes (Ctrl-C here, or the connection
-    # drops), the host stops the check instead of finishing it for nobody.
-    fifo=$(mktemp -u -t morse-check-stdin)
-    mkfifo "$fifo"
-    sleep 86400 >"$fifo" &
-    keeper=$!
-    ssh "${ssh_opts[@]}" "$host" "bash -c $(printf '%q' "$(cat scripts/check-host-run.sh)") check-host-run" \
-        "$remote_dir" "$id" "$commit" "$(printf '%q' "$xcode")" "$(printf '%q' "$(basename "$root")")" ${quoted_args[@]+"${quoted_args[@]}"} <"$fifo"
+    host_run "$command"
     status=$?
-    kill "$keeper" 2>/dev/null
-    wait "$keeper" 2>/dev/null
-    rm -f "$fifo"
-
     case $status in
         255)
             echo "check: lost $host partway, so checking on this Mac at background priority"
             check_local
             ;;
         75)
-            # check.sh exits 0, 1 or 2; 75 is the runner's. The host's own setup failed (signing, Xcode, nobody logged in), not the code.
+            # check.sh exits 0, 1 or 2; 75 is the runner's: the host's own setup failed
+            # (signing, Xcode, nobody logged in), not the code.
             echo "check: $host couldn't run the check (above), so checking on this Mac at background priority"
             check_local
             ;;

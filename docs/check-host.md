@@ -71,6 +71,50 @@ off` stops using it.
 
 The first check on the host builds from scratch; later ones are incremental.
 
+## The app: run, snapshots, live test, install
+
+`just run`, `just snapshots`, `just live-test` and `just install` go to the check host too
+(`scripts/on-host.sh`), in the same queue as checks, with the working tree as it is here:
+
+- `run` builds Debug and opens Morse on the host, in your login session there.
+- `snapshots <folder>` takes them on the host and copies the files back into `<folder>`.
+  `MORSE_SNAPSHOT_*` settings in the environment go along; one naming a folder outside the
+  checkout keeps the snapshots here.
+- `live-test` runs on the host, taking over its keyboard, not this Mac's. `--json <file>` is
+  copied back to `<file>`.
+- `install` builds Release once, on the host, installs it there, then copies the same app
+  here and installs it (quit, swap, open; each Mac under its own app lock). It prints the
+  binary's hash on each Mac and fails if they differ. If the host doesn't answer, it says it
+  skipped it and builds and installs here only; if the host's own install fails, this Mac
+  still gets the build, and it says the host didn't.
+
+`--here` runs any of them on this Mac, as before; so does having no check host. If the host
+doesn't answer, they run here and say so.
+
+An app built on the host is signed with the host's Apple Development certificate. It's a
+different certificate from this Mac's, but with the same name and team, and macOS matches
+Microphone and Accessibility grants on those (`codesign -d -r-` shows the requirement), so
+the grants here carry over. Morse logs what it has at every launch: `just logs`, "launch:
+microphone allowed, accessibility allowed".
+
+### Live test
+
+Here the live test gets Accessibility from your terminal. On the host there is none, so
+`.build/live-test` is signed (as `fyi.savi.morse.live-test`) and runs as its own launchd
+job, and macOS asks Accessibility of it. The first run on the host stops with "This needs
+Accessibility", before it presses anything. Once, on the host (not this Mac, whose Settings
+look the same): System Settings → Privacy & Security → Accessibility, turn on `live-test`
+and `Morse`. If `live-test` isn't in the list, click +; in the file dialog type `~` (or press
+⌘⇧G), paste `~/morse-check/worktree/.build/live-test` and choose it. `.build` is hidden, so
+browsing to it needs ⌘⇧. first. The grant matches the driver's signature, not its build,
+so it outlasts rebuilds.
+
+The script presses Left ⌥, so Morse on the host needs that as its dictation key (Settings →
+Shortcuts). With any other key it stops and says so.
+
+`live-test-release` and `just scoreboard --live` stay on this Mac, so the scoreboard's
+numbers keep coming from one machine.
+
 ## Signing
 
 The build signs with the Apple Development key in the host's login keychain. An SSH session
