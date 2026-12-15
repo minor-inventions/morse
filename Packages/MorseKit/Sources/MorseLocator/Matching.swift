@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// How well a piece of screen text matches what the brain called a thing: pure, so every
 /// rule is a test. Words are compared folded (case, accents, "…"), so "Export…" is
@@ -108,24 +109,7 @@ public enum Matching {
         let shorter = min(a.count, b.count)
         guard shorter >= 5 else { return false }
         let allowed = shorter >= 8 ? 2 : 1
-        guard abs(a.count - b.count) <= allowed else { return false }
-        return distance(Array(a), Array(b), limit: allowed) <= allowed
-    }
-
-    /// Edit distance, giving up past `limit`.
-    static func distance(_ a: [Character], _ b: [Character], limit: Int) -> Int {
-        var previous = Array(0...b.count)
-        for i in 1...max(a.count, 1) where !a.isEmpty {
-            var row = [i] + Array(repeating: 0, count: b.count)
-            var best = row[0]
-            for j in 1...max(b.count, 1) where !b.isEmpty {
-                row[j] = min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
-                best = min(best, row[j])
-            }
-            if best > limit { return limit + 1 }
-            previous = row
-        }
-        return previous[b.count]
+        return editDistance(a, b, isAtMost: allowed)
     }
 
     /// Where `needle` runs, word for word, inside `hay`: the first index, or nil.

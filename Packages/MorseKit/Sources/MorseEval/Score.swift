@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 public struct WordErrors: Sendable, Equatable {
     /// Words wrong, missing or extra.
@@ -25,16 +26,7 @@ public enum Score {
     public static func wordErrors(heard: String, expected: String) -> WordErrors {
         let said = words(heard)
         let wanted = words(expected)
-        // Levenshtein over words, one row at a time.
-        var previous = Array(0...said.count)
-        for (i, want) in wanted.enumerated() {
-            var row = [i + 1]
-            for (j, got) in said.enumerated() {
-                row.append(min(previous[j] + (want == got ? 0 : 1), previous[j + 1] + 1, row[j] + 1))
-            }
-            previous = row
-        }
-        return WordErrors(errors: previous[said.count], words: wanted.count)
+        return WordErrors(errors: editDistance(wanted, said), words: wanted.count)
     }
 
     /// `wordErrors`, split into the code words and everything else, so a release that

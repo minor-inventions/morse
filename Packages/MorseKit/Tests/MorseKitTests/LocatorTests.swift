@@ -42,15 +42,18 @@ import Testing
         #expect(Matching.words("Export…") == ["export"])
         #expect(Matching.words("Don't Save") == ["dont", "save"])
         #expect(Matching.words("Café — Résumé.pdf") == ["cafe", "resume", "pdf"])
-        #expect(Matching.Query("the Export button") == Matching.Query("the Export button"))
-        #expect(Matching.Query("the Export button").name == ["export"])
-        #expect(Matching.Query("the Export button").kinds == [.button])
+        let query = Matching.Query("the Export button")
+        #expect(query.all == ["the", "export", "button"])
+        #expect(query.name == ["export"])
+        #expect(query.kinds == [.button])
     }
 
     @Test("A misread letter still matches; a different word doesn't")
     func misreads() {
         #expect(Matching.same("permision", "permission"))
         #expect(Matching.same("denled", "denied"))
+        #expect(Matching.same("settlng5", "settings"))  // two misreads in eight letters
+        #expect(!Matching.same("s3ttlng5", "settings"))
         #expect(!Matching.same("save", "sale"))  // short words must be exact
         #expect(!Matching.same("export", "import"))
     }
