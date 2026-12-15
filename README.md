@@ -27,6 +27,8 @@ three dots while it works, and turns into `!` when something's wrong. A pill at 
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 Choose **Open Morse** from the menu bar for Home (your keys, your history and your last 7 days in numbers), Assistant and Dictionary.
+Can't see the dot and dash, say because a full menu bar pushed it behind the notch? Open Morse
+again from Applications or Spotlight and the same window comes up.
 **Settings…** (⌘,, in the menu bar or the window's sidebar) opens its own window with Keys, Speech,
 Cleanup, Model & Voice and Providers.
 
