@@ -66,6 +66,21 @@ extension View {
     }
 }
 
+/// A section's heading over a group of rows, lined up with the rows' text as a grouped
+/// Form does.
+struct SectionTitle: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title)
+            .font(Look.section)
+            .foregroundStyle(Look.ink)
+            .padding(.leading, Look.Row.inset)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 struct Hairline: View {
     @Environment(\.pixelLength) private var pixel
 

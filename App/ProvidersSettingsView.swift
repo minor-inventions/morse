@@ -15,7 +15,7 @@ struct ProvidersSettingsView: View {
         GeometryReader { space in
             let inset = Look.inset(for: space.size.width)
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: Look.Space.x24) {
                     if detail != nil || adding {
                         Button {
                             back()
@@ -39,8 +39,8 @@ struct ProvidersSettingsView: View {
                     } else {
                         PageTitle(title: "Providers")
                         defaults
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Connections").font(Look.section)
+                        VStack(alignment: .leading, spacing: Look.Space.x8) {
+                            SectionTitle("Connections")
                             connections(settings.configured, catalog: false)
                         }
                     }
@@ -72,8 +72,8 @@ struct ProvidersSettingsView: View {
     }
 
     private var defaults: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Defaults").font(Look.section)
+        VStack(alignment: .leading, spacing: Look.Space.x8) {
+            SectionTitle("Defaults")
             ProviderCard {
                 ForEach(ProviderTask.allCases, id: \.self) { task in
                     if task != .assistant { Hairline() }
@@ -94,7 +94,8 @@ struct ProvidersSettingsView: View {
                 }
             }
             Label("Speech recognition runs on this Mac.", systemImage: "mic")
-                .font(.callout).foregroundStyle(Look.quiet)
+                .font(Look.callout).foregroundStyle(Look.quiet)
+                .padding(.leading, Look.Row.inset)
         }
     }
 
@@ -119,7 +120,7 @@ struct ProvidersSettingsView: View {
                     if !catalog { returnTo = .connection(item) }
                     detail = item
                 } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: Look.Space.x12) {
                         ProviderMark(item: item)
                         let name = catalog ? item.name : settings.title(item)
                         Text(name).lineLimit(1).truncationMode(.middle).help(name)
@@ -132,7 +133,7 @@ struct ProvidersSettingsView: View {
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Look.quiet)
                             .accessibilityHidden(true)
                     }
-                    .frame(minHeight: 43).contentShape(.rect)
+                    .frame(minHeight: Look.Row.regular).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityFocused($focused, equals: .connection(item))
@@ -144,11 +145,11 @@ struct ProvidersSettingsView: View {
                     returnTo = .add
                     adding = true
                 } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: Look.Space.x12) {
                         Image(systemName: "plus").frame(width: 24).foregroundStyle(Look.quiet).accessibilityHidden(true)
-                        Text("Add connection…").foregroundStyle(.tint)
+                        Text("Add connection…").foregroundStyle(Look.accentText)
                         Spacer()
-                    }.frame(minHeight: 43).contentShape(.rect)
+                    }.frame(minHeight: Look.Row.regular).contentShape(.rect)
                 }.buttonStyle(.plain)
                     .accessibilityFocused($focused, equals: .add)
                     .focused($keyboardFocus, equals: .add)
@@ -174,8 +175,8 @@ struct ProviderCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, 14)
-            .background(Look.hover, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .padding(.horizontal, Look.Row.inset)
+            .background(Look.hover, in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
     }
 }
 
@@ -184,9 +185,10 @@ struct ConnectionStatus: View {
     let item: ProviderItem
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Look.Space.x6) {
             if settings.problem(item) != nil {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Look.warning).accessibilityHidden(
+                    true)
             }
             Text(settings.status(item)).foregroundStyle(Look.quiet)
         }
@@ -238,11 +240,11 @@ private struct DefaultLabel: View {
         let settings = model.providers
         let selected = settings.current(task)
         let item = task == .assistant ? model.assistant.selectedItem : selected.item
-        HStack(spacing: 10) {
-            Text(task.rawValue).fontWeight(.semibold).frame(minWidth: 76, alignment: .leading).fixedSize()
+        HStack(spacing: Look.Space.x12) {
+            Text(task.rawValue).frame(minWidth: 76, alignment: .leading).fixedSize()
             if let item {
                 ProviderMark(item: item)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Look.Space.x2) {
                     Text(settings.title(item)).lineLimit(1).truncationMode(.middle)
                     if settings.defaultIssue(task, item: item) != nil {
                         ConnectionStatus(settings: settings, item: item)
@@ -259,7 +261,7 @@ private struct DefaultLabel: View {
         }
         .foregroundStyle(Look.ink)
         .padding(.vertical, 6)
-        .frame(minHeight: 47)
+        .frame(minHeight: Look.Row.regular)
         .contentShape(.rect)
     }
 }

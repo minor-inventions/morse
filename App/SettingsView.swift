@@ -103,7 +103,7 @@ struct ShortcutField: View {
             if let refusal {
                 Text(refusal)
                     .font(.callout)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Look.danger)
                     .accessibilityAddTraits(.updatesFrequently)
             }
         }
@@ -182,10 +182,10 @@ struct SpeechModelSettings: View {
         Form {
             Picker("Speech model", selection: choice) {
                 ForEach(SpeechModel.all) { model in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(model.name).font(.headline)
+                    VStack(alignment: .leading, spacing: Look.Space.x2) {
+                        Text(model.name).font(Look.bodyStrong)
                         Text("\(model.purpose) About \(model.megabytes) MB.")
-                            .font(.callout)
+                            .font(Look.callout)
                             .foregroundStyle(Look.quiet)
                     }
                     .padding(.vertical, 6)
@@ -199,7 +199,7 @@ struct SpeechModelSettings: View {
                 ModelProgress(loading: loading)
             }
             if let failure = models.failure {
-                Text(failure).foregroundStyle(.red)
+                Text(failure).foregroundStyle(Look.danger)
             }
         }
         .formStyle(.grouped)
