@@ -29,12 +29,14 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         }
 
         private func run(into folder: URL) async {
-            let section = AppDefaults.shared.string(forKey: "settingsSection")
+            let page = AppDefaults.shared.string(forKey: MainWindow.pageKey)
+            let section = AppDefaults.shared.string(forKey: SettingsWindow.pageKey)
             let speechModel = model.speechModels.chosen
             let keys = model.keys
             defer {
                 model.keys = keys
-                AppDefaults.shared.set(section, forKey: "settingsSection")
+                AppDefaults.shared.set(page, forKey: MainWindow.pageKey)
+                AppDefaults.shared.set(section, forKey: SettingsWindow.pageKey)
                 Task { await model.speechModels.choose(speechModel) }
             }
             try? await Task.sleep(for: .seconds(2))
@@ -48,27 +50,21 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             SettingsWindow.open(with: openWindow)
             try? await Task.sleep(for: .seconds(1))
             guard let window = SettingsWindow.window else { return log.error("no settings window") }
-            // `MORSE_SNAPSHOT_SIZE=min` or `=1400x900`: the window's content at that size.
-            if let size = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SIZE"] {
-                let parts = size.split(separator: "x").compactMap { Double($0) }
-                window.setContentSize(
-                    parts.count == 2 ? NSSize(width: parts[0], height: parts[1]) : window.contentMinSize)
-                try? await Task.sleep(for: .milliseconds(600))
-            }
+            await resize(window)
             log.notice(
                 "settings: app active \(NSApp.isActive), window key \(window.isKeyWindow), in front of every app \(frontmost(window)), resizable \(window.styleMask.contains(.resizable)), frame \(NSStringFromRect(window.frame), privacy: .public), min \(NSStringFromSize(window.minSize), privacy: .public), max \(NSStringFromSize(window.maxSize), privacy: .public)"
             )
             for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
                 for section in SettingsView.Section.allCases {
-                    AppDefaults.shared.set(section.rawValue, forKey: "settingsSection")
+                    AppDefaults.shared.set(section.rawValue, forKey: SettingsWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("settings-\(section.rawValue)\(name).png"))
                 }
             }
             NSApp.appearance = nil
 
-            AppDefaults.shared.set(SettingsView.Section.shortcuts.rawValue, forKey: "settingsSection")
+            AppDefaults.shared.set(SettingsView.Section.shortcuts.rawValue, forKey: SettingsWindow.pageKey)
             model.keys = KeyBindings(one: .modifier(.rightOption))
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("settings-shortcuts-right-option.png"))
@@ -79,7 +75,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             model.keys = keys
 
             // The assistant on, with Fish Audio as its voice (ADR 0033).
-            AppDefaults.shared.set(SettingsView.Section.assistant.rawValue, forKey: "settingsSection")
+            AppDefaults.shared.set(SettingsView.Section.assistant.rawValue, forKey: SettingsWindow.pageKey)
             let (brain, voice) = (model.assistant.brain, model.assistant.voice)
             model.assistant.brain = .local
             model.assistant.voice = .fishAudio
@@ -93,8 +89,21 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             model.assistant.cloud = cloud
             (model.assistant.brain, model.assistant.voice) = (brain, voice)
 
-            await shootHome(window, into: folder)
-            await shootSetup(window, into: folder)
+            MainWindow.open(with: openWindow)
+            try? await Task.sleep(for: .seconds(1))
+            guard let main = MainWindow.window else { return log.error("no main window") }
+            await resize(main)
+            for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
+                NSApp.appearance = appearance
+                for page in MainView.Page.allCases {
+                    AppDefaults.shared.set(page.rawValue, forKey: MainWindow.pageKey)
+                    try? await Task.sleep(for: .milliseconds(600))
+                    save(main, to: folder.appendingPathComponent("settings-\(page.rawValue)\(name).png"))
+                }
+            }
+            NSApp.appearance = nil
+            await shootHome(main, into: folder)
+            await shootSetup(main, into: folder)
             await shootPopovers(into: folder)
 
             for (name, shown) in [
@@ -133,22 +142,33 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LISTEN"] != nil {
                 window.close()
+                main.close()
                 await shootHandsFree(into: folder)
             }
 
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_FIX"] != nil {
                 window.close()
+                main.close()
                 await shootFix(into: folder)
             }
 
             if let pick = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SWITCH"].flatMap(SpeechModel.init(id:)) {
-                AppDefaults.shared.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
+                AppDefaults.shared.set(SettingsView.Section.speech.rawValue, forKey: SettingsWindow.pageKey)
+                SettingsWindow.open(with: openWindow)
                 Task { await model.speechModels.choose(pick) }
                 try? await Task.sleep(for: .seconds(4))
                 save(window, to: folder.appendingPathComponent("settings-downloading.png"))
                 await shootPopover(folder.appendingPathComponent("popover-downloading.png"))
             }
             log.notice("snapshots done")
+        }
+
+        /// `MORSE_SNAPSHOT_SIZE=min` or `=1400x900`: the window's content at that size.
+        private func resize(_ window: NSWindow) async {
+            guard let size = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SIZE"] else { return }
+            let parts = size.split(separator: "x").compactMap { Double($0) }
+            window.setContentSize(parts.count == 2 ? NSSize(width: parts[0], height: parts[1]) : window.contentMinSize)
+            try? await Task.sleep(for: .milliseconds(600))
         }
 
         /// Home, empty and with three made-up dictations (the first row selected),
@@ -160,7 +180,6 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 model.snapshotHomeSelection = nil
                 NSApp.appearance = nil
             }
-            AppDefaults.shared.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
             let made = Self.madeUp
             for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
@@ -168,9 +187,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                     model.showForSnapshot(recent: recent)
                     model.snapshotHomeSelection = recent.entries.isEmpty ? nil : 0
                     // Away and back, so Home starts fresh with the selection.
-                    AppDefaults.shared.set(SettingsView.Section.speech.rawValue, forKey: "settingsSection")
+                    AppDefaults.shared.set(MainView.Page.words.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(300))
-                    AppDefaults.shared.set(SettingsView.Section.home.rawValue, forKey: "settingsSection")
+                    AppDefaults.shared.set(MainView.Page.home.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("home-\(state)\(name).png"))
                 }

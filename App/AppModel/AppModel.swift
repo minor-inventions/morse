@@ -54,8 +54,9 @@ final class AppModel {
     /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
     /// macOS then hides key presses from Morse, so the pill shows a lock.
     var blockedBy: String?
-    /// Opens Morse Settings. Set by the menu bar label, which can open windows.
-    @ObservationIgnored var openSettings: () -> Void = {}
+    /// Opens the Settings window on a page, or where it was left. Set by the menu bar
+    /// label, which can open windows.
+    @ObservationIgnored var openSettings: (SettingsView.Section?) -> Void = { _ in }
     @ObservationIgnored var openCodingReview: (String) -> Void = { _ in }
     var codingReviews: [UUID: CodingReview] = [:]
     @ObservationIgnored var guidance = GuidanceSession()

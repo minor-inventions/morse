@@ -53,9 +53,7 @@ extension AppModel {
             if let url = fix.url { NSWorkspace.shared.open(url) }
         case .morseSettings(let section):
             // MorseCore names the section; an unknown name opens the first one.
-            let known = SettingsView.Section(rawValue: section) ?? .shortcuts
-            AppDefaults.shared.set(known.rawValue, forKey: "settingsSection")
-            openSettings()
+            openSettings(SettingsView.Section(rawValue: section) ?? .shortcuts)
         }
         dismissProblem()
     }

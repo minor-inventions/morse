@@ -15,10 +15,19 @@ struct MorseApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("Morse", id: SettingsWindow.id) {
+        Window("Morse", id: MainWindow.id) {
+            MainView(model: model)
+        }
+        .commands { SettingsCommand() }
+        .defaultSize(width: 920, height: 640)
+        .windowResizability(.contentMinSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+
+        Window("Settings", id: SettingsWindow.id) {
             SettingsView(model: model)
         }
-        .defaultSize(width: 920, height: 640)
+        .defaultSize(width: 760, height: 560)
         .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
