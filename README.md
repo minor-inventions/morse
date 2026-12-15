@@ -23,6 +23,7 @@ Open Morse and turn on **Get beta updates**.
 Choose **Check for Updates…** to check right away. Turning beta updates off keeps your
 current build until a newer stable release is available.
 
+In Finder, look for Morse’s two eyes on a warm paper square.
 Morse lives in the menu bar as a dot and a dash. The dash waves while it listens, breaks into
 three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse

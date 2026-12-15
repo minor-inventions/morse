@@ -1,14 +1,18 @@
 {
   "fill" : {
     "linear-gradient" : [
-      "srgb:0.21176,0.33333,0.60784,1.00000",
-      "srgb:0.14118,0.23529,0.45098,1.00000"
+      "srgb:1.00000,0.99608,0.98824,1.00000",
+      "srgb:0.93333,0.91373,0.87059,1.00000"
     ]
   },
   "groups" : [
     {
       "layers" : [
         {
+          "fill-specializations" : [
+            { "appearance" : "dark", "value" : { "solid" : "srgb:0.98431,0.97647,0.95686,1.00000" } },
+            { "appearance" : "tinted", "value" : { "solid" : "srgb:1.00000,1.00000,1.00000,1.00000" } }
+          ],
           "image-name" : "mark.svg",
           "name" : "mark"
         }

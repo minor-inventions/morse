@@ -47,7 +47,7 @@ that adds a doc.
 | [design/board.md](design/board.md) | The assistant's board and canvas: the tags the brain writes, the look, layouts, motion, when they show, and the films | Before changing how Morse draws a new picture (ADR 0036) |
 | [design/system.md](design/system.md) | The design system: Look's tokens and shared parts, how to use them, the literal check, and the link to the full reference | Before building or changing any UI (ADR 0061) |
 | [design/audit.md](design/audit.md) | Every surface ranked by how much the gap is felt, December 2026 | Before polishing the UI |
-| [brand/](brand/) | The mark as SVG and the wordmark as PNG, drawn by `just brand` | When you need the logo |
+| [brand/](brand/) | The mark as SVG and the wordmark as PNG, drawn by `just brand` alongside the [companion app icon](adr/0070-the-morse-app-icon-uses-the-control-companion.md) | When you need the logo |
 
 ## Elsewhere
 

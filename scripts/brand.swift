@@ -1,4 +1,4 @@
-// Draws Morse's mark once and writes every file made from it (decision record 11):
+// Draws the Morse mark and its companion, then writes the files made from them
 //   App/Assets.xcassets/mark-<state>.imageset   menu bar template images (vector PDF)
 //   App/AppIcon.icon                             the app icon, for Icon Composer and Xcode
 //   docs/brand/                                  mark SVGs and the wordmark, for the README and anyone else
@@ -58,8 +58,8 @@ func draw(_ parts: [Part], in context: CGContext, color: CGColor) {
     }
 }
 
-func svg(_ parts: [Part], fill: String, scale: Double = 1) -> String {
-    func n(_ v: Double) -> String { String(format: "%.3f", v * scale) }
+func svg(_ parts: [Part], fill: String) -> String {
+    func n(_ v: Double) -> String { String(format: "%.3f", v) }
     let body = parts.map { part -> String in
         switch part {
         case .dot(let x, let y):
@@ -167,24 +167,39 @@ for state in states {
     try write(svg(state.parts, fill: "#23211D"), "docs/brand/mark-\(state.name).svg")
 }
 
-// App icon: the idle mark in paper on the accent, for Icon Composer's format. macOS
-// draws the shape, the glass and the dark and tinted versions itself; Xcode makes the
-// older sizes for macOS 15 from the same file.
-let iconScale = 30.0
-try write(svg(states[0].parts, fill: "#FBF9F4", scale: iconScale), "App/AppIcon.icon/Assets/mark.svg")
+// App icon: the Control companion at rest. The 38-unit mark has two
+// extra units on the right to balance the head and separate the eyes at 16 px.
+// Cut the eyes out so they take on the system background in every appearance.
+try write(
+    """
+    <svg xmlns="http://www.w3.org/2000/svg" width="760" height="494" viewBox="0 -3 40 26">
+      <g fill="#23211D">
+        <circle cx="4" cy="10" r="4"/>
+        <path fill-rule="evenodd"
+          d="M21 0H28a10 10 0 0 1 0 20H21a10 10 0 0 1 0-20Z
+             M20.7 8.4v3.2a1.3 1.3 0 0 0 2.6 0V8.4a1.3 1.3 0 0 0 -2.6 0Z
+             M28.2 8.4v3.2a1.3 1.3 0 0 0 2.6 0V8.4a1.3 1.3 0 0 0 -2.6 0Z"/>
+      </g>
+    </svg>
+
+    """, "App/AppIcon.icon/Assets/mark.svg")
 try write(
     """
     {
       "fill" : {
         "linear-gradient" : [
-          "\(iconColor(0x36559B))",
-          "\(iconColor(0x243C73))"
+          "\(iconColor(0xFFFEFC))",
+          "\(iconColor(0xEEE9DE))"
         ]
       },
       "groups" : [
         {
           "layers" : [
             {
+              "fill-specializations" : [
+                { "appearance" : "dark", "value" : { "solid" : "\(iconColor(paper))" } },
+                { "appearance" : "tinted", "value" : { "solid" : "\(iconColor(0xFFFFFF))" } }
+              ],
               "image-name" : "mark.svg",
               "name" : "mark"
             }
