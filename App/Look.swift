@@ -21,8 +21,9 @@ enum Look {
     /// The row the keyboard or a click picked.
     static let selected = color(
         Tone(0x23211D, 0.09), Tone(0xF1EDE4, 0.09), Tone(0x23211D, 0.16), Tone(0xF1EDE4, 0.18))
-    /// The dark capsule: the pill's solid surface and the label under a mark.
-    static let capsule = color(Tone(0x211F1B, 0.94), Tone(0x211F1B, 0.94))
+    /// The dark capsule, opaque: the pill's solid surface (Reduce Transparency, Increase
+    /// Contrast); with some transparency, the pill's pre-26 fallback and the label under a mark.
+    static let capsule = color(Tone(0x211F1B), Tone(0x211F1B))
     /// Only the action that moves you forward, as a fill. Paper on it is 8.1:1 and 6.4:1.
     static let accent = color(Tone(0x2D4A8A), Tone(0x3F5A99), Tone(0x223A70), Tone(0x3A548F))
     /// The accent as text, such as a plain button in a tip (7.9:1 on dark paper).

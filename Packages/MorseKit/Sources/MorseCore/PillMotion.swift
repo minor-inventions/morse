@@ -115,20 +115,21 @@ extension Pill {
         public let blur: Double
 
         public static func of(_ move: Move, reduceMotion: Bool) -> Motion {
+            typealias D = MotionDuration
             if reduceMotion {
-                let fade = Timing(.ease, 0.15)
-                return Motion(shape: nil, content: fade, leave: Timing(.ease, 0.1), scale: 1, blur: 0)
+                let fade = Timing(.ease, D.reducedIn)
+                return Motion(shape: nil, content: fade, leave: Timing(.ease, D.swap), scale: 1, blur: 0)
             }
             let shape: Timing =
                 switch move {
-                case .expand: Timing(.easeOut, 0.2)
-                case .morph, .none: Timing(.drawer, 0.24)
-                case .contract: Timing(.easeOut, 0.18)
-                case .hover: Timing(.easeOut, 0.15)
-                case .settle: Timing(.ease, 0.3)
+                case .expand: Timing(.easeOut, D.enter)
+                case .morph, .none: Timing(.drawer, D.move)
+                case .contract: Timing(.easeOut, D.exit)
+                case .hover: Timing(.easeOut, D.hover)
+                case .settle: Timing(.ease, D.settle)
                 }
             return Motion(
-                shape: shape, content: Timing(.easeOut, shape.duration), leave: Timing(.easeOut, 0.1),
+                shape: shape, content: Timing(.easeOut, shape.duration), leave: Timing(.easeOut, D.swap),
                 scale: 0.96, blur: 3)
         }
     }
@@ -195,4 +196,25 @@ extension Pill {
         default: false
         }
     }
+}
+
+/// Morse's motion durations in seconds (ADR 0061, reviewed with `review-animations`). The
+/// pill, marks and board take their timings from these. Window navigation and anything a
+/// key starts don't animate at all.
+public enum MotionDuration {
+    /// The old face in a crossfade: always quicker than the new one's entry.
+    public static let swap = 0.1
+    /// Something leaving.
+    public static let exit = 0.15
+    /// The pill growing under the pointer.
+    public static let hover = 0.15
+    /// Something arriving.
+    public static let enter = 0.2
+    /// A shape changing in place, or a stroke drawing on.
+    public static let move = 0.25
+    /// The pill landing after a paste, the board growing to fit.
+    public static let settle = 0.3
+    /// Reduce Motion: a fade in, and out.
+    public static let reducedIn = 0.15
+    public static let reducedOut = 0.12
 }

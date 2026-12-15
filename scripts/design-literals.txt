@@ -14,7 +14,6 @@
 3 App/HomeTipView.swift
 2 App/HomeView.swift
 2 App/HomeWeek.swift
-19 App/PillView.swift
 11 App/ProvidersSettingsView.swift
 4 App/SettingsSidebar.swift
 2 App/SettingsView.swift
