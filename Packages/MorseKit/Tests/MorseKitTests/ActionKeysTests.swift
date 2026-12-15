@@ -72,6 +72,23 @@ import Testing
         #expect(dictation.holdKey == .optionSpace && dictation.tapKey == .modifier(.rightOption))
     }
 
+    @Test("Switching layouts rechecks dormant keys without taking another feature’s shortcut")
+    func switchLayout() {
+        let saved = KeyBindings(one: .optionSpace, hold: .askKey, tap: .modifier(.rightOption))
+        let split = saved.changingLayout(separate: true) {
+            KeyClash.check($0, for: .dictate, keys: Self.keys, system: []) == nil
+        }
+        #expect(split.separate && split.hold == nil && split.tap == saved.tap)
+        #expect(split.one == saved.one)
+        let heard = ListeningKeys(dictation: split, ask: .ask, dictationOn: true, assistantOn: true)
+        #expect(heard.ask == .ask)
+        let single = split.changingLayout(separate: false) { $0 != .optionSpace }
+        #expect(!single.separate && single.one == nil && single.tap == saved.tap)
+        let first = KeyBindings.dictate.changingLayout(separate: true) { _ in true }
+        #expect(first.hold == .optionSpace && first.tap == nil)
+        #expect(first.changingLayout(separate: false) { _ in true }.one == .optionSpace)
+    }
+
     @Test("Shortcut suggestions omit the current key and anything the recorder would reject")
     func suggestions() {
         for action in Action.allCases {

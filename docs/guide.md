@@ -54,9 +54,10 @@ Turning Assistant off ends the conversation and stops wake-word listening.
 Click the keys below either title and press the shortcut you want. Press Esc
 to keep the old shortcut. Use ⌃, ⌥ or ⌘ with a key, or press a modifier on
 its own. You can do this while the feature is off. The arrow on the key opens
-suggested shortcuts. Choose **Hold and tap settings…** to
-use one shortcut for both actions or a different one for each. **Settings →
-Shortcuts** has both editors and the Control Mac shortcut.
+suggested shortcuts. Choose **Hold and tap settings…** to use the same key
+for both gestures or a different one for each. If a saved key is now taken,
+Morse leaves that field empty so you can choose a replacement.
+**Settings → Shortcuts** has both editors and the Control Mac shortcut.
 
 The first time you turn Assistant on, choose a model. If the saved model is
 still available, you can turn Assistant back on with the same switch. Morse

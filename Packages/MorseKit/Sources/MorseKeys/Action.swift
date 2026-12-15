@@ -47,6 +47,22 @@ public struct ListeningKeys: Sendable {
 }
 
 extension KeyBindings {
+    /// A shortcut saved in the other layout may now belong to another action.
+    /// Check only the keys about to be registered and leave the previous layout intact.
+    public func changingLayout(separate: Bool, allowed: (Shortcut) -> Bool) -> Self {
+        func checked(_ key: Shortcut?) -> Shortcut? { key.flatMap { allowed($0) ? $0 : nil } }
+
+        var updated = self
+        updated.separate = separate
+        if separate {
+            updated.hold = checked(hold ?? one)
+            updated.tap = checked(tap)
+        } else {
+            updated.one = checked(one)
+        }
+        return updated
+    }
+
     /// The assistant's keys out of the box: ⌥⇧Space, held or tapped.
     public static let ask = KeyBindings(one: .askKey)
 

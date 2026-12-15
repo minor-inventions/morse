@@ -115,19 +115,24 @@ struct ShortcutEditor: View {
 struct ActionKeys: View {
     @Bindable var model: AppModel
     let action: Action
+    @State private var conflict: String?
 
     var body: some View {
         let keys = action == .dictate ? $model.keys : $model.askKeys
         let refuse = model.refusal(for: action)
         LabeledContent("Keys") {
-            Picker("Keys", selection: separate(keys)) {
+            Picker("Keys", selection: separate(keys, refuse: refuse)) {
                 Text("One key").tag(false)
                 Text("Hold and tap").tag(true)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
+            .onChange(of: keys.wrappedValue) { old, new in
+                if old.separate == new.separate { conflict = nil }
+            }
         }
+        if let conflict { Text(conflict).settingsNote() }
         if keys.wrappedValue.separate {
             LabeledContent("Hold") {
                 ShortcutField(shortcut: keys.hold, monitor: model.keyMonitor, refuse: refuse)
@@ -142,16 +147,18 @@ struct ActionKeys: View {
         }
     }
 
-    /// Switching to two keys starts with the one key as the hold key, so the action keeps
-    /// working while the tap key is set.
-    private func separate(_ keys: Binding<KeyBindings>) -> Binding<Bool> {
+    private func separate(
+        _ keys: Binding<KeyBindings>, refuse: @escaping (Shortcut) -> String?
+    ) -> Binding<Bool> {
         Binding(
             get: { keys.wrappedValue.separate },
             set: { separate in
-                var updated = keys.wrappedValue
-                if separate && updated.hold == nil { updated.hold = updated.one }
-                updated.separate = separate
-                keys.wrappedValue = updated
+                conflict = nil
+                keys.wrappedValue = keys.wrappedValue.changingLayout(separate: separate) { key in
+                    guard let reason = refuse(key) else { return true }
+                    conflict = "\(key.label) is unavailable. \(reason)"
+                    return false
+                }
             })
     }
 }

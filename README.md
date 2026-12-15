@@ -78,8 +78,8 @@ in a release yet. Each release's notes on
 
 Open Morse from the menu bar. **Dictation** and **Assistant** each have a switch
 beside the title. Click the keys to record your own shortcut, or click the arrow
-for suggestions. You can use either feature on its own. Switching one off frees its keys and keeps
-your settings and history.
+for suggestions. You can use either feature on its own. Switching one off frees
+its keys and keeps your settings and history.
 
 **Dictation.** Hold ⌥Space and talk, or tap it to talk hands-free and tap again to finish.
 You can change the key, or use a modifier on its own like Right ⌥ or Fn. If you switched
