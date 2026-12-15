@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// A modifier key on its own, told apart by side: right ⌥ isn't left ⌥.
 public enum ModifierKey: String, Codable, CaseIterable, Sendable {
@@ -8,24 +8,24 @@ public enum ModifierKey: String, Codable, CaseIterable, Sendable {
     case leftShift, rightShift
     case leftCommand, rightCommand
 
-    /// The Mac's virtual key code for it, as `NSEvent.keyCode` reports it.
-    public var keyCode: UInt16 {
-        switch self {
-        case .function: 63
-        case .leftControl: 59
-        case .rightControl: 62
-        case .leftOption: 58
-        case .rightOption: 61
-        case .leftShift: 56
-        case .rightShift: 60
-        case .leftCommand: 55
-        case .rightCommand: 54
-        }
+    /// A flags-changed event gives us every key still down. Settings and the
+    /// shortcut monitor both need the side-specific bits to recognize a lone key.
+    public static func held(in flags: NSEvent.ModifierFlags) -> Set<ModifierKey> {
+        Set(allCases.filter { flags.rawValue & UInt($0.mask) != 0 })
     }
 
-    public init?(keyCode: UInt16) {
-        guard let key = Self.allCases.first(where: { $0.keyCode == keyCode }) else { return nil }
-        self = key
+    private var mask: Int32 {
+        switch self {
+        case .function: NX_SECONDARYFNMASK
+        case .leftControl: NX_DEVICELCTLKEYMASK
+        case .rightControl: NX_DEVICERCTLKEYMASK
+        case .leftOption: NX_DEVICELALTKEYMASK
+        case .rightOption: NX_DEVICERALTKEYMASK
+        case .leftShift: NX_DEVICELSHIFTKEYMASK
+        case .rightShift: NX_DEVICERSHIFTKEYMASK
+        case .leftCommand: NX_DEVICELCMDKEYMASK
+        case .rightCommand: NX_DEVICERCMDKEYMASK
+        }
     }
 
     public var name: String {

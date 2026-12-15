@@ -65,11 +65,21 @@ import Testing
     }
 
     @Test(
-        "Mac key codes map to the right modifier",
-        arguments: [(UInt16(61), ModifierKey.rightOption), (63, .function), (55, .leftCommand)])
-    func keyCodes(code: UInt16, key: ModifierKey) {
-        #expect(ModifierKey(keyCode: code) == key)
-        #expect(key.keyCode == code)
+        "Modifier changes keep the side of each held key",
+        arguments: [
+            (UInt(0x0001), ModifierKey.leftControl), (0x2000, .rightControl), (0x0002, .leftShift),
+            (0x0004, .rightShift), (0x0008, .leftCommand), (0x0010, .rightCommand),
+            (0x0020, .leftOption), (0x0040, .rightOption), (0x0080_0000, .function),
+        ])
+    func held(flags: UInt, key: ModifierKey) {
+        #expect(ModifierKey.held(in: .init(rawValue: flags)) == [key])
+    }
+
+    @Test("Holding both Option keys with Fn reports three keys. Releasing them leaves none.")
+    func together() {
+        #expect(ModifierKey.held(in: .init(rawValue: 0x0088_0060)) == [.leftOption, .rightOption, .function])
+        #expect(ModifierKey.held(in: [.option, .capsLock]).isEmpty)
+        #expect(ModifierKey.held(in: []).isEmpty)
     }
 
     @Test("A combination needs ⌃, ⌥ or ⌘, so plain or capital letters still type")
