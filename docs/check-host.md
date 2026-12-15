@@ -71,6 +71,39 @@ off` stops using it.
 
 The first check on the host builds from scratch; later ones are incremental.
 
+## The app: run, snapshots, live test, install
+
+`just run`, `just snapshots`, `just live-test` and `just install` go to the check host too
+(`scripts/on-host.sh`), in the same queue as checks, with the working tree as it is here:
+
+- `run` builds Debug and opens Morse on the host, in your login session there.
+- `snapshots <folder>` takes them on the host and copies the files back into `<folder>`.
+  `MORSE_SNAPSHOT_*` settings in the environment go along.
+- `live-test` runs on the host, taking over its keyboard, not this Mac's. `--json <file>` is
+  copied back to `<file>`.
+- `install` builds Release once, on the host, installs it there, then copies the same app
+  here and installs it (quit, swap, open; each Mac under its own app lock). It prints the
+  binary's hash on each Mac. If the host doesn't answer, it says it skipped it and builds and
+  installs here only.
+
+`--here` runs any of them on this Mac, as before; so does having no check host. If the host
+doesn't answer, they run here and say so.
+
+An app built on the host is signed with the host's Apple Development certificate. It's a
+different certificate from this Mac's, but with the same name and team, and macOS matches
+Microphone and Accessibility grants on those (`codesign -d -r-` shows the requirement), so
+the grants here carry over. Morse logs what it has at every launch: `just logs`, "launch:
+microphone allowed, accessibility allowed".
+
+### Live test
+
+Here the live test gets Accessibility from your terminal. On the host there is none, so
+`.build/live-test` is signed (as `fyi.savi.morse.live-test`) and runs as its own launchd
+job, and macOS asks Accessibility of it. The first run on the host fails with "This needs
+Accessibility" and puts it in the list. Once, on the host: System Settings → Privacy &
+Security → Accessibility, turn on `live-test`, and `Morse` too. The grant outlasts rebuilds
+because the signature stays the same.
+
 ## Signing
 
 The build signs with the Apple Development key in the host's login keychain. An SSH session

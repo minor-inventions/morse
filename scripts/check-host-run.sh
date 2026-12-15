@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
 # Runs on the check host, sent over SSH by scripts/check-dispatch.sh (it isn't run from
 # the host's own copy of the repo):
-#   check-host-run.sh <dir under home> <id> <commit> <caller's Xcode> <caller's worktree> [check.sh options...]
+#   check-host-run.sh <dir under home> <id> <commit> <caller's Xcode> <caller's worktree> <command>
 #
 # Checks <commit> out in one worktree, ~/<dir>/worktree (under home: EditorProjectTests
-# needs that), and runs scripts/check.sh there at normal priority, in your login session on
-# the host (for the signing key, below) and keeping the host awake. The worktree is kept, so
+# needs that), and runs <command> (a shell string: `bash scripts/check.sh`, `just _install-here`…)
+# there at normal priority, in your login session on the host (for the signing key and the
+# screen, below) and keeping the host awake. $MORSE_HOST_OUT is ~/<dir>/out/<id>, a folder
+# the command can leave files in for the caller to copy (scripts/host-lib.sh, host_fetch). The worktree is kept, so
 # builds are incremental and packages aren't fetched again; each run resets it to exactly
 # <commit> first, removing every untracked file except ignored build products.
 #
 # One check at a time: a second one waits for the first, saying whose it is, rather than
 # sharing the worktree and the caches or slowing both down.
 #
-# Exits with check.sh's status (0, 1 or 2), or 75 when the host itself can't run the signed
-# check (another Xcode, nobody logged in), so the caller can check elsewhere.
+# Exits with the command's status, or 75 when the host itself can't run it (another Xcode,
+# nobody logged in, signing), so the caller can run it elsewhere.
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
-dir=$1 id=$2 commit=$3 caller_xcode=$4 who=$5
-shift 5
+dir=$1 id=$2 commit=$3 caller_xcode=$4 who=$5 command=$6
 base="$HOME/$dir"
 repo="$base/repo.git"
 slot="$base/worktree"
@@ -90,6 +91,7 @@ git for-each-ref --format='%(refname)' refs/check/ | while read -r ref; do
     [[ $started =~ ^[0-9]+$ ]] && ((now - started > 86400)) && git update-ref -d "$ref"
 done
 git worktree prune
+find "$base/out" -mindepth 1 -maxdepth 1 -mtime +1 -exec rm -rf {} + 2>/dev/null
 if [[ -e $slot/.git ]]; then
     git -C "$slot" checkout -q --detach --force "$commit" && git -C "$slot" clean -ffdq || exit 75
 else
@@ -112,8 +114,9 @@ log="$lock/output.log"
 status_file="$lock/status"
 plist="$lock/job.plist"
 : >"$log"
-script="cd $(printf '%q' "$slot") && caffeinate -i bash scripts/check.sh"
-for arg in "$@"; do script+=" $(printf '%q' "$arg")"; done
+out="$base/out/$id"
+mkdir -p "$out"
+script="cd $(printf '%q' "$slot") && export MORSE_HOST_OUT=$(printf '%q' "$out") && caffeinate -i bash -c $(printf '%q' "$command")"
 script="($script) >>$(printf '%q' "$log") 2>&1; echo \$? >$(printf '%q' "$status_file")"
 plutil -create xml1 "$plist" &&
     plutil -insert Label -string "$label" "$plist" &&
@@ -148,9 +151,11 @@ wait "$tailer" "$watcher" 2>/dev/null
 status=$(cat "$status_file")
 [[ $status =~ ^[0-9]+$ ]] || status=1
 
+rmdir "$out" 2>/dev/null # nothing left for the caller
+
 # A build that failed only because codesign couldn't use the signing key is the host's
 # problem, not the commit's.
-if ((status != 0)) && grep -qE 'errSecInternalComponent|User interaction is not allowed|The specified item could not be found in the keychain' .build/check/build.log 2>/dev/null; then
+if ((status != 0)) && [[ -n $(find .build/check/build.log -newer "$plist" 2>/dev/null) ]] && grep -qE 'errSecInternalComponent|User interaction is not allowed|The specified item could not be found in the keychain' .build/check/build.log 2>/dev/null; then
     echo "check host: codesign couldn't use the signing key on $host."
     echo "  Fix it once on that Mac: docs/check-host.md, \"Signing\"."
     exit 75
