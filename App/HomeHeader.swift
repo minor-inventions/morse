@@ -9,12 +9,19 @@ struct HomeHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let talk = Self.use(model.keys) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(talk.verb)
-                    KeyCap(label: talk.key)
-                    Text("and talk.")
+                // Smaller rather than broken over two lines in a narrow window.
+                ViewThatFits(in: .horizontal) {
+                    ForEach([24, 19, 15], id: \.self) { size in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(talk.verb)
+                            KeyCap(label: talk.key)
+                            Text("and talk.")
+                        }
+                        .font(.system(size: CGFloat(size), weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize()
+                    }
                 }
-                .font(Look.homeLine)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             } else {
@@ -29,6 +36,7 @@ struct HomeHeader: View {
                 )
                 .font(.title3)
                 .foregroundStyle(Look.quiet)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .foregroundStyle(Look.ink)

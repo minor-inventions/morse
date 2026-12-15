@@ -26,75 +26,89 @@ struct HomeView: View {
                 let inset = Look.inset(for: space.size.width)
                 let matches = HistorySearch(
                     model.recent, query: query, scope: scope, bundleID: app?.id, calendar: calendar)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top, spacing: space.size.width < 340 ? 5 : 10) {
-                        Group {
-                            if scope == .dictations {
-                                HomeHeader(model: model)
-                            } else {
-                                PageTitle(title: "Assistant")
-                            }
-                        }
-                        .layoutPriority(1)
-                        Spacer(minLength: 0)
-                        // The controls stay on one line with the first line of the header.
-                        HStack(spacing: space.size.width < 340 ? 5 : 10) {
-                            if hasEntries {
-                                search(matches, scroll: scroll)
-                                    .frame(minWidth: 108, maxWidth: 230)
-                            }
-                            if !apps.isEmpty { appFilter(apps) }
-                            if let openAssistantSettings {
-                                Button(action: openAssistantSettings) {
-                                    Label("Assistant settings", systemImage: "gearshape")
-                                        .labelStyle(.iconOnly)
-                                        .font(.system(size: 16))
-                                        .frame(width: 26, height: 26)
-                                        .contentShape(.rect)
+                // History's own numbers beside it, when the page is wide enough for both.
+                let week =
+                    scope == .dictations && space.size.width - 2 * inset >= HomeWeek.minPageWidth
+                    ? WeekSummary(model.recent.entries, calendar: calendar) : nil
+                HStack(alignment: .top, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        // Home's top line takes the full width, with the controls on a row of
+                        // their own under it; Assistant keeps them beside its title.
+                        let header =
+                            scope == .dictations
+                            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 14))
+                            : AnyLayout(HStackLayout(alignment: .top, spacing: space.size.width < 340 ? 5 : 10))
+                        header {
+                            Group {
+                                if scope == .dictations {
+                                    HomeHeader(model: model)
+                                } else {
+                                    PageTitle(title: "Assistant")
                                 }
-                                .buttonStyle(.borderless)
-                                .tint(Look.quiet)
-                                .help("Assistant settings")
                             }
-                            historyControls
-                        }
-                        .frame(height: Look.headerHeight)
-                    }
-                    .padding(.top, Look.headerTop)
-                    .padding(.bottom, scope == .dictations ? 20 : 12)
-
-                    if let app {
-                        Button {
-                            appID = nil
-                        } label: {
-                            Label(app.name, systemImage: "xmark.circle.fill").lineLimit(1)
-                        }
-                        .buttonStyle(.borderless)
-                        .tint(Look.quiet)
-                        .accessibilityLabel("Clear app filter for \(app.name)")
-                        .help("Clear app filter")
-                        .padding(.bottom, 6)
-                    }
-
-                    ScrollView {
-                        Group {
-                            if !hasEntries {
-                                empty
-                            } else if matches.days.isEmpty {
-                                Text("No matches").foregroundStyle(Look.quiet)
-                            } else {
-                                rows(matches, scroll: scroll)
+                            .layoutPriority(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            HStack(spacing: space.size.width < 340 ? 5 : 10) {
+                                if hasEntries {
+                                    search(matches, scroll: scroll)
+                                        .frame(minWidth: 108, maxWidth: 230)
+                                }
+                                if !apps.isEmpty { appFilter(apps) }
+                                if let openAssistantSettings {
+                                    Button(action: openAssistantSettings) {
+                                        Label("Assistant settings", systemImage: "gearshape")
+                                            .labelStyle(.iconOnly)
+                                            .font(.system(size: 16))
+                                            .frame(width: 26, height: 26)
+                                            .contentShape(.rect)
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .tint(Look.quiet)
+                                    .help("Assistant settings")
+                                }
+                                historyControls
                             }
+                            .frame(height: Look.headerHeight)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 8)
-                        .padding(.bottom, 24)
-                        .id("top")
+                        .padding(.top, Look.headerTop)
+                        .padding(.bottom, scope == .dictations ? 4 : 12)
+
+                        if let app {
+                            Button {
+                                appID = nil
+                            } label: {
+                                Label(app.name, systemImage: "xmark.circle.fill").lineLimit(1)
+                            }
+                            .buttonStyle(.borderless)
+                            .tint(Look.quiet)
+                            .accessibilityLabel("Clear app filter for \(app.name)")
+                            .help("Clear app filter")
+                            .padding(.bottom, 6)
+                        }
+
+                        ScrollView {
+                            Group {
+                                if !hasEntries {
+                                    empty
+                                } else if matches.days.isEmpty {
+                                    Text("No matches").foregroundStyle(Look.quiet)
+                                } else {
+                                    rows(matches, scroll: scroll)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 8)
+                            .padding(.bottom, 24)
+                            .id("top")
+                        }
+                        .contentMargins(.horizontal, 12, for: .scrollContent)
+                        .padding(.horizontal, -12)
                     }
-                    .contentMargins(.horizontal, 12, for: .scrollContent)
-                    .padding(.horizontal, -12)
+                    .frame(maxWidth: Look.pageWidth, alignment: .leading)
+                    if let week {
+                        HomeWeek(summary: week).padding(.top, Look.headerTop + 4)
+                    }
                 }
-                .frame(maxWidth: Look.pageWidth, alignment: .leading)
                 .padding(.horizontal, inset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }

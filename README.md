@@ -26,7 +26,7 @@ Morse lives in the menu bar as a dot and a dash. The dash waves while it listens
 three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
-Choose **Open Morse** from the menu bar for Home (your keys and history), Assistant and Dictionary.
+Choose **Open Morse** from the menu bar for Home (your keys, your history and your last 7 days in numbers), Assistant and Dictionary.
 **Settings…** (⌘,, in the menu bar or the window's sidebar) opens its own window with Keys, Speech,
 Cleanup, Model & Voice and Providers.
 
