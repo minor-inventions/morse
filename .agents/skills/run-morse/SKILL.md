@@ -11,14 +11,18 @@ description: Build and launch the Morse app, read its logs, take screenshots, an
 just run
 ```
 
-Builds the app and launches it. Morse lives in the menu bar (no Dock icon): a dot and a dash
+Builds the app and launches it: on the check host when this Mac has one and it answers
+(`docs/check-host.md`), else here. To see it here, read its logs here or screenshot it,
+use `just run --here`. On the host, `ssh <host> /usr/bin/log show …` reads its logs and
+`just snapshots <folder>` brings PNGs back. Morse lives in the menu bar (no Dock icon): a dot and a dash
 idle, the dash waves while listening, three dots while working, `!` on a problem. Hold
 ⌥Space and talk to trigger it.
 
 To relaunch after a change, run `just run` again: it quits the old copy itself. Don't
 `pkill -x Morse` or `open` the app by hand. `just run`, `install`, `snapshots` and
-`live-test` share one lock for the whole Mac, so a session in another worktree waits instead
-of quitting your Morse mid-run (`--no-wait` fails instead).
+`live-test` share one lock per Mac (on the check host too, where they also queue behind
+checks), so a session in another worktree waits instead of quitting your Morse mid-run
+(`--no-wait` fails instead).
 
 ## Logs
 

@@ -46,24 +46,36 @@ _build-unsigned-check: gen
     {{debug_build}} -derivedDataPath .build/xcode-check-unsigned \
         -clonedSourcePackagesDirPath {{derived}}/SourcePackages {{xcflags}} build CODE_SIGNING_ALLOWED=NO
 
-# Build, then (re)launch the app. Waits if another worktree holds the app lock
+# Build, then (re)launch the app: on the check host when one answers (docs/check-host.md),
+# else here. `--here` always here. Waits if another worktree holds the app lock
 # (scripts/app-lock.sh); `--no-wait` fails instead.
-run *args: build
+run *args:
+    scripts/on-host.sh run {{args}}
+
+_run-here *args: build
     scripts/app-lock.sh {{args}} scripts/relaunch.sh "{{app}}"
 
 # Debug build, then the popover and every Settings section saved as PNGs into <folder>,
 # for PR evidence. Extra NAME=VALUE pairs go to the app (App/Snapshots.swift lists them).
-# Quits Morse when done. Holds the app lock.
-snapshots folder *args: build
+# Quits Morse when done. Holds the app lock. On the check host when one answers, with the
+# PNGs copied back into <folder>; `--here` always here.
+snapshots folder *args:
+    scripts/on-host.sh snapshots "{{folder}}" {{args}}
+
+_snapshots-here folder *args: build
     scripts/app-lock.sh scripts/snapshots.sh "{{app}}" "{{folder}}" {{args}}
 
 # Live test without a voice: Morse plays `say` recordings in place of the mic while
 # this presses Left ⌥ and reads what lands in TextEdit (or `--app <name>`'s focused field). Prints endings kept and key
 # release → paste. Restarts Morse in test mode (quit it after). `--runs N`,
-# `--mode hold|tap|both`, `--quiet` (also at 8% volume, like a mic far away).
-live-test *args: build
+# `--mode hold|tap|both`, `--quiet` (also at 8% volume, like a mic far away). On the check
+# host when one answers (`--json` is copied back); `--here` always here.
+live-test *args:
+    scripts/on-host.sh live-test {{args}}
+
+_live-test-here *args: build
     swiftc -o .build/live-test scripts/live-test/*.swift
-    scripts/app-lock.sh .build/live-test "{{app}}" {{args}}
+    scripts/app-lock.sh scripts/live-test-run.sh "{{app}}" {{args}}
 
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
@@ -75,14 +87,20 @@ live-test-release *args: gen
 
 # Build an optimized (Release) Morse and put it in /Applications, replacing the one there.
 # Debug builds transcribe 2-4x slower: what you use every day should come from here.
-install *args: gen
+# With a check host: built there once, installed there and on this Mac (the same build);
+# a Mac that doesn't answer is skipped. `--here` builds and installs on this Mac only.
+install *args:
+    scripts/on-host.sh install {{args}}
+
+_install-build: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -derivedDataPath .build/xcode-release {{xcflags}} build
-    scripts/app-lock.sh {{args}} bash -c 'pkill -x Morse || true; \
-        for _ in $(seq 1 50); do pgrep -x Morse >/dev/null || break; sleep 0.1; done; \
-        rm -rf /Applications/Morse.app; \
-        cp -R .build/xcode-release/Build/Products/Release/Morse.app /Applications/ && \
-        open /Applications/Morse.app' 
+
+_install-app app *args:
+    scripts/app-lock.sh {{args}} scripts/install-app.sh "{{app}}"
+
+_install-here *args: _install-build
+    scripts/app-lock.sh {{args}} scripts/install-app.sh .build/xcode-release/Build/Products/Release/Morse.app
 
 # A release to hand out: Developer ID signed, notarized, stapled DMG and a signed update
 # feed in .build/release/<version>/. Uploads nothing. `--dry-run` checks the build and

@@ -10,7 +10,10 @@ it in and what to report. Run on the commit being released.
 
 ## 1. Automated (an agent, a free Mac)
 
-`just live-test` takes over the keyboard. Check nobody is using the Mac first:
+`just live-test` takes over the keyboard of the Mac it runs on: the check host when this
+Mac has one and it answers (`docs/check-host.md`), else this one; `--here` keeps it here.
+The matrix is about apps on that Mac, so say which one you tested. Check nobody is using it
+first (on the host: `ssh <host> "ioreg -c IOHIDSystem"` and the same awk):
 
 ```bash
 ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print $NF/1000000000; exit}'
