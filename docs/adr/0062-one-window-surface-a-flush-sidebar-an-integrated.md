@@ -4,7 +4,7 @@ date: 2026-12-14
 deciders: [Savi]
 note: "Savi picked option B (near-neutral paper) from the two surfaces drawn in the design-system artifact on 2026-12-14 and asked for the migration."
 area: [ui, brand]
-supersedes: []
+supersedes: [0007]
 extends: [0061]
 related: [0011]
 code: [App/Look.swift, App/LookParts.swift, App/MainView.swift, App/SettingsView.swift, App/SettingsSidebar.swift, App/HomeView.swift, App/HomeWeek.swift, Packages/MorseKit/Sources/MorseOverlay/CanvasTheme.swift]
@@ -47,6 +47,11 @@ of Morse's warmth. Savi picked B.
 
 This extends ADR 0061 (its roles, spacing and check stay) and replaces its paper and ink
 values. The menu bar mark and the app icon keep ADR 0011's warm ink and paper.
+
+It supersedes ADR 0007, whose sidebar and title bar were the system's. The rest of 0007
+holds: the window, controls, menus, SF Symbols and materials stay native and UI text stays
+SF Pro, so Bold Text and larger sizes keep working; the brand lives in content, with one
+display line per screen, one accent with one job and the dot-dash mark.
 
 **Consequences.** Morse looks like it belongs on the Mac next to Finder, Claude and T3
 Code, and both windows share one layout component instead of two split views. The cost:
