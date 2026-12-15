@@ -110,8 +110,10 @@ struct ControlNodes: @unchecked Sendable {
     /// document, a text field or the clipboard. No truncated tree authorizes a click.
     private static func collect(window: AXUIElement, deadline: ContinuousClock.Instant, timeout: Float) throws -> Self {
         AXUIElementSetMessagingTimeout(window, timeout)
-        guard let frame = ScreenReader.frame(of: window), !frame.isEmpty else { throw ControlIssue.unavailable }
-        let title = ScreenReader.string(window, kAXTitleAttribute) ?? ""
+        let keys = [kAXPositionAttribute, kAXSizeAttribute, kAXTitleAttribute]
+        guard let info = ScreenReader.Attributes(window, keys) else { throw ReadFailure.interrupted }
+        guard let frame = info.frame, !frame.isEmpty else { throw ControlIssue.unavailable }
+        let title = info.string(kAXTitleAttribute) ?? ""
         var queue = [(window, 0)]
         var targets: [ControlTarget] = []
         var handles: [AXUIElement] = []

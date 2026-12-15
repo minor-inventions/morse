@@ -31,7 +31,15 @@ import Testing
             ("run CoreTests.swift then core tests dot swift", "run CoreTests.swift", false),
             ("run CoreTests.swift", "run CoreTests.swift.old", false),
             ("run Tests/CoreTests.swift.", "run Tests/More+CoreTests.swift.", false),
+            ("move core tests dot swift", "more core tests dot swift", false),
+            ("open More CoreTests.swift", "open core tests dot swift", false),
+            ("run CoreTests.swift then core tests dot swift", "run More CoreTests.swift then CoreTests.swift", false),
+            (
+                "open core tests dot swift then More CoreTests.swift",
+                "open CoreTests.swift then more core tests dot swift", true
+            ),
             ("read Important Notes.txt", "read Notes.txt", false),
+            ("read Notes.txt", "read Important Notes.txt", false),
             ("edit CoreTests.swift after parapet speech", "edit CoreTests.swift after parakeet speech", true),
             ("run list dot swift", "run word list dot swift", false),
             ("move café dot js then café dot js", "move café dot js then foo dot js", false),
@@ -44,6 +52,7 @@ import Testing
         let words = WordList(
             parsing: """
                 core tests dot swift -> CoreTests.swift
+                more core tests dot swift -> More CoreTests.swift
                 recorder tests dot swift -> RecorderTests.swift
                 list dot swift -> List.swift
                 word list dot swift -> WordList.swift
@@ -53,6 +62,7 @@ import Testing
                 parakeet speech -> ParakeetSpeech
                 parakeet speech dot swift -> ParakeetSpeech.swift
                 text file -> Important Notes.txt
+                notes dot txt -> Notes.txt
                 """)
         #expect(ParakeetSpeech.keepsMatches(from: heard, in: proposed, words: words) == allowed)
     }

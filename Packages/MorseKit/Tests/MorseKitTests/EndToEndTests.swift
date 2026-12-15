@@ -9,6 +9,28 @@ import Testing
 /// `just test-e2e`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_E2E"] == "1"), .serialized)
 struct EndToEndTests {
+    private let scratch = TestFolder()
+
+    @Test("A benchmark clip is reusable only for the same words, voice and speed")
+    func benchmarkClips() throws {
+        let url = scratch.url.appendingPathComponent("set.json")
+        let prompt = Prompt(id: "task", say: "Open the editor.", audio: nil, expected: "", codeWords: [])
+        var set = TestSet(name: "custom", voices: ["Daniel"], prompts: [prompt])
+        func clip() throws -> URL {
+            try #require(try set.prepareClip(at: 0, in: url, scratch: scratch.url, reuse: true))
+        }
+        let normal = try clip()
+        set.rate = 300
+        let fast = try clip()
+        set.voices = ["Samantha"]
+        let otherVoice = try clip()
+        set.prompts[0].say = "Run the tests."
+        let newText = try clip()
+        #expect(Set([normal, fast, otherVoice, newText]).count == 4)
+        #expect(newText.lastPathComponent == "task.wav")
+        #expect(try clip() == newText)
+    }
+
     @Test func transcribesASpokenPrompt() async throws {
         let said = "Refactor the use effect hook in the React component and open a PR on GitHub."
         let samples = try spokenSamples(said)

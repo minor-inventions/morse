@@ -90,13 +90,11 @@ func deepgramKey() -> String? {
 /// The eval sets' clips, spoken by `say` the way `just eval` makes them (or a prompt's own
 /// recording when it has one).
 func loadClips(_ setPaths: [String], limit: Int) throws -> [Clip] {
+    let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("speech-bench/synthesized")
     var clips: [Clip] = []
     for path in setPaths {
         let url = evaluationURL(path)
         let set = try TestSet.load(url)
-        let rate = set.rate.map { "-\($0)wpm" } ?? ""
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("speech-bench/\(set.name)\(rate)")
-        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         let place = set.place.flatMap(Place.init(rawValue:)) ?? .terminal
         for (index, prompt) in set.prompts.enumerated().prefix(limit) {
             guard let wav = try set.prepareClip(at: index, in: url, scratch: scratch, reuse: true) else { continue }

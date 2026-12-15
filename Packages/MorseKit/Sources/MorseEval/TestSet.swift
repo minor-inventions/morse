@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Both evaluation commands run from their own packages. Resolve input and output
@@ -49,9 +50,18 @@ public struct TestSet: Codable, Sendable {
         if let audio = clipURL(for: prompt, in: setURL) { return audio }
         guard let text = prompt.say else { return nil }
         guard !voices.isEmpty else { throw Clip.Unreadable(description: "\(name) needs a voice for \(prompt.id)") }
-        let wav = scratch.appendingPathComponent("\(prompt.id).wav")
+        let voice = voice(for: index)
+        var folder = scratch
+        if reuse {
+            // Replay needs the prompt ID as the filename. Keep different recordings in separate folders.
+            let input = try JSONEncoder().encode([text, voice, rate.map(String.init)])
+            let key = SHA256.hash(data: input).map { String(format: "%02x", $0) }.joined()
+            folder = scratch.appendingPathComponent(key)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let wav = folder.appendingPathComponent("\(prompt.id).wav")
         if !reuse || !FileManager.default.fileExists(atPath: wav.path) {
-            try Clip.synthesize(text, voice: voice(for: index), rate: rate, to: wav)
+            try Clip.synthesize(text, voice: voice, rate: rate, to: wav)
         }
         return wav
     }

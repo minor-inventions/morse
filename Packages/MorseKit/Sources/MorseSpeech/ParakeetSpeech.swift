@@ -228,37 +228,44 @@ public actor ParakeetSpeech: SpeechToText {
     /// belong to a longer name the checker is fixing.
     static func keepsMatches(from heard: String, in rescored: String, words: WordList) -> Bool {
         guard heard.filter(\.isNumber) == rescored.filter(\.isNumber) else { return false }
-        // Correctly written filenames produce no spelling edit. Compare the
-        // spelled text so spoken and literal forms count alike, in order.
+        // Spelling puts spoken and literal filenames on the same footing.
         let original = words.spell(heard)
         guard original.dropLast().contains(".") else { return true }
-        let names = Set(
-            words.entries.lazy.map(\.written).filter { $0.dropFirst().contains(".") && original.contains($0) })
-        guard !names.isEmpty else { return true }
 
-        // Count a path component, never the suffix of a different filename.
+        let names = Set(words.entries.lazy.map(\.written).filter { $0.dropFirst().contains(".") })
+
+        // Prefer the longest listed name at each position. A shorter name may
+        // occur inside a different file, including one introduced by rescoring.
         func files(_ text: String) -> [String] {
             func joined(_ c: Character?) -> Bool {
                 guard let c else { return false }
                 return c.isLetter || c.isNumber || "_+-".contains(c)
             }
-            return names.flatMap { text.ranges(of: $0) }
+            let ranges = names.filter { text.contains($0) }.flatMap { text.ranges(of: $0) }
+            let matches =
+                ranges
                 .filter { range in
                     let start = text[..<range.lowerBound].last
                     let end = text[range.upperBound...]
-                    return !joined(start) && start != "." && !joined(end.first)
-                        && !(end.first == "." && joined(end.dropFirst().first))
+                    guard !joined(start), start != ".", !joined(end.first) else { return false }
+                    return end.first != "." || !joined(end.dropFirst().first)
                 }
-                .sorted { $0.lowerBound < $1.lowerBound }
-                .map { String(text[$0]) }
+                .sorted {
+                    $0.lowerBound == $1.lowerBound ? $0.upperBound > $1.upperBound : $0.lowerBound < $1.lowerBound
+                }
+            var next = text.startIndex
+            var result: [String] = []
+            for range in matches where range.lowerBound >= next {
+                result.append(String(text[range]))
+                next = range.upperBound
+            }
+            return result
         }
 
-        var remaining = files(words.spell(rescored))[...]
-        for file in files(original) {
-            guard let match = remaining.firstIndex(of: file) else { return false }
-            remaining = remaining[(match + 1)...]
-        }
-        return true
+        var required = files(original)[...]
+        guard !required.isEmpty else { return true }
+        for file in files(words.spell(rescored)) where file == required.first { required.removeFirst() }
+        return required.isEmpty
     }
 
     /// FluidAudio's defaults favour finding every listed word; in dictation a
