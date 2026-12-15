@@ -26,6 +26,40 @@ struct PillMotionTests {
         #expect(pill.surface(hovering: hovering) == surface)
     }
 
+    @Test("Only playback carries the trailing dot and permits the voice glow")
+    func voiceCues() {
+        var stage = PillStage()
+        for pill in [
+            Pill.idle, .listening, .handsFree, .working, .looking, .answering, .followUp, .answering, .listening,
+            .problem(.noSound), .idle,
+        ] {
+            _ = stage.show(pill)
+            #expect(stage.playback == (pill == .answering))
+            #expect(stage.showsGlow(solid: false) == stage.playback)
+            #expect(!stage.showsGlow(solid: true))
+        }
+    }
+
+    @Test(
+        "A click to start hands-free keeps the bars until the pointer re-enters",
+        arguments: [Pill.idle, .locked(nil), .hint("⌥Space")])
+    func finish(from source: Pill) {
+        var stage = PillStage()
+        _ = stage.show(source)
+        _ = stage.hover(true)
+        _ = stage.show(.handsFree)
+        _ = stage.hover(true)
+        #expect(!stage.showsFinish)
+        _ = stage.hover(false)
+        _ = stage.hover(true)
+        #expect(stage.showsFinish)
+        _ = stage.show(.working)
+        #expect(!stage.showsFinish)
+        _ = stage.show(.handsFree)
+        _ = stage.hover(true)
+        #expect(stage.showsFinish)
+    }
+
     @Test("A dictation grows out of the mark, changes shape, then shrinks back into it")
     func dictation() {
         var stage = PillStage()

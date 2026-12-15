@@ -71,18 +71,16 @@ struct PillTests {
     }
 }
 
-@Suite("The pill's hands-free clock")
-struct PillClockTests {
-    @Test(
-        "Minutes and seconds", arguments: [(0.0, "0:00"), (12.4, "0:12"), (59.9, "0:59"), (60, "1:00"), (125, "2:05")])
-    func clock(seconds: Double, expected: String) {
-        #expect(Pill.clock(seconds) == expected)
-    }
-}
-
 @Suite("Where the pill takes clicks")
 struct PillClickAreaTests {
     let drawn = CGSize(width: 90, height: 30)
+
+    @Test("Waiting and playback let clicks reach the app beneath them")
+    func passive() {
+        for pill in [Pill.looking, .answering, .followUp] {
+            #expect(Pill.clickArea(pill, panel: .zero, drawn: CGSize(width: 80, height: 38)) == nil)
+        }
+    }
 
     @Test(
         "Only states with something to click take clicks",

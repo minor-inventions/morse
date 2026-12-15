@@ -35,7 +35,9 @@
             Scene(
                 name: "speaking",
                 steps: [
-                    .wait(0.4), .show(.looking), .wait(0.6), .show(.answering), .wait(1.2),
+                    .wait(0.4), .show(.listening), .wait(0.55), .show(.handsFree), .wait(0.55),
+                    .hover(true), .wait(0.65), .hover(false), .wait(0.4),
+                    .show(.looking), .wait(0.6), .show(.answering), .wait(1.5),
                     .show(.listening), .wait(0.7), .show(.idle), .wait(0.5),
                 ], slow: true),
             Scene(

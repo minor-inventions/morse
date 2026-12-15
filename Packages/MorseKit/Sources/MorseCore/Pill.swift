@@ -4,7 +4,7 @@ import Foundation
 /// The pill at the bottom center of the screen: what it shows and where it sits.
 /// Plain values, so the app's panel only draws what this decides.
 public enum Pill: Equatable, Sendable {
-    /// A faint line. Clicks pass through it.
+    /// The faint mark. Click to start hands-free.
     case idle
     /// The key is held: the live voice level.
     case listening
@@ -15,9 +15,9 @@ public enum Pill: Equatable, Sendable {
     /// Still working after a while, waiting on the cleanup model (its name).
     case cleaning(String)
     /// The assistant has the question and what it saw, and waits for the model's first
-    /// words (docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md). Click to stop.
+    /// words (docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md). Esc stops the request.
     case looking
-    /// The assistant is speaking its answer. Click (or the key, or Esc) to stop.
+    /// The assistant is speaking its answer. Use the key or Esc to stop.
     case answering
     /// After an answer, the follow-up window (ADR 0040): talk and it's the next question. The
     /// voice bars, dimmed; no sound.
@@ -101,24 +101,18 @@ public enum Pill: Equatable, Sendable {
     public static let shadowRoom: CGFloat = 8
 
     /// Where the pill takes clicks inside its panel: the pill as drawn, and only in
-    /// states with something to click (the idle line and the hint start talking, hands-free has a
-    /// finish button, a problem has its fix and ✕, an answer has its stop button). The faint idle line counts as at
+    /// states with something to click (the idle line and the hint start talking, hands-free finishes,
+    /// a problem has its fix and ✕). The faint idle line counts as at
     /// least 100 by 30, so it's easy to hit. Everywhere else, clicks reach what's underneath.
     public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize) -> CGRect? {
         var size = drawn
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
-        case .handsFree, .problem, .hint, .looking, .answering: break
-        case .listening, .working, .cleaning, .download, .followUp: return nil
+        case .handsFree, .problem, .hint: break
+        case .listening, .working, .cleaning, .download, .followUp, .looking, .answering: return nil
         }
         return CGRect(
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)
-    }
-
-    /// How long hands-free has been listening, as the pill shows it: 0:12, 2:05.
-    public static func clock(_ seconds: Double) -> String {
-        let whole = max(0, Int(seconds))
-        return "\(whole / 60):" + String(format: "%02d", whole % 60)
     }
 
     /// Loudness (RMS) as 0...1 for the level bars, on a log scale so a soft voice

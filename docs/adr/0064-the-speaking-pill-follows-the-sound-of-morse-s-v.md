@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0065]
 date: 2026-12-14
 deciders: [Savi]
 note: "Savi asked to keep animated bars for both voices instead of the text face on 2026-12-14."

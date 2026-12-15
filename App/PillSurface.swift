@@ -10,20 +10,19 @@ struct PillSurface: View {
 
     private var surface: Pill.Surface { stage.surface }
 
-    /// Only these three faces are buttons across the whole capsule. Listening
-    /// is click-through, and the stop button has its own, smaller hit area.
+    /// These faces can start a take. Finishing hands-free keeps the glass steady.
     private var interactive: Bool {
         !reduceMotion && (stage.face == .key || stage.face == .hint || stage.face == .lockNote)
     }
 
     var body: some View {
         material.background {
-            if !solid && stage.face == .speaking {
+            if stage.showsGlow(solid: solid) {
                 // Keep both strokes concentric and inside the panel’s 8 pt shadow allowance.
                 ZStack {
-                    Capsule().stroke(Look.voiceGlow.opacity(0.65), lineWidth: Look.Space.x6)
+                    Capsule().stroke(Look.voiceGlow.opacity(Look.Voice.outerOpacity), lineWidth: Look.Space.x6)
                         .blur(radius: Look.Space.x4)
-                    Capsule().stroke(Look.voiceGlow.opacity(0.8), lineWidth: Look.Space.x2)
+                    Capsule().stroke(Look.voiceGlow.opacity(Look.Voice.innerOpacity), lineWidth: Look.Space.x2)
                         .blur(radius: Look.Space.x2)
                 }
                 .allowsHitTesting(false)
