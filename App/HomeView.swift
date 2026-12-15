@@ -12,6 +12,9 @@ struct HomeView: View {
     @State private var confirmingClear = false
     @State private var query = ""
     @State private var previewing: RecentDictations.Entry.ID?
+    @State private var hasOwnWords = true
+    @AppStorage(HomeTips.closedKey, store: AppDefaults.shared) private var closedTips = ""
+    @AppStorage(HomeTips.askedKey, store: AppDefaults.shared) private var askedOnce = false
     @FocusState private var focus: Focus?
     @Environment(\.calendar) private var calendar
 
@@ -27,9 +30,9 @@ struct HomeView: View {
                 let matches = HistorySearch(
                     model.recent, query: query, scope: scope, bundleID: app?.id, calendar: calendar)
                 // History's own numbers beside it, when the page is wide enough for both.
-                let week =
-                    scope == .dictations && space.size.width - 2 * inset >= HomeWeek.minPageWidth
-                    ? WeekSummary(model.recent.entries, calendar: calendar) : nil
+                let wide = scope == .dictations && space.size.width - 2 * inset >= HomeWeek.minPageWidth
+                let week = wide ? WeekSummary(model.recent.entries, calendar: calendar) : nil
+                let tips = tips
                 HStack(alignment: .top, spacing: 28) {
                     VStack(alignment: .leading, spacing: 0) {
                         // Home's top line takes the full width, with the controls on a row of
@@ -41,7 +44,9 @@ struct HomeView: View {
                         header {
                             Group {
                                 if scope == .dictations {
-                                    HomeHeader(model: model)
+                                    HomeHeader(model: model, tip: tips.tip) {
+                                        closedTips = HomeTips.save(closing: .projectNames, in: closedTips)
+                                    }
                                 } else {
                                     PageTitle(title: "Assistant")
                                 }
@@ -105,8 +110,9 @@ struct HomeView: View {
                         .padding(.horizontal, -12)
                     }
                     .frame(maxWidth: Look.pageWidth, alignment: .leading)
-                    if let week {
-                        HomeWeek(summary: week).padding(.top, Look.headerTop + 4)
+                    if wide, week != nil || tips.tryThis != nil {
+                        HomeWeek(summary: week, tryThis: tips.tryThis, askKey: askKey)
+                            .padding(.top, Look.headerTop + 4)
                     }
                 }
                 .padding(.horizontal, inset)
@@ -121,6 +127,8 @@ struct HomeView: View {
         .background(Look.surface)
         .foregroundStyle(Look.ink)
         .onChange(of: query) { selected = nil }
+        // Dictionary is a page of this window: coming back here reads the file again.
+        .task { hasOwnWords = !AppDefaults.words.load().entries.isEmpty }
         .onChange(of: selected) { previewing = nil }
         #if DEBUG
             .task {
@@ -130,6 +138,23 @@ struct HomeView: View {
                 }
             }
         #endif
+    }
+
+    /// What Home teaches now (HomeTips): nothing on the Assistant page.
+    private var tips: HomeTips {
+        guard scope == .dictations else {
+            return HomeTips(closed: [HomeTip.projectNames.rawValue], hasOwnWords: true, hasAsked: true, canAsk: false)
+        }
+        let asked = askedOnce || model.recent.entries.contains { $0.answer != nil }
+        return HomeTips(
+            closed: HomeTips.closed(from: closedTips), hasOwnWords: hasOwnWords, hasAsked: asked,
+            canAsk: askKey != nil)
+    }
+
+    /// "Tap ⌥⇧Space": how to ask, or nil when Morse can't be asked.
+    private var askKey: String? {
+        guard model.assistant.isOn else { return nil }
+        return HomeHeader.use(model.heardAskKeys, tapFirst: true).map { "\($0.verb) \($0.key)" }
     }
 
     private func appFilter(_ apps: [HistorySearch.App]) -> some View {
