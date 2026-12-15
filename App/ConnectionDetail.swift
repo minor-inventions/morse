@@ -25,7 +25,7 @@ struct ConnectionDetail: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Look.Space.x16) {
             HStack {
                 ProviderMark(item: item)
                 PageTitle(title: settings.title(item))

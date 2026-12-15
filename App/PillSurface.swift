@@ -19,7 +19,7 @@ struct PillSurface: View {
     var body: some View {
         if solid {
             Capsule().inset(by: 1)
-                .fill(surface == .frosted ? .white : .black)
+                .fill(surface == .frosted ? .white : Look.capsule)
                 .background(edge, in: Capsule())
         } else if #available(macOS 26, *) {
             // The panel is never key, so macOS can mute the system glass tint.
@@ -52,7 +52,7 @@ struct PillSurface: View {
         switch surface {
         case .faint: .black.opacity(0.28)
         case .frosted: .white.opacity(0.35)
-        case .solid: Look.capsule
+        case .solid: Look.capsule.opacity(0.94)
         }
     }
 }

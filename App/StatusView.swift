@@ -1,6 +1,7 @@
 import MorseCore
 import MorseInsert
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// What you see when you click the mark in the menu bar: what Morse is doing, when
 /// there's something to say; the last few dictations as a tight list; three menu items.
@@ -31,7 +32,7 @@ struct StatusView: View {
             }
             if let fixing {
                 FixWords(text: fixing.text, model: model) { self.fixing = nil }
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, Look.Row.inset)
                     .padding(.vertical, 6)
                 Hairline().padding(.vertical, 6)
             } else if entries.isEmpty {
@@ -62,7 +63,7 @@ struct StatusView: View {
                 if updates.hasBeta {
                     Toggle("Get beta updates", isOn: $betaUpdates)
                         .toggleStyle(.checkbox)
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, Look.Row.inset)
                         .padding(.vertical, 4)
                 }
                 MenuItem("Check for Updates…", symbol: "arrow.triangle.2.circlepath") { updates.checkNow() }
@@ -70,7 +71,7 @@ struct StatusView: View {
             MenuItem("Quit Morse", symbol: "power", shortcut: "⌘Q") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
         }
-        .padding(5)
+        .padding(Look.Space.x4)
         .frame(width: 320, alignment: .leading)
         // The popover keeps its state between openings: start each one on the list.
         // Reset on closing, so the next opening is measured with what it shows.
@@ -104,7 +105,7 @@ struct StatusView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, Look.Row.inset)
         .padding(.top, 6)
         .padding(.bottom, 2)
     }
@@ -113,7 +114,7 @@ struct StatusView: View {
         Text(model.holdKey.map { "Nothing yet. Hold \($0) in any app and talk." } ?? model.howTo)
             .foregroundStyle(Look.quiet)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 9)
+            .padding(.horizontal, Look.Row.inset)
             .padding(.vertical, 6)
     }
 
@@ -211,9 +212,9 @@ private struct DictationRow: View {
                 .foregroundStyle(Look.quiet)
                 .fixedSize()
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
-        .background(highlighted ? Look.hover : .clear, in: .rect(cornerRadius: 6))
+        .padding(.horizontal, Look.Row.inset)
+        .padding(.vertical, Look.Space.x6)
+        .background(highlighted ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
         .contentShape(.rect)
         .help(entry.app)
         .accessibilityElement(children: .ignore)
@@ -233,19 +234,15 @@ private struct DictationRow: View {
     }
 }
 
-/// An app's icon at 16 pt, from its bundle ID. Empty space when macOS can't find it,
-/// so the text still lines up.
+/// An app's icon at 16 pt, from its bundle ID. The Mac's plain app icon when macOS can't
+/// find the app, so every row has one and the text still lines up.
 private struct AppIcon: View {
     let bundleID: String?
     @MainActor private static var cache: [String: NSImage] = [:]
 
     var body: some View {
         Group {
-            if let image = Self.image(bundleID) {
-                Image(nsImage: image).resizable()
-            } else {
-                Color.clear
-            }
+            Image(nsImage: Self.image(bundleID) ?? NSWorkspace.shared.icon(for: .application)).resizable()
         }
         .frame(width: 16, height: 16)
         .accessibilityHidden(true)
@@ -295,9 +292,9 @@ private struct MenuItem: View {
                     Text(shortcut).foregroundStyle(Look.quiet)
                 }
             }
-            .padding(.horizontal, 9)
-            .frame(height: 28)
-            .background(hovering ? Look.hover : .clear, in: .rect(cornerRadius: 6))
+            .padding(.horizontal, Look.Row.inset)
+            .frame(height: Look.Row.compact)
+            .background(hovering ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

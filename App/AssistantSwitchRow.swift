@@ -21,15 +21,17 @@ struct AssistantSwitchRow: View {
             let item = choice.connection.item
             let value = settings.title(item) + " · " + settings.label(.assistant(choice))
             ProviderModelMenu(model: model, task: .assistant, items: items, open: nil) {
-                HStack(spacing: 7) {
+                HStack(spacing: Look.Space.x8) {
                     Text("Assistant").fixedSize()
                     Spacer(minLength: 0)
                     ProviderMark(item: item, size: 17)
                     Text(value).lineLimit(1).truncationMode(.middle).foregroundStyle(Look.quiet)
                     Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Look.quiet)
                 }
-                .padding(.horizontal, 9).frame(height: 28)
-                .background(hovering && !model.switchingBusy ? Look.hover : .clear, in: .rect(cornerRadius: 6))
+                .padding(.horizontal, Look.Row.inset).frame(height: Look.Row.compact)
+                .background(
+                    hovering && !model.switchingBusy ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm)
+                )
                 .contentShape(.rect)
             }
             .onHover { hovering = $0 }

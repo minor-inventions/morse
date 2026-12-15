@@ -92,9 +92,11 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 `[BLANK_AUDIO]` and `(keyboard clicking)`.
 [How Morse uses nearby names](docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
 
-**Find a prompt.** Choose **History** for dictations grouped by day. Use **Filter by app**
-beside search to see just one app. Morse builds the menu on your Mac from the app
-identifiers in your dictations. Entries without an identifier still appear in History.
+**Find a prompt.** Choose **History** for dictations grouped by day. Search sits at the top
+right of the window. Use **Filter by app** beside it to see just one app: the app shows in
+the search field, and deleting it there shows every app again. Morse builds the menu on
+your Mac from the app identifiers in your dictations. Entries without an identifier still
+appear in History.
 
 Press ⌘F to search the current list by text or app name. Press Return to select the first
 match, ↑ or ↓ to move, and ⌘C or Return to copy. To draft a coding brief from one
@@ -398,7 +400,7 @@ the question, unless the phrase was misheard
 ([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)).
 
 History and Assistant share one local history of up to 500 entries from the last 7 days.
-Open **History options** (•••) on either page to turn off saving and keep only this
+Open **History options** (•••, at the top right) on either page to turn off saving and keep only this
 session in memory. **Clear History…** clears both pages, including entries hidden by
 search or an app filter. These controls only affect Morse’s own history.
 While saving is on, the assistant's timings

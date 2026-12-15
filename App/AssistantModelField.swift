@@ -89,7 +89,7 @@ struct AssistantModelField: View {
         .onChange(of: address) {
             loading = false; message = nil
         }
-        .padding(22).frame(width: 390)
+        .padding(Look.Space.x24).frame(width: 390)
     }
 }
 

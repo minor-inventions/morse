@@ -6,38 +6,26 @@ struct MainSidebar: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SidebarTitle()
-                .padding(.leading, 20)
-                .padding(.top, Look.sidebarTitleTop)
-                .padding(.bottom, Look.sidebarTitleBottom)
-            List(selection: Binding($page)) {
-                ForEach(MainView.Page.allCases) { item in
-                    SidebarRow(title: item.title, symbol: item.symbol, selected: page == item).tag(item)
-                }
+        VStack(alignment: .leading, spacing: Look.Space.x2) {
+            ForEach(MainView.Page.allCases) { item in
+                SidebarButton(title: item.title, symbol: item.symbol, selected: page == item) { page = item }
             }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-
+            Spacer(minLength: 0)
             Button {
                 SettingsWindow.open(with: openWindow)
             } label: {
-                HStack(spacing: 9) {
-                    Image(systemName: "gearshape").font(.title3).frame(width: 18)
-                    Text("Settings…").lineLimit(1).fixedSize()
-                    Spacer(minLength: 4)
-                    Text("⌘,").font(.callout).fixedSize()
-                }
-                .foregroundStyle(Look.quiet)
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .contentShape(.rect)
+                Image(systemName: "gearshape")
+                    .frame(width: Look.hitTarget + Look.Space.x4, height: Look.hitTarget + Look.Space.x4)
+                    .contentShape(.rect)
             }
             .buttonStyle(.borderless)
+            .foregroundStyle(Look.quiet)
             .accessibilityLabel("Settings")
             .help("Settings (⌘,)")
-            .padding(10)
+            .padding(.bottom, Look.Space.x8)
         }
+        .padding(.horizontal, Look.Space.x8)
+        .padding(.top, Look.Space.x4)
     }
 }
 
@@ -46,57 +34,25 @@ struct SettingsSidebar: View {
     @Binding var section: SettingsView.Section
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SidebarTitle(title: "Settings", showsMark: false)
-                .padding(.leading, 20)
-                .padding(.top, Look.sidebarTitleTop)
-                .padding(.bottom, Look.sidebarTitleBottom)
-            List(selection: Binding($section)) {
-                ForEach(SettingsView.Section.allCases) { item in
-                    SidebarRow(title: item.title, symbol: item.symbol, selected: section == item).tag(item)
-                }
+        VStack(alignment: .leading, spacing: Look.Space.x2) {
+            ForEach(SettingsView.Section.allCases) { item in
+                SidebarButton(title: item.title, symbol: item.symbol, selected: section == item) { section = item }
             }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-
+            Spacer(minLength: 0)
             Text("Morse \(Self.version)")
-                .font(.caption)
+                .font(Look.meta)
                 .monospacedDigit()
                 .foregroundStyle(Look.quiet)
                 .textSelection(.enabled)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 16)
+                .padding(.horizontal, Look.Space.x8)
+                .padding(.bottom, Look.Space.x16)
         }
+        .padding(.horizontal, Look.Space.x8)
+        .padding(.top, Look.Space.x4)
     }
 
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-    }
-}
-
-/// One sidebar page. The list highlights a row on mouse-down, before the selection
-/// changes on mouse-up: the label follows the highlight, so it never sits quiet-colored
-/// on the accent color (unreadable for the length of a click).
-private struct SidebarRow: View {
-    let title: String
-    let symbol: String
-    let selected: Bool
-    @Environment(\.backgroundProminence) private var prominence
-
-    var body: some View {
-        let highlighted = prominence == .increased
-        Label {
-            Text(title)
-                .fontWeight(selected || highlighted ? .semibold : .regular)
-                .foregroundStyle(
-                    highlighted ? AnyShapeStyle(.primary) : AnyShapeStyle(selected ? Color.primary : Look.quiet)
-                )
-                .padding(.leading, 6)
-        } icon: {
-            Image(systemName: symbol)
-                .foregroundStyle(highlighted ? AnyShapeStyle(.primary) : AnyShapeStyle(Look.quiet))
-        }
-        .padding(.vertical, 3)
     }
 }
 

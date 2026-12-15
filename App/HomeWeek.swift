@@ -1,45 +1,33 @@
 import MorseCore
 import SwiftUI
 
-/// Home's right column: the last 7 days, from the history on this Mac.
-struct HomeWeek: View {
-    let summary: WeekSummary?
-    var tryThis: HomeTip?
-    let askKey: String?
+/// The column's width, and the narrowest page that still shows it beside the history.
+enum HomeColumn {
+    static let width: CGFloat = Look.panelWidth - 2 * Look.Space.x20
+    static let minPageWidth: CGFloat = 480
+}
 
-    /// The column's width, and the narrowest page that still shows it beside the history.
-    static let width: CGFloat = 188
-    static let minPageWidth: CGFloat = 660
+/// Home's right column: the last 7 days, from the history on this Mac.
+struct HomeWeek<Tip: View>: View {
+    let summary: WeekSummary?
+    /// At the column's foot, below the numbers.
+    @ViewBuilder let tip: Tip
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: Look.Space.x16) {
             if let summary { numbers(summary) }
-            if tryThis == .askScreen, let askKey {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Try this")
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(Look.quiet)
-                        .padding(.bottom, 2)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Ask about your screen").fontWeight(.semibold)
-                    Text(
-                        "\(askKey) and ask “what does this error mean?” Morse answers out loud and points at the line."
-                    )
-                    .foregroundStyle(Look.quiet)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.top, summary == nil ? 0 : 16)
-                .overlay(alignment: .top) { if summary != nil { Hairline() } }
-            }
+            Spacer(minLength: 0)
+            tip.padding(.bottom, 24)
         }
-        .font(.body)
+        .font(Look.body)
         .foregroundStyle(Look.ink)
-        .frame(width: Self.width, alignment: .leading)
+        .frame(width: HomeColumn.width, alignment: .leading)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     @ViewBuilder private func numbers(_ summary: WeekSummary) -> some View {
         Text("Last 7 days")
-            .font(.callout.weight(.semibold))
+            .font(Look.label)
             .foregroundStyle(Look.quiet)
             .accessibilityAddTraits(.isHeader)
         number(summary.words, "words said")
@@ -64,8 +52,8 @@ struct HomeWeek: View {
     private func number(_ value: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value, format: .number)
-                .font(.system(size: 26, weight: .semibold))
-                .tracking(-0.4)
+                .font(Look.display)
+                .tracking(Look.displayTracking)
                 .monospacedDigit()
             Text(label).foregroundStyle(Look.quiet)
         }

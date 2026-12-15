@@ -1,44 +1,128 @@
 import AppKit
 import SwiftUI
 
-/// Native chrome and controls, warm paper and ink inside the window (ADRs 0007 and 0011).
+/// Morse's design tokens: native chrome and controls, one near-white surface and ink inside
+/// the window (ADRs 0007, 0011, 0061 and 0062). Views take every color, font, space and corner from here;
+/// `just guards` counts the literals that don't (`scripts/design-literals.txt`).
 enum Look {
-    static let paper = color(light: 0xFBF9F4, dark: 0x1C1B19)
-    static let paper2 = color(light: 0xF1EDE4, dark: 0x302E29)
-    static let ink = color(light: 0x23211D, dark: 0xF1EDE4)
-    static let quiet = color(light: 0x686156, dark: 0xB4ACA0, stronger: (0x463F36, 0xDED9D0))
-    static var surface: some View {
-        Color(nsColor: .textBackgroundColor).overlay(paper.opacity(0.4))
-    }
+    // MARK: Color roles. Light, dark, and each with Increase Contrast.
 
-    static let rule = ink.opacity(0.16)
-    static let hover = ink.opacity(0.06)
-    static let capsule = Color(red: 0.13, green: 0.12, blue: 0.105, opacity: 0.94)
-    /// Only the action that moves you forward.
-    static let accent = color(light: 0x2D4A8A, dark: 0x4A65A3)
+    /// The window: sidebar and page on one surface, a breath warmer than the system's own.
+    static let paper = color(Tone(0xFBFAF8), Tone(0x1F1E1C))
+    /// An object on the page: cards, tips, key caps, fields.
+    static let paper2 = color(Tone(0xF0EFED), Tone(0x2B2A28), Tone(0xE8E7E4), Tone(0x353431))
+    /// Text people read.
+    static let ink = color(Tone(0x21201E), Tone(0xF2F1EE), Tone(0x0E0D0B), Tone(0xFFFFFF))
+    /// Metadata, notes, hints, placeholders, inactive symbols.
+    static let quiet = color(Tone(0x6C6964), Tone(0xA6A39D), Tone(0x4A4742), Tone(0xD8D5CF))
+    /// Hairlines and edges. Solid with Increase Contrast.
+    static let rule = color(Tone(0x21201E, 0.10), Tone(0xF2F1EE, 0.10), Tone(0x4A4742), Tone(0xD8D5CF))
+    /// A row or plain button under the pointer.
+    static let hover = color(Tone(0x21201E, 0.045), Tone(0xF2F1EE, 0.06), Tone(0x21201E, 0.10), Tone(0xF2F1EE, 0.12))
+    /// The row the keyboard or a click picked.
+    static let selected = color(
+        Tone(0x21201E, 0.065), Tone(0xF2F1EE, 0.09), Tone(0x21201E, 0.16), Tone(0xF2F1EE, 0.18))
+    /// The dark capsule, opaque: the pill's solid surface (Reduce Transparency, Increase
+    /// Contrast); with some transparency, the pill's pre-26 fallback and the label under a mark.
+    static let capsule = color(Tone(0x211F1B), Tone(0x211F1B))
+    /// Only the action that moves you forward, as a fill. White on it is 8.5:1 and 6.7:1.
+    static let accent = color(Tone(0x2D4A8A), Tone(0x3F5A99), Tone(0x223A70), Tone(0x3A548F))
+    /// The accent as text, such as a plain button in a tip (7.7:1 on dark paper).
+    static let accentText = color(Tone(0x2D4A8A), Tone(0x9AB0E3), Tone(0x223A70), Tone(0xB4C6EE))
+    /// Problem text and failed states. Always with words that say what's wrong.
+    static let danger = color(Tone(0xB3261E), Tone(0xFF7B6E), Tone(0x8C1A14), Tone(0xFF9C92))
+    /// A symbol that needs attention.
+    static let warning = color(Tone(0x8A5A00), Tone(0xF0B54A), Tone(0x6B4600), Tone(0xF6C873))
+    /// A passed check.
+    static let success = color(Tone(0x27702F), Tone(0x6FCF83), Tone(0x1D5A24), Tone(0x93DFA3))
 
-    /// The sidebar app name and page headings use the system interface face.
+    /// The window's surface, under the sidebar and the page alike.
+    static var surface: some View { paper }
+
+    // MARK: Type. macOS text styles only, so Morse follows the system text size.
+
+    /// Setup's heading.
+    static let hero = Font.largeTitle.weight(.semibold)
+    static let heroTracking: CGFloat = -0.4
+    /// Home's top line and the big numbers.
     static let display = Font.title.weight(.semibold)
-    static let pageTitle = Font.title2.weight(.semibold)
     static let displayTracking: CGFloat = -0.45
+    static let pageTitle = Font.title2.weight(.semibold)
+    /// The page's name in the window's top row, and the app's name beside the window buttons.
+    static let barTitle = Font.body.weight(.semibold)
+    static let section = Font.title3.weight(.semibold)
+    /// What you said: history text and answers.
     static let reading = Font.title3
     static let readingLeading: CGFloat = 3
-    static let section = Font.title3.weight(.semibold)
-    /// Home's top line: how to talk to Morse.
-    static let homeLine = Font.system(size: 24, weight: .semibold)
+    static let body = Font.body
+    static let bodyStrong = Font.headline
+    /// A small header over a group or a side column, in `quiet`, sentence case.
+    static let label = Font.callout.weight(.medium)
+    /// A section label with a rule running out from it ("Today ───").
+    static let sectionLabel = Font.subheadline.weight(.medium)
+    static let callout = Font.callout
+    /// A row's app and time.
+    static let meta = Font.subheadline
+    /// Key hints in the pill. Nothing smaller.
+    static let caption = Font.caption.weight(.semibold)
+    static let code = Font.callout.monospaced()
 
-    static let pageInset: CGFloat = 32
-    static let pageTop: CGFloat = 20
+    // MARK: Space, corners and sizes
+
+    /// The spacing scale: 2, then steps of 4.
+    enum Space {
+        static let x2: CGFloat = 2
+        static let x4: CGFloat = 4
+        static let x6: CGFloat = 6
+        static let x8: CGFloat = 8
+        static let x12: CGFloat = 12
+        static let x16: CGFloat = 16
+        static let x20: CGFloat = 20
+        static let x24: CGFloat = 24
+        static let x32: CGFloat = 32
+    }
+
+    /// Corners. A shape inside another is concentric: outer radius minus the padding between.
+    enum Radius {
+        /// A word's highlight.
+        static let xs: CGFloat = 3
+        /// Hover and selection, key caps, chips, compact fields.
+        static let sm: CGFloat = 6
+        /// Fields, tips, code blocks, cards with controls.
+        static let md: CGFloat = 10
+        /// Grouped boxes.
+        static let lg: CGFloat = 14
+        /// Floating glass panels.
+        static let xl: CGFloat = 22
+    }
+
+    /// Menu-like rows (sidebar button, popover, switcher) and rows with a subtitle.
+    enum Row {
+        static let inset: CGFloat = 10
+        static let compact: CGFloat = 28
+        static let regular: CGFloat = 44
+    }
+
+    /// The smallest clickable symbol.
+    static let hitTarget: CGFloat = 22
+
+    // MARK: Page layout
+
+    static let pageInset: CGFloat = Space.x32
+    static let pageTop: CGFloat = Space.x20
     /// Setup scrolls independently below the Mac's standard window buttons.
     static let windowControlsInset: CGFloat = 36
-    /// The sidebar label, detail heading and search share one line below the buttons.
-    static let headerTop: CGFloat = 32
+    /// The window's top row: the window buttons and the app's name over the sidebar, the
+    /// page's name and its toolbar over the page. Both windows have a toolbar, so it's the same.
+    static let titleRow: CGFloat = 52
+    /// Where the app's name starts, clear of the window buttons.
+    static let windowButtonsWidth: CGFloat = 88
+    static let sidebarWidth: CGFloat = 200
+    /// The page's right column on Home.
+    static let panelWidth: CGFloat = 240
     static let headerHeight: CGFloat = 30
-    /// The sidebar title sits lower than page headings, clear of the window buttons.
-    static let sidebarTitleTop: CGFloat = 36
-    static let sidebarTitleBottom: CGFloat = 20
     static let pageWidth: CGFloat = 680
-    static let formMargin: CGFloat = 20
+    static let formMargin: CGFloat = Space.x20
     static let setupWidth: CGFloat = 960
 
     /// A narrow detail column needs the full space inside the native form margins.
@@ -46,119 +130,37 @@ enum Look {
         width < 400 ? formMargin : pageInset
     }
 
-    private static func color(light: Int, dark: Int, stronger: (Int, Int)? = nil) -> Color {
+    struct Tone {
+        let hex: Int
+        let alpha: CGFloat
+        init(_ hex: Int, _ alpha: CGFloat = 1) {
+            self.hex = hex
+            self.alpha = alpha
+        }
+    }
+
+    /// A color for each appearance. Increase Contrast falls back to the plain value.
+    private static func color(_ light: Tone, _ dark: Tone, _ lightContrast: Tone? = nil, _ darkContrast: Tone? = nil)
+        -> Color
+    {
         Color(
             nsColor: NSColor(name: nil) { appearance in
                 let match = appearance.bestMatch(from: [
                     .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
                 ])
-                let isDark = match == .darkAqua || match == .accessibilityHighContrastDarkAqua
-                let contrast = match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
-                let values = contrast ? stronger ?? (light, dark) : (light, dark)
-                let hex = isDark ? values.1 : values.0
-                return NSColor(
-                    srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
-                    blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-            })
-    }
-}
-
-struct PageTitle: View {
-    let title: String
-
-    var body: some View {
-        Text(title)
-            .font(Look.pageTitle)
-            .lineLimit(1)
-            .truncationMode(.middle)
-            .foregroundStyle(Look.ink)
-            .frame(minHeight: Look.headerHeight)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// The name at the top of a sidebar: a title, with room above and below it.
-struct SidebarTitle: View {
-    var title = "Morse"
-    var showsMark = true
-
-    var body: some View {
-        HStack(spacing: 9) {
-            if showsMark {
-                Mark.idle.view(height: 17).accessibilityHidden(true)
-            }
-            Text(title).font(.system(size: 20, weight: .semibold)).tracking(-0.3)
-        }
-        .foregroundStyle(Look.ink)
-        .frame(minHeight: Look.headerHeight)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
-extension View {
-    /// AppKit dims even a tinted placeholder. Keep the field's label and draw its hint at full contrast.
-    func fieldPrompt(
-        _ prompt: LocalizedStringKey, compact: LocalizedStringKey? = nil, label: LocalizedStringKey? = nil,
-        when empty: Bool
-    ) -> some View {
-        // A stable, full label even when the hint shrinks or disappears as the user types.
-        accessibilityLabel(Text(label ?? prompt))
-            .overlay(alignment: .leading) {
-                if empty {
-                    ViewThatFits(in: .horizontal) {
-                        Text(prompt)
-                        if let compact { Text(compact) }
-                    }
-                    .lineLimit(1)
-                    .foregroundStyle(Look.quiet)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                let tone: Tone
+                if match == .darkAqua {
+                    tone = dark
+                } else if match == .accessibilityHighContrastAqua {
+                    tone = lightContrast ?? light
+                } else if match == .accessibilityHighContrastDarkAqua {
+                    tone = darkContrast ?? dark
+                } else {
+                    tone = light
                 }
-            }
-    }
-
-    /// Native form footers default to trailing alignment on the Mac.
-    func settingsNote() -> some View {
-        font(.callout)
-            .lineSpacing(2)
-            .foregroundStyle(Look.quiet)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct Hairline: View {
-    @Environment(\.pixelLength) private var pixel
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    var body: some View {
-        Rectangle()
-            .fill(contrast == .increased ? Look.quiet : Look.rule)
-            .frame(height: pixel)
-            .accessibilityHidden(true)
-    }
-}
-
-/// A single outline around an editable surface, including its leading and trailing controls.
-struct EditingSurface: ViewModifier {
-    let focused: Bool
-    var compact = false
-    @Environment(\.pixelLength) private var pixel
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: compact ? 7 : 10)
-        content
-            .background(compact ? Look.hover : Look.paper2, in: shape)
-            .overlay {
-                shape.strokeBorder(
-                    focused
-                        ? Color(nsColor: .keyboardFocusIndicatorColor)
-                        : contrast == .increased ? Look.quiet : compact ? .clear : Look.rule,
-                    lineWidth: focused ? 2 : pixel
-                )
-                .allowsHitTesting(false)
-            }
+                return NSColor(
+                    srgbRed: CGFloat(tone.hex >> 16 & 0xFF) / 255, green: CGFloat(tone.hex >> 8 & 0xFF) / 255,
+                    blue: CGFloat(tone.hex & 0xFF) / 255, alpha: tone.alpha)
+            })
     }
 }

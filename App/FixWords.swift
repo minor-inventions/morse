@@ -42,7 +42,7 @@ struct FixWords: View {
                         .foregroundStyle(selected ? Look.ink : Look.quiet)
                         .padding(2)
                         .background(
-                            RoundedRectangle(cornerRadius: 3)
+                            RoundedRectangle(cornerRadius: Look.Radius.xs)
                                 .fill(selected ? Look.rule : .clear)
                         )
                         .contentShape(Rectangle())
@@ -67,7 +67,7 @@ struct FixWords: View {
                 .onChange(of: typed) { failed = false }
                 Text(verbatim: hint(vocabulary.fix(heard: said, written: typed, replacing: selection)))
                     .font(.callout)
-                    .foregroundStyle(failed ? Color.red : Look.quiet)
+                    .foregroundStyle(failed ? Look.danger : Look.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let saved {
                 Text(saved)

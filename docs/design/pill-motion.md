@@ -41,7 +41,7 @@ animate, because the animation stands between you and what you asked for. Nothin
 for the pill. The mic is recording from the moment
 the key goes down, and the voice bars are live from the first frame. The pill is a
 status light, and its motion says where the state came from (the mark you were already
-looking at). So it moves, but fast: 150 to 240 ms, never more than 300, and always
+looking at). So it moves, but fast: 150 to 250 ms, never more than 300, and always
 starting at full speed so the first frame already shows the answer.
 
 What doesn't move: the voice bars glide between readings (20 a second) but nothing
@@ -66,9 +66,10 @@ No springs: nothing here is thrown or dragged, and nothing should bounce.
 
 ## Every transition
 
-"Grow" is the ease-out at 200 ms, "change shape" the drawer at 240 ms, "shrink" the
-ease-out at 180 ms (a reply to you, so a little quicker than the grow), "hover" the
-ease-out at 150 ms. The old face always leaves in 100 ms.
+"Grow" is the ease-out at 200 ms, "change shape" the drawer at 250 ms, "shrink" the
+ease-out at 150 ms (a reply to you, so a little quicker than the grow), "hover" the
+ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDuration`'s
+`enter`, `move`, `exit`, `hover` and `swap` (ADR 0061; until then 240 and 180 ms).
 
 | From → to | What you see | Move |
 |---|---|---|

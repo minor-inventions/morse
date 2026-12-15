@@ -4,6 +4,7 @@ date: 2026-12-07
 deciders: [Savi]
 area: [ui, brand]
 related: [0004, 0007]
+note: "Colour and type are now ADR 0061's tokens. The window's display face is the system face; New York is only in the wordmark picture."
 code: [App/Mark.swift, App/Look.swift, App/AppIcon.icon, App/Assets.xcassets, scripts/brand.swift, docs/brand/]
 ---
 
