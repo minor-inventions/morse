@@ -7,38 +7,60 @@ on:
 permissions:
   contents: read
 
+# One beta at a time on the runner. A newer push replaces one still waiting (ADR 0067).
+concurrency:
+  group: morse-beta
+  cancel-in-progress: false
+
 jobs:
   beta:
     if: >-
       github.repository == 'minor-inventions/morse' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'push' && vars.MORSE_AUTO_BETA == 'enabled'))
-    runs-on: xcode-27
-    timeout-minutes: 45
+    # Savi's own Mac, registered as a runner with the morse-beta label (ADR 0067,
+    # docs/beta-runner.md). Only beta.yml may ask for these labels (scripts/guards.sh).
+    runs-on: [self-hosted, macOS, ARM64, morse-beta]
+    timeout-minutes: 90
     environment: beta-release
+    env:
+      # The Xcode every beta is built with. Change it here, on purpose, with the runner Macs.
+      MORSE_XCODE: Xcode 27.3 Build version 27C47
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Prepare a full-history build
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - name: Clear anything an earlier job left
+        run: scripts/beta-runner-clean.sh
+
+      - name: Check this Mac can build the beta
         run: |
-          echo "VERSION=0.4.0-beta.$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
-          xcodebuild -version
-          brew install xcodegen
-          if ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
-            xcodebuild -downloadComponent MetalToolchain
+          echo /opt/homebrew/bin >> "$GITHUB_PATH"
+          export PATH="/opt/homebrew/bin:$PATH"
+          [[ "$RUNNER_ENVIRONMENT" == self-hosted ]] || { echo "::error::Betas build on a registered runner Mac (docs/beta-runner.md)"; exit 1; }
+          xcode=$(xcodebuild -version | paste -sd' ' -)
+          if [[ "$xcode" != "$MORSE_XCODE" ]]; then
+            echo "::error::This Mac has '$xcode'; betas need '$MORSE_XCODE'. Install it, or change MORSE_XCODE in beta.yml on purpose."
+            exit 1
           fi
+          command -v xcodegen >/dev/null || { echo "::error::XcodeGen is missing: brew install xcodegen"; exit 1; }
+          xcrun -sdk macosx metal --version >/dev/null 2>&1 ||
+            { echo "::error::The Metal toolchain is missing: xcodebuild -downloadComponent MetalToolchain"; exit 1; }
+          launchctl print "gui/$(id -u)" >/dev/null 2>&1 ||
+            { echo "::error::The runner isn't in a login session, so codesign can't sign (docs/beta-runner.md)"; exit 1; }
+          echo "VERSION=0.4.0-beta.$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          # release.sh's temp folder, temporary keychain and key files go in the runner's
+          # per-job temp folder, never the user's.
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
           mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 
       - name: Check beta routing and build unsigned
         run: |
           scripts/test-beta.sh
-          scripts/release.sh "$VERSION" --beta-archive
+          caffeinate -i taskpolicy -b scripts/release.sh "$VERSION" --beta-archive
 
       - name: Sign, notarize and verify the app, DMG and feed
         env:
@@ -48,7 +70,7 @@ jobs:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: scripts/release.sh "$VERSION" --beta-sign
+        run: caffeinate -i taskpolicy -b scripts/release.sh "$VERSION" --beta-sign
 
       - name: Verify the signed beta points to its own prerelease
         run: python3 scripts/beta_publish.py verify "$VERSION"
@@ -59,3 +81,7 @@ jobs:
           MORSE_AUTO_BETA: ${{ vars.MORSE_AUTO_BETA }}
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: python3 scripts/beta_publish.py publish "$VERSION"
+
+      - name: Remove the build, temp files and any temporary keychain
+        if: always()
+        run: scripts/beta-runner-clean.sh

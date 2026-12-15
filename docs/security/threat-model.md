@@ -409,7 +409,7 @@ manifest.
   when asked to (`verbose`), which Morse never does. Likelihood low, impact high, as for
   FluidAudio; the same mitigation (exact pins, a PR that measures again to move them).
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
-- **Build checks.** The pre-push hook runs locally. The hosted beta job rebuilds from
+- **Build checks.** The pre-push hook runs locally. The beta job on the runner Mac rebuilds from
   the merged commit but does not independently verify what ran before the push.
 
 ## 10. The release Mac and its keys
@@ -426,9 +426,13 @@ also secrets in the `beta-release` environment of `minor-inventions/morse`. Only
 `main` get them, and `main` takes changes only through pull requests, with no bypass. That
 makes a merge into `main` the way to reach the keys: a PR that changes a workflow using
 `beta-release` gets read for where the secrets go. The beta job builds first and
-receives the signing secrets in a later step on the same hosted Mac. A compromised build
-tool could persist until signing. The workflow uses pinned packages and checkout, no shared
-cache, a temporary keychain and a separate publish step skipped for all manual tests.
+receives the signing secrets in a later step on the same Mac: Savi's MacBook, a
+self-hosted runner (ADR 0067). A compromised build tool could persist until signing, and
+on a Mac we keep, past it. Whoever controls that Mac during a job could sign a bad update,
+and any workflow on any branch that asks for the runner's labels runs there as Savi's user
+(without the secrets); `just guards` allows only `beta.yml` to. The workflow uses pinned
+packages and checkout, no shared cache, a temporary keychain deleted by a trap and again
+by `scripts/beta-runner-clean.sh`, and a separate publish step skipped for all manual tests.
 
 **Threats.**
 - **An agent misled into releasing.** A prompt injection in something an agent reads (a web

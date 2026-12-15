@@ -18,6 +18,8 @@
 #    per file. scripts/design-literals.txt lists the files that still have some; a count may
 #    only go down, and never above origin/main's copy. `--update-design` lowers the list to
 #    today's counts. Look.swift, LookParts.swift, Snapshots.swift and PillFilm.swift are exempt.
+# 6. Only .github/workflows/beta.yml may ask for the self-hosted runner (ADR 0067). Any
+#    workflow that names `self-hosted` or `morse-beta` runs on Savi's Mac as his user.
 #
 # Tests and Tools/ are skipped. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
@@ -127,6 +129,15 @@ fi
     "add \`// @unchecked: <why it's safe>\` (which lock or queue guards what) right below the declaration, or make the type Sendable for real." \
     "${bad%$'\n'}"
 
+
+# 6. Self-hosted runners only for beta.yml
+bad=$({ git ls-files -- .github/workflows; git ls-files --others --exclude-standard -- .github/workflows; } |
+    sort -u | grep -vx '.github/workflows/beta.yml' | while IFS= read -r f; do
+        [[ -f $f ]] && grep -nE 'self-hosted|morse-beta' "$f" /dev/null | grep -v 'guard-ok:'
+    done)
+[[ -n "$bad" ]] && fail "a workflow other than beta.yml asks for the self-hosted runner. ADR 0067: it runs on Savi's Mac as his user." \
+    "use a GitHub-hosted runner, or write an ADR that lets this workflow run there and add it here." \
+    "$bad"
 # 5. Design literals in App/ views, ratcheted
 design_list=scripts/design-literals.txt
 off='(1|3|5|7|9|10|11|13|14|15|17|18|19|21|22|23|25|26|27|28|29|30|31|33|34|35|36|40|44|48)(\.[0-9]+)?'
