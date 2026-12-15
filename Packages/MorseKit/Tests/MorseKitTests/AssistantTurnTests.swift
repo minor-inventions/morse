@@ -32,7 +32,7 @@ private final class HeldBackAssistant: Assistant {
             let task = Task {
                 continuation.yield("First sentence here. Second")
                 for _ in 0..<1000 where output.played.withLock({ $0.isEmpty }) {
-                    try? await Task.sleep(for: .milliseconds(10))
+                    try? await Task.sleep(for: .milliseconds(10))  // timing-ok: polls for a condition, capped
                 }
                 sawFirstSentencePlayed.withLock { $0 = !output.played.withLock { $0.isEmpty } }
                 continuation.yield(" one is slow to write.")
@@ -173,6 +173,7 @@ final class BoardRecorder: Board {
             voice: voice, output: output, provider: "Fake")
         let running = Task { await turn.run(Question(text: "Count")) }
         // Stop once the first sentence is out; the rest is still 300 ms per piece away.
+        // timing-ok: polls for a condition, capped
         for _ in 0..<1000 where voice.said.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
         running.cancel()
         let answer = await running.value
@@ -180,7 +181,7 @@ final class BoardRecorder: Board {
         #expect(output.stops.withLock { $0 } >= 1)
         let spokenAtStop = voice.said.withLock { $0.count }
         #expect(spokenAtStop < 4)
-        try await Task.sleep(for: .milliseconds(700))
+        try await Task.sleep(for: .milliseconds(700))  // timing-ok: absence check, can't fail falsely
         #expect(voice.said.withLock { $0.count } == spokenAtStop)
     }
 

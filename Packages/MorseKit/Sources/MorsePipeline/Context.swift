@@ -46,12 +46,14 @@ extension Context {
     /// `lookup`'s result if it's ready within `limit`, else nil. After a quick
     /// tap the scan may still be running: the text is pasted without the
     /// project's words rather than late, and the scan finishes for next time.
-    public static func ready<Value: Sendable>(_ lookup: Task<Value, Never>, within limit: Duration) async -> Value? {
+    public static func ready<Value: Sendable>(
+        _ lookup: Task<Value, Never>, within limit: Duration, sleeper: any Sleeper = .real
+    ) async -> Value? {
         // Not a task group: a group waits for every child, so it would wait for the scan anyway.
         let once = Once()
         return await withCheckedContinuation { continuation in
             let timer = Task {
-                try? await Task.sleep(for: limit)
+                try? await sleeper.sleep(for: limit)
                 if once.claim() { continuation.resume(returning: nil) }
             }
             Task {

@@ -43,6 +43,7 @@ public final class MarkStage: Drawing {
     /// Only a mark that passed every check may move an explanation out of its way.
     public var onTarget: (@MainActor (CGRect) -> Void)?
     private let linger: Duration
+    private let sleeper: any Sleeper
     private var leaving: Task<Void, Never>?
     private var watching: Task<Void, Never>?
     /// How often a mark on screen checks it still may be.
@@ -59,9 +60,10 @@ public final class MarkStage: Drawing {
     public init(
         canvas: any Canvas, window: CGRect?, windowNow: @escaping @MainActor () -> CGRect?,
         allowed: @escaping @MainActor () -> Bool, linger: Duration = MarkMotion.linger,
-        check: Duration = .milliseconds(250)
+        check: Duration = .milliseconds(250), sleeper: any Sleeper = .real
     ) {
         self.check = check
+        self.sleeper = sleeper
         self.canvas = canvas
         self.window = window
         self.windowNow = windowNow
@@ -97,9 +99,10 @@ public final class MarkStage: Drawing {
     private func watch() {
         guard watching == nil else { return }
         let every = check
+        let sleeper = sleeper
         watching = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: every)
+                try? await sleeper.sleep(for: every)
                 guard !Task.isCancelled, let self, !self.shown.isEmpty else { break }
                 guard self.allowed() else { return self.clear() }
                 self.followWindow()
@@ -147,8 +150,9 @@ public final class MarkStage: Drawing {
         leaving?.cancel()
         guard !holding, !shown.isEmpty else { return }
         let linger = linger
+        let sleeper = sleeper
         leaving = Task { [weak self] in
-            try? await Task.sleep(for: linger)
+            try? await sleeper.sleep(for: linger)
             guard !Task.isCancelled, let self else { return }
             self.shown = []
             self.canvas.fade()

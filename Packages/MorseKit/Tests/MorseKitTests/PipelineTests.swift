@@ -166,12 +166,16 @@ private actor BrokenSpeech: SpeechToText {
         let words = WordList(parsing: "fluid audio -> FluidAudio")
         let model = FakeSpeech(reply: "open app modal dot switch in fluid audio on local host3000")
         let pipeline = Pipeline(speech: model, words: words)
+        let clock = ManualClock()
         let lookup = Task {
-            try? await Task.sleep(for: .seconds(5))
+            try? await clock.sleep(for: .seconds(5))
             return await pipeline.prepare(Context(place: .terminal, words: project))
         }
         defer { lookup.cancel() }
-        let ready = await Context.ready(lookup, within: .milliseconds(20))
+        let waiting = Task { await Context.ready(lookup, within: .milliseconds(20), sleeper: clock) }
+        try await clock.waitForTimers(2)  // the lookup and the limit
+        clock.advance(by: .milliseconds(20))
+        let ready = await waiting.value
         #expect(ready == nil)
 
         let fallback = ready ?? PreparedContext(Context(place: .terminal))

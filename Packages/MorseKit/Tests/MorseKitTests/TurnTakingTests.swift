@@ -299,74 +299,21 @@ private struct Untouchable: SpeechToText {
         }
     }
 
-    @Test("The bundled model loads and answers with a chance between 0 and 1, in time")
+    @Test("The bundled model loads and answers with a chance between 0 and 1")
     func runs() throws {
         let model = try SmartTurn()
         let tone = (0..<48_000).map { Float(sin(Double($0) / 7)) * 0.1 }
-        let started = ContinuousClock.now
         let p = try model.finished(tone)
         #expect(p >= 0 && p <= 1)
+    }
+
+    @Test("The bundled model answers within 2 s", .needsRealMac("a speed budget for real Macs"))
+    func runsInTime() throws {
+        let model = try SmartTurn()
+        let tone = (0..<48_000).map { Float(sin(Double($0) / 7)) * 0.1 }
+        let started = ContinuousClock.now
+        _ = try model.finished(tone)
         #expect(started.duration(to: .now) < .seconds(2))
-    }
-}
-
-/// Writes `pieces` a few milliseconds apart; counts requests, and notes when one was stopped.
-private final class Streaming: Assistant, Sendable {
-    let name = "Fake"
-    let pieces: [String]
-    let requests = Mutex(0)
-    let stopped = Mutex(false)
-    init(_ pieces: [String]) { self.pieces = pieces }
-
-    func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
-        requests.withLock { $0 += 1 }
-        let pieces = pieces
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                for piece in pieces {
-                    try? await Task.sleep(for: .milliseconds(20))
-                    if Task.isCancelled {
-                        self.stopped.withLock { $0 = true }
-                        return continuation.finish(throwing: CancellationError())
-                    }
-                    continuation.yield(piece)
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-}
-
-@Suite struct EarlyAnswerTests {
-    @Test("Sent early, the answer is held and read in full later, from one request")
-    func held() async throws {
-        let model = Streaming(["It's ", "a pricing ", "page."])
-        let question = Question(text: "What's this?")
-        let early = EarlyAnswer(model, question: question)
-        try await Task.sleep(for: .milliseconds(150))  // the answer arrives before anyone reads it
-        var text = ""
-        for try await piece in early.answer(question) { text += piece }
-        #expect(text == "It's a pricing page.")
-        #expect(model.requests.withLock { $0 } == 1)
-    }
-
-    @Test("Asked a different question, it hands over nothing")
-    func otherQuestion() async throws {
-        let early = EarlyAnswer(Streaming(["Yes."]), question: Question(text: "Is it on?"))
-        var pieces = 0
-        for try await _ in early.answer(Question(text: "Is it off?")) { pieces += 1 }
-        #expect(pieces == 0)
-    }
-
-    @Test("Dropped when the user talks on, the request stops")
-    func cancel() async throws {
-        let model = Streaming(Array(repeating: "word ", count: 50))
-        let early = EarlyAnswer(model, question: Question(text: "Go"))
-        try await Task.sleep(for: .milliseconds(50))
-        early.cancel()
-        for _ in 0..<100 where !model.stopped.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(model.stopped.withLock { $0 })
     }
 }
 

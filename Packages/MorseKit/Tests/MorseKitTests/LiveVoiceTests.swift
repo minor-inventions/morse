@@ -61,7 +61,7 @@ struct FishFirstAudioTests {
         for try await _ in voice.stream("Ready.") { break }
         var times: [Int] = []
         for run in 0..<10 {
-            try await Task.sleep(for: .seconds(1))
+            try await Task.sleep(for: .seconds(1))  // timing-ok: live run, opt-in
             let started = ContinuousClock.now
             for try await _ in voice.stream(Self.pieces[run % Self.pieces.count]) { break }
             times.append(started.duration(to: .now).milliseconds)

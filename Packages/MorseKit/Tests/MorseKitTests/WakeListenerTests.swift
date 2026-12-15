@@ -264,7 +264,7 @@ private final class SlowEngine: AudioSource, @unchecked Sendable {
             onWake: { _ in })
         try listener.start()
         for _ in 0..<20 {
-            try await Task.sleep(for: .milliseconds(37))
+            try await Task.sleep(for: .milliseconds(37))  // timing-ok: stop/start stress loop; any timing passes
             listener.stop()
             try listener.start()
         }

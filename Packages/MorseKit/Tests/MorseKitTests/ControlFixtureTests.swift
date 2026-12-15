@@ -36,13 +36,13 @@ struct ControlFixtureTests {
         for _ in 0..<20 {
             windows = ControlNodes.value(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
             if !windows.isEmpty { break }
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(50))  // timing-ok: polls for a condition, capped
         }
         let window = try #require(
             windows.first { ControlNodes.value($0, kAXTitleAttribute) as? String == "Morse Synthetic Editor" })
         var nodes = try ControlNodes.scan(window: window)
         for _ in 0..<15 where nodes.targets.count < 2 {
-            try await Task.sleep(for: .milliseconds(100))
+            try await Task.sleep(for: .milliseconds(100))  // timing-ok: polls for a condition, capped
             nodes = try ControlNodes.scan(window: window)
         }
         let target = try #require(nodes.targets.first(where: { $0.name == "Line Numbers" }))
@@ -67,7 +67,7 @@ struct ControlFixtureTests {
         defer { session.stop() }
         await session.submit("Turn on Line Numbers")
         #expect(session.state == .finished("Turned on Line Numbers"))
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(100))  // timing-ok: a real app redraws; opt-in fixture
         let after = try ControlNodes.scan(window: window)
         #expect(after.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false)
         #expect(containsStatus(window, depth: 0))

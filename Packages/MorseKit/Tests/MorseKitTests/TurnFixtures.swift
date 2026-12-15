@@ -17,7 +17,7 @@ struct Writer: Assistant {
         AsyncThrowingStream { continuation in
             let task = Task {
                 for piece in pieces {
-                    if gap > .zero { try? await Task.sleep(for: gap) }
+                    if gap > .zero { try? await Task.sleep(for: gap) }  // timing-ok: paces the fake's output
                     if Task.isCancelled { return continuation.finish(throwing: CancellationError()) }
                     continuation.yield(piece)
                 }
@@ -101,7 +101,7 @@ final class Queue: AudioOutput {
         }
         // A dequeued callback can still be registering its drawing task.
         while !Task.isCancelled, state.withLock({ !$0.pending.isEmpty || $0.starting > 0 }) {
-            do { try await Task.sleep(for: .milliseconds(5)) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { return }  // timing-ok: polls for a condition
         }
     }
     func stop() async { stopped.continuation.finish() }
@@ -112,7 +112,7 @@ final class Queue: AudioOutput {
 ) async throws {
     for _ in 0..<(waitMilliseconds / 5) {
         if condition() { return }
-        try await Task.sleep(for: .milliseconds(5))
+        try await Task.sleep(for: .milliseconds(5))  // timing-ok: polls for a condition, capped
     }
     #expect(condition(), "Timed out waiting for the drawing", sourceLocation: location)
 }

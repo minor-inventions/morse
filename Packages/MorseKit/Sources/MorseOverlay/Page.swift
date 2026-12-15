@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// The canvas stage (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md): a
 /// page a strong cloud brain writes in HTML while Morse talks. The panel opens the moment the
@@ -41,6 +42,7 @@ public final class PageStage: Page {
     private let canvas: any PageCanvas
     private let linger: Duration
     private let every: Duration
+    private let sleeper: any Sleeper
     private var leaving: Task<Void, Never>?
     private var pending: Task<Void, Never>?
     private var spoken = false
@@ -54,10 +56,14 @@ public final class PageStage: Page {
     /// The most a page may be; anything past it is dropped.
     public static let longest = 200_000
 
-    public init(canvas: any PageCanvas, linger: Duration = BoardMotion.linger, every: Duration = .milliseconds(100)) {
+    public init(
+        canvas: any PageCanvas, linger: Duration = BoardMotion.linger, every: Duration = .milliseconds(100),
+        sleeper: any Sleeper = .real
+    ) {
         self.canvas = canvas
         self.linger = linger
         self.every = every
+        self.sleeper = sleeper
     }
 
     public func open(_ title: String) {
@@ -83,8 +89,9 @@ public final class PageStage: Page {
         self.html += html.prefix(Self.longest - self.html.count)
         guard pending == nil else { return }
         let every = every
+        let sleeper = sleeper
         pending = Task { [weak self] in
-            try? await Task.sleep(for: every)
+            try? await sleeper.sleep(for: every)
             guard !Task.isCancelled, let self else { return }
             self.pending = nil
             self.canvas.show(self.html)
@@ -112,8 +119,9 @@ public final class PageStage: Page {
         guard opened, !holding else { return flush() }
         flush()
         let linger = linger
+        let sleeper = sleeper
         leaving = Task { [weak self] in
-            try? await Task.sleep(for: linger)
+            try? await sleeper.sleep(for: linger)
             guard !Task.isCancelled, let self else { return }
             self.opened = false
             self.canvas.fade()
