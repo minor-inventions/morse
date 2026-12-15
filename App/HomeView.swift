@@ -94,8 +94,8 @@ struct HomeView: View {
                 scroll.scrollTo("top", anchor: .top)
             }
             .background {
-                // ⌘F: the toolbar's search field. Morse has no Find menu to give it one (no main
-                // menu while it runs from the menu bar), so a zero-size button carries the shortcut.
+                // ⌘F: the toolbar's search field. Morse has no Find menu command to give it one, so a
+                // zero-size button carries the shortcut.
                 Button("Find") {
                     scroll.scrollTo("top", anchor: .top)
                     searching = true
