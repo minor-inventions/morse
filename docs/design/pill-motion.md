@@ -24,14 +24,15 @@ Three parts move, and only these:
 |---|---|---|
 | The capsule | width, height, fill, shadow | grows or shrinks from its bottom centre, which never moves |
 | The face inside | which content shows | the new one fades in from 96% size and a 3 pt blur; the old one fades out, faster |
-| The extras on a face | hands-free's clock and finish button, the slow cleanup's model name | fade in the same way as the capsule widens for them |
+| The extras on a face | Finish on hover, the slow cleanup’s model name | Finish fades in place. The capsule widens for the model name. |
 
 The capsule's edge clips everything inside it, so a face that's bigger than the capsule
 so far is revealed as the capsule grows, rather than spilling out.
 
 Faces are grouped so that states which are close share one: holding the key and
 hands-free are both **voice**, so a quick tap (which starts as a hold and turns into
-hands-free when you let go) keeps the same bars and only adds the clock and button.
+hands-free when you let go) keeps the same bars and size. The mark shares its view identity with listening.
+The seven bars overlap to form the resting dash, then spread apart as the pill grows.
 Transcribing and a slow cleanup are both **dots**.
 
 ## Should it move at all?
@@ -45,8 +46,7 @@ looking at). So it moves, but fast: 150 to 250 ms, never more than 300, and alwa
 starting at full speed so the first frame already shows the answer.
 
 What doesn't move: the voice bars glide between readings (20 a second) but nothing
-bounces; the working dots stay still (decision record 11: the mark's states switch);
-the hands-free clock just ticks.
+bounces. The working dots stay still.
 
 ## The curves
 
@@ -74,8 +74,8 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 | From → to | What you see | Move |
 |---|---|---|
 | idle → listening (key held) | the faint mark darkens and grows into the voice bars | grow |
-| idle → hands-free (wake word, or clicking the pill) | the same, straight to the wider hands-free shape | grow |
-| listening → hands-free (a quick tap: let go) | the bars stay and slide left; the capsule widens; the clock and finish button fade in | change shape |
+| idle → hands-free (wake word, or clicking the pill) | the same size as a hold | grow |
+| listening → hands-free (a quick tap: let go) | the bars and the left dot stay in place | no resize |
 | listening or hands-free → working (let go, or finish) | the bars fade to the three dots as the capsule narrows | change shape |
 | working → cleaning (cleanup slower than 1.5 s) | the dots stay; the capsule widens for the model's name | change shape |
 | working → idle, pasted | the dots fade to the bright mark as the capsule narrows to the mark's size, still dark; after 450 ms the capsule and mark dim to idle over 300 ms | change shape, then ease |
@@ -107,22 +107,12 @@ The dim-down after a paste is cancelled if anything else is shown first.
 With Reduce Motion on, the capsule changes size and fill at once, and only the faces
 fade (150 ms in, 100 ms out, plain ease). No scale, no blur, no gliding bars.
 
-## The assistant (coming)
+## The assistant
 
-The assistant (decision records 23 to 28, in progress) adds four states. They use the
-same shape and the same moves; none needs a new curve:
-
-| State | Face | Arrives by |
-|---|---|---|
-| looking (Morse is reading the screen) | a new **looking** face: the mark's dot, the dash as a thin open bracket | grow from idle, or change shape from voice |
-| thinking | the **dots** face | change shape |
-| speaking | the **voice** face, the bars following Morse's own voice | change shape |
-| stopped (Esc, or the key) | the faint mark | shrink, like a cancel |
-| answered | the bright mark, then dim | change shape, then ease, like a paste |
-
-To add one: a `Pill` case, its line in `Pill.face(hovering:)` (a new `Face` only if no
-existing face fits), and its drawing in `PillFace` in `App/PillView.swift`. The moves come
-from the faces and fills; nothing else changes.
+Waiting uses the working dots. When playback starts, the same capsule grows to fit
+the dot on the right and seven bars driven by the current sentence at 20 Hz. The stationary halo follows the whole
+rim. It indicates playback, with no simulated microphone levels. An interruption
+moves directly to the next face. A follow-up uses the listening bars.
 
 ## Inside the window
 

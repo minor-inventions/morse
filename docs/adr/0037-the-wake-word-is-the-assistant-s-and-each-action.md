@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0066]
 date: 2026-12-09
 deciders: [Savi]
 area: [pipeline, ui, privacy]

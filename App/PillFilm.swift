@@ -17,6 +17,8 @@
 
         enum Step {
             case show(Pill)
+            /// Hold identical levels for a pixel comparison across input routes.
+            case sample(Pill, asking: Bool)
             /// The paste landed: the next idle keeps the bright mark a moment.
             case land
             case hover(Bool)
@@ -32,6 +34,21 @@
         }
 
         static let scenes: [Scene] = [
+            Scene(
+                name: "voice-cues",
+                steps: [
+                    .sample(.listening, asking: false), .sample(.listening, asking: true),
+                    .sample(.handsFree, asking: true), .sample(.answering, asking: false),
+                    .sample(.followUp, asking: true),
+                ]),
+            Scene(
+                name: "speaking",
+                steps: [
+                    .wait(0.4), .show(.listening), .wait(0.55), .show(.handsFree), .wait(0.55),
+                    .hover(true), .wait(0.65), .hover(false), .wait(0.4),
+                    .show(.looking), .wait(0.6), .show(.answering), .wait(1.5),
+                    .show(.listening), .wait(0.7), .show(.idle), .wait(0.5),
+                ], slow: true),
             Scene(
                 name: "hold-to-talk",
                 steps: [
@@ -103,7 +120,8 @@
 
         func run() async {
             let pill = model.pill
-            for scene in Self.scenes {
+            let selected = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SCENE"]
+            for scene in Self.scenes where selected == nil || scene.name == selected {
                 for slowdown in scene.slow ? [1.0, 4.0] : [1.0] {
                     let name = scene.name + (slowdown > 1 ? "-slow" : "")
                     PillPanel.slowdown = slowdown
@@ -133,6 +151,10 @@
             for step in steps {
                 switch step {
                 case .show(let shown): pill.show(shown)
+                case .sample(let shown, let asking):
+                    _ = model.snapshotPill(shown, level: 0.9)
+                    pill.asking = asking
+                    try? await Task.sleep(for: .milliseconds(800))
                 case .land: pill.landed()
                 case .hover(let on): pill.hover(on)
                 case .wait(let seconds):

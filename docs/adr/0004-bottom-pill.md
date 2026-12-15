@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0065]
 date: 2026-11-24
 deciders: [Savi]
 note: "The 120 ms size change below is out of date: ADR 0031 set 200 ms to grow, 240 to change shape and 180 to shrink, and ADR 0061 moves those to 200, 250 and 150."
@@ -9,7 +10,7 @@ code: [App/PillPanel.swift, App/AppModel/AppModel+Pill.swift, Packages/MorseKit/
 
 # 4. A pill at the bottom of the screen, always there
 
-Date: 2026-11-24. Status: accepted.
+Date: 2026-11-24. Status: superseded by ADR 0065.
 
 **Context.** Morse showed what it was doing only in the menu bar: `·–`, `●`, `…`, `·!`.
 Full-screen apps and "Automatically hide the menu bar" hide the menu bar, so people

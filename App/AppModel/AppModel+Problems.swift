@@ -64,7 +64,7 @@ extension AppModel {
         if speechModels.engine == nil {
             // Nothing to dictate with yet: say so, rather than "Ready".
             phase = .loading
-            status = "No speech model loaded. Pick one in Settings → Speech."
+            status = "No speech model loaded. Pick one in Settings → Speech recognition."
         } else {
             phase = .idle
             status = "Ready. \(howTo)"

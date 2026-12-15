@@ -19,10 +19,8 @@ final class PillPanel {
         var levels = [Double](repeating: 0, count: 7)
         /// The key to name when hovering, like ⌥Space.
         var key = ""
-        /// Listening for a question, not dictation: the voice bars carry the assistant's dot.
+        /// VoiceOver distinguishes questions from dictation. Both draw one input dot.
         var asking = false
-        /// When listening started, for the hands-free clock.
-        var since = Date.now
         /// The pill's size as drawn, so only it takes clicks.
         @ObservationIgnored var drawn = CGSize.zero {
             // A new size after a state change: re-check whether the pointer is over it.
@@ -82,7 +80,7 @@ final class PillPanel {
         set { if model.key != newValue { model.key = newValue } }
     }
 
-    /// Listening for a question (ADR 0037).
+    /// The listening action for VoiceOver (ADR 0066).
     var asking: Bool {
         get { model.asking }
         set { if model.asking != newValue { model.asking = newValue } }
@@ -155,9 +153,8 @@ final class PillPanel {
         landNext = false
         guard pill != model.stage.pill else { return }
         let wasListening = model.stage.face == .voice
-        if pill == .listening || pill == .handsFree, !wasListening {
+        if pill == .answering || (!wasListening && (pill == .listening || pill == .handsFree || pill == .followUp)) {
             model.levels = model.levels.map { _ in 0 }
-            model.since = .now
         }
         var stage = model.stage
         let move = stage.show(pill, landed: landed)

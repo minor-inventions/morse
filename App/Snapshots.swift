@@ -7,9 +7,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
     import MorseSpeech
     import os
 
-    /// Debug builds only: `MORSE_SNAPSHOTS=<folder>` opens the popover and each
-    /// Settings section through the real code paths and saves them as PNGs, for
-    /// PR evidence. Morse can't be clicked by automation tools, so it does it itself.
+    /// Debug only. MORSE_SNAPSHOTS captures windows, the popover and the pill.
     /// `MORSE_SNAPSHOT_SWITCH=<model id>` also switches model to show a download
     /// (a real one, if it isn't on disk yet). `MORSE_SNAPSHOT_LISTEN=1` also taps
     /// the dictation key to show hands-free listening, then cancels it (the mic is
@@ -171,32 +169,34 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             try? await Task.sleep(for: .milliseconds(600))
         }
 
-        /// Home, empty and with three made-up dictations (the first row selected),
-        /// in light and dark. The real list is put back after.
         private func shootHome(_ window: NSWindow, into folder: URL) async {
             let real = model.recent
             defer {
                 model.showForSnapshot(recent: real)
                 model.snapshotHomeSelection = nil
+                model.snapshotHomeAppID = nil
                 NSApp.appearance = nil
             }
-            let made = Self.madeUp
+            var made = Self.madeUp
+            made.add("Which file sets the colors?", app: "Xcode", answer: "Open Look.swift in the App folder.")
             for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
-                for (state, recent) in [("empty", RecentDictations()), ("said", made)] {
+                for (state, recent) in [
+                    ("empty", RecentDictations()), ("said", made), ("filtered", made), ("answer", made),
+                ] {
+                    model.snapshotHomeAppID = state == "filtered" ? "com.mitchellh.ghostty" : nil
                     model.showForSnapshot(recent: recent)
-                    model.snapshotHomeSelection = recent.entries.isEmpty ? nil : 0
-                    // Away and back, so Home starts fresh with the selection.
+                    model.snapshotHomeSelection = state == "said" || state == "answer" ? 0 : nil
                     AppDefaults.shared.set(MainView.Page.words.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(300))
-                    AppDefaults.shared.set(MainView.Page.home.rawValue, forKey: MainWindow.pageKey)
+                    let page: MainView.Page = state == "answer" ? .questions : .home
+                    AppDefaults.shared.set(page.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("home-\(state)\(name).png"))
                 }
             }
         }
 
-        /// Three made-up dictations from this morning, oldest first.
         static var madeUp: RecentDictations {
             var made = RecentDictations()
             let today = Calendar.current.startOfDay(for: .now)
