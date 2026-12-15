@@ -391,6 +391,8 @@ just run
 ```
 
 `just setup` turns on a git hook that runs the signed `just check` before every push.
+The check takes the whole Mac for a while, so it runs at background priority, or on
+another Mac of yours if you have one ([docs/check-host.md](docs/check-host.md)).
 For a local check without an Apple Development identity, run `just check --unsigned`.
 It runs the full checks, including unit tests and a Debug app build, with signing off for
 that build. Use its output for compilation checks only.
@@ -406,7 +408,8 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 |---|---|
 | `just` | Lists every recipe |
 | `just setup` | Once per clone: every `git push` runs `just check` first and stops if it fails |
-| `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, signed app build, no compiler warnings. Add `--unsigned` for a local compile-only app build |
+| `just check-host-setup <user@host>` | Once per Mac: run `just check` on another Mac of yours over SSH, so this one stays usable. Checks that Mac has what a check needs and says what to fix ([docs/check-host.md](docs/check-host.md)) |
+| `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, signed app build, no compiler warnings. Add `--unsigned` for a local compile-only app build. Runs on your check host if you set one up, else on this Mac at background priority so it stays usable; `--local` skips the check host |
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just checkout-demo` | Run the offline checkout example with two scripted proposals and a real temporary Swift package. Catch a new express failure, undo, then check both totals |
 | `just marks-film <folder> checkout` | Film the failing test, spoken captions and side-by-side totals offscreen. Requires ffmpeg for MP4 and GIF |
