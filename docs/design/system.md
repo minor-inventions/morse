@@ -50,6 +50,8 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
 
 ## Voice and glow (ADR 0065)
 
+[ADR 0066](../adr/0066-one-dot-for-every-listening-mode.md) sets the one-dot rule for all input.
+
 **Glow means Morse is speaking.** Someone watching the screen should be able to tell
 who has the floor, even with the sound off. Use one continuous rim on the floating
 voice pill. Keep all other surfaces quiet, including other glass overlays.
@@ -59,16 +61,17 @@ voice pill. Keep all other surfaces quiet, including other glass overlays.
 | At rest | Faint dot and dash. Hover shows the shortcut. | Off |
 | You hold the key | Dot on the left and seven live bars. Release to finish. | Off |
 | You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. | Off |
-| You ask a question | An extra dot distinguishes asking from dictating. | Off |
+| You ask a question | One left dot, just like dictation. The wake phrase and Ask shortcut share the same meter. | Off |
 | Morse waits for text or audio | Three dots. A slow cleanup may name its provider. | Off |
 | Morse speaks | Seven playback bars with the dot on the right. Esc stops the answer. | On |
-| Morse listens for a follow-up | Dimmed live bars while the microphone is open. | Off |
+| Morse listens for a follow-up | One left dot and dimmed live bars while the microphone is open. | Off |
 | Text lands | Briefly brighten the mark inside the capsule. | Off |
 | Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. | Off |
 
 ### The mark becomes the meter
 
-The dot answers “who?” and the bars answer “how loud?” Keep the dot on the left
+The dot answers “who?” and the bars answer “how loud?” Never add a dot to indicate how a take started.
+VoiceOver still distinguishes Asking and Dictating. Only the wake phrase plays a tone. Keep the dot on the left
 for input, on the right for output. The dash opens into seven bars as the 27 × 16 pt
 resting capsule grows to 72 × 30 pt. The 80 × 38 pt reply leaves room around the bars.
 Keep the rhythm visible without a counter, record button, speaker glyph or text label.

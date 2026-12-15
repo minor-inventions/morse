@@ -11,7 +11,7 @@ struct VoiceFace: View {
 
     private var resting: Bool { face == .mark }
     private var playback: Bool { face == .speaking }
-    private var asking: Bool { face == .voice && model.asking }
+    private var askingForAccessibility: Bool { face == .voice && model.asking }
     private var size: CGSize {
         if resting { return Look.Voice.resting }
         return playback ? Look.Voice.speaking : Look.Voice.listening
@@ -25,9 +25,6 @@ struct VoiceFace: View {
                 .fill(.white)
                 .frame(width: resting ? 2.35 : 5, height: resting ? 2.35 : 5)
                 .offset(x: resting ? -4.25 : playback ? 19 : -19)
-            if asking {
-                Circle().fill(.white).frame(width: 4, height: 4).offset(x: -26)
-            }
             ForEach(model.levels.indices, id: \.self) { index in
                 let level = model.levels[index]
                 // Keep the cell fixed while the dash expands. A 50 ms sample
@@ -56,7 +53,7 @@ struct VoiceFace: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Finish")
-                .accessibilityHint(asking ? "Finish asking your question" : "Finish dictating")
+                .accessibilityHint(askingForAccessibility ? "Finish asking your question" : "Finish dictating")
             }
         }
         .frame(width: size.width, height: size.height)
@@ -75,7 +72,7 @@ struct VoiceFace: View {
         if resting { return "Morse" }
         if playback { return "Morse is speaking" }
         if pill == .followUp { return "Morse is listening for a follow-up" }
-        if asking {
+        if askingForAccessibility {
             return pill == .handsFree
                 ? "Morse is listening for a question hands-free" : "Morse is listening for a question"
         }
