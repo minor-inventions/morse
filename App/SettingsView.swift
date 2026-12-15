@@ -140,9 +140,9 @@ struct ShortcutField: View {
     @Binding var shortcut: Shortcut?
     let monitor: KeyMonitor
     /// Why a new shortcut can't be used (the other action's key, one of macOS's), or nil.
-    var refuse: (Shortcut) -> String? = { _ in nil }
-    /// Settings lines the fields up; the setup screen's narrow page doesn't.
-    var minWidth: CGFloat? = Look.shortcutWidth
+    let refuse: (Shortcut) -> String?
+
+    /// Only page headers offer presets alongside direct recording.
     struct Quick {
         let action: Action
         let title: String
@@ -158,32 +158,26 @@ struct ShortcutField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             let label = recording ? "Press keys…" : shortcut?.label ?? "Click to set"
-            if let quick {
-                HStack(spacing: 0) {
-                    Button {
-                        recording ? stop() : start()
-                    } label: {
-                        Text(label)
-                            .lineLimit(1)
-                            .padding(.horizontal, Look.Space.x8)
-                            .frame(minHeight: Look.Space.x24)
-                            .contentShape(.rect)
-                    }
-                    .accessibilityLabel("Record " + quick.title)
-                    .accessibilityValue(label)
-                    .help(recording ? "Press a shortcut or Escape to cancel" : "Click to record " + quick.title)
-                    VerticalHairline().frame(height: Look.Space.x12)
-                    suggestions(quick)
-                }
-                .buttonStyle(.plain)
-                .modifier(KeySurface())
-            } else {
+            HStack(spacing: 0) {
                 Button {
                     recording ? stop() : start()
                 } label: {
-                    Text(label).frame(minWidth: minWidth)
+                    Text(label)
+                        .lineLimit(1)
+                        .padding(.horizontal, Look.Space.x8)
+                        .frame(minWidth: quick == nil ? Look.shortcutWidth : nil, minHeight: Look.Space.x24)
+                        .contentShape(.rect)
+                }
+                .accessibilityLabel("Record " + (quick?.title ?? "shortcut"))
+                .accessibilityValue(label)
+                .help(recording ? "Press a shortcut or Escape to cancel" : "Click to record a shortcut")
+                if let quick {
+                    VerticalHairline().frame(height: Look.Space.x12)
+                    suggestions(quick)
                 }
             }
+            .buttonStyle(.plain)
+            .modifier(KeySurface())
             if let refusal {
                 Text(refusal)
                     .font(Look.callout)
