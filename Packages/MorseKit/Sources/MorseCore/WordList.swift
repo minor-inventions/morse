@@ -83,17 +83,26 @@ public struct WordList: Hashable, Sendable {
             let right = b.said.count
             return left == right ? a.said < b.said : left > right
         }
-        // Only sort phrases that could start here. A written period can stand for "dot".
+        // Only sort phrases that can start here. A period can stand for "dot".
         let starts = Set(words.map(\.text)).union(["dot"])
-        let phrases = entries.map { (entry: $0, said: $0.said.split(separator: " ").map(String.init)) }
-        let candidates = phrases.filter { starts.contains($0.said.first ?? "") }
-            .sorted { precedes($0.entry, $1.entry) }
-
-        // Said words a model wrote as one ("PyTest" for "py test", "GHPR" for "g h p r"):
-        // only words with a capital inside, so English ("attest") is never read as code.
-        let joined = Dictionary(
-            phrases.lazy.filter { $0.said.count > 1 }.map { ($0.said.joined(), $0.entry) },
-            uniquingKeysWith: { precedes($0, $1) ? $0 : $1 })
+        // "PyTest", "GHPR" and "appmodel.swift" can match words run together.
+        // Ordinary prose needs no second index of the whole dictionary.
+        let canJoin = words.contains { word in
+            text[word.gapStart..<word.range.lowerBound] == "."
+                || text[word.range].dropFirst().contains(where: \.isUppercase)
+        }
+        var candidates: [(entry: Entry, said: [Substring])] = []
+        var joined: [String: Entry] = [:]
+        for entry in entries {
+            let said = entry.said.split(separator: " ")
+            if let first = said.first, starts.contains(String(first)) { candidates.append((entry, said)) }
+            if canJoin, said.count > 1 {
+                let key = said.joined()
+                if let previous = joined[key], precedes(previous, entry) { continue }
+                joined[key] = entry
+            }
+        }
+        candidates.sort { precedes($0.entry, $1.entry) }
 
         var spans: [Range<Int>] = []
         var out = ""
@@ -233,7 +242,7 @@ public struct WordList: Hashable, Sendable {
 
     /// Whether `said` matches the transcript's words starting at word `first`.
     /// "dot" matches the word "dot" or a "." the model wrote between words.
-    private static func match(_ said: [String], written: String, at first: Int, in words: [Word], text: String)
+    private static func match(_ said: [Substring], written: String, at first: Int, in words: [Word], text: String)
         -> Match?
     {
         var index = first
