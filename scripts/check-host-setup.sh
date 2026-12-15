@@ -121,7 +121,7 @@ else
         launchctl print gui/$uid >/dev/null 2>&1 || { echo "nobody is logged in"; exit 1; }
         d=$(mktemp -d "$HOME/morse-check/sign-test.XXXXXX") || exit 1
         cp /usr/bin/true "$d/true"
-        label=fyi.morse.check.sign-test
+        label=fyi.savi.morse.check.sign-test
         plutil -create xml1 "$d/job.plist" &&
             plutil -insert Label -string $label "$d/job.plist" &&
             plutil -insert ProgramArguments -array "$d/job.plist" &&

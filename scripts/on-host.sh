@@ -55,8 +55,14 @@ main() {
         snapshots)
             fetch_to=${args[0]:?usage: just snapshots <folder> [NAME=VALUE...]}
             fetch_from=snapshots/
-            # MORSE_SNAPSHOT_* settings from the environment go along (paths in the repo).
-            command="$(snapshot_env)just _snapshots-here \"\$MORSE_HOST_OUT/snapshots\"$(quote "${args[@]:1}")"
+            # MORSE_SNAPSHOT_* settings from the environment go along. A path in this
+            # checkout becomes the same path in the host's; one outside it isn't there.
+            local env
+            env=$(snapshot_env) || {
+                echo "snapshots: a MORSE_SNAPSHOT_* path is outside this checkout, so running on this Mac"
+                run_here
+            }
+            command="${env}just _snapshots-here \"\$MORSE_HOST_OUT/snapshots\"$(quote "${args[@]:1}")"
             ;;
         live-test)
             command="just _live-test-here"
@@ -64,16 +70,21 @@ main() {
             for ((i = 0; i < ${#args[@]}; i++)); do
                 if [[ ${args[i]} == --json ]] && ((i + 1 < ${#args[@]})); then
                     fetch_to=${args[i + 1]}
-                    fetch_from=live-test.json
-                    command+=' --json "$MORSE_HOST_OUT/live-test.json"'
                     i=$((i + 1))
+                elif [[ ${args[i]} == --json=* ]]; then
+                    fetch_to=${args[i]#--json=}
                 else
                     command+=$(quote "${args[i]}")
+                    continue
                 fi
+                fetch_from=live-test.json
+                command+=' --json "$MORSE_HOST_OUT/live-test.json"'
             done
             ;;
         install)
-            command="just _install-build && ditto .build/xcode-release/Build/Products/Release/Morse.app \"\$MORSE_HOST_OUT/Morse.app\" && just _install-app .build/xcode-release/Build/Products/Release/Morse.app$(quote ${args[@]+"${args[@]}"})"
+            # Build, keep a copy for this Mac, then install there. The host's install is
+            # recorded, not fatal: this Mac still gets the build if it fails there.
+            command="just _install-build && ditto .build/xcode-release/Build/Products/Release/Morse.app \"\$MORSE_HOST_OUT/Morse.app\" && { just _install-app .build/xcode-release/Build/Products/Release/Morse.app$(quote ${args[@]+"${args[@]}"}); echo \$? >\"\$MORSE_HOST_OUT/installed\"; true; }"
             fetch_from=Morse.app
             fetch_to=.build/host-release/
             ;;
@@ -85,7 +96,14 @@ main() {
     status=$?
     case $status in
         0) ;;
-        255) echo "$recipe: lost $host partway, so running on this Mac"; run_here ;;
+        255)
+            if [[ $recipe == install ]]; then
+                echo "install: lost $host partway (it may have installed its own build), so building and installing on this Mac"
+            else
+                echo "$recipe: lost $host partway, so running on this Mac"
+            fi
+            run_here
+            ;;
         75) echo "$recipe: $host couldn't run it (above), so running on this Mac"; run_here ;;
         *) exit $status ;;
     esac
@@ -96,6 +114,7 @@ main() {
             live-test) mkdir -p "$(dirname "$fetch_to")" ;;
             install) rm -rf .build/host-release && mkdir -p .build/host-release ;; # no stale files in the bundle
         esac
+        [[ $recipe == install ]] && host_installed=$(ssh "${host_ssh_opts[@]}" "$host" "cat $host_dir/out/$host_id/installed" 2>/dev/null)
         if ! host_fetch "$fetch_from" "$fetch_to"; then
             echo "$recipe: couldn't copy $fetch_from back from $host" >&2
             exit 1
@@ -105,7 +124,17 @@ main() {
 
     if [[ $recipe == install ]]; then
         just _install-app .build/host-release/Morse.app ${args[@]+"${args[@]}"} || exit 1
-        echo "install: the same build of ${commit:0:8} on $host and this Mac"
+        here_hash=$(shasum -a 256 /Applications/Morse.app/Contents/MacOS/Morse | cut -c1-12)
+        if [[ ${host_installed:-1} != 0 ]]; then
+            echo "install: installed here ($here_hash), but not on $host (its install step failed, above)"
+            exit 1
+        fi
+        there_hash=$(ssh "${host_ssh_opts[@]}" "$host" "shasum -a 256 /Applications/Morse.app/Contents/MacOS/Morse" | cut -c1-12)
+        if [[ $here_hash != "$there_hash" ]]; then
+            echo "install: the two Macs have different builds ($here_hash here, ${there_hash:-unknown} on $host)" >&2
+            exit 1
+        fi
+        echo "install: the same build of ${commit:0:8} on $host and this Mac ($here_hash)"
     fi
 }
 
@@ -116,8 +145,16 @@ quote() {
 }
 
 snapshot_env() {
-    local name
-    for name in $(compgen -e | grep '^MORSE_SNAPSHOT'); do printf '%s=%q ' "$name" "${!name}"; done
+    local name value
+    for name in $(compgen -e | grep '^MORSE_SNAPSHOT'); do
+        value=${!name}
+        if [[ $value == "$root"/* ]]; then
+            value=${value#"$root"/}
+        elif [[ $value == /* ]]; then
+            return 1
+        fi
+        printf '%s=%q ' "$name" "$value"
+    done
 }
 
 run_here() {

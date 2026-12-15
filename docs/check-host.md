@@ -78,13 +78,15 @@ The first check on the host builds from scratch; later ones are incremental.
 
 - `run` builds Debug and opens Morse on the host, in your login session there.
 - `snapshots <folder>` takes them on the host and copies the files back into `<folder>`.
-  `MORSE_SNAPSHOT_*` settings in the environment go along.
+  `MORSE_SNAPSHOT_*` settings in the environment go along; one naming a folder outside the
+  checkout keeps the snapshots here.
 - `live-test` runs on the host, taking over its keyboard, not this Mac's. `--json <file>` is
   copied back to `<file>`.
 - `install` builds Release once, on the host, installs it there, then copies the same app
   here and installs it (quit, swap, open; each Mac under its own app lock). It prints the
-  binary's hash on each Mac. If the host doesn't answer, it says it skipped it and builds and
-  installs here only.
+  binary's hash on each Mac and fails if they differ. If the host doesn't answer, it says it
+  skipped it and builds and installs here only; if the host's own install fails, this Mac
+  still gets the build, and it says the host didn't.
 
 `--here` runs any of them on this Mac, as before; so does having no check host. If the host
 doesn't answer, they run here and say so.
@@ -99,10 +101,14 @@ microphone allowed, accessibility allowed".
 
 Here the live test gets Accessibility from your terminal. On the host there is none, so
 `.build/live-test` is signed (as `fyi.savi.morse.live-test`) and runs as its own launchd
-job, and macOS asks Accessibility of it. The first run on the host fails with "This needs
-Accessibility" and puts it in the list. Once, on the host: System Settings → Privacy &
-Security → Accessibility, turn on `live-test`, and `Morse` too. The grant outlasts rebuilds
-because the signature stays the same.
+job, and macOS asks Accessibility of it. The first run on the host stops with "This needs
+Accessibility", before it presses anything. Once, on the host: System Settings → Privacy &
+Security → Accessibility, turn on `live-test` and `Morse`. If `live-test` isn't in the list,
+click +, press ⌘⇧G, paste `~/morse-check/worktree/.build/live-test` and choose it. The grant
+outlasts rebuilds because the signature stays the same.
+
+`live-test-release` and `just scoreboard --live` stay on this Mac, so the scoreboard's
+numbers keep coming from one machine.
 
 ## Signing
 

@@ -78,7 +78,7 @@ echo $$ >"$lock/pid"
 echo "$who" >"$lock/who"
 owned=1
 # A runner that was killed outright may have left its check running.
-launchctl bootout "gui/$(id -u)/fyi.morse.check" 2>/dev/null
+launchctl bootout "gui/$(id -u)/fyi.savi.morse.check" 2>/dev/null
 
 # Exactly <commit>: tracked files as committed, untracked files gone, ignored build
 # products (.build, Morse.xcodeproj) kept for an incremental build. Housekeeping first:
@@ -109,7 +109,7 @@ if ! launchctl print "gui/$uid" >/dev/null 2>&1; then
     echo "check host: nobody is logged in on $host, so the signing key can't be used"
     exit 75
 fi
-label=fyi.morse.check
+label=fyi.savi.morse.check
 log="$lock/output.log"
 status_file="$lock/status"
 plist="$lock/job.plist"
@@ -153,11 +153,16 @@ status=$(cat "$status_file")
 
 rmdir "$out" 2>/dev/null # nothing left for the caller
 
-# A build that failed only because codesign couldn't use the signing key is the host's
-# problem, not the commit's.
-if ((status != 0)) && [[ -n $(find .build/check/build.log -newer "$plist" 2>/dev/null) ]] && grep -qE 'errSecInternalComponent|User interaction is not allowed|The specified item could not be found in the keychain' .build/check/build.log 2>/dev/null; then
-    echo "check host: codesign couldn't use the signing key on $host."
-    echo "  Fix it once on that Mac: docs/check-host.md, \"Signing\"."
-    exit 75
+# A build that failed because codesign couldn't use the signing key is the host's problem,
+# not the commit's. The command's own output says so, or a check's build log does.
+signing='errSecInternalComponent|User interaction is not allowed|The specified item could not be found in the keychain'
+if ((status != 0)); then
+    build_log=""
+    [[ -n $(find .build/check/build.log -newer "$plist" 2>/dev/null) ]] && build_log=.build/check/build.log
+    if grep -qE "$signing" "$log" $build_log 2>/dev/null; then
+        echo "check host: codesign couldn't use the signing key on $host."
+        echo "  Fix it once on that Mac: docs/check-host.md, \"Signing\"."
+        exit 75
+    fi
 fi
 exit "$status"

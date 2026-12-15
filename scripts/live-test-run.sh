@@ -13,10 +13,12 @@ if [[ -z ${MORSE_HOST_OUT:-} ]]; then
     exec .build/live-test "$@"
 fi
 
-codesign --force -s "Apple Development" -i fyi.savi.morse.live-test .build/live-test || exit 1
+# The first Apple Development identity: by its hash, as a name can match several.
+identity=$(security find-identity -v -p codesigning | sed -n 's/^ *[0-9]*) \([0-9A-F]\{40\}\) "Apple Development: .*/\1/p' | head -1)
+codesign --force -s "${identity:?no Apple Development identity on $(hostname -s)}" -i fyi.savi.morse.live-test .build/live-test || exit 1
 
 uid=$(id -u)
-label=fyi.morse.live-test
+label=fyi.savi.morse.live-test
 dir=$(mktemp -d "$MORSE_HOST_OUT/live-test-job.XXXXXX")
 plist="$dir/job.plist"
 plutil -create xml1 "$plist" &&
@@ -37,13 +39,16 @@ trap 'launchctl bootout "gui/$uid/$label" 2>/dev/null; rm -rf "$dir"' EXIT
 launchctl bootstrap "gui/$uid" "$plist" || exit 1
 tail -n +1 -f "$dir/output.log" &
 tailer=$!
-# Running until launchd says it has exited at least once.
+# Running until launchd says it ran and isn't running now: an exit code, or a signal.
 status=""
 while [[ -z $status ]]; do
     sleep 1
-    info=$(launchctl print "gui/$uid/$label" 2>/dev/null) || break
-    if [[ $info != *"state = running"* ]] && [[ $info =~ last\ exit\ code\ =\ ([0-9]+) ]]; then
+    info=$(launchctl print "gui/$uid/$label" 2>/dev/null) || { status=1; break; }
+    [[ $info == *"state = running"* ]] && continue
+    if [[ $info =~ last\ exit\ code\ =\ ([0-9]+) ]]; then
         status=${BASH_REMATCH[1]}
+    elif [[ $info =~ runs\ =\ [1-9] ]]; then
+        status=1 # ended by a signal
     fi
 done
 sleep 1
