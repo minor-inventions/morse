@@ -109,10 +109,11 @@ with no app identifier.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 In **Assistant**, this copies the answer if available. Right-click for **Copy question**.
-The same seven bars follow your voice as you talk and Morse’s voice as it answers.
-One dot sits on the left whether you dictate, use the Ask shortcut or say “Hey Jarvis.”
-When Morse answers, the dot moves to the right.
-Only Morse’s voice lights the rim. In hands-free mode, hover to reveal **Finish**.
+When you dictate or ask a question, the dot beside Morse’s face opens into seven
+bars that follow your voice. When Morse speaks, three smaller bars inside a
+chat bubble follow the reply. The rim lights up blue unless you use
+**Reduce transparency** or **Increase contrast**.
+In hands-free mode, hover to reveal **Finish**.
 Click the pill or tap your shortcut again to finish.
 Press Esc to end the conversation.
 
@@ -250,9 +251,10 @@ to share the new window. Esc ends the guide. It also ends after five minutes idl
 
 Questions asked one after another are a conversation: Morse remembers the last six questions
 and what you heard of its answers, in memory only, until the conversation ends. With the wake
-word on, the mic stays open for 8 seconds after each answer (the pill keeps its shape, with
-the voice bars dimmed), so you can follow up without the phrase; "thanks", "that's all" or
-"never mind" ends it with no reply, and so does switching to another app or waiting. With the
+word on, the mic stays open for 8 seconds after each answer so you can follow up without
+repeating the phrase. The speech bubble gives way to seven dimmed listening bars.
+Say "thanks", "that's all" or "never mind" to end the conversation without a reply.
+Switching to another app or waiting also ends it. With the
 wake word off, press ⌥⇧Space within those 8 seconds to follow up. A board or page stays up
 while the conversation lasts, and a follow-up can add to it. During a conversation Morse
 takes its own voice out of what the mic hears, so the wake phrase is heard over it. With

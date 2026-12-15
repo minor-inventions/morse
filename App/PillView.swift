@@ -34,7 +34,7 @@ struct PillView: View {
                         .onGeometryChange(for: CGSize.self, of: \.size) { [face = stage.face] new in
                             fit(new, face: face)
                         }
-                        .id(stage.face == .mark ? Pill.Face.voice : stage.face)
+                        .id(stage.face.transitionID)
                         .transition(.pillFace(model.motion))
                 }
                 .frame(

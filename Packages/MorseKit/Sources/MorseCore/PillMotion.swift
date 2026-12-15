@@ -18,8 +18,17 @@ extension Pill {
         case voice
         /// The three dots: transcribing, and a slow cleanup with its model's name.
         case dots
+        /// A chat bubble beside the companion for the duration of a spoken answer.
         case speaking
         case problem, hint, download
+
+        /// Faces that move the same companion in place share a view between states.
+        public var transitionID: Face {
+            switch self {
+            case .mark, .speaking: .voice
+            default: self
+            }
+        }
     }
 
     /// What the capsule is filled with.

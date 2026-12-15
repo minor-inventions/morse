@@ -31,8 +31,9 @@ so far is revealed as the capsule grows, rather than spilling out.
 
 Faces are grouped so that states which are close share one: holding the key and
 hands-free are both **voice**, so a quick tap (which starts as a hold and turns into
-hands-free when you let go) keeps the same bars and size. The mark shares its view identity with listening.
-As the pill grows, the companion fades and seven bars spread out from behind its face.
+hands-free when you let go) keeps the same bars and size. The mark, listening and speaking share one view.
+The idle dot becomes the middle bar. Three more open on either side of it as the
+companion moves to the right. Cancelling folds the bars back into the same dot.
 Transcribing and a slow cleanup are both **dots**.
 
 ## Should it move at all?
@@ -75,7 +76,7 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 |---|---|---|
 | idle → listening (key held) | the faint mark darkens and grows into the voice bars | grow |
 | idle → hands-free (wake word, or clicking the pill) | the same size as a hold | grow |
-| listening → hands-free (a quick tap: let go) | the bars and the left dot stay in place | no resize |
+| listening → hands-free (a quick tap: let go) | the bars and the companion stay in place | no resize |
 | listening or hands-free → working (let go, or finish) | the bars fade to the companion with three dots as the capsule narrows | change shape |
 | working → cleaning (cleanup slower than 1.5 s) | the dots stay; the capsule widens for the model's name | change shape |
 | working → idle, pasted | the dots fade to the bright mark as the capsule narrows to the mark's size, still dark; after 450 ms the capsule and mark dim to idle over 300 ms | change shape, then ease |
@@ -109,10 +110,11 @@ fade (150 ms in, 100 ms out, plain ease). No scale, no blur, no gliding bars.
 
 ## The assistant
 
-Waiting uses the working dots. When playback starts, the same capsule grows to fit
-the dot on the right and seven bars driven by the current sentence at 20 Hz. The stationary halo follows the whole
-rim. It indicates playback, with no simulated microphone levels. An interruption
-moves directly to the next face. A follow-up uses the listening bars.
+Waiting uses the working dots. When Morse speaks, three bars inside a chat
+bubble follow the reply. They settle into dots between words. The bubble
+stays to the left of the companion. A steady blue halo follows the rim unless solid
+controls are on. An interruption or follow-up replaces the bubble with
+listening bars and clears the halo without swapping out the companion.
 
 ## Inside the window
 
