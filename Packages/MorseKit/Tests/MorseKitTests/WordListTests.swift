@@ -73,6 +73,11 @@ import Testing
         let list = WordList(parsing: "app model -> AppModel\napp model dot swift -> AppModel.swift")
         #expect(list.spell("Open app model dot swift now.") == "Open AppModel.swift now.")
         #expect(list.spell("The app model is fine.") == "The AppModel is fine.")
+        // The same letters can come from two spellings. Prefer the longest
+        // phrase, breaking ties alphabetically, regardless of file order.
+        let joined = WordList(parsing: "gh p r -> second\ng h pr -> first")
+        #expect(joined.spell("GHPR") == "first")
+        #expect(joined.adding(WordList(parsing: "g h p r -> longest")).spell("GHPR") == "longest")
     }
 
     @Test(

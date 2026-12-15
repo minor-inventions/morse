@@ -59,7 +59,9 @@ public struct WordList: Hashable, Sendable {
 
     /// This list with `other`'s entries added. `other` wins where both say the same thing.
     public func adding(_ other: WordList) -> WordList {
-        WordList(entries: entries + other.entries)
+        if entries.isEmpty { return other }
+        if other.entries.isEmpty { return self }
+        return WordList(entries: entries + other.entries)
     }
 
     /// Replaces said words in a transcript with how they're written. Matches
@@ -75,21 +77,31 @@ public struct WordList: Hashable, Sendable {
         guard !entries.isEmpty else { return Revision(text) }
         let words = Self.words(in: text)
         guard !words.isEmpty else { return Revision(text) }
-        var spans: [Range<Int>] = []
         // Longest first, so "app model dot swift" wins over "app model".
-        let sorted = entries.map { (entry: $0, said: $0.said.split(separator: " ").map(String.init)) }
-            .sorted { ($0.entry.said.count, $1.entry.said) > ($1.entry.said.count, $0.entry.said) }
+        func precedes(_ a: Entry, _ b: Entry) -> Bool {
+            let left = a.said.count
+            let right = b.said.count
+            return left == right ? a.said < b.said : left > right
+        }
+        // Only sort phrases that could start here. A written period can stand for "dot".
+        let starts = Set(words.map(\.text)).union(["dot"])
+        let phrases = entries.map { (entry: $0, said: $0.said.split(separator: " ").map(String.init)) }
+        let candidates = phrases.filter { starts.contains($0.said.first ?? "") }
+            .sorted { precedes($0.entry, $1.entry) }
 
-        var out = ""
-        var copied = text.startIndex  // text before this is already in `out`
-        var index = 0
         // Said words a model wrote as one ("PyTest" for "py test", "GHPR" for "g h p r"):
         // only words with a capital inside, so English ("attest") is never read as code.
         let joined = Dictionary(
-            sorted.filter { $0.said.count > 1 }.map { ($0.said.joined(), $0.entry) }, uniquingKeysWith: { a, _ in a })
+            phrases.lazy.filter { $0.said.count > 1 }.map { ($0.said.joined(), $0.entry) },
+            uniquingKeysWith: { precedes($0, $1) ? $0 : $1 })
+
+        var spans: [Range<Int>] = []
+        var out = ""
+        var copied = text.startIndex  // text before this is already in `out`
+        var index = 0
         while index < words.count {
             let found =
-                sorted.lazy.compactMap { candidate in
+                candidates.lazy.compactMap { candidate in
                     Self.match(candidate.said, written: candidate.entry.written, at: index, in: words, text: text)
                         .map { (candidate.entry, $0) }
                 }.first ?? Self.joinedMatch(at: index, in: words, text: text, joined: joined)
