@@ -1,24 +1,21 @@
 import Foundation
 
-/// Fixes the user typed in the popover: "mor se" was heard, "Morse" was meant.
-/// Kept in `learned.txt`, the same format as `words.txt`, and read on every
-/// dictation. Only what the user typed and saved is ever written here.
-public struct LearnedWords: WordSource {
-    public let url: URL
+/// Fix a Word, Settings and dictation always use the same two files. Read
+/// both on each take so a correction or an outside edit takes effect at once.
+public struct UserWords: WordSource {
+    public let words: WordFile
+    public let learned: WordFile
 
-    public init(url: URL) {
-        self.url = url
+    public init(folder: URL) {
+        words = WordFile(url: folder.appendingPathComponent("words.txt"))
+        learned = WordFile(url: folder.appendingPathComponent("learned.txt"))
     }
 
-    /// `~/Library/Application Support/Morse/learned.txt`.
-    public static let standard = LearnedWords(
-        url: URL.applicationSupportDirectory.appendingPathComponent("Morse/learned.txt"))
+    public static let standard = UserWords(folder: URL.applicationSupportDirectory.appendingPathComponent("Morse"))
 
-    /// A missing or unreadable file is an empty list: dictation never fails over it.
-    public func load() -> WordList {
-        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return .empty }
-        return WordList(parsing: text)
-    }
+    /// Explicit entries override learned fixes. The pipeline adds its own
+    /// starter list, filtered for the app that will receive the text.
+    public func load() -> WordList { vocabulary().user }
 
     public enum Fix: Equatable, Sendable {
         case spelling(WordList.Entry)
@@ -33,21 +30,22 @@ public struct LearnedWords: WordSource {
         public let learned: WordList
         public let words: WordList
 
-        public var list: WordList { WordList.starter.adding(learned).adding(words) }
+        fileprivate var user: WordList { learned.adding(words) }
+        public var list: WordList { WordList.starter.adding(user) }
 
         public func fix(heard: String, written: String, replacing selection: String? = nil) -> Fix {
-            let said = LearnedWords.said(heard)
+            let said = UserWords.said(heard)
             let written = written.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !said.isEmpty, !written.isEmpty, !written.contains(where: \.isNewline) else { return .invalid }
             if let override = words.entries.first(where: { $0.said == said }) {
                 return .overridden(override.written)
             }
-            let original = LearnedWords.phrase(heard)
+            let original = UserWords.phrase(heard)
             let current = list.revise(original)
             if current.text == written {
                 // Undoing a later rule ("PR" → "p r") needs a spelling span
                 // even when the spelling stage alone would leave the text intact.
-                guard current.changes.isEmpty, let selection, LearnedWords.phrase(selection) != written else {
+                guard current.changes.isEmpty, let selection, UserWords.phrase(selection) != written else {
                     return .unchanged
                 }
             }
@@ -58,24 +56,24 @@ public struct LearnedWords: WordSource {
         }
     }
 
-    public func vocabulary(words: any WordSource) -> Vocabulary {
-        Vocabulary(learned: load(), words: words.load())
+    public func vocabulary() -> Vocabulary {
+        Vocabulary(learned: learned.load(), words: words.load())
     }
 
     /// A literal spelling can be a real correction ("use state" instead of
     /// "useState"). Confirm the saved phrase through the same matcher.
     @discardableResult
     public func learn(
-        heard: String, written: String, words: any WordSource = WordList.empty, replacing selection: String? = nil
+        heard: String, written: String, replacing selection: String? = nil
     ) throws -> Fix {
-        let before = vocabulary(words: words)
+        let before = vocabulary()
         let fix = before.fix(heard: heard, written: written, replacing: selection)
         guard case .spelling(let entry) = fix else { return fix }
-        try WordFile(url: url).update { document in
+        try learned.update { document in
             if document.text.isEmpty { document = WordDocument(parsing: Self.header) }
             try document.set(entry)
         }
-        let after = vocabulary(words: words)
+        let after = vocabulary()
         guard after.learned.entries.contains(entry), after.list.matches(entry, in: Self.phrase(heard)) else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -85,7 +83,7 @@ public struct LearnedWords: WordSource {
     /// Removes the fix for `heard`, if there is one.
     public func forget(heard: String) throws {
         let said = Self.said(heard)
-        try WordFile(url: url).update { $0.remove(said: said) }
+        try learned.update { $0.remove(said: said) }
     }
 
     private static func isWord(_ c: Character) -> Bool {
@@ -144,7 +142,7 @@ extension WordList {
             matches = entries.filter { $0.written == written }
         }
         guard let entry = matches.first else {
-            let phrase = LearnedWords.phrase(selection)
+            let phrase = UserWords.phrase(selection)
             return (phrase, phrase)
         }
         return (matches.count == 1 ? entry.said : nil, entry.written)

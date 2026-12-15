@@ -9,10 +9,6 @@ private let evals = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("evals")
 
-private func scratchFolder() -> URL {
-    FileManager.default.temporaryDirectory.appendingPathComponent("morse-sitting-\(UUID().uuidString)")
-}
-
 /// 100 ms slices: `loud` for speech, `room` for quiet.
 private let loud: Float = 0.05
 private let room: Float = 0.003
@@ -28,9 +24,12 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
 }
 
 @Suite struct SittingTests {
+    private let scratch = TestFolder()
+    private var recordings: Recordings { Recordings(folder: scratch.url) }
+
     @Test("One sitting records the dictation prompts, the questions and the messy dictations, in that order")
     func threeParts() throws {
-        let sitting = try Sitting.standard(evals: evals, recordings: Recordings(folder: scratchFolder()))
+        let sitting = try Sitting.standard(evals: evals, recordings: recordings)
         #expect(sitting.parts.map(\.name) == ["synthetic", "questions", "messy"])
         #expect(sitting.parts[0].prompts.count == 30)
         #expect(sitting.parts[1].prompts.count == 40)
@@ -39,13 +38,13 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
 
     @Test("Questions stop by themselves after a quiet stretch, so the clip keeps the real pause after the last word")
     func questionsStopThemselves() throws {
-        let sitting = try Sitting.standard(evals: evals, recordings: Recordings(folder: scratchFolder()))
+        let sitting = try Sitting.standard(evals: evals, recordings: recordings)
         #expect(sitting.parts.map(\.stop) == [.key, .quiet, .key])
     }
 
     @Test("The dictation clips stay where `just eval --mine` reads them; the others get their own folders")
     func folders() throws {
-        let root = Recordings(folder: scratchFolder())
+        let root = recordings
         let sitting = try Sitting.standard(evals: evals, recordings: root)
         #expect(sitting.parts[0].recordings.folder.path == root.folder.path)
         #expect(sitting.parts[1].recordings.folder.path == root.folder.appendingPathComponent("questions").path)
@@ -55,7 +54,7 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
 
     @Test("Every prompt in the sitting has its own id, so `--redo <id>` finds one clip")
     func uniqueIDs() throws {
-        let sitting = try Sitting.standard(evals: evals, recordings: Recordings(folder: scratchFolder()))
+        let sitting = try Sitting.standard(evals: evals, recordings: recordings)
         let ids = sitting.parts.flatMap { $0.prompts.map(\.id) }
         #expect(Set(ids).count == ids.count)
         let found = try #require(sitting.find("ask-so-if-i"))
@@ -65,7 +64,7 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
 
     @Test("The whole sitting is estimated under 15 minutes")
     func fitsInFifteenMinutes() throws {
-        let sitting = try Sitting.standard(evals: evals, recordings: Recordings(folder: scratchFolder()))
+        let sitting = try Sitting.standard(evals: evals, recordings: recordings)
         #expect(sitting.estimatedMinutes <= 15)
         #expect(sitting.estimatedMinutes >= 8)
     }
@@ -92,8 +91,6 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
 
     @Test("A recorded prompt keeps its pause mark and cleanup label, and the list keeps the set's place")
     func savedFieldsSurvive() throws {
-        let recordings = Recordings(folder: scratchFolder())
-        defer { try? FileManager.default.removeItem(at: recordings.folder) }
         var prompt = Prompt(
             id: "ask-how-do-i", say: "Hey Jarvis, how do I… get this in?", audio: nil,
             expected: "How do I get this in?",

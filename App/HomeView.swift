@@ -103,7 +103,7 @@ struct HomeView: View {
         .background(Look.surface)
         .foregroundStyle(Look.ink)
         // Dictionary is a page of this window: coming back here reads the file again.
-        .task { hasOwnWords = !AppDefaults.words.load().entries.isEmpty }
+        .task { hasOwnWords = !AppDefaults.dictionary.words.load().entries.isEmpty }
         .task(id: copyRevision) {
             guard copied != nil else { return }
             do { try await Task.sleep(for: .seconds(1.5)) } catch { return }

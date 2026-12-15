@@ -4,16 +4,20 @@ import Testing
 @testable import MorseCore
 
 @Suite struct WordDocumentTests {
-    private func scratchFile(_ name: String = "words.txt") -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("morse-tests-\(UUID().uuidString)")
-            .appendingPathComponent(name)
-    }
+    private let scratch = TestFolder()
+    private var dictionary: UserWords { UserWords(folder: scratch.url) }
 
-    @Test("The editor sees the same words dictation does")
+    @Test("The editor recognises every spelling dictation reads, including duplicates")
     func entriesMatchTheList() {
         let text = "# notes\nuse effect -> useEffect\nnot an entry\nUse  State → useState\nuse effect -> UseEffect\n"
-        #expect(WordDocument(parsing: text).entries == WordList(parsing: text).entries)
+        var document = WordDocument(parsing: text)
+        let list = WordList(parsing: text)
+        #expect(list.entries.map(\.written) == ["useState", "UseEffect"])
+        for entry in list.entries {
+            #expect(throws: WordDocument.Taken.self) { try document.add(entry) }
+            document.remove(said: entry.said)
+        }
+        #expect(document.text == "# notes\nnot an entry\n")
     }
 
     @Test("Reading and writing back changes nothing")
@@ -55,7 +59,7 @@ import Testing
         var document = WordDocument(parsing: "# notes\nuse effect -> A\nx -> y\nUse Effect → B\n")
         document.remove(said: "use effect")
         #expect(document.text == "# notes\nx -> y\n")
-        #expect(document.entries == [WordList.Entry(said: "x", written: "y")])
+        #expect(WordList(parsing: document.text).entries == [WordList.Entry(said: "x", written: "y")])
     }
 
     @Test(
@@ -75,7 +79,6 @@ import Testing
     func crlf() throws {
         let text = "# notes\r\nuse effect -> useEffect\r\nx -> y\r\n"
         var document = WordDocument(parsing: text)
-        #expect(document.entries == WordList(parsing: text).entries)
         #expect(document.text == text)
         try document.set(WordList.Entry(said: "g h", written: "gh"))
         document.remove(said: "x")
@@ -109,27 +112,27 @@ import Testing
 
     @Test("A file that can't be read is never overwritten")
     func unreadable() throws {
-        let url = scratchFile()
+        let url = dictionary.words.url
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let bytes = Data([0x61, 0x20, 0x2D, 0x3E, 0x20, 0xFF, 0xFE, 0x0A])  // not UTF-8
         try bytes.write(to: url)
         #expect(throws: (any Error).self) {
-            try WordFile(url: url).update { try $0.set(WordList.Entry(said: "g h", written: "gh")) }
+            try dictionary.words.update { try $0.set(WordList.Entry(said: "g h", written: "gh")) }
         }
         #expect(try Data(contentsOf: url) == bytes)
     }
 
     @Test("Removing from a missing file doesn't create it")
     func removeFromMissing() throws {
-        let url = scratchFile("learned.txt")
-        try WordFile(url: url).update { $0.remove(said: "x") }
+        let url = dictionary.learned.url
+        try dictionary.learned.update { $0.remove(said: "x") }
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
     @Test("Saving through the file keeps what the editor didn't touch")
     func fileUpdate() throws {
-        let url = scratchFile()
-        let file = WordFile(url: url)
+        let url = dictionary.words.url
+        let file = dictionary.words
         try file.createIfMissing()
         let before = try String(contentsOf: url, encoding: .utf8)
 
@@ -138,21 +141,5 @@ import Testing
         let after = try String(contentsOf: url, encoding: .utf8)
         #expect(after == before + "fluid audio -> FluidAudio\n")
         #expect(file.load().spell("fluid audio") == "FluidAudio")
-    }
-
-    @Test("A missing file reads as an empty document")
-    func missingFile() {
-        #expect(WordFile(url: scratchFile()).document().entries.isEmpty)
-    }
-
-    @Test("Removing a learned word takes it out of learned.txt and leaves the rest")
-    func removeLearned() throws {
-        let learned = LearnedWords(url: scratchFile("learned.txt"))
-        try learned.learn(heard: "fluid audio", written: "FluidAudio")
-        try learned.learn(heard: "morse", written: "Morse")
-
-        try learned.forget(heard: "fluid audio")
-
-        #expect(learned.load().entries == [WordList.Entry(said: "morse", written: "Morse")])
     }
 }

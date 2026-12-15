@@ -332,10 +332,6 @@ public struct WordFile: WordSource {
         self.url = url
     }
 
-    /// `~/Library/Application Support/Morse/words.txt`.
-    public static let standard = WordFile(
-        url: URL.applicationSupportDirectory.appendingPathComponent("Morse/words.txt"))
-
     /// A missing or unreadable file is an empty list: dictation never fails over it.
     public func load() -> WordList {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return .empty }
@@ -358,27 +354,4 @@ public struct WordFile: WordSource {
         # app model dot swift -> AppModel.swift
 
         """
-}
-
-/// Several sources read together. Later sources win where two say the same thing.
-public struct WordSources: WordSource {
-    public let sources: [any WordSource]
-
-    public init(_ sources: [any WordSource]) {
-        self.sources = sources
-    }
-
-    /// The starter list, then fixes learned in the popover, then the user's own
-    /// file, which wins over both.
-    public static let standard = WordSources([WordList.starter, user()])
-
-    /// The user's words: learned fixes, then their word file. The file wins a clash,
-    /// because it's what they wrote down on purpose.
-    public static func user(words: WordFile = .standard, learned: LearnedWords = .standard) -> WordSources {
-        WordSources([learned, words])
-    }
-
-    public func load() -> WordList {
-        sources.reduce(WordList.empty) { $0.adding($1.load()) }
-    }
 }

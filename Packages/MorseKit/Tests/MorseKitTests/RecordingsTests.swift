@@ -11,11 +11,10 @@ private func prompt(_ id: String, expected: String = "Run just check.", codeWord
     Prompt(id: id, say: expected.lowercased(), audio: nil, expected: expected, codeWords: codeWords)
 }
 
-private func scratchFolder() -> URL {
-    FileManager.default.temporaryDirectory.appendingPathComponent("morse-recordings-\(UUID().uuidString)")
-}
-
 @Suite struct RecordingsTests {
+    private let scratch = TestFolder()
+    private var recordings: Recordings { Recordings(folder: scratch.url) }
+
     @Test("Recordings live in Morse's Application Support folder, outside the repo")
     func standardFolder() {
         let folder = Recordings.standard.folder.path
@@ -24,8 +23,6 @@ private func scratchFolder() -> URL {
 
     @Test("A recorded clip goes through the same pipeline and scoring as the synthetic set")
     func recordedClipRunsThroughPipeline() async throws {
-        let recordings = Recordings(folder: scratchFolder())
-        defer { try? FileManager.default.removeItem(at: recordings.folder) }
         try recordings.save(testTone, for: prompt("just-check"))
 
         let set = try TestSet.load(recordings.listURL)
@@ -41,8 +38,6 @@ private func scratchFolder() -> URL {
 
     @Test("Only prompts without a clip are left to record, so a session can stop and resume")
     func resume() throws {
-        let recordings = Recordings(folder: scratchFolder())
-        defer { try? FileManager.default.removeItem(at: recordings.folder) }
         let script = [prompt("a"), prompt("b"), prompt("c")]
         #expect(try recordings.toRecord(from: script).map(\.id) == ["a", "b", "c"])
 
@@ -52,8 +47,6 @@ private func scratchFolder() -> URL {
 
     @Test("Recording a prompt again replaces its clip instead of adding a second one")
     func redo() throws {
-        let recordings = Recordings(folder: scratchFolder())
-        defer { try? FileManager.default.removeItem(at: recordings.folder) }
         try recordings.save(testTone, for: prompt("a"))
         try recordings.save(testTone, for: prompt("b"))
         try recordings.save(Array(testTone.prefix(8_000)), for: prompt("a"))
@@ -66,8 +59,6 @@ private func scratchFolder() -> URL {
 
     @Test("Recorded prompts keep the expected text and code words, and point at their clip instead of a voice")
     func listShape() throws {
-        let recordings = Recordings(folder: scratchFolder())
-        defer { try? FileManager.default.removeItem(at: recordings.folder) }
         try recordings.save(
             testTone, for: prompt("app-model", expected: "Open AppModel.swift.", codeWords: ["AppModel.swift"]))
 
@@ -89,7 +80,6 @@ private func scratchFolder() -> URL {
 
     @Test("No recordings yet means an empty list, not an error")
     func emptyAtFirst() throws {
-        let recordings = Recordings(folder: scratchFolder())
         #expect(try recordings.load().prompts.isEmpty)
         #expect(!recordings.exists)
     }

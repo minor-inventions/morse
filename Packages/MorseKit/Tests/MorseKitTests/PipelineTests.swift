@@ -36,6 +36,8 @@ private actor BrokenSpeech: SpeechToText {
 }
 
 @Suite struct PipelineTests {
+    private let scratch = TestFolder()
+
     @Test("Speech comes back as text to paste")
     func pastesWhatWasSaid() async throws {
         let pipeline = Pipeline(speech: FakeSpeech(reply: "Run just check."))
@@ -127,26 +129,22 @@ private actor BrokenSpeech: SpeechToText {
 
     @Test("Editing the word file changes the next dictation, no restart")
     func rereadsWordFile() async throws {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("morse-tests-\(UUID().uuidString)/words.txt")
-        let file = WordFile(url: url)
+        let file = UserWords(folder: scratch.url).words
         try file.createIfMissing()
         let pipeline = Pipeline(speech: FakeSpeech(reply: "fluid audio downloads it"), words: file)
 
         let before = try await pipeline.run(testTone, context: Context(), mode: .dictate)
         #expect(before.outcome == .paste("fluid audio downloads it"))
 
-        try "fluid audio -> FluidAudio\n".write(to: url, atomically: true, encoding: .utf8)
+        try "fluid audio -> FluidAudio\n".write(to: file.url, atomically: true, encoding: .utf8)
         let after = try await pipeline.run(testTone, context: Context(), mode: .dictate)
         #expect(after.outcome == .paste("FluidAudio downloads it"))
     }
 
     @Test("Prepared project names work across pipelines, with the latest user words")
     func preparedProjectNames() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-tests-\(UUID().uuidString)")
-        let file = WordFile(url: folder.appendingPathComponent("words.txt"))
+        let file = UserWords(folder: scratch.url).words
         try file.createIfMissing()
-        defer { try? FileManager.default.removeItem(at: folder) }
         let project = WordList(parsing: "app model dot swift -> AppModel.swift")
         let context = Context(place: .terminal, words: project)
         let model = FakeSpeech(reply: "open app modal dot switch in fluid audio")
@@ -184,9 +182,7 @@ private actor BrokenSpeech: SpeechToText {
 
     @Test("A word added or removed in Settings changes the next dictation")
     func settingsEditsApply() async throws {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("morse-tests-\(UUID().uuidString)/words.txt")
-        let file = WordFile(url: url)
+        let file = UserWords(folder: scratch.url).words
         try file.createIfMissing()
         let pipeline = Pipeline(speech: FakeSpeech(reply: "fluid audio downloads it"), words: file)
 
@@ -208,18 +204,18 @@ private actor BrokenSpeech: SpeechToText {
 }
 
 @Suite struct LearnedFixPipelineTests {
+    private let scratch = TestFolder()
+
     @Test("A fix saved from the popover spells the next dictation")
     func appliesFix() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-tests-\(UUID().uuidString)")
-        let learned = LearnedWords(url: folder.appendingPathComponent("learned.txt"))
-        let words = WordSources.user(words: WordFile(url: folder.appendingPathComponent("words.txt")), learned: learned)
+        let words = UserWords(folder: scratch.url)
         let pipeline = Pipeline(speech: FakeSpeech(reply: "Open mor se and para keet."), words: words)
 
         let before = try await pipeline.run(testTone, context: Context(), mode: .dictate)
         #expect(before.outcome == .paste("Open mor se and para keet."))
 
-        try learned.learn(heard: "mor se", written: "Morse")
-        try learned.learn(heard: "para keet.", written: "Parakeet")
+        try words.learn(heard: "mor se", written: "Morse")
+        try words.learn(heard: "para keet.", written: "Parakeet")
         let after = try await pipeline.run(testTone, context: Context(), mode: .dictate)
         #expect(after.outcome == .paste("Open Morse and Parakeet."))
     }

@@ -23,17 +23,15 @@ import Testing
         }
     }
 
+    private let scratch = TestFolder()
     private let samples = [Float](repeating: 0.1, count: Audio.shortest)
 
     @Test("Fix a Word changes the next take in an editor and preserves prose. An explicit spelling wins in both.")
     func spokenCorrection() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let learned = LearnedWords(url: folder.appendingPathComponent("learned.txt"))
-        let words = WordFile(url: folder.appendingPathComponent("words.txt"))
+        let dictionary = UserWords(folder: scratch.url)
         let spoken = "Do you use state funds for this?"
         let pipeline = Pipeline(
-            speech: Speech(raw: spoken), starter: .starter, words: WordSources.user(words: words, learned: learned))
+            speech: Speech(raw: spoken), starter: .starter, words: dictionary)
         let code = await pipeline.prepare(Context(place: .codeEditor))
         let prose = await pipeline.prepare(Context(place: .prose))
         let editor = try await pipeline.run(samples, prepared: code, mode: .dictate)
@@ -41,15 +39,15 @@ import Testing
         #expect(editor.outcome == .paste("Do you useState funds for this?"))
         #expect(browser.outcome == .paste(spoken))
 
-        let heard = try #require(learned.vocabulary(words: words).list.correction(for: "useState").said)
+        let heard = try #require(dictionary.vocabulary().list.correction(for: "useState").said)
         #expect(heard == "use state")
-        try learned.learn(heard: heard, written: "use state", words: words)
+        try dictionary.learn(heard: heard, written: "use state")
         for prepared in [code, prose] {
             let fixed = try await pipeline.run(samples, prepared: prepared, mode: .dictate)
             #expect(fixed.outcome == .paste(spoken))
         }
 
-        try words.update { try $0.add(.init(said: "use state", written: "StateHook")) }
+        try dictionary.words.update { try $0.add(.init(said: "use state", written: "StateHook")) }
         for prepared in [code, prose] {
             let explicit = try await pipeline.run(samples, prepared: prepared, mode: .dictate)
             #expect(explicit.outcome == .paste("Do you StateHook funds for this?"))

@@ -154,34 +154,27 @@ import Testing
 }
 
 @Suite struct WordFileTests {
-    private func scratchFile() -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("morse-tests-\(UUID().uuidString)")
-            .appendingPathComponent("words.txt")
-    }
+    private let scratch = TestFolder()
+    private var file: WordFile { UserWords(folder: scratch.url).words }
 
     @Test("A missing file is an empty list")
     func missing() {
-        #expect(WordFile(url: scratchFile()).load().entries.isEmpty)
+        #expect(file.load().entries.isEmpty)
     }
 
     @Test("Editing the file changes the next read")
     func rereads() throws {
-        let url = scratchFile()
-        let file = WordFile(url: url)
         try file.createIfMissing()
         #expect(file.load().entries.isEmpty)
 
-        try "fluid audio -> FluidAudio\n".write(to: url, atomically: true, encoding: .utf8)
+        try "fluid audio -> FluidAudio\n".write(to: file.url, atomically: true, encoding: .utf8)
         #expect(file.load().spell("fluid audio") == "FluidAudio")
     }
 
     @Test("Creating the file never overwrites one that's there")
     func keepsExisting() throws {
-        let url = scratchFile()
-        let file = WordFile(url: url)
         try file.createIfMissing()
-        try "fluid audio -> FluidAudio\n".write(to: url, atomically: true, encoding: .utf8)
+        try "fluid audio -> FluidAudio\n".write(to: file.url, atomically: true, encoding: .utf8)
         try file.createIfMissing()
         #expect(file.load().entries.count == 1)
     }

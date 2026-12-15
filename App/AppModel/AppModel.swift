@@ -178,7 +178,7 @@ final class AppModel {
     func pipeline(speech: any SpeechToText, job: ReleasedTake? = nil) -> Pipeline {
         Pipeline(
             speech: speech, starter: .starter,
-            words: WordSources.user(words: AppDefaults.words, learned: AppDefaults.learned),
+            words: AppDefaults.dictionary,
             cleanup: job.flatMap(cleanupForTake))
     }
     let log = Log.make("app")
@@ -332,7 +332,7 @@ final class AppModel {
         // Nothing is asked for here: the microphone on the first dictation, Accessibility
         // on the first paste (or when a lone-modifier key is set).
         // So there's a word list to open and edit. Read on every dictation.
-        try? AppDefaults.words.createIfMissing()
+        try? AppDefaults.dictionary.words.createIfMissing()
 
         let loading = ContinuousClock.now
         await speechModels.start()

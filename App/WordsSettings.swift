@@ -7,10 +7,9 @@ import SwiftUI
 /// back, so comments and edits made in a text editor are kept, and the next
 /// dictation reads the new list.
 struct WordsSettings: View {
-    var words = AppDefaults.words
-    var learned = AppDefaults.learned
+    private let dictionary = AppDefaults.dictionary
 
-    @State private var vocabulary: LearnedWords.Vocabulary?
+    @State private var vocabulary: UserWords.Vocabulary?
     @State private var sample = ""
     @State private var newSaid = ""
     @State private var newWritten = ""
@@ -83,7 +82,7 @@ struct WordsSettings: View {
                     ForEach(vocabulary?.words.entries ?? [], id: \.said) { entry in
                         WordRow(
                             entry: entry, save: { save($0, replacing: entry.said) },
-                            remove: { remove(entry, from: words) })
+                            remove: { remove(entry, from: dictionary.words) })
                     }
                 } header: {
                     Text("Your words")
@@ -99,7 +98,7 @@ struct WordsSettings: View {
                             Text(entry.written)
                                 .fontWeight(.medium)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            RemoveButton(word: entry.said) { remove(entry, from: WordFile(url: learned.url)) }
+                            RemoveButton(word: entry.said) { remove(entry, from: dictionary.learned) }
                         }
                         .textSelection(.enabled)
                     }
@@ -139,7 +138,7 @@ struct WordsSettings: View {
     }
 
     private func reload() {
-        vocabulary = learned.vocabulary(words: words)
+        vocabulary = dictionary.vocabulary()
     }
 
     private func add() {
@@ -160,8 +159,8 @@ struct WordsSettings: View {
     private func save(with change: (inout WordDocument) throws -> Void) -> String? {
         do {
             // A first word gets the file with its how-to comments.
-            try words.createIfMissing()
-            try words.update(change)
+            try dictionary.words.createIfMissing()
+            try dictionary.words.update(change)
             reload()
             return nil
         } catch let taken as WordDocument.Taken {
@@ -169,7 +168,7 @@ struct WordsSettings: View {
         } catch is WordDocument.Invalid {
             return "What you say can't contain an arrow or start with \"# \"."
         } catch {
-            return "Couldn't save \(words.url.lastPathComponent): \(error.localizedDescription)"
+            return "Couldn't save \(dictionary.words.url.lastPathComponent): \(error.localizedDescription)"
         }
     }
 
