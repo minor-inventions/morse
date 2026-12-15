@@ -12,12 +12,9 @@ private func names(files: [String] = [], symbols: [String] = []) -> WordList {
 
 /// The Morse repository's own names, as the project scan finds them in a terminal at ~/morse.
 let morseNames: WordList = {
-    let root = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent()
     var scanner = ProjectScanner()
     scanner.timeLimit = .seconds(5)  // the whole repo, even on a busy Mac
-    return scanner.scan(root).words
+    return scanner.scan(morseRepository).words
 }()
 
 /// The spelling stage's list and the matcher for Morse's names, built once.

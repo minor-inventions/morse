@@ -177,11 +177,6 @@ private struct Support {
     }
 }
 
-/// This repository, as an editor would have it open.
-private let repository = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    .deletingLastPathComponent().deletingLastPathComponent()
-
 // Share the repository scan without blocking a worker for each editor.
 @Suite(.serialized) struct EditorDictationTests {
     /// One scan of the repo for all three editors: the cache is shared.
@@ -196,7 +191,7 @@ private let repository = URL(fileURLWithPath: #filePath)
         arguments: [cursor, vsCode, xcode])
     func appModelInEditor(_ editor: FrontApp) async throws {
         let open = EditorWindow(
-            document: repository.appendingPathComponent("Packages/MorseKit/Sources/MorseCore/WordList.swift"),
+            document: morseRepository.appendingPathComponent("Packages/MorseKit/Sources/MorseCore/WordList.swift"),
             title: "WordList.swift — morse")
         let lookup = ProjectLookup(table: noProcesses, words: Self.words, window: { _ in open })
         let context = await Context.lookUp(editor, with: lookup)
@@ -241,7 +236,7 @@ private let repository = URL(fileURLWithPath: #filePath)
         let took = started.duration(to: .now)
         let (folder, words) = try #require(found, "no project found in the editor's front window")
         print("live: \(Self.bundleID!) → \(folder.lastPathComponent), \(words.entries.count) names in \(took)")
-        #expect(ProjectScanner.mainRepository(of: folder) == ProjectScanner.mainRepository(of: repository))
+        #expect(ProjectScanner.mainRepository(of: folder) == ProjectScanner.mainRepository(of: morseRepository))
         let context = await Context.lookUp(editor, with: lookup)
         for heard in ["open app model dot swift", "open app modal dot switch"] {
             let text = try await written(heard, names: context.words, in: context.place)

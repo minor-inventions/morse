@@ -117,10 +117,7 @@ import Testing
     /// heard every word. `just eval --set evals/cleanup.json` checks what it really hears.
     @Test("The cleanup eval set: no messy prompt skipped, and most clean ones skipped")
     func evalSet() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("evals/cleanup.json")
+        let url = morseRepository.appendingPathComponent("evals/cleanup.json")
         let set = try TestSet.load(url)
         let messy = set.prompts.filter { $0.cleanup == "clean" }
         let clean = set.prompts.filter { $0.cleanup == "skip" }

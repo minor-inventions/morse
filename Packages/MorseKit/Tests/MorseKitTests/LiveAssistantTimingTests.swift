@@ -37,8 +37,7 @@ struct LiveAssistantTimingTests {
 
     /// The mock window from the drawing prototype, as the JPEG `ScreenPicture` would send.
     static func picture() throws -> Data {
-        let png = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../research/assistant/mock/mock.png").standardized
+        let png = morseRepository.appendingPathComponent("research/assistant/mock/mock.png")
         let source = try #require(CGImageSourceCreateWithURL(png as CFURL, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         let data = NSMutableData()

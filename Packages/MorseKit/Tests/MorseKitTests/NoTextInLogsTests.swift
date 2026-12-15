@@ -14,13 +14,9 @@ struct NoTextInLogsTests {
         "entry", "entries", "recent", "history", "lastText", "tried", "words", "output",
     ]
 
-    static let root = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent()
-
     static func swiftFiles() -> [URL] {
         ["App", "Packages/MorseKit/Sources"].flatMap { folder -> [URL] in
-            let base = root.appendingPathComponent(folder)
+            let base = morseRepository.appendingPathComponent(folder)
             let found = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil)
             return (found?.allObjects as? [URL] ?? []).filter {
                 // The eval tools print scripted test prompts to the terminal on purpose:

@@ -4,10 +4,7 @@ import Testing
 @testable import MorseCore
 @testable import MorseEval
 
-/// The repo's `evals/` folder, from this file's place in it.
-private let evals = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("evals")
+private let evals = morseRepository.appendingPathComponent("evals")
 
 /// 100 ms slices: `loud` for speech, `room` for quiet.
 private let loud: Float = 0.05

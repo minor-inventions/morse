@@ -124,7 +124,7 @@ func cloud(_ arguments: [String]) async throws {
     let formatter = DateFormatter()
     formatter.dateFormat = "yyyy-MM-dd-HHmm"
     let stamp = formatter.string(from: Date())
-    let out = resolve(outPath ?? ".build/speech-bench/cloud/\(stamp)")
+    let out = evaluationURL(outPath ?? ".build/speech-bench/cloud/\(stamp)")
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 
     let starter = WordList.starter

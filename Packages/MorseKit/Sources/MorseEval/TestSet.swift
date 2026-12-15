@@ -1,5 +1,13 @@
 import Foundation
 
+/// Both evaluation commands run from their own packages. Resolve input and output
+/// paths relative to the caller, even when the working directory has changed.
+public func evaluationURL(_ path: String) -> URL {
+    if path.hasPrefix("/") { return URL(fileURLWithPath: path) }
+    let base = ProcessInfo.processInfo.environment["MORSE_CALLER_DIR"] ?? FileManager.default.currentDirectoryPath
+    return URL(fileURLWithPath: base).appendingPathComponent(path).standardizedFileURL
+}
+
 /// A list of prompts with the text Morse should produce for each. The synthetic
 /// set lives in `evals/synthetic.json`; recorded sets (issue #11) use the same shape.
 public struct TestSet: Codable, Sendable {
