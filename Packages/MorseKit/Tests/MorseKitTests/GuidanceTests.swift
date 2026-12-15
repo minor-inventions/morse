@@ -173,8 +173,7 @@ import Testing
         try await Task.sleep(for: .milliseconds(60))
         #expect(stage.shown == [MarkStageTests.a])
         world.allowed = false
-        try await Task.sleep(for: .milliseconds(160))
-        #expect(stage.shown.isEmpty)
+        try await waitForDrawing { stage.shown.isEmpty }
     }
 
     @Test("Held marks follow a moved window and disappear on a resize")
@@ -185,12 +184,12 @@ import Testing
         stage.hold()
         stage.show([.draw(MarkStageTests.a)])
         stage.finish()
+        // Waited for, not slept for: the stage checks the window on a timer, which a busy
+        // Mac at background priority can run late.
         world.window = MarkStageTests.window.offsetBy(dx: 75, dy: 120)
-        try await Task.sleep(for: .milliseconds(140))
-        #expect(stage.shown.first?.rect == MarkStageTests.a.rect.offsetBy(dx: 75, dy: 120))
+        try await waitForDrawing { stage.shown.first?.rect == MarkStageTests.a.rect.offsetBy(dx: 75, dy: 120) }
         world.window = MarkStageTests.window.insetBy(dx: 75, dy: 50)
-        try await Task.sleep(for: .milliseconds(140))
-        #expect(stage.shown.isEmpty)
+        try await waitForDrawing { stage.shown.isEmpty }
     }
 
     @Test("An ordinary mark also clears on resize and never reappears after scrolling")
@@ -200,8 +199,7 @@ import Testing
         let stage = MarkStageTests().stage(canvas, world)
         stage.show([.draw(MarkStageTests.a)])
         world.window = MarkStageTests.window.insetBy(dx: 40, dy: 40)
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(stage.shown.isEmpty)
+        try await waitForDrawing { stage.shown.isEmpty }
         world.window = MarkStageTests.window
         stage.show([.draw(MarkStageTests.b)])
         stage.invalidate()

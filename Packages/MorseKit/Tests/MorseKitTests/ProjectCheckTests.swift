@@ -250,7 +250,9 @@ private extension TestReport {
         let task = Task { try await check.run() }
         defer { task.cancel() }
         var fd = writer()
-        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        // Waits only as long as the shell takes to start; 5 s wasn't enough on a busy Mac
+        // at background priority.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(30))
         while fd < 0, .now < deadline {
             try await Task.sleep(for: .milliseconds(20))
             fd = writer()

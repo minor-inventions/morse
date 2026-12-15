@@ -66,13 +66,21 @@ private final class Scripted: Cleanup, Sendable {
 
 private func ms(_ n: Int) -> Duration { .milliseconds(n) }
 
+/// Runs a race on its own threads, as `PipelineBackupTests` does: on a slow or busy Mac
+/// (GitHub's 3-core runner, or the pre-push check beside other builds) the shared
+/// cooperative threads can be held by other tests for seconds, which once let a 5 s
+/// "stuck" request finish before a backup timed for 100 ms.
+private func race<T: Sendable>(_ work: @Sendable () async throws -> T) async throws -> T {
+    try await withTaskExecutorPreference(TimerTestExecutor()) { try await work() }
+}
+
 @Suite struct CleanupBackupTests {
     @Test("A request that starts writing in time is the only one sent")
     func noBackupWhenFast() async throws {
         // Writes at 20 ms, backup at 500: a wide margin, so a busy Mac (the pre-push check
         // runs while other sessions build) can't push the first text past the backup.
         let model = Scripted([.init(writes: ms(20), ends: ms(600), result: .success("first"))])
-        let (reply, run) = try await model.clean("said", backupAfter: ms(500))
+        let (reply, run) = try await race { try await model.clean("said", backupAfter: ms(500)) }
         #expect(reply == "first")
         #expect(run.backup == .notSent)
         #expect(model.requests == 1)
@@ -87,7 +95,7 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
             .init(writes: nil, ends: .seconds(5), result: .success("first")),
             .init(writes: ms(20), ends: ms(60), result: .success("backup")),
         ])
-        let (reply, run) = try await model.clean("said", backupAfter: ms(100))
+        let (reply, run) = try await race { try await model.clean("said", backupAfter: ms(100)) }
         #expect(reply == "backup")
         #expect(run.backup == .won)
         #expect(model.requests == 2)
@@ -104,7 +112,7 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
             .init(writes: ms(150), ends: ms(200), result: .success("first")),
             .init(writes: ms(500), ends: ms(900), result: .success("backup")),
         ])
-        let (reply, run) = try await model.clean("said", backupAfter: ms(100))
+        let (reply, run) = try await race { try await model.clean("said", backupAfter: ms(100)) }
         #expect(reply == "first")
         #expect(run.backup == .lost)
     }
@@ -112,7 +120,9 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
     @Test("A request that fails before the backup is due isn't sent again")
     func fastFailureIsReported() async {
         let model = Scripted([.init(writes: nil, ends: ms(10), result: .failure(.badKey))])
-        await #expect(throws: CleanupError.badKey) { try await model.clean("said", backupAfter: ms(200)) }
+        await #expect(throws: CleanupError.badKey) {
+            try await race { try await model.clean("said", backupAfter: ms(200)) }
+        }
         try? await Task.sleep(for: ms(300))
         #expect(model.requests == 1)
     }
@@ -123,7 +133,7 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
             .init(writes: nil, ends: ms(150), result: .failure(.server(500))),
             .init(writes: ms(100), ends: ms(150), result: .success("backup")),
         ])
-        let (reply, run) = try await model.clean("said", backupAfter: ms(50))
+        let (reply, run) = try await race { try await model.clean("said", backupAfter: ms(50)) }
         #expect(reply == "backup")
         #expect(run.backup == .won)
     }
@@ -134,13 +144,15 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
             .init(writes: nil, ends: ms(300), result: .failure(.busy)),
             .init(writes: nil, ends: ms(20), result: .failure(.server(503))),
         ])
-        await #expect(throws: CleanupError.busy) { try await model.clean("said", backupAfter: ms(80)) }
+        await #expect(throws: CleanupError.busy) {
+            try await race { try await model.clean("said", backupAfter: ms(80)) }
+        }
     }
 
     @Test("No backup delay: one request, however slow")
     func backupOff() async throws {
         let model = Scripted([.init(writes: ms(150), ends: ms(160), result: .success("only"))])
-        let (reply, run) = try await model.clean("said", backupAfter: nil)
+        let (reply, run) = try await race { try await model.clean("said", backupAfter: nil) }
         #expect(reply == "only")
         #expect(run.backup == .notSent)
         #expect(model.requests == 1)

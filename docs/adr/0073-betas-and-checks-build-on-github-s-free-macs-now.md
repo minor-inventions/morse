@@ -46,11 +46,11 @@ ADR 0048 and 0059 set them. ADR 0068's runner setup script is gone with the runn
   the run it replaces. It can't run the signed build: that needs Savi's Apple Development
   identity, and a fork's pull request gets no secrets. The pre-push hook, which runs the
   signed check on a maintainer's Mac, stays as it is. Tests that need a real Mac
-  carry `.needsRealMac(why)` and skip on CI: three read text off a picture with
-  Vision's accurate recognition, which fails with `nilError` on the runners' paravirtual GPU
-  (the fast one works there), and one holds name matching to a real Mac's
-  speed. `scripts/check.sh` lists every such skip on CI, and the pre-push hook still runs
-  them all.
+  carry `.needsRealMac(why)` and skip on CI: three read text off a picture with Vision's
+  accurate recognition, which fails with `nilError` on the runners' paravirtual GPU (the
+  fast one works there). `scripts/check.sh` lists every such skip on CI, and the pre-push
+  hook still runs them all. Timing tests wait on order or conditions, or time themselves
+  against reference work run beside them, so a slower machine can't fail them.
 - **No self-hosted runners.** Anyone can open a pull request on a public repository, and a
   workflow it adds can ask for any runner label. So no workflow uses a self-hosted runner:
   `scripts/guards.sh` fails any `runs-on` that names `self-hosted`, is a list, a group or
