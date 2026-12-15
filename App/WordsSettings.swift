@@ -83,7 +83,7 @@ struct WordsSettings: View {
                 }
             }
             if let problem {
-                Text(problem).foregroundStyle(.red)
+                Text(problem).foregroundStyle(Look.danger)
             }
         }
         .formStyle(.grouped)
