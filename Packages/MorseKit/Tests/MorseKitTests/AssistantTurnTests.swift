@@ -45,7 +45,6 @@ private final class HeldBackAssistant: Assistant {
 
 /// A mark already being looked up can finish after the user interrupts the answer.
 private struct HeldResolver: Resolver {
-    let name = "Held"
     let entered: AsyncStream<Void>.Continuation
     let released: AsyncStream<Void>
 
@@ -67,11 +66,9 @@ private final class SilentDrawing: Drawing {
 @MainActor
 final class BoardRecorder: Board {
     var steps: [Visual.Step] = []
-    var faded = false
     func show(_ step: Visual.Step) { steps.append(step) }
     func finish() {}
     func clear() {}
-    func fade() { faded = true }
 }
 
 @Suite struct AssistantTurnTests {
@@ -146,7 +143,7 @@ final class BoardRecorder: Board {
         let record = timeline.record(brain: "Fake", voice: "Fake")
         let times = TurnTimes([record])
         #expect(record.stages["first token"] == 350)
-        #expect(times.steps.first { $0.name == TurnTimes.brain }?.median == 100)
+        #expect(times.steps.first { $0.name == TurnTimes.brain }?.spread.median == 100)
         #expect(try #require(timeline.time(.firstSentence)) >= consumedAt)
         #expect(consumedAt >= lastSpeech + 1)
         let audioAt = try #require(timeline.time(.firstAudio))

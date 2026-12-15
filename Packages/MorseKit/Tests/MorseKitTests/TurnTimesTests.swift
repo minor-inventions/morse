@@ -188,7 +188,7 @@ import Testing
             turn(end: 2000, sent: 2100, token: 2900, sentence: 3200, audio: 3500, ending: .pause),
         ]
         let times = TurnTimes(turns)
-        let step = { (name: String) in try #require(times.steps.first { $0.name == name }) }
+        let step = { (name: String) in try #require(times.steps.first { $0.name == name }).spread }
         #expect(try step(TurnTimes.waitingForEnd).median == 600)
         #expect(try step(TurnTimes.waitingForEnd).p90 == 2000)
         #expect(try step(TurnTimes.brain).median == 800)
@@ -217,7 +217,7 @@ import Testing
     func early() throws {
         let turns = [turn(end: 600, sent: 300, token: 1100, sentence: 1300, audio: 1500, early: true, dropped: 1)]
         let times = TurnTimes(turns)
-        #expect(try #require(times.steps.first { $0.name == TurnTimes.sending }).median == -300)
+        #expect(try #require(times.steps.first { $0.name == TurnTimes.sending }).spread.median == -300)
         #expect(times.early == 1)
         #expect(times.dropped == 1)
     }

@@ -43,8 +43,6 @@ public struct Scene: Sendable, Equatable {
 /// with a confidence, even a low one, so the debug snapshot can show what it nearly
 /// matched; the `Locator` decides what's good enough.
 public protocol Resolver: Sendable {
-    /// For the debug snapshot and logs: "elements", "text".
-    var name: String { get }
     func locate(_ reference: Reference, in scene: Scene) async -> Located?
 }
 

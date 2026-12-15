@@ -4,6 +4,14 @@ import Testing
 @testable import MorseCore
 @testable import MorseModels
 
+private extension TestReport {
+    init(output: String, exit: Int32) {
+        var stream = Output()
+        stream.append(Data(output.utf8))
+        self = stream.finish(exit: exit)
+    }
+}
+
 @Suite struct ProjectCheckTests {
     @Test("Two suites can fail tests with the same display name")
     func duplicateTitles() {

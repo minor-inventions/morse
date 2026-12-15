@@ -143,8 +143,6 @@ public struct TurnTimes: Sendable {
     public struct Step: Sendable {
         public var name: String
         public var spread: Spread
-        public var median: Int { spread.median }
-        public var p90: Int { spread.p90 }
     }
 
     public struct EndingCount: Sendable {

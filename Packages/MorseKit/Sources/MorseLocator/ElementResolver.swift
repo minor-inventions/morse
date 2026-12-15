@@ -5,7 +5,7 @@ import MorseCore
 /// parts ("Export… — Export the document") are matched one by one; an element number the
 /// brain gave counts for a lot, but not against a description that names something else.
 public struct ElementResolver: Resolver {
-    public let name = "elements"
+    private static let name = "elements"
 
     public init() {}
 
@@ -20,7 +20,7 @@ public struct ElementResolver: Resolver {
         if query.isEmpty {
             guard let id = reference.element, let element = elements.first(where: { $0.id == id }) else { return nil }
             return Located(
-                element.frame.standardized, confidence: Self.numberOnly, resolver: name, matched: element.label)
+                element.frame.standardized, confidence: Self.numberOnly, resolver: Self.name, matched: element.label)
         }
         var guesses = Guesses()
         for element in elements {
@@ -39,7 +39,7 @@ public struct ElementResolver: Resolver {
                 guesses.add(control.frame.standardized, named, element.label)
             }
         }
-        return guesses.best(resolver: name)
+        return guesses.best(resolver: Self.name)
     }
 
     /// The control a piece of text labels: the nearest one of the named kind on its right
@@ -100,8 +100,6 @@ public struct ElementResolver: Resolver {
 /// Finds the thing in the text read off the picture: a line, or just the words inside one
 /// ("Permission denied" in a terminal's line), boxed exactly.
 public struct TextResolver: Resolver {
-    public let name = "text"
-
     public init() {}
 
     public func locate(_ reference: Reference, in scene: Scene) async -> Located? {
@@ -117,7 +115,7 @@ public struct TextResolver: Resolver {
             guard score > 0 else { continue }
             guesses.add(Self.box(query, in: line) ?? line.rect, score, line.text)
         }
-        return guesses.best(resolver: name)
+        return guesses.best(resolver: "text")
     }
 
     /// Just the described words' boxes, when they run inside the line.
@@ -138,8 +136,6 @@ public struct TextResolver: Resolver {
 /// The prompt no longer asks for spots, but a model still writes one now and then (they
 /// were in v2's prompt), and snapping it costs nothing.
 public struct SpotResolver: Resolver {
-    public let name = "spot"
-
     public init() {}
 
     /// How sure a snapped spot is: enough to draw, less than a description.
@@ -160,6 +156,6 @@ public struct SpotResolver: Resolver {
             $0.0.insetBy(dx: -4, dy: -4).contains(point) && $0.0.width * $0.0.height < limit
         }
         guard let smallest = under.min(by: { $0.0.width * $0.0.height < $1.0.width * $1.0.height }) else { return nil }
-        return Located(smallest.0, confidence: Self.snapped, resolver: name, matched: smallest.1)
+        return Located(smallest.0, confidence: Self.snapped, resolver: "spot", matched: smallest.1)
     }
 }

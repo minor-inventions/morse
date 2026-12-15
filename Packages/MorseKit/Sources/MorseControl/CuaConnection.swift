@@ -22,7 +22,6 @@ struct CuaWindow: Sendable {
 /// UI or the cooperative thread pool. Each call has a fresh, bounded deadline.
 actor CuaConnection {
     typealias Wire = CuaDriver.Wire
-    typealias Object = Wire.Object
     private nonisolated let queue = DispatchSerialQueue(label: "fyi.savi.morse.cua", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 

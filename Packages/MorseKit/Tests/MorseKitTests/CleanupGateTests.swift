@@ -123,9 +123,9 @@ import Testing
         let clean = set.prompts.filter { $0.cleanup == "skip" }
         #expect(messy.count >= 20 && clean.count >= 20)
         for prompt in messy {
-            #expect(!CleanupGate.canSkip(prompt.say ?? ""), "\(prompt.id) would be pasted without cleanup")
+            #expect(!CleanupGate.signals(in: prompt.say ?? "").isEmpty, "\(prompt.id) would be pasted without cleanup")
         }
-        let skipped = clean.filter { CleanupGate.canSkip($0.say ?? "") }
+        let skipped = clean.filter { CleanupGate.signals(in: $0.say ?? "").isEmpty }
         #expect(skipped.count >= clean.count * 9 / 10, "skipped \(skipped.count) of \(clean.count) clean prompts")
     }
 }

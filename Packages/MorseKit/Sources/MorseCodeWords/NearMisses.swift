@@ -69,8 +69,6 @@ public struct NearMisses: Sendable {
         self.spelledAs = spelledAs
     }
 
-    public var isEmpty: Bool { names.isEmpty }
-
     /// Two said words or more, besides "dot" and spelled letters, and a written form with
     /// something only code has: a capital inside, an underscore or a dot.
     static func isMatchable(said: [String], written: String) -> Bool {

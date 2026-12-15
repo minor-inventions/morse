@@ -15,15 +15,6 @@ public enum ScreenReader {
         "AXTable", "AXOutline", "AXWebArea", "AXTabGroup", "AXToolbar",
     ]
 
-    /// The front window of `front`, walked breadth-first until `Screen.Limits` (time,
-    /// elements, characters), then whatever was read. Nil without Accessibility or a window.
-    /// Blocks for up to the walk's time limit: run it off the main thread.
-    public static func read(
-        _ front: FrontApp, deadline limit: Duration = Screen.Limits.walk, includeSelection: Bool = false
-    ) -> Screen? {
-        observe(front, deadline: limit, includeSelection: includeSelection)?.screen
-    }
-
     public struct Window: @unchecked Sendable {
         // @unchecked: private immutable AX handle used only with CFEqual. Every lookup makes its own handle.
         public let pid: Int32
@@ -81,6 +72,8 @@ public enum ScreenReader {
         public let observedElements: [Screen.Element]
     }
 
+    /// Walk the front window breadth-first up to the time, element and character limits.
+    /// Run off the main thread. Without Accessibility or a matching window this returns nil.
     /// Bind the screen to the actual AX handle we walked. Looking up the window
     /// again when speech ends could silently bind a guide to a different document.
     public static func observe(

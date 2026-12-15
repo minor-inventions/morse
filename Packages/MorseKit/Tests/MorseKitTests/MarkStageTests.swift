@@ -238,11 +238,10 @@ final class FakeDrawing: Drawing {
 
     /// Finds anything, after `delay`.
     struct SlowResolver: Resolver {
-        let name = "slow"
         let delay: Duration
         func locate(_ reference: Reference, in scene: MorseLocator.Scene) async -> Located? {
             try? await Task.sleep(for: delay)
-            return Located(CGRect(x: 10, y: 10, width: 40, height: 20), confidence: 1, resolver: name)
+            return Located(CGRect(x: 10, y: 10, width: 40, height: 20), confidence: 1, resolver: "slow")
         }
     }
 
