@@ -272,6 +272,7 @@ struct OpensSettings: ViewModifier {
     func body(content: Content) -> some View {
         content.task { [model, openWindow] in
             model.openSettings = { SettingsWindow.open(with: openWindow, at: $0) }
+            model.openMain = { MainWindow.open(with: openWindow) }
             model.openCodingReview = { [weak model] brief in
                 guard let model else { return }
                 let review = CodingReview(brief: brief, providers: model.assistant.providers) { [weak model] text in

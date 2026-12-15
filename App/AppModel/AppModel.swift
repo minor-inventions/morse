@@ -57,6 +57,9 @@ final class AppModel {
     /// Opens the Settings window on a page, or where it was left. Set by the menu bar
     /// label, which can open windows.
     @ObservationIgnored var openSettings: (SettingsView.Section?) -> Void = { _ in }
+    /// Opens the main window where it was left. Set the same way; opening Morse again
+    /// from Finder, Spotlight or the Dock calls it (`AppDelegate`).
+    @ObservationIgnored var openMain: () -> Void = {}
     @ObservationIgnored var openCodingReview: (String) -> Void = { _ in }
     var codingReviews: [UUID: CodingReview] = [:]
     @ObservationIgnored var guidance = GuidanceSession()
