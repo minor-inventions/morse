@@ -111,7 +111,7 @@ struct LivePictureSizeTests {
             for (index, test) in cases.enumerated() {
                 for offset in 0..<variants.count {
                     let variant = variants[(index + round + offset) % variants.count]
-                    try await Task.sleep(for: .seconds(1))
+                    try await Task.sleep(for: .seconds(1))  // timing-ok: live timing run, opt-in
                     let timing = try await LiveAssistantTimingTests.time(
                         session, request(Self.question(test, variant), variant))
                     let answer = timing.answer.lowercased()

@@ -6,22 +6,22 @@ import Testing
 @testable import MorseModels
 @testable import MorsePipeline
 
-/// Stands in for the cleanup model. Replies with `reply`, or throws, after
-/// `delay`, and remembers what it was sent.
+/// Stands in for the cleanup model. Replies with `reply`, or throws, at once or after
+/// `delay` on the test's clock, and remembers what it was sent.
 private actor FakeCleanup: Cleanup {
     nonisolated let name = "Fake Model"
     private let reply: Result<String, CleanupError>
-    private let delay: Duration
+    private let delay: (Duration, ManualClock)?
     private(set) var sent: [String] = []
 
-    init(_ reply: Result<String, CleanupError>, delay: Duration = .zero) {
+    init(_ reply: Result<String, CleanupError>, delay: (Duration, ManualClock)? = nil) {
         self.reply = reply
         self.delay = delay
     }
 
     func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
         sent.append(text)
-        try await Task.sleep(for: delay)
+        if let (delay, clock) = delay { try await clock.sleep(for: delay) }
         firstText()
         return try reply.get()
     }
@@ -103,15 +103,16 @@ private let said = "so um I think we should we should ship it today"
 
     @Test("A slow provider times out, and the plain text is pasted")
     func timeout() async throws {
-        let slow = FakeCleanup(.success("too late"), delay: .seconds(10))
-        let pipeline = Pipeline(speech: FixedSpeech(text: said), cleanup: slow, cleanupTimeout: .milliseconds(50))
-        try await withTaskExecutorPreference(TimerTestExecutor()) {
-            let started = ContinuousClock.now
-            let result = try await pipeline.run(testTone, context: Context(), mode: .clean)
-            #expect(started.duration(to: .now) < .seconds(5))
-            #expect(result.outcome == .paste(said))
-            #expect(result.cleanup == .failed(.timeout))
-        }
+        let clock = ManualClock()
+        let slow = FakeCleanup(.success("too late"), delay: (.seconds(10), clock))
+        let pipeline = Pipeline(
+            speech: FixedSpeech(text: said), cleanup: slow, cleanupTimeout: .milliseconds(50), sleeper: clock)
+        let running = Task { try await pipeline.run(testTone, context: Context(), mode: .clean) }
+        try await clock.waitForTimers(2)  // the limit and the request (no backup to this model)
+        clock.advance(by: .milliseconds(50))
+        let result = try await running.value
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == .failed(.timeout))
     }
 
     @Test(

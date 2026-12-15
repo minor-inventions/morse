@@ -87,31 +87,39 @@ final class FakePageCanvas: PageCanvas {
     @Test("Writes before it opens are ignored; writes are batched; a light shows what's written first")
     func batches() async throws {
         let canvas = FakePageCanvas()
-        let stage = PageStage(canvas: canvas, linger: .milliseconds(20), every: .milliseconds(30))
+        let clock = ManualClock()
+        let stage = PageStage(canvas: canvas, linger: .milliseconds(20), every: .milliseconds(30), sleeper: clock)
         stage.write("<p>lost</p>")
         stage.open("T")
         stage.write("<p>a</p>")
         stage.write("<p>b</p>")
         #expect(canvas.calls == [.open("T")])
-        // Two writes, one show, whenever the batch comes due (a busy machine may be late).
-        try await waitForDrawing(waitMilliseconds: 2000) { canvas.calls.count >= 2 }
+        // Two writes, one show, when the batch comes due.
+        try await clock.waitForTimers(1)
+        clock.advance(by: .milliseconds(30))
+        try await waitForDrawing { canvas.calls.count >= 2 }
         #expect(canvas.calls == [.open("T"), .show("<p>a</p><p>b</p>")])
         stage.write("<p>c</p>")
         stage.light(1)
         #expect(canvas.calls.suffix(2) == [.show("<p>a</p><p>b</p><p>c</p>"), .light(1)])
         stage.finish()
-        try await waitForDrawing(waitMilliseconds: 2000) { canvas.calls.last == .fade }
+        try await clock.waitForTimers(1)  // the linger
+        clock.advance(by: .milliseconds(20))
+        try await waitForDrawing { canvas.calls.last == .fade }
         #expect(canvas.calls.last == .fade)
     }
 
     @Test("A stop clears it at once and a late leave never fires")
     func stop() async throws {
         let canvas = FakePageCanvas()
-        let stage = PageStage(canvas: canvas, linger: .milliseconds(20))
+        let clock = ManualClock()
+        let stage = PageStage(canvas: canvas, linger: .milliseconds(20), sleeper: clock)
         stage.open("T")
         stage.finish()
         stage.clear()
-        try await Task.sleep(for: .milliseconds(60))
+        // No timer is left to fire, however long it's been.
+        clock.advance(by: .seconds(10))
+        #expect(clock.waiting == 0)
         #expect(canvas.calls == [.open("T"), .clear])
         #expect(stage.html.isEmpty)
     }
@@ -214,7 +222,7 @@ final class FakePage: Page {
         running.cancel()
         _ = await running.value
         try await waitForDrawing { page.calls.last == .clear }
-        try await Task.sleep(for: .milliseconds(50))
+        try await Task.sleep(for: .milliseconds(50))  // timing-ok: absence check, can't fail falsely
         #expect(page.calls.last == .clear)
     }
 

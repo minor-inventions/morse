@@ -165,7 +165,9 @@ import Testing
         #expect(output.played.withLock { $0 }.count >= 4)
     }
 
-    @Test("Stopping mid-sentence silences it at once and fetches nothing more")
+    @Test(
+        "Stopping mid-sentence silences it at once and fetches nothing more",
+        .needsRealMac("times a stop against real-time playback (under 1 s)"))
     func stopsAtOnce() async throws {
         // Two seconds of speech, a piece every 100 ms: far longer than the test waits.
         let server = try Self.audioServer(pieces: 20, gap: .milliseconds(100))
@@ -175,7 +177,9 @@ import Testing
             assistant: Writer(pieces: ["A long sentence about language models. Another one."]),
             voice: try await Self.voice(server), output: output, provider: "Fake")
         let running = Task { await turn.run(Question(text: "Go")) }
-        for _ in 0..<500 where output.played.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<500 where output.played.withLock({ $0.isEmpty }) {
+            try await Task.sleep(for: .milliseconds(10))  // timing-ok: polls for a condition, capped
+        }
         #expect(!output.played.withLock { $0.isEmpty })
         let stopping = ContinuousClock.now
         running.cancel()
@@ -188,7 +192,7 @@ import Testing
         // direct proof.
         #expect(took < .seconds(1), "took \(took)")
         let after = output.played.withLock { $0.count }
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(300))  // timing-ok: absence check, can't fail falsely
         #expect(output.played.withLock { $0.count } == after)
         // The second sentence was never asked for.
         #expect(server.requests.count == 1)
@@ -196,7 +200,8 @@ import Testing
 
     /// Time from asking for a sentence to its first piece of audio, against the local server
     /// answering at once: Morse's own share of Fish's path (request, decode), not Fish's.
-    @Test func firstAudioOverhead() async throws {
+    @Test(.needsRealMac("a speed budget for real Macs (median under 100 ms)"))
+    func firstAudioOverhead() async throws {
         let server = try Self.audioServer(pieces: 5, gap: .milliseconds(20))
         defer { server.stop() }
         let voice = try await Self.voice(server)

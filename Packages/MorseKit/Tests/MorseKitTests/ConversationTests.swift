@@ -21,6 +21,7 @@ private final class StallingOutput: AudioOutput {
             return count
         }
         guard n <= plays else {
+            // timing-ok: polls until cancelled
             while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
             return
         }
@@ -283,6 +284,7 @@ private final class StallingOutput: AudioOutput {
             output: output, provider: "x")
         let running = Task { await turn.run(Question(text: "q")) }
         // Until the second sentence is waiting to play, however busy the machine is.
+        // timing-ok: polls for a condition, capped
         for _ in 0..<2000 where output.count.withLock({ $0 }) < 2 { try? await Task.sleep(for: .milliseconds(5)) }
         running.cancel()
         let answer = await running.value
@@ -338,36 +340,44 @@ private final class StallingOutput: AudioOutput {
     @Test("Held, the board stays after speaking; released, it leaves on time; a fresh board replaces it")
     func board() async throws {
         let canvas = FakeBoardCanvas()
-        let stage = BoardStage(canvas: canvas, linger: .milliseconds(20))
+        let clock = ManualClock()
+        let stage = BoardStage(canvas: canvas, linger: .milliseconds(20), sleeper: clock)
         stage.hold()
         stage.show(Visual.Step(kind: .flow, title: "T", pieces: [.node(id: "a", label: "A")]))
         stage.finish()
-        try await Task.sleep(for: .milliseconds(60))
+        // Held: no linger started, however long it's been.
+        clock.advance(by: .seconds(10))
+        #expect(clock.waiting == 0)
         #expect(canvas.calls == [.show(steps: 1)])
         stage.show(Visual.Step(kind: .flow, title: "T", pieces: [.node(id: "b", label: "B")]))
         #expect(stage.layout?.steps == 2)
         stage.show(Visual.Step(kind: .chart, title: "New", pieces: [.bar(label: "x", value: 1)], fresh: true))
         #expect(stage.layout?.kind == .chart && stage.layout?.steps == 1)
         stage.release()
-        for _ in 0..<400 where canvas.calls.last != .fade { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(canvas.calls.last == .fade)
+        try await clock.waitForTimers(1)  // the linger
+        clock.advance(by: .milliseconds(20))
+        try await waitForDrawing { canvas.calls.last == .fade }
     }
 
     @Test("Held, the page stays; a later answer's page replaces it")
     func page() async throws {
         let canvas = FakePageCanvas()
-        let stage = PageStage(canvas: canvas, linger: .milliseconds(20), every: .milliseconds(5))
+        let clock = ManualClock()
+        let stage = PageStage(canvas: canvas, linger: .milliseconds(20), every: .milliseconds(5), sleeper: clock)
         stage.hold()
         stage.open("One")
         stage.finish()
-        try await Task.sleep(for: .milliseconds(60))
+        // Held: no linger started, however long it's been.
+        clock.advance(by: .seconds(10))
+        #expect(clock.waiting == 0)
         #expect(canvas.calls == [.open("One")])
         stage.light(1)
         stage.open("Two")
         #expect(canvas.calls == [.open("One"), .light(1), .clear, .open("Two")])
         stage.release()
         stage.finish()
-        for _ in 0..<400 where canvas.calls.last != .fade { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(canvas.calls.last == .fade)
+        try await clock.waitForTimers(1)  // the linger
+        clock.advance(by: .milliseconds(20))
+        try await waitForDrawing { canvas.calls.last == .fade }
     }
 }

@@ -40,7 +40,7 @@ struct CuaCanvasTests {
         // child has signalled that the test drawing is ready.
         let deadline = ContinuousClock.now + .seconds(3)
         while Self.window(pid) == nil && child.isRunning && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(35))
+            try await Task.sleep(for: .milliseconds(35))  // timing-ok: polls for a condition, capped
         }
         let window = try #require(Self.window(pid))
         let nodes = try ControlNodes.scan(window: window)
@@ -70,7 +70,7 @@ struct CuaCanvasTests {
         #expect(!merged.contains { $0.role == .canvas && ["Apricot", "Basket"].contains($0.name) })
         let start = ContinuousClock.now
         try await wire.perform(.press(apricot), at: address, image: first)
-        try await Task.sleep(for: .milliseconds(120))
+        try await Task.sleep(for: .milliseconds(120))  // timing-ok: a real app redraws; opt-in fixture
         let second = try await wire.capture(address)
         let updated = try second.targets(after: [])
         #expect(updated.contains { $0.name == "Marked" })
@@ -97,7 +97,7 @@ struct CuaCanvasTests {
         await session.look()
         try #require(session.state == .uncertain("Drag Marked to Basket"))
         #expect(looks == 1)
-        try await Task.sleep(for: .milliseconds(150))
+        try await Task.sleep(for: .milliseconds(150))  // timing-ok: a real app redraws; opt-in fixture
         let after = try await wire.capture(address)
         #expect(try after.targets(after: []).contains { $0.name == "Moved" })
         for (text, title) in [
@@ -107,7 +107,7 @@ struct CuaCanvasTests {
             await session.submit(text)
             try #require(session.state == .uncertain(title))
         }
-        try await Task.sleep(for: .milliseconds(150))
+        try await Task.sleep(for: .milliseconds(150))  // timing-ok: a real app redraws; opt-in fixture
         child.terminate()
         child.waitUntilExit()
         let events = String(decoding: try output.readToEnd() ?? Data(), as: UTF8.self)

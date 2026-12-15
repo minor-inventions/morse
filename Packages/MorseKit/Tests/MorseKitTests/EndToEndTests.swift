@@ -103,7 +103,7 @@ struct EndToEndTests {
         _ = try await cohere?.transcribe(samples)
         let loaded = processMemoryMB()
         cohere = nil
-        try await Task.sleep(for: .seconds(3))
+        try await Task.sleep(for: .seconds(3))  // timing-ok: live end-to-end run, opt-in
         let released = processMemoryMB()
         let parakeet = try await ParakeetSpeech.load(.clean, boosting: false)
         let heard = try await parakeet.transcribe(samples)

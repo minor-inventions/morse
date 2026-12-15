@@ -296,6 +296,7 @@ private final class Heard: @unchecked Sendable {
 
     func wait(for count: Int, timeout: Double = 5) async throws {
         let deadline = ContinuousClock.now + .seconds(timeout)
+        // timing-ok: polls for a condition, capped
         while samples.count < count, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
     }
 }

@@ -35,6 +35,7 @@ import Testing
     func spanFromAnotherThread() async {
         let trace = Trace()
         let started = ContinuousClock.now
+        // timing-ok: a sleep never ends early, so the span is at least this long
         try? await Task.sleep(for: .milliseconds(15))
         trace.add("to main", from: started)
         #expect(trace.spans.first?.length ?? .zero >= .milliseconds(15))

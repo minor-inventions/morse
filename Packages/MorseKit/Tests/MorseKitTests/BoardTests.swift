@@ -138,27 +138,33 @@ final class FakeBoardCanvas: BoardCanvas {
     func lifecycle() async throws {
         #expect(BoardMotion.linger == .seconds(3))
         let canvas = FakeBoardCanvas()
-        let stage = BoardStage(canvas: canvas, linger: .milliseconds(80))
+        let clock = ManualClock()
+        let stage = BoardStage(canvas: canvas, linger: .milliseconds(80), sleeper: clock)
         stage.show(Self.step([.focus(id: "a")]))  // nothing to see yet
         #expect(canvas.calls.isEmpty)
         stage.show(Self.step([.node(id: "a", label: "A")]))
         stage.show(Self.step([.node(id: "b", label: "B"), .edge(from: "a", to: "b", label: nil)]))
         stage.finish()
-        try await Task.sleep(for: .milliseconds(30))
+        try await clock.waitForTimers(1)  // the linger
+        clock.advance(by: .milliseconds(79))
         #expect(canvas.calls == [.show(steps: 1), .show(steps: 2)])
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(canvas.calls.last == .fade)
+        #expect(clock.waiting == 1)
+        clock.advance(by: .milliseconds(1))
+        try await waitForDrawing { canvas.calls.last == .fade }
         #expect(stage.layout == nil)
     }
 
     @Test("Stopping clears at once, and the pending fade never fires")
     func stop() async throws {
         let canvas = FakeBoardCanvas()
-        let stage = BoardStage(canvas: canvas, linger: .milliseconds(40))
+        let clock = ManualClock()
+        let stage = BoardStage(canvas: canvas, linger: .milliseconds(40), sleeper: clock)
         stage.show(Self.step([.node(id: "a", label: "A")]))
         stage.finish()
         stage.clear()
-        try await Task.sleep(for: .milliseconds(100))
+        // No timer is left to fire, however long it's been.
+        clock.advance(by: .seconds(10))
+        #expect(clock.waiting == 0)
         #expect(canvas.calls == [.show(steps: 1), .clear])
     }
 }
@@ -260,7 +266,8 @@ final class FakeBoard: Board {
             voice: ears, output: output, provider: "Fake", board: board)
         let running = Task { await turn.run(Question(text: "How does a fridge work?")) }
         try await waitForDrawing { board.calls.count == 1 }
-        try await Task.sleep(for: .milliseconds(50))
+        // Every sentence has gone to the voice: still only the first one's pieces.
+        try await waitForDrawing { ears.said.withLock { $0 }.count == 3 }
         #expect(
             board.calls == [
                 .show(Visual.Step(kind: .flow, title: "Fridge", pieces: [.node(id: "c", label: "Compressor")]))
@@ -314,7 +321,7 @@ final class FakeBoard: Board {
         running.cancel()
         _ = await running.value
         try await waitForDrawing { board.calls.last == .clear }
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(200))  // timing-ok: absence check, can't fail falsely
         #expect(board.calls.last == .clear)
         #expect(!board.calls.contains(.finish))
     }

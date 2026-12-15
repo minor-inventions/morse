@@ -142,7 +142,7 @@ extension ChatGPTSignInTests {
         func loopback() async throws {
             let listener = ChatGPTLoopback()
             let deadline = Task {
-                try await Task.sleep(for: .seconds(8))
+                try await Task.sleep(for: .seconds(8))  // timing-ok: a safety net that ends a stuck listener
                 listener.cancel()
             }
             defer { deadline.cancel() }

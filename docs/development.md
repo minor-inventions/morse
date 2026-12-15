@@ -126,6 +126,12 @@ that the cursor stayed in the same field.
 `just test` runs the unit tests in a few seconds and needs no permissions. While working on
 one area, run one suite: `just test --filter <Name>`.
 
+Tests wait on order, never on the clock, so they pass on a slow or busy Mac. A timer in the
+app (a mark's linger, the cleanup timeout) takes a `Sleeper`; its test passes a `ManualClock`
+and moves time with `advance(by:)`. Anything else waits for a condition. A `Task.sleep` left
+in a test needs `// timing-ok: <why>` on its line or the one above, and `just guards` checks
+that (ADR 0076).
+
 `just eval` scores dictation on 30 synthetic prompts (spoken by `say`) and downloads the
 speech model once. `--set evals/holdout.json` uses prompts no word list was written against,
 and `--set evals/prose.json` checks that everyday sentences come through unchanged.
@@ -153,5 +159,5 @@ notarizes and publishes it with the keys in the `beta-release` environment, whic
 Morse is open source and takes pull requests. Read [CONTRIBUTING.md](../CONTRIBUTING.md),
 then [AGENTS.md](../AGENTS.md) for the rules and [SCOPE.md](../SCOPE.md) for what's being built
 now. Every pull request runs `just check --unsigned` on GitHub's Xcode 27 runner; a
-run from an outside contributor starts once a maintainer approves it. Four tests that
+run from an outside contributor starts once a maintainer approves it. Eight tests that
 need a real Mac's speed or GPU (`.needsRealMac`) skip on that virtual runner.

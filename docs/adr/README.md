@@ -218,5 +218,6 @@ it by hand; `just check` fails if it's out of date.
 | [0070](0070-the-morse-app-icon-uses-the-control-companion.md) | The Morse app icon uses the Control companion | Superseded by 0072; replaces 0011; extends 0061, 0066 | 2026-12-15 | ui, brand |
 | [0071](0071-cua-delivers-control-actions.md) | Cua delivers Control actions and Morse checks the target | Proposed; extends 0069 | 2026-12-15 | pipeline, permissions, dependencies, privacy, ui |
 | [0072](0072-morse-uses-the-companion-across-its-icons.md) | Morse uses the companion across its icons | Accepted; replaces 0066, 0070; extends 0031, 0061 | 2026-12-15 | ui, brand |
-| [0073](0073-betas-and-checks-build-on-github-s-free-macs-now.md) | Betas and checks build on GitHub's free Macs now that Morse is public | Accepted; replaces 0067; extends 0059, 0068, 0048 | 2026-12-15 | release, process |
+| [0073](0073-betas-and-checks-build-on-github-s-free-macs-now.md) | Betas and checks build on GitHub's free Macs now that Morse is public | Accepted; replaces 0067; extends 0059, 0068, 0048; extended by 0076 | 2026-12-15 | release, process |
+| [0076](0076-app-timers-take-a-sleeper-so-tests-move-time-by.md) | App timers take a Sleeper so tests move time by hand | Accepted; extends 0073 | 2026-12-15 | process, performance |
 <!-- adr-index:end -->

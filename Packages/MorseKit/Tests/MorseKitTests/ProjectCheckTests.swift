@@ -225,6 +225,7 @@ private extension TestReport {
     func cancel() async throws {
         let check = try setup("exec /bin/sleep 30")
         let task = Task { try await check.run() }
+        // timing-ok: lets the check start; cancelling earlier still passes
         try await Task.sleep(for: .milliseconds(100))
         task.cancel()
         await #expect(throws: CancellationError.self) { _ = try await task.value }
@@ -254,7 +255,7 @@ private extension TestReport {
         // at background priority.
         let deadline = ContinuousClock.now.advanced(by: .seconds(30))
         while fd < 0, .now < deadline {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(20))  // timing-ok: polls for a condition, capped
             fd = writer()
         }
         try #require(fd >= 0)
@@ -266,7 +267,7 @@ private extension TestReport {
             let probe = writer()
             if probe < 0 { return }
             close(probe)
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(20))  // timing-ok: polls for a condition, capped
         }
         Issue.record("The test child still has the pipe open after Stop")
     }
