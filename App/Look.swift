@@ -34,8 +34,12 @@ enum Look {
     /// The sidebar label, detail heading and search share one line below the buttons.
     static let headerTop: CGFloat = 32
     static let headerHeight: CGFloat = 30
+    /// Pages with toolbar controls start below them.
+    static let toolbarClearance: CGFloat = 60
     /// The sidebar title sits lower than page headings, clear of the window buttons.
     static let sidebarTitleTop: CGFloat = 36
+    /// The same, where the window's toolbar makes the sidebar run up to the window's top.
+    static let toolbarSidebarTitleTop: CGFloat = 56
     static let sidebarTitleBottom: CGFloat = 20
     static let pageWidth: CGFloat = 680
     static let formMargin: CGFloat = 20
