@@ -1,3 +1,4 @@
+import MorseCore
 import SwiftUI
 
 /// Morse's two windows: the main one (Home, Assistant, Dictionary, and setup on first
@@ -22,18 +23,62 @@ enum MainWindow {
     static var window: NSWindow? { WindowFront.window(id) }
 }
 
+/// Settings comes up centered on the main window when that's open. Morse places it itself,
+/// so AppKit keeps no frame for it, only Morse its size.
 @MainActor
 enum SettingsWindow {
     static let id = "morse-settings"
     static let pageKey = "settingsPage"
+    static let sizeKey = "settingsSize"
+    nonisolated static let defaultSize = CGSize(width: 760, height: 560)
 
     /// Opens Settings on `page`, or where it was last left.
     static func open(with openWindow: OpenWindowAction, at page: SettingsView.Section? = nil) {
         if let page { AppDefaults.shared.set(page.rawValue, forKey: pageKey) }
+        keepSize()
         WindowFront.open(id: id, with: openWindow, centeredOver: MainWindow.id)
     }
 
     static var window: NSWindow? { WindowFront.window(id) }
+
+    /// Where SwiftUI puts a new Settings window, which it does itself as it first shows one
+    /// (the first open after launch; after that the closed window is kept and `WindowFront`
+    /// places it): centered on the main window when that's open, else where macOS puts
+    /// windows. Either way at the size Settings was last left at.
+    nonisolated static func placement() -> WindowPlacement {
+        let (topLeft, size) = MainActor.assumeIsolated { () -> (CGPoint?, CGSize) in
+            let size = savedSize
+            guard let main = MainWindow.window, let primary = NSScreen.screens.first else { return (nil, size) }
+            let origin = WindowCentering.origin(
+                for: size, over: main.frame, screens: NSScreen.screens.map(\.visibleFrame))
+            // SwiftUI measures from the top-left of the main display, y down, as its
+            // `DisplayProxy` frames do; AppKit from the bottom-left, y up.
+            return (CGPoint(x: origin.x, y: primary.frame.maxY - origin.y - size.height), size)
+        }
+        return WindowPlacement(topLeft, size: size)
+    }
+
+    private static var savedSize: CGSize {
+        let size = AppDefaults.shared.string(forKey: sizeKey).map(NSSizeFromString) ?? .zero
+        return size.width > 0 && size.height > 0 ? size : defaultSize
+    }
+
+    private static var keepingSize = false
+
+    /// Saves Settings' size each time the user finishes resizing it, for the next launch.
+    private static func keepSize() {
+        guard !keepingSize else { return }
+        keepingSize = true
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didEndLiveResizeNotification, object: nil, queue: .main
+        ) { note in
+            guard let window = note.object as? NSWindow else { return }
+            MainActor.assumeIsolated {
+                guard window.identifier?.rawValue.hasPrefix(id) == true else { return }
+                AppDefaults.shared.set(NSStringFromSize(window.frame.size), forKey: sizeKey)
+            }
+        }
+    }
 }
 
 @MainActor
@@ -45,33 +90,27 @@ private enum WindowFront {
         let wasOpen = window(id) != nil
         NSApplication.shared.activate()
         openWindow(id: id)
+        // SwiftUI has made the window (or kept the closed one) by now, but orders it on screen
+        // only on a later turn of the run loop. Placed here, it shows up in place: moved after
+        // it's on screen, it would be seen where it was last, then jump.
+        if !wasOpen, let anchorID, let anchor = window(anchorID), let opened = window(id, includingHidden: true) {
+            opened.setFrameOrigin(
+                WindowCentering.origin(
+                    for: opened.frame.size, over: anchor.frame, screens: NSScreen.screens.map(\.visibleFrame)))
+        }
         Task {
             try? await Task.sleep(for: .milliseconds(100))
             guard let window = window(id) else { return }
-            if !wasOpen, let anchorID, let anchor = Self.window(anchorID) {
-                window.setFrame(centered(window.frame, over: anchor), display: true)
-            }
             window.makeKeyAndOrderFront(nil)
             window.orderFrontRegardless()
             NSApplication.shared.activate()
         }
     }
 
-    /// `frame` moved to the middle of `anchor`, then pulled back inside the screen `anchor` is on.
-    static func centered(_ frame: NSRect, over anchor: NSWindow) -> NSRect {
-        var result = frame
-        result.origin.x = anchor.frame.midX - frame.width / 2
-        result.origin.y = anchor.frame.midY - frame.height / 2
-        guard let area = (anchor.screen ?? NSScreen.main)?.visibleFrame else { return result }
-        result.origin.x = max(area.minX, min(result.origin.x, area.maxX - result.width))
-        result.origin.y = max(area.minY, min(result.origin.y, area.maxY - result.height))
-        return result
-    }
-
     /// SwiftUI names a scene's window after its id, with a suffix.
-    static func window(_ id: String) -> NSWindow? {
+    static func window(_ id: String, includingHidden: Bool = false) -> NSWindow? {
         NSApp.windows.first {
-            $0.isVisible && $0.identifier?.rawValue.hasPrefix(id) == true
+            (includingHidden || $0.isVisible) && $0.identifier?.rawValue.hasPrefix(id) == true
         }
     }
 }
@@ -94,8 +133,9 @@ struct SettingsCommand: Commands {
 
 /// Extend both columns underneath the native title bar. AppKit still owns its buttons and dragging.
 struct WindowStyle: NSViewRepresentable {
-    /// Where AppKit keeps the window's size and place between launches.
-    let frameName: String
+    /// Where AppKit keeps the window's size and place between launches; nil for a window
+    /// Morse places itself.
+    var frameName: String? = nil
 
     func makeNSView(context: Context) -> NSView { NSView() }
 
@@ -110,7 +150,7 @@ struct WindowStyle: NSViewRepresentable {
             if window.titlebarSeparatorStyle != .none { window.titlebarSeparatorStyle = .none }
 
             // Snapshots use the same windows, but their test sizes must not replace the saved frame.
-            guard !AppDefaults.snapshotting, window.frameAutosaveName != frameName else { return }
+            guard let frameName, !AppDefaults.snapshotting, window.frameAutosaveName != frameName else { return }
             window.setFrameAutosaveName(frameName)
         }
     }
