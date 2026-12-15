@@ -94,6 +94,18 @@ different Swift can compile or format the same code differently, so a pass there
 mean a pass here. Xcode updates itself, so expect this after an update until the other Mac
 has it too.
 
-## How much slower the fallback is
+## Numbers
 
-<!-- numbers -->
+Measured December 2026: the Mac mini (M4 Pro, 10 performance and 4 efficiency cores) checking,
+Savi's MacBook Pro (M1 Pro, 6 and 2) as the check host, both on Xcode 27.3.
+
+| Where | Time | The mini's CPU time |
+|---|---|---|
+| Mini, full speed, after a one-line change to MorseCore | 32 s | 286 s, on a warm run with nothing changed that took 74 s |
+| Mini, background priority, same change | 115 s (3.6× slower) | the same work, on cores nobody else wants |
+| MacBook, warm | 42 s | 0.35 s |
+| MacBook, first check (builds from scratch) | 242–249 s | 0.47 s |
+
+Background priority keeps the mini usable, but when other work keeps the mini busy, a
+background check gets only what's left over, and it can take many minutes. The check
+host avoids both.
