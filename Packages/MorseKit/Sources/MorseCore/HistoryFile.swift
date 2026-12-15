@@ -31,9 +31,7 @@ public struct HistoryFile: Sendable {
 
     /// Deletes the file. Already gone is fine.
     public func clear() throws {
-        do {
-            try FileManager.default.removeItem(at: url)
-        } catch CocoaError.fileNoSuchFile {}
+        try PrivateFile.remove(url)
     }
 }
 

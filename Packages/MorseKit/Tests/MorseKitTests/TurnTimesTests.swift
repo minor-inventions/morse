@@ -96,9 +96,8 @@ import Testing
 }
 
 @Suite struct TurnLogTests {
-    func folder() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("turn-log-\(UUID().uuidString)")
-    }
+    private let folder = TestFolder()
+    private var url: URL { folder.url.appendingPathComponent("turns.jsonl") }
 
     func record(_ wait: Int, ending: TurnTimeline.Ending = .heardFinished) -> TurnRecord {
         TurnRecord(
@@ -109,7 +108,7 @@ import Testing
 
     @Test("Turns are kept in a file of their own, newest last, and read back")
     func roundTrip() throws {
-        let log = TurnLog(url: folder().appendingPathComponent("turns.jsonl"))
+        let log = TurnLog(url: url)
         try log.add(record(1000))
         try log.add(record(2000))
         #expect(log.load().map(\.wait) == [1000, 2000])
@@ -117,17 +116,22 @@ import Testing
 
     @Test("Only the newest turns are kept")
     func keepsNewest() throws {
-        let log = TurnLog(url: folder().appendingPathComponent("turns.jsonl"), keep: 3)
+        let log = TurnLog(url: url, keep: 3)
         for wait in [1, 2, 3, 4, 5] { try log.add(record(wait)) }
         #expect(log.load().map(\.wait) == [3, 4, 5])
     }
 
     @Test("The file is this user's only, and holds no words")
     func ownerOnly() throws {
-        let url = folder().appendingPathComponent("turns.jsonl")
-        try TurnLog(url: url).add(record(1234))
-        let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
-        #expect(mode == 0o600)
+        let log = TurnLog(url: url)
+        let files = FileManager.default
+        try log.add(record(1234))
+        #expect(try files.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
+        // A log copied back with broader permissions must be private on the next write.
+        try files.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+        try log.add(record(5678))
+        #expect(try files.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
+        #expect(log.load().map(\.wait) == [1234, 5678])
         let text = try String(contentsOf: url, encoding: .utf8)
         #expect(text.contains("1234"))
         #expect(!text.contains("\n\n"))
@@ -135,7 +139,7 @@ import Testing
 
     @Test("Turns that finish at the same moment are all kept")
     func concurrent() async throws {
-        let log = TurnLog(url: folder().appendingPathComponent("turns.jsonl"))
+        let log = TurnLog(url: url)
         await withTaskGroup(of: Void.self) { group in
             for wait in 1...40 { group.addTask { try? log.add(self.record(wait)) } }
         }
@@ -144,7 +148,7 @@ import Testing
 
     @Test("Clearing history deletes the turns too")
     func clear() throws {
-        let log = TurnLog(url: folder().appendingPathComponent("turns.jsonl"))
+        let log = TurnLog(url: url)
         try log.add(record(1))
         try log.clear()
         try log.clear()  // nothing there: fine
@@ -154,7 +158,6 @@ import Testing
 
     @Test("A missing or damaged file reads as no turns; damaged lines are skipped")
     func damaged() throws {
-        let url = folder().appendingPathComponent("turns.jsonl")
         #expect(TurnLog(url: url).load().isEmpty)
         try TurnLog(url: url).add(record(5))
         let handle = try FileHandle(forWritingTo: url)

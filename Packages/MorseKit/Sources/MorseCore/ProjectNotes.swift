@@ -64,8 +64,6 @@ public struct ProjectNotes: Sendable {
     }
 
     public func forgetAll() throws {
-        do {
-            try FileManager.default.removeItem(at: url)
-        } catch CocoaError.fileNoSuchFile {}
+        try PrivateFile.remove(url)
     }
 }
