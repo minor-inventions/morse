@@ -18,10 +18,18 @@ struct ControlRoutineTests {
         var verified = true
         var pid: Int32 = 42
         var opened: Int32?
-        func observe(_ scope: ControlRead) async throws -> ControlScene {
+        var allowsPicture = false
+        var supportsCua = true
+        var captures = 0
+        func observe(_ scope: ControlRead, matching anchor: ControlAnchor) async throws -> ControlScene {
             reads += 1
             onRead?(reads)
-            return .init(window: window, pid: pid, app: app, targets: targets, applications: ["Editor", "Notes"])
+            guard anchor.accepts(pid: pid, window: window) else { throw ControlIssue.changed }
+            if scope == .visual { captures += 1 }
+            var scene = ControlScene(
+                window: window, pid: pid, app: app, targets: targets, applications: ["Editor", "Notes"])
+            scene.supportsCua = supportsCua
+            return scene
         }
         func perform(_ step: ControlStep, in scene: ControlScene) async throws -> ControlReceipt {
             actions.append(step)
@@ -32,7 +40,7 @@ struct ControlRoutineTests {
     @Test("Two explicit settings execute immediately and each gets its own fresh check")
     func automatic() async {
         let desk = Desk()
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         var activity: [String] = []
         session.onChange = { if case .performing(let title) = $0 { activity.append(title) } }
         await session.submit("Please turn on Line Numbers then turn off Wrap Lines")
@@ -42,10 +50,59 @@ struct ControlRoutineTests {
         #expect(session.state == .finished("Turn off Wrap Lines"))
     }
 
+    @Test("A change of window inside one app stops Look and picture sharing before capture", arguments: [true, false])
+    func noWrongWindowCapture(_ share: Bool) async throws {
+        let desk = Desk()
+        let session = ControlSession(desktop: desk)
+        await session.submit("Click Next")
+        try #require(session.canLook && session.canPlan)
+        desk.window = UUID()
+        desk.allowsPicture = true
+        if share {
+            await session.plan(
+                with: ControlPlanner(name: "Test", picture: true) { _, _ in
+                    Issue.record("Unexpected send")
+                    return #"{"action":"stop"}"#
+                })
+        } else {
+            await session.look()
+        }
+        #expect(session.state == .failed(.changed))
+        #expect(desk.captures == 0)
+        #expect(desk.actions.isEmpty)
+    }
+
+    @Test("Typing follows the requested field across a focus change", arguments: [true, false])
+    func namedField(_ stays: Bool) async {
+        let desk = Desk()
+        let search = ControlTarget(id: 1, name: "Search", role: .field)
+        let active = ControlTarget(
+            id: 1, name: stays ? "Search" : "Message", role: .field, focused: true,
+            selection: NSRange(location: 0, length: 0))
+        desk.targets = [search]
+        desk.onRead = { [weak desk] index in if index == 3 { desk?.targets = [active] } }
+        let session = ControlSession(desktop: desk)
+        await session.submit("Focus Search then type winter coats")
+        #expect(desk.actions == (stays ? [.focus(search), .type(active, "winter coats")] : [.focus(search)]))
+        if !stays { #expect(session.state == .failed(.changed)) }
+    }
+
+    @Test(
+        "A disabled driver never leads to a picture prompt or a step that cannot run",
+        arguments: ["Drag Wrap Lines to Line Numbers", "Hover Line Numbers", "Choose View > Zoom", "Tile left"])
+    func needsDriver(_ request: String) async {
+        let desk = Desk()
+        desk.supportsCua = false
+        let session = ControlSession(desktop: desk)
+        await session.submit(request)
+        #expect(session.state == .failed(.needsCua))
+        #expect(!session.canLook && desk.actions.isEmpty)
+    }
+
     @Test("The new setting cannot fire if the app changed during the previous step")
     func changed() async {
         let desk = Desk()
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         desk.onRead = { [weak desk] index in if index == 3 { desk?.window = UUID() } }
         await session.submit("Turn on Line Numbers then turn off Wrap Lines")
         #expect(desk.actions.count == 1)
@@ -56,7 +113,7 @@ struct ControlRoutineTests {
     func handover(_ sameApp: Bool) async {
         let desk = Desk()
         desk.opened = 72
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         desk.onRead = { [weak desk] index in
             if index == 3 {
                 desk?.app = "Notes"
@@ -72,7 +129,7 @@ struct ControlRoutineTests {
     @Test("Arranging a window permits its new frame, never another window of the same app", arguments: [true, false])
     func arrangedWindow(_ sameWindow: Bool) async {
         let desk = Desk()
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         desk.onRead = { [weak desk] count in
             if count == 3 && !sameWindow { desk?.window = UUID() }
         }
@@ -85,7 +142,7 @@ struct ControlRoutineTests {
     @Test("A revoked provider cannot carry out an earlier suggestion")
     func cancelledProvider() async throws {
         let desk = Desk()
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         let planner = ControlPlanner(name: "Fixture", picture: false, allowed: { desk.verified }) { _, _ in
             #"{"action":"uncheck","target":2}"#
         }
@@ -100,7 +157,7 @@ struct ControlRoutineTests {
     @Test("A planner cannot replay an earlier step when the rest of a routine needs help")
     func noReplay() async throws {
         let desk = Desk()
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         desk.targets.append(.init(id: 3, name: "Next", role: .button))
         await session.submit("Click Next then turn on Line Numbers then turn on Ruler")
         try #require(session.canPlan)
@@ -119,7 +176,7 @@ struct ControlRoutineTests {
     @Test("Interruption during final validation cancels this step and the rest")
     func stop() async {
         let desk = Desk()
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         desk.onRead = { [weak session] index in if index == 2 { session?.stop() } }
         await session.submit("Turn on Line Numbers then turn off Wrap Lines")
         #expect(desk.actions.isEmpty)
@@ -136,7 +193,7 @@ struct ControlRoutineTests {
         let desk = Desk()
         let target = ControlTarget(id: 1, name: title, role: .button)
         desk.targets = [target]
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         await session.submit("Click " + title)
         #expect(session.state == .pointing(target))
         #expect(!session.canFollow)
@@ -149,7 +206,7 @@ struct ControlRoutineTests {
     func uncertain() async {
         let desk = Desk()
         desk.verified = false
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         await session.submit("Scroll down then turn off Wrap Lines")
         #expect(session.checkpoint != nil)
         #expect(desk.actions == [.scroll(.down)])
@@ -160,7 +217,7 @@ struct ControlRoutineTests {
     @Test("Pointing, partial matches and ambiguous choices cannot start work")
     func restraint() async {
         let desk = Desk()
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         await session.submit("Show me where to turn on Line Numbers")
         #expect(session.canFollow)
         await session.submit("Click Line")
@@ -174,7 +231,7 @@ struct ControlRoutineTests {
     @Test("Literal insertion can run, replacing a selection or typing into a shell waits")
     func text() async {
         let desk = Desk()
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         for (app, count) in [("Editor", 1), ("Terminal", 0), ("Notes", 0)] {
             desk.app = app
             desk.targets = [
@@ -187,10 +244,28 @@ struct ControlRoutineTests {
         #expect(desk.actions == [.type(desk.targets[0], "blue skies")])
     }
 
+    @Test("A model's first suggestion cannot run a familiar command or request a second step on its own")
+    func suggestedRoutine() async throws {
+        let desk = Desk()
+        desk.targets = [.init(id: 1, name: "Next", role: .button)]
+        let session = ControlSession(desktop: desk)
+        let planner = ControlPlanner(name: "Test") { input in
+            if input.contains("Click Next") { return #"{"action":"stop"}"# }
+            return #"{"action":"press","target":1,"more":true}"#
+        }
+        await session.submit("Find my reading list", local: planner)
+        #expect(desk.actions.isEmpty)
+        let approval = try #require(session.review)
+        #expect(approval.continues && approval.provider == "Test")
+        await session.approve(approval.id)
+        #expect(desk.actions == [.press(desk.targets[0])])
+        #expect(session.state == .finished("No more steps"))
+    }
+
     @Test("An unfamiliar button or text a planner invented still gets a preview")
     func suggested() async {
         let desk = Desk()
-        let session = ControlSession(desktop: desk, mode: .routine)
+        let session = ControlSession(desktop: desk)
         desk.targets = [.init(id: 1, name: "Proceed", role: .button)]
         await session.submit("Click Proceed")
         #expect(session.review?.step == .press(desk.targets[0]))

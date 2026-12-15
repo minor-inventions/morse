@@ -46,8 +46,9 @@ private final class TestDesktop: ControlDesktop {
     var applied: [ControlStep] = []
     var result = ControlReceipt("Line numbers on", verified: true)
 
-    func observe(_ scope: ControlRead) async throws -> ControlScene {
-        ControlScene(window: id, pid: pid, app: "Editor", targets: targets, applications: ["Notes", "Google Chrome"])
+    func observe(_ scope: ControlRead, matching anchor: ControlAnchor) async throws -> ControlScene {
+        ControlScene(
+            window: id, pid: pid, app: "Editor Settings", targets: targets, applications: ["Notes", "Google Chrome"])
     }
 
     func perform(_ step: ControlStep, in scene: ControlScene) async throws -> ControlReceipt {

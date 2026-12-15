@@ -9,7 +9,7 @@ struct ControlContinuationTests {
         var window = UUID()
         var issued: [ControlStep] = []
         let field = ControlTarget(id: 1, name: "Search", role: .field, focused: true)
-        func observe(_ scope: ControlRead) async throws -> ControlScene {
+        func observe(_ scope: ControlRead, matching anchor: ControlAnchor) async throws -> ControlScene {
             ControlScene(window: window, pid: 15, app: "Browser", targets: scope == .controls ? [field] : [])
         }
         func perform(_ step: ControlStep, in scene: ControlScene) async throws -> ControlReceipt {
@@ -24,8 +24,6 @@ struct ControlContinuationTests {
         let editor = Editor()
         let session = ControlSession(desktop: editor)
         await session.submit("New tab then type Hello")
-        let first = try #require(session.review)
-        await session.approve(first.id)
         let check = try #require(session.checkpoint)
         #expect(session.review == nil)
         #expect(editor.issued == [.key(.newTab)])
@@ -33,10 +31,10 @@ struct ControlContinuationTests {
         #expect(session.checkpoint?.id == check.id)
         await session.confirm(check.id)
         await session.confirm(check.id)
-        await session.approve(first.id)
         let second = try #require(session.review)
         #expect(second.step == .type(editor.field, "Hello"))
         #expect(editor.issued == [.key(.newTab)])
+        await session.approve(second.id)
         await session.approve(second.id)
         #expect(editor.issued == [.key(.newTab), .type(editor.field, "Hello")])
         #expect(session.checkpoint == nil)
@@ -48,8 +46,6 @@ struct ControlContinuationTests {
             let editor = Editor()
             let session = ControlSession(desktop: editor)
             await session.submit("Scroll down then click Search")
-            let first = try #require(session.review)
-            await session.approve(first.id)
             let check = try #require(session.checkpoint)
             if cancel { session.stop() } else { editor.window = UUID() }
             await session.confirm(check.id)

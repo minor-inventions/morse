@@ -40,8 +40,8 @@ public struct ControlReceipt: Sendable {
     public let openedPID: Int32?
     private(set) var arrangedFrame: CGRect?
 
-    init(arrangedFrame: CGRect) {
-        self.init("Window arranged", verified: true)
+    init(arrangedFrame: CGRect, verified: Bool = true) {
+        self.init(verified ? "Window arranged" : "Check the window size", verified: verified)
         self.arrangedFrame = arrangedFrame
     }
 
@@ -56,10 +56,37 @@ public enum ControlRead: Equatable, Sendable {
     case application, window, controls, visual
 }
 
+/// The driver checks the binding before reading controls or taking a picture.
+/// An explicit launch or a navigation checkpoint may change just the window.
+public struct ControlAnchor: Sendable {
+    public let pid: Int32?
+    public let window: UUID?
+    public let field: ControlTarget?
+
+    init(_ previous: ControlScene? = nil, pid: Int32? = nil, field: ControlTarget? = nil) {
+        self.pid = previous?.pid ?? pid
+        window = previous?.window
+        self.field = field
+    }
+
+    public func accepts(pid: Int32, window: UUID) -> Bool {
+        (self.pid == nil || self.pid == pid) && (self.window == nil || self.window == window)
+    }
+
+    func focusedField(in targets: [ControlTarget]) throws -> ControlTarget? {
+        guard let field else { return nil }
+        let focused = targets.filter { $0.role == .field && $0.focused }
+        guard focused.count == 1, let current = focused.first, current.enabled, current.id == field.id,
+            current.name == field.name, current.frame == field.frame
+        else { throw ControlIssue.changed }
+        return current
+    }
+}
+
 @MainActor
 public protocol ControlDesktop: AnyObject {
     var allowsPicture: Bool { get }
-    func observe(_ scope: ControlRead) async throws -> ControlScene
+    func observe(_ scope: ControlRead, matching anchor: ControlAnchor) async throws -> ControlScene
     func perform(_ step: ControlStep, in scene: ControlScene) async throws -> ControlReceipt
     func clear()
 }
@@ -67,6 +94,17 @@ public protocol ControlDesktop: AnyObject {
 extension ControlDesktop {
     public var allowsPicture: Bool { false }
     public func clear() {}
+
+    func read(_ scope: ControlRead, after previous: ControlScene? = nil, pid: Int32? = nil, field: ControlTarget? = nil)
+        async throws -> ControlScene
+    {
+        let anchor = ControlAnchor(previous, pid: pid, field: field)
+        let scene = try await observe(scope, matching: anchor)
+        guard anchor.accepts(pid: scene.pid, window: scene.window) else { throw ControlIssue.changed }
+        if let previous, !scene.sameWindow(as: previous) { throw ControlIssue.changed }
+        _ = try anchor.focusedField(in: scene.targets)
+        return scene
+    }
 }
 
 public enum ControlIssue: Error, Equatable, Sendable {

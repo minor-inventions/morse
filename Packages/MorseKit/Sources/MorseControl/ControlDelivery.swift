@@ -27,13 +27,6 @@ extension ControlStep {
         } else {
             layout = nil
         }
-        if case .type(let field, _) = step {
-            guard let element, field.focused, field.selection != nil, !ControlNodes.secure(element),
-                let focus = ScreenReader.element(
-                    AXUIElementCreateApplication(address.pid), kAXFocusedUIElementAttribute),
-                CFEqual(element, focus), ControlInput.selection(element) == field.selection
-            else { throw ControlIssue.changed }
-        }
         try await driver.perform(step, at: address, image: image, layout: layout)
         try Task.checkCancellation()
         switch step {
@@ -47,12 +40,15 @@ extension ControlStep {
                 }
                 try await Task.sleep(for: .milliseconds(50))
             }
+            // A window can enforce a minimum size. Keep its measured frame
+            // for the confirmation only, without declaring the move successful.
+            if let actual = ScreenReader.frame(of: window), !actual.isEmpty {
+                return .init(arrangedFrame: actual, verified: false)
+            }
         case .type(let field, let text):
             guard let element, let before = field.selection else { throw ControlIssue.changed }
             for _ in 0..<5 {
-                if let after = ControlInput.selection(element), after.length == 0,
-                    after.location == before.location + text.utf16.count, !ControlNodes.secure(element)
-                {
+                if ControlInput.insertionConfirmed(element, from: before, text: text) {
                     return .init("Text inserted", verified: true)
                 }
                 try await Task.sleep(for: .milliseconds(60))

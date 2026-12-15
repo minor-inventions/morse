@@ -47,6 +47,7 @@ struct ControlGallery {
                 display.context = context
                 display.hasCua = true
                 display.offersPicture = phase == .problem(.plan)
+                display.offersLabels = phase == .problem(.look)
                 if case .choosing = phase {
                     display.options = (0..<(key == "choose" ? 2 : 6)).map { _ in .init(name: "Edit", frame: .zero) }
                     display.hasNext = key != "choose"

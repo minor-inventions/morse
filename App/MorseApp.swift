@@ -59,6 +59,18 @@ struct MorseApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var model: AppModel?
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let control = model?.control, control.visible else { return .terminateNow }
+        let stopping = control.desktop.stopDriver()
+        control.close(resumeWake: false)
+        guard let stopping else { return .terminateNow }
+        Task {
+            await stopping.value
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         model?.openMain()
         // We opened the window ourselves; AppKit and SwiftUI have nothing left to do.

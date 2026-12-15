@@ -20,7 +20,6 @@ final class ControlCoordinator {
     @ObservationIgnored private var panel: (any ControlPresenting)?
     @ObservationIgnored private var activity: Task<Void, Never>?
     @ObservationIgnored private var hold: Task<Void, Never>?
-    @ObservationIgnored private var progress: Task<Void, Never>?
     @ObservationIgnored private let monitor = ControlMonitor()
     @ObservationIgnored private(set) var frontPID: pid_t?
     @ObservationIgnored private var permission: ControlIssue?
@@ -38,13 +37,9 @@ final class ControlCoordinator {
         }
     }
 
-    init(
-        desktop: MacControlDesktop = MacControlDesktop(installed: { AppModel.MacActions.installed() }),
-        mode: ControlMode = .routine
-    ) {
+    init(desktop: MacControlDesktop = MacControlDesktop(installed: { AppModel.MacActions.installed() })) {
         self.desktop = desktop
-        session = ControlSession(desktop: desktop, mode: mode)
-        display.automatic = mode == .routine
+        session = ControlSession(desktop: desktop)
         display.useCua = desktop.useCua
         let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
@@ -99,7 +94,7 @@ final class ControlCoordinator {
         panel.show()
     }
 
-    func close() {
+    func close(resumeWake: Bool = true) {
         guard visible else { return }
         visible = false
         monitor.stop()
@@ -114,13 +109,16 @@ final class ControlCoordinator {
         display.options = []
         display.phase = .entry
         frontPID = nil
+        if let model, !model.trigger.isListening {
+            model.timer?.cancel()
+            model.trigger.reset()
+        }
         model?.keyMonitor.catchEscape(false)
         model?.pill.suspended = false
-        model?.useWakeWord(asking: false)
+        if resumeWake { model?.useWakeWord(asking: false) }
     }
 
     private func cancel(keepingPoint: Bool = false) {
-        progress?.cancel()
         keyHeld = false
         hold?.cancel()
         activity?.cancel()
@@ -131,6 +129,7 @@ final class ControlCoordinator {
         offeredRevision = nil
         display.sharePicture = false
         display.offersPicture = false
+        display.offersLabels = false
     }
 
     private func refreshApp() {
@@ -157,6 +156,7 @@ final class ControlCoordinator {
         cancel(keepingPoint: session.canFollow || session.choices != nil)
         step = 1
         display.draft = text
+        present(.busy, "Checking the window…")
         activity = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }
             let local = display.hasLocalModel && display.useLocalModel ? ControlPlanner.onDevice : nil
@@ -179,11 +179,17 @@ final class ControlCoordinator {
             }
         case .submit:
             if display.phase == .entry { submit(display.draft) }
-        case .speak: speak(holding: false)
+        case .speak:
+            if display.phase == .entry || session.choices != nil { speak(holding: false) }
         case .finish: voice.finish()
         case .plan: plan()
+        case .labels:
+            guard display.phase == .problem(.look), display.offersLabels, session.canPlan else { return }
+            problem(.noMatch, offerLook: false)
         case .look:
-            guard session.canLook, frontPID == desktop.frontmost?.pid, allowPictures(true) else { return }
+            guard display.phase == .problem(.look), session.canLook,
+                frontPID == desktop.frontmost?.pid, allowPictures(true)
+            else { return }
             activity = Task { [weak self] in await self?.session.look() }
         case .pictures(let on):
             if display.phase == .entry { _ = allowPictures(on) }
@@ -255,7 +261,7 @@ final class ControlCoordinator {
         let picture = display.sharePicture
         if picture {
             guard display.offersPicture, assistant.seesPictures, desktop.useCua else { return problem(.picture) }
-            guard allowPictures(true) else { panel?.update(target: nil); return }
+            guard allowPictures(true) else { return }
         }
         let planner = ControlPlanner(name: provider, assistant: transport, picture: picture) {
             [weak assistant, weak desktop] in
@@ -305,7 +311,6 @@ final class ControlCoordinator {
 
     private func show(_ state: ControlState) {
         guard visible, state != .ready else { return }
-        progress?.cancel()
         if launching, case .performing = state {
             // The approved launch alone can change the app under the bar.
         } else if launching {
@@ -315,7 +320,8 @@ final class ControlCoordinator {
         switch state {
         case .ready: break
         case .looking: present(.busy, "Looking at the window…", context: "On this Mac")
-        case .reading: pending("Checking the window…")
+        case .reading:
+            if !display.busy { present(.busy, "Checking the window…") }
         case .choosing(let choices):
             display.options = choices.visible.map { .init(name: $0.name, frame: $0.frame) }
             display.hasPrevious = choices.hasPrevious
@@ -348,23 +354,14 @@ final class ControlCoordinator {
         }
     }
 
-    /// The action is already underway and the review token has been consumed.
-    /// Keep the previous frame steady when the Mac can answer right away.
-    private func pending(_ text: String, context: String = "On this Mac") {
-        progress = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(125))
-            guard let self, !Task.isCancelled, visible else { return }
-            present(.busy, text, context: context)
-        }
-    }
-
-    private func problem(_ issue: ControlIssue) {
+    private func problem(_ issue: ControlIssue, offerLook: Bool = true) {
         if issue == .cancelled { return close() }
         permission = issue
-        if session.canLook, desktop.useCua, !desktop.allowsPicture {
+        let canSuggest = session.canPlan && session.state == .failed(issue)
+        if offerLook, session.canLook, desktop.useCua, !desktop.allowsPicture {
+            display.offersLabels = canSuggest && (provider != nil || display.hasLocalModel)
             return present(.problem(.look), "Use a picture of this window to find it?", context: "On this Mac")
         }
-        let canSuggest = session.canPlan && session.state == .failed(issue)
         if canSuggest, let provider {
             offeredRevision = model?.assistant.selectionRevision
             display.sharePicture = false
@@ -373,7 +370,7 @@ final class ControlCoordinator {
                 .problem(.plan), "Share your task and control labels with \(provider) for each step?",
                 context: "Plan a task")
         }
-        if canSuggest, display.hasLocalModel, !display.useLocalModel {
+        if canSuggest, display.hasLocalModel {
             return present(.problem(.suggest), "Ask Apple Intelligence for a step?")
         }
         let recovery: ControlDisplay.Recovery
@@ -385,7 +382,7 @@ final class ControlCoordinator {
         present(.problem(recovery), issue.message)
     }
 
-    private func present(
+    func present(
         _ phase: ControlDisplay.Phase, _ title: String, context: String = "On this Mac",
         target: CGRect? = nil
     ) {

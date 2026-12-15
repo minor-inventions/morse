@@ -45,8 +45,8 @@ prepare)
     curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$url" -o "$temp/$archive"
     verify "$temp/$archive" 1417a2bd4a42f87506a17176ae18420916cdf8b857154b44bd260472b19f6a09
     tar -xzf "$temp/$archive" -C "$temp" cua-driver
-    curl -fsSL --retry 2 "$source_url/LICENSE.md" -o "$temp/Cua-LICENSE.md"
-    curl -fsSL --retry 2 "$source_url/libs/cua-driver/rust/THIRD_PARTY_NOTICES.md" -o "$temp/Cua-NOTICES.md"
+    curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$source_url/LICENSE.md" -o "$temp/Cua-LICENSE.md"
+    curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$source_url/libs/cua-driver/rust/THIRD_PARTY_NOTICES.md" -o "$temp/Cua-NOTICES.md"
     check_bundle "$temp"
     mkdir -p "$prepared"
     install -m 644 "$temp/"Cua-*.md "$prepared"

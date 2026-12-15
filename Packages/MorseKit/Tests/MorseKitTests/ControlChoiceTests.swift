@@ -14,7 +14,7 @@ struct ControlChoiceTests {
                 frame: CGRect(x: 55, y: index * 40, width: 100, height: 21))
         }
         var performed: [ControlStep] = []
-        func observe(_ scope: ControlRead) async throws -> ControlScene {
+        func observe(_ scope: ControlRead, matching anchor: ControlAnchor) async throws -> ControlScene {
             ControlScene(window: window, pid: 60, app: "Editor", targets: items)
         }
         func perform(_ step: ControlStep, in scene: ControlScene) async throws -> ControlReceipt {

@@ -12,7 +12,8 @@ private final class SlowTextView: NSTextView {
 
 @main @MainActor final class Fixture: NSObject {
     let panel = NSPanel(
-        contentRect: NSRect(x: -30000, y: -30000, width: 360, height: 190), styleMask: [.titled, .nonactivatingPanel],
+        contentRect: NSRect(x: -30000, y: -30000, width: 360, height: 190),
+        styleMask: [.titled, .resizable, .nonactivatingPanel],
         backing: .buffered, defer: false)
     let label = NSTextField(labelWithString: "Hidden")
     var events = 0
@@ -31,6 +32,10 @@ private final class SlowTextView: NSTextView {
         let c = NSButton(checkboxWithTitle: "Wrap Lines", target: self, action: #selector(checked(_:)))
         c.frame = NSRect(x: 20, y: 49, width: 170, height: 26)
         panel.contentView!.addSubview(c)
+        let size = NSPopUpButton(frame: NSRect(x: 199, y: 49, width: 135, height: 32), pullsDown: false)
+        size.addItems(withTitles: ["Small", "Large"])
+        size.setAccessibilityLabel("Size")
+        panel.contentView!.addSubview(size)
         label.frame = NSRect(x: 20, y: 10, width: 270, height: 25)
         panel.contentView!.addSubview(label)
         let message = SlowTextView(frame: NSRect(x: 20, y: 117, width: 300, height: 48))

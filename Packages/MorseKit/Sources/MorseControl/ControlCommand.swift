@@ -162,7 +162,7 @@ public enum ControlCommand: Sendable, Equatable {
         }
     }
 
-    private static func single(
+    static func single(
         _ matches: [ControlTarget], step: (ControlTarget) -> ControlResolution
     ) -> ControlResolution {
         guard let target = matches.first else { return .missing }

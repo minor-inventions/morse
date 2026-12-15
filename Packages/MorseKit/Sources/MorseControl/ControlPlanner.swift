@@ -176,9 +176,7 @@ public struct ControlPlanner: Sendable {
             guard let direction = ControlDirection(rawValue: reply.direction ?? "") else { throw ControlIssue.provider }
             gesture = .scroll(direction)
         case "choose":
-            guard target.role == .menu, let text = reply.text, !text.isEmpty, text.count <= 80,
-                ControlPolicy.printable(text), !ControlPolicy.consequential(text)
-            else { throw ControlIssue.provider }
+            guard let text = reply.text, target.allowsChoice(text) else { throw ControlIssue.provider }
             gesture = .choose(text)
         case "drag":
             guard let end = offered.first(where: { $0.id == reply.destination }), end.id != target.id,

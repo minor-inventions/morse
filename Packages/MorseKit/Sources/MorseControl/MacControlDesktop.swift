@@ -9,8 +9,7 @@ public final class MacControlDesktop: ControlDesktop {
     public var pictures = false {
         didSet {
             if oldValue != pictures {
-                live?.stop()
-                live = nil
+                stopDriver()
                 image = nil
             }
         }
@@ -59,9 +58,14 @@ public final class MacControlDesktop: ControlDesktop {
         self.cua = cua
     }
 
+    /// Only application termination waits for the helper and its private folder.
+    @discardableResult public func stopDriver() -> Task<Void, Never>? {
+        defer { live = nil }
+        return live?.stop()
+    }
+
     public func clear() {
-        live?.stop()
-        live = nil
+        stopDriver()
         image = nil
         binding = nil
         observation = nil
@@ -79,18 +83,24 @@ public final class MacControlDesktop: ControlDesktop {
         return channel
     }
 
-    private func address(for current: Binding, stamp: UUID, targets: [ControlTarget] = []) throws -> CuaWindow {
+    private func address(for current: Binding, stamp: UUID, step: ControlStep? = nil) throws -> CuaWindow {
         guard let frame = current.frame else { throw ControlIssue.changed }
         return CuaWindow(pid: current.pid, title: current.title ?? "", frame: frame) { [weak self] in
             guard let self, self.revision == stamp, self.binding?.valid == true else { return false }
-            return targets.allSatisfy {
+            if case .type(let field, _) = step {
+                guard let element = self.observation?.element(for: field),
+                    ControlInput.insertionPoint(in: element, target: field, pid: current.pid) != nil
+                else { return false }
+            }
+            return [step?.target, step?.destination].compactMap { $0 }.allSatisfy {
                 $0.role == .canvas || self.observation?.stillMatches($0) == true
             }
         }
     }
 
     /// A frame change or a new tab with a different title invalidates approval.
-    private struct Binding {
+    // @unchecked: A scan receives a value copy and reads only its immutable AX window handle off-main.
+    private struct Binding: @unchecked Sendable {
         let focus: Focus
         let app: FrontApp
         let pid: Int32
@@ -160,15 +170,20 @@ public final class MacControlDesktop: ControlDesktop {
         return !FocusedField.isPassword()
     }
 
-    public func observe(_ scope: ControlRead) async throws -> ControlScene {
+    public func observe(_ scope: ControlRead, matching anchor: ControlAnchor) async throws -> ControlScene {
+        try Task.checkCancellation()
+        if let expected = anchor.window {
+            guard let binding, binding.id == expected, binding.valid else { throw ControlIssue.changed }
+        }
+        if let pid = anchor.pid, focus.current()?.pid != pid { throw ControlIssue.changed }
         let stamp = UUID()
         revision = stamp
         let current = try Binding(scope: scope, previous: binding, focus: focus)
+        guard anchor.accepts(pid: current.pid, window: current.id) else { throw ControlIssue.changed }
         let nodes: ControlNodes?
         if scope == .controls || scope == .visual {
-            let pid = current.pid
-            let task = Task.detached(priority: .userInitiated) { [focus] in
-                guard let window = focus.window(pid) else { throw ControlIssue.changed }
+            let task = Task.detached(priority: .userInitiated) {
+                guard let window = current.window else { throw ControlIssue.changed }
                 return try ControlNodes.scan(window: window)
             }
             let result = try await withTaskCancellationHandler {
@@ -184,6 +199,12 @@ public final class MacControlDesktop: ControlDesktop {
         }
         try Task.checkCancellation()
         guard revision == stamp, current.valid else { throw ControlIssue.changed }
+        if let prior = anchor.field {
+            guard let focused = try anchor.focusedField(in: nodes?.targets ?? []),
+                let before = observation?.element(for: prior), let after = nodes?.element(for: focused),
+                CFEqual(before, after)
+            else { throw ControlIssue.changed }
+        }
         reviewed = observation
         observation = nodes
         binding = current
@@ -224,14 +245,14 @@ public final class MacControlDesktop: ControlDesktop {
                     CFEqual(fresh, old)
                 else { throw ControlIssue.changed }
             }
-            let address = try address(for: binding, stamp: stamp, targets: handles)
+            let address = try address(for: binding, stamp: stamp, step: step)
             let snapshot = step.needsPicture ? image : nil
             if step.needsPicture && (snapshot == nil || !allowsPicture) { throw ControlIssue.picture }
             let receipt = try await ControlDelivery.execute(
                 step, at: address, driver: connection(), image: snapshot, window: binding.window,
                 element: step.target.flatMap { observation?.element(for: $0) })
             if let frame = receipt.arrangedFrame {
-                // Only the geometry the driver verified may change. Keep the
+                // Only the geometry the driver measured may change. Keep the
                 // same AX window, title and process for the next step.
                 var moved = binding
                 moved.frame = frame

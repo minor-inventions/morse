@@ -26,6 +26,30 @@ struct ControlDriverTests {
         #expect(reply == #"{"action":"stop"}"#)
     }
 
+    @Test("A text view with no AXEnabled value can only supply an insertion token at a known selection")
+    func textView() {
+        let bounds = CGRect(x: 1, y: 2, width: 18, height: 20)
+        let field = ControlTarget(
+            id: 1, name: "Message", role: .field, frame: bounds, focused: true,
+            selection: NSRange(location: 0, length: 0))
+        var row: [String: Any] = [
+            "label": "Message", "role": "AXTextArea", "frame": ["x": 1, "y": 2, "w": 18, "h": 20],
+            "element_token": "s01:1",
+        ]
+        func token(for target: ControlTarget, typing: Bool = true) -> String? {
+            let snapshot: [String: Any] = [
+                "snapshot_id": "s01", "ui_tree_revision": 451, "pid": 23, "window_id": 155,
+                "elements": [row], "truncated": false,
+            ]
+            return CuaObservation.token(in: snapshot, pid: 23, window: 155, target: target, typing: typing)?.token
+        }
+        #expect(token(for: field) == "s01:1")
+        #expect(token(for: field, typing: false) == nil)
+        #expect(token(for: .init(id: 1, name: "Message", role: .field, frame: bounds)) == nil)
+        row["enabled"] = false
+        #expect(token(for: field) == nil)
+    }
+
     @Test("Cua may press only the unique, enabled, exact snapshot element in this window")
     func cua() throws {
         let target = ControlTarget(
@@ -68,6 +92,45 @@ struct ControlDriverTests {
     }
 }
 extension ControlDriverTests {
+    @Test("A key, menu, scroll or hover uses the approved background window")
+    func backgroundRequests() throws {
+        let frame = CGRect(x: -600, y: 80, width: 600, height: 400)
+        let window = CuaWindow(pid: 23, title: "Fixture", frame: frame) { true }
+        func request(_ step: ControlStep, image: CuaImage? = nil) throws -> (String, [String: Any]) {
+            try CuaDriver.Wire.request(for: step, window: window, id: 155, image: image, layout: nil) {
+                Issue.record("No element token expected")
+                return [:]
+            }
+        }
+        for (step, tool) in [
+            (ControlStep.key(.arrowDown), "press_key"), (.key(.newTab), "hotkey"),
+            (.menu(["View", "Show Ruler"]), "invoke_menu"), (.scroll(.up), "scroll"),
+        ] {
+            let (name, args) = try request(step)
+            #expect(name == tool)
+            #expect(args["pid"] as? Int32 == 23 && args["window_id"] as? Int == 155)
+            #expect(args["delivery_mode"] as? String == "background")
+            switch step {
+            case .key(.arrowDown): #expect(args["key"] as? String == "down")
+            case .key(.newTab): #expect(args["keys"] as? [String] == ["cmd", "t"])
+            case .menu: #expect(args["path"] as? [String] == ["View", "Show Ruler"])
+            case .scroll: #expect(args["direction"] as? String == "up" && args["by"] as? String == "page")
+            default: Issue.record("Unexpected action")
+            }
+        }
+        let canvas = ControlTarget(
+            id: 1, name: "Label", role: .canvas,
+            frame: CGRect(x: -480, y: 160, width: 100, height: 40))
+        let image = CuaImage(
+            png: Data(), size: CGSize(width: 1200, height: 800), frame: frame, capture: "1", window: 155)
+        let (name, args) = try request(.gesture(.hover, canvas, nil), image: image)
+        let target = try #require(args["target"] as? [String: Any])
+        #expect(name == "move_cursor" && target["kind"] as? String == "window")
+        #expect(target["pid"] as? Int32 == 23 && target["window_id"] as? Int == 155)
+        #expect(args["x"] as? CGFloat == 340 && args["y"] as? CGFloat == 200)
+        #expect(throws: ControlIssue.unsupported) { _ = try request(.menu(["File", "Delete"])) }
+    }
+
     @Test("Verifying a click requires evidence on the actual control")
     func pressEvidence() {
         typealias State = ControlNodes.PressState

@@ -28,16 +28,26 @@ enum ControlInput {
         return NSRange(location: range.location, length: range.length)
     }
 
+    static func insertionPoint(in node: AXUIElement, target: ControlTarget, pid: Int32) -> NSRange? {
+        guard target.role == .field, target.enabled, target.focused, !ControlNodes.secure(node),
+            let before = selection(node), before == target.selection,
+            let focused = ScreenReader.element(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute),
+            CFEqual(node, focused)
+        else { return nil }
+        return before
+    }
+
+    static func insertionConfirmed(_ node: AXUIElement, from before: NSRange, text: String) -> Bool {
+        !ControlNodes.secure(node)
+            && selection(node) == NSRange(location: before.location + text.utf16.count, length: 0)
+    }
+
     static func type(_ text: String, in node: AXUIElement, target: ControlTarget, pid: Int32) async throws
         -> ControlReceipt
     {
-        guard !text.isEmpty, text.utf8.count <= 4000,
-            ControlPolicy.printable(text),
-            !ControlNodes.secure(node), let before = selection(node),
-            let focused = ScreenReader.element(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute),
-            CFEqual(node, focused)
-        else { throw ControlIssue.noField }
-        guard before == target.selection else { throw ControlIssue.changed }
+        guard !text.isEmpty, text.utf8.count <= 4000, ControlPolicy.printable(text),
+            let before = insertionPoint(in: node, target: target, pid: pid)
+        else { throw ControlIssue.changed }
         let result = AXUIElementSetAttributeValue(node, kAXSelectedTextAttribute as CFString, text as CFString)
         // A slow app can accept the write after the Accessibility deadline.
         // Read back the cursor once. Never deliver a second copy.
@@ -46,8 +56,7 @@ enum ControlInput {
         } else if result != .success {
             throw ControlIssue.driver
         }
-        let after = selection(node)
-        let moved = after?.location == before.location + text.utf16.count && after?.length == 0
+        let moved = insertionConfirmed(node, from: before, text: text)
         return ControlReceipt(moved ? "Text inserted" : "Check the text field", verified: moved)
     }
 

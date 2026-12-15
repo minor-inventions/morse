@@ -1,12 +1,11 @@
 import AppKit
+import MorseOverlay
 import SwiftUI
 
 /// A companion belongs to one visible Control session. It neither moves nor
 /// traps the real pointer. Only the ordinary Control window takes input.
 @MainActor final class ControlCompanionPanel {
-    private let panel = NSPanel(
-        contentRect: .init(origin: .zero, size: ControlCompanion.size), styleMask: [.borderless, .nonactivatingPanel],
-        backing: .buffered, defer: false)
+    private let panel = OverlayCanvas.makePanel(frame: .init(origin: .zero, size: ControlCompanion.size))
     private let display: ControlDisplay
     private let motion = CompanionMotion()
     private var local: Any?
@@ -21,17 +20,8 @@ import SwiftUI
     init(_ display: ControlDisplay) {
         self.display = display
         panel.title = "Morse"
-        panel.ignoresMouseEvents = true
         panel.isFloatingPanel = true
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.animationBehavior = .none
-        panel.hidesOnDeactivate = false
-        panel.hasShadow = false
         panel.sharingType = .none
-        panel.isReleasedWhenClosed = false
         panel.contentView = NSHostingView(rootView: ControlCompanion(display: display, motion: motion))
     }
 

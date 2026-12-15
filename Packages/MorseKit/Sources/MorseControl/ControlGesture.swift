@@ -29,9 +29,24 @@ public enum ControlGesture: Sendable, Equatable {
     }
 }
 
+extension ControlTarget {
+    func allowsChoice(_ value: String) -> Bool {
+        role == .menu && enabled && !handOff && !value.isEmpty && value.count <= 80
+            && ControlPolicy.printable(value) && !ControlPolicy.consequential(value)
+    }
+}
+
 extension ControlCommand {
+    var requiresCua: Bool {
+        switch self {
+        case .gesture, .window, .menu: true
+        default: false
+        }
+    }
+
     var mayLook: Bool {
         switch self {
+        case .gesture(.choose, _, _): false
         case .press, .show, .gesture, .browse: true
         default: false
         }
@@ -97,26 +112,29 @@ extension ControlCommand {
     static func resolveGesture(_ kind: ControlGesture, name: String, end: String?, in items: [ControlTarget])
         -> ControlResolution
     {
-        let matches = items.filter { $0.matches(name) }
-        guard let start = matches.first else { return .missing }
-        guard matches.count == 1 else { return .ambiguous }
-        guard start.enabled else { return .disabled }
-        if start.handOff { return .ready(.show(start)) }
-        if kind == .drag {
-            guard let end else { return .missing }
-            let destinations = items.filter { $0.matches(end) }
-            guard let finish = destinations.first, finish.id != start.id else { return .missing }
-            guard destinations.count == 1 else { return .ambiguous }
-            guard finish.enabled else { return .disabled }
-            if finish.handOff { return .ready(.show(finish)) }
-            return .ready(.gesture(kind, start, finish))
+        single(items.filter { $0.matches(name) }) { start in
+            if start.handOff { return .ready(.show(start)) }
+            if case .choose(let value) = kind, !start.allowsChoice(value) { return .missing }
+            if kind == .drag {
+                guard let end else { return .missing }
+                return single(items.filter { $0.matches(end) }) { finish in
+                    guard finish.id != start.id else { return .missing }
+                    if finish.handOff { return .ready(.show(finish)) }
+                    return .ready(.gesture(kind, start, finish))
+                }
+            }
+            guard end == nil else { return .missing }
+            return .ready(.gesture(kind, start, nil))
         }
-        guard end == nil else { return .missing }
-        return .ready(.gesture(kind, start, nil))
     }
 }
 
 extension ControlStep {
+    var focusedField: ControlTarget? {
+        if case .focus(let field) = self { return field }
+        return nil
+    }
+
     var destination: ControlTarget? {
         if case .gesture(.drag, _, let end) = self { return end }
         return nil

@@ -101,20 +101,23 @@ struct InterfaceTest {
         let pid = child.processIdentifier
         let announced = String(decoding: pipe.fileHandleForReading.availableData, as: UTF8.self)
         guard announced.hasPrefix("ready") else { throw Failure.unexpected("Fixture didn't launch") }
-        let targetApp = FrontApp(name: "Editor", bundleID: "fixture", pid: pid)
-        let focus = MacControlDesktop.Focus(
-            current: { child.isRunning ? targetApp : nil },
-            window: { requested in requested == pid && child.isRunning ? window(pid) : nil },
-            allowed: { child.isRunning && $0 == targetApp })
-        let desktop = MacControlDesktop(installed: { [:] }, focus: focus, cua: driver)
+        func editor(_ name: String) -> MacControlDesktop {
+            let targetApp = FrontApp(name: name, bundleID: "fixture", pid: pid)
+            let focus = MacControlDesktop.Focus(
+                current: { child.isRunning ? targetApp : nil },
+                window: { requested in requested == pid && child.isRunning ? window(pid) : nil },
+                allowed: { child.isRunning && $0 == targetApp })
+            return MacControlDesktop(installed: { [:] }, focus: focus, cua: driver)
+        }
+        let desktop = editor("Editor Settings")
         for _ in 0..<20 {
             if let window = window(pid), let nodes = try? ControlNodes.scan(window: window), nodes.targets.count >= 2 {
                 break
             }
             try await Task.sleep(for: .milliseconds(50))
         }
-        let origin = try await desktop.observe(.window)
-        let launch = try await desktop.observe(.application)
+        let origin = try await desktop.read(.window)
+        let launch = try await desktop.read(.application, after: origin)
         guard launch.sameWindow(as: origin) else {
             throw Failure.unexpected("An app step lost the preceding window")
         }
@@ -122,7 +125,7 @@ struct InterfaceTest {
         if driver == nil && fixture.lastPathComponent == "Fixture" {
             try await verifyInterruption(on: desktop)
         }
-        let coordinator = ControlCoordinator(desktop: desktop, mode: .review)
+        let coordinator = ControlCoordinator(desktop: desktop)
         let display = coordinator.display
         let bar = FixtureBar(display: display)
         coordinator.present(in: bar)
@@ -144,6 +147,7 @@ struct InterfaceTest {
             guard display.context == "Cua Driver", desktop.useCua else {
                 throw Failure.unexpected("Couldn't select Cua")
             }
+            try await verifyLabelOffer(coordinator, bar: bar)
         }
         try await bar.enter("Turn on Wrap Lines")
         try await wait("first review") { coordinator.session.review != nil }
@@ -265,7 +269,7 @@ struct InterfaceTest {
         print(
             "Control interface \(fixture.lastPathComponent) via \(driver == nil ? "native" : "Cua") passed in \(elapsed) from Run to result"
         )
-        try await verifyRoutine(in: window, on: desktop, fixture: fixture.lastPathComponent)
+        try await verifyRoutine(in: window, on: editor("Editor"), fixture: fixture.lastPathComponent)
     }
 
     static func spoken(_ coordinator: ControlCoordinator, bar: FixtureBar, engine: any SpeechToText) async throws {

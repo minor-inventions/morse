@@ -21,16 +21,6 @@ struct CuaDriver: Sendable {
         case delivered
     }
 
-    func press(
-        pid: Int32, windowTitle: String, frame: CGRect, target: ControlTarget, numbered: Bool = false,
-        valid: @escaping @MainActor @Sendable () -> Bool
-    ) async throws -> Outcome {
-        let channel = CuaConnection(driver: self, pictures: false)
-        defer { channel.stop() }
-        let window = CuaWindow(pid: pid, title: windowTitle, frame: frame, valid: valid)
-        return try await channel.press(target, numbered: numbered, at: window)
-    }
-
     func launch(_ workspace: URL, pictures: Bool) throws -> Process {
         guard verified else { throw ControlIssue.driver }
         let process = Process()

@@ -24,7 +24,7 @@ final class ControlDisplay {
         case close, stop, edit, submit, speak, finish, plan, permission, approve(UUID)
         case example(String), driver(Bool), expand, follow
         case choose(UUID, Int), page(UUID, forward: Bool)
-        case confirm(UUID), suggest, look, pictures(Bool)
+        case confirm(UUID), suggest, look, labels, pictures(Bool)
 
         func help(_ label: String) -> String {
             switch self {
@@ -54,10 +54,10 @@ final class ControlDisplay {
     var useCua = false
     var usesPictures = false
     var offersPicture = false
+    var offersLabels = false
     var sharePicture = false
     var detached = false
-    var automatic = true
-    var submitLabel: String { automatic ? "Run command (Return)" : "Review command (Return)" }
+    let submitLabel = "Run command (Return)"
     var hasLocalModel = false
     var useLocalModel = false
     var canFollow = false

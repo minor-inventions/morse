@@ -61,6 +61,13 @@ struct CuaCanvasTests {
         let apricot = try #require(targets.first { $0.name == "Apricot" })
         let basket = try #require(targets.first { $0.name == "Basket" })
         #expect(apricot.frame.midX < basket.frame.midX)
+        let covered = [
+            ControlTarget(id: 1, name: "Apricot — submit order", role: .button, frame: apricot.frame),
+            ControlTarget(id: 2, name: "Empty basket", role: .button, frame: basket.frame, enabled: false),
+        ]
+        let merged = try first.targets(after: covered)
+        #expect(merged.starts(with: covered))
+        #expect(!merged.contains { $0.role == .canvas && ["Apricot", "Basket"].contains($0.name) })
         let start = ContinuousClock.now
         try await wire.perform(.press(apricot), at: address, image: first)
         try await Task.sleep(for: .milliseconds(120))
@@ -80,7 +87,7 @@ struct CuaCanvasTests {
                 window: { $0 == pid && child.isRunning ? Self.window(pid) : nil },
                 allowed: { child.isRunning && $0 == app }),
             cua: driver)
-        let session = ControlSession(desktop: desktop, mode: .routine)
+        let session = ControlSession(desktop: desktop)
         defer { session.stop() }
         var looks = 0
         session.onChange = { if case .looking = $0 { looks += 1 } }
@@ -111,7 +118,9 @@ struct CuaCanvasTests {
         #expect(events.contains("context"))
         #expect(events.contains("down 2 "))
         #expect(events.components(separatedBy: "down ").count == 5)
-        wire.stop()
+        let cleanup = try #require(wire.stop())
+        await cleanup.value
+        #expect(wire.stop() == nil)
         await #expect(throws: CancellationError.self) { _ = try await wire.capture(address) }
     }
 }

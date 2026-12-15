@@ -49,14 +49,15 @@ actor CuaConnection {
         }
     }
 
-    nonisolated func stop() {
+    @discardableResult nonisolated func stop() -> Task<Void, Never>? {
         let needsClose = cancellation.withLock {
             if $0.stopped { return false }
             $0.stopped = true
             $0.interrupt?()
             return true
         }
-        if needsClose { Task { await close() } }
+        guard needsClose else { return nil }
+        return Task { await close() }
     }
 
     private func close() {

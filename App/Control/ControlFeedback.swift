@@ -7,10 +7,12 @@ extension ControlCoordinator {
         guard !on || (desktop.useCua && (ScreenPicture.isAllowed || ScreenPicture.askToAllow())) else {
             display.usesPictures = false
             desktop.pictures = false
-            display.title = "Allow Screen Recording in System Settings, or type another command"
-            display.phase = .problem(.edit)
+            if visible {
+                present(.problem(.edit), "Allow Screen Recording in System Settings, or type another command")
+            }
             return false
         }
+        guard visible else { return false }
         desktop.pictures = on
         display.usesPictures = on
         return true

@@ -90,7 +90,7 @@ stands; update it in the PR that changes it.
   the task until Control closes. Morse checks the result before continuing and
   asks about uncertain steps. Local commands work without an account. Prepared
   builds use Cua Driver with Accessibility. Window pictures, model suggestions
-  and sharing a picture each need a user choice (proposed ADR 0063).
+  and sharing a picture each need a user choice (proposed ADR 0066).
   Dictation and Ask have no access to this session.
 - **Echo cancelling on speakers:** built. In a conversation on speakers, LocalVQE (a 5.3 MB
   model run on this Mac, downloaded the first time) takes Morse's own voice out of the mic

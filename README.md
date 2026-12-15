@@ -311,6 +311,7 @@ press **⌘Return** to approve that step. Use the pencil to change the request.
 | “Show me where to turn on Wrap Lines” | Point to the switch. Say “Do it” or click **Review** for a preview. |
 | “Show controls” | Choose a numbered control by voice, key or click. Use the arrows for more. |
 | “Focus Search then type winter coats” | Focus the named field and insert a single line. Morse asks before replacing selected text. |
+| “Choose Large from Size” | Select Large in a named pop-up menu with Cua. A text field called Size stays untouched. |
 | “Scroll down” or “New tab” | Send a scroll or shortcut. The app decides how to handle it. |
 | “Right click Inbox” or “Move this window to the left half” | Use Cua Driver for the context menu or window layout. |
 | “Drag Apricot to Basket” | Find both labels in the same window and use Cua to drag between them. This needs a window picture. |
@@ -338,16 +339,18 @@ Run `just prepare-cua` to include the pinned driver in a development build.
 The install and release recipes prepare it automatically.
 
 **Window pictures.** If a control is drawn without an accessible label,
-choose **Look** or enable window pictures from the bar's menu. Morse needs
-Screen Recording permission to read the active window. It checks the
+choose **Look** or enable window pictures from the bar's menu. If a planner
+is available, **Use labels instead** shows the options without taking a picture.
+Morse needs Screen Recording permission to read the active window. It checks the
 picture on this Mac, including matching text with Vision. A visual step can
 take a fresh picture before acting. Closing Control clears the session choice.
 Morse skips recognized private apps and password fields. It doesn't keep
 a Control history. Resting by the pointer doesn't use the microphone or camera
 or take pictures.
 
-**Optional help.** Apple Intelligence can suggest a step on supported Macs
-from the bar's app menu. If a command doesn't match and a compatible assistant
+**Optional help.** Morse previews every step a model suggests. Apple Intelligence
+can suggest a step on supported Macs from the bar's app menu.
+If a command doesn't match and a compatible assistant
 is selected, **Share & plan** shares your task, the app name, available control
 labels, roles and states, and prior steps for this task. Names may be private.
 The assistant gets no audio, field values or picture by default. If pictures
@@ -358,7 +361,7 @@ requests another observation after it succeeds. **Next & plan** confirms a
 result the app couldn't verify. A new picture for a follow-up requires one
 of these choices. Your provider's charges and retention rules can apply.
 
-[Control design and privacy](docs/adr/0063-morse-control-acts-in-a-visible-session.md)
+[Control design and privacy](docs/adr/0066-morse-control-acts-in-a-visible-session.md)
 
 ### Coding review
 

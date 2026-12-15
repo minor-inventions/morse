@@ -135,6 +135,14 @@ struct ControlBar: View {
                     .help(label)
                 }
             }
+        case .problem(.look) where display.offersLabels:
+            VStack(alignment: .leading, spacing: Look.Space.x8) {
+                message
+                Button("Use labels instead") { display.send(.labels) }
+                    .buttonStyle(.link)
+                    .font(Look.callout)
+                    .help("See planning options without a picture")
+            }
         case .problem(.plan):
             VStack(alignment: .leading, spacing: Look.Space.x8) {
                 message

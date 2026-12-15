@@ -1,4 +1,5 @@
 import AppKit
+import MorseOverlay
 import SwiftUI
 
 @MainActor
@@ -15,9 +16,7 @@ final class ControlPanel: ControlPresenting {
     private let window = CommandWindow(
         contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
         backing: .buffered, defer: false)
-    private let outline = NSPanel(
-        contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-        backing: .buffered, defer: false)
+    private let outline = OverlayCanvas.makePanel(frame: .zero)
     private let host: ControlHost<ControlDock>
     private let companion: ControlCompanionPanel
     private let display: ControlDisplay
@@ -39,23 +38,21 @@ final class ControlPanel: ControlPresenting {
                 fit()
             }
         }
-        for panel in [window, outline] {
-            panel.isFloatingPanel = true
-            panel.level = .statusBar
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-            panel.backgroundColor = .clear
-            panel.isOpaque = false
-            panel.animationBehavior = .none
-            panel.hidesOnDeactivate = false
-            panel.isReleasedWhenClosed = false
-            panel.sharingType = .none
-        }
+        window.isFloatingPanel = true
+        window.level = .statusBar
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.animationBehavior = .none
+        window.hidesOnDeactivate = false
+        window.isReleasedWhenClosed = false
+        window.sharingType = .none
         window.title = "Morse Control"
         window.hasShadow = true
         window.contentView = host
         window.displayModel = display
-        outline.ignoresMouseEvents = true
-        outline.hasShadow = false
+        outline.isFloatingPanel = true
+        outline.sharingType = .none
         outline.contentView = NSHostingView(rootView: ControlOutline())
         let change: @Sendable (Notification) -> Void = { [weak self] _ in
             MainActor.assumeIsolated { if self?.window.isVisible == true { self?.onScreenChange() } }
@@ -90,25 +87,23 @@ final class ControlPanel: ControlPresenting {
 
     /// Accessibility and AppKit use opposite vertical axes. On a second
     /// screen the zero still belongs to the primary display.
-    static func appKitRect(_ frame: CGRect, primaryHeight: CGFloat) -> CGRect {
-        CGRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height)
+    private func placement(of target: CGRect) -> (CGRect, NSScreen)? {
+        let screens = NSScreen.screens
+        let displays = screens.map { Display(frame: $0.frame, scale: $0.backingScaleFactor) }
+        guard let index = ScreenGeometry.display(for: target, in: displays) else { return nil }
+        return (ScreenGeometry.appKit(target, displays: displays), screens[index])
     }
 
     func update(target: CGRect? = nil) {
         dismissal?.cancel()
         avoiding = nil
         updateBadges()
-        if let target, !target.isEmpty, let main = NSScreen.screens.first {
-            let rect = Self.appKitRect(target, primaryHeight: main.frame.maxY)
-            if let owner = NSScreen.screens.max(by: { $0.area(of: rect) < $1.area(of: rect) }),
-                owner.area(of: rect) > 0
-            {
-                screen = owner
-                let focus = rect.insetBy(dx: -9, dy: -8).intersection(owner.frame)
-                avoiding = focus
-                if outline.frame != focus { outline.setFrame(focus, display: true) }
-                if !outline.isVisible { outline.orderFrontRegardless() }
-            }
+        if let target, !target.isEmpty, let (rect, owner) = placement(of: target) {
+            screen = owner
+            let focus = rect.insetBy(dx: -9, dy: -8).intersection(owner.frame)
+            avoiding = focus
+            if outline.frame != focus { outline.setFrame(focus, display: true) }
+            if !outline.isVisible { outline.orderFrontRegardless() }
         }
         if avoiding == nil && outline.isVisible { outline.orderOut(nil) }
         place()
@@ -160,28 +155,16 @@ final class ControlPanel: ControlPresenting {
         }
         let items = visible ? display.options : []
         for badge in badges.dropFirst(items.count) { badge.orderOut(nil) }
-        guard let main = NSScreen.screens.first else { return }
         var placed: [CGRect] = []
         for (index, item) in items.enumerated() {
-            let rect = Self.appKitRect(item.frame, primaryHeight: main.frame.maxY)
             if badges.count == index {
-                let panel = NSPanel(
-                    contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                    backing: .buffered, defer: false)
-                panel.level = .statusBar
-                panel.collectionBehavior = window.collectionBehavior
-                panel.hidesOnDeactivate = false
-                panel.ignoresMouseEvents = true
-                panel.backgroundColor = .clear
-                panel.isOpaque = false
+                let panel = OverlayCanvas.makePanel(frame: .zero)
                 panel.hasShadow = true
-                panel.animationBehavior = .none
+                panel.sharingType = .none
                 panel.contentView = NSHostingView(rootView: ControlNumber(value: index + 1))
                 badges.append(panel)
             }
-            guard let owner = NSScreen.screens.max(by: { $0.area(of: rect) < $1.area(of: rect) }),
-                owner.area(of: rect) > 0
-            else {
+            guard let (rect, owner) = placement(of: item.frame) else {
                 badges[index].orderOut(nil)
                 continue
             }
@@ -231,13 +214,6 @@ final class ControlPanel: ControlPresenting {
         }
         if window.frame != frame { window.setFrame(frame, display: true) }
         window.invalidateShadow()
-    }
-}
-
-private extension NSScreen {
-    func area(of rect: CGRect) -> CGFloat {
-        let overlap = frame.intersection(rect)
-        return overlap.isNull ? 0 : overlap.width * overlap.height
     }
 }
 

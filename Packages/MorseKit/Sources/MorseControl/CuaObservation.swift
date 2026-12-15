@@ -49,7 +49,7 @@ enum CuaObservation {
 
     static func token(
         in response: Object, pid: Int32, window: Int, target: ControlTarget, numbered: Bool = false,
-        press: Bool = false
+        press: Bool = false, typing: Bool = false
     ) -> Press? {
         guard response["pid"] as? Int == Int(pid), response["window_id"] as? Int == window,
             response["truncated"] as? Bool == false,
@@ -66,11 +66,18 @@ enum CuaObservation {
         }
         guard matches.count == 1, let match = matches.first, let role = match["role"] as? String,
             ControlTarget.Role(accessibility: role) == target.role,
-            match["enabled"] as? Bool == true,
+            target.enabled,
             matchesFrame(match, target),
             let token = match["element_token"] as? String, token.hasPrefix(snapshot + ":"),
             Int(token.dropFirst(snapshot.count + 1)) != nil
         else { return nil }
+        // An NSTextView can omit AXEnabled. Only a validated insertion at the
+        // current selection may use such a row. Explicitly disabled always wins.
+        if match["enabled"] as? Bool != true {
+            guard match["enabled"] == nil, typing, !press, target.role == .field,
+                target.focused, target.selection != nil
+            else { return nil }
+        }
         if let checked = target.checked, match["value"] as? String != (checked ? "1" : "0") { return nil }
         return Press(token: token, revision: revision)
     }

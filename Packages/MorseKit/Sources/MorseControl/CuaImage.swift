@@ -70,7 +70,8 @@ struct CuaImage: Sendable, Equatable {
                 width: b.width * frame.width, height: b.height * frame.height
             ).integral
             guard frame.contains(box), box.minY >= frame.minY + 20, box.width >= 4, box.height >= 5,
-                !native.contains(where: { $0.frame.intersects(box) && ($0.role == .field || $0.matches(label)) })
+                // A shorter painted caption must never override the native name, role or disabled state.
+                !native.contains(where: { $0.frame.intersects(box) })
             else { continue }
             items.append(.init(id: next, name: label, role: .canvas, frame: box))
             next += 1

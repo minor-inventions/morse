@@ -51,7 +51,7 @@ for _ in 0..<16 {
             if status != .success { print("Input error \(status.rawValue)") }
             exit(status == .success ? 0 : 3)
         }
-        if role == kAXButtonRole && (title == request || label == request) {
+        if (role == kAXButtonRole || role == "AXLink") && (title == request || label == request) {
             let status = AXUIElementPerformAction(element, kAXPressAction as CFString)
             if status != .success { print("Press error \(status.rawValue)") }
             exit(status == .success ? 0 : 3)
@@ -65,7 +65,10 @@ for _ in 0..<16 {
         // Close stays at the leading edge, centered in the 42 pt capsule.
         // During a morph the panel can be wider than the moving glass.
         let aligned = abs(close.midX - window.minX - 22) <= 0.5 && abs(close.midY - action.midY) <= 1
-        guard window.contains(close), min(close.width, close.height) >= 28, clearance > 0,
+        // AX subtracts fractional positions during a morph. Account for the last
+        // representable bit of that subtraction (e.g. 27.999999999999986 pt).
+        let rounding = max(close.maxX.ulp, close.maxY.ulp)
+        guard window.contains(close), min(close.width, close.height) + rounding >= 28, clearance > 0,
             request == "--moving" || (aligned && clearance >= 18)
         else {
             print("Unexpected Close frame \(close), action \(action), panel \(window)")

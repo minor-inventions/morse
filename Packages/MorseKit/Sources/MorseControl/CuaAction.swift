@@ -5,6 +5,17 @@ extension CuaDriver.Wire {
     /// Only these typed actions can reach the driver. There is no raw command,
     /// executable, arbitrary key chord, clipboard or background-desktop target.
     func action(_ step: ControlStep, window: CuaWindow, id: Int, image: CuaImage?, layout: CGRect?) throws {
+        let (tool, args) = try Self.request(for: step, window: window, id: id, image: image, layout: layout) {
+            try elements(window.pid, id)
+        }
+        try window.check()
+        _ = try call(tool, args)
+    }
+
+    static func request(
+        for step: ControlStep, window: CuaWindow, id: Int, image: CuaImage?, layout: CGRect?,
+        elements: () throws -> Object
+    ) throws -> (String, Object) {
         let tool: String
         var args: Object = ["pid": window.pid, "window_id": id]
         if let target = step.target {
@@ -16,8 +27,11 @@ extension CuaDriver.Wire {
                 args["x"] = p.x
                 args["y"] = p.y
             } else {
-                let state = try elements(window.pid, id)
-                guard let token = CuaObservation.token(in: state, pid: window.pid, window: id, target: target)
+                let state = try elements()
+                let typing = if case .type = step { true } else { false }
+                guard
+                    let token = CuaObservation.token(
+                        in: state, pid: window.pid, window: id, target: target, typing: typing)
                 else { throw ControlIssue.changed }
                 args["element_token"] = token.token
                 args["ui_tree_revision"] = token.revision
@@ -27,7 +41,7 @@ extension CuaDriver.Wire {
         case .press where image != nil:
             tool = "click"
             args["capture_id"] = image?.capture
-        case .gesture(let kind, _, let destination):
+        case .gesture(let kind, let source, let destination):
             switch kind {
             case .rightClick: tool = "right_click"
             case .doubleClick: tool = "double_click"
@@ -52,9 +66,7 @@ extension CuaDriver.Wire {
                 args["direction"] = direction.rawValue
                 args["amount"] = 5
             case .choose(let value):
-                guard image == nil, !value.isEmpty, value.count <= 80, ControlPolicy.printable(value),
-                    !ControlPolicy.consequential(value)
-                else { throw ControlIssue.unsupported }
+                guard image == nil, source.allowsChoice(value) else { throw ControlIssue.unsupported }
                 tool = "set_value"
                 args["value"] = value
             }
@@ -97,8 +109,7 @@ extension CuaDriver.Wire {
         }
         if !["set_window_frame", "set_value"].contains(tool) { args["delivery_mode"] = "background" }
         if !["set_window_frame", "invoke_menu", "move_cursor"].contains(tool) { args["post_action_wait"] = "none" }
-        try window.check()
-        _ = try call(tool, args)
+        return (tool, args)
     }
 }
 

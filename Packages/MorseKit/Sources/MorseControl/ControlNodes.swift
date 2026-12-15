@@ -109,7 +109,7 @@ struct ControlNodes: @unchecked Sendable {
             }
             AXUIElementSetMessagingTimeout(element, 0.08)
             guard let role = ScreenReader.string(element, kAXRoleAttribute) else { throw ReadFailure.interrupted }
-            if role == "AXSecureTextField" || (role == kAXTextFieldRole && secure(element)) {
+            if role == "AXSecureTextField" || (ControlTarget.Role(accessibility: role) == .field && secure(element)) {
                 protected = true
                 if value(element, kAXFocusedAttribute) as? Bool == true { throw ControlIssue.privateWindow }
                 continue

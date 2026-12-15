@@ -93,7 +93,7 @@ extension AppModel {
     func handle(_ event: Trigger.Event, for action: Action? = nil, endedByVoice: Bool = false) {
         if control.visible {
             switch event {
-            case .down: control.close()
+            case .down, .up, .interrupted, .mouseDown, .tick: break
             case .escape: return control.close()
             default: return
             }
@@ -139,6 +139,11 @@ extension AppModel {
         let commands = trigger.handle(
             event, at: ProcessInfo.processInfo.systemUptime,
             frontPID: idle ? NSWorkspace.shared.frontmostApplication?.processIdentifier : front?.pid)
+        if control.visible {
+            // A modifier down may still be the start of a capital letter or ⌘Return.
+            guard commands.contains(.listen) else { return schedule() }
+            control.close()
+        }
         if event != .sound(loud: true) && event != .sound(loud: false) {
             let line = "\(action) \(event) → \(commands)"
             log.debug("key \(line, privacy: .public)")

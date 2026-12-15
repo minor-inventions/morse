@@ -9,7 +9,7 @@ related: [0004, 0011, 0016, 0052]
 code: [App/Control/, Packages/MorseKit/Sources/MorseControl/, scripts/cua.sh, scripts/release.sh, project.yml]
 ---
 
-# 63. Morse Control acts in a visible session
+# 66. Morse Control acts in a visible session
 
 **Context.** Someone working in another app should be able to say what to do,
 watch it happen and interrupt. A walkthrough can point with an approximate match.
@@ -23,7 +23,8 @@ Use the selected local speech engine only during a visible recording.
 
 For an explicit command, begin routine steps immediately. Check the app,
 the window, the control, and any insertion point again before delivery.
-A review approves exactly one step. A correction, cancel, change of window
+Preview every model suggestion. A review approves exactly one step.
+A correction, cancel, change of window
 or manual takeover invalidates it. Never retry an uncertain action.
 Ask which target when several match. Show a preview for uncertain intent,
 replacement text or unfamiliar effects. Leave recognizable sends, purchases,

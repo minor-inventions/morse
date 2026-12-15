@@ -11,12 +11,29 @@ struct ControlGestureTests {
         for (text, kind) in [
             ("Double-click Apricot", ControlGesture.doubleClick), ("Right click Apricot.", .rightClick),
             ("Hover over Apricot", .hover), ("Scroll down in Apricot", .scroll(.down)),
-            ("Choose Large from Apricot", .choose("Large")),
         ] {
             let action = try #require(ControlCommand.parse(text)?.first)
             #expect(action.resolve(in: [left, right]) == .ready(.gesture(kind, left, nil)))
             #expect(action.resolve(in: [right]) == .missing)
             #expect(action.resolve(in: [left, left, right]) == .ambiguous)
+        }
+    }
+
+    @Test("Choose is a menu operation, even when a writable field has the requested name")
+    func choose() throws {
+        let command = try #require(ControlCommand.parse("Choose Large from Size")?.first)
+        let menu = ControlTarget(id: 1, name: "Size", role: .menu)
+        #expect(command.resolve(in: [menu]) == .ready(.gesture(.choose("Large"), menu, nil)))
+        #expect(command.resolve(in: [menu, menu]) == .ambiguous)
+        #expect(command.resolve(in: []) == .missing)
+        for target in [
+            ControlTarget(id: 1, name: "Size", role: .item),
+            .init(id: 1, name: "Size", role: .field),
+            .init(id: 1, name: "Size", role: .field, focused: true, selection: NSRange(location: 2, length: 0)),
+            .init(id: 1, name: "Size", role: .field, focused: true, selection: NSRange(location: 0, length: 8)),
+            .init(id: 1, name: "Size", role: .canvas),
+        ] {
+            #expect(command.resolve(in: [target]) == .missing)
         }
     }
 

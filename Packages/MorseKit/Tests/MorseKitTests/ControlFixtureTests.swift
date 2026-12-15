@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import MorseContext
 import Testing
 
 @testable import MorseControl
@@ -54,9 +55,12 @@ struct ControlFixtureTests {
         let control = try #require(nodes.element(for: target))
         let t = ContinuousClock.now
         if let driver {
-            let result = try await CuaDriver(executable: driver).press(
-                pid: pid, windowTitle: nodes.title, frame: nodes.frame, target: target,
-                valid: { child.isRunning && child.processIdentifier == pid })
+            let channel = CuaConnection(driver: CuaDriver(executable: driver), pictures: false)
+            defer { channel.stop() }
+            let address = CuaWindow(pid: pid, title: nodes.title, frame: nodes.frame) {
+                child.isRunning && child.processIdentifier == pid
+            }
+            let result = try await channel.press(target, numbered: false, at: address)
             #expect(result == .delivered)
         } else {
             #expect(ControlNodes.press(control))
@@ -67,9 +71,52 @@ struct ControlFixtureTests {
         let after = try ControlNodes.scan(window: window)
         #expect(after.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false)
         #expect(containsStatus(window, depth: 0))
+        if let driver, executable.lastPathComponent == "Fixture" {
+            try await exerciseCommands(in: window, child: child, driver: CuaDriver(executable: driver))
+        }
         print(
             "Control fixture \(executable.lastPathComponent) via \(driver == nil ? "native" : "Cua") in \(t.duration(to: .now)) including 100 ms settle"
         )
+    }
+
+    @MainActor private func exerciseCommands(in window: AXUIElement, child: Process, driver: CuaDriver) async throws {
+        let pid = child.processIdentifier
+        let front = FrontApp(name: "Editor", bundleID: "fixture", pid: pid)
+        let desk = MacControlDesktop(
+            installed: { [:] },
+            focus: .init(
+                current: { child.isRunning ? front : nil },
+                window: { requested in
+                    guard requested == pid, child.isRunning else { return nil }
+                    let app = AXUIElementCreateApplication(pid)
+                    let windows = ControlNodes.value(app, kAXWindowsAttribute) as? [AXUIElement]
+                    return windows?.first {
+                        ControlNodes.value($0, kAXTitleAttribute) as? String == "Morse Synthetic Editor"
+                    }
+                },
+                allowed: { child.isRunning && $0 == front }),
+            cua: driver)
+        let session = ControlSession(desktop: desk)
+        defer { session.stop() }
+        let initial = try ControlNodes.scan(window: window)
+        let message = try #require(initial.targets.first { $0.name == "Message" })
+        let field = try #require(initial.element(for: message))
+        #expect(ControlStep.type(message, "winter coats").sentThroughDriver)
+        await session.submit("Focus Message then type winter coats")
+        #expect(session.state == .finished("Text inserted"))
+        #expect(ControlNodes.value(field, kAXValueAttribute) as? String == "winter coats")
+        let size = try #require(initial.targets.first { $0.name == "Size" })
+        let menu = try #require(initial.element(for: size))
+        #expect(ControlNodes.value(menu, kAXValueAttribute) as? String == "Small")
+        await session.submit("Choose Large from Size")
+        #expect(session.state == .finished("Selected Large in Size"))
+        #expect(ControlNodes.value(menu, kAXValueAttribute) as? String == "Large")
+        await session.submit("Move this window to the left half then turn on Wrap Lines")
+        let moved = try ControlNodes.scan(window: window)
+        #expect(moved.frame != initial.frame)
+        #expect(moved.targets.first { $0.name == "Wrap Lines" }?.checked == true)
+        #expect(session.state == .finished("Turned on Wrap Lines"))
+        print("Cua named insertion, menu value and two-step window arrangement checked against the child")
     }
 
     private func containsStatus(_ node: AXUIElement, depth: Int) -> Bool {

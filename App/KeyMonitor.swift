@@ -62,7 +62,10 @@ final class KeyMonitor {
     private var monitors: [Any] = []
 
     init() {
-        KeyboardShortcuts.onKeyDown(for: .controlMac) { [weak self] in self?.onControl(true) }
+        KeyboardShortcuts.onKeyDown(for: .controlMac) { [weak self] in
+            self?.otherInput()
+            self?.onControl(true)
+        }
         KeyboardShortcuts.onKeyUp(for: .controlMac) { [weak self] in self?.onControl(false) }
         for name in KeyboardShortcuts.Name.actionKeys {
             KeyboardShortcuts.onKeyDown(for: name) { [weak self] in self?.combo(name, down: true) }

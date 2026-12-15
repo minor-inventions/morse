@@ -12,6 +12,23 @@ extension InterfaceTest {
         let display = coordinator.display
         let bar = FixtureBar(display: display)
         defer { coordinator.close() }
+        coordinator.present(in: bar)
+        let field = ControlCommandField.Field()
+        field.model = display
+        field.setAccessibilityValue("Turn on Wrap Lines")
+        display.send(.submit)
+        field.setAccessibilityValue("Turn on Line Numbers")
+        display.send(.submit)
+        guard display.busy, display.draft == "Turn on Wrap Lines" else {
+            throw Failure.unexpected("An edit or a repeated Return changed a submitted command")
+        }
+        display.send(.stop)
+        await Task.yield()
+        guard display.phase == .entry, display.draft.isEmpty, coordinator.session.state == .ready else {
+            throw Failure.unexpected("Stop was unavailable before the first window read")
+        }
+        coordinator.close()
+        print("Control consumed Return immediately and stopped before the first read")
         for detached in [true, false] {
             for keepOpen in [true, false] {
                 display.detached = detached
@@ -46,6 +63,21 @@ extension InterfaceTest {
             }
         }
         print("Control Stop kept a fresh command available, Close exited and both discarded late results")
+    }
+
+    static func verifyLabelOffer(_ coordinator: ControlCoordinator, bar: FixtureBar) async throws {
+        let display = coordinator.display
+        display.hasLocalModel = true
+        try await bar.enter("Click Missing Label")
+        try await wait("look or labels") { display.phase == .problem(.look) && display.offersLabels }
+        try await bar.press("Use labels instead")
+        try await wait("suggestion offer") { display.phase == .problem(.suggest) }
+        guard !coordinator.desktop.pictures, coordinator.session.canPlan else {
+            throw Failure.unexpected("Label-only help enabled screen capture or started planning")
+        }
+        try await bar.press("Edit command")
+        try await wait("entry after labels") { display.phase == .entry }
+        print("Control offered help without activating a model or requesting Screen Recording")
     }
 
     static func verifyDismissal() async throws {
