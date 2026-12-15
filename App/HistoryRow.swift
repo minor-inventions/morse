@@ -1,12 +1,21 @@
 import MorseCore
 import SwiftUI
 
+extension RecentDictations.Entry {
+    var copyLabel: String {
+        if answer == nil { return "Copy dictation" }
+        return hasCopyableAnswer ? "Copy answer" : "Copy question"
+    }
+}
+
 /// One dictation: when, what you said, and where it went.
 struct HistoryRow: View {
     let entry: RecentDictations.Entry
     let selected: Bool
     let keyboardFocus: Bool
+    let copied: Bool
     let copy: () -> Void
+    let copyQuestion: () -> Void
     let makeBrief: () -> Void
 
     @State private var hovered = false
@@ -19,7 +28,7 @@ struct HistoryRow: View {
                 .monospacedDigit()
                 .foregroundStyle(Look.quiet)
                 .frame(width: Self.timeWidth, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Look.Space.x4) {
                 transcript(entry.text)
                 if let answer = entry.answer {
                     transcript(answer).foregroundStyle(Look.quiet)
@@ -28,7 +37,7 @@ struct HistoryRow: View {
             }
         }
         .padding(.horizontal, Look.Space.x12)
-        .padding(.vertical, Look.Space.x8)
+        .padding(.vertical, Look.Space.x12)
         .background(selected ? Look.selected : hovered ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
         .overlay {
             if selected && contrast == .increased {
@@ -43,7 +52,8 @@ struct HistoryRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityActions {
-            Button("Copy", action: copy)
+            Button(entry.copyLabel, action: copy)
+            if entry.hasCopyableAnswer { Button("Copy question", action: copyQuestion) }
             if selected { Button(entry.answer == nil ? "Make Brief…" : "Review coding task…", action: makeBrief) }
         }
     }
@@ -64,15 +74,16 @@ struct HistoryRow: View {
                     Button(action: makeBrief) { actionLabel("Make Brief…", symbol: "square.and.pencil") }
                         .help("Make Brief…")
                 } else {
-                    Button("Review coding task…", action: makeBrief)
+                    Button(action: makeBrief) { actionLabel("Review coding task…", symbol: "checklist") }
+                        .help("Review coding task…")
                 }
             }
             Button(action: copy) {
-                actionLabel("Copy", symbol: "doc.on.doc")
+                actionLabel(copied ? "Copied" : entry.copyLabel, symbol: copied ? "checkmark" : "doc.on.doc")
             }
-            .help("Copy (⌘C)")
+            .help(entry.copyLabel + " (⌘C)")
             .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
-            .opacity(selected || hovered ? 1 : 0)
+            .opacity(selected || hovered || copied ? 1 : 0)
             .disabled(!selected && !hovered)
             .accessibilityHidden(!selected)
         }
@@ -82,7 +93,7 @@ struct HistoryRow: View {
         .foregroundStyle(Look.quiet)
     }
 
-    private func actionLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
+    private func actionLabel(_ title: String, symbol: String) -> some View {
         Label(title, systemImage: symbol)
             .labelStyle(.iconOnly)
             .font(Look.reading)

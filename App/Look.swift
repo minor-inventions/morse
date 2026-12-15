@@ -22,6 +22,14 @@ enum Look {
     /// The row the keyboard or a click picked.
     static let selected = color(
         Tone(0x21201E, 0.065), Tone(0xF2F1EE, 0.09), Tone(0x21201E, 0.16), Tone(0xF2F1EE, 0.18))
+    static let voiceGlow = color(Tone(0x4385EF), Tone(0x80BCFF))
+    enum Voice {
+        static let listening = CGSize(width: 72, height: 30)
+        static let speaking = CGSize(width: 80, height: 38)
+        static let resting = CGSize(width: 27, height: 16)
+        static let outerOpacity = 0.65
+        static let innerOpacity = 0.8
+    }
     /// The dark capsule, opaque: the pill's solid surface (Reduce Transparency, Increase
     /// Contrast); with some transparency, the pill's pre-26 fallback and the label under a mark.
     static let capsule = color(Tone(0x211F1B), Tone(0x211F1B))
@@ -99,6 +107,7 @@ enum Look {
     /// Menu-like rows (sidebar button, popover, switcher) and rows with a subtitle.
     enum Row {
         static let inset: CGFloat = 10
+        static let navigation: CGFloat = 34
         static let compact: CGFloat = 28
         static let regular: CGFloat = 44
     }

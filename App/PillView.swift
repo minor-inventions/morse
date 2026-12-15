@@ -34,7 +34,7 @@ struct PillView: View {
                         .onGeometryChange(for: CGSize.self, of: \.size) { [face = stage.face] new in
                             fit(new, face: face)
                         }
-                        .id(stage.face)
+                        .id(stage.face == .mark ? Pill.Face.voice : stage.face)
                         .transition(.pillFace(model.motion))
                 }
                 .frame(
@@ -69,13 +69,8 @@ private struct PillFace: View {
 
     var body: some View {
         switch face {
-        case .mark:
-            // The mark, faint (decision record 11); bright for a moment after a paste.
-            Mark.idle.view(height: 8)
-                .foregroundStyle(.white.opacity(bright ? 1 : 0.65))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .accessibilityLabel("Morse")
+        case .mark, .voice, .speaking:
+            VoiceFace(model: model, face: face, pill: pill, bright: bright)
         case .key:
             Button(action: model.click) {
                 Text(model.key)
@@ -109,8 +104,6 @@ private struct PillFace: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Pill.lockMessage(app: app, key: model.key))
             .accessibilityHint("Click to talk to Morse")
-        case .voice:
-            VoiceFace(model: model, handsFree: pill == .handsFree, waiting: pill == .followUp)
         case .dots:
             HStack(spacing: 8) {
                 WorkingDots()
@@ -150,60 +143,6 @@ private struct PillFace: View {
     private func cleaningLabel(_ pill: Pill) -> String {
         if case .cleaning(let provider) = pill { return Pill.cleaningMessage(provider: provider) }
         return "Morse is working"
-    }
-}
-
-/// The voice bars; hands-free adds its clock and finish button, which fade in as
-/// the capsule widens for them.
-private struct VoiceFace: View {
-    let model: PillPanel.Model
-    let handsFree: Bool
-    /// The follow-up window (ADR 0040): the bars dimmed, listening for more.
-    var waiting = false
-
-    var body: some View {
-        HStack(spacing: 8) {
-            // A question, not dictation: a shape, so it reads without color (ADR 0037).
-            if model.asking {
-                Circle()
-                    .fill(.white)
-                    .frame(width: 6, height: 6)
-                    .transition(.pillFace(model.motion))
-            }
-            LevelBars(levels: model.levels)
-                .opacity(waiting ? 0.4 : 1)
-                .animation(Pill.Timing(.ease, 0.2).animation, value: waiting)
-            if handsFree {
-                HStack(spacing: 8) {
-                    TimelineView(.periodic(from: model.since, by: 1)) { context in
-                        Text(Pill.clock(context.date.timeIntervalSince(model.since)))
-                            .font(Look.callout.monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.9))
-                    }
-                    Button(action: model.click) {
-                        Capsule()
-                            .fill(.white)
-                            .frame(width: 7, height: 7)
-                            .frame(width: 20, height: 20)
-                            .background(Circle().fill(.white.opacity(0.16)))
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Finish")
-                }
-                .transition(.pillFace(model.motion))
-            }
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, handsFree ? PillInset.button : Look.Space.x12)
-        .frame(height: 30)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(
-            waiting
-                ? "Morse is listening for a follow-up"
-                : model.asking
-                    ? (handsFree ? "Morse is listening for a question hands-free" : "Morse is listening for a question")
-                    : (handsFree ? "Morse is listening hands-free" : "Morse is listening"))
     }
 }
 
@@ -295,30 +234,6 @@ private struct WorkingDots: View {
     }
 }
 
-/// The live voice level: one bar per recent reading, newest on the right, after the
-/// mark's dot. The dash has come alive, as in the menu bar (decision record 11).
-private struct LevelBars: View {
-    let levels: [Double]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: PillInset.bars) {
-            Circle().fill(.white).frame(width: 5, height: 5)
-            HStack(spacing: 2) {
-                ForEach(levels.indices, id: \.self) { index in
-                    Capsule()
-                        .fill(.white)
-                        .frame(width: 3, height: 3 + 13 * levels[index])
-                }
-            }
-            // A new level comes 20 times a second: glide between them, in step, so the
-            // bars read as a voice rather than a flicker. Reduce Motion: they jump.
-            .animation(reduceMotion ? nil : .linear(duration: 0.05), value: levels)
-        }
-        .frame(height: 16)
-    }
-}
-
 @MainActor extension Pill.Timing {
     var animation: Animation {
         .timingCurve(curve.x1, curve.y1, curve.x2, curve.y2, duration: duration * PillPanel.slowdown)
@@ -352,10 +267,6 @@ private struct FaceFade: ViewModifier {
 private enum PillInset {
     /// Words inside the capsule.
     static let text: CGFloat = 14
-    /// Between the clock and the hands-free finish button's edge.
-    static let button: CGFloat = 5
     /// Words inside the problem face's button.
     static let buttonText: CGFloat = 10
-    /// The listening dot to the first voice bar.
-    static let bars: CGFloat = 5
 }

@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0063]
 date: 2026-12-14
 deciders: [Savi]
 note: "Savi picked option B (near-neutral paper) from the two surfaces drawn in the design-system artifact on 2026-12-14 and asked for the migration."

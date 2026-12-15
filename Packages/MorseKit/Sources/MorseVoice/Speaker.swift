@@ -52,7 +52,16 @@ public final class Speaker: AudioOutput {
     private var queued = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
     /// For each sentence queued behind the one playing, in order: what to call when it starts.
-    private var starts: [@Sendable () -> Void] = []
+    private var starts: [(audio: SpokenAudio, started: @Sendable () -> Void)] = []
+    private var current: (audio: SpokenAudio, start: ContinuousClock.Instant)?
+
+    /// Read the sentence that has started, never a queued sentence or the microphone.
+    public var playbackLoudness: Float {
+        guard let current, !muted else { return 0 }
+        let time = current.start.duration(to: .now).components
+        let seconds = Double(time.seconds) + Double(time.attoseconds) / 1e18
+        return current.audio.playbackLoudness(at: seconds) * player.volume
+    }
     private var stopped = false
     /// `muted`: plays at zero volume, for timing the whole path without a sound.
     private let muted: Bool
@@ -84,13 +93,16 @@ public final class Speaker: AudioOutput {
             buffer.floatChannelData![0].update(from: samples.baseAddress!, count: samples.count)
         }
         let playsNow = queued == 0
-        if !playsNow { starts.append(started) }
+        if !playsNow { starts.append((audio, started)) }
         queued += 1
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
             Task { @MainActor in self?.played() }
         }
         if !player.isPlaying { player.play() }
-        if playsNow { started() }
+        if playsNow {
+            current = (audio, .now)
+            started()
+        }
     }
 
     /// Waits for everything queued to play, then lets the audio device go.
@@ -105,6 +117,7 @@ public final class Speaker: AudioOutput {
         player.volume = 1
         if !shared { engine.stop() }
         queued = 0
+        current = nil
         starts = []
         release()
     }
@@ -137,7 +150,13 @@ public final class Speaker: AudioOutput {
         guard queued > 0 else { return }
         queued -= 1
         // The one played has ended, so the next has begun.
-        if !starts.isEmpty { starts.removeFirst()() }
+        if starts.isEmpty {
+            current = nil
+        } else {
+            let next = starts.removeFirst()
+            current = (next.audio, .now)
+            next.started()
+        }
         if queued == 0 { release() }
     }
 
@@ -145,5 +164,15 @@ public final class Speaker: AudioOutput {
         let waiting = waiting
         self.waiting = []
         for continuation in waiting { continuation.resume() }
+    }
+}
+
+extension SpokenAudio {
+    /// A 50 ms window at the playback cursor. The final partial window ends at the last sample.
+    func playbackLoudness(at seconds: Double) -> Float {
+        guard seconds >= 0, seconds < self.seconds else { return 0 }
+        let start = Int(seconds * sampleRate)
+        let end = min(samples.count, start + Int(sampleRate / 20))
+        return Audio.loudness(Array(samples[start..<end]))
     }
 }

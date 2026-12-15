@@ -247,13 +247,24 @@ private struct DefaultLabel: View {
             if let item {
                 ProviderMark(item: item)
                 VStack(alignment: .leading, spacing: Look.Space.x2) {
-                    Text(settings.title(item)).lineLimit(1).truncationMode(.middle)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Look.Space.x8) {
+                            Text(settings.title(item)).fixedSize()
+                            Spacer(minLength: 0)
+                            Text(settings.label(selected)).foregroundStyle(Look.quiet).fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: Look.Space.x2) {
+                            Text(settings.title(item))
+                            Text(settings.label(selected)).foregroundStyle(Look.quiet)
+                        }
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
                     if settings.defaultIssue(task, item: item) != nil {
                         ConnectionStatus(settings: settings, item: item)
                     }
                 }
-                Spacer(minLength: 0)
-                Text(settings.label(selected)).foregroundStyle(Look.quiet).lineLimit(1).truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Spacer()
                 Text("Off").foregroundStyle(Look.quiet)

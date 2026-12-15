@@ -6,25 +6,18 @@ struct MainSidebar: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Look.Space.x2) {
+        VStack(alignment: .leading, spacing: Look.Space.x4) {
             ForEach(MainView.Page.allCases) { item in
                 SidebarButton(title: item.title, symbol: item.symbol, selected: page == item) { page = item }
             }
             Spacer(minLength: 0)
-            Button {
+            SidebarButton(title: "Settings", symbol: "gearshape", selected: false) {
                 SettingsWindow.open(with: openWindow)
-            } label: {
-                Image(systemName: "gearshape")
-                    .frame(width: Look.hitTarget + Look.Space.x4, height: Look.hitTarget + Look.Space.x4)
-                    .contentShape(.rect)
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(Look.quiet)
-            .accessibilityLabel("Settings")
             .help("Settings (⌘,)")
             .padding(.bottom, Look.Space.x8)
         }
-        .padding(.horizontal, Look.Space.x8)
+        .padding(.horizontal, Look.Space.x12)
         .padding(.top, Look.Space.x4)
     }
 }
@@ -34,7 +27,7 @@ struct SettingsSidebar: View {
     @Binding var section: SettingsView.Section
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Look.Space.x2) {
+        VStack(alignment: .leading, spacing: Look.Space.x4) {
             ForEach(SettingsView.Section.allCases) { item in
                 SidebarButton(title: item.title, symbol: item.symbol, selected: section == item) { section = item }
             }
@@ -44,10 +37,10 @@ struct SettingsSidebar: View {
                 .monospacedDigit()
                 .foregroundStyle(Look.quiet)
                 .textSelection(.enabled)
-                .padding(.horizontal, Look.Space.x8)
+                .padding(.horizontal, Look.Space.x12)
                 .padding(.bottom, Look.Space.x16)
         }
-        .padding(.horizontal, Look.Space.x8)
+        .padding(.horizontal, Look.Space.x12)
         .padding(.top, Look.Space.x4)
     }
 
@@ -82,16 +75,16 @@ extension MainView {
 
 extension SettingsView {
     enum Section: String, CaseIterable, Identifiable {
-        // Keep the saved page names, including "assistant" for Model & Voice.
+        // Keep the saved page names, including "assistant" for Assistant.
         case shortcuts, speech, cleanup, assistant, providers
         var id: Self { self }
 
         var title: String {
             switch self {
-            case .shortcuts: "Keys"
-            case .speech: "Speech"
+            case .shortcuts: "Shortcuts"
+            case .speech: "Speech recognition"
             case .cleanup: "Cleanup"
-            case .assistant: "Model & Voice"
+            case .assistant: "Assistant"
             case .providers: "Providers"
             }
         }

@@ -14,10 +14,11 @@ extension Pill {
         case key
         /// The small lock (secure input), and hovering it: what's wrong.
         case lock, lockNote
-        /// The voice bars: holding the key, and hands-free with its clock and finish button.
+        /// The voice bars: holding the key, hands-free or waiting for more.
         case voice
         /// The three dots: transcribing, and a slow cleanup with its model's name.
         case dots
+        case speaking
         case problem, hint, download
     }
 
@@ -36,7 +37,8 @@ extension Pill {
         case .idle: hovering ? .key : .mark
         case .locked: hovering ? .lockNote : .lock
         case .listening, .handsFree, .followUp: .voice
-        case .working, .cleaning, .looking, .answering: .dots
+        case .working, .cleaning, .looking: .dots
+        case .answering: .speaking
         case .problem: .problem
         case .hint: .hint
         case .download: .download
@@ -150,15 +152,21 @@ public struct PillStage: Equatable, Sendable {
 
     public var face: Pill.Face { pill.face(hovering: hovering) }
 
+    public var playback: Bool { face == .speaking }
+    public func showsGlow(solid: Bool) -> Bool { playback && !solid }
+    public var showsFinish: Bool { pill == .handsFree && hovering && !startedUnderPointer }
+    private var startedUnderPointer = false
+
     public var surface: Pill.Surface {
         landed && face == .mark ? .solid : pill.surface(hovering: hovering)
     }
 
-    /// Shows a new state. Hover ends when the state leaves idle or the lock. `landed`:
+    /// Shows a new state. Noninteractive faces lose hover. `landed`:
     /// back to idle because the text was just pasted, so the capsule comes back to the
     /// mark's size but stays dark with the mark bright, until `settle()`.
     public mutating func show(_ next: Pill, landed: Bool = false) -> Pill.Move {
         let before = (face, surface)
+        if pill != next { startedUnderPointer = next == .handsFree && hovering }
         pill = next
         self.landed = landed && next == .idle
         if !next.takesHover { hovering = false }
@@ -166,10 +174,11 @@ public struct PillStage: Equatable, Sendable {
         return move(from: before)
     }
 
-    /// The pointer came onto or left the idle mark or the lock.
+    /// Hover reveals a shortcut, a lock explanation or the hands-free finish action.
     public mutating func hover(_ on: Bool) -> Pill.Move {
         let on = on && pill.takesHover
         guard on != hovering else { return .none }
+        if !on { startedUnderPointer = false }
         hovering = on
         landed = false
         return .hover
@@ -189,10 +198,10 @@ public struct PillStage: Equatable, Sendable {
 }
 
 extension Pill {
-    /// The idle mark and the lock grow when the pointer is over them.
+    /// Track the hint too so a mouse start keeps the bars visible.
     var takesHover: Bool {
         switch self {
-        case .idle, .locked: true
+        case .idle, .locked, .hint, .handsFree: true
         default: false
         }
     }

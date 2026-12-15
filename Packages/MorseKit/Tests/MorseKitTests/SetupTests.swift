@@ -3,6 +3,16 @@ import Testing
 
 @Suite("First launch: the setup screen")
 struct SetupTests {
+    @Test func practice() {
+        var setup = Setup(mic: .denied, accessibility: false, landed: false)
+        #expect(setup.practicePrompt(key: "K", download: nil).contains("Microphone"))
+        setup.mic = .allowed
+        #expect(setup.practicePrompt(key: "K", download: nil).contains("Accessibility"))
+        setup.accessibility = true
+        #expect(setup.practicePrompt(key: nil, download: nil).contains("shortcut"))
+        #expect(setup.practicePrompt(key: "K", download: nil) == "Hold K and say anything.")
+    }
+
     @Test(
         "Each line is done once its permission is allowed",
         arguments: [Setup.Mic.notAsked, .allowed, .denied], [false, true])

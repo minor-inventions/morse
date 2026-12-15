@@ -78,12 +78,12 @@ struct SetupView: View {
                 Line(
                     compact: compact, symbol: "mic", name: "Microphone",
                     sentence: setup.mic == .denied
-                        ? "Morse is turned off in System Settings. Turn it on, and it listens only when you hold or tap the key."
-                        : "Morse listens only when you hold or tap the key. Your voice is never kept.",
+                        ? "Microphone access is off in System Settings."
+                        : "Morse needs microphone access to hear you dictate.",
                     done: setup.micDone
                 ) {
                     if setup.mic == .denied {
-                        SetupButton("Open System Settings", primary: true, action: model.openMicSettings)
+                        SetupButton("Open Microphone", primary: true, action: model.openMicSettings)
                     } else {
                         SetupButton("Allow", primary: true) { Task { await model.askForMic() } }
                     }
@@ -94,7 +94,7 @@ struct SetupView: View {
                     sentence: "So your words land in the app you’re using.",
                     done: setup.accessibilityDone
                 ) {
-                    SetupButton("Open System Settings", primary: setup.micDone, action: model.openAccessibility)
+                    SetupButton("Open Accessibility", primary: setup.micDone, action: model.openAccessibility)
                 }
             }
             .padding(.top, compact ? 12 : 32)
@@ -127,10 +127,11 @@ struct SetupView: View {
                 .scrollContentBackground(.hidden)
                 .focused($trying)
                 .accessibilityLabel("Try it")
+                .accessibilityHint(setup.practicePrompt(key: model.holdKey, download: download))
                 .padding(.horizontal, -5)  // guard-ok: undoes NSTextView's 5 pt inset
                 .overlay(alignment: .topLeading) {
                     if triedText().wrappedValue.isEmpty {
-                        Text(Setup.tryIt(key: model.holdKey, download: download))
+                        Text(setup.practicePrompt(key: model.holdKey, download: download))
                             .font(Look.reading)
                             .foregroundStyle(Look.quiet)
                             .fixedSize(horizontal: false, vertical: true)

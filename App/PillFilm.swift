@@ -33,6 +33,14 @@
 
         static let scenes: [Scene] = [
             Scene(
+                name: "speaking",
+                steps: [
+                    .wait(0.4), .show(.listening), .wait(0.55), .show(.handsFree), .wait(0.55),
+                    .hover(true), .wait(0.65), .hover(false), .wait(0.4),
+                    .show(.looking), .wait(0.6), .show(.answering), .wait(1.5),
+                    .show(.listening), .wait(0.7), .show(.idle), .wait(0.5),
+                ], slow: true),
+            Scene(
                 name: "hold-to-talk",
                 steps: [
                     .wait(0.5), .show(.listening), .wait(1.6), .show(.working), .wait(0.5), .land, .show(.idle),
@@ -103,7 +111,8 @@
 
         func run() async {
             let pill = model.pill
-            for scene in Self.scenes {
+            let selected = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SCENE"]
+            for scene in Self.scenes where selected == nil || scene.name == selected {
                 for slowdown in scene.slow ? [1.0, 4.0] : [1.0] {
                     let name = scene.name + (slowdown > 1 ? "-slow" : "")
                     PillPanel.slowdown = slowdown

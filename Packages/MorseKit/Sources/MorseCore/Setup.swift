@@ -27,6 +27,17 @@ public struct Setup: Equatable, Sendable {
         !hasDictated && !shown
     }
 
+    public func practicePrompt(key: String?, download: Pill.Download?) -> String {
+        switch mic {
+        case .notAsked: return "Allow microphone access to try dictation."
+        case .denied: return "Turn on Microphone for Morse in System Settings."
+        case .allowed: break
+        }
+        guard accessibility else { return "Allow Accessibility so Morse can paste here." }
+        guard let key else { return "Set a shortcut above to try dictation." }
+        return Self.tryIt(key: key, download: download)
+    }
+
     /// What the try-it page says before anything is typed. While the speech model is still
     /// arriving, the key would do nothing yet, so it says how far along it is first.
     public static func tryIt(key: String?, download: Pill.Download?) -> String {
