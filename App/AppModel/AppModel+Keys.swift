@@ -139,10 +139,12 @@ extension AppModel {
         let commands = trigger.handle(
             event, at: ProcessInfo.processInfo.systemUptime,
             frontPID: idle ? NSWorkspace.shared.frontmostApplication?.processIdentifier : front?.pid)
-        if control.visible {
-            // A modifier down may still be the start of a capital letter or ⌘Return.
+        // A modifier down may still be the start of a capital letter or ⌘Return.
+        let leavingControl = control.visible
+        if leavingControl {
             guard commands.contains(.listen) else { return schedule() }
-            control.close()
+            // The new take owns the mic. dictationEnded restarts the wake listener.
+            control.close(resumeWake: false)
         }
         if event != .sound(loud: true) && event != .sound(loud: false) {
             let line = "\(action) \(event) → \(commands)"
@@ -150,7 +152,9 @@ extension AppModel {
         }
         for command in commands {
             switch command {
-            case .listen: listen(front: front)
+            case .listen:
+                listen(front: front)
+                if leavingControl, phase != .listening { useWakeWord(asking: false) }
             case .finish: finish(trimQuiet: handsFree, endedByVoice: endedByVoice)
             case .discard: cancel()
             }

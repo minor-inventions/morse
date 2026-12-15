@@ -8,7 +8,7 @@ struct ControlContinuationTests {
     final class Editor: ControlDesktop {
         var window = UUID()
         var issued: [ControlStep] = []
-        let field = ControlTarget(id: 1, name: "Search", role: .field, focused: true)
+        var field = ControlTarget(id: 1, name: "Search", role: .field, focused: true)
         func observe(_ scope: ControlRead, matching anchor: ControlAnchor) async throws -> ControlScene {
             ControlScene(window: window, pid: 15, app: "Browser", targets: scope == .controls ? [field] : [])
         }
@@ -19,9 +19,13 @@ struct ControlContinuationTests {
         }
     }
 
-    @Test("New tab then type waits for confirmation, then shows a fresh review in the new tab")
-    func confirm() async throws {
+    @Test("After confirming a new tab, typing starts only at a known empty selection", arguments: [true, false])
+    func confirm(emptyCaret: Bool) async throws {
         let editor = Editor()
+        if emptyCaret {
+            editor.field = .init(
+                id: 1, name: "Search", role: .field, focused: true, selection: NSRange(location: 0, length: 0))
+        }
         let session = ControlSession(desktop: editor)
         await session.submit("New tab then type Hello")
         let check = try #require(session.checkpoint)
@@ -31,11 +35,15 @@ struct ControlContinuationTests {
         #expect(session.checkpoint?.id == check.id)
         await session.confirm(check.id)
         await session.confirm(check.id)
-        let second = try #require(session.review)
-        #expect(second.step == .type(editor.field, "Hello"))
-        #expect(editor.issued == [.key(.newTab)])
-        await session.approve(second.id)
-        await session.approve(second.id)
+        if emptyCaret {
+            #expect(session.review == nil)
+        } else {
+            let second = try #require(session.review)
+            #expect(second.step == .type(editor.field, "Hello"))
+            #expect(editor.issued == [.key(.newTab)])
+            await session.approve(second.id)
+            await session.approve(second.id)
+        }
         #expect(editor.issued == [.key(.newTab), .type(editor.field, "Hello")])
         #expect(session.checkpoint == nil)
     }

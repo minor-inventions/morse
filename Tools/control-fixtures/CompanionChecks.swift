@@ -68,6 +68,14 @@ extension InterfaceTest {
     static func verifyLabelOffer(_ coordinator: ControlCoordinator, bar: FixtureBar) async throws {
         let display = coordinator.display
         display.hasLocalModel = true
+        display.useLocalModel = true
+        defer { display.useLocalModel = false }
+        let miss = ControlPlanner(name: "Fixture") { _ in #"{"action":"stop"}"# }
+        await coordinator.session.submit("Make the editor easier to read", local: miss)
+        guard display.phase == .problem(.edit), coordinator.session.canPlan else {
+            throw Failure.unexpected("An automatic local miss offered the same model again")
+        }
+        display.send(.edit)
         try await bar.enter("Click Missing Label")
         try await wait("look or labels") { display.phase == .problem(.look) && display.offersLabels }
         try await bar.press("Use labels instead")

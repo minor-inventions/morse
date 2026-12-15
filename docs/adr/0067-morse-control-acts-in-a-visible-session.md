@@ -4,7 +4,7 @@ date: 2026-12-14
 deciders: [Savi, coordinator]
 area: [pipeline, privacy, permissions, dependencies, network, ui, release]
 supersedes: []
-extends: [0025, 0037, 0043, 0055, 0056, 0058, 0061, 0062]
+extends: [0025, 0043, 0055, 0056, 0058, 0061, 0066]
 related: [0004, 0011, 0016, 0052]
 code: [App/Control/, Packages/MorseKit/Sources/MorseControl/, scripts/cua.sh, scripts/release.sh, project.yml]
 ---

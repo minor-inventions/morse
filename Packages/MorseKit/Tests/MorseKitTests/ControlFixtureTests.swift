@@ -116,6 +116,11 @@ struct ControlFixtureTests {
         #expect(moved.frame != initial.frame)
         #expect(moved.targets.first { $0.name == "Wrap Lines" }?.checked == true)
         #expect(session.state == .finished("Turned on Wrap Lines"))
+        // The bar can close as soon as a result appears. Quitting then must
+        // still wait for the helper that the completed command stopped.
+        session.stop()
+        let cleanup = try #require(desk.stopDriver())
+        await cleanup.value
         print("Cua named insertion, menu value and two-step window arrangement checked against the child")
     }
 

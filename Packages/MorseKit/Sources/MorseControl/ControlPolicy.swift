@@ -52,22 +52,28 @@ enum ControlPolicy {
     static func consequential(_ name: String) -> Bool {
         let label = name.folding(
             options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
-        let parts = Set(label.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
+        let parts = label.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
         if ["sign out", "sign in", "log out", "log in", "check out", "opt in", "opt out", "empty trash"]
             .contains(where: ControlCommand.normalize(label).contains)
         {
             return true
         }
-        return !parts.isDisjoint(with: [
-            "send", "delete", "erase", "remove", "trash", "purchase", "buy", "pay", "checkout", "order",
-            "payment", "subscribe", "transfer", "post", "submit", "publish", "share", "install", "uninstall",
-            "allow", "authorize", "grant", "unlock", "password", "passcode", "approve", "reset", "revoke",
-            "account", "accounts", "upgrade", "billing", "permission", "permissions", "security",
-            "login", "logout", "signin", "signout", "privacy", "admin", "authenticate", "disable",
-            "invite", "donate", "unsubscribe", "discard", "overwrite", "wipe", "destroy",
-            "upload", "deliver", "redeem", "agree", "unshare", "reveal", "quit",
-        ])
+        return parts.contains { word in
+            sensitive.contains(word) || (word.hasSuffix("s") && sensitive.contains(word.dropLast()))
+        }
     }
+
+    // Match “payments” as well as “payment” without treating “border” as “order”.
+    private static let sensitive: Set<Substring> = [
+        "send", "delete", "erase", "remove", "trash", "purchase", "buy", "pay", "checkout", "order",
+        "payment", "subscribe", "transfer", "post", "submit", "publish", "share", "install", "uninstall",
+        "allow", "authorize", "grant", "unlock", "password", "passcode", "approve", "reset", "revoke",
+        "account", "upgrade", "billing", "permission", "security", "subscription", "renewal",
+        "verification", "authentication", "authorization", "2fa", "mfa", "passkey", "credential",
+        "login", "logout", "signin", "signout", "privacy", "admin", "authenticate", "disable",
+        "invite", "donate", "unsubscribe", "discard", "overwrite", "wipe", "destroy",
+        "upload", "deliver", "redeem", "agree", "unshare", "reveal", "quit",
+    ]
 
     /// Reject invisible formatting that could make review different from delivery.
     static func printable(_ text: String) -> Bool {

@@ -121,11 +121,11 @@ public enum ControlIssue: Error, Equatable, Sendable {
         case .accessibility: "Allow Accessibility to control this app"
         case .privateWindow: "Control is off in private fields and apps"
         case .changed: "The window changed. Try again."
-        case .unavailable: "Bring the app you want to the front"
+        case .unavailable: "Switch to the app, then reopen Control"
         case .noMatch: "I couldn’t find that control"
         case .ambiguous: "More than one control has that name"
         case .disabled: "That control is disabled"
-        case .noField: "Click a text field first"
+        case .noField: "Click a text field, then reopen Control"
         case .unsupported: "Try “Open Notes” or “Scroll down”"
         case .appNotFound: "Use the full name of an installed app"
         case .incomplete: "I couldn’t check the whole window"
@@ -149,7 +149,8 @@ public struct ControlReview: Identifiable, Sendable, Equatable {
 }
 
 /// When an app can't report the result of a shortcut or click, the user
-/// can confirm it. This token can only move on to another review.
+/// can confirm it. The next explicit command may run. A model suggestion
+/// always gets its own review.
 public struct ControlCheckpoint: Identifiable, Sendable, Equatable {
     public let id = UUID()
     public let title: String

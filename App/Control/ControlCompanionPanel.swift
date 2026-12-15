@@ -20,7 +20,6 @@ import SwiftUI
     init(_ display: ControlDisplay) {
         self.display = display
         panel.title = "Morse"
-        panel.isFloatingPanel = true
         panel.sharingType = .none
         panel.contentView = NSHostingView(rootView: ControlCompanion(display: display, motion: motion))
     }

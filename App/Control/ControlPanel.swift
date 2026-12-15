@@ -51,7 +51,6 @@ final class ControlPanel: ControlPresenting {
         window.hasShadow = true
         window.contentView = host
         window.displayModel = display
-        outline.isFloatingPanel = true
         outline.sharingType = .none
         outline.contentView = NSHostingView(rootView: ControlOutline())
         let change: @Sendable (Notification) -> Void = { [weak self] _ in

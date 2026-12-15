@@ -194,7 +194,7 @@ final class ControlCoordinator {
         case .pictures(let on):
             if display.phase == .entry { _ = allowPictures(on) }
         case .suggest:
-            guard session.canPlan, display.phase == .problem(.suggest), let local = ControlPlanner.onDevice
+            guard session.canPlanLocally, display.phase == .problem(.suggest), let local = ControlPlanner.onDevice
             else { return problem(.provider) }
             activity = Task { [weak self] in
                 guard !Task.isCancelled else { return }
@@ -370,7 +370,7 @@ final class ControlCoordinator {
                 .problem(.plan), "Share your task and control labels with \(provider) for each step?",
                 context: "Plan a task")
         }
-        if canSuggest, display.hasLocalModel {
+        if canSuggest, display.hasLocalModel, session.canPlanLocally {
             return present(.problem(.suggest), "Ask Apple Intelligence for a step?")
         }
         let recovery: ControlDisplay.Recovery

@@ -16,6 +16,7 @@ public final class MacControlDesktop: ControlDesktop {
     }
     public var allowsPicture: Bool { useCua && pictures && ScreenPicture.isAllowed }
     private var live: CuaConnection?
+    private var closing: Task<Void, Never>?
     private var image: CuaImage?
     public var cuaAvailable: Bool { cua != nil }
     private let installed: () -> [String: URL]
@@ -39,6 +40,7 @@ public final class MacControlDesktop: ControlDesktop {
     private var binding: Binding?
     private var observation: ControlNodes?
     private var reviewed: ControlNodes?
+    private var focusedElement: AXUIElement?
     private var apps: [String: URL] = [:]
     private var reviewedApps: [String: URL] = [:]
     private var revision = UUID()
@@ -60,8 +62,11 @@ public final class MacControlDesktop: ControlDesktop {
 
     /// Only application termination waits for the helper and its private folder.
     @discardableResult public func stopDriver() -> Task<Void, Never>? {
-        defer { live = nil }
-        return live?.stop()
+        if let live {
+            closing = live.stop(after: closing)
+            self.live = nil
+        }
+        return closing
     }
 
     public func clear() {
@@ -70,6 +75,7 @@ public final class MacControlDesktop: ControlDesktop {
         binding = nil
         observation = nil
         reviewed = nil
+        focusedElement = nil
         apps = [:]
         reviewedApps = [:]
         revision = UUID()
@@ -199,10 +205,10 @@ public final class MacControlDesktop: ControlDesktop {
         }
         try Task.checkCancellation()
         guard revision == stamp, current.valid else { throw ControlIssue.changed }
-        if let prior = anchor.field {
+        if anchor.field != nil {
             guard let focused = try anchor.focusedField(in: nodes?.targets ?? []),
-                let before = observation?.element(for: prior), let after = nodes?.element(for: focused),
-                CFEqual(before, after)
+                let focusedElement, let after = nodes?.element(for: focused),
+                CFEqual(focusedElement, after)
             else { throw ControlIssue.changed }
         }
         reviewed = observation
@@ -284,7 +290,9 @@ public final class MacControlDesktop: ControlDesktop {
         switch step {
         case .focus:
             guard current() else { throw ControlIssue.changed }
-            return try ControlInput.focus(node, target: target)
+            let receipt = try ControlInput.focus(node, target: target)
+            if receipt.verified { focusedElement = node }
+            return receipt
         case .type(_, let text):
             guard current() else { throw ControlIssue.changed }
             let receipt = try await ControlInput.type(text, in: node, target: target, pid: binding.pid)

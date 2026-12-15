@@ -72,18 +72,24 @@ struct ControlRoutineTests {
         #expect(desk.actions.isEmpty)
     }
 
-    @Test("Typing follows the requested field across a focus change", arguments: [true, false])
-    func namedField(_ stays: Bool) async {
+    @Test(
+        "Only the field Morse focused can receive the text, even after another step",
+        arguments: [true, false], ["", "turn on Wrap Lines then ", "turn off Wrap Lines then "])
+    func namedField(_ stays: Bool, _ between: String) async {
         let desk = Desk()
+        let wrap = desk.targets[1]
         let search = ControlTarget(id: 1, name: "Search", role: .field)
         let active = ControlTarget(
             id: 1, name: stays ? "Search" : "Message", role: .field, focused: true,
             selection: NSRange(location: 0, length: 0))
-        desk.targets = [search]
-        desk.onRead = { [weak desk] index in if index == 3 { desk?.targets = [active] } }
+        desk.targets = [search, wrap]
+        desk.onRead = { [weak desk] index in if index == 3 { desk?.targets = [active, wrap] } }
         let session = ControlSession(desktop: desk)
-        await session.submit("Focus Search then type winter coats")
-        #expect(desk.actions == (stays ? [.focus(search), .type(active, "winter coats")] : [.focus(search)]))
+        await session.submit("Focus Search then \(between)type winter coats")
+        var expected: [ControlStep] = [.focus(search)]
+        if between.hasPrefix("turn off") { expected.append(.set(wrap, false)) }
+        if stays { expected.append(.type(active, "winter coats")) }
+        #expect(desk.actions == expected)
         if !stays { #expect(session.state == .failed(.changed)) }
     }
 
@@ -200,6 +206,24 @@ struct ControlRoutineTests {
         await session.submit("Do it")
         #expect(desk.actions.isEmpty)
         #expect(session.review == nil)
+    }
+
+    @Test(
+        "Security and billing switches are for the user, even in a browser",
+        arguments: [
+            "Two-factor authentication", "In-app purchases", "Auto-renew subscription", "Recurring payments",
+            "Saved passwords", "Passkeys", "Two-step verification", "2FA", "Account recovery",
+        ])
+    func sensitiveSwitch(_ title: String) async {
+        let desk = Desk()
+        desk.app = "Safari"
+        let target = ControlTarget(id: 1, name: title, role: .checkbox, checked: true)
+        desk.targets = [target]
+        let session = ControlSession(desktop: desk)
+        await session.submit("Turn off " + title)
+        #expect(session.state == .pointing(target))
+        #expect(!session.canFollow)
+        #expect(desk.actions.isEmpty)
     }
 
     @Test("An unknown result breaks a routine. Cancel does not fall through")

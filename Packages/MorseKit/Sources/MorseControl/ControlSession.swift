@@ -31,6 +31,10 @@ public final class ControlSession {
         return [.unsupported, .noMatch, .ambiguous].contains(issue)
     }
 
+    /// A failed on-device suggestion can still be shared, but asking the
+    /// same model to try the same window again would repeat the request.
+    public var canPlanLocally: Bool { canPlan && planner == nil }
+
     public var checkpoint: ControlCheckpoint? {
         if case .checking(let check) = state { return check }
         return nil
@@ -41,6 +45,7 @@ public final class ControlSession {
     @ObservationIgnored private var observation: ControlScene?
     @ObservationIgnored private var numbered = false
     @ObservationIgnored private var followUp: ControlStep?
+    @ObservationIgnored private var focusedField: ControlTarget?
     @ObservationIgnored private var remaining: [ControlCommand] = []
     @ObservationIgnored private var awaitingPicture: ControlCommand?
     public var canLook: Bool { awaitingPicture != nil && observation != nil }
@@ -68,6 +73,7 @@ public final class ControlSession {
         observation = nil
         numbered = false
         followUp = nil
+        focusedField = nil
         remaining.removeAll()
         planner = nil
         previousSteps.removeAll()
@@ -88,7 +94,6 @@ public final class ControlSession {
     /// the user changes the request, shares it or closes Control.
     private func offer(_ issue: ControlIssue, in scene: ControlScene) {
         remaining.removeAll()
-        planner = nil
         // Keep completed steps until the request ends. A planner picking
         // up a partial routine must know what has already happened.
         observation = scene
@@ -134,14 +139,12 @@ public final class ControlSession {
         await advance(generation)
     }
 
-    private func advance(
-        _ id: UUID, previous: ControlScene? = nil, expectedPID: Int32? = nil, field: ControlTarget? = nil
-    ) async {
+    private func advance(_ id: UUID, previous: ControlScene? = nil, expectedPID: Int32? = nil) async {
         guard current(id), !remaining.isEmpty else { return }
         state = .reading
         do {
             let next = remaining.removeFirst()
-            let destination = if case .type = next { field } else { nil as ControlTarget? }
+            let destination = if case .type = next { focusedField } else { nil as ControlTarget? }
             let scene = try await desktop.read(next.scope, after: previous, pid: expectedPID, field: destination)
             guard current(id) else { return }
             app = scene.app
@@ -306,13 +309,15 @@ public final class ControlSession {
         state = .performing(review.step.title)
         guard current(id) else { return }
         do {
-            let fresh = try await desktop.read(review.step.scope, after: original)
+            let destination = if case .type = review.step { focusedField } else { nil as ControlTarget? }
+            let fresh = try await desktop.read(review.step.scope, after: original, field: destination)
             guard current(id) else { return }
             guard planner?.allowed() != false else { throw ControlIssue.changed }
             try fresh.validate(review.step, against: original, numbered: numbered)
             let receipt = try await desktop.perform(review.step, in: fresh)
             guard current(id) else { return }
             activeStep = nil
+            if receipt.verified, let field = review.step.focusedField { focusedField = field }
             if !receipt.verified {
                 if review.step.canCheck, review.continues || !remaining.isEmpty {
                     return try await checkResult(of: review, in: fresh, id: id)
@@ -327,7 +332,7 @@ public final class ControlSession {
                 case .open:
                     guard let opened = receipt.openedPID else { throw ControlIssue.changed }
                     await advance(id, expectedPID: opened)
-                default: await advance(id, previous: fresh, field: review.step.focusedField)
+                default: await advance(id, previous: fresh)
                 }
             } else {
                 end(.finished(receipt.message))
@@ -344,7 +349,7 @@ public final class ControlSession {
         guard current(id) else { return }
         let result = try await desktop.read(.window, pid: scene.pid)
         guard current(id) else { return }
-        guard result.pid == scene.pid, result.app == scene.app else { throw ControlIssue.changed }
+        guard result.app == scene.app else { throw ControlIssue.changed }
         if case .window = review.step, !result.sameWindow(as: scene) { throw ControlIssue.changed }
         observation = result
         state = .checking(
