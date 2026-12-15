@@ -247,25 +247,6 @@ final class FakeBoard: Board {
 /// The turn puts each sentence's pieces on the board as that sentence starts to play.
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct BoardTurnTests {
-    /// Runs a turn, ending each sentence as soon as it starts.
-    private func playThrough(_ turn: AssistantTurn, _ question: Question) async -> AssistantTurn.Answer {
-        let output = turn.output as! Queue
-        let running = Task { await turn.run(question) }
-        let player = Task {
-            while !Task.isCancelled {
-                output.next()
-                try? await Task.sleep(for: .milliseconds(10))
-            }
-        }
-        let answer = await running.value
-        player.cancel()
-        return answer
-    }
-
-    private func until(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<500 where !condition() { try await Task.sleep(for: .milliseconds(5)) }
-    }
-
     @Test("Each sentence's pieces go up when it starts, never sooner; the voice hears no tags")
     func perSentence() async throws {
         let board = FakeBoard()
@@ -278,14 +259,14 @@ final class FakeBoard: Board {
             ]),
             voice: ears, output: output, provider: "Fake", board: board)
         let running = Task { await turn.run(Question(text: "How does a fridge work?")) }
-        try await until { board.calls.count == 1 }
+        try await waitForDrawing { board.calls.count == 1 }
         try await Task.sleep(for: .milliseconds(50))
         #expect(
             board.calls == [
                 .show(Visual.Step(kind: .flow, title: "Fridge", pieces: [.node(id: "c", label: "Compressor")]))
             ])
         output.next()
-        try await until { board.calls.count == 2 }
+        try await waitForDrawing { board.calls.count == 2 }
         #expect(
             board.calls.last
                 == .show(
@@ -294,7 +275,7 @@ final class FakeBoard: Board {
                         pieces: [.node(id: "o", label: "Coils"), .edge(from: "c", to: "o", label: "hot")])))
         output.next()
         let answer = await running.value
-        try await until { board.calls.last == .finish }
+        try await waitForDrawing { board.calls.last == .finish }
         #expect(ears.said.withLock { $0 } == ["A pump squeezes gas.", "The heat escapes.", "That's it."])
         #expect(answer.boardPieces == 3 && answer.droppedBoard == 1)
     }
@@ -308,8 +289,8 @@ final class FakeBoard: Board {
         let line = (markFirst ? mark + picture : picture + mark) + " Start here."
         let turn = AssistantTurn(
             assistant: Writer(pieces: line.map(String.init)),
-            voice: Ears(), output: Queue(), provider: "Fake", drawing: drawing, board: board)
-        let answer = await playThrough(turn, Question(text: "q", screen: DrawingTurnTests.screen))
+            voice: Ears(), output: FakeOutput(), provider: "Fake", drawing: drawing, board: board)
+        let answer = await turn.run(Question(text: "q", screen: DrawingTurnTests.screen))
         #expect(answer.boardPieces == 1 && answer.marks == 1)
         #expect(answer.droppedBoard == 0 && answer.droppedMarks == 0)
         #expect(answer.text == "Start here.")
@@ -329,10 +310,10 @@ final class FakeBoard: Board {
                 gap: .milliseconds(80)),
             voice: Ears(), output: output, provider: "Fake", board: board)
         let running = Task { await turn.run(Question(text: "q")) }
-        try await until { !board.calls.isEmpty }
+        try await waitForDrawing { !board.calls.isEmpty }
         running.cancel()
         _ = await running.value
-        try await until { board.calls.last == .clear }
+        try await waitForDrawing { board.calls.last == .clear }
         try await Task.sleep(for: .milliseconds(200))
         #expect(board.calls.last == .clear)
         #expect(!board.calls.contains(.finish))

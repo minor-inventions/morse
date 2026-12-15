@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import MorseAgent
@@ -125,7 +124,7 @@ import Testing
     func fallsBack() async throws {
         let server = try Self.errorServer(401)
         defer { server.stop() }
-        let mac = SayingVoice()
+        let mac = Ears(name: "Mac")
         let voice = FallbackVoice(try await Self.voice(server), else: mac)
         #expect(voice.name == "Fish Audio")
         _ = try await voice.speak("First.")
@@ -145,7 +144,7 @@ import Testing
     func noFallbackWhenFine() async throws {
         let server = try Self.audioServer(pieces: 1)
         defer { server.stop() }
-        let mac = SayingVoice()
+        let mac = Ears(name: "Mac")
         let voice = FallbackVoice(try await Self.voice(server), else: mac)
         let audio = try await voice.speak("Hi.")
         #expect(audio.samples.count == 2400)
@@ -156,9 +155,10 @@ import Testing
     func throughATurn() async throws {
         let server = try Self.audioServer(pieces: 3, gap: .milliseconds(20))
         defer { server.stop() }
-        let output = PlayedPieces()
+        let output = FakeOutput()
         let turn = AssistantTurn(
-            assistant: Writes(["One. Two."]), voice: try await Self.voice(server), output: output, provider: "Fake")
+            assistant: Writer(pieces: ["One. Two."]), voice: try await Self.voice(server), output: output,
+            provider: "Fake")
         let answer = await turn.run(Question(text: "Go"))
         #expect(answer.sentences == 2)
         #expect(output.played.withLock { $0 }.reduce(0, +) == 14_400)
@@ -170,9 +170,9 @@ import Testing
         // Two seconds of speech, a piece every 100 ms: far longer than the test waits.
         let server = try Self.audioServer(pieces: 20, gap: .milliseconds(100))
         defer { server.stop() }
-        let output = PlayedPieces()
+        let output = FakeOutput()
         let turn = AssistantTurn(
-            assistant: Writes(["A long sentence about language models. Another one."]),
+            assistant: Writer(pieces: ["A long sentence about language models. Another one."]),
             voice: try await Self.voice(server), output: output, provider: "Fake")
         let running = Task { await turn.run(Question(text: "Go")) }
         for _ in 0..<500 where output.played.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
@@ -277,36 +277,4 @@ import Testing
         #expect(settings.makeWebSearch() == nil && settings.makeCloudVoice() != nil)
         #expect(test.keys.accounts == ["fish-audio"])
     }
-}
-
-/// This Mac's voice, standing in: one sample per character, and a list of what it said.
-private final class SayingVoice: TextToSpeech {
-    let name = "Mac"
-    let said = Mutex<[String]>([])
-    func speak(_ sentence: String) async throws -> SpokenAudio {
-        said.withLock { $0.append(sentence) }
-        return SpokenAudio(samples: Array(repeating: 0.1, count: sentence.count), sampleRate: 24_000)
-    }
-}
-
-/// A model that writes `pieces` at once.
-private struct Writes: Assistant {
-    let name = "Fake"
-    let pieces: [String]
-    init(_ pieces: [String]) { self.pieces = pieces }
-    func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
-        AsyncThrowingStream { continuation in
-            for piece in pieces { continuation.yield(piece) }
-            continuation.finish()
-        }
-    }
-}
-
-/// Records each piece it's asked to play, and stops.
-private final class PlayedPieces: AudioOutput {
-    let played = Mutex<[Int]>([])
-    let stops = Mutex(0)
-    func play(_ audio: SpokenAudio) async throws { played.withLock { $0.append(audio.samples.count) } }
-    func drain() async {}
-    func stop() async { stops.withLock { $0 += 1 } }
 }

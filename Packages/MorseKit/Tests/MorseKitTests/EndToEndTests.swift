@@ -64,10 +64,10 @@ struct EndToEndTests {
         ].map(spoken)
         let speech = try await CohereSpeech.load()
         for clip in clips { _ = try await speech.transcribe(clip) }
-        let before = footprint()
+        let before = processMemoryMB()
         let count = 300
         for index in 0..<count { _ = try await speech.transcribe(clips[index % clips.count]) }
-        let growth = (footprint() - before) / Double(count)
+        let growth = (processMemoryMB() - before) / Double(count)
         print(
             "Cohere Nano: \(Int(before)) MB after warming up, \(String(format: "%.3f", growth)) MB more per dictation")
         #expect(growth < 0.5)
@@ -76,13 +76,13 @@ struct EndToEndTests {
     @Test("Switching engines gives the other one's memory back, and each still works after")
     func switchingGivesMemoryBack() async throws {
         let samples = try spoken("Push the branch and open a pull request.")
-        let start = footprint()
+        let start = processMemoryMB()
         var cohere: CohereSpeech? = try await CohereSpeech.load()
         _ = try await cohere?.transcribe(samples)
-        let loaded = footprint()
+        let loaded = processMemoryMB()
         cohere = nil
         try await Task.sleep(for: .seconds(3))
-        let released = footprint()
+        let released = processMemoryMB()
         let parakeet = try await ParakeetSpeech.load(.clean, boosting: false)
         let heard = try await parakeet.transcribe(samples)
         cohere = try await CohereSpeech.load()
@@ -90,17 +90,6 @@ struct EndToEndTests {
         print("footprint MB: start \(Int(start)), Cohere loaded \(Int(loaded)), let go \(Int(released))")
         #expect(released < loaded - 300)
         #expect(heard.lowercased().contains("branch") && again.lowercased().contains("branch"))
-    }
-
-    /// What Activity Monitor calls this process's memory, GPU memory included, in MB.
-    private func footprint() -> Double {
-        var info = rusage_info_v4()
-        let status = withUnsafeMutablePointer(to: &info) { pointer in
-            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
-                proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0)
-            }
-        }
-        return status == 0 ? Double(info.ri_phys_footprint) / 1_048_576 : 0
     }
 
     private func words(_ text: String) -> [String] {
@@ -124,4 +113,15 @@ struct EndToEndTests {
         try file.read(into: buffer)
         return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
     }
+}
+
+/// What Activity Monitor calls this process's memory, GPU memory included, in MB.
+func processMemoryMB() -> Double {
+    var info = rusage_info_v4()
+    let status = withUnsafeMutablePointer(to: &info) { pointer in
+        pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+            proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0)
+        }
+    }
+    return status == 0 ? Double(info.ri_phys_footprint) / 1_048_576 : 0
 }

@@ -102,12 +102,12 @@ struct VoiceComparisonTests {
         voice: any TextToSpeech, measured: Measured
     ) {
         var measured = Measured()
-        let before = footprint()
+        let before = processMemoryMB()
         let started = ContinuousClock.now
         let voice = try await load()
         measured.loadMs = started.duration(to: .now).milliseconds
         _ = try await voice.speak("Morse is ready to answer your questions.")
-        measured.memoryMB = footprint() - before
+        measured.memoryMB = processMemoryMB() - before
         return (voice, measured)
     }
 
@@ -190,16 +190,5 @@ struct VoiceComparisonTests {
             let fraction = Float(position - Double(low))
             return samples[low] * (1 - fraction) + samples[high] * fraction
         }
-    }
-
-    /// What Activity Monitor calls this process's memory, in MB.
-    func footprint() -> Double {
-        var info = rusage_info_v4()
-        let status = withUnsafeMutablePointer(to: &info) { pointer in
-            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
-                proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0)
-            }
-        }
-        return status == 0 ? Double(info.ri_phys_footprint) / 1_048_576 : 0
     }
 }

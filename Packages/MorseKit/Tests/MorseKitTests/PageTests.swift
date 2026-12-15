@@ -94,13 +94,13 @@ final class FakePageCanvas: PageCanvas {
         stage.write("<p>b</p>")
         #expect(canvas.calls == [.open("T")])
         // Two writes, one show, whenever the batch comes due (a busy machine may be late).
-        for _ in 0..<400 where canvas.calls.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitForDrawing(waitMilliseconds: 2000) { canvas.calls.count >= 2 }
         #expect(canvas.calls == [.open("T"), .show("<p>a</p><p>b</p>")])
         stage.write("<p>c</p>")
         stage.light(1)
         #expect(canvas.calls.suffix(2) == [.show("<p>a</p><p>b</p><p>c</p>"), .light(1)])
         stage.finish()
-        for _ in 0..<400 where canvas.calls.last != .fade { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitForDrawing(waitMilliseconds: 2000) { canvas.calls.last == .fade }
         #expect(canvas.calls.last == .fade)
     }
 
@@ -143,24 +143,6 @@ final class FakePage: Page {
 /// lights each step as its sentence starts.
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct PageTurnTests {
-    private func playThrough(_ turn: AssistantTurn, _ question: Question) async -> AssistantTurn.Answer {
-        let output = turn.output as! Queue
-        let running = Task { await turn.run(question) }
-        let player = Task {
-            while !Task.isCancelled {
-                output.next()
-                try? await Task.sleep(for: .milliseconds(10))
-            }
-        }
-        let answer = await running.value
-        player.cancel()
-        return answer
-    }
-
-    private func until(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<500 where !condition() { try await Task.sleep(for: .milliseconds(5)) }
-    }
-
     static let answer = [
         #"[[canvas "Three databases"]] Here's how they differ. "#,
         "```html\n<table><tr data-step=\"1\"><td>Postgres</td></tr>",
@@ -174,11 +156,11 @@ final class FakePage: Page {
         let page = FakePage()
         let ears = Ears()
         let turn = AssistantTurn(
-            assistant: Writer(pieces: Self.answer), voice: ears, output: Queue(), provider: "Fake",
+            assistant: Writer(pieces: Self.answer), voice: ears, output: FakeOutput(), provider: "Fake",
             drawing: FakeDrawing(), board: FakeBoard(), page: page)
-        let answer = await playThrough(
-            turn, Question(text: "q", screen: DrawingTurnTests.screen, capabilities: .standard(cloud: true)))
-        try await until { page.calls.last == .finish }
+        let answer = await turn.run(
+            Question(text: "q", screen: DrawingTurnTests.screen, capabilities: .standard(cloud: true)))
+        try await waitForDrawing { page.calls.last == .finish }
         #expect(page.calls.first == .open("Three databases"))
         let written = page.calls.compactMap { if case .write(let html) = $0 { html } else { nil } }.joined()
         #expect(written.contains("<td>Postgres</td>") && written.contains("<td>SQLite</td>"))
@@ -202,10 +184,10 @@ final class FakePage: Page {
                 #"[[canvas "Menu"]] Look here. "#, "```html\n<b data-step=\"1\">File</b>\n```\n",
                 "[[step 1]][[circle 2]] Open File.",
             ]),
-            voice: Ears(), output: Queue(), provider: "Fake", drawing: drawing, page: page)
-        let answer = await playThrough(
-            turn, Question(text: "q", screen: DrawingTurnTests.screen, capabilities: .standard(cloud: true)))
-        try await until { page.calls.last == .finish }
+            voice: Ears(), output: FakeOutput(), provider: "Fake", drawing: drawing, page: page)
+        let answer = await turn.run(
+            Question(text: "q", screen: DrawingTurnTests.screen, capabilities: .standard(cloud: true)))
+        try await waitForDrawing { page.calls.last == .finish }
         #expect(page.calls.contains(.light(1)))
         #expect(answer.marks == 1 && answer.droppedMarks == 0)
         #expect(answer.text == "Look here. Open File.")
@@ -216,8 +198,8 @@ final class FakePage: Page {
     func noPage() async throws {
         let ears = Ears()
         let turn = AssistantTurn(
-            assistant: Writer(pieces: Self.answer), voice: ears, output: Queue(), provider: "Fake")
-        let answer = await playThrough(turn, Question(text: "q"))
+            assistant: Writer(pieces: Self.answer), voice: ears, output: FakeOutput(), provider: "Fake")
+        let answer = await turn.run(Question(text: "q"))
         #expect(!answer.canvas)
         #expect(!ears.said.withLock { $0 }.joined().contains("<"))
     }
@@ -228,10 +210,10 @@ final class FakePage: Page {
         let turn = AssistantTurn(
             assistant: Writer(pieces: Self.answer), voice: Ears(), output: Queue(), provider: "Fake", page: page)
         let running = Task { await turn.run(Question(text: "q", capabilities: .standard(cloud: true))) }
-        try await until { page.calls.contains(.open("Three databases")) }
+        try await waitForDrawing { page.calls.contains(.open("Three databases")) }
         running.cancel()
         _ = await running.value
-        try await until { page.calls.last == .clear }
+        try await waitForDrawing { page.calls.last == .clear }
         try await Task.sleep(for: .milliseconds(50))
         #expect(page.calls.last == .clear)
     }

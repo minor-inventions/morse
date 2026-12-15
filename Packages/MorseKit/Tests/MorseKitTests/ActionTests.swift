@@ -5,7 +5,6 @@ import Testing
 @testable import MorseAgent
 @testable import MorseCore
 @testable import MorseModels
-@testable import MorseVoice
 
 /// The first actions (docs/adr/0043-…, ADR 0038): tool calls from each provider, the rules
 /// `Actions` enforces, and the three modules, with a fake Mac.
@@ -175,11 +174,11 @@ import Testing
     @Test("The turn runs the brain's call after its text, and says the line when it said nothing")
     func turnRunsCalls() async {
         let mac = FakeMac()
-        let voice = SilentVoice()
+        let voice = Ears()
         let question = Question(text: "open notes", capabilities: Self.acting)
         let turn = AssistantTurn(
             assistant: Calls(events: [.toolCall(ToolCall(id: "1", name: "open_app", arguments: #"{"name":"Notes"}"#))]),
-            voice: voice, output: SilentOutput(), provider: "x", actions: Actions.for(question, on: mac))
+            voice: voice, output: FakeOutput(), provider: "x", actions: Actions.for(question, on: mac))
         let answer = await turn.run(question)
         #expect(mac.log == ["open Notes"])
         #expect(voice.said.withLock { $0 } == ["Opening Notes."])
@@ -191,7 +190,7 @@ import Testing
     func turnWithoutActions() async {
         let turn = AssistantTurn(
             assistant: Calls(events: [.text("Sure."), .toolCall(ToolCall(id: "1", name: "open_app", arguments: "{}"))]),
-            voice: SilentVoice(), output: SilentOutput(), provider: "x")
+            voice: Ears(), output: FakeOutput(), provider: "x")
         let answer = await turn.run(Question(text: "q"))
         #expect(answer.text == "Sure.")
         #expect(answer.refusedActions == 1)
@@ -253,21 +252,4 @@ private struct Calls: Assistant {
             continuation.finish()
         }
     }
-}
-
-/// A voice that notes what it said.
-private final class SilentVoice: TextToSpeech {
-    let name = "Silent"
-    let said = Mutex<[String]>([])
-    func speak(_ sentence: String) async throws -> SpokenAudio {
-        said.withLock { $0.append(sentence) }
-        return SpokenAudio(samples: [0], sampleRate: 24_000)
-    }
-}
-
-/// Plays nothing.
-private final class SilentOutput: AudioOutput {
-    func play(_ audio: SpokenAudio) async throws {}
-    func drain() async {}
-    func stop() async {}
 }
