@@ -212,5 +212,5 @@ it by hand; `just check` fails if it's out of date.
 | [0064](0064-the-speaking-pill-follows-the-sound-of-morse-s-v.md) | The speaking pill follows the sound of Morse’s voice | Superseded by 0065; replaces 0063; extends 0031, 0061; "Savi asked to keep animated bars for both voices instead of the text face on 2026-12-14." | 2026-12-14 | ui, brand |
 | [0065](0065-the-dot-shows-whose-voice-drives-the-bars.md) | The dot shows whose voice drives the bars | Superseded by 0066; replaces 0004, 0064; extends 0011, 0031, 0061; "Savi chose the left dot for input and right dot for Morse after reviewing the timer-free hover design." | 2026-12-14 | ui, brand |
 | [0066](0066-one-dot-for-every-listening-mode.md) | One dot for every listening mode | Accepted; replaces 0037, 0065; extends 0011, 0031, 0061; "Savi asked to remove the second question dot after seeing it on a woken take." | 2026-12-14 | ui, brand |
-| [0067](0067-betas-build-on-savi-s-own-macs-as-self-hosted-ru.md) | Betas build on Savi's own Macs as self-hosted runners | Proposed; extends 0059, 0048 | 2026-12-14 | release, process |
+| [0067](0067-betas-build-on-savi-s-own-macs-as-self-hosted-ru.md) | Betas build on Savi's own Macs, as a runner user of their own | Accepted; extends 0059, 0048 | 2026-12-14 | release, process |
 <!-- adr-index:end -->

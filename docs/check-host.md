@@ -34,8 +34,9 @@ the queue. A lock left by a check that was killed is noticed and taken over. Not
 anywhere but your own Mac, over SSH.
 
 The MacBook that is the check host also builds betas, as a self-hosted GitHub Actions
-runner in its own folder, `~/actions-runner-morse` ([beta-runner.md](beta-runner.md)). A
-beta runs at background priority, so a check there goes first.
+runner, as its own user `morsebeta`, never as the user checks run as
+([beta-runner.md](beta-runner.md)). A beta runs at background priority, so a check there
+goes first.
 
 ## Setting one up
 

@@ -19,8 +19,9 @@ jobs:
       github.repository == 'minor-inventions/morse' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'push' && vars.MORSE_AUTO_BETA == 'enabled'))
-    # Savi's own Mac, registered as a runner with the morse-beta label (ADR 0067,
-    # docs/beta-runner.md). Only beta.yml may ask for these labels (scripts/guards.sh).
+    # Savi's MacBook, as its own standard user `morsebeta`, registered with the morse-beta
+    # label (ADR 0067, docs/beta-runner.md). Only beta.yml may ask for these labels
+    # (scripts/guards.sh).
     runs-on: [self-hosted, macOS, ARM64, morse-beta]
     timeout-minutes: 90
     environment: beta-release
@@ -38,19 +39,10 @@ jobs:
 
       - name: Check this Mac can build the beta
         run: |
-          echo /opt/homebrew/bin >> "$GITHUB_PATH"
-          export PATH="/opt/homebrew/bin:$PATH"
-          [[ "$RUNNER_ENVIRONMENT" == self-hosted ]] || { echo "::error::Betas build on a registered runner Mac (docs/beta-runner.md)"; exit 1; }
-          xcode=$(xcodebuild -version | paste -sd' ' -)
-          if [[ "$xcode" != "$MORSE_XCODE" ]]; then
-            echo "::error::This Mac has '$xcode'; betas need '$MORSE_XCODE'. Install it, or change MORSE_XCODE in beta.yml on purpose."
-            exit 1
-          fi
-          command -v xcodegen >/dev/null || { echo "::error::XcodeGen is missing: brew install xcodegen"; exit 1; }
-          xcrun -sdk macosx metal --version >/dev/null 2>&1 ||
-            { echo "::error::The Metal toolchain is missing: xcodebuild -downloadComponent MetalToolchain"; exit 1; }
-          [[ "$(launchctl managername)" == Aqua ]] ||
-            { echo "::error::The runner isn't running in a login session, so codesign can't sign. Install it with svc.sh (docs/beta-runner.md)"; exit 1; }
+          # The runner user's own tools, never Homebrew's (scripts/beta-runner-check.sh).
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/bin:$PATH"
+          scripts/beta-runner-check.sh
           echo "VERSION=0.4.0-beta.$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
           # release.sh's temp folder, temporary keychain and key files go in the runner's
           # per-job temp folder, never the user's.

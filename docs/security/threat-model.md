@@ -427,10 +427,13 @@ also secrets in the `beta-release` environment of `minor-inventions/morse`. Only
 makes a merge into `main` the way to reach the keys: a PR that changes a workflow using
 `beta-release` gets read for where the secrets go. The beta job builds first and
 receives the signing secrets in a later step on the same Mac: Savi's MacBook, a
-self-hosted runner (ADR 0067). A compromised build tool could persist until signing, and
-on a Mac we keep, past it. Whoever controls that Mac during a job could sign a bad update,
-and any workflow on any branch that asks for the runner's labels runs there as Savi's user
-(without the secrets); `just guards` allows only `beta.yml` to. The workflow uses pinned
+self-hosted runner running as its own standard user, `morsebeta` (ADR 0067). Agents run
+branch code on that Mac as `savi`, who can't read `morsebeta`'s temp folder, processes or
+keychains; the job runs only tools owned by root or `morsebeta`, never Homebrew's, and
+its first step checks that. A compromised build tool could persist until signing, and on
+a Mac we keep, past it. Whoever controls that Mac during a job could sign a bad update,
+and any workflow on any branch that asks for the runner's labels runs there as
+`morsebeta` (without the secrets); `just guards` allows only `beta.yml` to. The workflow uses pinned
 packages and checkout, no shared cache, a temporary keychain deleted by a trap and again
 by `scripts/beta-runner-clean.sh`, and a separate publish step skipped for all manual tests.
 

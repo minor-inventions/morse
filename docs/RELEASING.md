@@ -273,7 +273,7 @@ identity, and see ADR 0048 for the update key, which can't simply be swapped.
 
 ## Beta builds
 
-Betas build on Savi's MacBook, registered as a self-hosted runner, not on GitHub's Macs
+Betas build on Savi's MacBook, as a self-hosted runner under its own user `morsebeta`, not on GitHub's Macs
 (ADR 0067). Registering it, telling a beta published, stopping it and adding a second Mac:
 [beta-runner.md](beta-runner.md). With no runner online, the job waits in the queue.
 
