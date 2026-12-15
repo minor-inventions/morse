@@ -31,7 +31,7 @@ enum Look {
     static let pageTop: CGFloat = 20
     /// Setup scrolls independently below the Mac's standard window buttons.
     static let windowControlsInset: CGFloat = 36
-    /// The sidebar label, detail heading and search share one line below the buttons.
+    /// Where page headings start below the window buttons (Settings window).
     static let headerTop: CGFloat = 32
     static let headerHeight: CGFloat = 30
     /// Pages with toolbar controls start below them.

@@ -18,6 +18,8 @@ struct HomeView: View {
     @AppStorage(HomeTips.askedKey, store: AppDefaults.shared) private var askedOnce = false
     @FocusState private var focus: Focus?
     @FocusState private var searching: Bool
+    /// Returns pressed in the search field.
+    @State private var submits = 0
     @Environment(\.calendar) private var calendar
 
     private enum Focus { case results }
@@ -81,7 +83,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, inset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .onSubmit(of: .search) {
+                .onChange(of: submits) {
                     // Return in the search field: the first match, ready to copy or move from.
                     move(.down, in: matches, scroll: scroll, from: nil)
                 }
@@ -92,7 +94,8 @@ struct HomeView: View {
                 scroll.scrollTo("top", anchor: .top)
             }
             .background {
-                // ⌘F: the toolbar's search field.
+                // ⌘F: the toolbar's search field. Morse has no Find menu to give it one (no main
+                // menu while it runs from the menu bar), so a zero-size button carries the shortcut.
                 Button("Find") {
                     scroll.scrollTo("top", anchor: .top)
                     searching = true
@@ -110,6 +113,8 @@ struct HomeView: View {
             Label(token.name, systemImage: "app")
         }
         .searchFocused($searching)
+        // Above .searchable, or the toolbar field never sees it; the page acts on the count.
+        .onSubmit(of: .search) { submits += 1 }
         .toolbar {
             // Search and its buttons sit at the window's trailing edge, as in Mail and Finder.
             if #available(macOS 26, *) { ToolbarSpacer(.flexible) }

@@ -44,6 +44,14 @@ struct HomeTipView: View {
             .help("Close tip")
     }
 
+    private var openDictionary: some View {
+        Button("Open Dictionary") { MainWindow.open(with: openWindow, at: .words) }
+            .buttonStyle(.plain)
+            .foregroundStyle(Look.accent)
+            .fontWeight(.semibold)
+            .fixedSize()
+    }
+
     /// Bold lead, quiet rest, one action at most. `short` fits the line under a day.
     private func words(short: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -54,13 +62,19 @@ struct HomeTipView: View {
                     "\(Text("Ask about your screen.").fontWeight(.semibold).foregroundStyle(Look.ink)) \(key) and ask “what does this error mean?”\(short ? "" : " Morse answers out loud and points at the line.")"
                 )
             case .projectNames:
-                Text(
-                    "\(Text("Morse spells your project's names.").fontWeight(.semibold).foregroundStyle(Look.ink)) \(short ? "In a terminal it reads the repo you're in." : "In a terminal it reads the repo you're in, so “app model dot swift” comes out as AppModel.swift.")"
-                )
-                Button("Open Dictionary") { MainWindow.open(with: openWindow, at: .words) }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Look.accent)
-                    .fontWeight(.semibold)
+                let lead = Text("Morse spells your project's names.").fontWeight(.semibold).foregroundStyle(Look.ink)
+                if short {
+                    // One line under the day: the action sits at its end.
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(lead) In a terminal it reads the repo you're in.")
+                        openDictionary
+                    }
+                } else {
+                    Text(
+                        "\(lead) In a terminal it reads the repo you're in, so “app model dot swift” comes out as AppModel.swift."
+                    )
+                    openDictionary
+                }
             }
         }
         .foregroundStyle(Look.quiet)
