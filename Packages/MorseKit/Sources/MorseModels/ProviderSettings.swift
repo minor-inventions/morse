@@ -78,9 +78,13 @@ public final class ProviderSettings {
     private var rejected: Set<String> = []
     private var requests: [ProviderItem: UUID] = [:]
 
-    public init(assistant: AssistantSettings, cleanup: CleanupSettings) {
-        self.assistant = assistant
-        self.cleanup = cleanup
+    /// Ask and cleanup must share one Keychain and one preferences domain.
+    public init(
+        defaults: UserDefaults, keys: any KeyStore,
+        http: any HTTP = URLSession.cleanup  // network-ok: Injects the assistant's existing transport, makes no request.
+    ) {
+        cleanup = CleanupSettings(defaults: defaults, keys: keys)
+        assistant = AssistantSettings(defaults: defaults, keys: keys, http: http)
     }
 
     public var all: [ProviderItem] {
@@ -109,18 +113,13 @@ public final class ProviderSettings {
     }
 
     public static func local(_ address: String) -> ProviderConnection? {
-        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
-            ProviderConnection.isLocalServer(url)
-        else { return nil }
-        return .local(url)
+        ProviderConnection.localURL(address).map(ProviderConnection.local)
     }
 
     func account(_ item: ProviderItem) -> String? {
         switch item {
-        case .api(let provider):
-            let server = CleanupSettings.server(at: cleanup.address(for: provider))
-            return CleanupSettings.account(for: provider.api, server: server)
-        case .fish: return AssistantSettings.Voice.fishAudio.account
+        case .api(let provider): return cleanup.account(for: provider)
+        case .fish: return FishAudioVoice.account
         case .exa: return ExaSearch.account
         default: return nil
         }
@@ -186,7 +185,7 @@ public final class ProviderSettings {
             return "Model unavailable"
         }
         if account(item) != nil && !hasKey(item) && !usedFor(item).isEmpty {
-            if case .api(let provider) = item, !needsKey(provider) { return nil }
+            if case .api(let provider) = item, !cleanup.needsKey(for: provider) { return nil }
             return "Not connected"
         }
         return nil
@@ -199,7 +198,7 @@ public final class ProviderSettings {
             return catalogs[source] == nil ? "Uses login on this Mac" : "Signed in"
         }
         if hasKey(item) { return "Key saved" }
-        if case .api(let provider) = item, !needsKey(provider) { return "On this Mac" }
+        if case .api(let provider) = item, !cleanup.needsKey(for: provider) { return "On this Mac" }
         return "Not connected"
     }
 
@@ -219,33 +218,34 @@ public final class ProviderSettings {
 
     public func answerFailed(_ error: AssistantError, for revision: Int) {
         guard assistant.selectionRevision == revision else { return }
-        if let item = assistant.selectedItem {
-            if error == .badKey { rejectKey(item) }
-            if error == .badModel {
-                requests[item] = nil
-                if let selected = assistant.selection, selected.connection.requiresCatalog {
-                    catalogs[selected.connection]?.removeAll { $0.id == selected.modelID }
-                }
-                issues[item] = "Model unavailable"
+        guard let item = assistant.selectedItem else { return }
+        if error == .badKey { rejectKey(item) }
+        if error == .badModel {
+            requests[item] = nil
+            if let selected = assistant.selection, selected.connection.requiresCatalog {
+                catalogs[selected.connection]?.removeAll { $0.id == selected.modelID }
             }
-            if item == .local && (error == .unreachable || error == .offline) { issues[item] = "Server unavailable" }
-            if case .notSetUp(let message) = error, item.agent, let source = connection(item) {
-                requests[item] = nil
-                catalogs[source] = []
-                let missing: [any AgentSetupError] = [
-                    ClaudeCodeError.missing, AntigravityError.missing, CodexError.missing,
-                ]
-                let login: [any AgentSetupError] = [ClaudeCodeError.signIn, AntigravityError.signIn, CodexError.signIn]
-                if missing.contains(where: { $0.localizedDescription == message }) {
-                    issues[item] = "Not installed"
-                } else if login.contains(where: { $0.localizedDescription == message }) {
-                    issues[item] = "Sign in again"
-                } else {
-                    issues[item] = message
-                }
-            }
+            issues[item] = "Model unavailable"
+            if item.agent { assistant.cloudModel = "" }
         }
-        assistant.answerFailed(error, for: revision)
+        if item == .local && (error == .unreachable || error == .offline) { issues[item] = "Server unavailable" }
+        if case .notSetUp(let message) = error, item.agent, let source = connection(item) {
+            requests[item] = nil
+            catalogs[source] = []
+            let missing: [any AgentSetupError] = [
+                ClaudeCodeError.missing, AntigravityError.missing, CodexError.missing,
+            ]
+            let login: [any AgentSetupError] = [ClaudeCodeError.signIn, AntigravityError.signIn, CodexError.signIn]
+            if missing.contains(where: { $0.localizedDescription == message }) {
+                issues[item] = "Not installed"
+            } else if login.contains(where: { $0.localizedDescription == message }) {
+                issues[item] = "Sign in again"
+            } else {
+                issues[item] = message
+            }
+            // An installed agent losing access releases Ask and the wake word.
+            assistant.cloudModel = ""
+        }
     }
 
     public func rejectKey(_ item: ProviderItem) {
@@ -261,15 +261,10 @@ public final class ProviderSettings {
         assistant.cloudModels[slot] = nil
     }
 
-    public func needsKey(_ provider: CleanupProvider) -> Bool {
-        provider.api != .openAIChat
-            || !CleanupSettings.isThisMac(CleanupSettings.server(at: cleanup.address(for: provider)))
-    }
-
     public func canUse(_ provider: CleanupProvider) -> Bool {
         let item = ProviderItem.api(provider)
         guard let key = account(item), !rejected.contains(key) else { return false }
-        return !needsKey(provider) || hasKey(item)
+        return !cleanup.needsKey(for: provider) || hasKey(item)
     }
 
     public func selectCleanup(_ provider: CleanupProvider, model: String, address: String) -> Bool {
@@ -354,7 +349,11 @@ public final class ProviderSettings {
             catalogs[source] = list
             guard connection(item) == source else { return }
             // Only a successful account catalog can confirm that a saved model was retired.
-            let removed = revision == assistant.selectionRevision && assistant.reconcileModels(list, for: source)
+            let removed =
+                revision == assistant.selectionRevision && source.requiresCatalog
+                && assistant.connection == source && !assistant.cloudModel.isEmpty
+                && !list.contains { $0.id == assistant.cloudModel }
+            if removed { assistant.cloudModel = "" }
             issues[item] = removed ? "Model unavailable" : nil
         } catch {
             guard !Task.isCancelled, requests[item] == token, !(error is CancellationError) else {

@@ -20,6 +20,10 @@ public final class AssistantSettings {
         case local
     }
 
+    public enum Voice: String, Sendable {
+        case mac, fishAudio
+    }
+
     /// The cloud providers with an assistant adapter.
     public enum Cloud: String, CaseIterable, Sendable {
         case openAI, anthropic, chatGPT, antigravity, claudeCode, codex
@@ -79,8 +83,6 @@ public final class AssistantSettings {
     }
     /// API key providers keep their old slots. Each ChatGPT registration gets its own.
     var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
-    /// The CLI can invalidate this list while the picker is open. Never persist it.
-    public internal(set) var agentModels: [ProviderModel]?
     public var localAddress: String {
         // Keep invalid edits in the field, never in preferences. An empty address also
         // prevents a restart from silently switching back to the default server.
@@ -164,7 +166,6 @@ public final class AssistantSettings {
     }
 
     private func saveDestination() {
-        agentModels = nil
         // Earlier builds interpret an unknown cloud provider as paid OpenAI, but
         // an unknown brain as off. Keep account modes distinct even while signed out.
         let account = brain == .cloud && cloud.apiConnection == nil
@@ -194,18 +195,6 @@ public final class AssistantSettings {
         if !chatGPTIDs.contains(account.id) { chatGPTIDs.append(account.id) }
     }
 
-    public func chooseChatGPT(_ account: ChatGPTAccount?) {
-        guard let account else {
-            chatGPTAccount = nil
-            return
-        }
-        // A different job could have lost access since this menu was opened.
-        remember(account)
-        chatGPTAccount =
-            ChatGPTAccounts.savedProfile(account.id, keys: keys)
-            ?? ChatGPTAccount(id: account.id, label: account.label, status: .signedOut)
-    }
-
     /// A credential failure can stop the current answer before the stream reports
     /// its error. Keep the reason available to the speaker even with Settings closed.
     public var accountIssue: ChatGPTError? {
@@ -228,20 +217,6 @@ public final class AssistantSettings {
         set { if let modelSlot { cloudModels[modelSlot] = newValue } }
     }
 
-    /// Whether a key is saved for the picked cloud provider. Doesn't read it.
-    public var hasKey: Bool {
-        _ = keysChanged
-        return cloud.apiConnection?.keyAccount.map(keys.contains) ?? false
-    }
-
-    /// Saves a key for the picked cloud provider, in the item cleanup uses too. Blank does nothing.
-    public func setKey(_ key: String, for provider: Cloud? = nil) throws {
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let account = (provider ?? cloud).apiConnection?.keyAccount, !key.isEmpty else { return }
-        try keys.setKey(key, for: account)
-        keysChanged += 1
-    }
-
     /// The cloud voice picked, with its key read from the Keychain, or nil to speak on this
     /// Mac: when none is picked, or its key is missing.
     public func makeCloudVoice(base: URL = FishAudioVoice.address, http: any HTTP = URLSession.cleanup)
@@ -250,28 +225,9 @@ public final class AssistantSettings {
         switch voice {
         case .mac: return nil
         case .fishAudio:
-            guard let key = voice.account.flatMap(keys.key) else { return nil }
+            guard let key = keys.key(for: FishAudioVoice.account) else { return nil }
             return FishAudioVoice(key: key, voiceID: fishVoice, base: base, http: http)
         }
-    }
-
-    /// Whether an Exa key is saved for web search (ADR 0043). Doesn't read it.
-    public var hasSearchKey: Bool {
-        _ = keysChanged
-        return keys.contains(ExaSearch.account)
-    }
-
-    /// Saves the Exa key. Blank does nothing.
-    public func setSearchKey(_ key: String) throws {
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { return }
-        try keys.setKey(key, for: ExaSearch.account)
-        keysChanged += 1
-    }
-
-    public func removeSearchKey() throws {
-        try keys.setKey(nil, for: ExaSearch.account)
-        keysChanged += 1
     }
 
     /// Web search through Exa with the saved key, or nil without one: then a search opens the
@@ -282,7 +238,7 @@ public final class AssistantSettings {
 
     /// The voices in the user's own Fish Audio account, read with their key. Empty without one.
     public func myFishVoices() async throws -> [FishAudioVoices.Voice] {
-        guard let key = Voice.fishAudio.account.flatMap(keys.key) else { return [] }
+        guard let key = keys.key(for: FishAudioVoice.account) else { return [] }
         return try await FishAudioVoices.mine(key: key)
     }
 
@@ -309,12 +265,7 @@ public final class AssistantSettings {
         brain == .local || defaults.string(forKey: Keys.localModel) != nil
     }
 
-    private var localServer: URL? {
-        guard let url = URL(string: localAddress.trimmingCharacters(in: .whitespacesAndNewlines)),
-            ProviderConnection.isLocalServer(url)
-        else { return nil }
-        return url
-    }
+    private var localServer: URL? { ProviderConnection.localURL(localAddress) }
 
     public private(set) var selection: ModelSelection?
     public private(set) var isOn = false

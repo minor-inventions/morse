@@ -7,29 +7,28 @@ import Testing
 @testable import MorseModels
 
 struct CodexTests {
+    private let test = ProviderFixture()
+
     @Test("Codex is available for screen questions without enabling action tools")
     @MainActor func selectCodex() throws {
-        let defaults = UserDefaults(suiteName: "codex-\(UUID())")!
-        let settings = AssistantSettings(defaults: defaults, keys: ProviderTestKeys())
+        let settings = test.providers.assistant
         settings.brain = .cloud
         settings.cloud = try #require(AssistantSettings.Cloud.available.first { $0.rawValue == "codex" })
         #expect(settings.destination == "Codex")
-        #expect(!settings.hasKey && !settings.spokenQuestionsOnly && !settings.allowsActionTools)
+        #expect(settings.connection?.keyAccount == nil && !settings.spokenQuestionsOnly && !settings.allowsActionTools)
     }
 
     @Test("The Codex login and saved model are independent of the API and other installed agents")
     @MainActor func codexAccount() async throws {
-        let defaults = UserDefaults(suiteName: "codex-\(UUID())")!
-        let keys = ProviderTestKeys()
-        let assistant = AssistantSettings(defaults: defaults, keys: keys)
-        let settings = ProviderSettings(assistant: assistant, cleanup: CleanupSettings(defaults: defaults, keys: keys))
+        let settings = test.providers
+        let assistant = settings.assistant
         let selection = ModelSelection(connection: .codex, modelID: "demo")
         #expect(!settings.canUse(selection))
         try await settings.load(.codex) { [ProviderModel(id: "demo", name: "Demo")] }
         #expect(settings.select(selection))
         #expect(try assistant.makeAssistant() is CodexAssistant)
         #expect(assistant.model(for: .claudeCode).isEmpty)
-        #expect(AssistantSettings(defaults: defaults, keys: keys).selection == selection)
+        #expect(test.reopen().assistant.selection == selection)
         settings.answerFailed(.notSetUp(CodexError.signIn.localizedDescription), for: assistant.selectionRevision)
         #expect(!assistant.isOn && settings.problem(.codex) == "Sign in again")
         #expect(!settings.canUse(selection))

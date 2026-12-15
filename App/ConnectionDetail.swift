@@ -98,7 +98,7 @@ struct ConnectionDetail: View {
                     .accessibilityLabel("Save \(item.name) address")
                 }
             }
-            if !settings.needsKey(provider) { Text("A key is optional for this server.").settingsNote() }
+            if !settings.cleanup.needsKey(for: provider) { Text("A key is optional for this server.").settingsNote() }
         } else if item == .fish {
             Text(
                 "Fish Audio receives answer text to speak. Choose a voice under Defaults. If the service fails, this Mac speaks."

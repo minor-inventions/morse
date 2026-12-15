@@ -94,8 +94,10 @@ public struct OpenAICompatibleCleanup: Cleanup {
         return clues.contains(where: message.contains) ? .noZeroRetention : nil
     }
 
+    var endpoint: URL { Self.endpoint(for: baseURL) }
+
     /// `<base>/chat/completions`, with or without a trailing slash on the base.
-    var endpoint: URL {
+    static func endpoint(for baseURL: URL) -> URL {
         var base = baseURL.absoluteString
         while base.hasSuffix("/") { base.removeLast() }
         return URL(string: base + "/chat/completions") ?? baseURL

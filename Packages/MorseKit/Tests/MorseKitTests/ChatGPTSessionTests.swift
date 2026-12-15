@@ -22,6 +22,15 @@ struct ChatGPTFixture: Sendable {
         ])
     }
 
+    @MainActor func select(in settings: ProviderSettings) async throws -> ChatGPTAccount {
+        let profile = try await settings.assistant.providers.chatGPT.complete(
+            attempt, callback: callback, returning: nil)
+        let choice = ModelSelection(connection: .chatGPT(profile.id), modelID: "active")
+        try await settings.load(choice.connection) { [.init(id: choice.modelID, name: "Active")] }
+        try #require(settings.select(choice))
+        return profile
+    }
+
     func respond(_ request: URLRequest, scope: String = "chatgpt.tokens.use.direct", lifetime: Int = 3600) throws
         -> (Int, String)
     {
@@ -55,7 +64,7 @@ struct ChatGPTFixture: Sendable {
         #expect(disabled.status == .needsPermission)
         await #expect(throws: ChatGPTError.permission) { try await noPlan.accessToken(for: disabled.id) }
         let accounts = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0) })
-        #expect(await accounts.profiles([disabled.id]) == [disabled])
+        #expect(ChatGPTAccounts.savedProfile(disabled.id, keys: keys) == disabled)
         let profile = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: disabled.id)
         #expect(profile.id == disabled.id && profile.status == .ready)
         #expect(profile.label.contains("person@example.com"))
@@ -78,7 +87,7 @@ extension ChatGPTSessionTests {
         await #expect(throws: ChatGPTError.invalidIdentity) {
             try await returning.complete(other.attempt, callback: other.callback, returning: saved.id)
         }
-        #expect(await returning.profiles([saved.id]) == [saved])
+        #expect(ChatGPTAccounts.savedProfile(saved.id, keys: keys) == saved)
         #expect(try await returning.accessToken(for: saved.id) == "access")
     }
 
@@ -86,8 +95,7 @@ extension ChatGPTSessionTests {
     @Test("Only a terminal renewal failure disables the active assistant, including after a restart")
     func revokedAccount() async throws {
         guard AssistantSettings.Cloud.available.contains(.chatGPT) else { return }
-        let keys = ProviderTestKeys()
-        let defaults = UserDefaults(suiteName: "provider-tests-\(UUID())")!
+        let test = ProviderFixture()
         let fixture = try ChatGPTFixture()
         let temporary = Mutex(true)
         let http = ProviderTestHTTP { request in
@@ -97,14 +105,11 @@ extension ChatGPTSessionTests {
             }
             return try fixture.respond(request, lifetime: 1)
         }
-        let settings = AssistantSettings(defaults: defaults, keys: keys, http: http)
+        let providers = test.reopen(http: http)
+        let settings = providers.assistant
         settings.brain = .cloud
-        try settings.setKey("paid-key", for: .openAI)
-        settings.cloud = .chatGPT
-        let accounts = settings.providers.chatGPT
-        let profile = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
-        settings.chooseChatGPT(profile)
-        settings.cloudModel = "active"
+        try providers.saveKey("paid-key", for: .api(.openAI))
+        let profile = try await fixture.select(in: providers)
         let connection = try #require(settings.connection)
         var changed = false
         settings.onSelectionChange = { changed = $0 }
@@ -115,9 +120,9 @@ extension ChatGPTSessionTests {
         #expect(changed && !settings.isOn && settings.selection == nil)
         #expect(settings.chatGPTID == nil)
         #expect(settings.accountIssue == .signIn)
-        let restored = AssistantSettings(defaults: defaults, keys: keys)
+        let restored = test.reopen().assistant
         #expect(!restored.isOn && restored.chatGPTIDs == [profile.id])
-        #expect(await accounts.profiles([profile.id]).first?.status == .signedOut)
+        #expect(ChatGPTAccounts.savedProfile(profile.id, keys: test.keys)?.status == .signedOut)
         #expect(throws: AssistantError.self) { try restored.makeAssistant() }
         settings.cloud = .openAI
         #expect(settings.accountIssue == nil)
@@ -162,7 +167,7 @@ extension ChatGPTSessionTests {
         #expect(try await restarted.accessToken(for: profile.id) == "next")
         #expect(try await restarted.signOut(profile.id))
         await #expect(throws: ChatGPTError.signIn) { try await restarted.accessToken(for: profile.id) }
-        let registration = try #require(await restarted.profiles([profile.id]).first)
+        let registration = try #require(ChatGPTAccounts.savedProfile(profile.id, keys: keys))
         #expect(registration.label == profile.label && registration.status == .signedOut)
     }
 }

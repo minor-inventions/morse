@@ -75,10 +75,6 @@ public actor ChatGPTAccounts {
         }
     }
 
-    public func profiles(_ ids: [UUID]) -> [ChatGPTAccount] {
-        ids.compactMap { try? record($0).profile($0) }
-    }
-
     /// The system browser owns authentication. Only the loopback result comes back to Morse.
     public func signIn(
         hostID: UUID, returning id: UUID?, open: @escaping @MainActor @Sendable (URL) -> Bool

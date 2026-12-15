@@ -25,7 +25,7 @@ public final class CleanupSettings {
     private var addresses: [String: String] {
         didSet { defaults.set(addresses, forKey: Keys.addresses) }
     }
-    /// Bumped when a key is saved or removed, so views asking `hasKey` update.
+    /// Track replacements by account, even while another server is selected.
     private var revisions: [String: Int] = [:]
 
     /// A queued take must keep its original credential even after a switch away and back.
@@ -116,7 +116,11 @@ public final class CleanupSettings {
 
     /// The Keychain item for the current choice: one for Anthropic, one per
     /// server for the rest, so a key only goes where it was saved for.
-    var account: String? { provider.flatMap { Self.account(for: $0.api, server: server) } }
+    var account: String? { provider.flatMap(account(for:)) }
+
+    func account(for provider: CleanupProvider) -> String? {
+        Self.account(for: provider.api, server: Self.server(at: address(for: provider)))
+    }
 
     /// The Keychain item for a provider's key: one for Anthropic, one per server for the
     /// rest. The assistant reads the same items (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md),
@@ -126,28 +130,6 @@ public final class CleanupSettings {
         case .anthropicMessages: "anthropic"
         case .openAIChat: server.map { "openai-compatible:\($0.host() ?? "")" }
         }
-    }
-
-    /// Whether a key is saved for the current provider and server. Doesn't read it.
-    public var hasKey: Bool {
-        _ = revisions
-        return account.map(keys.contains) ?? false
-    }
-
-    /// Saves `key` for the current provider and server, trimmed of the spaces
-    /// and newlines a paste brings along. A blank key does nothing, so leaving
-    /// an empty field never deletes a saved one; `removeKey()` does that.
-    public func setKey(_ key: String) throws {
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let account, !key.isEmpty else { return }
-        try keys.setKey(key, for: account)
-        credentialChanged(account)
-    }
-
-    public func removeKey() throws {
-        guard let account else { return }
-        try keys.setKey(nil, for: account)
-        credentialChanged(account)
     }
 
     /// The server, if the address is usable: https, or plain http only to this Mac.
@@ -165,7 +147,11 @@ public final class CleanupSettings {
 
     /// Whether the chosen server needs a key. Servers on this Mac (Ollama, LM Studio) don't.
     public var needsKey: Bool {
-        provider?.api != .openAIChat || !Self.isThisMac(server)
+        provider.map(needsKey(for:)) ?? true
+    }
+
+    public func needsKey(for provider: CleanupProvider) -> Bool {
+        provider.api != .openAIChat || !Self.isThisMac(Self.server(at: address(for: provider)))
     }
 
     /// Who the text goes to, for the popover and Settings.

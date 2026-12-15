@@ -30,7 +30,7 @@ struct AssistantSettingsView: View {
                     )
                 }
             }
-            if model.assistantMayAct { SearchSettingsSection(settings: settings, open: open) }
+            if model.assistantMayAct { SearchSettingsSection(settings: model.providers, open: open) }
         }
         .formStyle(.hairline)
         .onChange(of: settings.seesPictures) { _, on in

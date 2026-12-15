@@ -235,58 +235,47 @@ import Testing
 /// Switching voices between answers: each answer gets the voice picked when it's asked.
 @MainActor
 @Suite struct VoiceChoiceTests {
-    private final class Keys: KeyStore, @unchecked Sendable {
-        // @unchecked: tests only, used from the main actor.
-        var keys: [String: String] = [:]
-        func key(for account: String) -> String? { keys[account] }
-        func setKey(_ key: String?, for account: String) throws { keys[account] = key }
-    }
-
-    private func fresh() -> (AssistantSettings, Keys) {
-        let suite = "morse-voice-tests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        let keys = Keys()
-        return (AssistantSettings(defaults: defaults, keys: keys), keys)
-    }
+    private let test = ProviderFixture()
+    private var settings: AssistantSettings { test.providers.assistant }
 
     @Test("This Mac's voice out of the box; Fish Audio only once picked and given a key")
     func switching() throws {
-        let (settings, keys) = fresh()
         #expect(settings.voice == .mac && settings.makeCloudVoice() == nil)
         settings.voice = .fishAudio
-        #expect(!settings.hasVoiceKey && settings.makeCloudVoice() == nil)
-        try settings.setVoiceKey("  sk-fish-abc \n")
-        #expect(keys.keys["fish-audio"] == "sk-fish-abc" && settings.hasVoiceKey)
+        #expect(!test.providers.hasKey(.fish) && settings.makeCloudVoice() == nil)
+        try test.providers.saveKey("  sk-fish-abc \n", for: .fish)
+        #expect(test.keys.key(for: "fish-audio") == "sk-fish-abc" && test.providers.hasKey(.fish))
         #expect(settings.makeCloudVoice()?.name == "Fish Audio")
         settings.voice = .mac
         #expect(settings.makeCloudVoice() == nil)
         settings.voice = .fishAudio
         #expect(settings.makeCloudVoice() != nil)
-        try settings.removeVoiceKey()
-        #expect(keys.keys["fish-audio"] == nil && settings.makeCloudVoice() == nil)
+        try test.providers.saveKey(nil, for: .fish)
+        #expect(test.keys.key(for: "fish-audio") == nil && settings.makeCloudVoice() == nil)
     }
 
     @Test("The voice picked and its ID are remembered")
     func remembered() {
-        let suite = "morse-voice-remembered-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        let first = AssistantSettings(defaults: defaults, keys: Keys())
+        let first = settings
         first.voice = .fishAudio
         first.fishVoice = "abc"
-        let again = AssistantSettings(defaults: defaults, keys: Keys())
+        let again = test.reopen().assistant
         #expect(again.voice == .fishAudio && again.fishVoice == "abc")
-        defaults.removePersistentDomain(forName: suite)
     }
 
-    @Test("The Fish Audio key has its own Keychain item, apart from the models' keys")
+    @Test("Voice, search and the assistant each read only their own key")
     func ownItem() throws {
-        let (settings, keys) = fresh()
         settings.voice = .fishAudio
-        try settings.setVoiceKey("sk-fish")
+        try test.providers.saveKey("sk-fish", for: .fish)
         settings.brain = .cloud
-        #expect(!settings.hasKey)
-        #expect(keys.keys.keys.sorted() == ["fish-audio"])
+        #expect(!test.providers.hasKey(.api(.openAI)))
+        #expect(test.keys.accounts == ["fish-audio"])
+        #expect(!test.providers.hasKey(.exa) && settings.makeWebSearch() == nil)
+        try test.providers.saveKey("sk-search", for: .exa)
+        #expect(test.providers.hasKey(.exa) && settings.makeWebSearch() != nil)
+        try test.providers.saveKey(nil, for: .exa)
+        #expect(settings.makeWebSearch() == nil && settings.makeCloudVoice() != nil)
+        #expect(test.keys.accounts == ["fish-audio"])
     }
 }
 
