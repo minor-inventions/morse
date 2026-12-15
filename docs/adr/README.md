@@ -205,5 +205,5 @@ it by hand; `just check` fails if it's out of date.
 | [0057](0057-reviewed-coding-tasks-and-project-notes-stay-und.md) | Reviewed coding tasks and project notes stay under your control | Proposed; extends 0013, 0038, 0043, 0054; extended by 0058 | 2026-12-14 | ui, pipeline, privacy, storage, network |
 | [0058](0058-stream-codex-answers-and-review-edits-on-the-mac.md) | Stream Codex answers and review edits on the Mac | Proposed; extends 0026, 0040, 0052, 0057 | 2026-12-14 | network, dependencies, privacy, pipeline, ui |
 | [0059](0059-morse-builds-signed-opt-in-betas-from-main.md) | Morse builds signed opt-in betas from main | Proposed; extends 0010, 0047, 0048 | 2026-12-14 | release, network, process |
-| [0060](0060-builds-for-savi-s-macs-are-made-and-signed-on-th.md) | Builds for Savi's Macs are made and signed on the check host | Proposed; extends 0015 | 2026-12-14 | release, process |
+| [0060](0060-builds-for-savi-s-macs-are-made-and-signed-on-th.md) | Builds for Savi's Macs are made and signed on the check host | Accepted; extends 0015 | 2026-12-14 | release, process |
 <!-- adr-index:end -->
