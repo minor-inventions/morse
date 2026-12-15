@@ -21,7 +21,7 @@ Savi left the look to the CTO (his standing instruction: decide and record why).
 options stay drawable so the call can be revisited.
 
 Every mark is one ink, `#F05429`, 3 pt, with a 2.5 pt white edge under it. Words are in the
-pill's own capsule (12% grey at 92%, white semibold 13 pt), so text Morse draws looks like
+pill's own capsule (`#211F1B`, solid, white semibold 13 pt), so text Morse draws looks like
 the pill that's talking. No other colours.
 
 | Mark | Drawn as |
@@ -51,11 +51,11 @@ nothing from zero size, exits quicker than entrances and the way they came.
 
 | What | How | Time |
 |---|---|---|
-| A ring, underline or arrow shaft | draws on like a pen (`strokeEnd`), fully opaque within its first quarter | 260 ms, ease-out |
-| An arrowhead | draws on after its shaft starts | 160 ms later, 260 ms |
+| A ring, underline or arrow shaft | draws on like a pen (`strokeEnd`), fully opaque within its first quarter | 250 ms, ease-out |
+| An arrowhead | draws on after its shaft starts | 160 ms later, 250 ms |
 | The pointer | fades in sliding its last 10 pt toward the target | 200 ms, ease-out |
 | A capsule or wash | fades in from 96% | 200 ms, ease-out |
-| Leaving | strokes pull back from where they started; capsules and washes shrink to 96% as they fade | 160 ms, ease-out |
+| Leaving | strokes pull back from where they started; capsules and washes shrink to 96% as they fade | 150 ms, ease-out |
 | Reduce Motion | a fade in, a fade out; nothing draws on, slides or scales | 150 / 120 ms, ease |
 
 Should it move at all? Marks are seen a few times per answer, not a hundred times a day, and
