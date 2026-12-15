@@ -11,7 +11,7 @@ import MorseSpeech
 // how many prompts got every code word right, word accuracy, and speed.
 //
 //   morse-eval --set evals/synthetic.json [--model <id>] [--all] [--place <place>] [--words <file>] [--project <folder>]
-//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup]
+//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup | --local-cleanup apple|qwen]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
 // --model     the speech model, by its id in Settings: parakeet-clean (default),
@@ -33,9 +33,9 @@ import MorseSpeech
 // --mine      your own recordings from `just record-evals` instead (Application Support).
 //             `--mine messy` scores your messy dictations instead.
 // --json      also write the summary as JSON, for `just scoreboard`.
-// --cleanup   also send each prompt through the cleanup model picked in Morse's Settings
-//             (a fraction of a cent), and score the replies and the meaning guard. The key
-//             is MORSE_CLEANUP_KEY, else the one saved in Settings (macOS asks once).
+// --cleanup   score the selected model and the meaning guard. Cloud usage can cost money.
+//             MORSE_CLEANUP_KEY overrides API keys only. Plans use their own credentials.
+// --local-cleanup apple|qwen   use an installed model without reading Morse's settings.
 
 struct Failure: Error, CustomStringConvertible {
     let description: String
@@ -56,6 +56,7 @@ func main() async throws {
     var jsonPath: String?
     var model = SpeechModel.standard
     var cleaning = false
+    var localCleanup: LocalTextModel?
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPath = arguments.popFirst().map { evaluationURL($0).path }
@@ -107,6 +108,13 @@ func main() async throws {
             guard let path = arguments.popFirst() else { throw Failure(description: "--json needs a file") }
             jsonPath = evaluationURL(path).path
         case "--cleanup": cleaning = true
+        case "--local-cleanup":
+            switch arguments.popFirst() {
+            case "apple": localCleanup = .apple
+            case "qwen": localCleanup = .qwen
+            default: throw Failure(description: "--local-cleanup needs apple or qwen.")
+            }
+            cleaning = true
         case "--model":
             guard let id = arguments.popFirst(), let picked = SpeechModel(id: id) else {
                 let ids = SpeechModel.all.map(\.id).joined(separator: ", ")
@@ -153,7 +161,7 @@ func main() async throws {
     let loadStarted = ContinuousClock.now
     let speech = try await SpeechEngines.load(model, boosting: boosting)
     let loadMilliseconds = loadStarted.duration(to: .now).milliseconds
-    let cleanup = cleaning ? try await savedCleanup() : nil
+    let cleanup = cleaning ? try await evaluationCleanup(local: localCleanup) : nil
     let pipeline = Pipeline(
         speech: speech, starter: starter, words: words, cleanup: cleanup?.engine,
         codeWords: codeWords ? CodeWords.standard : .none, nearMisses: nearMisses && codeWords)
@@ -251,20 +259,26 @@ func main() async throws {
     }
 }
 
-/// The cleanup model picked in Morse's Settings, with its key.
-func savedCleanup() async throws -> (engine: any Cleanup, name: String) {
-    try await MainActor.run {
-        guard let defaults = UserDefaults(suiteName: "fyi.savi.morse") else {
-            throw Failure(description: "Can't read Morse's settings.")
-        }
-        let settings = CleanupSettings(defaults: defaults, keys: EnvironmentKey())
-        guard let provider = settings.provider else {
-            throw Failure(description: "--cleanup needs a cleanup model picked in Morse's Settings.")
-        }
-        let engine = settings.makeCleanup()
-        if engine is Unavailable { throw Failure(description: "--cleanup: \(provider.name) has no key or model set.") }
-        return (engine, "\(provider.name) \(settings.model)")
+@MainActor
+func evaluationCleanup(local: LocalTextModel?) async throws -> (engine: any Cleanup, name: String) {
+    let store = ProcessInfo.processInfo.environment["MORSE_TEXT_STORE"].map { URL(fileURLWithPath: $0) }
+    // Plan renewals must reach the real Keychain. API-key overrides cannot fund a plan request.
+    let providers = ModelProviders(localText: DownloadedText(store: store ?? CohereSpeech.store))
+    if let local {
+        do { return (try await providers.preparedLocalCleanup(local), local.name) } catch CleanupError.localUnavailable
+        { throw Failure(description: "\(local.name) is unavailable on this Mac.") }
     }
+    guard let defaults = UserDefaults(suiteName: "fyi.savi.morse") else {
+        throw Failure(description: "Can't read Morse's settings.")
+    }
+    let settings = CleanupSettings(defaults: defaults, keys: EnvironmentKey(), providers: providers)
+    guard let source = settings.source else {
+        throw Failure(description: "--cleanup needs a cleanup model picked in Morse's Settings.")
+    }
+    let engine = settings.makeCleanup()
+    if engine is Unavailable { throw Failure(description: "--cleanup: check \(source.name) in Morse’s Settings.") }
+    await settings.prewarmLocal()
+    return (engine, source == .onDevice ? engine.name : "\(source.name) \(settings.model)")
 }
 
 /// MORSE_CLEANUP_KEY if set, else the Keychain, read only.

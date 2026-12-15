@@ -25,17 +25,22 @@ struct WordsSettings: View {
             Section {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: Look.Space.x4) {
-                        Text("You say").font(Look.label)
+                        Text("You say").font(Look.detailLabel).foregroundStyle(Look.windowHint)
+                            .padding(.leading, Look.Space.x6)
                         TextField("What you say", text: $newSaid, prompt: Text(""))
                             .fieldPrompt("use state", label: "What you say", when: newSaid.isEmpty)
+                            .font(Look.reading)
                             .focused($newFocused)
                             .modifier(RowField(focused: newFocused))
                     }
-                    Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
+                    Image(systemName: "arrow.right").foregroundStyle(Look.windowHint).accessibilityHidden(true)
+                        .frame(minHeight: Look.Row.compact)
                     VStack(alignment: .leading, spacing: Look.Space.x4) {
-                        Text("Write").font(Look.label)
+                        Text("Write").font(Look.detailLabel).foregroundStyle(Look.windowHint)
+                            .padding(.leading, Look.Space.x6)
                         TextField("How it's written", text: $newWritten, prompt: Text(""))
                             .fieldPrompt("useState", label: "How it’s written", when: newWritten.isEmpty)
+                            .font(Look.readingMedium)
                             .focused($writtenFocused)
                             .modifier(RowField(focused: writtenFocused))
                     }
@@ -61,9 +66,9 @@ struct WordsSettings: View {
                     if let vocabulary, !blank(sample) {
                         Hairline()
                         VStack(alignment: .leading, spacing: Look.Space.x4) {
-                            Text("Code spelling").font(Look.callout).foregroundStyle(Look.quiet)
+                            Text("Code spelling").font(Look.callout).foregroundStyle(Look.windowHint)
                             Text(verbatim: vocabulary.list.spell(sample))
-                                .font(Look.reading.weight(.medium))
+                                .font(Look.readingMedium)
                                 .foregroundStyle(Look.ink)
                                 .textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -92,11 +97,11 @@ struct WordsSettings: View {
                 Section {
                     ForEach(fixes, id: \.said) { entry in
                         HStack {
-                            Text(entry.said)
+                            Text(entry.said).font(Look.reading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
+                            Image(systemName: "arrow.right").foregroundStyle(Look.windowHint).accessibilityHidden(true)
                             Text(entry.written)
-                                .fontWeight(.medium)
+                                .font(Look.readingMedium)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             RemoveButton(word: entry.said) { remove(entry, from: dictionary.learned) }
                         }
@@ -220,13 +225,15 @@ private struct WordRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             HStack {
-                TextField("What you say", text: $said).focused($field, equals: .said)
+                TextField("What you say", text: $said).font(Look.reading).focused($field, equals: .said)
                     .accessibilityLabel("What you say")
                     .modifier(RowField(focused: field == .said))
-                Image(systemName: "arrow.right").foregroundStyle(Look.quiet).accessibilityHidden(true)
-                TextField("How it's written", text: $written).fontWeight(.medium).focused($field, equals: .written)
-                    .accessibilityLabel("How it's written")
-                    .modifier(RowField(focused: field == .written))
+                Image(systemName: "arrow.right").foregroundStyle(Look.windowHint).accessibilityHidden(true)
+                TextField("How it's written", text: $written).font(Look.readingMedium).focused(
+                    $field, equals: .written
+                )
+                .accessibilityLabel("How it's written")
+                .modifier(RowField(focused: field == .written))
                 RemoveButton(word: entry.said) {
                     done = remove()
                 }
@@ -280,7 +287,7 @@ private struct RemoveButton: View {
         }
         .buttonStyle(.borderless)
         .frame(width: 52)
-        .foregroundStyle(Look.quiet)
+        .foregroundStyle(Look.windowHint)
         .help("Remove \(word)")
         .accessibilityLabel("Remove \(word)")
     }

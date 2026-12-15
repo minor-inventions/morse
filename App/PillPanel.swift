@@ -281,7 +281,7 @@ struct OpensSettings: ViewModifier {
 
     func body(content: Content) -> some View {
         content.task { [model, openWindow] in
-            model.openSettings = { SettingsWindow.open(with: openWindow, at: $0) }
+            model.openSettings = { MainWindow.openSettings(with: openWindow, at: $0) }
             model.openMain = { MainWindow.open(with: openWindow) }
             model.openCodingReview = { [weak model] brief in
                 guard let model else { return }
@@ -304,7 +304,7 @@ struct OpensSettings: ViewModifier {
                 openWindow(id: CodingReview.windowID, value: review.id)
             }
             // The first launch ever: the window opens on the setup screen, once.
-            if model.startSetupAtLaunch() { MainWindow.open(with: openWindow) }
+            if model.startSetupAtLaunch() { MainWindow.open(with: openWindow, at: .home) }
         }
     }
 }

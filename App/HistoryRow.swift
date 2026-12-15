@@ -24,14 +24,15 @@ struct HistoryRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(entry.date, format: .dateTime.hour().minute())
-                .font(.callout)
-                .monospacedDigit()
-                .foregroundStyle(Look.quiet)
+                .font(Look.callout, tabular: true)
+                .foregroundStyle(Look.windowHint)
                 .frame(width: Self.timeWidth, alignment: .leading)
             VStack(alignment: .leading, spacing: Look.Space.x4) {
-                transcript(entry.text)
                 if let answer = entry.answer {
-                    transcript(answer).foregroundStyle(Look.quiet)
+                    transcript(entry.text, style: Look.readingMedium)
+                    transcript(answer)
+                } else {
+                    transcript(entry.text)
                 }
                 meta
             }
@@ -65,7 +66,7 @@ struct HistoryRow: View {
     private var meta: some View {
         HStack(spacing: 6) {
             Text(entry.app.isEmpty ? "Unknown app" : entry.app)
-                .fontWeight(.medium)
+                .font(Look.detailLabel)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 0)
@@ -88,9 +89,9 @@ struct HistoryRow: View {
             .accessibilityHidden(!selected)
         }
         .buttonStyle(.borderless)
-        .tint(Look.quiet)
+        .tint(Look.windowHint)
         .font(Look.callout)
-        .foregroundStyle(Look.quiet)
+        .foregroundStyle(Look.windowHint)
     }
 
     private func actionLabel(_ title: String, symbol: String) -> some View {
@@ -101,9 +102,8 @@ struct HistoryRow: View {
             .contentShape(.rect)
     }
 
-    private func transcript(_ text: String) -> some View {
-        Text(text)
-            .font(Look.reading)
+    private func transcript(_ text: String, style: Look.TypeStyle = Look.reading) -> some View {
+        DictationText(text, style: style)
             .lineSpacing(Look.readingLeading)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)

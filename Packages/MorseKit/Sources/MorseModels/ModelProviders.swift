@@ -8,7 +8,7 @@ public enum ProviderConnection: Hashable, Sendable {
     case chatGPT(UUID)
     case antigravity
     case claudeCode, codex
-    case local(URL)
+    case local(URL), onDevice
 
     public var name: String {
         switch self {
@@ -19,6 +19,7 @@ public enum ProviderConnection: Hashable, Sendable {
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
         case .local: "the server on this Mac"
+        case .onDevice: "Local"
         }
     }
 
@@ -26,7 +27,7 @@ public enum ProviderConnection: Hashable, Sendable {
         switch self {
         case .openAI: CleanupSettings.account(for: .openAIChat, server: OpenAICompatibleCleanup.openAI)
         case .anthropic: CleanupSettings.account(for: .anthropicMessages, server: nil)
-        case .local, .chatGPT, .antigravity, .claudeCode, .codex: nil
+        case .onDevice, .local, .chatGPT, .antigravity, .claudeCode, .codex: nil
         }
     }
 
@@ -34,7 +35,7 @@ public enum ProviderConnection: Hashable, Sendable {
     var requiresCatalog: Bool {
         switch self {
         case .chatGPT, .antigravity, .claudeCode, .codex: true
-        case .openAI, .anthropic, .local: false
+        case .openAI, .anthropic, .local, .onDevice: false
         }
     }
 
@@ -67,6 +68,8 @@ public struct ModelSelection: Hashable, Sendable {
 
 /// Resolves a specific selection. No global active provider, conversation or tool permissions.
 public struct ModelProviders: Sendable {
+    let appleText = LocalTextModel.makeAppleEngine()
+    let localText: (any LocalTextEngine)?
     let keys: any KeyStore
     let http: any HTTP
     public let chatGPT: ChatGPTAccounts
@@ -76,8 +79,10 @@ public struct ModelProviders: Sendable {
 
     public init(
         keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup,
+        localText: (any LocalTextEngine)? = nil,
         accountChanged: @escaping @MainActor @Sendable (ChatGPTAccount) -> Void = { _ in }
     ) {
+        self.localText = localText
         self.keys = keys
         self.http = http
         chatGPT = ChatGPTAccounts(keys: keys, http: http, changed: accountChanged)
@@ -95,6 +100,11 @@ public struct ModelProviders: Sendable {
         guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
         let connection = selection.connection
         switch connection {
+        case .onDevice:
+            guard model == LocalTextModel.qwen.rawValue, let engine = engine(for: .qwen) else {
+                throw AssistantError.notSetUp("Download Qwen3 in Settings → Local.")
+            }
+            return AgentAssistant(name: LocalTextModel.qwen.name, client: LocalAgent(engine: engine))
         case .chatGPT(let id):
             return ChatGPTAssistant(name: model, id: id, accounts: chatGPT, http: http)
         case .antigravity:

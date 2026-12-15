@@ -18,23 +18,28 @@ downloads its speech model (Parakeet Clean, about 440 MB) and walks you through 
 Choose **Open Morse** from the menu bar for Home (your keys, your history and your last 7 days in numbers), Assistant and Dictionary.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
 again from Applications or Spotlight and the same window comes up.
-**Settings…** (⌘,, in the menu bar or the window's sidebar) opens its own window with Shortcuts, Speech recognition,
-Cleanup, Assistant and Providers.
+Press **⌘,** or choose **Settings…** in the menu bar to open Settings in the same
+window. Use the sidebar to return to your place in Home, Assistant or Dictionary.
+Morse glances at your pointer while it’s in the window. Copy a dictation,
+question or answer and you’ll see a smile beside the name. Turn on Reduce
+Motion in macOS to keep the eyes still as you move the pointer.
+The window picks up a soft tint from the desktop. Reduce Transparency or Increase
+Contrast in macOS gives you a solid background.
 
-Settings → Speech recognition also offers Cohere Nano, which keeps up better when you talk fast
+**Settings → Speech to text** also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
 this Mac like Parakeet. Parakeet Ultra is there too, on trial: English with the same files as
 Parakeet Multilingual (about 630 MB), and Morse's rules for how it writes numbers.
 
 ## Beta updates
 
-Open Morse’s menu bar icon and turn on **Get beta updates**.
+Open **Settings → Updates** and turn on **Get beta updates**.
 If you don’t see that option, download `Morse.dmg` from the newest entry marked
 **Pre-release** on the [releases page](https://github.com/minor-inventions/morse-releases/releases).
 If none is listed, stay on stable until a beta is available.
 Quit Morse, open the disk image and drag Morse to Applications. Choose **Replace** if asked.
-Open Morse and turn on **Get beta updates**.
-Choose **Check for Updates…** to check right away. Turning beta updates off keeps your
+Open **Settings → Updates** and turn on **Get beta updates**.
+Choose **Check for Updates…** in the menu bar to check right away. Turning beta updates off keeps your
 current build until a newer stable release is available.
 
 ## Dictating
@@ -124,40 +129,66 @@ history unchanged. **Review task…** opens a separate review before anything is
 
 ## Providers and cleanup
 
-**Connect providers.** In **Settings → Providers**, use **Add connection…** to save
-an API key or check an installed agent’s login. You can keep several connections at
-once. Opening the page doesn’t contact a provider. “Key saved” means the key is in
-Keychain. Click **Check sign-in** to ask an installed agent about its current login.
+**Choose models.** Open Settings and choose **Speech to text**, **Cleanup**,
+**Assistant** or **Voice** to see models for that task. To set several at once,
+choose **Use defaults from…**, pick a provider and uncheck any changes you
+don’t want. You can review the old and new models before you apply them.
+Connecting a provider or downloading a model leaves your choices alone.
 
-Under **Defaults**, choose Assistant, Cleanup and Voice independently. Adding a
-connection leaves those choices alone. Open a connection to see which tasks share
-its key before replacing or removing it. Morse never switches to a different paying
-account on its own. Speech recognition runs on your Mac.
+**Local** is always available. You can download speech models, voices and a
+text model here, or next to the task that uses them. Apple Intelligence handles
+cleanup where macOS makes it available. Qwen3 1.7B (about 926 MB) handles cleanup
+and spoken questions without screen access. Neither needs Ollama or LM Studio.
+Local cleanup can leave spoken corrections in place. If an edit drops the
+replacement or rewrites the sentence, Morse keeps the original dictation.
+
+**Connect providers.** Settings shows saved connections and checks for existing
+Codex and Claude Code sign-ins on this Mac. Choose **Add provider…** for another
+account, an API key or a server. Ollama and LM Studio are optional server presets.
+Keys stay in Keychain. Open a provider to see which tasks would be affected by
+replacing or removing a key. Morse never changes the paying account on its own.
 
 With Assistant on and at least two assistants configured, click the Morse menu bar
 icon and use **Assistant** below recent dictations to switch. The row is disabled
 while Morse listens, processes a recording or speaks. Changing the assistant ends
 the current conversation. Morse asks before changing accounts or sharing more context.
 
-**Cleanup (optional, off by default).** In Settings → Cleanup, “Clean up what I say”
-lets a model fix grammar and cut repeats. In **Providers → Cleanup**, pick Anthropic,
-OpenAI, OpenRouter, Google Gemini, Groq, Ollama or LM Studio on your Mac, or a server that speaks OpenAI’s API.
-Morse sends only the current text when it needs cleanup. It skips private dictations.
+**Cleanup (optional, off by default).** In **Settings → Cleanup**, choose a
+local model, ChatGPT in a local build, or a connected provider. You can use an
+API key for OpenAI, Anthropic, OpenRouter, Google Gemini or Groq, or connect a
+server that speaks OpenAI’s API. Morse sends only the current text when it needs
+cleanup. It skips private dictations.
 If the reply is slow or changes a number or a negation like “without”, Morse falls
 back to the text from before cleanup. In code apps it also checks the spelling and
 order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and `API_KEY`.
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement
 ([proposed extension to ADR 0005](adr/0049-starter-phrases-and-cleanup.md)).
 
-**Choose an assistant model (optional, off by default).** In **Providers → Assistant**,
-choose OpenAI API or Anthropic API with the same key cleanup uses, or a server on your Mac
-that speaks OpenAI's API, such as `mlx_vlm.server` running Qwen3-VL-4B. Enter a model ID
-or click **Load models** to ask the provider for its list. Changing the model or account
-in Morse ends the conversation. Voice and dictation cleanup keep their own settings.
+**Choose an assistant model (optional, off by default).** In **Settings → Assistant**,
+pick a model under Local or a connected provider. OpenAI API and Anthropic API can
+use the same keys as cleanup. You can also connect a server running on your Mac.
+Changing the assistant model or account ends the conversation. Voice and dictation
+cleanup keep their own settings.
+
+**Use your ChatGPT plan without an API key.** In a local build (`just run` or
+`just install`), open **Settings → Cleanup**, click **Continue with ChatGPT**
+and approve plan access in your browser. Choose one of your account’s models.
+To use the plan for answers too, choose **Use defaults from… → ChatGPT**.
+Speech recognition and voice stay as they are. The distributed private beta
+doesn’t offer plan sign-in yet.
+
+Morse keeps a separate sign-in. Cleanup sends one transcript at a time with
+storage off, outside your ChatGPT and Codex conversations. It uses the selected
+plan or credits and never falls back to a paid API key. If Morse pauses at a
+limit, check **Manage usage** and choose **Resume** once you have usage available.
+You can add another workspace with **Add provider…**. Signing out clears that
+account’s tokens from Morse and leaves the ChatGPT app and Codex signed in.
+[How Morse handles credentials](adr/0052-choose-an-assistant-model-by-connection-and-mode.md).
 
 **Ask Codex by voice.** Install the [Codex CLI](https://developers.openai.com/codex/cli/)
-and run `codex login` in Terminal with ChatGPT. In **Providers → Add connection…**
-choose **Codex**, click **Check sign-in**, then pick a model in **Defaults → Assistant**.
+and run `codex login` in Terminal with ChatGPT. In **Settings → Assistant**, click
+**Load models** under **Codex** and choose one. If Codex is missing, open
+**Settings → Add provider… → Codex** and click **Check sign-in**.
 This uses the CLI’s current ChatGPT plan or credits. An API-key login won’t work.
 Disconnecting in Morse leaves Codex signed in.
 
@@ -169,10 +200,10 @@ Codex can explain and draw without access to your project or action tools.
 [How Morse runs Codex](adr/0058-stream-codex-answers-and-review-edits-on-the-mac.md).
 
 **Ask Antigravity by voice.** Install [Google’s Antigravity CLI](https://antigravity.google/docs/cli/getting-started/).
-In **Providers → Add connection…**, choose **Antigravity** and click
+In **Settings → Add provider…**, choose **Antigravity** and click
 **Check sign-in**. Morse uses the CLI’s current account. If it needs a
 sign-in, click **Continue with Google** and finish in your browser. Pick a model
-under **Defaults → Assistant** to turn on Ask. You can keep **Voice** set to **On this Mac**.
+under **Settings → Assistant** to turn on Ask. You can keep **Voice** set to a local voice.
 
 Press ⌥⇧Space and ask a question. Google receives the text of the question and recent
 exchanges in this conversation. Each turn uses the CLI’s current account. End the
@@ -183,8 +214,9 @@ Antigravity can keep its own history, even if you turn off or clear Morse histor
 [How the CLI works with Morse](adr/0053-ask-an-installed-antigravity-agent-by-voice.md).
 
 **Ask Claude Code by voice.** [Install Claude Code](https://code.claude.com/docs/en/quickstart)
-and sign in with `claude auth login` in Terminal. In **Providers → Add connection…**, choose
-**Claude Code**, click **Check sign-in** and pick a model under **Defaults → Assistant**.
+and sign in with `claude auth login` in Terminal. In **Settings → Assistant**, click
+**Load models** under **Claude Code** and choose one. If Claude Code is missing,
+open **Settings → Add provider… → Claude Code** and click **Check sign-in**.
 Press ⌥⇧Space to ask and Esc to stop. **Disconnect** turns off Ask and leaves
 Claude Code signed in. You can still choose **Anthropic** to use your API key.
 
@@ -196,16 +228,6 @@ switching accounts in Terminal. Morse sends no screen or audio to Claude Code,
 disables tools and asks the CLI to skip saving the session. If your organization
 requires hooks or tool servers, Morse keeps the question on your Mac.
 [How Morse runs Claude Code](adr/0054-ask-the-installed-claude-code-agent-by-voice.md).
-
-**ChatGPT plans in development builds.** Choose ChatGPT in **Providers → Add connection…**,
-click **Continue with ChatGPT** and approve plan access in your browser. Click **Load models**
-and pick a model under **Defaults → Assistant**. Use **Add connection…** to add
-another workspace and **Assistant** to switch accounts. Requests use the chosen plan or credits and never fall back to a paid API
-key. If Morse pauses at a limit, check **Manage usage** and click **Resume** when
-you have usage available again. If your workspace denies plan access, choose a
-different account or sign in again after access changes. Sign out to clear that account’s
-tokens from the Mac. The account stays in the menu for signing in again.
-[How Morse handles credentials](adr/0052-choose-an-assistant-model-by-connection-and-mode.md).
 
 ## Ask about the screen
 
@@ -268,8 +290,8 @@ and takes it as your next question ("stop" or "never mind" stop it and wait). If
 nothing, its voice comes back up after a moment. On speakers this works only while the echo
 canceller runs, and Morse ignores its own words heard back
 ([ADR 0040](adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md)). The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
-until it's ready. Under Providers → Voice you can pick Phonon instead (about 170 MB, also on your
-Mac), which starts speaking sooner. Or add a Fish Audio key in Providers and pick Fish Audio under Voice. Each
+until it's ready. Under Settings → Voice you can pick Phonon instead (about 170 MB, also on your
+Mac), which starts speaking sooner. Or add a Fish Audio key in **Settings → Add provider…** and choose Fish Audio under Voice. Each
 sentence of the answer goes to Fish Audio as text to be spoken, in its default voice, one
 of yours, or any voice ID from its library. If Fish Audio fails (a bad key, no network, out
 of credit), your Mac's voice says so in one line and finishes the answer
@@ -295,8 +317,8 @@ cancelled and its answer thrown away, which costs a fraction of a cent on your a
 ([ADR 0035](adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md)).
 
 **Actions in Ask (off for now).** A cloud brain can also open an app, set a timer or search the
-web when you plainly ask it to. Search uses Exa with your own key (Settings → Providers →
-Add connection… → Exa) and the brain answers from the results; with no key, your browser opens the
+web when you plainly ask it to. Search uses Exa with your own key (Settings →
+Add provider… → Exa) and the brain answers from the results; with no key, your browser opens the
 search. It acts only once it passes Morse's evals of
 requests where it must not act (`just must-not-act`,
 [ADR 0043](adr/0043-the-assistant-s-first-actions-open-an-app-set-a.md)). No brain has
@@ -450,15 +472,16 @@ Universal Clipboard. After a private paste Morse restores the previous clipboard
 on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
 
 It goes online for these, and nothing else:
-- Downloading models: the speech models, the voices (Kokoro, Phonon) and the echo canceller
+- Downloading models: the speech models, Qwen3, the voices (Kokoro, Phonon) and the echo canceller
   for speakers (LocalVQE), each from a fixed version on Hugging Face, checked against hashes
   built into Morse ([ADR 0014](adr/0014-pinned-model-downloads.md)).
-- Cleanup, if you turn it on: text only, to the provider you picked.
+- Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - In [Control](#control-mac), **Share & plan** lets the selected assistant see your
   task, app name, offered controls and previous steps. Sharing a window picture
   requires a separate choice.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
-  Development builds also contact OpenAI to sign in, renew access and sign out of ChatGPT.
+  Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
+  account’s model list. Local builds also contact OpenAI for sign-in, renewal and sign-out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
 - With OpenAI, ChatGPT or Anthropic, your question or requested walkthrough check
   and the window's text, including the selected target, plus the picture if you

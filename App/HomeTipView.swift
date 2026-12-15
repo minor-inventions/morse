@@ -6,18 +6,17 @@ import SwiftUI
 struct HomeTipView: View {
     let tip: HomeTip
     let place: HomeTips.Place
-    /// "Tap ⌥⇧Space": how to ask.
-    let askKey: String?
     let close: () -> Void
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         switch place {
-        case .column:
+        case .column, .empty:
             HStack(alignment: .top, spacing: Look.Space.x4) {
                 words(short: false).frame(maxWidth: .infinity, alignment: .leading)
                 closeButton
             }
+            .frame(maxWidth: 420, alignment: .leading)
             .padding(.top, Look.Space.x16)
             .overlay(alignment: .top) { Hairline() }
         case .afterFirstDay:
@@ -26,11 +25,6 @@ struct HomeTipView: View {
                 closeButton
             }
             .padding(.top, Look.Space.x16)
-        case .empty:
-            words(short: false)
-                .font(Look.reading)
-                .lineSpacing(Look.readingLeading)
-                .frame(maxWidth: 420, alignment: .leading)
         }
     }
 
@@ -39,45 +33,47 @@ struct HomeTipView: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .font(Look.caption)
-            .foregroundStyle(Look.quiet)
+            .foregroundStyle(Look.windowHint)
             .frame(width: 20, height: 20)
             .help("Close tip")
     }
 
     private var openDictionary: some View {
         Button("Open Dictionary") { MainWindow.open(with: openWindow, at: .words) }
-            .buttonStyle(.plain)
-            .foregroundStyle(Look.accent)
-            .fontWeight(.semibold)
+            .settingsLink()
+            .font(Look.sectionLabel)
             .fixedSize()
     }
 
-    /// Bold lead, quiet rest, one action at most. `short` fits the line under a day.
+    /// The shortcut is already at the top of Home. Show one example here.
     private func words(short: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Look.Space.x6) {
             switch tip {
             case .askScreen:
-                let key = askKey ?? "Ask"
-                Text(
-                    "\(Text("Ask about your screen.").fontWeight(.semibold).foregroundStyle(Look.ink)) \(key) and ask “what does this error mean?”\(short ? "" : " Morse answers out loud and points at the line.")"
-                )
-            case .projectNames:
-                let lead = Text("Morse spells your project's names.").fontWeight(.semibold).foregroundStyle(Look.ink)
                 if short {
-                    // One line under the day: the action sits at its end.
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(lead) In a terminal it reads the repo you're in.")
+                    Text("Try asking “What does this error mean?”")
+                } else {
+                    Text("Ask about your screen").font(Look.sectionLabel).foregroundStyle(Look.ink)
+                    Text("Try asking “What does this error mean?” Morse can point to the line as it answers.")
+                }
+            case .projectNames:
+                if short {
+                    HStack(alignment: .firstTextBaseline, spacing: Look.Space.x8) {
+                        Text("Morse picks up names from your project in a terminal.")
                         openDictionary
                     }
                 } else {
+                    Text("Project names").font(Look.sectionLabel).foregroundStyle(Look.ink)
                     Text(
-                        "\(lead) In a terminal it reads the repo you're in, so “app model dot swift” comes out as AppModel.swift."
+                        "In a terminal, Morse uses names from your project to write “app model dot swift” as AppModel.swift."
                     )
                     openDictionary
                 }
             }
         }
-        .foregroundStyle(Look.quiet)
+        .font(Look.body)
+        .lineSpacing(Look.Space.x2)
+        .foregroundStyle(Look.windowHint)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
     }

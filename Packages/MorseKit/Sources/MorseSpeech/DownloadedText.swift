@@ -1,0 +1,133 @@
+import Foundation
+import MLX
+import MLXLLM
+import MLXLMCommon
+import MorseModels
+import Tokenizers
+
+/// One set of verified weights. Each request prepares its own context. No Hub downloads
+/// or token lookups during inference. When idle the Mac gets its memory back.
+public actor DownloadedText: LocalTextEngine {
+    private nonisolated let folder: URL
+    private var loading: Task<ModelContainer, any Error>?
+    private var unload: Task<Void, Never>?
+    private var active = 0
+
+    public init(store: URL = CohereSpeech.store) {
+        folder = store.appending(path: PinnedModel.qwen.folder, directoryHint: .isDirectory)
+    }
+
+    public nonisolated var isInstalled: Bool { PinnedModel.qwen.isPresent(in: folder) }
+
+    public func prewarm() async {
+        guard isInstalled, !Task.isCancelled else { return }
+        unload?.cancel()
+        active += 1
+        defer { releaseWhenIdle() }
+        _ = try? await container()
+    }
+
+    public nonisolated func download(progress: @escaping @Sendable (Double) -> Void) async throws {
+        try await CohereSpeech.prepare(PinnedModel.qwen, in: folder, model: LocalTextModel.qwen.name) { download in
+            try await download.run(into: folder, progress: progress)
+        }
+    }
+
+    private func container() async throws -> ModelContainer {
+        let load: Task<ModelContainer, any Error>
+        if let loading {
+            load = loading
+        } else {
+            // Hashing a large download must not occupy this actor while a take
+            // waits to start or cancel. Keep a single in-flight load.
+            load = Task.detached { [folder] in
+                guard PinnedModel.qwen.isPresent(in: folder) else { throw CleanupError.localUnavailable }
+                try PinnedModel.qwen.verify(folder, model: LocalTextModel.qwen.name)
+                MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
+                return try await LLMModelFactory.shared.loadContainer(from: folder, using: LocalTokenizerLoader())
+            }
+            loading = load
+        }
+        do { return try await waitForSharedModelWork(load) } catch {
+            if !Task.isCancelled && loading == load { loading = nil }
+            throw error
+        }
+    }
+
+    public func generate(
+        instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void
+    ) async throws {
+        try Task.checkCancellation()
+        unload?.cancel()
+        active += 1
+        defer { releaseWhenIdle() }
+        let model = try await container()
+        try Task.checkCancellation()
+        let input = try await model.prepare(
+            input: UserInput(
+                chat: [.system(instructions), .user(prompt)]))
+        let stream = try await model.generate(
+            input: input, parameters: GenerateParameters(maxTokens: limit, temperature: 0))
+        var finished = false
+        for await event in stream {
+            try Task.checkCancellation()
+            switch event {
+            case .chunk(let text): receive(text)
+            case .info(let info): finished = info.stopReason == .stop
+            case .reasoning: break
+            default: throw CleanupError.unusable
+            }
+        }
+        try Task.checkCancellation()
+        guard finished else { throw CleanupError.unusable }
+    }
+
+    private func releaseWhenIdle() {
+        active -= 1
+        guard active == 0 else { return }
+        unload = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(90))
+            guard !Task.isCancelled else { return }
+            await self?.releaseWeights()
+        }
+    }
+
+    private func releaseWeights() {
+        guard active == 0, !Task.isCancelled else { return }
+        loading = nil
+        MLX.Memory.clearCache()
+    }
+}
+
+/// MLX's local-directory factory takes a tokenizer loader. Reuse the tokenizer library
+/// already pinned for speech, with no repository name or remote loading API.
+private struct LocalTokenizerLoader: TokenizerLoader {
+    func load(from directory: URL) async throws -> any MLXLMCommon.Tokenizer {
+        let tokenizer = try await AutoTokenizer.from(modelFolder: directory)
+        return LocalTokenizer(base: tokenizer)
+    }
+}
+
+private struct LocalTokenizer: MLXLMCommon.Tokenizer {
+    let base: any Tokenizers.Tokenizer
+    var bosToken: String? { base.bosToken }
+    var eosToken: String? { base.eosToken }
+    var unknownToken: String? { base.unknownToken }
+    func convertTokenToId(_ token: String) -> Int? { base.convertTokenToId(token) }
+    func convertIdToToken(_ id: Int) -> String? { base.convertIdToToken(id) }
+    func encode(text: String, addSpecialTokens: Bool) -> [Int] {
+        base.encode(text: text, addSpecialTokens: addSpecialTokens)
+    }
+    func decode(tokenIds: [Int], skipSpecialTokens: Bool) -> String {
+        base.decode(tokens: tokenIds, skipSpecialTokens: skipSpecialTokens)
+    }
+    func applyChatTemplate(
+        messages: [[String: any Sendable]], tools: [[String: any Sendable]]?,
+        additionalContext: [String: any Sendable]?
+    ) throws -> [Int] {
+        // The pinned MLX tokenizer predates Qwen3’s enable_thinking switch. Supply
+        // the same empty reasoning prefix as Qwen’s non-thinking chat template.
+        let prompt = try base.applyChatTemplate(messages: messages, tools: tools, additionalContext: additionalContext)
+        return prompt + base.encode(text: "<think>\n\n</think>\n\n", addSpecialTokens: false)
+    }
+}

@@ -18,21 +18,12 @@ struct MorseApp: App {
         .menuBarExtraStyle(.window)
 
         Window("Morse", id: MainWindow.id) {
-            MainView(model: model)
+            MainView(model: model, updates: updates)
         }
         .commands { SettingsCommand() }
         // Room for Home's last-7-days column beside the history (HomeColumn), and it still fits
         // a 13" MacBook Air (1470x956 points) with the Dock showing.
         .defaultSize(width: 1100, height: 720)
-        .windowResizability(.contentMinSize)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-
-        Window("Settings", id: SettingsWindow.id) {
-            SettingsView(model: model)
-        }
-        .defaultSize(SettingsWindow.defaultSize)
-        .defaultWindowPlacement { _, _ in SettingsWindow.placement() }
         .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)

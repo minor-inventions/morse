@@ -7,48 +7,30 @@ struct HomeHeader: View {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
 
-    var body: some View { line }
-
-    private var line: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x6) {
             if let talk = Self.use(model.keys) {
-                // Smaller rather than broken over two lines in a narrow window.
-                ViewThatFits(in: .horizontal) {
-                    ForEach(Self.lineStyles.indices, id: \.self) { index in
-                        HStack(alignment: .firstTextBaseline, spacing: Look.Space.x6) {
-                            Text(talk.verb)
-                            KeyCap(label: talk.key)
-                            Text("and talk.")
-                        }
-                        .font(Self.lineStyles[index])
-                        .lineLimit(1)
-                        .fixedSize()
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+                ShortcutPrompt(shortcut: talk, ending: "and talk.")
             } else {
                 Text("Set a key to talk.")
                     .font(Look.display)
                     .accessibilityAddTraits(.isHeader)
-                Button("Open Settings…") { SettingsWindow.open(with: openWindow, at: .shortcuts) }
+                Button("Open Settings…") { MainWindow.openSettings(with: openWindow, at: .shortcuts) }
             }
             if model.assistant.isOn, let ask = Self.use(model.heardAskKeys, tapFirst: true) {
+                let hint =
+                    model.assistant.spokenQuestionsOnly ? "to ask a question." : "to ask about what’s on your screen."
                 Text(
-                    "\(ask.verb) \(Text(ask.key).fontWeight(.semibold).foregroundStyle(Look.ink)) to ask about what's on your screen."
+                    "\(ask.verb) \(Text(ask.key).foregroundStyle(Look.ink)) \(hint)"
                 )
                 .font(Look.body)
-                .foregroundStyle(Look.quiet)
+                .foregroundStyle(Look.windowHint)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
         .foregroundStyle(Look.ink)
         .frame(minHeight: Look.headerHeight, alignment: .leading)
-
     }
-
-    /// The line's style, then smaller ones for a narrow window.
-    static let lineStyles = [Look.display, Look.pageTitle, Look.section]
 
     /// The key to name and what to do with it. Talking is held by default; asking is
     /// tapped, so Morse hears when the question ends (ADR 0035).
@@ -56,5 +38,33 @@ struct HomeHeader: View {
         let hold = keys.holdKey.map { ("Hold", $0.label) }
         let tap = keys.tapKey.map { ("Tap", $0.label) }
         return tapFirst ? tap ?? hold : hold ?? tap
+    }
+}
+
+/// Keep the shortcut in one piece, even with a long custom binding in a narrow window.
+struct ShortcutPrompt: View {
+    let shortcut: (verb: String, key: String)
+    let ending: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            line.font(Look.display)
+            line.font(Look.pageTitle)
+            line.font(Look.section)
+        }
+        .foregroundStyle(Look.ink)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var line: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Look.Space.x6) {
+            Text(shortcut.verb)
+            KeyCap(label: shortcut.key)
+            Text(ending)
+        }
+        .tracking(Look.displayTracking)
+        .lineLimit(1)
+        .fixedSize()
     }
 }

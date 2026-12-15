@@ -13,26 +13,16 @@ struct AssistantSettingsView: View {
     let open: () -> Void
 
     var body: some View {
-        Form {
-            SwiftUI.Section {
-                ProviderSummary(model: model, task: .assistant, open: open)
-                ProviderSummary(model: model, task: .voice, open: open)
-            } footer: {
-                note(howToAsk)
-            }
-
+        VStack(alignment: .leading, spacing: Look.Space.x12) {
+            note(howToAsk)
             if settings.isOn && !settings.spokenQuestionsOnly {
-                SwiftUI.Section {
-                    SwitchRow("Also send a picture of the window", isOn: $settings.seesPictures)
-                } footer: {
-                    note(
-                        "When you ask or check a walkthrough step, your assistant gets the front window’s text. Morse skips private screens. Pictures help with charts and require Screen Recording."
-                    )
-                }
+                SwitchRow("Also send a picture of the window", isOn: $settings.seesPictures)
+                note(
+                    "When you ask or check a walkthrough step, your assistant gets the front window’s text. Morse skips private screens. Pictures require Screen Recording."
+                )
             }
             if model.assistantMayAct { SearchSettingsSection(settings: model.providers, open: open) }
         }
-        .formStyle(.hairline)
         .onChange(of: settings.seesPictures) { _, on in
             // Asked only now, when the user turns pictures on.
             if on, !ScreenPicture.isAllowed { ScreenPicture.askToAllow() }

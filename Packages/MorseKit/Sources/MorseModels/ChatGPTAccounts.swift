@@ -4,7 +4,8 @@ import Foundation
 public struct ChatGPTAccount: Identifiable, Equatable, Sendable {
     public enum Status: Sendable { case ready, needsPermission, limited, denied, signedOut }
     public let id: UUID
-    public let label: String
+    public let name: String
+    public var label: String { name + " · " + id.uuidString.prefix(6) }
     public let status: Status
 }
 
@@ -19,7 +20,6 @@ public actor ChatGPTAccounts {
         var block: Block?
 
         func profile(_ id: UUID) -> ChatGPTAccount {
-            let label = (email ?? "ChatGPT") + " · " + id.uuidString.prefix(6)
             let status: ChatGPTAccount.Status
             if let tokens {
                 status =
@@ -31,21 +31,24 @@ public actor ChatGPTAccounts {
             } else {
                 status = .signedOut
             }
-            return ChatGPTAccount(id: id, label: label, status: status)
+            return ChatGPTAccount(id: id, name: email ?? "ChatGPT", status: status)
         }
     }
 
     private let keys: any KeyStore
     private let oauth: ChatGPTOAuth
+    private let planAvailable: Bool
     private let changed: @MainActor @Sendable (ChatGPTAccount) -> Void
     private var refreshes: [UUID: Task<String, any Error>] = [:]
     private var requests: [UUID: [UUID: @Sendable () -> Void]] = [:]
     private var signingOut = Set<UUID>()
 
     init(
-        keys: any KeyStore, http: any HTTP, changed: @escaping @MainActor @Sendable (ChatGPTAccount) -> Void = { _ in }
+        keys: any KeyStore, http: any HTTP, available: [AssistantSettings.Cloud] = AssistantSettings.Cloud.available,
+        changed: @escaping @MainActor @Sendable (ChatGPTAccount) -> Void = { _ in }
     ) {
         self.keys = keys
+        planAvailable = available.contains(.chatGPT)
         self.changed = changed
         oauth = ChatGPTOAuth(http: http)
     }
@@ -79,7 +82,7 @@ public actor ChatGPTAccounts {
     public func signIn(
         hostID: UUID, returning id: UUID?, open: @escaping @MainActor @Sendable (URL) -> Bool
     ) async throws -> ChatGPTAccount {
-        guard AssistantSettings.Cloud.available.contains(.chatGPT) else { throw ChatGPTError.unavailable }
+        guard planAvailable else { throw ChatGPTError.unavailable }
         let previous = try id.map(record)
         let (attempt, callback) = try await ChatGPTLoopback().authorize(
             hostID: hostID, clientID: previous?.clientID, idTokenHint: previous?.tokens?.identity,
@@ -89,6 +92,7 @@ public actor ChatGPTAccounts {
     }
 
     func complete(_ attempt: ChatGPTAuthorization, callback: URL, returning id: UUID?) async throws -> ChatGPTAccount {
+        guard planAvailable else { throw ChatGPTError.unavailable }
         let fields = try attempt.grant(callback)
         guard let clientID = fields["client_id"] else { throw ChatGPTError.invalidCallback }
         let tokens = try await oauth.exchange(fields)
@@ -151,6 +155,8 @@ public actor ChatGPTAccounts {
     /// must not cancel the exchange and lose the replacement refresh token.
     func accessToken(for id: UUID) async throws -> String {
         try Task.checkCancellation()
+        // A local copy and a distributed build can share the same Keychain.
+        guard planAvailable else { throw ChatGPTError.unavailable }
         guard !signingOut.contains(id) else { throw ChatGPTError.signIn }
         let pending: Task<String, any Error>
         if let running = refreshes[id] {
@@ -193,7 +199,7 @@ public actor ChatGPTAccounts {
             }
             refreshes[id] = pending
         }
-        let access = try await pending.value
+        let access = try await waitForSharedModelWork(pending)
         try Task.checkCancellation()
         guard !signingOut.contains(id) else { throw ChatGPTError.signIn }
         return access

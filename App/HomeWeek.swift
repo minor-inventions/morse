@@ -28,21 +28,25 @@ struct HomeWeek<Tip: View>: View {
 
     @ViewBuilder private func numbers(_ summary: WeekSummary) -> some View {
         Text("Last 7 days")
-            .font(Look.label)
-            .foregroundStyle(Look.quiet)
+            .font(Look.sectionLabel)
+            .foregroundStyle(Look.windowHint)
             .accessibilityAddTraits(.isHeader)
         number(summary.words, summary.words == 1 ? "word said" : "words said")
         let noun = summary.dictations == 1 ? "dictation" : "dictations"
         number(summary.dictations, summary.today > 0 ? "\(noun), \(summary.today) today" : noun)
         if !summary.apps.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Mostly into").foregroundStyle(Look.quiet)
-                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 5) {
+            VStack(alignment: .leading, spacing: Look.Space.x8) {
+                Text("Top apps").font(Look.sectionLabel).foregroundStyle(Look.windowHint)
+                    .accessibilityAddTraits(.isHeader)
+                Grid(alignment: .leading, horizontalSpacing: Look.Space.x8, verticalSpacing: Look.Space.x6) {
                     ForEach(summary.apps, id: \.name) { app in
                         GridRow {
                             Text(app.name).lineLimit(1).truncationMode(.middle)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(app.count, format: .number).monospacedDigit().foregroundStyle(Look.quiet)
+                            Text(app.count, format: .number)
+                                .font(Look.callout, tabular: true)
+                                .foregroundStyle(Look.windowHint)
+                                .gridColumnAlignment(.trailing)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -52,12 +56,11 @@ struct HomeWeek<Tip: View>: View {
     }
 
     private func number(_ value: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Look.Space.x2) {
             Text(value, format: .number)
-                .font(Look.display)
+                .font(Look.display, tabular: true)
                 .tracking(Look.displayTracking)
-                .monospacedDigit()
-            Text(label).foregroundStyle(Look.quiet)
+            Text(label).font(Look.callout, tabular: true).foregroundStyle(Look.windowHint)
         }
         .accessibilityElement(children: .combine)
     }

@@ -99,7 +99,7 @@ public enum Inserter {
     }
 
     /// Ordinary text only. A secret needs a verified paste and clipboard restoration.
-    public static func copy(_ text: String) {
+    @discardableResult public static func copy(_ text: String) -> Bool {
         put(text, on: NSPasteboard.general, concealed: false)
     }
 
@@ -109,12 +109,13 @@ public enum Inserter {
 
     /// Replaces what's on `board` with `text`, marked so clipboard managers skip it, and
     /// kept to this Mac.
-    static func put(_ text: String, on board: NSPasteboard, concealed: Bool) {
+    @discardableResult static func put(_ text: String, on board: NSPasteboard, concealed: Bool) -> Bool {
         let markers = markers(concealed: concealed)
         board.prepareForNewContents(with: contentsOptions)
         board.declareTypes([.string] + markers, owner: nil)
-        board.setString(text, forType: .string)
+        let written = board.setString(text, forType: .string)
         for marker in markers { board.setData(Data(), forType: marker) }
+        return written
     }
 
     /// Like `put`, but the text is handed over only when an app asks for it, so

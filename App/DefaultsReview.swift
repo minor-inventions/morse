@@ -1,0 +1,154 @@
+import MorseModels
+import MorseSpeech
+import SwiftUI
+
+/// One review for a direct selection or a set of recommended changes. Capture the
+/// actual models before drawing checkboxes so a refresh can never change the deal.
+struct DefaultsReview: View {
+    let model: AppModel
+    let item: ProviderItem
+    var single: ProviderChoice?
+    private var settings: ProviderSettings { model.providers }
+    private var navigation: SettingsNavigation { MainWindow.settings }
+    @State private var proposals: [SelectionReview]?
+    @State private var excluded: Set<ProviderTask> = []
+    @State private var issue: String?
+    @State private var reload = 0
+
+    private var plan: ModelPlan {
+        ModelPlan(
+            (proposals ?? []).map(\.choice), excluding: excluded,
+            voiceOnStart: model.assistant.isOn ? nil : model.assistant.localVoice, ready: { model.ready($0) })
+    }
+
+    var body: some View {
+        PageTitle(title: navigation.screen?.title ?? "Use defaults?")
+        if item.cloud == .chatGPT && settings.profile(item)?.status != .ready {
+            ChatGPTAccountField(model: model, item: item) { connected in
+                if let connected { navigation.connected(connected) }
+            }
+        } else {
+            HStack(spacing: Look.Space.x8) {
+                ProviderMark(item: item)
+                Text(settings.title(item)).font(Look.rowTitle)
+                if item.cloud == .chatGPT {
+                    Spacer()
+                    Link("Manage usage", destination: planUsage).font(Look.callout).settingsLink().fixedSize()
+                }
+            }
+            .task(id: reload) { await load() }
+            if let issue {
+                Text(issue).settingsNote()
+                Button("Review again") {
+                    self.issue = nil; reload += 1
+                }.reviewButton()
+            } else if let proposals {
+                if proposals.isEmpty {
+                    Text("All supported tasks already use these defaults.").settingsNote()
+                    Button("Back to Settings") { navigation.show() }.reviewButton()
+                } else {
+                    changes(proposals)
+                    notes
+                    ForEach(plan.downloads, id: \.self) { asset in
+                        ModelLine(title: asset.name, detail: model.detail(for: asset)) {
+                            DownloadControl(model: model, asset: asset)
+                        }
+                    }
+                    HStack(spacing: Look.Space.x12) {
+                        Spacer(minLength: 0)
+                        Button("Cancel") { navigation.back() }.reviewButton().keyboardShortcut(.cancelAction)
+                        Button(single.map { "Use for " + $0.task.rawValue } ?? "Apply defaults") { apply() }
+                            .reviewButton(prominent: true)
+                            .disabled(plan.selected.isEmpty || !plan.downloads.isEmpty)
+                    }
+                }
+            } else {
+                ProgressView("Checking available models…").controlSize(.small)
+            }
+        }
+    }
+
+    private func changes(_ rows: [SelectionReview]) -> some View {
+        VStack(spacing: 0) {
+            Hairline()
+            ForEach(rows, id: \.choice.task) { row in
+                let task = row.choice.task
+                HStack(spacing: Look.Space.x12) {
+                    if single == nil {
+                        Toggle(
+                            task.rawValue,
+                            isOn: Binding(
+                                get: { !excluded.contains(task) },
+                                set: { value in
+                                    if value { excluded.remove(task) } else { excluded.insert(task) }
+                                })
+                        ).toggleStyle(.checkbox).fixedSize()
+                    } else {
+                        Text(task.rawValue).font(Look.rowTitle)
+                    }
+                    Spacer(minLength: 0)
+                    Text(before(row)).foregroundStyle(Look.windowHint).font(Look.callout)
+                        .lineLimit(2).truncationMode(.middle)
+                    Image(systemName: "chevron.right").font(Look.caption).foregroundStyle(Look.windowHint)
+                    Text(settings.label(row.choice)).lineLimit(2).truncationMode(.middle)
+                }
+                .frame(minHeight: Look.titleRow)
+                Hairline()
+            }
+        }
+    }
+
+    private func before(_ row: SelectionReview) -> String {
+        let old = row.previous
+        return old.item == item ? settings.label(old) : settings.title(old.item)
+    }
+
+    @ViewBuilder private var notes: some View {
+        if single == nil && item.cloud == .chatGPT {
+            Text("Speech to text and Voice stay as they are.").settingsNote()
+        }
+        if !plan.selected.isEmpty && item == .onDevice { Text("These tasks run on this Mac.").settingsNote() }
+        ForEach(proposals ?? [], id: \.choice.task) { row in
+            if !excluded.contains(row.choice.task) && !row.message.isEmpty { Text(row.message).settingsNote() }
+        }
+        if let voice = plan.automaticVoice {
+            Text("Morse will download \(voice.name) (\(voice.size)) for spoken answers.").settingsNote()
+        }
+    }
+
+    private func load() async {
+        proposals = nil
+        excluded = []
+        if single == nil, let source = settings.connection(item), item.cloud == .chatGPT,
+            settings.catalogs[source] == nil || reload > 0
+        {
+            guard !AppDefaults.snapshotting else { return }
+            do { try await settings.load(source) } catch {
+                if !Task.isCancelled { issue = "Couldn’t load models. Check your ChatGPT connection." }
+                return
+            }
+        }
+        guard !Task.isCancelled else { return }
+        let options = single.map { [$0] } ?? settings.recommended(from: item)
+        guard !options.isEmpty else { issue = "There are no compatible models for this account."; return }
+        proposals = options.filter { model.current($0.task) != $0 }.map { SelectionReview($0, model: model) }
+    }
+
+    private func apply() {
+        guard let changes = plan.validated(using: settings), let proposals,
+            changes.allSatisfy({ proposals.contains(SelectionReview($0, model: model)) })
+        else {
+            issue = "The settings, account or available models changed. Review your choices again."
+            return
+        }
+        for choice in changes {
+            guard model.apply(choice) else {
+                issue = "Couldn’t apply \(choice.task.rawValue). Check the provider in Settings."
+                return
+            }
+        }
+        AccessibilityNotification.Announcement("Updated " + changes.map(\.task.rawValue).joined(separator: ", "))
+            .post()
+        navigation.show()
+    }
+}

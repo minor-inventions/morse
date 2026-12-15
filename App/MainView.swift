@@ -1,23 +1,27 @@
 import SwiftUI
 
-/// The main window: History, Assistant and Dictionary, or setup on the first launch.
+/// The main window: Home, Assistant, Dictionary and Settings, or setup on the first launch.
 struct MainView: View {
     let model: AppModel
+    let updates: Updates
+    @State private var home = HistoryPage()
+    @State private var questions = HistoryPage()
     @AppStorage(MainWindow.pageKey, store: AppDefaults.shared) private var page = Page.home
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Group {
-            if model.setupOpen {
+            if model.setupOpen && page != .settings {
                 SetupView(model: model)
             } else {
                 pages
             }
         }
+        .font(Look.body)
         .frame(minWidth: 560, minHeight: 340)
         .ignoresSafeArea(.container, edges: .top)
         .toolbarBackground(.hidden, for: .windowToolbar)
-        // The frame name from when Settings lived here too, so the window keeps its size.
+        .containerBackground(.clear, for: .window)
         .background(WindowStyle(frameName: "MorseSettings"))
     }
 
@@ -33,16 +37,18 @@ struct MainView: View {
 
     private var pages: some View {
         // Home and Assistant draw their own top row, with their controls.
-        SidebarLayout(title: page == .words ? page.title : nil, appName: "Morse", showsMark: true) {
+        let copied = page == .home ? home.copied != nil : page == .questions && questions.copied != nil
+        return SidebarLayout(selection: page, copied: copied) {
             MainSidebar(page: timedPage)
         } page: {
             switch page {
-            case .home: HomeView(model: model, scope: .dictations)
+            case .home: HomeView(model: model, scope: .dictations, state: home)
             case .questions:
                 HomeView(
-                    model: model, scope: .questions,
-                    openAssistantSettings: { SettingsWindow.open(with: openWindow, at: .assistant) },
-                    openShortcuts: { SettingsWindow.open(with: openWindow, at: .shortcuts) })
+                    model: model, scope: .questions, state: questions,
+                    openAssistantSettings: { MainWindow.openSettings(with: openWindow, at: .assistant) },
+                    openShortcuts: { MainWindow.openSettings(with: openWindow, at: .shortcuts) })
+            case .settings: SettingsView(model: model, updates: updates)
             case .words:
                 SettingsPage { WordsSettings() }
             }

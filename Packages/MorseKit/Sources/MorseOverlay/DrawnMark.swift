@@ -193,7 +193,7 @@ public final class DrawnMark {
 
     /// The pill's dark capsule with white words.
     static func capsule(_ text: String, style: MarkStyle, scale: CGFloat) -> CALayer {
-        let font = NSFont.systemFont(ofSize: style.fontSize, weight: .semibold)
+        let font = MorseTypeface.font(size: style.fontSize, weight: .semibold)
         let words = NSAttributedString(
             string: text, attributes: [.font: font, .foregroundColor: NSColor(cgColor: style.words) ?? .white])
         let textSize = words.size()

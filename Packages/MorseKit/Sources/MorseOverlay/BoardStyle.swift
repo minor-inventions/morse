@@ -70,7 +70,7 @@ public struct BoardStyle: Sendable {
     }
 
     static func font(_ size: CGFloat, _ weight: NSFont.Weight = .medium) -> NSFont {
-        .systemFont(ofSize: size, weight: weight)
+        MorseTypeface.font(size: size, weight: weight)
     }
 }
 

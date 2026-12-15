@@ -1,18 +1,19 @@
 import AppKit
+import MorseOverlay
 import SwiftUI
 
 #if canImport(MorseCore)
     import MorseCore
 #endif
 
-/// Morse's design tokens: native chrome and controls, one near-white surface and ink inside
-/// the window (ADRs 0007, 0011, 0061 and 0062). Views take every color, font, space and corner from here;
+/// Morse's design tokens: native glass, warm paper and ink inside
+/// the window (ADRs 0007, 0011, 0061 and 0074). Views take every color, font, space and corner from here;
 /// `just guards` counts the literals that don't (`scripts/design-literals.txt`).
 enum Look {
     typealias Motion = MotionDuration
     // MARK: Color roles. Light, dark, and each with Increase Contrast.
 
-    /// The window: sidebar and page on one surface, a breath warmer than the system's own.
+    /// The base tint and the opaque accessibility fallback.
     static let paper = color(Tone(0xFBFAF8), Tone(0x1F1E1C))
     /// An object on the page: cards, tips, key caps, fields.
     static let paper2 = color(Tone(0xF0EFED), Tone(0x2B2A28), Tone(0xE8E7E4), Tone(0x353431))
@@ -22,6 +23,9 @@ enum Look {
     static let controlHint = ink.opacity(0.85)
     /// Metadata, notes, hints, placeholders, inactive symbols.
     static let quiet = color(Tone(0x6C6964), Tone(0xA6A39D), Tone(0x4A4742), Tone(0xD8D5CF))
+    /// Slightly stronger contrast against the desktop tint behind a window.
+    static let windowHint = color(Tone(0x514F4C), Tone(0xD0CFCC), Tone(0x4A4742), Tone(0xD8D5CF))
+    static let windowLink = color(Tone(0x233F7B), Tone(0xBDCEFF), Tone(0x223A70), Tone(0xB4C6EE))
     /// Hairlines and edges. Solid with Increase Contrast.
     static let rule = color(Tone(0x21201E, 0.10), Tone(0xF2F1EE, 0.10), Tone(0x4A4742), Tone(0xD8D5CF))
     /// A row or plain button under the pointer.
@@ -29,6 +33,16 @@ enum Look {
     /// The row the keyboard or a click picked.
     static let selected = color(
         Tone(0x21201E, 0.065), Tone(0xF2F1EE, 0.09), Tone(0x21201E, 0.16), Tone(0xF2F1EE, 0.18))
+    /// A warmer, slightly stronger selection on glass than on paper.
+    static let selectedPage = color(
+        Tone(0x362616, 0.085), Tone(0xFFFFFF, 0.135), Tone(0x21201E, 0.16), Tone(0xF2F1EE, 0.18))
+    /// The 36 pt sidebar mark. Its two shapes stay fixed for every expression.
+    enum Companion {
+        static let dot: CGFloat = 8
+        static let gap: CGFloat = 3
+        static let head = CGSize(width: 25, height: 18.5)
+    }
+
     static let voiceGlow = color(Tone(0x4385EF), Tone(0x80BCFF))
     enum Voice {
         static let listening = CGSize(width: 72, height: 30)
@@ -58,31 +72,56 @@ enum Look {
     /// The window's surface, under the sidebar and the page alike.
     static var surface: some View { paper }
 
-    // MARK: Type. macOS text styles only, so Morse follows the system text size.
+    // MARK: Type. Allo follows the corresponding macOS text style (ADR 0076).
 
-    /// Setup's heading.
-    static let hero = Font.largeTitle.weight(.semibold)
-    /// Home's top line and the big numbers.
-    static let display = Font.title.weight(.semibold)
+    struct TypeStyle: Sendable {
+        enum Face: Sendable {
+            case standard(NSFont.Weight)
+            case rounded(CGFloat)
+        }
+
+        let relativeTo: Font.TextStyle
+        let size: CGFloat
+        let face: Face
+
+        init(_ relativeTo: Font.TextStyle, _ size: CGFloat, _ weight: NSFont.Weight = .regular) {
+            self.relativeTo = relativeTo
+            self.size = size
+            face = .standard(weight)
+        }
+
+        init(_ relativeTo: Font.TextStyle, _ size: CGFloat, rounded weight: CGFloat) {
+            self.relativeTo = relativeTo
+            self.size = size
+            face = .rounded(weight)
+        }
+    }
+
+    static let wordmark = TypeStyle(.title, 21, rounded: 500)
+    static let navigation = TypeStyle(.body, 14, rounded: 450)
+    static let currentPage = TypeStyle(.body, 14, rounded: 530)
+    static let hero = TypeStyle(.largeTitle, 26, rounded: 550)
+    static let display = TypeStyle(.title, 22, rounded: 500)
     static let displayTracking: CGFloat = -0.45
-    static let pageTitle = Font.title2.weight(.semibold)
-    /// The page's name in the window's top row, and the app's name beside the window buttons.
-    static let barTitle = Font.body.weight(.semibold)
-    static let section = Font.title3.weight(.semibold)
-    /// What you said: history text and answers.
-    static let reading = Font.title3
+    static let pageTitle = TypeStyle(.title2, 18, rounded: 520)
+    static let barTitle = TypeStyle(.body, 14, rounded: 520)
+    static let section = TypeStyle(.title3, readingSize, rounded: 500)
+    static let rowTitle = TypeStyle(.body, 14, rounded: 480)
+    static let sectionLabel = TypeStyle(.subheadline, bodySize, rounded: 500)
+    static let detailLabel = TypeStyle(.callout, 12, rounded: 450)
+    private static let readingSize: CGFloat = 15
+    static let reading = TypeStyle(.title3, readingSize)
+    static let readingMedium = TypeStyle(.title3, readingSize, .medium)
     static let readingLeading: CGFloat = 3
-    static let body = Font.body
-    static let bodyStrong = Font.headline
-    /// A small header over a group or a side column, in `quiet`, sentence case.
-    static let label = Font.callout.weight(.medium)
-    /// A section label with a rule running out from it ("Today ───").
-    static let sectionLabel = Font.subheadline.weight(.medium)
-    static let callout = Font.callout
-    /// A row's app and time.
-    static let meta = Font.subheadline
-    /// Key hints in the pill. Nothing smaller.
-    static let caption = Font.caption.weight(.semibold)
+    private static let bodySize: CGFloat = 13
+    static let body = TypeStyle(.body, bodySize)
+    static let bodyMedium = TypeStyle(.body, bodySize, .medium)
+    static let bodyStrong = TypeStyle(.headline, bodySize, .semibold)
+    static let label = TypeStyle(.callout, 12, .medium)
+    static let callout = TypeStyle(.callout, 12)
+    static let calloutBold = TypeStyle(.callout, 12, .bold)
+    static let meta = TypeStyle(.subheadline, 11)
+    static let caption = TypeStyle(.caption, 10, .semibold)
 
     // MARK: Space, corners and sizes
 
@@ -116,7 +155,7 @@ enum Look {
     /// Menu-like rows (sidebar button, popover, switcher) and rows with a subtitle.
     enum Row {
         static let inset: CGFloat = 10
-        static let navigation: CGFloat = 34
+        static let navigation: CGFloat = 40
         static let compact: CGFloat = 28
         static let regular: CGFloat = 44
     }
@@ -131,7 +170,7 @@ enum Look {
     /// Setup scrolls independently below the Mac's standard window buttons.
     static let windowControlsInset: CGFloat = 36
     /// The window's top row: the window buttons and the app's name over the sidebar, the
-    /// page's name and its toolbar over the page. Both windows have a toolbar, so it's the same.
+    /// page's name and its toolbar over the page. Every page keeps the toolbar height.
     static let titleRow: CGFloat = 52
     /// Where the app's name starts, clear of the window buttons.
     static let windowButtonsWidth: CGFloat = 88
@@ -201,5 +240,69 @@ enum Look {
                     srgbRed: CGFloat(tone.hex >> 16 & 0xFF) / 255, green: CGFloat(tone.hex >> 8 & 0xFF) / 255,
                     blue: CGFloat(tone.hex & 0xFF) / 255, alpha: tone.alpha)
             })
+    }
+}
+
+/// Font.custom cannot specify Allo's OpenType features. Scale the Core Text
+/// font against the matching text style before passing it to SwiftUI.
+private struct ScaledType: DynamicProperty {
+    @Environment(\.legibilityWeight) private var legibility
+    @ScaledMetric private var size: CGFloat
+    private let face: Look.TypeStyle.Face
+
+    init(_ style: Look.TypeStyle) {
+        face = style.face
+        _size = ScaledMetric(wrappedValue: style.size, relativeTo: style.relativeTo)
+    }
+
+    func font(_ figures: MorseTypeface.Figures = .proportional) -> Font {
+        switch face {
+        case .standard(let weight):
+            Font(MorseTypeface.font(size: size, weight: legibility == .bold ? .bold : weight, figures: figures))
+        case .rounded(let weight):
+            Font(MorseTypeface.font(size: size, roundedWeight: legibility == .bold ? 700 : weight, figures: figures))
+        }
+    }
+}
+
+private struct TypeModifier: ViewModifier {
+    var type: ScaledType
+    let tabular: Bool
+
+    func body(content: Content) -> some View {
+        content.font(type.font(tabular ? .tabular : .proportional))
+    }
+}
+
+extension View {
+    func font(_ style: Look.TypeStyle, tabular: Bool = false) -> some View {
+        modifier(TypeModifier(type: ScaledType(style), tabular: tabular))
+    }
+}
+
+/// Keep the original characters for selection and copying. Only the font
+/// on a fraction changes, even when the same line also contains a date.
+struct DictationText: View {
+    private let text: String
+    private var type: ScaledType
+
+    init(_ text: String, style: Look.TypeStyle = Look.reading) {
+        self.text = text
+        type = ScaledType(style)
+    }
+
+    var body: some View {
+        content.font(type.font())
+    }
+
+    private var content: Text {
+        let ranges = MorseTypeface.fractionRanges(in: text)
+        guard !ranges.isEmpty else { return Text(verbatim: text) }
+        let fraction = type.font(.fraction)
+        var styled = AttributedString(text)
+        for range in ranges {
+            if let span = Range(range, in: styled) { styled[span].font = fraction }
+        }
+        return Text(styled)
     }
 }

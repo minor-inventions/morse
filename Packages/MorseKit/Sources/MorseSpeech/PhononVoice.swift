@@ -29,17 +29,22 @@ public actor PhononVoice: TextToSpeech {
     /// `verifying` is off only in `LiveVoiceTests` with `MORSE_VOICE_UNPINNED=1`, to fetch
     /// a new commit's files before `scripts/pin-models.py` writes their hashes.
     static func load(verifying: Bool) async throws -> PhononVoice {
-        ParakeetSpeech.pinDownloads()
-        PinnedModel.phonon.adopt(folder)
         let started = ContinuousClock.now
-        // Downloaded (if needed) from the pinned commit, checked against Morse's hashes,
-        // and only then loaded.
-        let pack = try await PocketTtsSmallDownloader.ensurePack(.phonon31m, directory: root)
-        if verifying { try PinnedModel.phonon.verify(pack, model: "Phonon") }
+        let pack = try await download(verifying: verifying)
         let manager = PocketTtsSmallManager(model: .phonon31m)
         try await manager.load(from: pack)
         log.info("Phonon ready in \(started.duration(to: .now).milliseconds, privacy: .public) ms")
         return PhononVoice(manager: manager)
+    }
+
+    static func download(verifying: Bool = true) async throws -> URL {
+        ParakeetSpeech.pinDownloads()
+        PinnedModel.phonon.adopt(folder)
+        // Downloaded (if needed) from the pinned commit, checked against Morse's hashes,
+        // and only then loaded.
+        let pack = try await PocketTtsSmallDownloader.ensurePack(.phonon31m, directory: root)
+        if verifying { try PinnedModel.phonon.verify(pack, model: "Phonon") }
+        return pack
     }
 
     /// Whether Phonon's files are already on this Mac, so loading it downloads nothing.

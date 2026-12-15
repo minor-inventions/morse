@@ -26,6 +26,7 @@ each a data entry in `CleanupProvider.all`:
 |---|---|---|---|
 | Anthropic | `https://api.anthropic.com/v1` (Messages) | Yes | Doesn't train on it; keeps it up to 30 days |
 | OpenAI | `https://api.openai.com/v1` | Yes | Doesn't train on it; keeps it up to 30 days |
+| ChatGPT plan (ADR 0077) | `https://api.openai.com/v1/responses` | Browser authorization | `store: false`, no previous response, account terms apply |
 | OpenRouter | `https://openrouter.ai/api/v1` | Yes | `provider.zdr: true` on every request |
 | Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | Yes | Settings says free-tier keys are used to improve Google's products and paid keys aren't |
 | Groq | `https://api.groq.com/openai/v1` | Yes | Retention not checked yet |

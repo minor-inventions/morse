@@ -14,7 +14,7 @@ struct ControlBar: View {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
                 context
                 task
-                    .font(Look.reading.weight(.medium))
+                    .font(Look.readingMedium)
                     .frame(maxWidth: .infinity, minHeight: 23, alignment: .leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

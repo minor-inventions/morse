@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Re-pin Morse's speech models and its voice: writes Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift.
+"""Re-pin Morse's speech, voice and text models: writes Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift.
 
 Voices go in PinnedModel+VoiceHashes.swift beside it, to keep each file short.
 
 Run after bumping FluidAudio or moving a model to a newer Hugging Face commit, on a Mac
 where Morse (or `just test-e2e`) has downloaded every model with the new FluidAudio, and
-Cohere Nano into Morse's own model folder (pick it in Settings once):
+Cohere Nano and Qwen3 into Morse's own model folder (download in Settings → Local):
 
     python3 -I scripts/pin-models.py                 # pin each repo's current commit
     python3 -I scripts/pin-models.py --keep          # keep the commits pinned now, re-check files
@@ -47,6 +47,7 @@ PINS = [
     ("echoCanceller", "FluidInference/localvqe-coreml", "", "localvqe", MODELS),
     ("cohereNano", "mlx-community/cohere-transcribe-2.0-nano-8bit", "", "cohere-transcribe-2.0-nano-8bit",
      MORSE_MODELS),
+    ("qwen", "Qwen/Qwen3-1.7B-MLX-4bit", "", "Qwen3-1.7B-MLX-4bit", MORSE_MODELS),
 ]
 HF = "https://huggingface.co"
 

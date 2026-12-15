@@ -47,6 +47,7 @@ struct CodingReviewView: View {
                 footer
             }
         }
+        .font(Look.body)
         .foregroundStyle(Look.ink)
         .tint(.primary)
         .frame(minWidth: 790, minHeight: 570)
@@ -81,8 +82,8 @@ struct CodingReviewView: View {
                 heading("Project")
                 if let project = review.project {
                     Label(project.lastPathComponent, systemImage: "folder")
-                        .font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                    Text(project.path).font(.caption).foregroundStyle(Look.quiet)
+                        .font(Look.bodyMedium).lineLimit(1).truncationMode(.middle)
+                    Text(project.path).font(Look.caption).foregroundStyle(Look.quiet)
                         .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
                 }
                 Button(review.project == nil ? "Choose project…" : "Change project…", action: review.chooseProject)
@@ -128,7 +129,7 @@ struct CodingReviewView: View {
                             ? "Uses your ChatGPT plan and global Codex instructions."
                             : "Uses the CLI’s account. Usage charges may apply."
                     )
-                    .font(.callout).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
+                    .font(Look.callout).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
                     Button("Check sign-in", action: review.loadModels)
                 } else {
                     Picker("Model", selection: $review.model) {
@@ -152,7 +153,7 @@ struct CodingReviewView: View {
     }
 
     private func heading(_ title: String) -> some View {
-        Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+        Text(title).font(Look.bodyStrong).accessibilityAddTraits(.isHeader)
     }
 
     private var brief: some View {
@@ -200,7 +201,7 @@ struct CodingReviewView: View {
             Text(
                 "Check for secrets. \(review.provider.name) gets this brief, both notes and the files you choose. You review each change before applying it. Usage charges may apply."
             )
-            .font(.callout).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
+            .font(Look.callout).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
 

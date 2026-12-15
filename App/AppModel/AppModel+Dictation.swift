@@ -33,6 +33,9 @@ extension AppModel {
             endConversation(.dictation)
         }
         lookUpContext(front)
+        if !start.asks && !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {
+            Task { await cleanup.prewarmLocal() }
+        }
         let recorder = recorder
         // The wake word's listener has the mic while it's on: record from it, not a second time.
         var source = wakeSource()

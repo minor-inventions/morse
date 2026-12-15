@@ -1,0 +1,87 @@
+import Foundation
+import MorseCore
+import Testing
+
+@testable import MorseModels
+@testable import MorseSpeech
+
+@Suite @MainActor struct TaskModelCatalogTests {
+    @Test("Local offers all four jobs before downloading anything, even on Macs without Apple Intelligence")
+    func localDefaults() {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        #expect(
+            settings.recommended(from: .onDevice, appleAvailable: false) == [
+                .speech(.clean), .localCleanup(.qwen),
+                .assistant(.init(connection: .onDevice, modelID: LocalTextModel.qwen.rawValue)), .voice(.kokoro),
+            ])
+        #expect(settings.recommended(from: .onDevice, appleAvailable: true)[1] == .localCleanup(.apple))
+        #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
+        #expect(settings.items(for: .speech) == [.onDevice])
+        #expect(!settings.items(for: .cleanup).contains(.api(.ollama)))
+        #expect(!settings.items(for: .assistant).contains(.local))
+        #expect(settings.items(for: .voice) == [.onDevice])
+    }
+
+    @Test("Plan defaults use the account’s available models, are scoped to text tasks and never commit a change")
+    func planDefaults() async throws {
+        let fixture = ProviderFixture()
+        let auth = try ChatGPTFixture()
+        let settings = fixture.reopen(http: ProviderTestHTTP { try auth.respond($0) })
+        let account = try await settings.assistant.providers.chatGPT.complete(
+            auth.attempt, callback: auth.callback, returning: nil)
+        let id = account.id
+        let plan = ProviderConnection.chatGPT(id)
+        #expect(settings.recommended(from: plan.item).isEmpty)
+        try await settings.load(plan) {
+            [.init(id: "gpt-6.1-terra", name: "Terra"), .init(id: "gpt-6-luna", name: "Luna")]
+        }
+        #expect(
+            settings.recommended(from: plan.item) == [
+                .planCleanup(id, "gpt-6-luna"),
+                .assistant(.init(connection: plan, modelID: "gpt-6.1-terra")),
+            ])
+        try await settings.load(plan) { [.init(id: "custom", name: "Custom")] }
+        #expect(settings.recommended(from: plan.item).map(\.id) == ["custom", "custom"])
+        #expect(!settings.items(for: .cleanup).contains(.chatGPT(nil)))
+        #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
+    }
+
+    @Test("Existing credentials add only compatible tasks. Servers are opt-in.")
+    func configured() throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        try settings.saveKey("one", for: .api(.openAI))
+        try settings.saveKey("two", for: .api(.gemini))
+        try settings.saveKey("three", for: .fish)
+        #expect(settings.items(for: .voice) == [.onDevice, .fish])
+        #expect(settings.items(for: .cleanup).contains(.api(.gemini)))
+        #expect(!settings.items(for: .assistant).contains(.api(.gemini)))
+        #expect(settings.recommended(from: .api(.openAI)).map(\.task) == [.cleanup, .assistant])
+        #expect(settings.recommended(from: .api(.gemini)).map(\.task) == [.cleanup])
+        #expect(settings.recommended(from: .fish).map(\.task) == [.voice])
+    }
+
+    @Test("An unavailable assistant does not hide other choices using the same provider")
+    func taskProblems() async throws {
+        let fixture = ProviderFixture()
+        fixture.defaults.set("onDevice", forKey: "assistantBrain")
+        let settings = fixture.providers
+        settings.cleanup.use(.onDevice, model: LocalTextModel.qwen.rawValue)
+        #expect(settings.problem(for: .cleanup) == "Download Qwen3 1.7B")
+        #expect(settings.problem(for: .assistant) != nil)
+        #expect(settings.problem(for: .voice) == nil)
+        #expect(settings.problem(for: .speech) == nil)
+        let auth = try ChatGPTFixture()
+        let connected = fixture.reopen(http: ProviderTestHTTP { try auth.respond($0) })
+        let id = try await auth.select(in: connected).id
+        let source = ProviderConnection.chatGPT(id)
+        try await connected.load(source) { [.init(id: "active", name: "Active"), .init(id: "quick", name: "Quick")] }
+        try #require(connected.selectPlanCleanup(id, model: "quick"))
+        try await connected.load(source) { [.init(id: "quick", name: "Quick")] }
+        #expect(connected.problem(for: .assistant) != nil)
+        #expect(connected.problem(for: .cleanup) == nil)
+        try await connected.load(source) { [] }
+        #expect(connected.problem(for: .cleanup) == "Choose a model")
+    }
+}

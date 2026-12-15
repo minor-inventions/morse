@@ -32,9 +32,17 @@ public actor KokoroVoice: TextToSpeech {
     /// `verifying` is off only in `LiveVoiceTests` with `MORSE_VOICE_UNPINNED=1`, to fetch
     /// a new commit's files before `scripts/pin-models.py` writes their hashes.
     static func load(verifying: Bool) async throws -> KokoroVoice {
+        let started = ContinuousClock.now
+        try await download(verifying: verifying)
+        let manager = KokoroAneManager(defaultVoice: voice, directory: models)
+        try await manager.initialize()
+        log.info("Kokoro ready in \(started.duration(to: .now).milliseconds, privacy: .public) ms")
+        return KokoroVoice(manager: manager)
+    }
+
+    static func download(verifying: Bool = true) async throws {
         ParakeetSpeech.pinDownloads()
         for (pinned, folder) in pins { pinned.adopt(folder) }
-        let started = ContinuousClock.now
         // Downloaded (if needed) from the pinned commit, checked against Morse's hashes,
         // and only then loaded: what `initialize` would fetch, fetched first.
         let repository = try await KokoroAneResourceDownloader.ensureModels(variant: .english, directory: models)
@@ -44,10 +52,6 @@ public actor KokoroVoice: TextToSpeech {
         if verifying {
             for (pinned, folder) in pins { try pinned.verify(folder, model: "Kokoro") }
         }
-        let manager = KokoroAneManager(defaultVoice: voice, directory: models)
-        try await manager.initialize()
-        log.info("Kokoro ready in \(started.duration(to: .now).milliseconds, privacy: .public) ms")
-        return KokoroVoice(manager: manager)
     }
 
     /// Whether Kokoro's files are already on this Mac, so loading it downloads nothing.

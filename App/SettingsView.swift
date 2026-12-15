@@ -4,31 +4,125 @@ import MorseModels
 import MorseSpeech
 import SwiftUI
 
-/// The Settings window: its own sidebar of pages, separate from the main window.
 struct SettingsView: View {
     let model: AppModel
-    @AppStorage(SettingsWindow.pageKey, store: AppDefaults.shared) private var section = Section.shortcuts
+    let updates: Updates
+    private var navigation: SettingsNavigation { MainWindow.settings }
+    @State private var welcome = false
+    @AppStorage("chatGPTPlanExplained", store: AppDefaults.shared) private var explained = false
+
+    private var readyPlans: [UUID] {
+        model.assistant.chatGPTIDs.filter { model.providers.profile(.chatGPT($0))?.status == .ready }
+    }
 
     var body: some View {
-        SidebarLayout(title: section.title, appName: "Settings") {
-            SettingsSidebar(section: $section)
-        } page: {
-            switch section {
-            case .shortcuts: SettingsPage { ShortcutsSettings(model: model) }
-            case .speech: SettingsPage { SpeechModelSettings(models: model.speechModels) }
-            case .providers: ProvidersSettingsView(model: model)
-            case .cleanup:
-                SettingsPage { CleanupSettingsView(model: model) { section = .providers } }
-            case .assistant:
-                SettingsPage {
-                    AssistantSettingsView(model: model, settings: model.assistant) { section = .providers }
+        GeometryReader { space in
+            let inset = Look.inset(for: space.size.width)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Look.Space.x12) {
+                    if navigation.screen != nil {
+                        Button {
+                            navigation.back()
+                        } label: {
+                            Label(navigation.previous, systemImage: "chevron.left").lineLimit(1).glassControl()
+                        }
+                        .buttonStyle(.plain)
+                        .keyboardShortcut("[", modifiers: .command)
+                        .accessibilityLabel("Back to " + navigation.previous)
+                    } else {
+                        Text("Settings").font(Look.barTitle).accessibilityAddTraits(.isHeader)
+                    }
+                }
+                .padding(.horizontal, inset)
+                .frame(height: Look.titleRow)
+                if navigation.screen == .shortcuts {
+                    PageTitle(title: "Shortcuts").padding(.horizontal, inset)
+                    ShortcutsSettings(model: model)
+                        .scrollContentBackground(.hidden)
+                        .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
+                        .frame(maxWidth: Look.pageWidth + 2 * inset)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Look.Space.x16) {
+                            page
+                        }
+                        .foregroundStyle(Look.ink)
+                        .frame(maxWidth: Look.pageWidth, alignment: .topLeading)
+                        .padding(.horizontal, inset)
+                        .padding(.top, Look.Space.x8)
+                        .padding(.bottom, Look.Space.x32)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                    .id(navigation.visit)
                 }
             }
         }
-        .navigationTitle(section.title)
-        .toolbar(removing: .title)
-        .frame(minWidth: 560, minHeight: 340)
-        .background(WindowStyle())
+        .toolbar { ToolbarSteady() }
+        // The sign-in row disappears as soon as the catalog replaces it. Keep the
+        // first-use notice here so it survives that transition and page navigation.
+        .onChange(of: readyPlans) { before, after in
+            guard !explained, after.contains(where: { !before.contains($0) }) else { return }
+            welcome = true
+        }
+        .alert("Using your ChatGPT plan", isPresented: $welcome) {
+            Button("Continue") { explained = true }
+        } message: {
+            Text(
+                "Cleanup and answers use your ChatGPT plan or credits when selected. You can manage usage in ChatGPT settings."
+            )
+        }
+        .task {
+            guard !AppDefaults.snapshotting else { return }
+            await model.providers.discover()
+        }
+        .task(id: model.speechModels.active) { await model.library.refresh() }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch navigation.screen {
+        case nil: ProvidersSettingsView(model: model)
+        case .shortcuts: EmptyView()
+        case .updates: UpdateSettings(updates: updates)
+        case .local: LocalModelList(model: model)
+        case .task(let task): ModelPicker(model: model, task: task)
+        case .add(let task): AddProvider(model: model, task: task)
+        case .connection(let item):
+            ConnectionDetail(model: model, item: item) { connected in
+                if let connected { navigation.connected(connected) } else { navigation.back() }
+            }
+        case .editor(let task, let item, let draft):
+            AssistantModelField(settings: model.providers, task: task, item: item, previous: draft) { choice in
+                navigation.push(.review(choice))
+            }
+        case .defaults(let item): DefaultsReview(model: model, item: item)
+        case .review(let choice):
+            if let item = choice.item { DefaultsReview(model: model, item: item, single: choice) }
+        }
+    }
+}
+
+private struct UpdateSettings: View {
+    let updates: Updates
+    @AppStorage(UpdateFeed.betaUpdatesKey, store: AppDefaults.shared) private var beta = false
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    }
+
+    var body: some View {
+        PageTitle(title: "Updates")
+        HStack {
+            Text("Morse \(version)").font(Look.body, tabular: true).textSelection(.enabled)
+            Spacer()
+            if updates.isAvailable {
+                Button("Check for Updates…") { updates.checkNow() }.reviewButton()
+            }
+        }
+        if updates.hasBeta && updates.isAvailable {
+            Hairline()
+            Toggle("Get beta updates", isOn: $beta).toggleStyle(.checkbox)
+        } else if !updates.isAvailable {
+            Text("This build has no update feed.").settingsNote()
+        }
     }
 }
 
@@ -48,10 +142,8 @@ struct SettingsPage<Content: View>: View {
                 .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
                 .frame(maxWidth: Look.pageWidth + 2 * inset, maxHeight: .infinity, alignment: .topLeading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                // A grouped form adds its own inset above the first section.
-                .padding(.top, Look.titleRow - Look.Space.x12)
+                .padding(.top, Look.titleRow)
         }
-        .background(Look.surface)
         .toolbar { ToolbarSteady() }
     }
 }
@@ -84,7 +176,7 @@ struct ShortcutField: View {
             }
             if let refusal {
                 Text(refusal)
-                    .font(.callout)
+                    .font(Look.callout)
                     .foregroundStyle(Look.danger)
                     .accessibilityAddTraits(.updatesFrequently)
             }
@@ -157,94 +249,6 @@ struct ShortcutField: View {
     }
 }
 
-struct SpeechModelSettings: View {
-    let models: SpeechModels
-
-    var body: some View {
-        Form {
-            Picker("Speech model", selection: choice) {
-                ForEach(SpeechModel.all) { model in
-                    VStack(alignment: .leading, spacing: Look.Space.x2) {
-                        Text(model.name).font(Look.bodyStrong)
-                        Text("\(model.purpose) About \(model.megabytes) MB.")
-                            .font(Look.callout)
-                            .foregroundStyle(Look.quiet)
-                    }
-                    .padding(.vertical, 6)
-                    .tag(model)
-                }
-            }
-            .pickerStyle(.radioGroup)
-            .labelsHidden()
-
-            if let loading = models.loading {
-                ModelProgress(loading: loading)
-            }
-            if let failure = models.failure {
-                Text(failure).foregroundStyle(Look.danger)
-            }
-        }
-        .formStyle(.hairline)
-    }
-
-    private var choice: Binding<SpeechModel> {
-        Binding(get: { models.chosen }, set: { model in Task { await models.choose(model) } })
-    }
-}
-
-struct CleanupSettingsView: View {
-    @State private var review: SelectionReview?
-    let model: AppModel
-    let open: () -> Void
-
-    var body: some View {
-        Form {
-            SwiftUI.Section {
-                SwitchRow(
-                    "Clean up what I say",
-                    isOn: Binding(
-                        get: { model.cleanup.enabled },
-                        set: { enabled in
-                            if !enabled {
-                                model.cleanup.enabled = false
-                            } else if let provider = model.cleanup.provider, model.providers.canUse(provider),
-                                !model.cleanup.model.isEmpty
-                            {
-                                review = SelectionReview(
-                                    .cleanup(provider, model.cleanup.model, model.cleanup.address), model: model)
-                            } else {
-                                open()
-                            }
-                        }))
-                ProviderSummary(model: model, task: .cleanup, open: open)
-            } footer: {
-                Text(
-                    "When on, dictations with fillers, repeats or corrections go to the provider you chose. Morse pastes everything else right away without sending it."
-                ).settingsNote()
-            }
-            if model.cleanup.enabled, let note = model.cleanup.provider?.note {
-                Text(note).settingsNote()
-            }
-        }
-        .formStyle(.hairline)
-        .alert(
-            review?.title ?? "",
-            isPresented: Binding(
-                get: { review != nil }, set: { if !$0 { review = nil } }
-            ), presenting: review
-        ) { proposed in
-            Button("Turn on Cleanup") {
-                if proposed != SelectionReview(proposed.choice, model: model) || !model.apply(proposed.choice) {
-                    open()
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text($0.message)
-        }
-    }
-}
-
 /// A model downloading or loading, shown in Settings and in the popover.
 struct ModelProgress: View {
     let loading: SpeechModels.Loading
@@ -254,6 +258,7 @@ struct ModelProgress: View {
         case .downloading:
             ProgressView(value: min(1, loading.progress)) {
                 Text("Downloading \(loading.model.name): \(Int(loading.progress * 100))%")
+                    .font(Look.body, tabular: true)
             }
         case .preparing:
             ProgressView(value: min(1, loading.progress)) {

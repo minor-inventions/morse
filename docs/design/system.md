@@ -1,10 +1,11 @@
 # Design system
 
-Morse's look is one set of tokens in `App/Look.swift` and a few shared parts in
-`App/LookParts.swift` (ADR 0061), on one flat window surface (ADRs 0062 and 0063). The reference, with every token's light, dark and Increase
-Contrast value, the components, the December 2026 audit and each surface drawn before and
-after, is the "Morse design system" artifact:
-https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for access).
+Morse shares design tokens in `App/Look.swift` and components in `App/LookParts.swift`.
+The [window](../adr/0074-one-glass-morse-window-for-history-and-settings.md)
+and [typeface](../adr/0076-use-allo-throughout-morse.md) decisions update the
+[original design system](../adr/0061-one-design-system-tokens-and-shared-parts-in-loo.md).
+The [December 2026 audit](https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7)
+is private to Savi.
 
 ## Using it
 
@@ -15,19 +16,35 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
   `Look.success`. On Control’s translucent bar, use `Look.controlHint` for secondary
   text. Reserve `Look.recording` for the voice strokes and microphone control.
   Never a hex value or `.red`.
-- **Type**: `Look.hero` (Setup only), `display`, `pageTitle`, `section`, `reading`, `body`,
-  `bodyStrong`, `barTitle` (the window's top row), `label`, `sectionLabel`, `callout`, `meta`,
-  `caption`. All are macOS text styles; never `.system(size:)`.
-- **Windows**: `SidebarLayout` gives a window its flush 200 pt sidebar, the hairline and the
-  52 pt top row for the window controls and page title. The Morse mark and name sit
-  together below the controls, 20 pt from the left edge. Sidebar buttons have a 34 pt
-  minimum height (`Look.Row.navigation`), 4 pt gaps and 12 pt outer margins.
+- **Type** uses the bundled Allo faces. Keep sizes relative to macOS text
+  styles. Use Allo Variable with roundness 75 for the wordmark (21 pt,
+  weight 500), navigation (14 pt, 450 or 530 when selected) and panel labels.
+  Use `Look.display` (22 pt, 500) for the Home and Assistant shortcuts and
+  weekly counts, `barTitle` for the window’s top row and `pageTitle` for a
+  Settings detail page. Use `section` for form groups, `rowTitle` for a task
+  or model name, `sectionLabel` for days and small groups and `detailLabel`
+  for field labels and app names. Dictations and answers use `reading`
+  (15 pt, regular). Questions use `readingMedium` at the same size.
+  SwiftUI and AppKit share the same letterforms. All five files use the same
+  `MorseTypeface` alternates and typed arrows. Use `.font(Look.callout, tabular: true)`
+  for aligned or changing digits and `DictationText` for read-only prose with
+  fractions. Copy and paste always use the original characters. Source code and
+  diffs keep a fixed pitch.
+- **Window**. Home, Assistant, Dictionary and Settings share one window.
+  `SidebarLayout` reserves 200 pt for its inset glass sidebar and 52 pt for the top row.
+  `WindowGlass` puts a soft desktop tint behind the page. Keep long text on this
+  continuous surface. Use native glass for the sidebar and navigation controls,
+  regular material on older systems and solid fills for Reduce Transparency or
+  Increase Contrast (ADR 0074). The Morse mark and name sit
+  together below the controls. The 36 pt companion stays beside the name.
+  Sidebar buttons use a capsule, a 40 pt minimum height (`Look.Row.navigation`),
+  4 pt gaps and an 8 pt inset from the glass.
   History titles follow the same 20 or 32 pt inset as their content. Home and Assistant draw their controls in
   `PageBar` and use `ToolbarSteady()` to keep the same row height as Dictionary.
   Neither page has text search. The app filter shows its selection in the menu label.
   Use `SectionLabel` for list headings and `VerticalHairline` before a side panel
   of width `Look.panelWidth`.
-- **Forms**: Settings and Dictionary write `Form` and `Section` with `.formStyle(.hairline)`
+- **Forms**: Shortcuts and Dictionary write `Form` and `Section` with `.formStyle(.hairline)`
   (`App/HairlineForm.swift`): small gray headers, rows on the page with hairlines between,
   footers as notes. A labeled row is `LabeledContent`; a switch row is `SwitchRow`, which
   uses AppKit's `NSSwitch` because SwiftUI's own switch outside a grouped form takes no
@@ -48,7 +65,12 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
 
 - Rows name their copy action. Assistant prefers an available answer and offers
   Copy question separately. Keep failed edits and their error together in Dictionary.
-- Use one physical pixel of `Look.rule` for sidebar and section separators. Disable
+- The sidebar companion looks at the selected page until the pointer enters
+  the active window. Only the eyes move. Use the 150 ms hover timing and stop
+  tracking when the pointer leaves or the window becomes inactive. Reduce
+  Motion keeps the eyes centered. A successful copy replaces the eyes with
+  a smile while the history row says “Copied”. Navigation stays instant.
+- Use one physical pixel of `Look.rule` for section separators. Disable
   implicit animation on that fill. Increase Contrast uses the stronger token pair.
 
 ## Voice and glow (ADR 0065)

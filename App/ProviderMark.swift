@@ -5,7 +5,7 @@ extension ProviderItem {
     private var asset: String? {
         switch self {
         case .api(.openAI): "platform"
-        case .api(.other), .local: nil
+        case .api(.other), .local, .onDevice: nil
         case .api(let provider): provider.id
         case .antigravity: "antigravity"
         case .claudeCode: "claude"
@@ -20,7 +20,7 @@ extension ProviderItem {
             image.size = NSSize(width: 18, height: 18)
             return Image(nsImage: image).renderingMode(.original)
         }
-        return Image(systemName: self == .local ? "desktopcomputer" : "server.rack")
+        return Image(systemName: self == .onDevice ? "desktopcomputer" : "server.rack")
     }
 }
 

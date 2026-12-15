@@ -1,184 +1,215 @@
 import MorseModels
+import MorseSpeech
 import SwiftUI
 
 struct ProvidersSettingsView: View {
     let model: AppModel
-    @State private var adding = false
-    @State private var detail: ProviderItem?
-    private enum Control: Hashable { case add, task(ProviderTask), connection(ProviderItem) }
-    @AccessibilityFocusState private var focused: Control?
-    @FocusState private var keyboardFocus: Control?
-    @State private var returnTo: Control?
     private var settings: ProviderSettings { model.providers }
+    private var navigation: SettingsNavigation { MainWindow.settings }
 
     var body: some View {
-        GeometryReader { space in
-            let inset = Look.inset(for: space.size.width)
-            ScrollView {
-                VStack(alignment: .leading, spacing: Look.Space.x24) {
-                    if detail != nil || adding {
-                        Button {
-                            back()
-                        } label: {
-                            Label("Providers", systemImage: "chevron.left")
-                        }
-                        .buttonStyle(.plain).keyboardShortcut(.cancelAction)
+        VStack(alignment: .leading, spacing: Look.Space.x4) {
+            HStack {
+                PageTitle(title: "Models")
+                Spacer()
+                Menu {
+                    ForEach(defaults, id: \.self) { provider in
+                        Button(settings.title(provider)) { navigation.push(.defaults(provider)) }
                     }
-                    if let detail {
-                        ConnectionDetail(model: model, item: detail) {
-                            if let item = $0 { self.detail = item } else { back() }
-                        }
-                        .id(detail)
-                    } else if adding {
-                        PageTitle(title: "Add connection")
-                        connections(
-                            settings.all.filter { item in
-                                if case .chatGPT(.some) = item { return false }
-                                return item != .local && (item != .exa || model.assistantMayAct)
-                            }, catalog: true)
-                    } else {
-                        defaults
-                        VStack(alignment: .leading, spacing: Look.Space.x8) {
-                            SectionTitle("Connections")
-                            connections(settings.configured, catalog: false)
-                        }
-                    }
+                } label: {
+                    HStack(spacing: Look.Space.x8) {
+                        Text("Use defaults from…")
+                        Image(systemName: "chevron.down").font(Look.caption)
+                    }.glassControl()
                 }
-                .frame(maxWidth: Look.pageWidth, alignment: .leading)
-                .padding(.horizontal, inset).padding(.top, Look.titleRow + Look.Space.x8).padding(
-                    .bottom, Look.Space.x24
-                )
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                .accessibilityLabel("Use defaults from a provider")
             }
-            .id(detail?.name ?? (adding ? "add" : "providers"))
-            .onAppear {
-                guard detail == nil, !adding, let returnTo else { return }
-                let target: Control
-                if case .connection(let item) = returnTo, !settings.configured.contains(item) {
-                    target = .add
-                } else {
-                    target = returnTo
-                }
-                focused = target
-                keyboardFocus = target
-                self.returnTo = nil
-            }
-        }
-        .background(Look.surface)
-        .toolbar { ToolbarSteady() }
-    }
-
-    private func back() {
-        detail = nil
-        adding = false
-    }
-
-    private var defaults: some View {
-        VStack(alignment: .leading, spacing: Look.Space.x8) {
-            SectionTitle("Defaults")
-            ProviderCard {
+            VStack(spacing: 0) {
                 ForEach(ProviderTask.allCases, id: \.self) { task in
-                    if task != .assistant { Hairline() }
-                    ProviderModelMenu(
-                        model: model, task: task, items: choices(task),
-                        open: { item in
-                            returnTo = .task(task)
-                            if let item { detail = item } else { adding = true }
-                        }
-                    ) {
-                        DefaultLabel(model: model, task: task)
-                    }
-                    .focused($keyboardFocus, equals: .task(task))
-                    .accessibilityFocused($focused, equals: .task(task))
-                    .accessibilityLabel(task.rawValue)
-                    .accessibilityValue(summary(model, task))
-                    .help(summary(model, task))
+                    taskRow(task)
                 }
             }
-            Label("Speech recognition runs on this Mac.", systemImage: "mic")
-                .font(Look.callout).foregroundStyle(Look.quiet)
-                .padding(.leading, Look.Row.inset)
         }
-    }
-
-    private func choices(_ task: ProviderTask) -> [ProviderItem] {
-        switch task {
-        case .assistant:
-            return settings.configured.filter { $0.cloud != nil } + [.local]
-        case .cleanup:
-            return CleanupProvider.all.filter {
-                settings.hasKey(.api($0)) || $0.editableAddress || $0 == model.cleanup.provider
+        VStack(alignment: .leading, spacing: Look.Space.x4) {
+            HStack {
+                Text("Providers").font(Look.sectionLabel).foregroundStyle(Look.windowHint).accessibilityAddTraits(
+                    .isHeader)
+                Spacer()
+                Button("Add provider…") { navigation.push(.add(nil)) }.settingsLink()
             }
-            .map(ProviderItem.api)
-        case .voice: return settings.hasKey(.fish) ? [.local, .fish] : [.local]
+            VStack(spacing: 0) {
+                ForEach(settings.visibleProviders, id: \.self) { item in
+                    ProviderRow(item: item, detail: status(item)) {
+                        navigation.push(item == .onDevice ? .local : .connection(item))
+                    }
+                }
+            }
+        }
+        HStack(spacing: Look.Space.x8) {
+            Button("Shortcuts") { navigation.push(.shortcuts) }.settingsLink()
+            Text("·").foregroundStyle(Look.windowHint).accessibilityHidden(true)
+            Button("Updates") { navigation.push(.updates) }.settingsLink()
+        }
+        if let active = model.library.active {
+            Button {
+                navigation.push(.local)
+            } label: {
+                Label("Downloading " + active.name, systemImage: "arrow.down.circle")
+            }.settingsLink()
+        }
+        if let failure = model.speechModels.failure { Text(failure).settingsNote() }
+    }
+
+    private var defaults: [ProviderItem] {
+        let featured = settings.visibleProviders.filter { $0.cloud == .chatGPT }
+        let others = settings.visibleProviders.filter {
+            $0 != .onDevice && $0.cloud != .chatGPT && !settings.recommended(from: $0).isEmpty
+        }
+        return featured + [.onDevice] + others
+    }
+
+    private func status(_ item: ProviderItem) -> String {
+        if item == .onDevice { return "On this Mac" }
+        if item == .chatGPT(nil) { return "Connect…" }
+        if let profile = settings.profile(item) {
+            return settings.accountLabel(profile) + " · " + settings.status(item)
+        }
+        return settings.status(item)
+    }
+
+    private func taskRow(_ task: ProviderTask) -> some View {
+        let choice = model.current(task)
+        let item = task == .assistant ? model.assistant.selectedItem : choice.item
+        let title =
+            item?.cloud == .chatGPT && settings.assistant.chatGPTIDs.count == 1 ? "ChatGPT" : settings.title(item)
+        let problem = settings.problem(for: task)
+        let name = problem ?? settings.label(choice)
+        return SettingsRow {
+            navigation.push(.task(task))
+        } label: {
+            Text(task.rawValue).font(Look.rowTitle).fixedSize()
+            Spacer(minLength: Look.Space.x8)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Look.Space.x6) {
+                    Text(title).foregroundStyle(Look.windowHint)
+                    if !name.isEmpty {
+                        Text("·").foregroundStyle(Look.windowHint)
+                        Text(name)
+                    }
+                }.fixedSize()
+                VStack(alignment: .trailing, spacing: Look.Space.x2) {
+                    Text(title).foregroundStyle(Look.windowHint).font(Look.callout)
+                    if !name.isEmpty { Text(name) }
+                }.lineLimit(2).truncationMode(.middle)
+            }
+            Image(systemName: "chevron.up.chevron.down").font(Look.caption).foregroundStyle(Look.windowHint)
+        }
+    }
+}
+
+struct SettingsRow<Label: View>: View {
+    let action: () -> Void
+    @ViewBuilder let label: Label
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Look.Space.x8) { label }
+                .frame(maxWidth: .infinity, minHeight: Look.Row.regular + Look.Space.x8, alignment: .leading)
+                .contentShape(.rect)
+                .background(hovered ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        Hairline()
+    }
+}
+
+struct ProviderRow: View {
+    let item: ProviderItem
+    let detail: String
+    let action: () -> Void
+
+    var body: some View {
+        SettingsRow(action: action) {
+            ProviderMark(item: item)
+            Text(item.name).font(Look.rowTitle)
+            Spacer(minLength: Look.Space.x4)
+            Text(detail).font(Look.callout).foregroundStyle(Look.windowHint)
+                .lineLimit(2).truncationMode(.middle).multilineTextAlignment(.trailing)
+            Image(systemName: "chevron.right").font(Look.caption).foregroundStyle(Look.windowHint)
+        }
+    }
+}
+
+struct AddProvider: View {
+    let model: AppModel
+    let task: ProviderTask?
+    private var navigation: SettingsNavigation { MainWindow.settings }
+
+    var body: some View {
+        PageTitle(title: "Other providers")
+        let items = model.providers.all.filter(eligible)
+        let accounts = items.filter { !$0.isServer }
+        let servers = items.filter(\.isServer)
+        if !accounts.isEmpty { section("Accounts", accounts) }
+        if !AssistantSettings.Cloud.available.contains(.chatGPT), task == nil || task == .assistant || task == .cleanup
+        {
+            Text("ChatGPT plan sign-in is unavailable in this build. OpenAI API uses a separate key.").settingsNote()
+        }
+        if !servers.isEmpty {
+            section("Optional servers", servers)
+            Text("Local models work without a separate server.").settingsNote()
         }
     }
 
-    private func connections(_ items: [ProviderItem], catalog: Bool) -> some View {
-        ProviderCard {
+    private func eligible(_ item: ProviderItem) -> Bool {
+        if case .chatGPT(.some) = item { return false }
+        if item == .exa { return task == nil && (model.assistantMayAct || model.providers.hasKey(.exa)) }
+        if let task, !item.supports(task) { return false }
+        return item != .onDevice
+    }
+
+    private func section(_ title: String, _ items: [ProviderItem]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(Look.sectionLabel).foregroundStyle(Look.windowHint)
             ForEach(items, id: \.self) { item in
-                if item != items.first { Hairline() }
-                Button {
-                    if !catalog { returnTo = .connection(item) }
-                    detail = item
-                } label: {
-                    HStack(spacing: Look.Space.x12) {
-                        ProviderMark(item: item)
-                        let name = catalog ? item.name : settings.title(item)
-                        Text(name).lineLimit(1).truncationMode(.middle).help(name)
-                        Spacer(minLength: 0)
-                        if catalog {
-                            Text(item.purpose).foregroundStyle(Look.quiet).font(.callout)
-                        } else {
-                            ConnectionStatus(settings: settings, item: item)
-                        }
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Look.quiet)
-                            .accessibilityHidden(true)
+                ProviderRow(item: item, detail: detail(item)) {
+                    if item == .local {
+                        navigation.push(.editor(.assistant, .local))
+                    } else {
+                        navigation.push(.connection(item))
                     }
-                    .frame(minHeight: Look.Row.regular).contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .accessibilityFocused($focused, equals: .connection(item))
-                .focused($keyboardFocus, equals: .connection(item))
-            }
-            if !catalog {
-                if !items.isEmpty { Hairline() }
-                Button {
-                    returnTo = .add
-                    adding = true
-                } label: {
-                    HStack(spacing: Look.Space.x12) {
-                        Image(systemName: "plus").frame(width: 24).foregroundStyle(Look.quiet).accessibilityHidden(true)
-                        Text("Add connection…").foregroundStyle(Look.accentText)
-                        Spacer()
-                    }.frame(minHeight: Look.Row.regular).contentShape(.rect)
-                }.buttonStyle(.plain)
-                    .accessibilityFocused($focused, equals: .add)
-                    .focused($keyboardFocus, equals: .add)
             }
         }
+    }
+
+    private func detail(_ item: ProviderItem) -> String {
+        if item == .chatGPT(nil) {
+            return model.assistant.chatGPTIDs.isEmpty ? "Use your plan" : "Add another account"
+        }
+        if model.providers.configured.contains(item) || item.agent { return model.providers.status(item) }
+        return item.purpose
+    }
+}
+
+extension View {
+    func settingsLink() -> some View {
+        buttonStyle(.plain).foregroundStyle(Look.windowLink).frame(minHeight: Look.hitTarget)
     }
 }
 
 extension ProviderItem {
-    var purpose: String {
-        switch self {
-        case .api(.anthropic), .api(.openAI): "Assistant, Cleanup"
-        case .api: "Cleanup"
-        case .fish: "Voice"
-        case .exa: "Web search"
-        default: "Assistant"
-        }
+    var isServer: Bool {
+        if case .api(let provider) = self { return provider.editableAddress }
+        return self == .local
     }
-}
 
-struct ProviderCard<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, Look.Row.inset)
-            .background(Look.hover, in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
+    var purpose: String {
+        if self == .exa { return "Web search" }
+        return ProviderTask.allCases.filter(supports).map(\.rawValue).joined(separator: ", ")
     }
 }
 
@@ -192,89 +223,8 @@ struct ConnectionStatus: View {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Look.warning).accessibilityHidden(
                     true)
             }
-            Text(settings.status(item)).foregroundStyle(Look.quiet)
+            Text(settings.status(item)).foregroundStyle(Look.windowHint)
         }
-        .font(.callout).fixedSize(horizontal: false, vertical: true).layoutPriority(1)
-    }
-}
-
-private extension ProviderSettings {
-    func defaultIssue(_ task: ProviderTask, item: ProviderItem) -> String? {
-        if task == .voice && item == .local { return nil }
-        let issue = problem(item)
-        if task == .cleanup && issue != "Key rejected" && issue != "Not connected" && issue != "Server unavailable" {
-            return nil
-        }
-        return issue
-    }
-}
-
-@MainActor private func summary(_ model: AppModel, _ task: ProviderTask) -> String {
-    let settings = model.providers
-    let selected = settings.current(task)
-    let item = task == .assistant ? model.assistant.selectedItem : selected.item
-    return [settings.title(item), settings.label(selected), item.flatMap { settings.defaultIssue(task, item: $0) }]
-        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-}
-
-struct ProviderSummary: View {
-    let model: AppModel
-    let task: ProviderTask
-    let open: () -> Void
-
-    var body: some View {
-        LabeledContent(task.rawValue) {
-            Button(action: open) {
-                HStack {
-                    Text(summary(model, task)).lineLimit(1).truncationMode(.middle)
-                    Image(systemName: "chevron.right")
-                }
-            }.buttonStyle(.link).help("Change in Providers")
-        }
-    }
-}
-
-private struct DefaultLabel: View {
-    let model: AppModel
-    let task: ProviderTask
-
-    var body: some View {
-        let settings = model.providers
-        let selected = settings.current(task)
-        let item = task == .assistant ? model.assistant.selectedItem : selected.item
-        HStack(spacing: Look.Space.x12) {
-            Text(task.rawValue).frame(minWidth: 76, alignment: .leading).fixedSize()
-            if let item {
-                ProviderMark(item: item)
-                VStack(alignment: .leading, spacing: Look.Space.x2) {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Look.Space.x8) {
-                            Text(settings.title(item)).fixedSize()
-                            Spacer(minLength: 0)
-                            Text(settings.label(selected)).foregroundStyle(Look.quiet).fixedSize()
-                        }
-                        VStack(alignment: .leading, spacing: Look.Space.x2) {
-                            Text(settings.title(item))
-                            Text(settings.label(selected)).foregroundStyle(Look.quiet)
-                        }
-                        .lineLimit(nil)
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if settings.defaultIssue(task, item: item) != nil {
-                        ConnectionStatus(settings: settings, item: item)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Spacer()
-                Text("Off").foregroundStyle(Look.quiet)
-            }
-            Image(systemName: "chevron.up.chevron.down").font(.caption2.bold())
-                .frame(width: 19, height: 19).background(Look.hover, in: Circle())
-        }
-        .foregroundStyle(Look.ink)
-        .padding(.vertical, 6)
-        .frame(minHeight: Look.Row.regular)
-        .contentShape(.rect)
+        .font(Look.callout).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.trailing)
     }
 }

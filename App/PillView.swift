@@ -16,6 +16,7 @@ struct PillView: View {
             Spacer(minLength: 0)
             capsule.padding(.bottom, Pill.shadowRoom)
         }
+        .font(Look.body)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -164,7 +165,7 @@ private struct ProblemFace: View {
             if let fix = problem.fix {
                 Button(action: model.fix) {
                     Text(fix.label)
-                        .font(Look.callout.weight(.medium))
+                        .font(Look.label)
                         .foregroundStyle(.black)
                         .padding(.horizontal, PillInset.buttonText)
                         .frame(height: 22)
@@ -200,7 +201,7 @@ private struct DownloadFace: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(download.message)
-                .font(Look.callout.monospacedDigit())
+                .font(Look.callout, tabular: true)
                 .foregroundStyle(.white.opacity(0.85))
             if case .downloading(let fraction) = download {
                 let done = min(1, max(0, fraction))

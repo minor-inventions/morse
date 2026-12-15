@@ -54,8 +54,7 @@ final class AppModel {
     /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
     /// macOS then hides key presses from Morse, so the pill shows a lock.
     var blockedBy: String?
-    /// Opens the Settings window on a page, or where it was left. Set by the menu bar
-    /// label, which can open windows.
+    /// Shows Settings in the main window. Set by the menu bar label, which can open windows.
     @ObservationIgnored var openSettings: (SettingsView.Section?) -> Void = { _ in }
     /// Opens the main window where it was left. Set the same way; opening Morse again
     /// from Finder, Spotlight or the Dock calls it (`AppDelegate`).
@@ -134,7 +133,8 @@ final class AppModel {
 
     let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: SpeechEngines.loader)
     // Snapshots copy preferences, but must never resolve user account IDs to a real email or credential.
-    let providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys)
+    let providers: ProviderSettings
+    let library: LocalLibrary
     var cleanup: CleanupSettings { providers.cleanup }
     var assistant: AssistantSettings { providers.assistant }
     let keyMonitor = KeyMonitor()
@@ -291,6 +291,9 @@ final class AppModel {
     var bargeIn: Task<Void, Never>?
 
     init() {
+        let text = DownloadedText()
+        library = LocalLibrary(text: text)
+        providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keys = dictation
         askKeys = Self.loadAskKeys(dictation: dictation)

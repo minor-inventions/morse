@@ -1,4 +1,5 @@
 import MorseModels
+import MorseSpeech
 import SwiftUI
 
 extension AppModel {
@@ -20,13 +21,12 @@ struct AssistantSwitchRow: View {
         if !items.isEmpty, let choice = model.assistant.selection {
             let item = choice.connection.item
             let value = settings.title(item) + " · " + settings.label(.assistant(choice))
-            ProviderModelMenu(model: model, task: .assistant, items: items, open: nil) {
+            ProviderModelMenu(model: model, items: items) {
                 HStack(spacing: Look.Space.x8) {
                     Text("Assistant").fixedSize()
                     Spacer(minLength: 0)
-                    ProviderMark(item: item, size: 17)
                     Text(value).lineLimit(1).truncationMode(.middle).foregroundStyle(Look.quiet)
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Look.quiet)
+                    Image(systemName: "chevron.right").font(Look.caption).foregroundStyle(Look.quiet)
                 }
                 .padding(.horizontal, Look.Row.inset).frame(height: Look.Row.compact)
                 .background(

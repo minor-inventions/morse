@@ -68,6 +68,12 @@ The dictation proposals cover [starter phrases and cleanup](adr/0049-starter-phr
 and [local recording trials](adr/0051-local-dictation-trials.md).
 The [assistant provider proposal](adr/0052-choose-an-assistant-model-by-connection-and-mode.md)
 explains model selection, ChatGPT sign-in and how Morse keeps accounts separate.
+[Models by task](adr/0077-choose-models-by-task-and-clean-text-with-a-chat.md)
+covers plan cleanup, local models, downloads and sign-in checks.
+[One glass window](adr/0074-one-glass-morse-window-for-history-and-settings.md)
+covers Settings, the sidebar and the menu bar commands.
+[Allo in Morse](adr/0076-use-allo-throughout-morse.md) covers the bundled
+fonts and how dictations preserve typed characters.
 The [Antigravity proposal](adr/0053-ask-an-installed-antigravity-agent-by-voice.md)
 explains which text goes to the CLI and how its history differs from Morse history.
 The [Claude Code proposal](adr/0054-ask-the-installed-claude-code-agent-by-voice.md)

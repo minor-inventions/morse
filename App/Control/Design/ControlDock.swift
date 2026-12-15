@@ -13,6 +13,7 @@ struct ControlDock: View {
 
     var body: some View {
         content
+            .font(Look.body)
             .fixedSize()
             .onGeometryChange(for: CGSize.self) {
                 $0.size

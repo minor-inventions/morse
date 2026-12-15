@@ -66,7 +66,7 @@ final class GuidancePanel {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .foregroundStyle(label)
-                .fontWeight(.semibold)
+                .font(Look.bodyStrong)
                 .padding(.horizontal, 14).frame(height: 30)
                 .background(action, in: Capsule())
                 .contentShape(Capsule())
@@ -107,7 +107,7 @@ final class GuidancePanel {
                         HStack(spacing: 0) {
                             arrow("chevron.left", .back)
                                 .disabled(index == 0).accessibilityLabel("Previous diagram step")
-                            Text("\(index + 1) of \(state.count)").monospacedDigit()
+                            Text("\(index + 1) of \(state.count)").font(Look.bodyMedium, tabular: true)
                             arrow("chevron.right", .next)
                                 .disabled(index + 1 >= state.count).accessibilityLabel("Next diagram step")
                         }
@@ -136,7 +136,7 @@ final class GuidancePanel {
                 }
             }
             .buttonStyle(.plain)
-            .font(.body.weight(.medium))
+            .font(Look.bodyMedium)
             .controlSize(.regular)
             .foregroundStyle(.primary)
             // Keep the controls active while the guided app has keyboard focus.
@@ -160,7 +160,7 @@ final class GuidancePanel {
                     .buttonStyle(Primary())
                     .help("Keep this step on screen. Each check shares one fresh window with your assistant.")
             case .waiting:
-                Text(state.message ?? "Step \(guide.step)").monospacedDigit().padding(.trailing, 5)
+                Text(state.message ?? "Step \(guide.step)").font(Look.bodyMedium, tabular: true).padding(.trailing, 5)
                 Button("Check step") { action(.check) }
                     .buttonStyle(Primary())
                     .help("Share the current window once to check what changed")
@@ -176,7 +176,7 @@ final class GuidancePanel {
                     .buttonStyle(Primary())
                     .help("Share this front window with your assistant and continue the walkthrough here")
             case .checking:
-                Text("Checking step \(guide.step)…")
+                Text("Checking step \(guide.step)…").font(Look.bodyMedium, tabular: true)
             case .finished:
                 Label("Walkthrough complete", systemImage: "checkmark.circle")
             }

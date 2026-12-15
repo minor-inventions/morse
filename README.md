@@ -50,7 +50,7 @@ brew install --cask minor-inventions/tap/morse
 You need macOS 15 (Sequoia) or later on Apple Silicon. On first launch Morse downloads its
 speech model (Parakeet Clean, about 440 MB) and walks you through setup. It checks for
 updates about once a day and asks before installing one. To get betas, turn on **Get beta
-updates** in the menu bar ([how](docs/guide.md#beta-updates)).
+updates** under **Settings → Updates** ([how](docs/guide.md#beta-updates)).
 
 Setup asks for two permissions:
 
@@ -92,9 +92,10 @@ choose **Fix a Word…** to correct one.
 the default. Cohere Nano (a 570 MB download, only if you pick it) keeps up better when you
 talk fast. Parakeet Ultra is there on trial.
 
-**Cleanup, if you want it.** Off by default. Turn it on and a model of your choice
-(Anthropic, OpenAI, OpenRouter, Gemini, Groq, or Ollama or LM Studio on your Mac) fixes
-grammar and cuts repeats. If the reply is slow, or changes a number, a "without" or a
+**Cleanup, if you want it.** Off by default. In **Settings → Cleanup**, choose Apple
+Intelligence where available, download Qwen3 (about 926 MB), or connect a provider.
+In local builds you can [use your ChatGPT plan](docs/guide.md#providers-and-cleanup)
+without an API key. If the reply is slow or changes a number, a "without" or a
 file name, Morse pastes what you said instead.
 
 **Ask about the screen.** Off until you pick an assistant. Press ⌥⇧Space and ask; Morse
@@ -148,6 +149,7 @@ Morse goes online for these, and nothing else:
 - Downloading models, each pinned to a fixed version on Hugging Face and checked against
   hashes built into the app.
 - A daily update check.
+- Provider sign-in and fetching the models available to your account.
 - Features you turn on, sent only to the provider you picked: cleanup (the text), the
   assistant (your question and the window's text, plus a picture if you allow it), a cloud
   voice, web search, and sharing a task with an assistant from Control.
@@ -195,8 +197,12 @@ Found a security problem? Please don't open an issue. See [SECURITY.md](SECURITY
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Provider marks belong to their owners and aren't covered by the
-MIT license; Morse bundles the icons to identify each provider.
+Morse’s code uses the [MIT license](LICENSE). Provider marks belong to their
+respective owners and are excluded from the MIT license. Morse bundles the icons locally for identification.
+
+Morse includes [Allo 1.2.5](https://github.com/joshpuckett/allo/releases/tag/v1.2.5)
+by Josh Puckett under the [SIL Open Font License 1.1](App/Fonts/OFL.txt).
+You don’t need to install the font. Code and diffs keep their fixed-width type.
 
 ## Acknowledgements
 
@@ -205,6 +211,8 @@ Morse runs on other people's models and code:
 - [Parakeet](https://huggingface.co/FluidInference/bark-3.0-coreml) speech models in
   FluidInference's Core ML builds (CC-BY-4.0), run through
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache-2.0).
+- [Qwen3 1.7B](https://huggingface.co/Qwen/Qwen3-1.7B-MLX-4bit), run locally through
+  [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for optional cleanup and spoken questions.
 - [Cohere Transcribe Nano](https://huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit)
   (Apache-2.0), run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).

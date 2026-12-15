@@ -1,4 +1,5 @@
 import AppKit
+import MorseOverlay
 import SwiftUI
 
 /// Keep the field editor, accessibility edits and the review button on the
@@ -14,7 +15,7 @@ struct ControlCommandField: NSViewRepresentable {
         field.focusRingType = .none
         field.usesSingleLineMode = true
         field.lineBreakMode = .byTruncatingTail
-        field.font = .preferredFont(forTextStyle: .title3)
+        field.font = MorseTypeface.font(size: NSFont.preferredFont(forTextStyle: .title3).pointSize)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setAccessibilityLabel("Command")

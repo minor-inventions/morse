@@ -25,7 +25,7 @@ struct ReviewTests: View {
                                 ? "This change hasn’t been tested yet."
                                 : "Run once before the edit to catch new failures after it.")
                         Text("Test output stays on this Mac. Only run projects you trust.")
-                            .font(.callout).foregroundStyle(Look.quiet)
+                            .font(Look.callout).foregroundStyle(Look.quiet)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -60,15 +60,15 @@ struct ReviewTests: View {
             } icon: {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             }
-            .font(.headline)
+            .font(Look.bodyStrong)
         }
         let ordered = new + report.failures.filter { !new.contains($0) }
         ForEach(Array(ordered.enumerated()), id: \.offset) { _, failure in
             VStack(alignment: .leading, spacing: 6) {
                 if new.contains(failure) {
-                    Text("New failure since the edit").font(.callout.bold()).foregroundStyle(Look.ink)
+                    Text("New failure since the edit").font(Look.calloutBold).foregroundStyle(Look.ink)
                 }
-                Text(verbatim: failure.name).font(.headline).textSelection(.enabled)
+                Text(verbatim: failure.name).font(Look.bodyStrong).textSelection(.enabled)
                 if let comparison = failure.comparison {
                     HStack(spacing: 22) {
                         value("Expected", comparison.expected)
@@ -105,8 +105,8 @@ struct ReviewTests: View {
 
     private func value(_ caption: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(caption).font(.callout).foregroundStyle(Look.quiet)
-            Text(value).font(.title2.weight(.semibold).monospacedDigit())
+            Text(caption).font(Look.callout).foregroundStyle(Look.quiet)
+            Text(value).font(Look.pageTitle, tabular: true)
         }
     }
 

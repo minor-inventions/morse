@@ -30,7 +30,7 @@ extension AppModel {
             let firstText = run.firstText.map { "\($0.milliseconds)" } ?? "-"
             let why = signals.sorted().map(\.rawValue).joined(separator: ", ")
             log.info(
-                "cleaned up by \(self.cleanup.provider?.id ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms, first text \(firstText, privacy: .public) ms, backup \(String(describing: run.backup), privacy: .public), sent for \(why, privacy: .public)"
+                "cleaned up by \(self.cleanup.source?.name ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms, first text \(firstText, privacy: .public) ms, backup \(String(describing: run.backup), privacy: .public), sent for \(why, privacy: .public)"
             )
         case .notNeeded:
             summary += ", nothing to clean up"
@@ -44,7 +44,7 @@ extension AppModel {
                 summary = error.message(provider: cleanup.destination)
             }
             log.error(
-                "cleanup by \(self.cleanup.provider?.id ?? "none", privacy: .public) failed: \(String(describing: error), privacy: .public), backup \(backupSent ? "sent" : "not sent", privacy: .public)"
+                "cleanup by \(self.cleanup.source?.name ?? "none", privacy: .public) failed: \(String(describing: error), privacy: .public), backup \(backupSent ? "sent" : "not sent", privacy: .public)"
             )
         case nil: break
         }

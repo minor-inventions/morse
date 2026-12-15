@@ -32,7 +32,8 @@ package final class AgentProcess {
     }
 
     package static func run<Result: Sendable>(
-        on queue: DispatchQueue, timeout: TimeInterval, launch: @escaping @Sendable (URL) throws -> Process,
+        on queue: DispatchQueue, timeout: TimeInterval, statusOnStandardError: Bool = false,
+        launch: @escaping @Sendable (URL) throws -> Process,
         _ action: @escaping @Sendable (AgentProcess, URL) throws -> Result
     ) async throws -> Result {
         let job = AgentJob()
@@ -50,7 +51,8 @@ package final class AgentProcess {
                                     attributes: [.posixPermissions: 0o700])
                                 defer { try? manager.removeItem(at: workspace) }
                                 let process = try launch(workspace)
-                                let pipe = try AgentProcess(process, job: job, timeout: timeout)
+                                let pipe = try AgentProcess(
+                                    process, job: job, timeout: timeout, statusOnStandardError: statusOnStandardError)
                                 defer { pipe.close() }
                                 return try action(pipe, workspace)
                             } catch {
@@ -78,13 +80,17 @@ package final class AgentProcess {
     private var deadline: ContinuousClock.Instant
     private var pending = Data()
 
-    private init(_ child: Process, job: AgentJob, timeout: TimeInterval) throws {
+    private init(_ child: Process, job: AgentJob, timeout: TimeInterval, statusOnStandardError: Bool = false) throws {
         self.child = child
         self.job = job
         deadline = .now + .seconds(timeout)
         child.standardInput = input
         child.standardOutput = output
-        child.standardError = FileHandle.nullDevice
+        if statusOnStandardError {
+            child.standardError = output
+        } else {
+            child.standardError = FileHandle.nullDevice
+        }
         let writer = input.fileHandleForWriting.fileDescriptor
         #if os(macOS)
             guard fcntl(writer, F_SETNOSIGPIPE, 1) == 0 else { throw AssistantError.unreachable }
@@ -105,6 +111,17 @@ package final class AgentProcess {
         try job.check()
         guard child.isRunning else { throw AssistantError.cutOff }
         deadline = .now + .seconds(timeout)
+    }
+
+    /// Login probes use the exit status and, for Codex, the authentication method.
+    func exitedSuccessfully() throws -> Bool {
+        try? input.fileHandleForWriting.close()
+        while child.isRunning {
+            try job.check()
+            guard ContinuousClock.now < deadline else { throw AssistantError.timeout }
+            Thread.sleep(forTimeInterval: 0.04)
+        }
+        return child.terminationReason == .exit && child.terminationStatus == 0
     }
 
     package func close() {

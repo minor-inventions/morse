@@ -15,48 +15,56 @@ struct PageTitle: View {
     }
 }
 
-/// A window's sidebar and page on one surface, split by a hairline that runs the full height
-/// (ADR 0063). The main window reserves its own line for the wordmark.
+/// A single inset sidebar above the material shared by every page (ADR 0074).
 struct SidebarLayout<Sidebar: View, Page: View>: View {
-    /// The page's name, or nil for a page that draws its own `PageBar` with controls.
-    let title: String?
-    let appName: String
-    var showsMark = false
+    let selection: MainView.Page
+    let copied: Bool
     @ViewBuilder let sidebar: Sidebar
     @ViewBuilder let page: Page
+    @State private var gaze = SidebarGaze()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appearsActive) private var active
 
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: Look.Space.x6) {
-                    if showsMark { Mark.idle.view(height: Look.Space.x16).accessibilityHidden(true) }
-                    Text(appName).font(showsMark ? Look.display : Look.barTitle)
+                HStack(spacing: Look.Space.x8) {
+                    SidebarCompanion(gaze: gaze, selection: selection, copied: copied)
+                    Text("Morse").tracking(Look.displayTracking).font(Look.wordmark)
                 }
                 .foregroundStyle(Look.ink)
-                .padding(.leading, showsMark ? Look.Space.x20 : Look.windowButtonsWidth)
-                .frame(height: showsMark ? Look.Space.x32 : Look.titleRow)
-                .padding(.top, showsMark ? Look.titleRow : 0)
-                .padding(.bottom, showsMark ? Look.Space.x12 : 0)
+                .padding(.leading, Look.Space.x16 + Look.Space.x2)
+                .frame(minHeight: Look.Row.navigation)
+                .padding(.top, Look.titleRow - Look.Row.inset)
+                .padding(.bottom, Look.Row.inset)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 sidebar
             }
-            .frame(width: Look.sidebarWidth, alignment: .leading)
             .frame(maxHeight: .infinity, alignment: .top)
-            VerticalHairline()
+            .sidebarGlass()
+            .frame(width: Look.sidebarWidth, alignment: .leading)
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .overlay(alignment: .topLeading) {
-                    if let title {
+                    if selection == .words {
                         GeometryReader { space in
-                            PageBar(title: title, leading: Look.inset(for: space.size.width)) { EmptyView() }
+                            PageBar(title: selection.title, leading: Look.inset(for: space.size.width)) { EmptyView() }
                         }
                         .frame(height: Look.titleRow)
                         .allowsHitTesting(false)
                     }
                 }
         }
-        .background(Look.surface)
+        .background(WindowGlass())
+        .coordinateSpace(name: SidebarGaze.space)
+        .onContinuousHover { phase in
+            if active && !reduceMotion { gaze.follow(phase) }
+        }
+        .onChange(of: active && !reduceMotion) { _, enabled in
+            if !enabled { gaze.follow(.ended) }
+        }
+        .onDisappear { gaze.follow(.ended) }
         .ignoresSafeArea(.container, edges: .top)
         .toolbarBackground(.hidden, for: .windowToolbar)
     }
@@ -80,7 +88,7 @@ struct PageBar<Controls: View>: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .menuStyle(.button)
-                .foregroundStyle(Look.quiet)
+                .foregroundStyle(Look.windowHint)
                 .frame(minWidth: Look.hitTarget, minHeight: Look.hitTarget)
         }
         .padding(.leading, leading)
@@ -111,24 +119,34 @@ struct SidebarButton: View {
     let title: String
     let symbol: String
     let selected: Bool
+    var shortcut: String?
     let action: () -> Void
     @State private var hovered = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Button(action: action) {
-            Label {
+            HStack(spacing: Look.Space.x12) {
+                Image(systemName: symbol)
+                    .font(selected ? Look.readingMedium : Look.reading)
+                    .frame(width: Look.Space.x16 + Look.Space.x2)
+                    .accessibilityHidden(true)
                 Text(title).lineLimit(1)
-            } icon: {
-                Image(systemName: symbol).frame(width: Look.Space.x16 + Look.Space.x2)
+                if let shortcut {
+                    Spacer(minLength: 0)
+                    Text(shortcut).font(Look.callout).foregroundStyle(Look.windowHint).accessibilityHidden(true)
+                }
             }
-            .fontWeight(selected ? .medium : .regular)
-            .foregroundStyle(selected ? Look.ink : Look.quiet)
-            .padding(.horizontal, Look.Space.x8)
+            .font(selected ? Look.currentPage : Look.navigation)
+            .foregroundStyle(selected ? Look.ink : Look.windowHint)
+            .padding(.horizontal, Look.Space.x12)
             .frame(maxWidth: .infinity, minHeight: Look.Row.navigation, alignment: .leading)
-            .background(
-                selected ? Look.selected : hovered ? Look.hover : Color.clear,
-                in: .rect(cornerRadius: Look.Radius.sm)
-            )
+            .background(selected ? Look.selectedPage : hovered ? Look.hover : Color.clear, in: Capsule())
+            .overlay {
+                if selected && contrast == .increased {
+                    Capsule().strokeBorder(Look.quiet).allowsHitTesting(false)
+                }
+            }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -147,7 +165,7 @@ struct SectionLabel: View {
         HStack(spacing: Look.Space.x8) {
             text
                 .font(Look.sectionLabel)
-                .foregroundStyle(Look.quiet)
+                .foregroundStyle(Look.windowHint)
                 .accessibilityAddTraits(.isHeader)
             Hairline()
         }
@@ -191,9 +209,9 @@ extension View {
 
     /// Native form footers default to trailing alignment on the Mac.
     func settingsNote() -> some View {
-        font(.callout)
+        font(Look.callout)
             .lineSpacing(2)
-            .foregroundStyle(Look.quiet)
+            .foregroundStyle(Look.windowHint)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -258,8 +276,9 @@ struct KeyCap: View {
 
     var body: some View {
         Text(label)
-            .padding(.horizontal, Look.Space.x8)
-            .padding(.vertical, 1)  // the cap hugs the text, like a key
+            .padding(.horizontal, Look.Row.inset)
+            .padding(.top, Look.Space.x2)
+            .padding(.bottom, Look.Space.x4)
             .background(Look.paper2, in: .rect(cornerRadius: Look.Radius.sm))
             .overlay {
                 RoundedRectangle(cornerRadius: Look.Radius.sm)
@@ -269,7 +288,7 @@ struct KeyCap: View {
                 // The key's front edge.
                 UnevenRoundedRectangle(bottomLeadingRadius: Look.Radius.sm, bottomTrailingRadius: Look.Radius.sm)
                     .fill(Look.rule)
-                    .frame(height: 2)
+                    .frame(height: Look.Space.x2)
             }
             .accessibilityLabel(label)
     }

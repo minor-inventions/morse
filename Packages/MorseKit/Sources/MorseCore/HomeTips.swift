@@ -28,7 +28,7 @@ public struct HomeTips: Equatable, Sendable {
     ///   - closed: ids of tips the user closed.
     ///   - hasOwnWords: Dictionary has a word the user added.
     ///   - hasAsked: the user has asked the assistant something.
-    ///   - canAsk: the assistant is on and has a key to ask with.
+    ///   - canAsk: the assistant is on, has an Ask key and supports screen questions.
     public init(closed: Set<String>, hasOwnWords: Bool, hasAsked: Bool, canAsk: Bool) {
         let open = HomeTip.allCases.filter { !closed.contains($0.rawValue) }
         tip = open.first { tip in

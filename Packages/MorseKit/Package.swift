@@ -23,6 +23,9 @@ let package = Package(
         // versions: a model runtime only moves in a PR that measures it again.
         .package(url: "https://github.com/Neywa-Labs/mlx-audio-swift.git", exact: "0.2.2"),
         .package(url: "https://github.com/ml-explore/mlx-swift.git", exact: "0.33.1"),
+        // Shared local text model. The tokenizer already ships with mlx-audio-swift.
+        .package(url: "https://github.com/ml-explore/mlx-swift-lm.git", exact: "3.33.0"),
+        .package(url: "https://github.com/huggingface/swift-transformers.git", exact: "1.4.0"),
     ],
     targets: [
         .target(name: "MorseCore", resources: [.copy("Resources/starter-words.txt")]),
@@ -32,6 +35,9 @@ let package = Package(
             dependencies: [
                 "MorseCore", "MorseModels", .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
+                .product(name: "MLXLLM", package: "mlx-swift-lm"),
+                .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
+                .product(name: "Tokenizers", package: "swift-transformers"),
             ]),
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
         .target(name: "MorseControl", dependencies: ["MorseCore", "MorseContext", "MorseModels"]),

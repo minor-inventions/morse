@@ -36,9 +36,12 @@ struct ShortcutsSettings: View {
             }
             Section {
                 ActionKeys(
-                    keys: $model.askKeys, name: "Ask", monitor: model.keyMonitor, refuse: model.refusal(for: .ask))
+                    keys: $model.askKeys, name: "Ask", monitor: model.keyMonitor, refuse: model.refusal(for: .ask)
+                )
+                .disabled(!model.assistant.isOn)
                 if model.wakeTesting {
                     SwitchRow("Listen for “\(WakeModel.bundled.shown)”", isOn: $model.wakeWord)
+                        .disabled(!model.assistant.isOn)
                 }
             } header: {
                 Text("Assistant")
@@ -52,12 +55,13 @@ struct ShortcutsSettings: View {
                             Text("The orange mic dot stays on while Morse listens for it.")
                         }
                     } else {
-                        Text("Pick a model in Assistant to use these.")
+                        Button("Choose an assistant model…") { MainWindow.settings.push(.task(.assistant)) }
+                            .settingsLink()
+                            .font(Look.body)
                     }
                 }
                 .settingsNote()
             }
-            .disabled(!model.assistant.isOn)
             Section {
                 LabeledContent("Control Mac") {
                     ShortcutField(

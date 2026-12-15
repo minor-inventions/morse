@@ -1,6 +1,6 @@
 ---
 status: superseded
-superseded-by: [0072]
+superseded-by: [0072, 0074]
 date: 2026-12-14
 deciders: [Savi]
 note: "Savi asked to remove the second question dot after seeing it on a woken take."

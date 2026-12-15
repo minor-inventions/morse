@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// A speech model downloaded from one fixed Hugging Face commit, never from `main`, and
+/// A model downloaded from one fixed Hugging Face commit, never from `main`, and
 /// the size and SHA-256 of every file in it, shipped with Morse. A model whose files
 /// don't match is never loaded (docs/adr/0014-pinned-model-downloads.md;
 /// docs/security/threat-model.md, section 5).
@@ -35,8 +35,13 @@ public struct PinnedModel: Sendable, Equatable {
     public static let all: [PinnedModel] = [
         .clean, .verbatim, .multilingual, .wordChecker, .kokoro, .kokoroPronunciation, .phonon, .echoCanceller,
     ]
-    /// Every model Morse downloads itself (`ModelDownload`): Cohere Nano, for MLX.
-    public static let own: [PinnedModel] = [.cohereNano]
+    /// Every model Morse downloads itself (`ModelDownload`): Cohere Nano and Qwen3 for MLX.
+    public static let own: [PinnedModel] = [.cohereNano, .qwen]
+
+    /// Cheap inventory for Settings. Loading still verifies each digest off the main actor.
+    func isPresent(in directory: URL) -> Bool {
+        files.allSatisfy { path, file in Self.size(of: directory.appending(path: path)) == file.size }
+    }
 
     /// The repositories and the commit to download each from, for FluidAudio's
     /// `ModelRegistry.revisionOverrides`.

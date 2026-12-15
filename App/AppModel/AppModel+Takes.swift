@@ -28,7 +28,7 @@ extension AppModel {
         let edges: SpokenEdges?
         let nothingSaid: Bool
         let endedByVoice: Bool
-        private let cleanupChoice: (String?, String, String, Int)?
+        private let cleanupChoice: (ProviderItem?, String, String, Int)?
         private(set) var withheldCleanup = false
 
         init(_ model: AppModel, endedByVoice: Bool) {
@@ -43,13 +43,13 @@ extension AppModel {
             let settings = model.cleanup
             cleanupChoice =
                 settings.enabled
-                ? (settings.provider?.id, settings.model, settings.address, settings.credentialRevision) : nil
+                ? (settings.source, settings.model, settings.address, settings.credentialRevision) : nil
         }
 
         func matchesCleanup(_ settings: CleanupSettings) -> Bool {
             guard settings.enabled, let cleanupChoice else { return false }
             return cleanupChoice == (
-                settings.provider?.id, settings.model, settings.address, settings.credentialRevision
+                settings.source, settings.model, settings.address, settings.credentialRevision
             )
         }
 
@@ -120,12 +120,13 @@ private struct TakeCleanup: Cleanup {
 
 extension AppModel {
     func cleanupForTake(_ job: ReleasedTake) -> (any Cleanup)? {
-        guard job.maySend(cleanup), let provider = cleanup.forDictation else { return nil }
-        return TakeCleanup(provider: provider) { [weak self] in
+        guard job.maySend(cleanup) else { return nil }
+        let allowed: @MainActor @Sendable () -> Bool = { [weak self] in
             guard let self, isCurrent(job) else { return false }
             job.privacy.refresh()
             return job.maySend(cleanup)
         }
+        return TakeCleanup(provider: cleanup.makeCleanup(allowed: allowed), allowed: allowed)
     }
 }
 

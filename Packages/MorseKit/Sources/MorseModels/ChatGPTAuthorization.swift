@@ -11,9 +11,9 @@ public enum ChatGPTError: Error, LocalizedError, Equatable {
         case .invalidCallback: "Couldn’t confirm this sign-in. Start again from Morse."
         case .denied: "ChatGPT sign-in was cancelled."
         case .invalidIdentity: "Couldn’t verify this ChatGPT account. Sign in again."
-        case .signIn: "Sign in to ChatGPT in Assistant settings."
+        case .signIn: "Sign in to ChatGPT in Settings."
         case .permission: "ChatGPT plan access isn’t enabled for this account or workspace."
-        case .usageLimit: "ChatGPT reached a usage limit. Review usage in Assistant settings before resuming."
+        case .usageLimit: "ChatGPT reached a usage limit. Review usage in Settings before resuming."
         case .unavailable: "Couldn’t reach ChatGPT. Try again later."
         case .storage: "Couldn’t update the ChatGPT account in Keychain."
         }

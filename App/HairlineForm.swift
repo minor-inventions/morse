@@ -7,16 +7,24 @@ import SwiftUI
 /// VoiceOver labels and Increase Contrast come from them.
 struct HairlineFormStyle: FormStyle {
     func makeBody(configuration: Configuration) -> some View {
+        GeometryReader { space in
+            // In a short window use the space between sections before shrinking any controls.
+            let gap = space.size.height < 400 ? Look.Space.x16 : Look.Space.x32
+            form(configuration, sectionSpacing: gap)
+        }
+    }
+
+    private func form(_ configuration: Configuration, sectionSpacing: CGFloat) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Look.Space.x32) {
+            VStack(alignment: .leading, spacing: sectionSpacing) {
                 ForEach(sections: configuration.content) { section in
                     VStack(alignment: .leading, spacing: 0) {
                         if !section.header.isEmpty {
                             section.header
-                                .font(Look.sectionLabel)
-                                .foregroundStyle(Look.quiet)
+                                .font(Look.section)
+                                .foregroundStyle(Look.windowHint)
                                 .accessibilityAddTraits(.isHeader)
-                                .padding(.bottom, Look.Space.x4)
+                                .padding(.bottom, Look.Space.x8)
                         }
                         Group(subviews: section.content) { rows in
                             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
