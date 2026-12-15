@@ -14,6 +14,26 @@ import Testing
 struct EchoCancellerTests {
     static let rate = Double(Audio.sampleRate)
 
+    @Test("Both conversation routes can reuse a player after a rate change and a stop")
+    func restartPlayer() throws {
+        let playback = ConversationPlayer()
+        let engine = playback.engine
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 1024)
+        defer { engine.disableManualRenderingMode() }
+        for rate in [24_000.0, 16_000] {
+            #expect(throws: RecorderError.noMicrophone) { try playback.voice(at: rate) }
+            try playback.prepare()
+            let mixer = engine.mainMixerNode
+            mixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { _, _ in }
+            try playback.start(tapping: mixer)
+            let route = try playback.voice(at: rate)
+            #expect(route.format.channelCount == 1 && route.player.outputFormat(forBus: 0).sampleRate == rate)
+            playback.stop()
+            #expect(!engine.isRunning && !playback.isRunning)
+        }
+    }
+
     /// Host time `seconds` after `base`.
     static func host(_ seconds: Double, after base: UInt64 = 1_000_000_000) -> UInt64 {
         base + AVAudioTime.hostTime(forSeconds: seconds)
