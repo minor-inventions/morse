@@ -1,7 +1,7 @@
 # Design system
 
 Morse's look is one set of tokens in `App/Look.swift` and a few shared parts in
-`App/LookParts.swift` (ADR 0061). The reference, with every token's light, dark and Increase
+`App/LookParts.swift` (ADR 0061), on one flat window surface (ADR 0062). The reference, with every token's light, dark and Increase
 Contrast value, the components, the December 2026 audit and each surface drawn before and
 after, is the "Morse design system" artifact:
 https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for access).
@@ -13,9 +13,14 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
   `Look.accent` is a fill for the one action that moves you forward; as text it's
   `Look.accentText`. Problems are `Look.danger`, attention `Look.warning`, passed checks
   `Look.success`. Never a hex value or `.red`.
-- **Type**: `Look.hero`, `display`, `pageTitle`, `section`, `reading`, `body`, `bodyStrong`,
-  `label`, `callout`, `meta`, `caption`, `code`. All are macOS text styles; never
-  `.system(size:)`.
+- **Type**: `Look.hero` (Setup only), `display`, `pageTitle`, `section`, `reading`, `body`,
+  `bodyStrong`, `barTitle` (the window's top row), `label`, `sectionLabel`, `callout`, `meta`,
+  `caption`, `code`. All are macOS text styles; never `.system(size:)`.
+- **Windows**: `SidebarLayout` gives a window its flush 200 pt sidebar, the hairline and the
+  52 pt top row with the app's and the page's names. A page with its own controls passes
+  `title: nil` and draws a `PageBar`; a page with no toolbar items adds `ToolbarSteady()` so
+  the top row keeps its height. Group headers in a list are `SectionLabel`; a side panel
+  sits behind a `VerticalHairline` at `Look.panelWidth`.
 - **Space**: `Look.Space.x2` … `x32` (2, 4, 6, 8, 12, 16, 20, 24, 32). Menu-like rows use
   `Look.Row.inset` (10) and `Look.Row.compact` (28); rows with a subtitle
   `Look.Row.regular` (44).

@@ -8,72 +8,51 @@ import SwiftUI
 struct SettingsView: View {
     let model: AppModel
     @AppStorage(SettingsWindow.pageKey, store: AppDefaults.shared) private var section = Section.shortcuts
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        // Read the window's contrast before the split view creates its own sidebar environment.
-        let opaque = reduceTransparency || contrast == .increased
-        NavigationSplitView {
+        SidebarLayout(title: section.title, appName: "Settings") {
             SettingsSidebar(section: $section)
-                .toolbar(removing: .sidebarToggle)
-                .background(Look.paper.opacity(opaque ? 1 : 0.32))
-                .ignoresSafeArea(.container, edges: .top)
-                .navigationSplitViewColumnWidth(min: 168, ideal: 196, max: 260)
-        } detail: {
-            Group {
-                switch section {
-                case .shortcuts: SettingsPage(section.title) { ShortcutsSettings(model: model) }
-                case .speech: SettingsPage(section.title) { SpeechModelSettings(models: model.speechModels) }
-                case .providers: ProvidersSettingsView(model: model)
-                case .cleanup:
-                    SettingsPage(section.title) { CleanupSettingsView(model: model) { section = .providers } }
-                case .assistant:
-                    SettingsPage(section.title) {
-                        AssistantSettingsView(model: model, settings: model.assistant) { section = .providers }
-                    }
+        } page: {
+            switch section {
+            case .shortcuts: SettingsPage { ShortcutsSettings(model: model) }
+            case .speech: SettingsPage { SpeechModelSettings(models: model.speechModels) }
+            case .providers: ProvidersSettingsView(model: model)
+            case .cleanup:
+                SettingsPage { CleanupSettingsView(model: model) { section = .providers } }
+            case .assistant:
+                SettingsPage {
+                    AssistantSettingsView(model: model, settings: model.assistant) { section = .providers }
                 }
             }
-            .ignoresSafeArea(.container, edges: .top)
-            .navigationTitle(section.title)
-            .toolbar(removing: .title)
         }
+        .navigationTitle(section.title)
+        .toolbar(removing: .title)
         .frame(minWidth: 560, minHeight: 340)
-        .ignoresSafeArea(.container, edges: .top)
-        .toolbarBackground(.hidden, for: .windowToolbar)
         .background(WindowStyle(frameName: "MorseSettingsPages"))
     }
 }
 
-/// Keep settings forms aligned with the History header.
+/// A settings form below the window's top row, which names the page.
 struct SettingsPage<Content: View>: View {
-    let title: String
-    /// Where the title starts: lower in the main window, whose pages have toolbar controls.
-    var top: CGFloat = Look.headerTop
     @ViewBuilder let content: Content
 
-    init(_ title: String, top: CGFloat = Look.headerTop, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.top = top
+    init(@ViewBuilder content: () -> Content) {
         self.content = content()
     }
 
     var body: some View {
         GeometryReader { space in
             let inset = Look.inset(for: space.size.width)
-            VStack(alignment: .leading, spacing: 0) {
-                PageTitle(title: title)
-                    .padding(.horizontal, inset)
-                    .padding(.top, top)
-                content
-                    .scrollContentBackground(.hidden)
-                    .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
-                    .frame(maxWidth: Look.pageWidth + 2 * inset, maxHeight: .infinity, alignment: .topLeading)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            content
+                .scrollContentBackground(.hidden)
+                .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
+                .frame(maxWidth: Look.pageWidth + 2 * inset, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                // A grouped form adds its own inset above the first section.
+                .padding(.top, Look.titleRow - Look.Space.x12)
         }
         .background(Look.surface)
+        .toolbar { ToolbarSteady() }
     }
 }
 

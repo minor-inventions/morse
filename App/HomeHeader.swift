@@ -29,7 +29,7 @@ struct HomeHeader: View {
                 .accessibilityAddTraits(.isHeader)
             } else {
                 Text("Set a key to talk.")
-                    .font(Look.hero)
+                    .font(Look.display)
                     .accessibilityAddTraits(.isHeader)
                 Button("Open Settings…") { SettingsWindow.open(with: openWindow, at: .shortcuts) }
             }
@@ -37,7 +37,7 @@ struct HomeHeader: View {
                 Text(
                     "\(ask.verb) \(Text(ask.key).fontWeight(.semibold).foregroundStyle(Look.ink)) to ask about what's on your screen."
                 )
-                .font(Look.reading)
+                .font(Look.body)
                 .foregroundStyle(Look.quiet)
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -48,7 +48,7 @@ struct HomeHeader: View {
     }
 
     /// The line's style, then smaller ones for a narrow window.
-    static let lineStyles = [Look.hero, Look.display, Look.pageTitle]
+    static let lineStyles = [Look.display, Look.pageTitle, Look.section]
 
     /// The key to name and what to do with it. Talking is held by default; asking is
     /// tapped, so Morse hears when the question ends (ADR 0035).

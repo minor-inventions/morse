@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The column's width, and the narrowest page that still shows it beside the history.
 enum HomeColumn {
-    static let width: CGFloat = 188
-    static let minPageWidth: CGFloat = 660
+    static let width: CGFloat = Look.panelWidth - 2 * Look.Space.x20
+    static let minPageWidth: CGFloat = 480
 }
 
 /// Home's right column: the last 7 days, from the history on this Mac.
@@ -52,8 +52,8 @@ struct HomeWeek<Tip: View>: View {
     private func number(_ value: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value, format: .number)
-                .font(Look.hero)
-                .tracking(Look.heroTracking)
+                .font(Look.display)
+                .tracking(Look.displayTracking)
                 .monospacedDigit()
             Text(label).foregroundStyle(Look.quiet)
         }

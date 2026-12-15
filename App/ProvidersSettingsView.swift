@@ -37,7 +37,6 @@ struct ProvidersSettingsView: View {
                                 return item != .local && (item != .exa || model.assistantMayAct)
                             }, catalog: true)
                     } else {
-                        PageTitle(title: "Providers")
                         defaults
                         VStack(alignment: .leading, spacing: Look.Space.x8) {
                             SectionTitle("Connections")
@@ -46,7 +45,9 @@ struct ProvidersSettingsView: View {
                     }
                 }
                 .frame(maxWidth: Look.pageWidth, alignment: .leading)
-                .padding(.horizontal, inset).padding(.top, Look.headerTop).padding(.bottom, 24)
+                .padding(.horizontal, inset).padding(.top, Look.titleRow + Look.Space.x8).padding(
+                    .bottom, Look.Space.x24
+                )
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .id(detail?.name ?? (adding ? "add" : "providers"))
@@ -64,6 +65,7 @@ struct ProvidersSettingsView: View {
             }
         }
         .background(Look.surface)
+        .toolbar { ToolbarSteady() }
     }
 
     private func back() {
