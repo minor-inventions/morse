@@ -1,6 +1,5 @@
-import AppKit
+import Foundation
 import Observation
-import SwiftUI
 
 /// The bar has no authority to inspect a window. A review carries just one
 /// opaque identifier, so a stale click can't approve the next step.
@@ -86,13 +85,4 @@ final class ControlDisplay {
         levels.removeFirst()
         levels.append(min(1, max(0, value)))
     }
-}
-
-struct ControlPalette {
-    let dark: Bool
-    var surface: Color { Look.paper }
-    var ink: Color { Look.ink }
-    var muted: Color { Look.ink.opacity(0.85) }
-    var record: Color { Look.recording }
-    var focus: Color { Look.accentText }
 }

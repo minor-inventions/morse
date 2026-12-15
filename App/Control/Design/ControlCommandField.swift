@@ -5,7 +5,6 @@ import SwiftUI
 /// same draft. The command window doesn't activate Morse's main menu.
 struct ControlCommandField: NSViewRepresentable {
     let display: ControlDisplay
-    let palette: ControlPalette
 
     func makeNSView(context: Context) -> Field {
         let field = Field()
@@ -25,9 +24,9 @@ struct ControlCommandField: NSViewRepresentable {
     }
 
     func updateNSView(_ field: Field, context: Context) {
-        field.textColor = NSColor(palette.ink)
+        field.textColor = NSColor(Look.ink)
         field.placeholderAttributedString = NSAttributedString(
-            string: "What should I do?", attributes: [.foregroundColor: NSColor(palette.muted)])
+            string: "What should I do?", attributes: [.foregroundColor: NSColor(Look.controlHint)])
         if field.stringValue != display.draft {
             field.stringValue = display.draft
         }

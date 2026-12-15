@@ -181,7 +181,7 @@ struct ControlGallery {
             display.startLevels()
             display.level(level)
             let renderer = ImageRenderer(
-                content: ControlMark(display: display, palette: ControlPalette(dark: false))
+                content: ControlMark(display: display)
                     .padding(.horizontal, 4)
                     .environment(\.staticControlBar, reduced))
             renderer.scale = 2

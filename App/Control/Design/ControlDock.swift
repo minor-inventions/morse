@@ -7,11 +7,9 @@ struct ControlDock: View {
     private static let closeSpace = Look.Space.x8 + Look.Row.compact + Look.Space.x8
     let display: ControlDisplay
     var resized: (() -> Void)?
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.reducedControlMotion) private var reduced
     @State private var glass: CGSize?
     @State private var envelope: CGSize = .zero
-    private var palette: ControlPalette { ControlPalette(dark: scheme == .dark) }
 
     var body: some View {
         content
@@ -29,11 +27,11 @@ struct ControlDock: View {
             .padding(.leading, Self.closeSpace)
             .clipShape(RoundedRectangle(cornerRadius: Look.Radius.xl, style: .continuous))
             .background {
-                ControlSurface(palette: palette)
+                ControlSurface()
                     .allowsHitTesting(false)
             }
             .overlay(alignment: .leading) {
-                ControlDismiss(palette: palette, help: display.closeHelp) { display.send(.close) }
+                ControlDismiss(help: display.closeHelp) { display.send(.close) }
                     .padding(.leading, Look.Space.x8)
             }
             .frame(minWidth: envelope.width + Self.closeSpace, minHeight: envelope.height)
@@ -70,45 +68,23 @@ struct ControlDock: View {
                     .font(Look.label).lineLimit(1).truncationMode(.middle)
                     .frame(maxWidth: 135, alignment: .leading).fixedSize(horizontal: true, vertical: false)
                 if display.listening {
-                    ControlWave(display: display, palette: palette)
-                        .foregroundStyle(palette.record).scaleEffect(0.72).frame(width: 80)
-                    control("stop.fill", "Finish speaking", .finish, record: true)
-                } else if display.phase == .success {
-                    control("plus", "New command", .edit)
-                } else {
-                    control("stop.fill", "Stop task", .stop)
+                    ControlWave(display: display)
+                        .foregroundStyle(Look.recording).scaleEffect(0.72).frame(width: 80)
                 }
+                ControlActions(display: display, compact: true)
             }
-            .foregroundStyle(palette.ink)
+            .foregroundStyle(Look.ink)
             .padding(.trailing, Look.Space.x8).frame(height: 42)
         } else {
             ControlBar(display: display).frame(width: Self.width - Self.closeSpace)
         }
     }
 
-    private func control(_ icon: String, _ label: String, _ action: ControlDisplay.Action, record: Bool = false)
-        -> some View
-    {
-        Button {
-            display.send(action)
-        } label: {
-            Image(systemName: icon).font(Look.label)
-                .frame(width: 30, height: 30)
-                .foregroundStyle(record || display.busy ? palette.surface : palette.ink)
-                .background(
-                    record ? palette.record : display.busy ? palette.ink : palette.ink.opacity(0.07), in: Circle()
-                )
-                .contentShape(Circle())
-        }
-        .buttonStyle(ControlPress(secondary: !record && !display.busy, light: record ? palette.record : palette.focus))
-        .accessibilityLabel(label).help(action.help(label))
-    }
 }
 
 /// Leave the command first in the focus order. Close stays discoverable
 /// without a second filled button competing with the current action.
 private struct ControlDismiss: View {
-    let palette: ControlPalette
     let help: String
     let dismiss: () -> Void
     @Environment(\.reducedControlMotion) private var reduced
@@ -119,12 +95,12 @@ private struct ControlDismiss: View {
         Button(action: dismiss) {
             Image(systemName: "xmark")
                 .font(Look.caption)
-                .foregroundStyle(palette.ink.opacity(hovering || highContrast ? 0.96 : 0.64))
+                .foregroundStyle(Look.ink.opacity(hovering || highContrast ? 0.96 : 0.64))
                 .frame(width: Look.Space.x24, height: Look.Space.x24)
                 .background {
-                    Circle().fill(palette.ink.opacity(hovering ? 0.08 : 0))
+                    Circle().fill(Look.ink.opacity(hovering ? 0.08 : 0))
                     if highContrast {
-                        Circle().strokeBorder(palette.ink.opacity(0.6), lineWidth: 1)
+                        Circle().strokeBorder(Look.ink.opacity(0.6), lineWidth: 1)
                     }
                 }
                 .animation(reduced ? nil : .easeOut(duration: Look.Motion.hover), value: hovering)

@@ -18,6 +18,8 @@ enum Look {
     static let paper2 = color(Tone(0xF0EFED), Tone(0x2B2A28), Tone(0xE8E7E4), Tone(0x353431))
     /// Text people read.
     static let ink = color(Tone(0x21201E), Tone(0xF2F1EE), Tone(0x0E0D0B), Tone(0xFFFFFF))
+    /// Secondary text on the translucent Control bar needs more ink than on paper.
+    static let controlHint = ink.opacity(0.85)
     /// Metadata, notes, hints, placeholders, inactive symbols.
     static let quiet = color(Tone(0x6C6964), Tone(0xA6A39D), Tone(0x4A4742), Tone(0xD8D5CF))
     /// Hairlines and edges. Solid with Increase Contrast.
@@ -59,7 +61,6 @@ enum Look {
 
     /// Setup's heading.
     static let hero = Font.largeTitle.weight(.semibold)
-    static let heroTracking: CGFloat = -0.4
     /// Home's top line and the big numbers.
     static let display = Font.title.weight(.semibold)
     static let displayTracking: CGFloat = -0.45
@@ -81,7 +82,6 @@ enum Look {
     static let meta = Font.subheadline
     /// Key hints in the pill. Nothing smaller.
     static let caption = Font.caption.weight(.semibold)
-    static let code = Font.callout.monospaced()
 
     // MARK: Space, corners and sizes
 

@@ -142,7 +142,6 @@ struct SectionLabel: View {
     let text: Text
 
     init(_ text: Text) { self.text = text }
-    init(_ title: String) { text = Text(title) }
 
     var body: some View {
         HStack(spacing: Look.Space.x8) {

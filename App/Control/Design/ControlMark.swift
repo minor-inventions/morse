@@ -4,7 +4,6 @@ import SwiftUI
 /// envelope must never cut short the spring that carries one pose into the next.
 struct ControlMark: View {
     let display: ControlDisplay
-    let palette: ControlPalette
     var pose: CompanionPose = .awake
     var floating = false
     var lookLeft = false
@@ -18,7 +17,7 @@ struct ControlMark: View {
         let levels = AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>(
             samples.first ?? 0, .init(samples.dropFirst().first ?? 0, samples.last ?? 0))
         CompanionMeter(
-            animatableData: levels, form: form, palette: palette, floating: floating, reduced: reduced,
+            animatableData: levels, form: form, floating: floating, reduced: reduced,
             magnification: magnification
         )
         .animation(reduced ? nil : .linear(duration: 0.078), value: levels)
@@ -30,13 +29,12 @@ struct ControlMark: View {
 private struct CompanionMeter: View, Animatable {
     nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>
     let form: CompanionForm
-    let palette: ControlPalette
     let floating: Bool
     let reduced: Bool
     let magnification: CGFloat
 
     var body: some View {
-        CompanionInk(animatableData: form, levels: animatableData, palette: palette, floating: floating)
+        CompanionInk(animatableData: form, levels: animatableData, floating: floating)
             .frame(width: 58 * magnification, height: 44 * magnification)
             .animation(
                 reduced
@@ -50,7 +48,6 @@ private struct CompanionMeter: View, Animatable {
 private struct CompanionInk: View, Animatable {
     nonisolated var animatableData: CompanionForm
     let levels: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>
-    let palette: ControlPalette
     let floating: Bool
     private var form: CompanionForm { animatableData }
 
@@ -68,7 +65,7 @@ private struct CompanionInk: View, Animatable {
         let point = form.center
         context.translateBy(x: point.x, y: point.y)
         context.rotate(by: .degrees(-12 * (form.glint + form.heart)))
-        let ink = GraphicsContext.Shading.color(palette.ink.mix(with: palette.record, by: form.voice))
+        let ink = GraphicsContext.Shading.color(Look.ink.mix(with: Look.recording, by: form.voice))
         // The two ends of the waveform flow back into the center stroke, or
         // peel away from it to make the little tail of a thought bubble.
         for side in [-1.0, 1.0] {
@@ -98,9 +95,9 @@ private struct CompanionInk: View, Animatable {
         if floating {
             // Leave a gap in the rim when the little dot meets the face.
             let contact = min(1, 5 * abs(form.fold - 0.5))
-            context.stroke(face, with: .color(palette.surface), lineWidth: (2.5 + form.fold) * contact)
+            context.stroke(face, with: .color(Look.paper), lineWidth: (2.5 + form.fold) * contact)
         }
-        context.fill(face, with: .color(palette.ink))
+        context.fill(face, with: .color(Look.ink))
         context.opacity *= max(0, 1 - 2.3 * form.fold)
         let gaze = form.gaze
         context.translateBy(x: gaze.x, y: gaze.y)
@@ -119,7 +116,7 @@ private struct CompanionInk: View, Animatable {
                 to: CGPoint(x: x + halfWidth, y: y + halfHeight),
                 control: CGPoint(x: x, y: y + (1.8 * form.closed - 5 * smile) * arc))
             context.stroke(
-                eye, with: .color(palette.surface), style: StrokeStyle(lineWidth: 2.6 - 0.8 * arc, lineCap: .round))
+                eye, with: .color(Look.paper), style: StrokeStyle(lineWidth: 2.6 - 0.8 * arc, lineCap: .round))
         }
     }
 }
@@ -159,7 +156,6 @@ private struct CompanionDot {
 
 struct ControlWave: View {
     let display: ControlDisplay
-    let palette: ControlPalette
     @Environment(\.reducedControlMotion) private var reduced
 
     var body: some View {
@@ -173,7 +169,7 @@ struct ControlWave: View {
             }
         }
         .background {
-            ControlLight(display: display, palette: palette, radius: 31)
+            ControlLight(display: display, radius: 31)
                 .scaleEffect(x: 2.25, y: 0.82)
                 .opacity(0.58)
         }
@@ -192,11 +188,10 @@ struct ControlNumber: View {
     }
 }
 struct ControlOutline: View {
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Look.Radius.md, style: .continuous)
         shape.strokeBorder(.white.opacity(0.9), lineWidth: 4)
-            .overlay(shape.inset(by: 1).strokeBorder(ControlPalette(dark: scheme == .dark).focus, lineWidth: 2))
+            .overlay(shape.inset(by: 1).strokeBorder(Look.accentText, lineWidth: 2))
             .accessibilityHidden(true)
     }
 }
