@@ -39,7 +39,7 @@ private final class SlowTextView: NSTextView {
         panel.contentView!.addSubview(message)
         panel.makeFirstResponder(message)
         panel.orderBack(nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { exit(0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { exit(0) }
         FileHandle.standardOutput.write(Data("ready\n".utf8))
     }
     @objc func checked(_ sender: NSButton) {

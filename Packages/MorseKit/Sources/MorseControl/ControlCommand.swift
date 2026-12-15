@@ -5,7 +5,7 @@ import Foundation
 /// text-field contents or arbitrary coordinates can come back from a planner.
 public struct ControlTarget: Sendable, Equatable, Identifiable {
     public enum Role: String, Sendable, Codable {
-        case button, checkbox, link, tab, field, menu, item
+        case button, checkbox, link, tab, field, menu, item, canvas
     }
 
     public let id: Int
@@ -55,9 +55,14 @@ public enum ControlKey: String, Sendable, CaseIterable {
     case zoomOut = "zoom out"
     case selectAll = "select all"
     case tab
+    case arrowUp = "up arrow", arrowDown = "down arrow", arrowLeft = "left arrow", arrowRight = "right arrow"
+    case pageUp = "page up", pageDown = "page down"
 }
 
 public enum ControlStep: Sendable, Equatable {
+    case gesture(ControlGesture, ControlTarget, ControlTarget?)
+    case menu([String])
+    case window(ControlWindow)
     case press(ControlTarget)
     case set(ControlTarget, Bool)
     case type(ControlTarget, String)
@@ -70,12 +75,16 @@ public enum ControlStep: Sendable, Equatable {
     public var target: ControlTarget? {
         switch self {
         case .press(let item), .set(let item, _), .type(let item, _), .focus(let item), .show(let item): item
-        case .open, .scroll, .key: nil
+        case .gesture(_, let source, _): source
+        case .open, .scroll, .key, .menu, .window: nil
         }
     }
 
     public var title: String {
         switch self {
+        case .gesture(let action, let item, let end): action.title(item.name, to: end?.name)
+        case .window(let position): position.title
+        case .menu(let labels): "Choose " + labels.joined(separator: " › ")
         case .press(let item): "Click \(item.name)"
         case .set(let item, let value): "Turn \(value ? "on" : "off") \(item.name)"
         case .type(let item, let text):
@@ -96,6 +105,9 @@ public enum ControlResolution: Sendable, Equatable {
 }
 
 public enum ControlCommand: Sendable, Equatable {
+    case gesture(ControlGesture, String, String?)
+    case menu([String])
+    case window(ControlWindow)
     case browse
     case press(String)
     case set(String, Bool)
@@ -113,6 +125,10 @@ public enum ControlCommand: Sendable, Equatable {
 
     public func resolve(in items: [ControlTarget], applications: [String] = []) -> ControlResolution {
         switch self {
+        case .gesture(let kind, let name, let end):
+            return Self.resolveGesture(kind, name: name, end: end, in: items)
+        case .window(let placement): return .ready(.window(placement))
+        case .menu(let path): return .ready(.menu(path))
         case .browse: return items.isEmpty ? .missing : .ambiguous
         case .open(let app):
             let name = Self.normalize(app)
@@ -173,11 +189,22 @@ public enum ControlCommand: Sendable, Equatable {
                 guard !body.isEmpty, ControlPolicy.printable(body) else { return nil }
                 return steps + [.type(body)]
             }
-            let separator = rest.range(of: #"(?i),?\s+(?:and\s+)?then\s+"#, options: .regularExpression)
+            let separator = rest.range(
+                of:
+                    #"(?i),?\s+(?:(?:and\s+)?then|and(?=\s+(?:turn on|turn off|click|focus|scroll|check off|type)\s))\s+"#,
+                options: .regularExpression)
             var phrase = String(rest[..<(separator?.lowerBound ?? rest.endIndex)])
             if phrase.last == "." { phrase.removeLast() }
-            guard let command = singleCommand(phrase) else { return nil }
-            steps.append(command)
+            if let list = removing("check off ", from: phrase) {
+                let names = list.components(separatedBy: " and ").map { $0.trimmingCharacters(in: .whitespaces) }
+                guard names.count + steps.count <= 8,
+                    names.allSatisfy({ !$0.isEmpty && $0.count <= 160 && ControlPolicy.printable($0) })
+                else { return nil }
+                steps += names.map { .set($0, true) }
+            } else {
+                guard let command = singleCommand(phrase) else { return nil }
+                steps.append(command)
+            }
             rest = separator.map { String(rest[$0.upperBound...]) } ?? ""
         }
         return !steps.isEmpty && rest.isEmpty ? steps : nil
@@ -204,6 +231,10 @@ public enum ControlCommand: Sendable, Equatable {
         default: break
         }
         guard text.count <= 160, ControlPolicy.printable(text) else { return nil }
+        if let extra = additional(text) { return extra }
+        if text.contains(">") || normalized.hasPrefix("press command ") || normalized.hasPrefix("press control ") {
+            return nil
+        }
         if let rest = removing("show me where to ", from: text) {
             for prefix in ["turn on ", "turn off ", "enable ", "disable "] {
                 if let setting = removing(prefix, from: rest), !setting.isEmpty {
@@ -259,7 +290,7 @@ extension ControlCommand {
     var scope: ControlRead {
         switch self {
         case .open: .application
-        case .scroll, .key: .window
+        case .scroll, .key, .menu, .window: .window
         default: .controls
         }
     }
@@ -267,15 +298,17 @@ extension ControlCommand {
 
 extension ControlStep {
     var scope: ControlRead {
+        if needsPicture { return .visual }
         switch self {
-        case .open: .application
-        case .scroll, .key: .window
-        default: .controls
+        case .open: return .application
+        case .scroll, .key, .menu, .window: return .window
+        default: return .controls
         }
     }
 
     var isScroll: Bool {
         if case .scroll = self { return true }
+        if case .gesture(.scroll, _, _) = self { return true }
         return false
     }
 }

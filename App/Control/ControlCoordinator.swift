@@ -21,13 +21,12 @@ final class ControlCoordinator {
     @ObservationIgnored private var activity: Task<Void, Never>?
     @ObservationIgnored private var hold: Task<Void, Never>?
     @ObservationIgnored private var progress: Task<Void, Never>?
-    @ObservationIgnored private var takeover: Any?
-    @ObservationIgnored private var activation: NSObjectProtocol?
-    @ObservationIgnored private var frontPID: pid_t?
+    @ObservationIgnored private let monitor = ControlMonitor()
+    @ObservationIgnored private(set) var frontPID: pid_t?
     @ObservationIgnored private var permission: ControlIssue?
     @ObservationIgnored private var offeredRevision: Int?
     @ObservationIgnored private var keyHeld = false
-    @ObservationIgnored private var launching = false
+    @ObservationIgnored private(set) var launching = false
     @ObservationIgnored private var step = 1
     @ObservationIgnored let voice = ControlMicrophone()
     static let keyPreference = "controlShortcut"
@@ -39,9 +38,14 @@ final class ControlCoordinator {
         }
     }
 
-    init(desktop: MacControlDesktop = MacControlDesktop(installed: { AppModel.MacActions.installed() })) {
+    init(
+        desktop: MacControlDesktop = MacControlDesktop(installed: { AppModel.MacActions.installed() }),
+        mode: ControlMode = .routine
+    ) {
         self.desktop = desktop
-        session = ControlSession(desktop: desktop)
+        session = ControlSession(desktop: desktop, mode: mode)
+        display.automatic = mode == .routine
+        display.useCua = desktop.useCua
         let standard = Shortcut.combo(key: 49, modifiers: [.control, .shift])
         shortcut =
             KeyBindings.load(
@@ -87,7 +91,7 @@ final class ControlCoordinator {
         model.keyMonitor.catchEscape(true)
         floating.onScreenChange = { [weak self] in self?.close() }
         present(in: floating)
-        monitor()
+        monitor.start(self)
     }
 
     func present(in panel: any ControlPresenting) {
@@ -102,12 +106,11 @@ final class ControlCoordinator {
     func close() {
         guard visible else { return }
         visible = false
-        if let takeover { NSEvent.removeMonitor(takeover) }
-        takeover = nil
-        if let activation { NSWorkspace.shared.notificationCenter.removeObserver(activation) }
-        activation = nil
+        monitor.stop()
         cancel()
         panel?.hide()
+        desktop.pictures = false
+        display.usesPictures = false
         panel = nil
         display.draft = ""
         display.title = ""
@@ -131,24 +134,8 @@ final class ControlCoordinator {
         launching = false
         permission = nil
         offeredRevision = nil
-    }
-
-    private func monitor() {
-        let events: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .scrollWheel]
-        takeover = NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] event in
-            MainActor.assumeIsolated {
-                if let raw = event.cgEvent, MacControlDesktop.issued(raw) { return }
-                self?.close()
-            }
-        }
-        activation = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, !self.launching, self.desktop.frontmost?.pid != self.frontPID else { return }
-                self.close()
-            }
-        }
+        display.sharePicture = false
+        display.offersPicture = false
     }
 
     private func refreshApp() {
@@ -197,6 +184,11 @@ final class ControlCoordinator {
         case .speak: speak(holding: false)
         case .finish: voice.finish()
         case .plan: plan()
+        case .look:
+            guard session.canLook, frontPID == desktop.frontmost?.pid, allowPictures(true) else { return }
+            activity = Task { [weak self] in await self?.session.look() }
+        case .pictures(let on):
+            if display.phase == .entry { _ = allowPictures(on) }
         case .suggest:
             guard session.canPlan, display.phase == .problem(.suggest), let local = ControlPlanner.onDevice
             else { return problem(.provider) }
@@ -245,6 +237,7 @@ final class ControlCoordinator {
             guard display.phase == .entry, desktop.cuaAvailable else { return }
             desktop.useCua = use
             display.useCua = use
+            if !use { _ = allowPictures(false) }
             edit(display.draft)
         }
     }
@@ -255,13 +248,26 @@ final class ControlCoordinator {
     }
 
     private func plan() {
-        guard let assistant = model?.assistant, let provider, offeredRevision == assistant.selectionRevision,
+        guard display.phase == .problem(.plan), session.canPlan else { return }
+        guard let assistant = model?.assistant, let provider, let revision = offeredRevision,
+            revision == assistant.selectionRevision,
             frontPID == desktop.frontmost?.pid, let transport = try? assistant.makeAssistant()
         else { return problem(.provider) }
         offeredRevision = nil
+        let picture = display.sharePicture
+        if picture {
+            guard display.offersPicture, assistant.seesPictures, desktop.useCua else { return problem(.picture) }
+            guard allowPictures(true) else { panel?.update(target: nil); return }
+        }
+        let planner = ControlPlanner(name: provider, assistant: transport, picture: picture) {
+            [weak assistant, weak desktop] in
+            guard let assistant, assistant.isOn, !assistant.spokenQuestionsOnly, assistant.selectionRevision == revision
+            else { return false }
+            return !picture || (assistant.seesPictures && desktop?.allowsPicture == true)
+        }
         activity = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }
-            await session.plan(with: ControlPlanner(name: provider, assistant: transport))
+            await session.plan(with: planner)
         }
     }
 
@@ -310,14 +316,19 @@ final class ControlCoordinator {
         }
         switch state {
         case .ready: break
+        case .looking: present(.busy, "Looking at the window…", context: "On this Mac")
         case .reading: pending("Checking the window…")
         case .choosing(let choices):
             display.options = choices.visible.map { .init(name: $0.name, frame: $0.frame) }
             display.hasPrevious = choices.hasPrevious
             display.hasNext = choices.hasNext
             present(.choosing(choices.id), "", context: choices.description)
-        case .planning(let provider): present(.busy, "Planning a step…", context: provider)
-        case .performing(let title): pending(title, context: "Working")
+        case .planning(let provider): present(.busy, "Planning with \(provider)…", context: provider)
+        case .performing(let title):
+            if case .open = session.activeStep { launching = true }
+            present(
+                .busy, session.activeStep?.activity ?? title, context: "Working",
+                target: session.activeStep?.target?.frame)
         case .review(let review):
             // "Do it" and spoken numbers select an earlier request. Edit
             // should restore that request, not the selection phrase.
@@ -352,10 +363,17 @@ final class ControlCoordinator {
     private func problem(_ issue: ControlIssue) {
         if issue == .cancelled { return close() }
         permission = issue
+        if session.canLook, desktop.useCua, !desktop.allowsPicture {
+            return present(.problem(.look), "Use a picture of this window to find it?", context: "On this Mac")
+        }
         let canSuggest = session.canPlan && session.state == .failed(issue)
         if canSuggest, let provider {
             offeredRevision = model?.assistant.selectionRevision
-            return present(.problem(.plan), "Share task and control labels with \(provider)?", context: "Plan a step")
+            display.sharePicture = false
+            display.offersPicture = desktop.useCua && model?.assistant.seesPictures == true
+            return present(
+                .problem(.plan), "Share your task and control labels with \(provider) for each step?",
+                context: "Plan a task")
         }
         if canSuggest, display.hasLocalModel, !display.useLocalModel {
             return present(.problem(.suggest), "Ask Apple Intelligence for a step?")

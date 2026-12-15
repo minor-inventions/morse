@@ -54,6 +54,12 @@ enum ControlInput {
     private static func chord(_ key: ControlKey) throws -> (CGKeyCode, CGEventFlags) {
         let letter: Character
         switch key {
+        case .arrowUp: return (CGKeyCode(kVK_UpArrow), [])
+        case .arrowDown: return (CGKeyCode(kVK_DownArrow), [])
+        case .arrowLeft: return (CGKeyCode(kVK_LeftArrow), [])
+        case .arrowRight: return (CGKeyCode(kVK_RightArrow), [])
+        case .pageUp: return (CGKeyCode(kVK_PageUp), [])
+        case .pageDown: return (CGKeyCode(kVK_PageDown), [])
         case .tab: return (CGKeyCode(kVK_Tab), [])
         case .nextTab: return (CGKeyCode(kVK_Tab), .maskControl)
         case .previousTab: return (CGKeyCode(kVK_Tab), [.maskControl, .maskShift])

@@ -67,7 +67,7 @@ struct ShortcutsSettings: View {
             } header: {
                 Text("Control").font(Look.section)
             } footer: {
-                Text("Tap to type a command, or hold to speak. Review each step before it runs. Esc closes Control.")
+                Text("Tap to type or hold to speak. Routine steps start right away. Press Esc to stop Control.")
                     .settingsNote()
             }
         }

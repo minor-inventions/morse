@@ -35,7 +35,7 @@ import WebKit
             document.addEventListener("change", e=>{document.getElementById("status").textContent=e.target.getAttribute("aria-label")+(e.target.checked?" on":" off")+" ("+(++count)+")";});
             </script>
             """, baseURL: nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { exit(0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { exit(0) }
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         FileHandle.standardOutput.write(Data("ready\n".utf8))

@@ -32,12 +32,13 @@ requires a user choice.
 
 ## Stage 3, control this Mac
 
-Speak or type a request in a separate bar. Point to a named control, choose
-between matches, review a proposed action and run it once in the active app.
-Morse can suggest a step on-device or share labels with a chosen provider when
-asked. Test both native Accessibility and optional Cua Driver in local builds.
-Keep autonomous actions, background monitoring and unattended desktop sessions
-out of scope.
+Speak or type a request in a separate session. Start routine steps right away,
+show progress by the target, check the results and stop when the user takes
+over. Ask when a match or effect is uncertain. Leave sending, buying, deleting
+and account changes to the user. Use Accessibility and Cua Driver, including
+window pictures when requested. Let the user choose local suggestions or
+share the task and controls with a provider. Sharing a picture needs its own
+choice. Background monitoring and unattended sessions remain out of scope.
 
 ## Not now
 

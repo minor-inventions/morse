@@ -40,15 +40,8 @@ extension ControlCommand {
 
 extension ControlTarget {
     /// For recognizable consequential actions Morse leaves the final click
-    /// to the person using the app. Even ordinary actions still require review.
-    var handOff: Bool {
-        let parts = Set(name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
-        return !parts.isDisjoint(with: [
-            "send", "delete", "erase", "remove", "trash", "purchase", "buy", "pay", "checkout", "order",
-            "payment", "subscribe", "transfer", "post", "submit", "publish", "share", "install", "uninstall",
-            "allow", "authorize", "grant", "unlock", "password", "passcode", "approve", "reset", "revoke",
-        ])
-    }
+    /// to the person using the app, regardless of the delivery route.
+    var handOff: Bool { ControlPolicy.consequential(name) }
 
     var canOffer: Bool {
         enabled && !handOff && !name.isEmpty && name.count <= 100 && ControlPolicy.printable(name)
@@ -56,6 +49,26 @@ extension ControlTarget {
 }
 
 enum ControlPolicy {
+    static func consequential(_ name: String) -> Bool {
+        let label = name.folding(
+            options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
+        let parts = Set(label.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
+        if ["sign out", "sign in", "log out", "log in", "check out", "opt in", "opt out", "empty trash"]
+            .contains(where: ControlCommand.normalize(label).contains)
+        {
+            return true
+        }
+        return !parts.isDisjoint(with: [
+            "send", "delete", "erase", "remove", "trash", "purchase", "buy", "pay", "checkout", "order",
+            "payment", "subscribe", "transfer", "post", "submit", "publish", "share", "install", "uninstall",
+            "allow", "authorize", "grant", "unlock", "password", "passcode", "approve", "reset", "revoke",
+            "account", "accounts", "upgrade", "billing", "permission", "permissions", "security",
+            "login", "logout", "signin", "signout", "privacy", "admin", "authenticate", "disable",
+            "invite", "donate", "unsubscribe", "discard", "overwrite", "wipe", "destroy",
+            "upload", "deliver", "redeem", "agree", "unshare", "reveal", "quit",
+        ])
+    }
+
     /// Reject invisible formatting that could make review different from delivery.
     static func printable(_ text: String) -> Bool {
         text.unicodeScalars.allSatisfy { scalar in

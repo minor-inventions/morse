@@ -26,6 +26,8 @@ struct InterfaceTest {
     static func run() async throws {
         guard AXIsProcessTrusted() else { throw Failure.unexpected("Test host needs Accessibility") }
         try await verifyTransitions()
+        try await verifyDock()
+        try await verifyCompanion()
         let output = URL(fileURLWithPath: CommandLine.arguments[1])
         let executable = URL(fileURLWithPath: CommandLine.arguments[2])
         let speech =
@@ -115,14 +117,15 @@ struct InterfaceTest {
             throw Failure.unexpected("An app step lost the preceding window")
         }
         desktop.clear()
-        let coordinator = ControlCoordinator(desktop: desktop)
+        let coordinator = ControlCoordinator(desktop: desktop, mode: .review)
         let display = coordinator.display
         let bar = FixtureBar(display: display)
         coordinator.present(in: bar)
         defer { coordinator.close() }
         try await wait("entry") { display.phase == .entry && bar.visible }
-        guard display.hasCua == (driver != nil), !display.useCua, !desktop.useCua else {
-            throw Failure.unexpected("The driver menu didn't reflect the available helper and native default")
+        guard display.hasCua == (driver != nil), display.useCua == (driver != nil), desktop.useCua == display.useCua
+        else {
+            throw Failure.unexpected("The driver menu didn't reflect the available helper")
         }
         // Use the same action as the app menu. An unavailable driver stays off.
         display.send(.driver(true))
@@ -249,6 +252,7 @@ struct InterfaceTest {
         print(
             "Control interface \(fixture.lastPathComponent) via \(driver == nil ? "native" : "Cua") passed in \(elapsed) from Run to result"
         )
+        try await verifyRoutine(in: window, on: desktop, fixture: fixture.lastPathComponent)
     }
 
     static func spoken(_ coordinator: ControlCoordinator, bar: FixtureBar, engine: any SpeechToText) async throws {
@@ -297,13 +301,13 @@ struct InterfaceTest {
 @MainActor final class FixtureBar: ControlPresenting {
     let display: ControlDisplay
     var target: CGRect?
-    private let view: NSHostingView<ControlBar>
+    private let view: NSHostingView<ControlDock>
     private let panel = CommandWindow(
         contentRect: NSRect(x: -30000, y: -30000, width: ControlBar.width, height: 76),
         styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
     init(display: ControlDisplay) {
         self.display = display
-        view = NSHostingView(rootView: ControlBar(display: display))
+        view = NSHostingView(rootView: ControlDock(display: display))
         panel.title = "Morse Control Fixture"
         panel.alphaValue = 0
         panel.hidesOnDeactivate = false
@@ -322,7 +326,7 @@ struct InterfaceTest {
     func enter(_ command: String) async throws {
         try await press("--enter", text: command)
         try await InterfaceTest.wait("field to accept command") { display.draft == command }
-        try await press("Review command (Return)")
+        try await press(display.submitLabel)
     }
 
     /// Send a key equivalent only to this test panel. It never enters the system event queue.

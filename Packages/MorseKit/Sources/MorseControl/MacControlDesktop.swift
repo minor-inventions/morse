@@ -5,12 +5,30 @@ import MorseContext
 /// receives an executable reference to another application's controls.
 @MainActor
 public final class MacControlDesktop: ControlDesktop {
-    public var useCua = false
+    public var useCua: Bool
+    public var pictures = false {
+        didSet {
+            if oldValue != pictures {
+                live?.stop()
+                live = nil
+                image = nil
+            }
+        }
+    }
+    public var allowsPicture: Bool { useCua && pictures && ScreenPicture.isAllowed }
+    private var live: CuaConnection?
+    private var image: CuaImage?
     public var cuaAvailable: Bool { cua != nil }
     private let installed: () -> [String: URL]
     private let focus: Focus
     private let cua: CuaDriver?
     public var frontmost: FrontApp? { focus.current() }
+
+    /// Exempt just the active helper's events. A real keystroke or click
+    /// still cancels a command while the driver is delivering input.
+    public func issuedByHelper(_ event: CGEvent) -> Bool {
+        live?.owns(event.getIntegerValueField(.eventSourceUnixProcessID)) == true
+    }
 
     /// The two reads must name the same process throughout a review. Tests
     /// supply a private fixture window in place of the user's real desktop.
@@ -35,18 +53,40 @@ public final class MacControlDesktop: ControlDesktop {
     }
 
     init(installed: @escaping () -> [String: URL], focus: Focus, cua: CuaDriver?) {
+        self.useCua = cua != nil
         self.installed = installed
         self.focus = focus
         self.cua = cua
     }
 
     public func clear() {
+        live?.stop()
+        live = nil
+        image = nil
         binding = nil
         observation = nil
         reviewed = nil
         apps = [:]
         reviewedApps = [:]
         revision = UUID()
+    }
+
+    private func connection() throws -> CuaConnection {
+        guard useCua, let cua else { throw ControlIssue.needsCua }
+        if let live { return live }
+        let channel = CuaConnection(driver: cua, pictures: allowsPicture)
+        live = channel
+        return channel
+    }
+
+    private func address(for current: Binding, stamp: UUID, targets: [ControlTarget] = []) throws -> CuaWindow {
+        guard let frame = current.frame else { throw ControlIssue.changed }
+        return CuaWindow(pid: current.pid, title: current.title ?? "", frame: frame) { [weak self] in
+            guard let self, self.revision == stamp, self.binding?.valid == true else { return false }
+            return targets.allSatisfy {
+                $0.role == .canvas || self.observation?.stillMatches($0) == true
+            }
+        }
     }
 
     /// A frame change or a new tab with a different title invalidates approval.
@@ -125,7 +165,7 @@ public final class MacControlDesktop: ControlDesktop {
         revision = stamp
         let current = try Binding(scope: scope, previous: binding, focus: focus)
         let nodes: ControlNodes?
-        if scope == .controls {
+        if scope == .controls || scope == .visual {
             let pid = current.pid
             let task = Task.detached(priority: .userInitiated) { [focus] in
                 guard let window = focus.window(pid) else { throw ControlIssue.changed }
@@ -149,9 +189,25 @@ public final class MacControlDesktop: ControlDesktop {
         binding = current
         reviewedApps = apps
         apps = scope == .application ? installed() : [:]
-        return ControlScene(
-            window: current.id, pid: current.pid, app: current.app.name, targets: nodes?.targets ?? [],
+        var targets = nodes?.targets ?? []
+        image = nil
+        if scope == .visual {
+            guard allowsPicture else { throw ControlIssue.picture }
+            guard nodes?.containsProtectedField == false else { throw ControlIssue.privateWindow }
+            let window = try address(for: current, stamp: stamp)
+            let picture = try await connection().capture(window)
+            let base = targets
+            targets = try await Task.detached(priority: .userInitiated) { try picture.targets(after: base) }.value
+            try Task.checkCancellation()
+            guard revision == stamp, current.valid, allowsPicture else { throw ControlIssue.changed }
+            image = picture
+        }
+        var scene = ControlScene(
+            window: current.id, pid: current.pid, app: current.app.name, targets: targets,
             applications: Array(apps.keys))
+        scene.picture = image
+        scene.supportsCua = useCua && cuaAvailable
+        return scene
     }
 
     public func perform(_ step: ControlStep, in scene: ControlScene) async throws -> ControlReceipt {
@@ -160,6 +216,21 @@ public final class MacControlDesktop: ControlDesktop {
             throw ControlIssue.changed
         }
         let stamp = revision
+        if useCua, step.sentThroughDriver {
+            if observation?.containsProtectedField == true { throw ControlIssue.privateWindow }
+            let handles = [step.target, step.destination].compactMap { $0 }
+            for target in handles where target.role != .canvas {
+                guard let fresh = observation?.element(for: target), let old = reviewed?.element(for: target),
+                    CFEqual(fresh, old)
+                else { throw ControlIssue.changed }
+            }
+            let address = try address(for: binding, stamp: stamp, targets: handles)
+            let snapshot = step.needsPicture ? image : nil
+            if step.needsPicture && (snapshot == nil || !allowsPicture) { throw ControlIssue.picture }
+            return try await ControlDelivery.execute(
+                step, at: address, driver: connection(), image: snapshot, window: binding.window,
+                element: step.target.flatMap { observation?.element(for: $0) })
+        }
         switch step {
         case .open(let app):
             return try await open(app, from: binding)
@@ -169,6 +240,7 @@ public final class MacControlDesktop: ControlDesktop {
         case .key(let key):
             return try ControlInput.key(key, pid: scene.pid, app: scene.app)
         case .show: throw ControlIssue.unsupported
+        case .menu, .window, .gesture: throw ControlIssue.needsCua
         default: break
         }
         guard let target = step.target, let nodes = observation, nodes.stillMatches(target),
@@ -194,11 +266,9 @@ public final class MacControlDesktop: ControlDesktop {
             let before = ControlNodes.pressState(node)
             if useCua {
                 guard !nodes.containsProtectedField else { throw ControlIssue.privateWindow }
-                guard let driver = cua else { throw ControlIssue.driver }
                 let numbered = nodes.targets.filter { $0.matches(target.name) }.count > 1
-                let result = try await driver.press(
-                    pid: scene.pid, windowTitle: nodes.title, frame: nodes.frame, target: target,
-                    numbered: numbered, valid: current)
+                let address = CuaWindow(pid: scene.pid, title: nodes.title, frame: nodes.frame, valid: current)
+                let result = try await connection().press(target, numbered: numbered, at: address)
                 switch result {
                 case .delivered: break
                 case .changed: throw ControlIssue.changed
@@ -246,7 +316,7 @@ public final class MacControlDesktop: ControlDesktop {
         for _ in 0..<16 {
             try Task.checkCancellation()
             if frontmost?.pid == opened.processIdentifier, opened.bundleIdentifier == bundle {
-                return ControlReceipt("Opened \(title)", verified: true)
+                return ControlReceipt("Opened \(title)", verified: true, openedPID: opened.processIdentifier)
             }
             try await Task.sleep(for: .milliseconds(50))
         }

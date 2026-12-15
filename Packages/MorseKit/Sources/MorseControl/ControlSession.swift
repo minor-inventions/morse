@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The visible session owns the authority to perform exactly one proposed action.
+/// The visible session owns the authority to perform a requested task.
 /// All asynchronous continuations have to belong to its current request.
 @MainActor
 @Observable
@@ -42,12 +42,18 @@ public final class ControlSession {
     @ObservationIgnored private var numbered = false
     @ObservationIgnored private var followUp: ControlStep?
     @ObservationIgnored private var remaining: [ControlCommand] = []
+    @ObservationIgnored private var awaitingPicture: ControlCommand?
+    public var canLook: Bool { awaitingPicture != nil && observation != nil }
 
     @ObservationIgnored private var planner: ControlPlanner?
     @ObservationIgnored private var previousSteps: [String] = []
 
-    public init(desktop: any ControlDesktop) {
+    public let mode: ControlMode
+    public private(set) var activeStep: ControlStep?
+
+    public init(desktop: any ControlDesktop, mode: ControlMode = .review) {
         self.desktop = desktop
+        self.mode = mode
     }
 
     public func stop(_ reason: ControlIssue? = nil) {
@@ -59,6 +65,8 @@ public final class ControlSession {
     }
 
     private func clear() {
+        activeStep = nil
+        awaitingPicture = nil
         observation = nil
         numbered = false
         followUp = nil
@@ -127,19 +135,36 @@ public final class ControlSession {
         await advance(generation)
     }
 
-    private func advance(_ id: UUID, previous: ControlScene? = nil) async {
+    private func advance(_ id: UUID, previous: ControlScene? = nil, expectedPID: Int32? = nil) async {
         guard current(id), !remaining.isEmpty else { return }
         state = .reading
         do {
             let next = remaining.removeFirst()
             let scene = try await desktop.observe(next.scope)
             guard current(id) else { return }
+            if let expectedPID, scene.pid != expectedPID { throw ControlIssue.changed }
             if let previous, !scene.sameWindow(as: previous) { throw ControlIssue.changed }
             app = scene.app
             numbered = false
             try await resolve(next, scene: scene, id: id)
         } catch {
             if current(id) { end(.failed(error as? ControlIssue ?? .unavailable)) }
+        }
+    }
+
+    /// Resume only the unresolved instruction, never repeat earlier actions.
+    public func look() async {
+        guard let next = awaitingPicture, let first = observation, desktop.allowsPicture else { return }
+        let id = generation
+        awaitingPicture = nil
+        state = .looking
+        do {
+            let seen = try await desktop.observe(.visual)
+            guard current(id) else { return }
+            guard seen.sameWindow(as: first) else { throw ControlIssue.changed }
+            try await resolve(next, scene: seen, id: id, looked: true)
+        } catch {
+            if current(id) { end(.failed(error as? ControlIssue ?? .picture)) }
         }
     }
 
@@ -167,13 +192,20 @@ public final class ControlSession {
 
     private func resolve(
         _ next: ControlCommand, scene: ControlScene, id: UUID,
-        selection: ControlTarget? = nil
+        selection: ControlTarget? = nil, looked: Bool = false
     ) async throws {
         let targets = selection.map { [$0] } ?? scene.targets
         switch next.resolve(in: targets, applications: scene.applications) {
         case .missing:
             if case .open = next { throw ControlIssue.appNotFound }
             if case .type = next { throw ControlIssue.noField }
+            if !looked, selection == nil, next.mayLook {
+                awaitingPicture = next
+                observation = scene
+                if desktop.allowsPicture { return await look() }
+                state = .failed(.noMatch)
+                return
+            }
             return offer(.noMatch, in: scene)
         case .ambiguous:
             guard let options = ControlChoices(next, scene: scene) else { return offer(.ambiguous, in: scene) }
@@ -200,7 +232,13 @@ public final class ControlSession {
         case .ready(let step):
             if let target = step.target, target.handOff { return end(.pointing(target)) }
             observation = scene
-            state = .review(ControlReview(step: step, app: scene.app, provider: nil))
+            if step.needsPicture, !looked, selection == nil {
+                awaitingPicture = next
+                if desktop.allowsPicture { return await look() }
+                state = .failed(.picture)
+                return
+            }
+            await prepare(ControlReview(step: step, app: scene.app, provider: nil))
         }
     }
 
@@ -208,6 +246,7 @@ public final class ControlSession {
     /// always goes back to local mode.
     public func plan(with model: ControlPlanner) async {
         guard canPlan, let offered = observation else { return }
+        awaitingPicture = nil
         remaining.removeAll()
         planner = model
         await propose(generation, previous: offered)
@@ -215,12 +254,15 @@ public final class ControlSession {
 
     private func propose(_ id: UUID, previous: ControlScene? = nil) async {
         guard let planner, current(id) else { return }
-        state = .planning(planner.name)
+        guard planner.allowed() else { return end(.failed(.changed)) }
+        if planner.picture, !desktop.allowsPicture { return end(.failed(.picture)) }
+        state = planner.picture ? .looking : .planning(planner.name)
         do {
-            let scene = try await desktop.observe(.controls)
+            let scene = try await desktop.observe(planner.picture ? .visual : .controls)
             guard current(id) else { return }
             if let previous, !scene.sameWindow(as: previous) { throw ControlIssue.changed }
             app = scene.app
+            if planner.picture { state = .planning(planner.name) }
             let next = try await planner.suggest(goal: request, scene: scene, previous: previousSteps)
             guard current(id) else { return }
             guard let (step, more) = next else {
@@ -230,44 +272,53 @@ public final class ControlSession {
             if let previous = previousSteps.last, previous == step.title {
                 guard step.isScroll else { throw ControlIssue.provider }
             }
+            if step.needsPicture { state = .looking }
             let fresh = try await desktop.observe(step.scope)
             guard current(id) else { return }
-            guard fresh.sameWindow(as: scene) else { throw ControlIssue.changed }
-            if let target = step.target {
-                guard fresh.targets.contains(target),
-                    fresh.targets.filter({ $0.matches(target.name) }).count == 1
-                else { throw ControlIssue.changed }
-            }
+            try fresh.validate(step, against: scene)
             if ControlCommand.isPointing(request) {
                 guard let target = step.target else { return end(.failed(.noMatch)) }
                 // A model-assisted pointer is never a shortcut to approving its proposed action.
                 return end(.pointing(target))
             }
             observation = fresh
-            state = .review(ControlReview(step: step, app: fresh.app, provider: planner.name, continues: more))
+            await prepare(ControlReview(step: step, app: fresh.app, provider: planner.name, continues: more))
         } catch {
             if current(id) { end(.failed(error as? ControlIssue ?? .provider)) }
         }
     }
 
+    private func prepare(_ proposal: ControlReview) async {
+        guard mode == .routine, !numbered, !(proposal.continues && planner?.picture == true),
+            proposal.step.routine(in: proposal.app, requested: request, suggested: proposal.provider != nil)
+        else {
+            state = .review(proposal)
+            return
+        }
+        await execute(proposal)
+    }
+
     public func approve(_ reviewID: UUID) async {
-        guard let review, review.id == reviewID, let original = observation else { return }
+        guard let review, review.id == reviewID else { return }
+        await execute(review)
+    }
+
+    private func execute(_ review: ControlReview) async {
+        guard let original = observation, !Task.isCancelled else { return }
+        guard planner?.allowed() != false else { return end(.failed(.changed)) }
         let id = generation
-        state = .performing(review.step.title)
         observation = nil
+        activeStep = review.step
+        state = .performing(review.step.title)
+        guard current(id) else { return }
         do {
             let fresh = try await desktop.observe(review.step.scope)
             guard current(id) else { return }
-            guard fresh.sameWindow(as: original) else { throw ControlIssue.changed }
-            if let target = review.step.target {
-                guard fresh.targets.contains(target),
-                    numbered
-                        ? fresh.targets == original.targets
-                        : fresh.targets.filter({ $0.matches(target.name) }).count == 1
-                else { throw ControlIssue.changed }
-            }
+            guard planner?.allowed() != false else { throw ControlIssue.changed }
+            try fresh.validate(review.step, against: original, numbered: numbered)
             let receipt = try await desktop.perform(review.step, in: fresh)
             guard current(id) else { return }
+            activeStep = nil
             if !receipt.verified {
                 if review.step.canCheck, review.continues || !remaining.isEmpty {
                     return try await checkResult(of: review, in: fresh, id: id)
@@ -277,7 +328,13 @@ public final class ControlSession {
                 previousSteps.append(review.step.title)
                 await propose(id, previous: fresh)
             } else if !remaining.isEmpty {
-                if case .open = review.step { await advance(id) } else { await advance(id, previous: fresh) }
+                switch review.step {
+                case .open:
+                    guard let opened = receipt.openedPID else { throw ControlIssue.changed }
+                    await advance(id, expectedPID: opened)
+                case .window: await advance(id, expectedPID: fresh.pid)
+                default: await advance(id, previous: fresh)
+                }
             } else {
                 end(.finished(receipt.message))
             }
@@ -314,7 +371,7 @@ public final class ControlSession {
 private extension ControlStep {
     var canCheck: Bool {
         switch self {
-        case .scroll, .key, .press: true
+        case .scroll, .key, .press, .gesture, .menu, .window: true
         case .open, .focus, .set, .type, .show: false
         }
     }

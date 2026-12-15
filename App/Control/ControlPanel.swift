@@ -18,7 +18,8 @@ final class ControlPanel: ControlPresenting {
     private let outline = NSPanel(
         contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
         backing: .buffered, defer: false)
-    private let host: ControlHost<ControlBar>
+    private let host: ControlHost<ControlDock>
+    private let companion: ControlCompanionPanel
     private let display: ControlDisplay
     private var screen: NSScreen?
     private var layout: Task<Void, Never>?
@@ -30,7 +31,14 @@ final class ControlPanel: ControlPresenting {
 
     init(_ display: ControlDisplay) {
         self.display = display
-        host = ControlHost(rootView: ControlBar(display: display))
+        host = ControlHost(rootView: ControlDock(display: display))
+        companion = ControlCompanionPanel(display)
+        host.rootView = ControlDock(display: display) { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, window.isVisible, screen != nil else { return }
+                fit()
+            }
+        }
         for panel in [window, outline] {
             panel.isFloatingPanel = true
             panel.level = .statusBar
@@ -61,13 +69,16 @@ final class ControlPanel: ControlPresenting {
     }
 
     func show() {
+        display.detached = !NSWorkspace.shared.isVoiceOverEnabled
         screen = NSScreen.main
         update()
         window.makeKeyAndOrderFront(nil)
+        if display.detached { companion.show(avoiding: window.frame) }
         display.focus += 1
     }
 
     func hide() {
+        companion.hide()
         layout?.cancel()
         dismissal?.cancel()
         window.orderOut(nil)
@@ -201,16 +212,22 @@ final class ControlPanel: ControlPresenting {
     }
 
     private func place() {
+        fit()
+        companion.update(target: avoiding, avoiding: window.frame)
+    }
+
+    private func fit() {
         guard let visible = (screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else { return }
         host.layoutSubtreeIfNeeded()
         let size = host.fittingSize
+        let inset = 22 + max(0, (76 - size.height) / 2)
         var frame = NSRect(
-            x: round(visible.midX - size.width / 2), y: visible.minY + 22,
+            x: round(visible.midX - size.width / 2), y: round(visible.minY + inset),
             width: size.width, height: ceil(size.height))
         if (avoiding.map { $0.intersects(frame) && $0.height < visible.height * 0.75 } ?? false)
             || badges.contains(where: { $0.isVisible && $0.frame.intersects(frame) })
         {
-            frame.origin.y = visible.maxY - size.height - 22
+            frame.origin.y = round(visible.maxY - size.height - inset)
         }
         if window.frame != frame { window.setFrame(frame, display: true) }
         window.invalidateShadow()

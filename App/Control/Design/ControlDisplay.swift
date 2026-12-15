@@ -17,14 +17,14 @@ final class ControlDisplay {
     }
 
     enum Recovery {
-        case edit, permission, plan, suggest, type
+        case edit, permission, plan, suggest, type, look
     }
 
     enum Action {
         case close, edit, submit, speak, finish, plan, permission, approve(UUID)
         case example(String), driver(Bool), expand, follow
         case choose(UUID, Int), page(UUID, forward: Bool)
-        case confirm(UUID), suggest
+        case confirm(UUID), suggest, look, pictures(Bool)
     }
 
     var phase = Phase.entry {
@@ -45,6 +45,12 @@ final class ControlDisplay {
     var focus = 0
     var hasCua = false
     var useCua = false
+    var usesPictures = false
+    var offersPicture = false
+    var sharePicture = false
+    var detached = false
+    var automatic = true
+    var submitLabel: String { automatic ? "Run command (Return)" : "Review command (Return)" }
     var hasLocalModel = false
     var useLocalModel = false
     var canFollow = false

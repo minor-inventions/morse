@@ -44,6 +44,13 @@ enum CuaObservation {
     static func press(in response: Object, pid: Int32, window: Int, target: ControlTarget, numbered: Bool = false)
         -> Press?
     {
+        token(in: response, pid: pid, window: window, target: target, numbered: numbered, press: true)
+    }
+
+    static func token(
+        in response: Object, pid: Int32, window: Int, target: ControlTarget, numbered: Bool = false,
+        press: Bool = false
+    ) -> Press? {
         guard response["pid"] as? Int == Int(pid), response["window_id"] as? Int == window,
             response["truncated"] as? Bool == false,
             let snapshot = response["snapshot_id"] as? String, !snapshot.isEmpty,
@@ -52,12 +59,14 @@ enum CuaObservation {
         else { return nil }
         // WebKit can expose the text beside a checkbox as a second, static label.
         let matches = elements.filter {
-            $0["label"] as? String == target.name && ($0["actions"] as? [String])?.contains("AXPress") == true
+            $0["label"] as? String == target.name
+                && (!press || ($0["actions"] as? [String])?.contains("AXPress") == true)
+                && (press || ($0["role"] as? String).flatMap(ControlTarget.Role.init(accessibility:)) == target.role)
                 && (!numbered || matchesFrame($0, target))
         }
         guard matches.count == 1, let match = matches.first, let role = match["role"] as? String,
             ControlTarget.Role(accessibility: role) == target.role,
-            match["enabled"] as? Bool == true, (match["actions"] as? [String])?.contains("AXPress") == true,
+            match["enabled"] as? Bool == true,
             matchesFrame(match, target),
             let token = match["element_token"] as? String, token.hasPrefix(snapshot + ":"),
             Int(token.dropFirst(snapshot.count + 1)) != nil

@@ -93,6 +93,7 @@ install *args:
     scripts/on-host.sh install {{args}}
 
 _install-build: gen
+    scripts/cua.sh ensure
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -derivedDataPath .build/xcode-release {{xcflags}} build
 
@@ -117,9 +118,20 @@ brand:
 test *args:
     cd Packages/MorseKit && swift test {{spm}} {{args}}
 
-# Opt in to the hash-pinned Cua Driver for this worktree's Debug builds.
+# Prepare Cua Driver for this worktree. Install and archive do this automatically.
 prepare-cua:
     scripts/cua.sh prepare
+
+# Verify the helper and bundled notices offline. Needs just prepare-cua.
+test-control-package:
+    scripts/test-cua.sh
+
+# Test real OCR and pointer delivery on a synthetic canvas. Requires existing
+# Screen Recording and Accessibility access, and a prepared driver.
+test-control-visual:
+    mkdir -p .build/control-fixtures
+    xcrun swiftc -parse-as-library -swift-version 6 Tools/control-fixtures/CanvasFixture.swift -o .build/control-fixtures/CanvasFixture
+    MORSE_CUA_CANVAS="$PWD/.build/control-fixtures" just test --filter CuaCanvasTests --no-parallel
 
 # Exercise native and WebKit controls in synthetic, nonactivating windows.
 # Keep opt-in speech and planner startup out of the time-limited Accessibility reads.

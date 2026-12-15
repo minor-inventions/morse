@@ -75,7 +75,7 @@ package final class AgentProcess {
     private let input = Pipe()
     private let output = Pipe()
     private let job: AgentJob
-    private let deadline: ContinuousClock.Instant
+    private var deadline: ContinuousClock.Instant
     private var pending = Data()
 
     private init(_ child: Process, job: AgentJob, timeout: TimeInterval) throws {
@@ -94,7 +94,20 @@ package final class AgentProcess {
         try child.run()
     }
 
-    private func close() {
+    /// A long-lived local helper has one serial owner and a separate deadline
+    /// per transaction. No change to the lifetime of a single provider request.
+    package convenience init(helper: Process, timeout: TimeInterval) throws {
+        try self.init(helper, job: AgentJob(), timeout: timeout)
+    }
+
+    package var interrupt: @Sendable () -> Void { { [job] in job.cancel() } }
+    package func beginRequest(timeout: TimeInterval) throws {
+        try job.check()
+        guard child.isRunning else { throw AssistantError.cutOff }
+        deadline = .now + .seconds(timeout)
+    }
+
+    package func close() {
         try? input.fileHandleForWriting.close()
         try? output.fileHandleForReading.close()
         // EOF lets the CLI finish its own storage. An unresponsive agent must
@@ -145,9 +158,8 @@ package final class AgentProcess {
         }
     }
 
-    package func line() throws -> Data {
+    package func line(limit: Int = 2 * 1024 * 1024) throws -> Data {
         let file = output.fileHandleForReading.fileDescriptor
-        let limit = 2 * 1024 * 1024
         while true {
             try job.check()
             guard .now < deadline else { throw AssistantError.timeout }

@@ -23,5 +23,5 @@ xcrun swiftc -swift-version 6 -parse-as-library -I "$products" \
     -I "$checkouts/zstd/lib" -Xcc "-fmodule-map-file=$maps/yyjson.modulemap" \
     -Xcc "-fmodule-map-file=$maps/OnnxRuntimeBindings.modulemap" -F "$products" -F "$contents/Frameworks" \
     -Xlinker -rpath -Xlinker "$contents/MacOS" -Xlinker -rpath -Xlinker "$contents/Frameworks" \
-    "$contents/MacOS/Morse.debug.dylib" Tools/control-fixtures/Interface.swift -o "$out/Interface"
+    "$contents/MacOS/Morse.debug.dylib" Tools/control-fixtures/{Interface,CompanionChecks}.swift -o "$out/Interface"
 scripts/app-lock.sh "$out/Interface" "$out" "$contents/Helpers/cua-driver"

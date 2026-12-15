@@ -1,5 +1,6 @@
 #!/bin/bash
-# An explicit, worktree-local opt-in. No Xcode build downloads or installs anything.
+# The install and archive recipes prepare a worktree-local copy. The Xcode
+# build phase is offline and never installs a helper outside the app.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -10,12 +11,14 @@ archive="cua-driver-rs-$version-darwin-universal-binary.tar.gz"
 url="https://github.com/trycua/cua/releases/download/cua-driver-rs-v$version/$archive"
 
 verify() {
-    if ! printf "%s  %s\n" "$2" "$1" | shasum -a 256 --check --status; then
+    if [[ ! -f "$1" || -L "$1" ]] || ! printf "%s  %s\n" "$2" "$1" | shasum -a 256 --check --status; then
         echo "error: Unexpected checksum for $1. Run just prepare-cua." >&2
         exit 1
     fi
 }
 check_bundle() {
+    local resources=${2:-$1}
+    [[ ! -L "$1" && ! -L "$resources" && -x "$1/cua-driver" ]] || exit 1
     verify "$1/cua-driver" 686d33f68150143b64b41e360bf0651a38d242540a7f9d51740743600aa34832
     codesign --verify --strict "$1/cua-driver"
     local signature
@@ -24,10 +27,17 @@ check_bundle() {
         echo "error: Unexpected Cua Driver developer signature." >&2
         exit 1
     fi
-    verify "$1/Cua-LICENSE.md" c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9
-    verify "$1/Cua-NOTICES.md" 86c61ad1c9e8067994e6df89e50497dd70b83e8a82fd6d43b2e197814f4bd6fc
+    verify "$resources/Cua-LICENSE.md" c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9
+    verify "$resources/Cua-NOTICES.md" 86c61ad1c9e8067994e6df89e50497dd70b83e8a82fd6d43b2e197814f4bd6fc
 }
 case "$1" in
+ensure)
+    if [[ ! -e "$prepared/cua-driver" ]]; then exec scripts/cua.sh prepare; fi
+    check_bundle "$prepared"
+    ;;
+check)
+    check_bundle "$2/Contents/Helpers" "$2/Contents/Resources"
+    ;;
 prepare)
     mkdir -p .build
     temp=$(mktemp -d "$PWD/.build/prepare-cua.XXXXXXXX")
@@ -41,16 +51,16 @@ prepare)
     mkdir -p "$prepared"
     install -m 644 "$temp/"Cua-*.md "$prepared"
     install -m 755 "$temp/cua-driver" "$prepared"
-    echo "Verified Cua Driver $version for local Debug builds."
+    echo "Verified Cua Driver $version for this worktree."
     ;;
 embed)
     helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
     resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
-    if [[ "$CONFIGURATION" == Debug && -f "$prepared/cua-driver" ]]; then
+    if [[ -f "$prepared/cua-driver" ]]; then
         check_bundle "$prepared"
         mkdir -p "$helper" "$resources"
         install -m 755 "$prepared/cua-driver" "$helper"
-        install -m 644 "$prepared/"Cua-*.md "$resources"
+        install -m 644 "$prepared/Cua-LICENSE.md" "$prepared/Cua-NOTICES.md" "$resources"
     else
         rm -f "$helper/cua-driver" "$resources/Cua-LICENSE.md" "$resources/Cua-NOTICES.md"
     fi

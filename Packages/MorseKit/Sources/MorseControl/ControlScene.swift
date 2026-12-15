@@ -7,6 +7,8 @@ public struct ControlScene: Sendable, Equatable {
     public let app: String
     public let targets: [ControlTarget]
     public let applications: [String]
+    var picture: CuaImage?
+    var supportsCua = false
 
     public init(window: UUID, pid: Int32, app: String, targets: [ControlTarget], applications: [String] = []) {
         self.window = window
@@ -19,41 +21,58 @@ public struct ControlScene: Sendable, Equatable {
     func sameWindow(as previous: Self) -> Bool {
         window == previous.window && pid == previous.pid && app == previous.app
     }
+
+    /// Both endpoints must still be unique in the same window. For numbered
+    /// choices the order of every item is part of the user's selection.
+    func validate(_ step: ControlStep, against original: Self, numbered: Bool = false) throws {
+        guard sameWindow(as: original), supportsCua == original.supportsCua else { throw ControlIssue.changed }
+        if numbered && targets != original.targets { throw ControlIssue.changed }
+        for item in [step.target, step.destination].compactMap({ $0 }) {
+            guard targets.contains(item), (numbered || targets.filter({ $0.matches(item.name) }).count == 1)
+            else { throw ControlIssue.changed }
+        }
+    }
 }
 
 public struct ControlReceipt: Sendable {
     public let message: String
     public let verified: Bool
+    public let openedPID: Int32?
 
-    public init(_ message: String, verified: Bool) {
+    public init(_ message: String, verified: Bool, openedPID: Int32? = nil) {
         self.message = message
         self.verified = verified
+        self.openedPID = openedPID
     }
 }
 
 public enum ControlRead: Equatable, Sendable {
-    case application, window, controls
+    case application, window, controls, visual
 }
 
 @MainActor
 public protocol ControlDesktop: AnyObject {
+    var allowsPicture: Bool { get }
     func observe(_ scope: ControlRead) async throws -> ControlScene
     func perform(_ step: ControlStep, in scene: ControlScene) async throws -> ControlReceipt
     func clear()
 }
 
 extension ControlDesktop {
+    public var allowsPicture: Bool { false }
     public func clear() {}
 }
 
 public enum ControlIssue: Error, Equatable, Sendable {
-    case cancelled, question
+    case cancelled, question, picture, needsCua
     case accessibility, privateWindow, changed, unavailable, noMatch, ambiguous, disabled, noField
     case unsupported, appNotFound, incomplete, interrupted, noSpeech, microphone, speech, provider, limit, driver
 
     public var message: String {
         switch self {
         case .cancelled: "Cancelled"
+        case .picture: "Allow a window picture to find drawn controls"
+        case .needsCua: "This command needs Cua Driver"
         case .question: "Use Ask for questions, or type a command"
         case .accessibility: "Allow Accessibility to control this app"
         case .privateWindow: "Control is off in private fields and apps"
@@ -95,7 +114,7 @@ public struct ControlCheckpoint: Identifiable, Sendable, Equatable {
 
 public enum ControlState: Sendable, Equatable {
     case ready
-    case reading
+    case reading, looking
     case planning(String)
     case choosing(ControlChoices)
     case review(ControlReview)

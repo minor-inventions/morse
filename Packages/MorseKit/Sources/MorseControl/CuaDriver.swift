@@ -2,12 +2,12 @@ import CoreGraphics
 import CryptoKit
 import Foundation
 import MorseModels
+import Security
 
-/// An optional, pinned child, started inside a private temporary directory for a
-/// single action. There is no generic "call any tool" surface for a planner.
+/// Only the exact, verified binary may be used. The driver never exposes a
+/// general tool name or a script prompt to a planner.
 struct CuaDriver: Sendable {
     let executable: URL
-    private static let queue = DispatchQueue(label: "fyi.savi.morse.control.cua", qos: .userInitiated)
 
     static var bundled: Self? {
         let file = Bundle.main.bundleURL.appending(path: "Contents/Helpers/cua-driver")
@@ -25,43 +25,14 @@ struct CuaDriver: Sendable {
         pid: Int32, windowTitle: String, frame: CGRect, target: ControlTarget, numbered: Bool = false,
         valid: @escaping @MainActor @Sendable () -> Bool
     ) async throws -> Outcome {
-        try await AgentProcess.run(on: Self.queue, timeout: 4, launch: launch) { pipe, _ in
-            let wire = Wire(pipe: pipe)
-            try wire.initialize()
-            guard DispatchQueue.main.sync(execute: { valid() }) else { return .changed }
-            let windows = try wire.call("list_windows", ["pid": pid, "on_screen_only": true])
-            guard let id = CuaObservation.window(in: windows, pid: pid, title: windowTitle, frame: frame) else {
-                return .unsupported
-            }
-            guard DispatchQueue.main.sync(execute: { valid() }) else { return .changed }
-            let state = try wire.call(
-                "get_window_state",
-                [
-                    "pid": pid, "window_id": id, "tree_format": "elements", "include_screenshot": false,
-                    "full_output": true, "max_elements": 500, "timeout_ms": 800,
-                ])
-            guard let press = CuaObservation.press(in: state, pid: pid, window: id, target: target, numbered: numbered)
-            else { return .unsupported }
-            guard DispatchQueue.main.sync(execute: { valid() }) else { return .changed }
-            // The action is now committed. A timeout or ambiguous result must NEVER
-            // dispatch a second press. Morse inspects the native result separately.
-            _ = try wire.call(
-                "click",
-                [
-                    "pid": pid, "window_id": id, "element_token": press.token, "ui_tree_revision": press.revision,
-                    "action": "press", "post_action_wait": "none", "delivery_mode": "background",
-                ])
-            return .delivered
-        }
+        let channel = CuaConnection(driver: self, pictures: false)
+        defer { channel.stop() }
+        let window = CuaWindow(pid: pid, title: windowTitle, frame: frame, valid: valid)
+        return try await channel.press(target, numbered: numbered, at: window)
     }
 
-    private func launch(_ workspace: URL) throws -> Process {
-        // Same binary as the signed upstream release. Never resolve a command from PATH.
-        let expected = "686d33f68150143b64b41e360bf0651a38d242540a7f9d51740743600aa34832"
-        guard try executable.resourceValues(forKeys: [.fileSizeKey]).fileSize == 55_399_680,
-            let binary = try? Data(contentsOf: executable, options: .mappedIfSafe),
-            SHA256.hash(data: binary).map({ String(format: "%02x", $0) }).joined() == expected
-        else { throw ControlIssue.driver }
+    func launch(_ workspace: URL, pictures: Bool) throws -> Process {
+        guard verified else { throw ControlIssue.driver }
         let process = Process()
         process.executableURL = executable
         process.currentDirectoryURL = workspace
@@ -70,11 +41,42 @@ struct CuaDriver: Sendable {
             "PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8", "DO_NOT_TRACK": "1",
             "CUA_DRIVER_RS_UPDATE_CHECK": "false",
         ]
-        process.arguments = ["mcp", "--direct", "--text-only", "--cursor-reduced-motion", "on"]
+        process.arguments = ["mcp", "--direct", "--cursor-reduced-motion", "on"]
+        if !pictures { process.arguments?.append("--text-only") }
         return process
     }
 
-    private final class Wire {
+    /// Unsigned local builds may use only the exact upstream binary. The
+    /// distribution build signs the same helper after verifying that pin.
+    /// Its new digest is sealed into the signed app's Info.plist.
+    var verified: Bool {
+        guard
+            let file = try? executable.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
+            file.isRegularFile == true, file.isSymbolicLink == false,
+            let size = file.fileSize, (50_000_000...60_000_000).contains(size),
+            let binary = try? Data(contentsOf: executable, options: .mappedIfSafe)
+        else { return false }
+        let digest = SHA256.hash(data: binary).map { String(format: "%02x", $0) }.joined()
+        if digest == "686d33f68150143b64b41e360bf0651a38d242540a7f9d51740743600aa34832" { return true }
+        guard Self.bundled?.executable == executable,
+            let sealed = Bundle.main.object(forInfoDictionaryKey: "MorseCuaDriverSHA256") as? String,
+            sealed == digest
+        else { return false }
+        let rule = """
+            anchor apple generic and certificate leaf[subject.OU] = "7V37E9XS66"
+            and identifier "fyi.savi.morse.cua-driver"
+            """
+        var requirement: SecRequirement?
+        var code: SecStaticCode?
+        guard SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess,
+            let requirement,
+            SecStaticCodeCreateWithPath(executable as CFURL, [], &code) == errSecSuccess, let code
+        else { return false }
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures).union(.noNetworkAccess)
+        return SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess
+    }
+
+    final class Wire {
         typealias Object = [String: Any]
         let pipe: AgentProcess
         var sequence = 0
@@ -101,11 +103,14 @@ struct CuaDriver: Sendable {
             return data
         }
 
-        func request(_ method: String, _ params: Object) throws -> Object {
+        func request(_ method: String, _ params: Object, image: Bool = false) throws -> Object {
             sequence += 1
             try pipe.send(["jsonrpc": "2.0", "method": method, "id": sequence, "params": params])
             for _ in 0..<32 {
-                guard let message = try JSONSerialization.jsonObject(with: pipe.line()) as? Object else {
+                guard
+                    let message = try JSONSerialization.jsonObject(
+                        with: pipe.line(limit: (image ? 14 : 2) * 1024 * 1024)) as? Object
+                else {
                     throw ControlIssue.driver
                 }
                 if message["id"] == nil { continue }

@@ -5,12 +5,13 @@ import SwiftUI
 struct ControlBar: View {
     static let width: CGFloat = 478
     @Bindable var display: ControlDisplay
+    var drawsSurface = true
     @Environment(\.colorScheme) private var scheme
     private var palette: ControlPalette { ControlPalette(dark: scheme == .dark) }
 
     var body: some View {
         HStack(spacing: 14) {
-            ControlMark(display: display, palette: palette)
+            if !display.detached { ControlMark(display: display, palette: palette) }
             VStack(alignment: .leading, spacing: 4) {
                 context
                 task
@@ -28,7 +29,9 @@ struct ControlBar: View {
         .padding(.trailing, 12)
         .padding(.vertical, 16)
         .frame(width: Self.width)
-        .background { ControlSurface(palette: palette).allowsHitTesting(false) }
+        .background {
+            if drawsSurface { ControlSurface(palette: palette).allowsHitTesting(false) }
+        }
         .onExitCommand { display.send(.close) }
     }
 
@@ -44,6 +47,11 @@ struct ControlBar: View {
                     example("Click ", label: "Click a control…")
                     example("Turn on ", label: "Turn on a setting…")
                     example("Type ", label: "Type into a field…")
+                    if display.useCua {
+                        example("Right click ", label: "Open a shortcut menu…")
+                        example("Drag ", label: "Drag one item to another…")
+                        example("Move this window to the left half")
+                    }
                 }
                 if display.hasLocalModel {
                     Section("Other requests") {
@@ -51,9 +59,16 @@ struct ControlBar: View {
                     }
                 }
                 if display.hasCua {
-                    Section("Click controls with") {
+                    Section("Control this Mac with") {
                         driver(false, "macOS Accessibility")
-                        driver(true, "Cua Driver")
+                        driver(true, "Cua Driver + macOS")
+                        if display.useCua {
+                            Toggle(
+                                "Use window pictures for this session",
+                                isOn: Binding(
+                                    get: { display.usesPictures }, set: { display.send(.pictures($0)) }
+                                ))
+                        }
                     }
                 }
             } label: {
@@ -67,7 +82,7 @@ struct ControlBar: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize(horizontal: false, vertical: true)
-            .help("Try a command or change how Morse clicks")
+            .help("Try a command or change how Morse controls this app")
         } else {
             caption
         }
@@ -129,6 +144,16 @@ struct ControlBar: View {
                     .help(label)
                 }
             }
+        case .problem(.plan):
+            VStack(alignment: .leading, spacing: 7) {
+                message
+                if display.offersPicture {
+                    Toggle("Include a picture of this window", isOn: $display.sharePicture)
+                        .font(.system(size: 12))
+                        .toggleStyle(.checkbox)
+                        .help("Share a new picture only when you ask for another step.")
+                }
+            }
         default: message
         }
     }
@@ -157,7 +182,7 @@ struct ControlBar: View {
                 let hint = display.shortcut.isEmpty ? "" : " (hold \(display.shortcut))"
                 icon("mic.fill", label: "Speak a command" + hint, action: .speak, primary: palette.ink)
             } else {
-                icon("arrow.up", label: "Review command (Return)", action: .submit, primary: palette.ink)
+                icon("arrow.up", label: display.submitLabel, action: .submit, primary: palette.ink)
             }
         case .listening:
             icon("stop.fill", label: "Finish speaking", action: .finish, primary: palette.record)
@@ -179,16 +204,25 @@ struct ControlBar: View {
             } else {
                 primary(more ? "Run & plan" : "Run", action: .approve(id))
                     .keyboardShortcut(.return, modifiers: .command)
-                    .help("Approve this step only (⌘Return)")
+                    .help(
+                        more && display.sharePicture
+                            ? "Approve this step and share a fresh window picture to plan the next one"
+                            : "Approve this step (⌘Return)")
             }
         case .checking(let id, let plan):
             primary(plan ? "Next & plan" : "Continue", action: .confirm(id))
                 .help(
                     plan
-                        ? "Confirm the result and share fresh control labels for another suggestion"
-                        : "Confirm the result and review the next step")
+                        ? (display.sharePicture
+                            ? "Confirm and share a new picture for the next step"
+                            : "Confirm and share fresh labels for the next step")
+                        : "Confirm the result and continue the command")
         case .problem(let recovery):
             switch recovery {
+            case .look:
+                edit
+                primary("Look", action: .look)
+                    .help("Use a picture of this window on your Mac for this Control session")
             case .permission:
                 edit
                 primary("Allow…", action: .permission)
@@ -246,7 +280,7 @@ struct ControlBar: View {
     }
 }
 
-private struct ControlPress: ButtonStyle {
+struct ControlPress: ButtonStyle {
     var secondary = false
     var light: Color = .clear
     @State private var hovering = false
