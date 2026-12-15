@@ -31,7 +31,7 @@ AI agents write the code. Claude acts as CTO, builds, and gives honest product a
 | `just live-test` | No voice needed: Morse plays `say` recordings in place of the mic while a script holds Left ⌥ and reads TextEdit. Endings kept and release → paste, median and worst. `--quiet`, `--mode hold\|tap`, `--speakers` (real mic, quiet room), `--app <name>` (the focused field there; `--open scripts/qa/field.html` etc.), `--say <sentence>`; also checks what the clipboard holds after and the place Morse picked (`docs/qa/compat-matrix.md`). `just live-test-release` for an optimized build. `--cleanup` adds a cleanup-path group, `--idle N` measures idle CPU and energy, `--json <file>` writes numbers (with cold start and memory) for `just scoreboard`. Takes over the keyboard of the Mac it runs on (the check host, when it answers): only when that Mac is free |
 | `just speech-bench` | Runs the eval clips through Parakeet, other local models and Deepgram. Uses the same voices and rates as `just eval`. Measures release → text p50/p90, accuracy by stage and peak memory. `--providers`, `--runs`, `--json`. Deepgram needs a key in the Keychain; `py:` models need a venv; `cohere-*` models need `research/asr-cohere/fetch.py` first. `fa-<version>` runs other FluidAudio Parakeets, `py:mlx-<model>` mlx-audio models; `research/speech-landscape/run.sh` runs them all. `--cloud` measures ADR 0034's cloud speech providers and voices with Savi's keys (shows the cost, asks y/n; steps in `docs/research/speech-landscape.md` §7); `cd Tools/speech-bench/CloudBench && swift test` tests its adapters against a fake server. Setup: `docs/research/speech-providers.md`, `docs/research/cohere-transcribe.md` |
 | `just marks-film <folder>` | Add `checkout` for paired source marks and totals. `just checkout-demo` runs the offline edit and test loop. Offscreen film with a GIF and MP4 per scene (`--looks`: the look options as PNGs; `--stills <answers.jsonl>`: each answer of a canvas bench run as the picture it ends on, plus a contact sheet). No permission, no app. Needs ffmpeg |
-| `just brand` | Redraw the companion app icon, menu bar marks and `docs/brand` from `scripts/brand.swift` (ADR 0070) |
+| `just brand` | Redraw the companion app icon, menu bar marks, wordmarks and installer background from `scripts/brand.swift` (ADR 0072) |
 | `just logs` | Stream the app's logs (category `window`: how long each page switch and row click in the main window took to draw). `just turn-times [N]`: where the last N assistant waits went (default 20), step by step, median and slowest 10%, from `~/Library/Application Support/Morse/turns.jsonl` (timings only, kept while history is, ADR 0046) |
 | `just format` | Fix formatting |
 
@@ -129,8 +129,8 @@ measured.
 - **New engines go behind the protocol** (`SpeechToText`, `Cleanup`). The app never imports a
   vendor SDK directly, and only `MorseSpeech` imports FluidAudio or MLX (checked by `just guards`;
   allowed app imports are listed in `scripts/guards.sh`).
-- **Minimal UI.** The menu bar mark (a dot and a dash: waves listening, three dots working,
-  `!` problem, ADR 0070), the pill at the bottom of the screen
+- **Minimal UI.** The menu bar companion (dot at rest, sound bars listening, three dots
+  working, `!` on a problem, ADR 0072), the pill at the bottom of the screen
   (`docs/adr/0004-bottom-pill.md`), one small popover, and the assistant's marks over the
   screen, walkthrough controls, user-opened coding review, Control bar and its pointer companion (ADR 0028, 0056, 0057, 0069). No onboarding wizards, badges or toggles nobody asked for.
 - **Signing.** The default build signs with Savi's Apple Development identity (team `7V37E9XS66`)

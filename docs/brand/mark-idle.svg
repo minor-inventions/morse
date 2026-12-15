@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="22.000" height="16.000" viewBox="0 0 22.000 16.000">
-<circle cx="2.500" cy="8.000" r="2.350" fill="#23211D"/>
-<line x1="9.700" y1="8.000" x2="20.000" y2="8.000" stroke="#23211D" stroke-width="4.000" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="22.0" height="16.0" viewBox="0 0 22.0 16.0">
+  <path fill="#23211D" fill-rule="evenodd" d="M0.5 8.0 A2.5 2.5 0 0 1 5.5 8.0 V8.0 A2.5 2.5 0 0 1 0.5 8.0Z
+M13.0 2.5 H16.5 A5.5 5.5 0 0 1 16.5 13.5 H13.0 A5.5 5.5 0 0 1 13.0 2.5Z
+M12.0 7.0 A1.0 1.0 0 0 1 14.0 7.0 V9.0 A1.0 1.0 0 0 1 12.0 9.0Z
+M17.0 7.0 A1.0 1.0 0 0 1 19.0 7.0 V9.0 A1.0 1.0 0 0 1 17.0 9.0Z"/>
 </svg>

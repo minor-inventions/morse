@@ -23,13 +23,13 @@ Open Morse and turn on **Get beta updates**.
 Choose **Check for Updates…** to check right away. Turning beta updates off keeps your
 current build until a newer stable release is available.
 
-In Finder, look for Morse’s two eyes on a warm paper square.
-Morse lives in the menu bar as a dot and a dash. The dash waves while it listens, breaks into
-three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
-the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
+Look for Morse’s two eyes on a warm paper square in Finder. The same face appears in
+the menu bar. The dot beside it changes to sound bars while Morse listens, three dots
+while it works, and `!` when something goes wrong. A pill at the bottom of the screen
+shows what Morse is doing even in full-screen apps. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 Choose **Open Morse** from the menu bar for Home (your keys, your history and your last 7 days in numbers), Assistant and Dictionary.
-Can't see the dot and dash, say because a full menu bar pushed it behind the notch? Open Morse
+Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
 again from Applications or Spotlight and the same window comes up.
 **Settings…** (⌘,, in the menu bar or the window's sidebar) opens its own window with Shortcuts, Speech recognition,
 Cleanup, Assistant and Providers.

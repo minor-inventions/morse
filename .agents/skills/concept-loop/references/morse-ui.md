@@ -8,7 +8,7 @@ a choice. Change a rule only with Savi, in this file.
 - **Native chrome, Morse's content.** The window, title bar, sidebar, controls, menus,
   SF Symbols and system materials are the system's own, so Morse behaves like a Mac app.
   The brand lives in content: one display line per screen, warm tinted neutrals, one accent
-  with one job, the dot-dash mark. The values are in the round's `tokens.md`
+  with one job, the companion. The values are in the round's `tokens.md`
   (`references/taste.md`). No gradients, no glows, no cards with drop shadows, no custom
   toggles.
 - **Type**: SF Pro for everything functional, in macOS text styles: body 13 pt, callout
@@ -16,8 +16,8 @@ a choice. Change a rule only with Savi, in this file.
   10 pt. A display face only where the token plan names it.
 - **Sizes today**: popover 320 pt wide, 5 pt padding, rows like a menu (9 pt sides). Settings 720×440 by default, at least
   560×340, sidebar plus grouped `Form`.
-- **The mark**: one dot and one dash (`docs/adr/0011-visual-language.md`). Idle `·–`; listening,
-  the dash waves; working, three dots; problem, the dash stands over the dot as `!`. Template
+- **The mark**: the upright companion (ADR 0072). Beside the face, show a dot at rest,
+  sound bars while listening, three dots while working and `!` on a problem. Template
   images in `App/Assets.xcassets`, 22 × 16 pt, drawn by `scripts/brand.swift`. In the menu bar
   it's monochrome, in the menu bar's own color.
 

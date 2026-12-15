@@ -106,7 +106,7 @@ private struct PillFace: View {
             .accessibilityHint("Click to talk to Morse")
         case .dots:
             HStack(spacing: 8) {
-                WorkingDots()
+                Mark.working.view(height: Look.Space.x16).foregroundStyle(.white)
                 if case .cleaning(let provider) = pill {
                     Text(Pill.cleaningMessage(provider: provider))
                         .font(Look.callout)
@@ -152,9 +152,7 @@ private struct ProblemFace: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            // The ! sits in the mark's full 22 pt box; trim the empty sides.
-            Mark.problem.view(height: 12).foregroundStyle(.white)
-                .padding(.horizontal, -4)
+            Mark.problem.view(height: Look.Space.x16).foregroundStyle(.white)
                 .accessibilityHidden(true)
             // Two lines rather than cut off mid-sentence.
             Text(problem.message)
@@ -220,17 +218,6 @@ private struct DownloadFace: View {
         .frame(height: 30)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(download.message)
-    }
-}
-
-/// The mark at work: the dash broken into three dots, fading (decision record 11).
-private struct WorkingDots: View {
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach([1.0, 0.6, 0.3], id: \.self) { opacity in
-                Circle().fill(.white.opacity(opacity)).frame(width: 5, height: 5)
-            }
-        }
     }
 }
 

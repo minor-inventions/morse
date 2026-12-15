@@ -1,8 +1,8 @@
 import MorseCore
 import SwiftUI
 
-/// The idle and listening faces share an identity. The dot stays on its side
-/// while seven overlapping pieces of the dash spread into independent bars.
+/// The idle and listening faces share an identity. The meter spreads out
+/// from behind the companion as the capsule opens.
 struct VoiceFace: View {
     let model: PillPanel.Model
     let face: Pill.Face
@@ -20,14 +20,18 @@ struct VoiceFace: View {
     var body: some View {
         let finish = pill == .handsFree && model.stage.showsFinish
         ZStack {
-            // The resting geometry follows the 22 × 16 brand mark at half size.
+            Mark.idle.view(height: Look.Space.x12)
+                .foregroundStyle(.white)
+                .opacity(resting ? 1 : 0)
+            // Match the dot and head of the 22 × 16 template at 75% size.
             Circle()
                 .fill(.white)
-                .frame(width: resting ? 2.35 : 5, height: resting ? 2.35 : 5)
-                .offset(x: resting ? -4.25 : playback ? 19 : -19)
+                .frame(width: resting ? 3.75 : 5, height: resting ? 3.75 : 5)
+                .offset(x: resting ? -6 : playback ? 19 : -19)
+                .opacity(resting ? 0 : 1)
             ForEach(model.levels.indices, id: \.self) { index in
                 let level = model.levels[index]
-                // Keep the cell fixed while the dash expands. A 50 ms sample
+                // Keep the cell fixed while the meter opens. A 50 ms sample
                 // must never retime its position along the 200 ms opening.
                 Color.clear.frame(width: 3, height: Look.Space.x16)
                     .overlay {
@@ -40,7 +44,7 @@ struct VoiceFace: View {
                     .geometryGroup()
                     .offset(x: position(index))
             }
-            .opacity(finish ? 0 : 1)
+            .opacity(resting || finish ? 0 : 1)
             if pill == .handsFree {
                 Button(action: model.click) {
                     Text("Finish")
@@ -64,7 +68,7 @@ struct VoiceFace: View {
     }
 
     private func position(_ index: Int) -> CGFloat {
-        if resting { return -0.65 + CGFloat(index) * 5.15 / 6 }
+        if resting { return 2.8 + CGFloat(index - 3) * 1.5 }
         return (playback ? -5 : 5) + CGFloat(index - 3) * 5
     }
 

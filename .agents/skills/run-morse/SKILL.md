@@ -14,9 +14,9 @@ just run
 Builds the app and launches it: on the check host when this Mac has one and it answers
 (`docs/check-host.md`), else here. To see it here, read its logs here or screenshot it,
 use `just run --here`. On the host, `ssh <host> /usr/bin/log show …` reads its logs and
-`just snapshots <folder>` brings PNGs back. Morse lives in the menu bar (no Dock icon): a dot and a dash
-idle, the dash waves while listening, three dots while working, `!` on a problem. Hold
-⌥Space and talk to trigger it.
+`just snapshots <folder>` brings PNGs back. Look for Morse’s face in the menu bar. The dot beside it
+changes to sound bars while listening, three dots while working and `!` on a problem.
+Hold ⌥Space and talk to trigger it.
 
 To relaunch after a change, run `just run` again: it quits the old copy itself. Don't
 `pkill -x Morse` or `open` the app by hand. `just run`, `install`, `snapshots` and

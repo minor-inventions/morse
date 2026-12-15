@@ -92,7 +92,7 @@ final class AppModel {
     var frontApp: FrontApp? { privacy.front }
 
     /// The menu bar mark: idle, listening, working, or something's wrong
-    /// (decision record 11). Each is a template image in `Assets.xcassets`.
+    /// (ADR 0072). Each is a template image in `Assets.xcassets`.
     var mark: Mark {
         if control.visible {
             if control.display.listening { return .listening }

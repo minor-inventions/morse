@@ -9,7 +9,7 @@ gets from one state to the next. Code: `Packages/MorseKit/Sources/MorseCore/Pill
 The pill is a single capsule. It never disappears and comes back as something else; it
 changes size and fill, and what's inside it fades over. Idle, it's the faint mark. Press
 the key and that same capsule darkens and grows into the voice bars. Let go and it narrows
-to the three dots. When the text lands it shrinks back to the mark, stays bright for a
+to the companion with three dots. When the text lands it shrinks back to the mark, stays bright for a
 moment, then dims.
 
 The capsule has one backing view (`App/PillSurface.swift`). On macOS 26 and later
@@ -32,7 +32,7 @@ so far is revealed as the capsule grows, rather than spilling out.
 Faces are grouped so that states which are close share one: holding the key and
 hands-free are both **voice**, so a quick tap (which starts as a hold and turns into
 hands-free when you let go) keeps the same bars and size. The mark shares its view identity with listening.
-The seven bars overlap to form the resting dash, then spread apart as the pill grows.
+As the pill grows, the companion fades and seven bars spread out from behind its face.
 Transcribing and a slow cleanup are both **dots**.
 
 ## Should it move at all?
@@ -76,7 +76,7 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 | idle → listening (key held) | the faint mark darkens and grows into the voice bars | grow |
 | idle → hands-free (wake word, or clicking the pill) | the same size as a hold | grow |
 | listening → hands-free (a quick tap: let go) | the bars and the left dot stay in place | no resize |
-| listening or hands-free → working (let go, or finish) | the bars fade to the three dots as the capsule narrows | change shape |
+| listening or hands-free → working (let go, or finish) | the bars fade to the companion with three dots as the capsule narrows | change shape |
 | working → cleaning (cleanup slower than 1.5 s) | the dots stay; the capsule widens for the model's name | change shape |
 | working → idle, pasted | the dots fade to the bright mark as the capsule narrows to the mark's size, still dark; after 450 ms the capsule and mark dim to idle over 300 ms | change shape, then ease |
 | working → idle, nothing heard | shrinks straight to the faint mark | shrink |
