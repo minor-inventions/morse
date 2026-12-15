@@ -274,8 +274,9 @@ identity, and see ADR 0048 for the update key, which can't simply be swapped.
 ## Beta builds
 
 Betas build on Savi's MacBook, as a self-hosted runner under its own user `morsebeta`, not on GitHub's Macs
-(ADR 0067). Registering it, telling a beta published, stopping it and adding a second Mac:
-[beta-runner.md](beta-runner.md). With no runner online, the job waits in the queue.
+(ADR 0067). Setting it up is `just beta-runner-setup` on that Mac, then one login as Morse Beta;
+`just beta-runner-setup --check` says whether it's ready. That, telling a beta published,
+stopping it and adding a second Mac: [beta-runner.md](beta-runner.md). With no runner online, the job waits in the queue.
 
 **Test without publishing.** Run **Morse beta → Run workflow** on `main`. This runs on
 the runner Mac and submits the signed app and disk image to Apple for notarization.
@@ -283,7 +284,8 @@ The run checks the stapled tickets, Gatekeeper, the update key, the feed signatu
 the download signature. The manual run never receives the publishing token, creates
 a tag or release, or uploads a build artifact. The runner discards the files.
 
-For a local rehearsal, `scripts/test-beta.sh` checks the publish rules offline.
+For a local rehearsal, `scripts/test-beta.sh` checks the publish rules and the runner
+setup script offline.
 `just release 0.4.0-beta.1 --dry-run` builds the plain beta disk image with
 a development signature and a throwaway update key. Neither needs the release keychain.
 Local production signing still requires the keychain setup above. A login keychain

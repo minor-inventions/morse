@@ -56,3 +56,5 @@ FAKE=$fake PATH="$fake/bin:$PATH" RUNNER_TEMP="$fake/tmp" GITHUB_WORKSPACE="$fak
 [[ ! -e $fake/tmp/morse-release.abc123 && ! -e $fake/work/.build && ! -e $fake/work/Morse.xcodeproj && -d $fake/work/.git ]] ||
     { echo "Runner cleanup left files behind"; exit 1; }
 echo "beta runner cleanup: ok"
+
+scripts/test-beta-runner-setup.sh

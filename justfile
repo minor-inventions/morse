@@ -27,6 +27,12 @@ setup:
 check-host-setup host:
     scripts/check-host-setup.sh {{host}}
 
+# Once per runner Mac, as yourself (an admin): the morsebeta user, its tools, GitHub's runner
+# registered and installed; asks for your passwords itself. `--check` reports, `--dry-run`
+# prints. docs/beta-runner.md
+beta-runner-setup *args:
+    scripts/beta-runner-setup.sh {{args}}
+
 # Generate Morse.xcodeproj from project.yml
 gen:
     scripts/seed-packages.sh

@@ -421,6 +421,7 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just` | Lists every recipe |
 | `just setup` | Once per clone: every `git push` runs `just check` first and stops if it fails |
 | `just check-host-setup <user@host>` | Once per Mac: run `just check` on another Mac of yours over SSH, so this one stays usable. Checks that Mac has what a check needs and says what to fix ([docs/check-host.md](docs/check-host.md)) |
+| `just beta-runner-setup` | Once per beta runner Mac, by its owner: makes the `morsebeta` user, installs its tools and registers GitHub's runner; `--check` says what's left ([docs/beta-runner.md](docs/beta-runner.md)) |
 | `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, signed app build, no compiler warnings. Add `--unsigned` for a local compile-only app build. Runs on your check host if you set one up, else on this Mac at background priority so it stays usable; `--local` skips the check host |
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just checkout-demo` | Run the offline checkout example with two scripted proposals and a real temporary Swift package. Catch a new express failure, undo, then check both totals |
