@@ -18,13 +18,13 @@ struct LiveCleanupTests {
     ]
 
     @Test func anthropic() async throws {
-        let apiKey = try #require(key(env: "ANTHROPIC_API_KEY", account: "anthropic"), "no Anthropic key")
+        let apiKey = try #require(liveKey("ANTHROPIC_API_KEY", account: "anthropic"), "no Anthropic key")
         try await run(AnthropicCleanup(model: .claudeHaiku, key: apiKey))
     }
 
     @Test func openAI() async throws {
         let apiKey = try #require(
-            key(env: "OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
+            liveKey("OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
         try await run(
             OpenAICompatibleCleanup(
                 provider: .openAI, baseURL: OpenAICompatibleCleanup.openAI, model: "gpt-6-luna", key: apiKey))
@@ -36,7 +36,7 @@ struct LiveCleanupTests {
     func preset(_ provider: CleanupProvider) async throws {
         let address = try #require(provider.address)
         let apiKey = try #require(
-            key(env: "MORSE_\(provider.id.uppercased())_KEY", account: "openai-compatible:\(address.host()!)"),
+            liveKey("MORSE_\(provider.id.uppercased())_KEY", account: "openai-compatible:\(address.host()!)"),
             "no \(provider.name) key")
         let model = provider.models.first?.id ?? "openai/gpt-oss-20b"
         try await run(OpenAICompatibleCleanup(provider: provider, baseURL: address, model: model, key: apiKey))
@@ -58,10 +58,10 @@ struct LiveCleanupTests {
         let sorted = times.sorted()
         print("\(cleanup.name): median \(sorted[sorted.count / 2]) ms, slowest \(sorted.last!) ms")
     }
+}
 
-    /// From the environment, or the key saved in Settings (`account` is its Keychain item).
-    private func key(env: String, account: String) -> String? {
-        if let key = ProcessInfo.processInfo.environment[env], !key.isEmpty { return key }
-        return Keychain().key(for: account)
-    }
+/// From the environment, or the key saved in Settings. Call only inside an opted-in live test.
+func liveKey(_ variable: String, account: String) -> String? {
+    if let key = ProcessInfo.processInfo.environment[variable], !key.isEmpty { return key }
+    return Keychain().key(for: account)
 }

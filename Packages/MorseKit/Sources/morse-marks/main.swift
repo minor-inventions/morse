@@ -197,13 +197,6 @@ let scenes = [
         answer: #"[[circle "Print button"]]There's no Print button in this window; use File, then Print."#),
 ]
 
-/// What happens when, on the film's clock.
-enum Event {
-    case show([Placement.Result])
-    case fade
-    case clear
-}
-
 /// Records the stage's calls at the film's current time.
 @MainActor
 final class Recorder: Canvas {
