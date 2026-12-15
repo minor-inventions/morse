@@ -30,7 +30,7 @@ enum SettingsWindow {
     /// Opens Settings on `page`, or where it was last left.
     static func open(with openWindow: OpenWindowAction, at page: SettingsView.Section? = nil) {
         if let page { AppDefaults.shared.set(page.rawValue, forKey: pageKey) }
-        WindowFront.open(id: id, with: openWindow)
+        WindowFront.open(id: id, with: openWindow, centeredOver: MainWindow.id)
     }
 
     static var window: NSWindow? { WindowFront.window(id) }
@@ -38,16 +38,34 @@ enum SettingsWindow {
 
 @MainActor
 private enum WindowFront {
-    static func open(id: String, with openWindow: OpenWindowAction) {
+    /// With `centeredOver`, a window that wasn't open yet comes up centered on that window
+    /// (on its screen, kept fully on it) when that one is open. One already open is only
+    /// brought forward.
+    static func open(id: String, with openWindow: OpenWindowAction, centeredOver anchorID: String? = nil) {
+        let wasOpen = window(id) != nil
         NSApplication.shared.activate()
         openWindow(id: id)
         Task {
             try? await Task.sleep(for: .milliseconds(100))
             guard let window = window(id) else { return }
+            if !wasOpen, let anchorID, let anchor = Self.window(anchorID) {
+                window.setFrame(centered(window.frame, over: anchor), display: true)
+            }
             window.makeKeyAndOrderFront(nil)
             window.orderFrontRegardless()
             NSApplication.shared.activate()
         }
+    }
+
+    /// `frame` moved to the middle of `anchor`, then pulled back inside the screen `anchor` is on.
+    static func centered(_ frame: NSRect, over anchor: NSWindow) -> NSRect {
+        var result = frame
+        result.origin.x = anchor.frame.midX - frame.width / 2
+        result.origin.y = anchor.frame.midY - frame.height / 2
+        guard let area = (anchor.screen ?? NSScreen.main)?.visibleFrame else { return result }
+        result.origin.x = max(area.minX, min(result.origin.x, area.maxX - result.width))
+        result.origin.y = max(area.minY, min(result.origin.y, area.maxY - result.height))
+        return result
     }
 
     /// SwiftUI names a scene's window after its id, with a suffix.
