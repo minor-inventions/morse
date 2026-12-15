@@ -147,7 +147,7 @@ if git rev-parse -q --verify "refs/tags/v$version" >/dev/null && \
     problems+=("Tag v$version already exists on another commit. Pick a new version.")
 fi
 
-# Only stable releases use Finder. Hosted runners have no interactive desktop.
+# Only stable releases use Finder. The beta job needs no Finder access on its runner Mac.
 if [[ -z "$beta_number" ]]; then
     [ -e /Volumes/Morse ] && problems+=("A disk called Morse is mounted. Eject it first.")
     osascript -e 'tell application "Finder" to get name' >/dev/null 2>&1 ||

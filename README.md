@@ -371,7 +371,7 @@ requests another observation after it succeeds. **Next & plan** confirms a
 result the app couldn't verify. A new picture for a follow-up requires one
 of these choices. Your provider's charges and retention rules can apply.
 
-[Control design and privacy](docs/adr/0067-morse-control-acts-in-a-visible-session.md)
+[Control design and privacy](docs/adr/0068-morse-control-acts-in-a-visible-session.md)
 
 ### Coding review
 
@@ -608,8 +608,8 @@ decides you've finished, `research/turn-taking`) and 10 messy dictations
 `just release <version>` builds a signed, notarized DMG and an update feed and uploads
 nothing. Downloads and the feed are published to
 [minor-inventions/morse-releases](https://github.com/minor-inventions/morse-releases). Local signing requires
-the dedicated release keychain (ADR 0015). GitHub Actions uses the `beta-release`
-environment for betas. A manual run signs and notarizes a test build without publishing.
+the dedicated release keychain (ADR 0015). Betas build in GitHub Actions on a
+self-hosted runner Mac with the `beta-release` environment ([docs/beta-runner.md](docs/beta-runner.md)). A manual run signs and notarizes a test build without publishing.
 For setup and the opt-in publishing switch, see
 [docs/RELEASING.md](docs/RELEASING.md).
 
