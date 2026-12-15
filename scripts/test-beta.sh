@@ -22,6 +22,7 @@ export GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main
 reject 0.4.0 --beta-sign
 GITHUB_REF=refs/heads/feature reject 0.4.0-beta.1 --beta-sign
 GITHUB_EVENT_NAME=pull_request_target reject 0.4.0-beta.1 --beta-sign
+GITHUB_EVENT_NAME=push reject 0.4.0-beta.1 --beta-archive
 GITHUB_REPOSITORY=other/morse reject 0.4.0-beta.1 --beta-archive
 GITHUB_SHA=wrong reject 0.4.0-beta.1 --beta-sign
 reject 0.4.0-beta.1 --dry-run --beta-sign
@@ -56,3 +57,5 @@ FAKE=$fake PATH="$fake/bin:$PATH" RUNNER_TEMP="$fake/tmp" GITHUB_WORKSPACE="$fak
 [[ ! -e $fake/tmp/morse-release.abc123 && ! -e $fake/work/.build && ! -e $fake/work/Morse.xcodeproj && -d $fake/work/.git ]] ||
     { echo "Runner cleanup left files behind"; exit 1; }
 echo "beta runner cleanup: ok"
+
+scripts/test-beta-runner-setup.sh

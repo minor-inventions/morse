@@ -1,4 +1,4 @@
-# Sourced by release.sh. Each merge gets one beta. Sparkle compares the build
+# Sourced by release.sh. A beta is numbered by its commit count on main. Sparkle compares the build
 # number, so stable wins even if both releases were made from the same commit.
 version_fields() {
     [[ "$1" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-beta\.([1-9][0-9]*))?$ ]] || return 1

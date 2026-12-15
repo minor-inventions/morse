@@ -1,24 +1,22 @@
 name: Morse beta
+# Only when someone asks: `just beta`, or Actions → Morse beta → Run workflow on main. Merges
+# to main build nothing by themselves (ADR 0068).
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
 
-# One beta at a time. A newer push replaces a push still waiting, and a manual run a manual
-# one; the two kinds never replace each other (ADR 0067).
+# One beta at a time; a newer request replaces one still waiting (ADR 0067, 0068).
 concurrency:
-  group: morse-beta-${{ github.event_name }}
+  group: morse-beta
   cancel-in-progress: false
 
 jobs:
   beta:
     if: >-
       github.repository == 'minor-inventions/morse' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'push' && vars.MORSE_AUTO_BETA == 'enabled'))
+      github.event_name == 'workflow_dispatch'
     # Savi's MacBook, as its own standard user `morsebeta`, registered with the morse-beta
     # label (ADR 0067, docs/beta-runner.md). Only beta.yml may ask for these labels
     # (scripts/guards.sh).
@@ -72,10 +70,9 @@ jobs:
       - name: Verify the signed beta points to its own prerelease
         run: python3 scripts/beta_publish.py verify "$VERSION"
 
-      - name: Publish only on opted-in main pushes
-        if: github.event_name == 'push' && vars.MORSE_AUTO_BETA == 'enabled'
+      - name: Publish the beta from main
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
-          MORSE_AUTO_BETA: ${{ vars.MORSE_AUTO_BETA }}
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: python3 scripts/beta_publish.py publish "$VERSION"
 
