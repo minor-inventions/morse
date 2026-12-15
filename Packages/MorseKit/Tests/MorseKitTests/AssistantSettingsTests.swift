@@ -16,6 +16,44 @@ import Testing
         #expect(throws: AssistantError.self) { try settings.makeAssistant() }
     }
 
+    @Test("Turning off the assistant releases Ask, preserves the last model and leaves cleanup alone")
+    func pauseAndResume() throws {
+        let providers = test.providers
+        try providers.saveKey("fixture", for: .api(.openAI))
+        let choice = ModelSelection(connection: .openAI, modelID: "my-picked-model")
+        try #require(providers.select(choice))
+        try #require(
+            providers.selectCleanup(.openAI, model: "cleanup", address: providers.cleanup.address(for: .openAI)))
+        let revision = settings.selectionRevision
+        settings.pause()
+        #expect(!settings.isOn && settings.selection == nil && settings.selectionRevision != revision)
+        #expect(throws: AssistantError.self) { try settings.makeAssistant() }
+        let reopened = test.reopen()
+        #expect(!reopened.assistant.isOn && reopened.assistant.selection == nil)
+        #expect(reopened.cleanup.enabled && reopened.cleanup.model == "cleanup")
+        let saved = try #require(reopened.assistant.pausedSelection)
+        #expect(saved == choice)
+        try #require(reopened.select(saved))
+        #expect(reopened.assistant.isOn && reopened.assistant.selection == choice)
+        reopened.assistant.pause()
+        try reopened.saveKey(nil, for: .api(.openAI))
+        #expect(!reopened.select(saved) && !reopened.assistant.isOn)
+    }
+
+    @Test("A paused agent never resumes on a different provider")
+    func pausedAgent() throws {
+        let choice = ModelSelection(connection: .codex, modelID: "test-codex")
+        settings.cloud = .codex
+        settings.cloudModel = choice.modelID
+        settings.brain = .cloud
+        settings.pause()
+        let fresh = test.reopen()
+        #expect(fresh.assistant.pausedSelection == choice)
+        fresh.assistant.cloud = .openAI
+        #expect(fresh.assistant.pausedSelection == nil)
+        #expect(!fresh.assistant.isOn)
+    }
+
     @Test("The voice on this Mac is Kokoro until the user picks Phonon, and the pick survives a restart")
     func localVoice() {
         let first = settings

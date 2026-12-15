@@ -22,23 +22,17 @@ struct HistoryRow: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(entry.date, format: .dateTime.hour().minute())
-                .font(Look.callout, tabular: true)
-                .foregroundStyle(Look.windowHint)
-                .frame(width: Self.timeWidth, alignment: .leading)
-            VStack(alignment: .leading, spacing: Look.Space.x4) {
-                if let answer = entry.answer {
-                    transcript(entry.text, style: Look.readingMedium)
-                    transcript(answer)
-                } else {
-                    transcript(entry.text)
-                }
-                meta
+        VStack(alignment: .leading, spacing: Look.Space.x4) {
+            if let answer = entry.answer {
+                transcript(entry.text, style: Look.readingMedium)
+                transcript(answer)
+            } else {
+                transcript(entry.text)
             }
+            meta
         }
         .padding(.horizontal, Look.Space.x12)
-        .padding(.vertical, Look.Space.x12)
+        .padding(.vertical, Look.Row.inset)
         .background(selected ? Look.selected : hovered ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
         .overlay {
             if selected && contrast == .increased {
@@ -47,7 +41,7 @@ struct HistoryRow: View {
                     .allowsHitTesting(false)
             }
         }
-        .padding(.horizontal, -12)
+        .padding(.horizontal, -Look.Space.x12)
         .contentShape(.rect)
         .onHover { hovered = $0 }
         .accessibilityElement(children: .combine)
@@ -59,16 +53,20 @@ struct HistoryRow: View {
         }
     }
 
-    /// Space for the time, so the text lines up down the list.
-    static let timeWidth: CGFloat = 64
-
     /// Where it went, and what you can do with it.
     private var meta: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Look.Space.x6) {
+            if let icon = AppIcon.image(entry.bundleID) {
+                Image(nsImage: icon).resizable().frame(width: Look.Space.x16, height: Look.Space.x16)
+                    .accessibilityHidden(true)
+            }
             Text(entry.app.isEmpty ? "Unknown app" : entry.app)
                 .font(Look.detailLabel)
                 .lineLimit(1)
                 .truncationMode(.middle)
+            Text("·").accessibilityHidden(true)
+            Text(entry.date, format: .dateTime.hour().minute())
+                .font(Look.callout, tabular: true).fixedSize()
             Spacer(minLength: 0)
             if selected {
                 if entry.answer == nil {

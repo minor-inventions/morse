@@ -29,8 +29,7 @@ struct ConnectionDetail: View {
         VStack(alignment: .leading, spacing: Look.Space.x16) {
             HStack {
                 ProviderMark(item: item)
-                PageTitle(title: item.cloud == .chatGPT ? item.name : settings.title(item))
-                Spacer(minLength: Look.Space.x8)
+                if item.isServer { Text(settings.title(item)).font(Look.rowTitle) }
                 ConnectionStatus(settings: settings, item: item)
             }
             if item.agent {
@@ -45,7 +44,7 @@ struct ConnectionDetail: View {
             } else if item == .local {
                 Button("Server and model…") { MainWindow.settings.push(.editor(.assistant, item)) }.reviewButton()
             } else if case .chatGPT = item {
-                ChatGPTAccountField(model: model, item: item, show: show)
+                ChatGPTAccountField(model: model, item: item) { show($0) }
             } else {
                 keyEditor
             }
@@ -109,7 +108,8 @@ struct ConnectionDetail: View {
                     Button("Save address") {
                         if uses.contains("Cleanup") { confirm = .server } else { changeConnection(.server) }
                     }.reviewButton().disabled(
-                        CleanupSettings.server(at: address) == nil || address == model.cleanup.address(for: provider)
+                        CleanupSettings.server(at: address) == nil
+                            || (address == model.cleanup.address(for: provider) && settings.configured.contains(item))
                     )
                     .accessibilityLabel("Save \(item.name) address")
                 }

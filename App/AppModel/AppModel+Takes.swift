@@ -28,7 +28,8 @@ extension AppModel {
         let edges: SpokenEdges?
         let nothingSaid: Bool
         let endedByVoice: Bool
-        private let cleanupChoice: (ProviderItem?, String, String, Int)?
+        private let cleanupChoice: (ProviderItem?, String, String)?
+        private let credential: Int
         private(set) var withheldCleanup = false
 
         init(_ model: AppModel, endedByVoice: Bool) {
@@ -41,16 +42,19 @@ extension AppModel {
             edges = model.spokenEdges
             nothingSaid = model.dictationEnd.map { $0.lastSpeech == nil } ?? false
             let settings = model.cleanup
-            cleanupChoice =
-                settings.enabled
-                ? (settings.source, settings.model, settings.address, settings.credentialRevision) : nil
+            cleanupChoice = settings.enabled ? (settings.source, settings.model, settings.address) : nil
+            credential = settings.credentialRevision
+        }
+
+        // A plan limit changes the credential revision itself. Keep its notice
+        // while the destination is still the same, never on a replacement account.
+        func sameDestination(_ settings: CleanupSettings) -> Bool {
+            guard settings.enabled, let cleanupChoice else { return false }
+            return cleanupChoice == (settings.source, settings.model, settings.address)
         }
 
         func matchesCleanup(_ settings: CleanupSettings) -> Bool {
-            guard settings.enabled, let cleanupChoice else { return false }
-            return cleanupChoice == (
-                settings.source, settings.model, settings.address, settings.credentialRevision
-            )
+            sameDestination(settings) && credential == settings.credentialRevision
         }
 
         func maySend(_ settings: CleanupSettings) -> Bool {

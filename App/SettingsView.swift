@@ -19,43 +19,16 @@ struct SettingsView: View {
         GeometryReader { space in
             let inset = Look.inset(for: space.size.width)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: Look.Space.x12) {
-                    if navigation.screen != nil {
-                        Button {
-                            navigation.back()
-                        } label: {
-                            Label(navigation.previous, systemImage: "chevron.left").lineLimit(1).glassControl()
-                        }
-                        .buttonStyle(.plain)
-                        .keyboardShortcut("[", modifiers: .command)
-                        .accessibilityLabel("Back to " + navigation.previous)
-                    } else {
-                        Text("Settings").font(Look.barTitle).accessibilityAddTraits(.isHeader)
-                    }
-                }
+                PageBar(
+                    title: navigation.screen?.title ?? MainView.Page.settings.title,
+                    compact: inset == Look.formMargin, navigation: navigation.screen == nil ? nil : navigation
+                ) { EmptyView() }
+                .frame(maxWidth: Look.formWidth, alignment: .leading)
                 .padding(.horizontal, inset)
-                .frame(height: Look.titleRow)
-                if navigation.screen == .shortcuts {
-                    PageTitle(title: "Shortcuts").padding(.horizontal, inset)
-                    ShortcutsSettings(model: model)
-                        .scrollContentBackground(.hidden)
-                        .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
-                        .frame(maxWidth: Look.pageWidth + 2 * inset)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: Look.Space.x16) {
-                            page
-                        }
-                        .foregroundStyle(Look.ink)
-                        .frame(maxWidth: Look.pageWidth, alignment: .topLeading)
-                        .padding(.horizontal, inset)
-                        .padding(.top, Look.Space.x8)
-                        .padding(.bottom, Look.Space.x32)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                    }
+                content(inset: inset, short: space.size.height < Look.settingsHeight)
                     .id(navigation.visit)
-                }
             }
+            .foregroundStyle(Look.ink)
         }
         .toolbar { ToolbarSteady() }
         // The sign-in row disappears as soon as the catalog replaces it. Keep the
@@ -78,10 +51,38 @@ struct SettingsView: View {
         .task(id: model.speechModels.active) { await model.library.refresh() }
     }
 
-    @ViewBuilder private var page: some View {
+    @ViewBuilder private func content(inset: CGFloat, short: Bool) -> some View {
         switch navigation.screen {
-        case nil: ProvidersSettingsView(model: model)
-        case .shortcuts: EmptyView()
+        case .shortcuts:
+            ShortcutsSettings(model: model).pageForm(inset: inset)
+        case .defaults(let item):
+            DefaultsReview(model: model, item: item)
+                .frame(maxWidth: Look.formWidth).padding(.horizontal, inset)
+        case .review(let choice):
+            if let item = choice.item {
+                DefaultsReview(model: model, item: item, single: choice)
+                    .frame(maxWidth: Look.formWidth).padding(.horizontal, inset)
+            }
+        default:
+            ScrollView {
+                VStack(alignment: .leading, spacing: navigation.screen == nil ? Look.Space.x24 : Look.Space.x16) {
+                    if let screen = navigation.screen {
+                        detail(screen)
+                    } else {
+                        ProvidersSettingsView(model: model, short: short)
+                    }
+                }
+                .frame(maxWidth: Look.formWidth, alignment: .topLeading)
+                .padding(.horizontal, inset)
+                .padding(.bottom, Look.Space.x32)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        }
+    }
+
+    @ViewBuilder private func detail(_ screen: SettingsNavigation.Screen) -> some View {
+        switch screen {
+        case .shortcuts, .defaults, .review: EmptyView()
         case .updates: UpdateSettings(updates: updates)
         case .local: LocalModelList(model: model)
         case .task(let task): ModelPicker(model: model, task: task)
@@ -94,9 +95,6 @@ struct SettingsView: View {
             AssistantModelField(settings: model.providers, task: task, item: item, previous: draft) { choice in
                 navigation.push(.review(choice))
             }
-        case .defaults(let item): DefaultsReview(model: model, item: item)
-        case .review(let choice):
-            if let item = choice.item { DefaultsReview(model: model, item: item, single: choice) }
         }
     }
 }
@@ -104,14 +102,9 @@ struct SettingsView: View {
 private struct UpdateSettings: View {
     let updates: Updates
     @AppStorage(UpdateFeed.betaUpdatesKey, store: AppDefaults.shared) private var beta = false
-    private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-    }
-
     var body: some View {
-        PageTitle(title: "Updates")
         HStack {
-            Text("Morse \(version)").font(Look.body, tabular: true).textSelection(.enabled)
+            Text(SettingsView.version).font(Look.body, tabular: true).textSelection(.enabled)
             Spacer()
             if updates.isAvailable {
                 Button("Check for Updates…") { updates.checkNow() }.reviewButton()
@@ -126,25 +119,18 @@ private struct UpdateSettings: View {
     }
 }
 
-/// A settings form below the window's top row, which names the page.
-struct SettingsPage<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    init(@ViewBuilder content: () -> Content) {
-        self.content = content()
+extension SettingsView {
+    static var version: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        return "Morse " + version
     }
+}
 
-    var body: some View {
-        GeometryReader { space in
-            let inset = Look.inset(for: space.size.width)
-            content
-                .scrollContentBackground(.hidden)
-                .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
-                .frame(maxWidth: Look.pageWidth + 2 * inset, maxHeight: .infinity, alignment: .topLeading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.top, Look.titleRow)
-        }
-        .toolbar { ToolbarSteady() }
+extension View {
+    func pageForm(inset: CGFloat) -> some View {
+        scrollContentBackground(.hidden)
+            .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
+            .frame(maxWidth: Look.formWidth + 2 * inset, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -156,23 +142,47 @@ struct ShortcutField: View {
     /// Why a new shortcut can't be used (the other action's key, one of macOS's), or nil.
     var refuse: (Shortcut) -> String? = { _ in nil }
     /// Settings lines the fields up; the setup screen's narrow page doesn't.
-    var minWidth: CGFloat? = 180
+    var minWidth: CGFloat? = Look.shortcutWidth
+    struct Quick {
+        let action: Action
+        let title: String
+        let options: () -> Void
+    }
+    var quick: Quick?
+    @Environment(\.isEnabled) private var isEnabled
     @State private var refusal: String?
     @State private var recording = false
     @State private var events: Any?
     @State private var modifiers = ModifierKey.allCases.map(LoneKey.init)
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            Button {
-                recording ? stop() : start()
-            } label: {
-                Text(
-                    recording
-                        ? "Press a shortcut or a modifier…"
-                        : shortcut?.label ?? "Click to set"
-                )
-                .frame(minWidth: minWidth)
+        VStack(alignment: .leading, spacing: Look.Space.x4) {
+            let label = recording ? "Press keys…" : shortcut?.label ?? "Click to set"
+            if let quick {
+                HStack(spacing: 0) {
+                    Button {
+                        recording ? stop() : start()
+                    } label: {
+                        Text(label)
+                            .lineLimit(1)
+                            .padding(.horizontal, Look.Space.x8)
+                            .frame(minHeight: Look.Space.x24)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel("Record " + quick.title)
+                    .accessibilityValue(label)
+                    .help(recording ? "Press a shortcut or Escape to cancel" : "Click to record " + quick.title)
+                    VerticalHairline().frame(height: Look.Space.x12)
+                    suggestions(quick)
+                }
+                .buttonStyle(.plain)
+                .modifier(KeySurface())
+            } else {
+                Button {
+                    recording ? stop() : start()
+                } label: {
+                    Text(label).frame(minWidth: minWidth)
+                }
             }
             if let refusal {
                 Text(refusal)
@@ -182,8 +192,36 @@ struct ShortcutField: View {
             }
         }
         .onDisappear(perform: stop)
+        .onChange(of: isEnabled) { if !isEnabled { stop() } }
         // Switching to another app mid-recording would leave dictation paused.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
+    }
+
+    private func suggestions(_ quick: Quick) -> some View {
+        Menu {
+            let available = quick.action.suggestions(except: shortcut) { refuse($0) == nil }
+            if !available.isEmpty {
+                Section("Suggested shortcuts") {
+                    ForEach(available, id: \.self) { key in
+                        Button(key.label) { set(key) }
+                    }
+                }
+                Divider()
+            }
+            Button("Record shortcut…") { start() }
+            Button("Hold and tap settings…") {
+                Self.stopCurrent?()
+                quick.options()
+            }
+        } label: {
+            Image(systemName: "chevron.down").font(Look.caption)
+                .frame(width: Look.Space.x24, height: Look.Space.x24)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .accessibilityLabel("Suggestions for " + quick.title)
+        .help("Choose a shortcut or set separate hold and tap keys")
     }
 
     /// The field recording now, if any: starting another one stops it.
@@ -192,11 +230,19 @@ struct ShortcutField: View {
     private func start() {
         Self.stopCurrent?()
         Self.stopCurrent = stop
+        refusal = nil
         recording = true
         monitor.paused = true
         modifiers = ModifierKey.allCases.map(LoneKey.init)
-        events = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
-            record(event) ? nil : event
+        // Clicking out of a keycap must also release the global shortcuts, even
+        // when the next control is in this window and it never resigns key.
+        let mask: NSEvent.EventTypeMask = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+        events = NSEvent.addLocalMonitorForEvents(matching: mask) { event in
+            guard event.type == .keyDown || event.type == .flagsChanged else {
+                stop()
+                return event
+            }
+            return record(event) ? nil : event
         }
     }
 
@@ -218,7 +264,7 @@ struct ShortcutField: View {
             } else if let combo = Shortcut(key: event.keyCode, flags: event.modifierFlags) {
                 set(combo)
             } else {
-                NSSound.beep()  // a plain letter would make that letter untypeable
+                explain("Add ⌃, ⌥ or ⌘ to that key.")
             }
             return true
         }
@@ -231,12 +277,16 @@ struct ShortcutField: View {
 
     /// Keeps `new`, or refuses it with a beep and one line for a few seconds.
     private func set(_ new: Shortcut) {
-        stop()
+        Self.stopCurrent?()
         guard let why = refuse(new) else {
             refusal = nil
             shortcut = new
             return
         }
+        explain(why)
+    }
+
+    private func explain(_ why: String) {
         NSSound.beep()
         refusal = why
         NSAccessibility.post(

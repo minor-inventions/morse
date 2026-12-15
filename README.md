@@ -72,9 +72,14 @@ in a release yet. Each release's notes on
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/images/home-light.png">
-    <img src="docs/images/home-light.png" width="720" alt="Morse's Home window: dictations grouped by day, each with the app it went to">
+    <img src="docs/images/home-light.png" width="720" alt="The Dictation tab with its switch, shortcut and history grouped by day">
   </picture>
 </p>
+
+Open Morse from the menu bar. **Dictation** and **Assistant** each have a switch
+beside the title. Click the keys to record your own shortcut, or click the arrow
+for suggestions. You can use either feature on its own. Switching one off frees its keys and keeps
+your settings and history.
 
 **Dictation.** Hold ⌥Space and talk, or tap it to talk hands-free and tap again to finish.
 You can change the key, or use a modifier on its own like Right ⌥ or Fn. If you switched

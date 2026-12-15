@@ -29,14 +29,16 @@ final class SettingsNavigation {
     private(set) var stack: [Screen] = []
     private(set) var visit = 0
     var screen: Screen? { stack.last }
-    var previous: String { stack.dropLast().last?.title ?? "Settings" }
+    private var origin: MainView.Page?
+    var previous: String { stack.dropLast().last?.title ?? origin?.title ?? "Settings" }
 
     var startedFromTask: Bool {
         if case .task = stack.first { return true }
         return false
     }
 
-    func show(_ section: SettingsView.Section? = nil) {
+    func show(_ section: SettingsView.Section? = nil, returningTo page: MainView.Page? = nil) {
+        origin = page
         stack = section?.screen.map { [$0] } ?? []
         visit += 1
     }
@@ -53,8 +55,15 @@ final class SettingsNavigation {
 
     func back() {
         guard !stack.isEmpty else { return }
+        if stack.count == 1 { return finish() }
         stack.removeLast()
         visit += 1
+    }
+
+    /// A change made from Assistant returns to that same history and scroll position.
+    func finish() {
+        if let origin { AppDefaults.shared.set(origin.rawValue, forKey: MainWindow.pageKey) }
+        show()
     }
 
     /// Return to the originating job after setup. Browsing Providers stays on

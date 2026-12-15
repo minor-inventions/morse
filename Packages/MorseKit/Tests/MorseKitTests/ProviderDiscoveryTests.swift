@@ -30,6 +30,70 @@ import Testing
         #expect(!settings.configured.contains(.api(.lmStudio)))
     }
 
+    @Test("A Codex warning before the status line does not hide a working ChatGPT login")
+    func leadingWarning() async throws {
+        let folder = TestFolder()
+        let file = try folder.executable(
+            "codex",
+            """
+            #!/bin/sh
+            printf 'warning\\nLogged in using ChatGPT\\r\\n' >&2
+            """)
+        #expect(await ProviderSettings.presence(of: .codex, executable: file) == .signedIn)
+    }
+
+    @Test("A CLI error cannot establish a sign-out, even after it printed a status")
+    func failedStatus() async throws {
+        let folder = TestFolder()
+        let file = try folder.executable(
+            "codex",
+            """
+            #!/bin/sh
+            echo 'Logged in using ChatGPT' >&2
+            exit 2
+            """)
+        #expect(await ProviderSettings.presence(of: .codex, executable: file) == .unknown)
+        #expect(await ProviderSettings.presence(of: .claudeCode, executable: file) == .unknown)
+    }
+
+    @Test("Saving a key on the suggested port configures only that preset and leaves cleanup off")
+    func setupOneServer() throws {
+        let fixture = ProviderFixture()
+        try fixture.providers.saveKey("fixture", for: .api(.ollama))
+        let next = fixture.reopen()
+        #expect(next.configured == [.api(.ollama)])
+        #expect(!next.cleanup.enabled)
+    }
+
+    @Test("An initial unsuccessful setup does not permanently add a missing agent")
+    func missingSetup() async {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        await #expect(throws: CodexError.self) {
+            try await settings.load(.codex) { throw CodexError.missing }
+        }
+        await settings.discover { _ in .missing }
+        #expect(!settings.configured.contains(.codex))
+        #expect(settings.problem(.codex) == "Not installed")
+    }
+
+    @Test("An inconclusive login check keeps the last verified account and list")
+    func inconclusive() async throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        let folder = TestFolder()
+        let missingExecutable = folder.url.appending(path: "unavailable")
+        let result = await ProviderSettings.presence(of: .codex, executable: missingExecutable)
+        let model = ProviderModel(id: "one", name: "One")
+        try await settings.load(.codex) { [model] }
+        let choice = ModelSelection(connection: .codex, modelID: model.id)
+        try #require(settings.select(choice))
+        await settings.discover { item in item == .codex ? result : .missing }
+        #expect(settings.catalogs[.codex] == [model])
+        #expect(settings.hasAgentLogin(.codex) && settings.canUse(choice))
+        #expect(settings.problem(.codex) == nil)
+    }
+
     @Test("Removing an agent hides its old model list until the next successful account check")
     func uninstalled() async throws {
         let store = ProviderFixture()

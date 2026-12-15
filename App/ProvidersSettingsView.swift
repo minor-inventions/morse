@@ -4,13 +4,14 @@ import SwiftUI
 
 struct ProvidersSettingsView: View {
     let model: AppModel
+    let short: Bool
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             HStack {
-                PageTitle(title: "Models")
+                Text("Models").font(Look.section).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Menu {
                     ForEach(defaults, id: \.self) { provider in
@@ -18,9 +19,9 @@ struct ProvidersSettingsView: View {
                     }
                 } label: {
                     HStack(spacing: Look.Space.x8) {
-                        Text("Use defaults from…")
+                        Text("Use defaults")
                         Image(systemName: "chevron.down").font(Look.caption)
-                    }.glassControl()
+                    }.font(Look.bodyMedium).foregroundStyle(Look.windowLink)
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                 .accessibilityLabel("Use defaults from a provider")
@@ -33,23 +34,29 @@ struct ProvidersSettingsView: View {
         }
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             HStack {
-                Text("Providers").font(Look.sectionLabel).foregroundStyle(Look.windowHint).accessibilityAddTraits(
-                    .isHeader)
+                Text("Providers").font(Look.section).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Add provider…") { navigation.push(.add(nil)) }.settingsLink()
+                if short { addProvider }
             }
             VStack(spacing: 0) {
                 ForEach(settings.visibleProviders, id: \.self) { item in
-                    ProviderRow(item: item, detail: status(item)) {
+                    ProviderRow(settings: settings, item: item, detail: status(item)) {
                         navigation.push(item == .onDevice ? .local : .connection(item))
                     }
                 }
+                if !short {
+                    addProvider.frame(maxWidth: .infinity, minHeight: Look.Row.regular, alignment: .leading)
+                }
             }
         }
-        HStack(spacing: Look.Space.x8) {
-            Button("Shortcuts") { navigation.push(.shortcuts) }.settingsLink()
-            Text("·").foregroundStyle(Look.windowHint).accessibilityHidden(true)
-            Button("Updates") { navigation.push(.updates) }.settingsLink()
+        if short {
+            HStack(spacing: Look.Space.x8) {
+                Button("Shortcuts") { navigation.push(.shortcuts) }.settingsLink()
+                Text("·").foregroundStyle(Look.windowHint).accessibilityHidden(true)
+                Button("Updates") { navigation.push(.updates) }.settingsLink()
+            }
+        } else {
+            general
         }
         if let active = model.library.active {
             Button {
@@ -61,10 +68,44 @@ struct ProvidersSettingsView: View {
         if let failure = model.speechModels.failure { Text(failure).settingsNote() }
     }
 
+    private var addProvider: some View {
+        Button {
+            navigation.push(.add(nil))
+        } label: {
+            if short { Text("Add provider…") } else { Label("Add provider…", systemImage: "plus") }
+        }.settingsLink()
+    }
+
+    private var general: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("General").font(Look.section).padding(.bottom, Look.Space.x4).accessibilityAddTraits(.isHeader)
+            SettingsRow {
+                navigation.push(.shortcuts)
+            } label: {
+                Text("Shortcuts").font(Look.rowTitle)
+                Spacer()
+                if let key = HomeHeader.use(model.listeningKeys.dictation) {
+                    KeyCap(label: key.key).font(Look.label)
+                }
+                if let key = HomeHeader.use(model.heardAskKeys, tapFirst: true) {
+                    KeyCap(label: key.key).font(Look.label)
+                }
+            }
+            SettingsRow {
+                navigation.push(.updates)
+            } label: {
+                Text("Updates").font(Look.rowTitle)
+                Spacer()
+                Text(SettingsView.version).font(Look.body, tabular: true).foregroundStyle(Look.windowHint)
+            }
+        }
+    }
+
     private var defaults: [ProviderItem] {
         let featured = settings.visibleProviders.filter { $0.cloud == .chatGPT }
         let others = settings.visibleProviders.filter {
-            $0 != .onDevice && $0.cloud != .chatGPT && !settings.recommended(from: $0).isEmpty
+            $0 != .onDevice && $0.cloud != .chatGPT
+                && (settings.hasAgentLogin($0) || !settings.recommended(from: $0).isEmpty)
         }
         return featured + [.onDevice] + others
     }
@@ -103,7 +144,6 @@ struct ProvidersSettingsView: View {
                     if !name.isEmpty { Text(name) }
                 }.lineLimit(2).truncationMode(.middle)
             }
-            Image(systemName: "chevron.up.chevron.down").font(Look.caption).foregroundStyle(Look.windowHint)
         }
     }
 }
@@ -115,10 +155,14 @@ struct SettingsRow<Label: View>: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Look.Space.x8) { label }
-                .frame(maxWidth: .infinity, minHeight: Look.Row.regular + Look.Space.x8, alignment: .leading)
-                .contentShape(.rect)
-                .background(hovered ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
+            HStack(spacing: Look.Space.x8) {
+                label
+                Image(systemName: "chevron.right").font(Look.caption).foregroundStyle(Look.windowHint)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: Look.Row.regular, alignment: .leading)
+            .contentShape(.rect)
+            .background(hovered ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
@@ -127,6 +171,7 @@ struct SettingsRow<Label: View>: View {
 }
 
 struct ProviderRow: View {
+    let settings: ProviderSettings
     let item: ProviderItem
     let detail: String
     let action: () -> Void
@@ -134,11 +179,11 @@ struct ProviderRow: View {
     var body: some View {
         SettingsRow(action: action) {
             ProviderMark(item: item)
-            Text(item.name).font(Look.rowTitle)
+            Text(item.isServer ? settings.title(item) : item.name).font(Look.rowTitle).lineLimit(2).truncationMode(
+                .middle)
             Spacer(minLength: Look.Space.x4)
             Text(detail).font(Look.callout).foregroundStyle(Look.windowHint)
                 .lineLimit(2).truncationMode(.middle).multilineTextAlignment(.trailing)
-            Image(systemName: "chevron.right").font(Look.caption).foregroundStyle(Look.windowHint)
         }
     }
 }
@@ -149,7 +194,6 @@ struct AddProvider: View {
     private var navigation: SettingsNavigation { MainWindow.settings }
 
     var body: some View {
-        PageTitle(title: "Other providers")
         let items = model.providers.all.filter(eligible)
         let accounts = items.filter { !$0.isServer }
         let servers = items.filter(\.isServer)
@@ -173,9 +217,9 @@ struct AddProvider: View {
 
     private func section(_ title: String, _ items: [ProviderItem]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(Look.sectionLabel).foregroundStyle(Look.windowHint)
+            Text(title).font(Look.section).accessibilityAddTraits(.isHeader)
             ForEach(items, id: \.self) { item in
-                ProviderRow(item: item, detail: detail(item)) {
+                ProviderRow(settings: model.providers, item: item, detail: detail(item)) {
                     if item == .local {
                         navigation.push(.editor(.assistant, .local))
                     } else {

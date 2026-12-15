@@ -1,6 +1,9 @@
 import AppKit
-import MorseOverlay
 import SwiftUI
+
+#if canImport(MorseOverlay)
+    import MorseOverlay
+#endif
 
 #if canImport(MorseCore)
     import MorseCore
@@ -104,8 +107,10 @@ enum Look {
     static let display = TypeStyle(.title, 22, rounded: 500)
     static let displayTracking: CGFloat = -0.45
     static let pageTitle = TypeStyle(.title2, 18, rounded: 520)
-    static let barTitle = TypeStyle(.body, 14, rounded: 520)
-    static let section = TypeStyle(.title3, readingSize, rounded: 500)
+    static let compactTitle = TypeStyle(.title, 22, rounded: 550)
+    static let weeklyTotal = TypeStyle(.title2, 20, rounded: 505)
+    static let groupLabel = TypeStyle(.subheadline, bodySize, rounded: 530)
+    static let section = TypeStyle(.title3, readingSize, rounded: 540)
     static let rowTitle = TypeStyle(.body, 14, rounded: 480)
     static let sectionLabel = TypeStyle(.subheadline, bodySize, rounded: 500)
     static let detailLabel = TypeStyle(.callout, 12, rounded: 450)
@@ -120,7 +125,6 @@ enum Look {
     static let label = TypeStyle(.callout, 12, .medium)
     static let callout = TypeStyle(.callout, 12)
     static let calloutBold = TypeStyle(.callout, 12, .bold)
-    static let meta = TypeStyle(.subheadline, 11)
     static let caption = TypeStyle(.caption, 10, .semibold)
 
     // MARK: Space, corners and sizes
@@ -169,13 +173,19 @@ enum Look {
     static let pageTop: CGFloat = Space.x20
     /// Setup scrolls independently below the Mac's standard window buttons.
     static let windowControlsInset: CGFloat = 36
-    /// The window's top row: the window buttons and the app's name over the sidebar, the
-    /// page's name and its toolbar over the page. Every page keeps the toolbar height.
+    /// The native toolbar never changes height. Regular page titles sit beside the wordmark.
     static let titleRow: CGFloat = 52
+    static let pageBand: CGFloat = 94
+    static let detailBand: CGFloat = 68
+    static let compactBand: CGFloat = 58
+    static let formWidth: CGFloat = 600
+    static let settingsHeight: CGFloat = 640
+    static let shortcutWidth: CGFloat = 88
+    static let shortcutEditorWidth: CGFloat = 304
     /// Where the app's name starts, clear of the window buttons.
     static let windowButtonsWidth: CGFloat = 88
     static let sidebarWidth: CGFloat = 200
-    /// The page's right column on Home.
+    /// The weekly column on Dictation.
     static let panelWidth: CGFloat = 240
     static let headerHeight: CGFloat = 30
     static let pageWidth: CGFloat = 680

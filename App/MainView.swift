@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// The main window: Home, Assistant, Dictionary and Settings, or setup on the first launch.
+/// The main window: Dictation, Assistant, Dictionary and Settings, or setup on the first launch.
 struct MainView: View {
     let model: AppModel
     let updates: Updates
     @State private var home = HistoryPage()
     @State private var questions = HistoryPage()
     @AppStorage(MainWindow.pageKey, store: AppDefaults.shared) private var page = Page.home
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Group {
@@ -36,7 +35,6 @@ struct MainView: View {
     }
 
     private var pages: some View {
-        // Home and Assistant draw their own top row, with their controls.
         let copied = page == .home ? home.copied != nil : page == .questions && questions.copied != nil
         return SidebarLayout(selection: page, copied: copied) {
             MainSidebar(page: timedPage)
@@ -44,13 +42,21 @@ struct MainView: View {
             switch page {
             case .home: HomeView(model: model, scope: .dictations, state: home)
             case .questions:
-                HomeView(
-                    model: model, scope: .questions, state: questions,
-                    openAssistantSettings: { MainWindow.openSettings(with: openWindow, at: .assistant) },
-                    openShortcuts: { MainWindow.openSettings(with: openWindow, at: .shortcuts) })
+                HomeView(model: model, scope: .questions, state: questions) {
+                    MainWindow.settings.show(.assistant, returningTo: .questions)
+                    timedPage.wrappedValue = .settings
+                }
             case .settings: SettingsView(model: model, updates: updates)
             case .words:
-                SettingsPage { WordsSettings() }
+                GeometryReader { space in
+                    let inset = Look.inset(for: space.size.width)
+                    VStack(alignment: .leading, spacing: 0) {
+                        PageBar(title: page.title, compact: inset == Look.formMargin) { EmptyView() }
+                            .padding(.horizontal, inset)
+                        WordsSettings().pageForm(inset: inset)
+                    }
+                }
+                .toolbar { ToolbarSteady() }
             }
         }
         .navigationTitle(page.title)

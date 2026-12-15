@@ -43,11 +43,4 @@ extension View {
             .padding([.leading, .vertical], Look.Space.x8)
     }
 
-    func glassControl() -> some View {
-        self.font(Look.detailLabel)
-            .padding(.horizontal, Look.Space.x12)
-            .frame(minHeight: Look.Row.compact)
-            .contentShape(.capsule)
-            .assistantGlass(in: Capsule(), interactive: true)
-    }
 }

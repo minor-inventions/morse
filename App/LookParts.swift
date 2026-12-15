@@ -46,15 +46,6 @@ struct SidebarLayout<Sidebar: View, Page: View>: View {
             .frame(width: Look.sidebarWidth, alignment: .leading)
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .overlay(alignment: .topLeading) {
-                    if selection == .words {
-                        GeometryReader { space in
-                            PageBar(title: selection.title, leading: Look.inset(for: space.size.width)) { EmptyView() }
-                        }
-                        .frame(height: Look.titleRow)
-                        .allowsHitTesting(false)
-                    }
-                }
         }
         .background(WindowGlass())
         .coordinateSpace(name: SidebarGaze.space)
@@ -70,29 +61,43 @@ struct SidebarLayout<Sidebar: View, Page: View>: View {
     }
 }
 
-/// The page's top row: its name, then the page's own small controls, as quiet icons.
+/// The title and its controls share the leading and trailing edges of the content.
+/// A detail keeps Back next to the page name, even when the content scrolls.
 struct PageBar<Controls: View>: View {
     let title: String
-    let leading: CGFloat
+    let compact: Bool
+    var navigation: SettingsNavigation?
     @ViewBuilder let controls: Controls
 
     var body: some View {
-        HStack(spacing: Look.Space.x4) {
+        let detail = navigation != nil
+        HStack(spacing: Look.Space.x12) {
+            if let navigation {
+                Button {
+                    navigation.back()
+                } label: {
+                    Image(systemName: "chevron.left").font(Look.bodyStrong)
+                        .frame(width: Look.Row.compact, height: Look.Row.compact)
+                        .contentShape(.circle)
+                        .assistantGlass(in: Circle(), interactive: true)
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut("[", modifiers: .command)
+                .accessibilityLabel("Back to " + navigation.previous)
+                .help("Back to " + navigation.previous)
+            }
             Text(title)
-                .font(Look.barTitle)
+                .tracking(Look.displayTracking)
+                .font(compact ? Look.compactTitle : Look.hero)
                 .foregroundStyle(Look.ink)
-                .lineLimit(1)
+                .lineLimit(detail ? 2 : 1)
+                .fixedSize(horizontal: !detail, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.trailing, Look.Space.x4)
             controls
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .menuStyle(.button)
-                .foregroundStyle(Look.windowHint)
-                .frame(minWidth: Look.hitTarget, minHeight: Look.hitTarget)
         }
-        .padding(.leading, leading)
-        .frame(height: Look.titleRow)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, compact || detail ? 0 : Look.Row.regular)
+        .frame(minHeight: compact ? Look.compactBand : detail ? Look.detailBand : Look.pageBand)
     }
 }
 
@@ -164,7 +169,7 @@ struct SectionLabel: View {
     var body: some View {
         HStack(spacing: Look.Space.x8) {
             text
-                .font(Look.sectionLabel)
+                .font(Look.label)
                 .foregroundStyle(Look.windowHint)
                 .accessibilityAddTraits(.isHeader)
             Hairline()
@@ -218,21 +223,6 @@ extension View {
     }
 }
 
-/// A section's heading over a group of rows, lined up with the rows' text as a grouped
-/// Form does.
-struct SectionTitle: View {
-    let title: String
-    init(_ title: String) { self.title = title }
-
-    var body: some View {
-        Text(title)
-            .font(Look.section)
-            .foregroundStyle(Look.ink)
-            .padding(.leading, Look.Row.inset)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
 struct Hairline: View {
     @Environment(\.pixelLength) private var pixel
 
@@ -271,14 +261,22 @@ struct EditingSurface: ViewModifier {
 /// A key drawn like the key on the keyboard, sitting in a line of text.
 struct KeyCap: View {
     let label: String
-    @Environment(\.pixelLength) private var pixel
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Text(label)
             .padding(.horizontal, Look.Row.inset)
             .padding(.top, Look.Space.x2)
             .padding(.bottom, Look.Space.x4)
+            .modifier(KeySurface())
+    }
+}
+
+struct KeySurface: ViewModifier {
+    @Environment(\.pixelLength) private var pixel
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content
             .background(Look.paper2, in: .rect(cornerRadius: Look.Radius.sm))
             .overlay {
                 RoundedRectangle(cornerRadius: Look.Radius.sm)
@@ -290,6 +288,5 @@ struct KeyCap: View {
                     .fill(Look.rule)
                     .frame(height: Look.Space.x2)
             }
-            .accessibilityLabel(label)
     }
 }

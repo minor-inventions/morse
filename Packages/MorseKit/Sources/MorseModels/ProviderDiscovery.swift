@@ -1,7 +1,25 @@
 import Foundation
 
 extension ProviderSettings {
-    enum Presence: Sendable { case missing, installed, signedIn }
+    enum Presence: Sendable { case missing, installed, signedIn, unknown }
+
+    public enum ProviderIssue: Equatable, Sendable {
+        case install, signIn, other(String)
+
+        var message: String {
+            switch self {
+            case .install: "Not installed"
+            case .signIn: "Sign in again"
+            case .other(let message): message
+            }
+        }
+    }
+
+    public func agentIssue(_ item: ProviderItem) -> ProviderIssue? {
+        guard item.agent else { return nil }
+        if detected[item] == .missing { return .install }
+        return issues[item]
+    }
 
     /// Only while Settings is open. Use the CLI's status command, never its login files or models API.
     public func discover() async {
@@ -10,7 +28,7 @@ extension ProviderSettings {
 
     /// A local status check can establish a login without fetching a model list.
     public func hasAgentLogin(_ item: ProviderItem) -> Bool {
-        detected[item] == .signedIn && issues[item] != "Sign in again" && issues[item] != "Not installed"
+        detected[item] == .signedIn && issues[item] != .signIn && issues[item] != .install
     }
 
     func discover(using probe: @escaping @Sendable (ProviderItem) async -> Presence) async {
@@ -23,21 +41,22 @@ extension ProviderSettings {
                 group.addTask { (agent, await probe(agent)) }
             }
             for await (agent, status) in group {
-                guard discovery == token, !Task.isCancelled, !ignored(agent),
+                guard discovery == token, status != .unknown, !Task.isCancelled, !ignored(agent),
                     before[agent] == requests[agent], let source = connection(agent)
                 else { continue }
+                // Antigravity can only confirm installation here. Keep an explicit account check.
+                if agent == .antigravity && status == .installed && detected[agent] == .signedIn { continue }
                 detected[agent] = status
-                // Antigravity only reports installation here. Its account check is explicit.
-                if status == .missing || (agent != .antigravity && status != .signedIn) {
+                if issues[agent] == .install || (status == .signedIn && issues[agent] == .signIn) {
+                    issues[agent] = nil
+                    catalogs[source] = nil
+                }
+                if status == .missing || (agent != .antigravity && status == .installed) {
                     catalogs[source] = nil
                     if !assistant.model(for: source).isEmpty {
                         catalogs[source] = []
-                        issues[agent] = status == .missing ? "Not installed" : "Sign in again"
+                        issues[agent] = status == .missing ? .install : .signIn
                     }
-                } else if issues[agent] == "Not installed" || (status == .signedIn && issues[agent] == "Sign in again")
-                {
-                    issues[agent] = nil
-                    catalogs[source] = nil
                 }
             }
         }
@@ -61,7 +80,7 @@ extension ProviderSettings {
             let name = item == .codex ? "codex" : "claude"
             guard let file = executable ?? AgentProcess.executable(named: name, mise: name) else { return .missing }
             let args = item == .codex ? ["login", "status"] : ["auth", "status"]
-            let signedIn = try? await AgentProcess.run(
+            let result: Presence? = try? await AgentProcess.run(
                 on: DispatchQueue(label: "fyi.savi.morse.login.\(name)", qos: .utility), timeout: 4,
                 statusOnStandardError: item == .codex,
                 launch: { directory in
@@ -77,14 +96,33 @@ extension ProviderSettings {
                     return process
                 }
             ) { pipe, _ in
-                // login status also succeeds for API keys. The CLI prints the
-                // authentication method to stderr. Keep no account details.
-                if item == .codex, try pipe.line(limit: 4096) != Data("Logged in using ChatGPT".utf8) { return false }
-                return try pipe.exitedSuccessfully()
+                guard item == .codex else { return try pipe.exitedSuccessfully() ? .signedIn : .installed }
+                return try codexLogin(pipe)
             }
-            return signedIn == true ? .signedIn : .installed
+            return result ?? .unknown
         default: return .missing
         }
+    }
+
+    /// Read past warnings, without retaining any account details. A successful
+    /// status check can also mean an API key, which cannot be used for Codex.
+    private nonisolated static func codexLogin(_ pipe: AgentProcess) throws -> Presence {
+        do {
+            for _ in 0..<32 {
+                var line = try pipe.line(limit: 4096)
+                if line.last == 13 { line.removeLast() }
+                if line == Data("Logged in using ChatGPT".utf8) {
+                    return try pipe.exitedSuccessfully() ? .signedIn : .unknown
+                }
+                if line.starts(with: "Logged in using ".utf8) || line == Data("Not logged in".utf8) {
+                    _ = try pipe.exitedSuccessfully()
+                    return .installed
+                }
+            }
+        } catch AssistantError.cutOff {
+            return try pipe.exitedSuccessfully() ? .installed : .unknown
+        }
+        return .unknown
     }
 
     public var configured: [ProviderItem] {
@@ -93,8 +131,7 @@ extension ProviderSettings {
             if item == .onDevice || item == .chatGPT(nil) { return false }
             if case .chatGPT = item { return true }
             if item.agent, let source = connection(item) {
-                return detected[item] == .signedIn || catalogs[source] != nil
-                    || !assistant.model(for: source).isEmpty || issues[item] != nil
+                return hasAgentLogin(item) || !assistant.model(for: source).isEmpty || assistant.selectedItem == item
             }
             if case .api(let provider) = item, provider.editableAddress {
                 // Keys are scoped to a host. An optional localhost key doesn't

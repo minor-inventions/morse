@@ -15,11 +15,13 @@ the menu bar. The dot beside it changes to sound bars while Morse listens, three
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
-Choose **Open Morse** from the menu bar for Home (your keys, your history and your last 7 days in numbers), Assistant and Dictionary.
+Choose **Open Morse** from the menu bar. The sidebar has four tabs for
+Dictation, Assistant, Dictionary and Settings.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
 again from Applications or Spotlight and the same window comes up.
 Press **⌘,** or choose **Settings…** in the menu bar to open Settings in the same
-window. Use the sidebar to return to your place in Home, Assistant or Dictionary.
+window. Use the sidebar to return to your place. Inside Settings, click the back
+arrow or press **⌘[** to return to the previous page.
 Morse glances at your pointer while it’s in the window. Copy a dictation,
 question or answer and you’ll see a smile beside the name. Turn on Reduce
 Motion in macOS to keep the eyes still as you move the pointer.
@@ -42,11 +44,31 @@ Open **Settings → Updates** and turn on **Get beta updates**.
 Choose **Check for Updates…** in the menu bar to check right away. Turning beta updates off keeps your
 current build until a newer stable release is available.
 
+## Switches and shortcuts
+
+The switch beside **Dictation** or **Assistant** controls just that feature.
+Turn it off to free its shortcuts for other apps. Morse keeps the keys, model
+choices and history. Turning Dictation off also hides the idle recording pill.
+Turning Assistant off ends the conversation and stops wake-word listening.
+
+Click the keys below either title and press the shortcut you want. Press Esc
+to keep the old shortcut. Use ⌃, ⌥ or ⌘ with a key, or press a modifier on
+its own. You can do this while the feature is off. The arrow on the key opens
+suggested shortcuts. Choose **Hold and tap settings…** to
+use one shortcut for both actions or a different one for each. **Settings →
+Shortcuts** has both editors and the Control Mac shortcut.
+
+The first time you turn Assistant on, choose a model. If the saved model is
+still available, you can turn Assistant back on with the same switch. Morse
+asks you to review a required voice download or wake-word listening first.
+Click the model name beside the Assistant title to change models. In a narrow
+window, use the gear button.
+
 ## Dictating
 
 **The key.** Hold ⌥Space and talk, then let go. Or tap it, talk hands-free, and tap again
-to finish. Settings → Shortcuts lets you use separate keys for hold and tap, or a modifier
-on its own like Right ⌥ or 🌐 Fn. After a second of holding that modifier, a mouse click
+to finish. You can also use a modifier on its own like Right ⌥ or 🌐 Fn.
+After a second of holding that modifier, a mouse click
 keeps the recording going. Esc still cancels.
 
 **Where the text goes.** For a modifier alone, Morse checks that the same app is
@@ -107,10 +129,10 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 
 ## History
 
-**Browse dictations.** Open **Home** to see dictations grouped by day. Choose
-**Filter by app** beside Home to see one app’s dictations. The menu shows the
-selected app. Choose **All apps** to see everything again, including dictations
-with no app identifier.
+**Browse dictations.** Open **Dictation** to see dictations grouped by day.
+Choose an app from **All apps** beside the title. In a narrow window, click
+the filter icon. Choose **All apps** again to include dictations with no
+app identifier. Widen the window to see your totals for the last seven days.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 In **Assistant**, this copies the answer if available. Right-click for **Copy question**.
@@ -131,7 +153,7 @@ history unchanged. **Review task…** opens a separate review before anything is
 
 **Choose models.** Open Settings and choose **Speech to text**, **Cleanup**,
 **Assistant** or **Voice** to see models for that task. To set several at once,
-choose **Use defaults from…**, pick a provider and uncheck any changes you
+choose **Use defaults**, pick a provider and uncheck any changes you
 don’t want. You can review the old and new models before you apply them.
 Connecting a provider or downloading a model leaves your choices alone.
 
@@ -164,7 +186,7 @@ order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and 
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement
 ([proposed extension to ADR 0005](adr/0049-starter-phrases-and-cleanup.md)).
 
-**Choose an assistant model (optional, off by default).** In **Settings → Assistant**,
+**Choose an assistant model (optional, off by default).** From **Assistant** or **Settings → Assistant**,
 pick a model under Local or a connected provider. OpenAI API and Anthropic API can
 use the same keys as cleanup. You can also connect a server running on your Mac.
 Changing the assistant model or account ends the conversation. Voice and dictation
@@ -173,7 +195,7 @@ cleanup keep their own settings.
 **Use your ChatGPT plan without an API key.** In a local build (`just run` or
 `just install`), open **Settings → Cleanup**, click **Continue with ChatGPT**
 and approve plan access in your browser. Choose one of your account’s models.
-To use the plan for answers too, choose **Use defaults from… → ChatGPT**.
+To use the plan for answers too, choose **Use defaults → ChatGPT**.
 Speech recognition and voice stay as they are. The distributed private beta
 doesn’t offer plan sign-in yet.
 
@@ -233,8 +255,8 @@ requires hooks or tool servers, Morse keeps the question on your Mac.
 
 **Ask about the screen.** With a provider that supports the screen, press ⌥⇧Space and ask, or
 say the wake phrase ("Hey Jarvis, what's on my screen?"). The wake phrase only ever asks, and
-listens only while a brain is picked; ⌥Space only ever dictates. Both keys can be changed in
-Settings → Shortcuts ([ADR 0037](adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Morse reads the text of the window in front, sends it with your
+listens only while Assistant is on. ⌥Space starts dictation. Change either shortcut
+in its tab or **Settings → Shortcuts** ([ADR 0037](adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Morse reads the text of the window in front, sends it with your
 question, and speaks the answer as it streams in. While it talks, it can point at what it's
 talking about: a ring, an arrow, a highlight or a short note drawn over the real window, each
 appearing as the sentence about it starts. Marks usually fade 3 seconds after Morse stops. The model
@@ -454,7 +476,7 @@ seconds back so the phrase is caught whole; the phrase and anything before it ar
 the question, unless the phrase was misheard
 ([ADR 0037](adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)).
 
-Home and Assistant share one local history of up to 500 entries from the last 7 days.
+Dictation and Assistant share one local history of up to 500 entries from the last 7 days.
 Open **History options** (•••, beside the page title) on either page to turn off saving and keep only this
 session in memory. **Clear all Morse history…** clears both pages, including entries hidden by
 an app filter. These controls only affect Morse’s own history.

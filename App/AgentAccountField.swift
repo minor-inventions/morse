@@ -32,7 +32,7 @@ struct AgentAccountField: View {
         Text(
             "End your conversation before changing accounts outside Morse. A follow-up can send earlier exchanges to the new account."
         ).settingsNote()
-        if settings.problem(item) == "Not installed" {
+        if settings.agentIssue(item) == .install {
             if item == .codex {
                 Text("Install the Codex CLI, then run `codex login` in Terminal.").textSelection(.enabled)
             } else if item == .claudeCode {
@@ -40,7 +40,7 @@ struct AgentAccountField: View {
             } else {
                 Link("Install Antigravity CLI", destination: antigravityHelp)
             }
-        } else if settings.problem(item) == "Sign in again" {
+        } else if settings.agentIssue(item) == .signIn {
             if item == .codex {
                 Text("Run `codex login` in Terminal and sign in with ChatGPT.").textSelection(.enabled)
             } else if item == .claudeCode {

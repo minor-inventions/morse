@@ -41,6 +41,7 @@ final class PillPanel {
     private let panel: NSPanel
     var suspended = false {
         didSet {
+            guard suspended != oldValue else { return }
             if suspended {
                 setHovering(false)
                 panel.orderOut(nil)

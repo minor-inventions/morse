@@ -19,22 +19,9 @@ struct HomeView: View {
     @Bindable var state: HistoryPage
     @State private var position = ScrollPosition()
     var openAssistantSettings: (() -> Void)?
-    var openShortcuts: (() -> Void)?
-    private var filteredAppID: String? {
-        get { state.filteredAppID }
-        nonmutating set { state.filteredAppID = newValue }
-    }
-    private var selected: RecentDictations.Entry.ID? {
-        get { state.selected }
-        nonmutating set { state.selected = newValue }
-    }
     @State private var copyRevision = 0
     @State private var showingClearFailure = false
     @State private var confirmingClear = false
-    private var previewing: RecentDictations.Entry.ID? {
-        get { state.previewing }
-        nonmutating set { state.previewing = newValue }
-    }
     @State private var hasOwnWords = true
     @AppStorage(HomeTips.closedKey, store: AppDefaults.shared) private var closedTips = ""
     @AppStorage(HomeTips.askedKey, store: AppDefaults.shared) private var askedOnce = false
@@ -46,7 +33,8 @@ struct HomeView: View {
     var body: some View {
         let hasEntries = model.recent.entries.contains(where: scope.includes)
         let apps = scope == .dictations ? HistorySearch.apps(in: model.recent) : []
-        let app = apps.first { $0.id == filteredAppID }
+        let app = apps.first { $0.id == state.filteredAppID }
+        let page: MainView.Page = scope == .dictations ? .home : .questions
         return ScrollViewReader { scroll in
             GeometryReader { space in
                 let inset = Look.inset(for: space.size.width)
@@ -62,11 +50,22 @@ struct HomeView: View {
                     hasEntries: hasEntries, columnShown: wide, searching: app != nil)
                 HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        if scope == .dictations {
-                            HomeHeader(model: model)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.bottom, Look.Space.x16)
+                        let compact = inset == Look.formMargin
+                        PageBar(title: page.title, compact: compact) {
+                            FeatureSwitch(model: model, page: page, openAssistant: openAssistantSettings)
+                            Spacer(minLength: 0)
+                            HStack(spacing: Look.Space.x8) {
+                                if !apps.isEmpty { appFilter(apps, selected: app, compact: compact) }
+                                if let openAssistantSettings {
+                                    AssistantModelButton(model: model, compact: compact, open: openAssistantSettings)
+                                }
+                                historyControls
+                            }
+                            .buttonStyle(.borderless)
+                            .menuStyle(.button)
                         }
+                        HomeHeader(model: model, page: page, empty: !hasEntries)
+                            .padding(.bottom, Look.Space.x16)
 
                         ScrollView {
                             Group {
@@ -91,11 +90,10 @@ struct HomeView: View {
                         } action: { _, y in
                             state.offset = y
                         }
-                        .contentMargins(.horizontal, 12, for: .scrollContent)
-                        .padding(.horizontal, -12)
+                        .contentMargins(.horizontal, Look.Space.x12, for: .scrollContent)
+                        .padding(.horizontal, -Look.Space.x12)
                     }
                     .frame(maxWidth: Look.pageWidth, alignment: .leading)
-                    .padding(.top, Look.titleRow + Look.Space.x8)
                     .padding(.horizontal, inset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if wide {
@@ -105,24 +103,14 @@ struct HomeView: View {
                             if let tip, place == .column { tipView(tip, place: .column) }
                         }
                         .padding(.horizontal, Look.Space.x20)
-                        .padding(.top, Look.titleRow + Look.Space.x12)
+                        .padding(.top, Look.pageBand - Look.Space.x2)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .overlay(alignment: .topLeading) {
-                    PageBar(title: scope == .dictations ? "Home" : "Assistant", leading: inset) {
-                        if !apps.isEmpty { appFilter(apps, selected: app) }
-                        if let openAssistantSettings {
-                            Button("Assistant settings", systemImage: "gearshape", action: openAssistantSettings)
-                                .help("Assistant settings")
-                        }
-                        historyControls
-                    }
-                }
             }
             .onChange(of: app?.id) {
-                if app == nil { filteredAppID = nil }
-                selected = nil
+                if app == nil { state.filteredAppID = nil }
+                state.selected = nil
                 scroll.scrollTo("top", anchor: .top)
             }
         }
@@ -130,6 +118,10 @@ struct HomeView: View {
         .foregroundStyle(Look.ink)
         // Dictionary is a page of this window: coming back here reads the file again.
         .task { hasOwnWords = !AppDefaults.dictionary.words.load().entries.isEmpty }
+        .task {
+            guard scope == .questions, !AppDefaults.snapshotting, model.assistant.pausedSelection != nil else { return }
+            await model.library.refresh()
+        }
         .task(id: copyRevision) {
             guard state.copied != nil else { return }
             do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
@@ -145,16 +137,16 @@ struct HomeView: View {
         } message: {
             Text("Some history or turn timings may still be on this Mac.")
         }
-        .onChange(of: selected) { previewing = nil }
+        .onChange(of: state.selected) { state.previewing = nil }
         #if DEBUG
             .task {
                 if scope == .dictations, let id = model.snapshotHomeAppID {
-                    filteredAppID = id
+                    state.filteredAppID = id
                     return
                 }
                 let entries = model.recent.entries.filter(scope.includes)
                 if let pick = model.snapshotHomeSelection, entries.indices.contains(pick) {
-                    selected = entries[pick].id
+                    state.selected = entries[pick].id
                 }
             }
         #endif
@@ -172,25 +164,19 @@ struct HomeView: View {
         }
     }
 
-    /// What Home teaches now (HomeTips): nothing on the Assistant page.
+    /// Do not teach dictation while the feature is turned off.
     private var tips: HomeTips {
-        guard scope == .dictations else {
+        guard scope == .dictations, model.dictationEnabled else {
             return HomeTips(
                 closed: Set(HomeTip.allCases.map(\.rawValue)), hasOwnWords: true, hasAsked: true, canAsk: false)
         }
         let asked = askedOnce || model.recent.entries.contains { $0.answer != nil }
         return HomeTips(
             closed: HomeTips.closed(from: closedTips), hasOwnWords: hasOwnWords, hasAsked: asked,
-            canAsk: askShortcut != nil && !model.assistant.spokenQuestionsOnly)
+            canAsk: !model.heardAskKeys.active.isEmpty && !model.assistant.spokenQuestionsOnly)
     }
 
-    /// "Tap ⌥⇧Space": how to ask, or nil when Morse can't be asked.
-    private var askShortcut: (verb: String, key: String)? {
-        guard model.assistant.isOn else { return nil }
-        return HomeHeader.use(model.heardAskKeys, tapFirst: true)
-    }
-
-    private func appFilter(_ apps: [HistorySearch.App], selected: HistorySearch.App?) -> some View {
+    private func appFilter(_ apps: [HistorySearch.App], selected: HistorySearch.App?, compact: Bool) -> some View {
         Menu {
             Picker("Filter by app", selection: $state.filteredAppID) {
                 Text("All apps").tag(String?.none)
@@ -198,17 +184,21 @@ struct HomeView: View {
             }
             .pickerStyle(.inline)
         } label: {
-            if let selected {
-                Label(selected.name, systemImage: "line.3.horizontal.decrease.circle.fill")
-                    .labelStyle(.titleAndIcon)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: Look.sidebarWidth, alignment: .leading)
+            if compact && selected == nil {
+                Label("Filter by app", systemImage: "line.3.horizontal.decrease.circle").labelStyle(.iconOnly)
             } else {
-                Label("Filter by app", systemImage: "line.3.horizontal.decrease.circle")
+                HStack(spacing: Look.Space.x6) {
+                    Image(systemName: "chevron.down").font(Look.callout)
+                    Text(selected?.name ?? "All apps")
+                        .font(Look.bodyMedium).lineLimit(1).truncationMode(.middle)
+                }
+                .fixedSize(horizontal: selected == nil, vertical: true)
             }
         }
         .menuIndicator(.hidden)
+        .frame(minHeight: Look.Row.compact)
+        .accessibilityLabel("Filter by app")
+        .accessibilityValue(selected?.name ?? "All apps")
         .help(selected.map { "Filter by app: \($0.name)" } ?? "Filter by app")
     }
 
@@ -220,16 +210,18 @@ struct HomeView: View {
             Button("Clear all Morse history…") { confirmingClear = true }
                 .disabled(model.recent.entries.isEmpty && model.historyClearFailures == 0)
         } label: {
-            Label("History options", systemImage: "ellipsis.circle")
+            Label("History options", systemImage: "ellipsis")
+                .labelStyle(.iconOnly)
+                .frame(minWidth: Look.hitTarget, minHeight: Look.Row.compact)
         }
         .menuIndicator(.hidden)
         .help("History options")
         .confirmationDialog(
-            "Clear Home and Assistant history?", isPresented: $confirmingClear, titleVisibility: .visible
+            "Clear Dictation and Assistant history?", isPresented: $confirmingClear, titleVisibility: .visible
         ) {
             Button("Clear all history", role: .destructive) {
-                selected = nil
-                filteredAppID = nil
+                state.selected = nil
+                state.filteredAppID = nil
                 state.copied = nil
                 model.clearHistory()
             }
@@ -242,42 +234,31 @@ struct HomeView: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: Look.Space.x8) {
-            if scope == .questions {
-                if let askShortcut {
-                    ShortcutPrompt(shortcut: askShortcut, ending: "and ask.")
-                    Text("Your questions and answers will appear here.")
-                } else if let openAssistantSettings {
-                    Text(model.assistant.isOn ? "Set an Ask shortcut." : "The assistant is off.")
-                        .font(Look.pageTitle)
-                        .foregroundStyle(Look.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    if model.assistant.isOn, let openShortcuts {
-                        Button("Open Shortcuts…", action: openShortcuts).settingsLink()
-                    } else {
-                        Button("Choose an assistant model…", action: openAssistantSettings).settingsLink()
-                    }
-                }
-            } else {
+            if scope == .dictations {
                 Text("Your dictations from every app will appear here.")
+            } else if !model.assistant.isOn, model.assistant.pausedSelection == nil, let openAssistantSettings {
+                Text("Choose a model to turn on Assistant.")
+                Button("Choose a model…", action: openAssistantSettings).settingsLink()
+            } else {
+                Text("Your questions and answers will appear here.")
             }
         }
         .font(Look.body)
         .foregroundStyle(Look.windowHint)
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: 420, alignment: .leading)
     }
 
     /// Lazy: a week of history is hundreds of rows, and building them all made every
     /// page switch and row click wait (850 ms on a 290-entry history).
     private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy, tip: HomeTip?) -> some View {
-        LazyVStack(alignment: .leading, spacing: 2) {
+        LazyVStack(alignment: .leading, spacing: Look.Space.x2) {
             ForEach(matches.days) { day in
                 SectionLabel(dayHeading(day.id))
                     .padding(.top, day.id == matches.days.first?.id ? 0 : Look.Space.x16)
                     .padding(.bottom, Look.Space.x4)
                 ForEach(day.entries) { entry in
                     HistoryRow(
-                        entry: entry, selected: entry.id == selected, keyboardFocus: focus == .results,
+                        entry: entry, selected: entry.id == state.selected, keyboardFocus: focus == .results,
                         copied: state.copied == entry.id, copy: { copy(entry) },
                         copyQuestion: { copy(entry, question: true) },
                         makeBrief: {
@@ -285,14 +266,14 @@ struct HomeView: View {
                             if let answer = entry.answer {
                                 model.openCodingReview(entry.text + "\n\n" + answer)
                             } else {
-                                previewing = entry.id
+                                state.previewing = entry.id
                             }
                         }
                     )
                     .id(entry.id)
                     .onTapGesture {
-                        if selected != entry.id { ClickTiming.start("row") }
-                        selected = entry.id
+                        if state.selected != entry.id { ClickTiming.start("row") }
+                        state.selected = entry.id
                         focus = .results
                     }
                     .contextMenu {
@@ -304,9 +285,9 @@ struct HomeView: View {
                             Button("Review coding task…") { model.openCodingReview(entry.text + "\n\n" + answer) }
                         }
                     }
-                    if previewing == entry.id, selected == entry.id {
+                    if state.previewing == entry.id, state.selected == entry.id {
                         BriefPreview(entry: entry, review: model.openCodingReview) {
-                            previewing = nil
+                            state.previewing = nil
                             focus = .results
                         }
                         .id("brief")
@@ -324,11 +305,11 @@ struct HomeView: View {
         .focusEffectDisabled()
         .onKeyPress(keys: [.upArrow, .downArrow]) { key in
             guard focus == .results else { return .ignored }
-            move(key.key == .upArrow ? .up : .down, in: matches, scroll: scroll, from: selected)
+            move(key.key == .upArrow ? .up : .down, in: matches, scroll: scroll, from: state.selected)
             return .handled
         }
         .onKeyPress(.return) {
-            guard focus == .results, let entry = matches.entry(for: selected) else { return .ignored }
+            guard focus == .results, let entry = matches.entry(for: state.selected) else { return .ignored }
             copy(entry)
             return .handled
         }
@@ -345,7 +326,7 @@ struct HomeView: View {
         from current: RecentDictations.Entry.ID?
     ) {
         guard let entry = matches.move(direction, from: current) else { return }
-        selected = entry.id
+        state.selected = entry.id
         focus = .results
         scroll.scrollTo(entry.id)
     }

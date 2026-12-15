@@ -114,7 +114,7 @@ final class ControlCoordinator {
             model.trigger.reset()
         }
         model?.keyMonitor.catchEscape(false)
-        model?.pill.suspended = false
+        model?.showPill()
         if resumeWake { model?.useWakeWord(asking: false) }
     }
 

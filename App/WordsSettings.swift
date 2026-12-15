@@ -23,29 +23,25 @@ struct WordsSettings: View {
     var body: some View {
         Form {
             Section {
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: Look.Space.x4) {
-                        Text("You say").font(Look.detailLabel).foregroundStyle(Look.windowHint)
-                            .padding(.leading, Look.Space.x6)
+                HStack {
+                    HStack {
                         TextField("What you say", text: $newSaid, prompt: Text(""))
-                            .fieldPrompt("use state", label: "What you say", when: newSaid.isEmpty)
+                            .fieldPrompt("You say", label: "What you say", when: newSaid.isEmpty)
                             .font(Look.reading)
                             .focused($newFocused)
                             .modifier(RowField(focused: newFocused))
-                    }
-                    Image(systemName: "arrow.right").foregroundStyle(Look.windowHint).accessibilityHidden(true)
-                        .frame(minHeight: Look.Row.compact)
-                    VStack(alignment: .leading, spacing: Look.Space.x4) {
-                        Text("Write").font(Look.detailLabel).foregroundStyle(Look.windowHint)
-                            .padding(.leading, Look.Space.x6)
-                        TextField("How it's written", text: $newWritten, prompt: Text(""))
-                            .fieldPrompt("useState", label: "How it’s written", when: newWritten.isEmpty)
+                        Image(systemName: "arrow.right").foregroundStyle(Look.windowHint).accessibilityHidden(true)
+                        TextField("How it’s written", text: $newWritten, prompt: Text(""))
+                            .fieldPrompt("Write", label: "How it’s written", when: newWritten.isEmpty)
                             .font(Look.readingMedium)
                             .focused($writtenFocused)
                             .modifier(RowField(focused: writtenFocused))
                     }
+                    .padding(.horizontal, Look.Space.x6)
+                    .frame(minHeight: Look.Row.regular)
+                    .modifier(EditingSurface(focused: false))
                     Button("Add", action: add)
-                        .frame(width: 52)
+                        .frame(width: Look.titleRow)
                         .disabled(blank(newSaid) || blank(newWritten))
                 }
                 .labelsHidden()

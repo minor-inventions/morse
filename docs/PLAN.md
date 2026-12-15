@@ -11,7 +11,8 @@ stands; update it in the PR that changes it.
 
 - **Swift and MIT:** decided (ADR 0001, 0002), so the two **needs Savi** marks below are
   settled.
-- **Mac interface.** Settings, the dictionary and history share a glass window.
+- **Mac interface.** Dictation, Assistant, Dictionary and Settings share a glass window.
+  Dictation and Assistant each have a shortcut editor and an on/off switch.
   Morse bundles Allo for its interface and dictations (ADRs 0074 and 0078).
 - **Week 1, the Swift rebuild:** shipped (#2). A pre-push hook runs `just check` locally
   (`just setup`). GitHub Actions builds betas on request and runs `just check --unsigned` on

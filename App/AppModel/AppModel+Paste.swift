@@ -5,7 +5,7 @@ import MorseInsert
 import MorseModels
 import MorsePipeline
 
-/// The text lands: pasted (or copied), listed on Home, and maybe kept.
+/// The text lands: pasted (or copied), listed in Dictation, and maybe kept.
 extension AppModel {
     /// Posted ⌘V events are asynchronous. Overlapping takes must leave
     /// time for the first read, or the entire restoration window for a secret.
@@ -36,6 +36,7 @@ extension AppModel {
             summary += ", nothing to clean up"
             // The gate's decision, as a name: the text itself is never logged.
             log.info("cleanup skipped: nothing to clean, nothing sent")
+        case .failed(.badKey) where !job.matchesCleanup(cleanup): break
         case .failed(let error):
             // The plain text is pasted either way; say why it wasn't cleaned up.
             if error.needsAttention {

@@ -22,38 +22,21 @@ struct DefaultsReview: View {
     }
 
     var body: some View {
-        PageTitle(title: navigation.screen?.title ?? "Use defaults?")
         if item.cloud == .chatGPT && settings.profile(item)?.status != .ready {
-            ChatGPTAccountField(model: model, item: item) { connected in
-                if let connected { navigation.connected(connected) }
+            ScrollView {
+                ChatGPTAccountField(model: model, item: item, show: navigation.connected)
             }
         } else {
-            HStack(spacing: Look.Space.x8) {
-                ProviderMark(item: item)
-                Text(settings.title(item)).font(Look.rowTitle)
-                if item.cloud == .chatGPT {
-                    Spacer()
-                    Link("Manage usage", destination: planUsage).font(Look.callout).settingsLink().fixedSize()
-                }
-            }
-            .task(id: reload) { await load() }
-            if let issue {
-                Text(issue).settingsNote()
-                Button("Review again") {
-                    self.issue = nil; reload += 1
-                }.reviewButton()
-            } else if let proposals {
-                if proposals.isEmpty {
-                    Text("All supported tasks already use these defaults.").settingsNote()
-                    Button("Back to Settings") { navigation.show() }.reviewButton()
-                } else {
-                    changes(proposals)
-                    notes
-                    ForEach(plan.downloads, id: \.self) { asset in
-                        ModelLine(title: asset.name, detail: model.detail(for: asset)) {
-                            DownloadControl(model: model, asset: asset)
-                        }
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Look.Space.x16) {
+                        details
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, Look.Space.x16)
+                }
+                if let proposals, !proposals.isEmpty, issue == nil {
+                    Hairline()
                     HStack(spacing: Look.Space.x12) {
                         Spacer(minLength: 0)
                         Button("Cancel") { navigation.back() }.reviewButton().keyboardShortcut(.cancelAction)
@@ -61,10 +44,42 @@ struct DefaultsReview: View {
                             .reviewButton(prominent: true)
                             .disabled(plan.selected.isEmpty || !plan.downloads.isEmpty)
                     }
+                    .padding(.vertical, Look.Space.x16)
                 }
-            } else {
-                ProgressView("Checking available models…").controlSize(.small)
             }
+        }
+    }
+
+    @ViewBuilder private var details: some View {
+        HStack(spacing: Look.Space.x8) {
+            ProviderMark(item: item)
+            Text(settings.title(item)).font(Look.rowTitle)
+            if item.cloud == .chatGPT {
+                Spacer()
+                Link("Manage usage", destination: planUsage).font(Look.callout).settingsLink().fixedSize()
+            }
+        }
+        .task(id: reload) { await load() }
+        if let issue {
+            Text(issue).settingsNote()
+            Button("Review again") {
+                self.issue = nil; reload += 1
+            }.reviewButton()
+        } else if let proposals {
+            if proposals.isEmpty {
+                Text("All supported tasks already use these defaults.").settingsNote()
+                Button("Back to Settings") { navigation.show() }.reviewButton()
+            } else {
+                changes(proposals)
+                ForEach(plan.downloads, id: \.self) { asset in
+                    ModelLine(title: asset.name, detail: model.detail(for: asset)) {
+                        DownloadControl(model: model, asset: asset)
+                    }
+                }
+                notes
+            }
+        } else {
+            ProgressView("Checking available models…").controlSize(.small)
         }
     }
 
@@ -119,12 +134,15 @@ struct DefaultsReview: View {
     private func load() async {
         proposals = nil
         excluded = []
-        if single == nil, let source = settings.connection(item), item.cloud == .chatGPT,
+        if single == nil, let source = settings.connection(item),
+            item.cloud == .chatGPT || (item.agent && settings.hasAgentLogin(item)),
             settings.catalogs[source] == nil || reload > 0
         {
             guard !AppDefaults.snapshotting else { return }
             do { try await settings.load(source) } catch {
-                if !Task.isCancelled { issue = "Couldn’t load models. Check your ChatGPT connection." }
+                if !Task.isCancelled {
+                    issue = settings.problem(item) ?? "Couldn’t load models. Check your connection."
+                }
                 return
             }
         }
@@ -135,7 +153,8 @@ struct DefaultsReview: View {
     }
 
     private func apply() {
-        guard let changes = plan.validated(using: settings), let proposals,
+        let current = single.map { [$0] } ?? settings.recommended(from: item)
+        guard let changes = plan.validated(using: settings), let proposals, changes.allSatisfy(current.contains),
             changes.allSatisfy({ proposals.contains(SelectionReview($0, model: model)) })
         else {
             issue = "The settings, account or available models changed. Review your choices again."
@@ -149,6 +168,6 @@ struct DefaultsReview: View {
         }
         AccessibilityNotification.Announcement("Updated " + changes.map(\.task.rawValue).joined(separator: ", "))
             .post()
-        navigation.show()
+        navigation.finish()
     }
 }

@@ -105,6 +105,15 @@ final class AppModel {
         }
     }
 
+    /// Keep the saved shortcut even when Dictation is off. Existing installs start enabled.
+    var dictationEnabled = !AppDefaults.shared.bool(forKey: "dictationDisabled") {
+        didSet {
+            guard dictationEnabled != oldValue else { return }
+            AppDefaults.shared.set(!dictationEnabled, forKey: "dictationDisabled")
+            dictationAvailabilityChanged()
+        }
+    }
+
     /// Preferences key for the dictation keys.
     static let keysKey = "dictateKeys"
 
@@ -113,7 +122,7 @@ final class AppModel {
         didSet {
             guard keys != oldValue else { return }
             keys.save(to: AppDefaults.shared, key: Self.keysKey)
-            keysChanged(from: oldValue, to: keys)
+            keysChanged(from: oldValue, to: keys, for: .dictate)
         }
     }
 
@@ -127,7 +136,7 @@ final class AppModel {
         didSet {
             guard askKeys != oldValue else { return }
             askKeys.save(to: AppDefaults.shared, key: Self.askKeysKey)
-            keysChanged(from: oldValue, to: askKeys)
+            keysChanged(from: oldValue, to: askKeys, for: .ask)
         }
     }
 

@@ -47,6 +47,41 @@ import Testing
         #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
     }
 
+    @Test("API defaults follow the account's catalog and leave manual selection available")
+    func restricted() async throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        try settings.saveKey("test", for: .api(.openAI))
+        let luna = CleanupModel.gptLuna.id
+        try await settings.load(.openAI) { [.init(id: luna, name: "Luna")] }
+        #expect(settings.recommended(from: .api(.openAI)).map(\.id) == [luna, luna])
+        try await settings.load(.openAI) { [] }
+        #expect(settings.recommended(from: .api(.openAI)).isEmpty)
+        #expect(settings.canUse(.init(connection: .openAI, modelID: "manual")))
+    }
+
+    @Test("A preset can use a remote host. Review names that host rather than this Mac")
+    func serverName() throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        let server = ProviderItem.api(.ollama)
+        #expect(settings.title(server) == "Ollama")
+        settings.cleanup.setAddress("https://example.org/v1", for: .ollama)
+        try settings.saveKey("test", for: server)
+        #expect(settings.title(server) == "example.org")
+        #expect(settings.status(server) == "Key saved")
+    }
+
+    @Test("A blank model cannot pass review or apply")
+    func blankModel() throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        try settings.saveKey("test", for: .api(.openAI))
+        let address = settings.cleanup.address(for: .openAI)
+        #expect(!settings.isValid(.cleanup(.openAI, "  ", address)))
+        #expect(!settings.selectCleanup(.openAI, model: "  ", address: address))
+    }
+
     @Test("Existing credentials add only compatible tasks. Servers are opt-in.")
     func configured() throws {
         let fixture = ProviderFixture()

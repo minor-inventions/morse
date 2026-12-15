@@ -6,7 +6,6 @@ struct LocalModelList: View {
     let model: AppModel
 
     var body: some View {
-        PageTitle(title: "Local models")
         Text("Models run on this Mac. Download once, then choose where to use each model.").settingsNote()
         VStack(spacing: 0) {
             ForEach(LocalAsset.all, id: \.self) { asset in

@@ -57,6 +57,41 @@ import Testing
         #expect(left.hold == nil && left.one == nil && left.tap == .askKey)
     }
 
+    @Test("The two voice shortcuts switch off independently, without changing saved hold or tap keys")
+    func independentActivation() {
+        let dictation = KeyBindings(one: nil, separate: true, hold: .optionSpace, tap: .modifier(.rightOption))
+        for talk in [false, true] {
+            for ask in [false, true] {
+                let keys = ListeningKeys(dictation: dictation, ask: .ask, dictationOn: talk, assistantOn: ask)
+                #expect(keys.dictation.holdKey == (talk ? .optionSpace : nil))
+                #expect(keys.dictation.tapKey == (talk ? .modifier(.rightOption) : nil))
+                #expect(keys.ask.holdKey == (ask ? .askKey : nil))
+                #expect(keys.enabled(.dictate) == talk && keys.enabled(.ask) == ask)
+            }
+        }
+        #expect(dictation.holdKey == .optionSpace && dictation.tapKey == .modifier(.rightOption))
+    }
+
+    @Test("Shortcut suggestions omit the current key and anything the recorder would reject")
+    func suggestions() {
+        for action in Action.allCases {
+            let current = Self.keys[action]!.one!
+            let all = action.suggestions(except: nil) { _ in true }
+            #expect(all.first == current)
+            #expect(Set(all).count == all.count)
+            #expect(all.contains { $0.isLone })
+            #expect(all.contains { !$0.isLone && $0 != current })
+            let taken = all[1]
+            let available = action.suggestions(except: current) { shortcut in
+                KeyClash.check(shortcut, for: action, keys: Self.keys, system: [taken]) == nil
+            }
+            #expect(!available.contains(current))
+            #expect(!available.contains(taken))
+            #expect(!available.isEmpty)
+            #expect(action.suggestions(except: nil) { _ in false }.isEmpty)
+        }
+    }
+
     @Test("Each action is the other's other")
     func other() {
         #expect(Action.dictate.other == .ask && Action.ask.other == .dictate)

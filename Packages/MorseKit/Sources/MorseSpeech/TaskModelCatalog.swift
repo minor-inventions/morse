@@ -199,8 +199,11 @@ extension ProviderSettings {
                 .assistant(.init(connection: .onDevice, modelID: LocalTextModel.qwen.rawValue)), .voice(.kokoro),
             ]
         }
+        // A successful API catalog constrains recommendations. An explicit
+        // manual choice can still use an unlisted deployment ID.
+        let advertised = connection(item).flatMap { catalogs[$0] }.map { Set($0.map(\.id)) }
         return ProviderTask.allCases.compactMap { task in
-            let choices = options(item, for: task)
+            let choices = options(item, for: task).filter { advertised?.contains($0.id) ?? true }
             let desired: String?
             switch item {
             case .api(.openAI), .chatGPT:
@@ -221,15 +224,10 @@ extension ProviderSettings {
     public func isValid(_ choice: ProviderChoice) -> Bool {
         switch choice {
         case .assistant(let selection): return canUse(selection)
-        case .planCleanup(let id, let model):
-            return profile(.chatGPT(id))?.status == .ready
-                && catalogs[.chatGPT(id)]?.contains { $0.id == model } == true
-        case .localCleanup(let model):
-            if model == .apple { return LocalTextModel.appleAvailable }
-            return canUse(ModelSelection(connection: .onDevice, modelID: model.rawValue))
+        case .planCleanup(let id, let model): return canSelectPlanCleanup(id, model: model)
+        case .localCleanup(let model): return canSelectLocalCleanup(model)
         case .cleanup(let provider, let id, let address):
-            return !id.isEmpty && canUse(provider) && cleanup.address(for: provider) == address
-                && (provider.api != .anthropicMessages || provider.model(id) != nil)
+            return cleanupID(provider, model: id, address: address) != nil
         case .fish: return hasKey(.fish)
         case .voice, .speech: return true
         case .off(let task): return task == .cleanup || task == .assistant

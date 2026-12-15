@@ -6,6 +6,44 @@ import Testing
 @testable import MorseSpeech
 
 @Suite @MainActor struct LocalLibraryTests {
+    @Test("Files visible during verification cannot mark a failed download ready or block its retry")
+    func verifying() async throws {
+        let verification = AsyncStream<Void>.makeStream()
+        let asset = LocalAsset.text(.qwen)
+        let library = LocalLibrary { _, _ in
+            for await _ in verification.stream {}
+            throw CleanupError.localUnavailable
+        }
+        defer { verification.continuation.finish() }
+        let job = try #require(library.download(asset))
+        await library.refresh { [asset, .voice(.kokoro)] }
+        #expect(library.ready == [.voice(.kokoro)])
+        verification.continuation.finish()
+        await job.value
+        #expect(library.failure == asset)
+        #expect(!library.ready.contains(asset))
+        let retry = try #require(library.download(asset))
+        await retry.value
+    }
+
+    @Test("A failed text load is evicted even after its only waiter leaves")
+    func abandonedLoad() async throws {
+        let folder = TestFolder()
+        let text = DownloadedText(store: folder.url)
+        let first = await text.load()
+        // The cancelled request never observes a load error. Eviction belongs to the load.
+        let waiter = Task { _ = try await waitForSharedModelWork(first) }
+        waiter.cancel()
+        await #expect(throws: CancellationError.self) { try await waiter.value }
+        guard case .failure = await first.result else {
+            Issue.record("Loaded a model from an empty directory")
+            return
+        }
+        let next = await text.load()
+        #expect(first != next)
+        _ = await next.result
+    }
+
     @Test("Starting Assistant discloses its first voice download only when it will actually happen")
     func firstVoice() {
         let assistant = ProviderChoice.assistant(.init(connection: .openAI, modelID: "test"))

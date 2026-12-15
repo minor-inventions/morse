@@ -9,7 +9,7 @@ import Tokenizers
 /// or token lookups during inference. When idle the Mac gets its memory back.
 public actor DownloadedText: LocalTextEngine {
     private nonisolated let folder: URL
-    private var loading: Task<ModelContainer, any Error>?
+    private var loading: (id: UUID, task: Task<ModelContainer, any Error>)?
     private var unload: Task<Void, Never>?
     private var active = 0
 
@@ -34,24 +34,31 @@ public actor DownloadedText: LocalTextEngine {
     }
 
     private func container() async throws -> ModelContainer {
-        let load: Task<ModelContainer, any Error>
-        if let loading {
-            load = loading
-        } else {
-            // Hashing a large download must not occupy this actor while a take
-            // waits to start or cancel. Keep a single in-flight load.
-            load = Task.detached { [folder] in
+        try await waitForSharedModelWork(load())
+    }
+
+    /// The load owns failure recovery. Every waiting take can be cancelled
+    /// before verification finishes, and the next one should still be able to retry.
+    func load() -> Task<ModelContainer, any Error> {
+        if let loading { return loading.task }
+        let id = UUID()
+        let task = Task.detached { [weak self, folder] in
+            do {
                 guard PinnedModel.qwen.isPresent(in: folder) else { throw CleanupError.localUnavailable }
                 try PinnedModel.qwen.verify(folder, model: LocalTextModel.qwen.name)
                 MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
                 return try await LLMModelFactory.shared.loadContainer(from: folder, using: LocalTokenizerLoader())
+            } catch {
+                await self?.failed(id)
+                throw CleanupError.localUnavailable
             }
-            loading = load
         }
-        do { return try await waitForSharedModelWork(load) } catch {
-            if !Task.isCancelled && loading == load { loading = nil }
-            throw error
-        }
+        loading = (id, task)
+        return task
+    }
+
+    private func failed(_ id: UUID) {
+        if loading?.id == id { loading = nil }
     }
 
     public func generate(

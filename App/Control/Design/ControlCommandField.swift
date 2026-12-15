@@ -1,6 +1,9 @@
 import AppKit
-import MorseOverlay
 import SwiftUI
+
+#if canImport(MorseOverlay)
+    import MorseOverlay
+#endif
 
 /// Keep the field editor, accessibility edits and the review button on the
 /// same draft. The command window doesn't activate Morse's main menu.

@@ -9,7 +9,7 @@ struct ChatGPTAccountField: View {
     private var settings: ProviderSettings { model.providers }
     @State private var restoring = false
     let item: ProviderItem
-    let show: (ProviderItem?) -> Void
+    let show: (ProviderItem) -> Void
     var compact = false
     @State private var login: Task<Void, Never>?
     @State private var message: String?

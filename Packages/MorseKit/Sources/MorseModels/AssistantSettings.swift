@@ -256,7 +256,29 @@ public final class AssistantSettings {
     }
 
     /// A connection can list its models before the user chooses one.
-    public var connection: ProviderConnection? {
+    public var connection: ProviderConnection? { connection(for: brain) }
+
+    /// A paused destination remains off in older builds. Keep all model and account
+    /// details in their original slots. Resuming still requires ProviderSettings.select.
+    public func pause() {
+        guard brain != .off else { return }
+        let mode = brain == .cloud ? cloud.rawValue : brain.rawValue
+        brain = .off
+        defaults.set("paused." + mode, forKey: Keys.brain)
+    }
+
+    public var pausedSelection: ModelSelection? {
+        guard brain == .off, let mode = defaults.string(forKey: Keys.brain), mode.hasPrefix("paused.") else {
+            return nil
+        }
+        let name = String(mode.dropFirst("paused.".count))
+        let prior = name == cloud.rawValue ? Brain.cloud : Brain(rawValue: name)
+        guard let prior, let source = connection(for: prior) else { return nil }
+        let choice = ModelSelection(connection: source, modelID: model(for: source))
+        return choice.modelID.isEmpty ? nil : choice
+    }
+
+    private func connection(for brain: Brain) -> ProviderConnection? {
         switch brain {
         case .off: return nil
         case .cloud:

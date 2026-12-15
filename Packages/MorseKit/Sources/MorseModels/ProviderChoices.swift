@@ -33,10 +33,28 @@ extension ProviderSettings {
 }
 
 extension ProviderSettings {
+    /// Batch review and single selections must validate the same destination and model.
+    package func cleanupID(_ provider: CleanupProvider, model: String, address: String) -> String? {
+        let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard address == cleanup.address(for: provider), canUse(provider), !id.isEmpty,
+            provider.api != .anthropicMessages || provider.model(id) != nil
+        else { return nil }
+        return id
+    }
+
+    public func selectCleanup(_ provider: CleanupProvider, model: String, address: String) -> Bool {
+        guard let id = cleanupID(provider, model: model, address: address) else { return false }
+        cleanup.use(.api(provider), model: id)
+        return true
+    }
+
+    package func canSelectPlanCleanup(_ id: UUID, model: String) -> Bool {
+        profile(.chatGPT(id))?.status == .ready && !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && catalogs[.chatGPT(id)]?.contains(where: { $0.id == model }) == true
+    }
+
     public func selectPlanCleanup(_ id: UUID, model: String) -> Bool {
-        guard profile(.chatGPT(id))?.status == .ready, !model.isEmpty,
-            catalogs[.chatGPT(id)]?.contains(where: { $0.id == model }) == true
-        else { return false }
+        guard canSelectPlanCleanup(id, model: model) else { return false }
         cleanup.use(.chatGPT(id), model: model)
         return true
     }

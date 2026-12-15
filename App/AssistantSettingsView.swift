@@ -31,10 +31,10 @@ struct AssistantSettingsView: View {
 
     /// Names the assistant's key as set in Settings → Shortcuts (ADR 0037).
     private var howToAsk: String {
-        guard settings.isOn else { return "The assistant shortcut and wake word are off. You can still dictate." }
-        let key = model.askKeys.holdKey?.label ?? model.askKeys.tapKey?.label
+        guard settings.isOn else { return "The assistant shortcut and wake word are off." }
+        let key = model.heardAskKeys.holdKey?.label ?? model.heardAskKeys.tapKey?.label
         let wake = model.wakeTesting ? ", or say “\(WakeModel.bundled.shown)” when listening is on in Shortcuts" : ""
-        let start = key.map { "Ask with \($0)\(wake)." } ?? "Set an Ask shortcut in Shortcuts\(wake)."
+        let start = key.map { "Ask with \($0)\(wake)." } ?? "Set a shortcut on the Assistant page\(wake)."
         let hint =
             settings.spokenQuestionsOnly
             ? "" : " Point or circle with the mouse as you ask, or say “Walk me through this.”"

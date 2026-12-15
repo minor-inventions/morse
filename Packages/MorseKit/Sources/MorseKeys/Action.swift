@@ -6,8 +6,44 @@ public enum Action: String, CaseIterable, Codable, Sendable {
     case dictate
     case ask
 
+    /// Use the same conflict check for the menu and for a recorded shortcut.
+    public func suggestions(except current: Shortcut?, allowed: (Shortcut) -> Bool) -> [Shortcut] {
+        let choices: [Shortcut] =
+            switch self {
+            case .dictate:
+                [
+                    .optionSpace, .modifier(.rightOption), .combo(key: 49, modifiers: [.control, .option]),
+                    .modifier(.function),
+                ]
+            case .ask:
+                [
+                    .askKey, .modifier(.rightCommand), .combo(key: 49, modifiers: [.control, .option, .shift]),
+                    .modifier(.rightControl),
+                ]
+            }
+        return choices.filter { $0 != current && allowed($0) }
+    }
+
     /// The other one: pressing its key while this one listens switches the take.
     public var other: Action { self == .dictate ? .ask : .dictate }
+}
+
+/// The shortcuts registered with macOS. Disabling a feature releases its keys
+/// without overwriting either saved layout. A wake or pill click also needs permission.
+public struct ListeningKeys: Sendable {
+    public let dictation: KeyBindings
+    public let ask: KeyBindings
+    private let dictationOn: Bool
+    private let assistantOn: Bool
+
+    public init(dictation: KeyBindings, ask: KeyBindings, dictationOn: Bool, assistantOn: Bool) {
+        self.dictationOn = dictationOn
+        self.assistantOn = assistantOn
+        self.dictation = dictationOn ? dictation : KeyBindings(one: nil)
+        self.ask = assistantOn ? ask.without(self.dictation.active.values) : KeyBindings(one: nil)
+    }
+
+    public func enabled(_ action: Action) -> Bool { action == .dictate ? dictationOn : assistantOn }
 }
 
 extension KeyBindings {

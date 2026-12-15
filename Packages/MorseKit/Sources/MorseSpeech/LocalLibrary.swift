@@ -139,12 +139,15 @@ public final class LocalLibrary {
     init(fetch: @escaping Loader) { self.fetch = fetch }
 
     public func refresh() async {
+        await refresh { Set(LocalAsset.all.filter(\.installed)) }
+    }
+
+    func refresh(scan: @escaping @Sendable () -> Set<LocalAsset>) async {
         let revision = generation
-        let installed = await Task.detached(priority: .utility) {
-            Set(LocalAsset.all.filter(\.installed))
-        }.value
+        let installed = await Task.detached(priority: .utility, operation: scan).value
         guard !Task.isCancelled, generation == revision else { return }
-        ready = installed
+        // Files can reach their final size before the download has verified their digests.
+        ready = installed.filter { $0 != active }
     }
 
     @discardableResult
@@ -173,6 +176,7 @@ public final class LocalLibrary {
                 try Task.checkCancellation()
                 ready.insert(asset)
             } catch {
+                ready.remove(asset)
                 if !Task.isCancelled { failure = asset }
             }
         }

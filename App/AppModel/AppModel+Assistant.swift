@@ -50,7 +50,7 @@ extension AppModel {
         }
         useAskKeys()
         useWakeWord(asking: false)
-        checkKeyAccess()  // A lone assistant key needs Accessibility only while it's heard.
+        refreshKeyFeedback()
     }
 
     /// A question is coming (the assistant key, or "ask" heard while the user talks): start

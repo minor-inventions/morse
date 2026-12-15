@@ -78,7 +78,7 @@ public final class ProviderSettings {
     public let cleanup: CleanupSettings
     public var credentialRevision: Int { assistant.keysChanged + assistant.profileRevision }
     public internal(set) var catalogs: [ProviderConnection: [ProviderModel]] = [:]
-    public internal(set) var issues: [ProviderItem: String] = [:]
+    var issues: [ProviderItem: ProviderIssue] = [:]
     let defaults: UserDefaults
     var discovery: UUID?
     var detected: [ProviderItem: Presence] = [:]
@@ -164,7 +164,7 @@ public final class ProviderSettings {
             case .ready: break
             }
         }
-        if checkingAssistant, let issue = issues[item] { return issue }
+        if checkingAssistant, let issue = issues[item] { return issue.message }
         if case .api(let provider) = item, provider.editableAddress, cleanup.enabled,
             cleanup.provider == provider, cleanup.server == nil
         {
@@ -202,6 +202,9 @@ public final class ProviderSettings {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let key = account(item), trimmed != "" else { throw CleanupError.badAddress }
         try assistant.keys.setKey(trimmed, for: key)
+        if trimmed != nil, case .api(let server) = item, server.editableAddress, !cleanup.hasServer(server) {
+            cleanup.setAddress(cleanup.address(for: server), for: server)
+        }
         rejected.remove(key)
         for affected in all where account(affected) == key {
             requests[affected] = nil
@@ -221,10 +224,12 @@ public final class ProviderSettings {
             if let selected = assistant.selection, selected.connection.requiresCatalog {
                 catalogs[selected.connection]?.removeAll { $0.id == selected.modelID }
             }
-            issues[item] = "Model unavailable"
+            issues[item] = .other("Model unavailable")
             if item.agent { assistant.cloudModel = "" }
         }
-        if item == .local && (error == .unreachable || error == .offline) { issues[item] = "Server unavailable" }
+        if item == .local && (error == .unreachable || error == .offline) {
+            issues[item] = .other("Server unavailable")
+        }
         if case .notSetUp(let message) = error, item.agent, let source = connection(item) {
             requests[item] = nil
             catalogs[source] = []
@@ -233,11 +238,11 @@ public final class ProviderSettings {
             ]
             let login: [any AgentSetupError] = [ClaudeCodeError.signIn, AntigravityError.signIn, CodexError.signIn]
             if missing.contains(where: { $0.localizedDescription == message }) {
-                issues[item] = "Not installed"
+                issues[item] = .install
             } else if login.contains(where: { $0.localizedDescription == message }) {
-                issues[item] = "Sign in again"
+                issues[item] = .signIn
             } else {
-                issues[item] = message
+                issues[item] = .other(message)
             }
             // An installed agent losing access releases Ask and the wake word.
             assistant.cloudModel = ""
@@ -262,15 +267,6 @@ public final class ProviderSettings {
         let item = ProviderItem.api(provider)
         guard let key = account(item), !rejected.contains(key) else { return false }
         return !cleanup.needsKey(for: provider) || hasKey(item)
-    }
-
-    public func selectCleanup(_ provider: CleanupProvider, model: String, address: String) -> Bool {
-        let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard address == cleanup.address(for: provider), canUse(provider), !id.isEmpty,
-            provider.api != .anthropicMessages || provider.model(id) != nil
-        else { return false }
-        cleanup.use(.api(provider), model: id)
-        return true
     }
 
     /// Resolve credentials once per menu group. Catalogs can contain hundreds of models.
@@ -353,7 +349,7 @@ public final class ProviderSettings {
                 && assistant.connection == source && !assistant.cloudModel.isEmpty
                 && !list.contains { $0.id == assistant.cloudModel }
             if removed { assistant.cloudModel = "" }
-            issues[item] = removed ? "Model unavailable" : nil
+            issues[item] = removed ? .other("Model unavailable") : nil
             checkCleanupCatalog(source, list: list)
         } catch {
             guard !Task.isCancelled, requests[item] == token, !(error is CancellationError) else {
@@ -364,12 +360,12 @@ public final class ProviderSettings {
             case AssistantError.badKey: rejectKey(item)
             case CodexError.missing, AntigravityError.missing, ClaudeCodeError.missing:
                 catalogs[source] = []
-                issues[item] = "Not installed"
+                issues[item] = .install
             case CodexError.signIn, AntigravityError.signIn, ClaudeCodeError.signIn:
                 catalogs[source] = []
-                issues[item] = "Sign in again"
-            case is AgentSetupError: issues[item] = error.localizedDescription
-            default: issues[item] = item == .local ? "Server unavailable" : "Can’t check right now"
+                issues[item] = .signIn
+            case is AgentSetupError: issues[item] = .other(error.localizedDescription)
+            default: issues[item] = .other(item == .local ? "Server unavailable" : "Can’t check right now")
             }
             throw error
         }

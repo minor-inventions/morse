@@ -52,8 +52,12 @@ extension ModelProviders {
 }
 
 extension ProviderSettings {
+    package func canSelectLocalCleanup(_ model: LocalTextModel) -> Bool {
+        assistant.providers.engine(for: model) != nil
+    }
+
     public func selectLocalCleanup(_ model: LocalTextModel) -> Bool {
-        guard assistant.providers.engine(for: model) != nil else { return false }
+        guard canSelectLocalCleanup(model) else { return false }
         cleanup.use(.onDevice, model: model.rawValue)
         return true
     }
@@ -133,7 +137,7 @@ struct LocalCleanup: Cleanup {
         } catch let error as CleanupError {
             throw error
         } catch {
-            throw CleanupError.localUnavailable
+            throw engine.isInstalled ? CleanupError.unusable : CleanupError.localUnavailable
         }
     }
 }
@@ -150,7 +154,7 @@ struct LocalAgent: SpokenAgent {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            throw AssistantError.notSetUp("Check the model in Settings → Local.")
+            throw AssistantError.notSetUp("Check Local models in Settings.")
         }
     }
 }

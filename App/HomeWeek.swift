@@ -7,7 +7,7 @@ enum HomeColumn {
     static let minPageWidth: CGFloat = 480
 }
 
-/// Home's right column: the last 7 days, from the history on this Mac.
+/// Dictation’s right column: the last 7 days, from the history on this Mac.
 struct HomeWeek<Tip: View>: View {
     let summary: WeekSummary?
     /// At the column's foot, below the numbers.
@@ -58,7 +58,7 @@ struct HomeWeek<Tip: View>: View {
     private func number(_ value: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: Look.Space.x2) {
             Text(value, format: .number)
-                .font(Look.display, tabular: true)
+                .font(Look.weeklyTotal, tabular: true)
                 .tracking(Look.displayTracking)
             Text(label).font(Look.callout, tabular: true).foregroundStyle(Look.windowHint)
         }

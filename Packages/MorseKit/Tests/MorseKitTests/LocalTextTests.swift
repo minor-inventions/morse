@@ -6,6 +6,30 @@ import Testing
 @testable import MorseModels
 
 @Suite @MainActor struct LocalTextTests {
+    @Test("A build without ChatGPT plan access leaves its saved choice for eligible builds and sends nothing")
+    func planEligibility() {
+        let store = ProviderFixture()
+        let profile = UUID()
+        let settings = store.providers.cleanup
+        settings.use(.chatGPT(profile), model: "test")
+        let restricted = CleanupSettings(
+            defaults: store.defaults, keys: store.keys, providers: nil, planAvailable: false)
+        #expect(!restricted.enabled)
+        #expect(restricted.source == nil)
+        #expect(restricted.forDictation == nil)
+        let eligible = CleanupSettings(defaults: store.defaults, keys: store.keys, providers: nil, planAvailable: true)
+        #expect(eligible.enabled)
+        #expect(eligible.source == .chatGPT(profile))
+        #expect(eligible.model == "test")
+    }
+
+    @Test("A plan failure never sends someone looking for an editable server address")
+    func planGuidance() {
+        for error in [CleanupError.unreachable, .badModel] {
+            #expect(!error.message(provider: "ChatGPT").contains("address"))
+        }
+    }
+
     @Test(
         "Local cleanup preserves the final correction, both ends of a range and the question itself",
         arguments: [
@@ -32,6 +56,12 @@ import Testing
             ("keep it in Denver no Chicago", "Keep it Chicago", false),
             ("the tests pass, so yeah, it's ready", "The tests pass, so it's ready.", true),
             ("it costs £15, no £50", "It costs £50.", true),
+            ("Do not ship. Monday, no, Wednesday after lunch.", "Wednesday after lunch.", false),
+            ("Keep it. Call Bill, scratch that, ask Joy.", "Ask Joy.", false),
+            ("Keep it. Call Bill, scratch that, ask Joy.", "Keep it. Ask Joy.", true),
+            ("I was going to, we should review it.", "We should review it.", true),
+            ("Do not send it, no, send it after lunch.", "Send it after lunch.", false),
+            ("Don't erase. Send it Tuesday, no Wednesday.", "Don't erase. Send it Wednesday.", true),
         ])
     func content(_ said: String, _ proposed: String, _ safe: Bool) {
         #expect(CleanupGate.keepsLocalContent(from: said, to: proposed) == safe)
@@ -58,6 +88,22 @@ import Testing
                 receive("Noon.")
             default: Issue.record("Unexpected prompt")
             }
+        }
+    }
+
+    @Test("One failed generation falls back without sending the user to download a model again")
+    func generationError() async {
+        struct Fault: LocalTextEngine {
+            let isInstalled = true
+            func prewarm() async {}
+            func generate(
+                instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void
+            ) async throws {
+                throw CocoaError(.coderInvalidValue)
+            }
+        }
+        await #expect(throws: CleanupError.unusable) {
+            try await LocalCleanup(model: .qwen, engine: Fault()).clean("um stay here")
         }
     }
 

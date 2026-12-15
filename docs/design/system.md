@@ -19,10 +19,11 @@ is private to Savi.
 - **Type** uses the bundled Allo faces. Keep sizes relative to macOS text
   styles. Use Allo Variable with roundness 75 for the wordmark (21 pt,
   weight 500), navigation (14 pt, 450 or 530 when selected) and panel labels.
-  Use `Look.display` (22 pt, 500) for the Home and Assistant shortcuts and
-  weekly counts, `barTitle` for the window’s top row and `pageTitle` for a
-  Settings detail page. Use `section` for form groups, `rowTitle` for a task
-  or model name, `sectionLabel` for days and small groups and `detailLabel`
+  Give each page one title in `PageBar`. Use `hero` (26 pt, 550) or
+  `compactTitle` (22 pt, 550) below 400 pt of detail width. The shortcut
+  stays below the title at body size, or reading size on an empty page.
+  Weekly totals use `weeklyTotal` (20 pt). Use `section` for form groups,
+  `rowTitle` for task and model names, `groupLabel` for providers and `detailLabel`
   for field labels and app names. Dictations and answers use `reading`
   (15 pt, regular). Questions use `readingMedium` at the same size.
   SwiftUI and AppKit share the same letterforms. All five files use the same
@@ -30,7 +31,7 @@ is private to Savi.
   for aligned or changing digits and `DictationText` for read-only prose with
   fractions. Copy and paste always use the original characters. Source code and
   diffs keep a fixed pitch.
-- **Window**. Home, Assistant, Dictionary and Settings share one window.
+- **Window**. Dictation, Assistant, Dictionary and Settings share one window.
   `SidebarLayout` reserves 200 pt for its inset glass sidebar and 52 pt for the top row.
   `WindowGlass` puts a soft desktop tint behind the page. Keep long text on this
   continuous surface. Use native glass for the sidebar and navigation controls,
@@ -39,13 +40,18 @@ is private to Savi.
   together below the controls. The 36 pt companion stays beside the name.
   Sidebar buttons use a capsule, a 40 pt minimum height (`Look.Row.navigation`),
   4 pt gaps and an 8 pt inset from the glass.
-  History titles follow the same 20 or 32 pt inset as their content. Home and Assistant draw their controls in
-  `PageBar` and use `ToolbarSteady()` to keep the same row height as Dictionary.
-  Neither page has text search. The app filter shows its selection in the menu label.
+  The normal page title aligns with the Morse wordmark. Details keep a round
+  back button beside the title. Inset titles and content together by 32 pt,
+  or 20 pt in narrow layouts. Keep history within 680 pt and forms within
+  600 pt. Dictation and Assistant put a native switch beside the title, a
+  shortcut below it and page actions at the trailing edge. Keep the chevron
+  inside the keycap. Its left side records a shortcut and its arrow opens
+  suggestions. Read-only keycaps in Settings have no arrow.
+  The Dictation filter shows its selection in the menu label.
   Use `SectionLabel` for list headings and `VerticalHairline` before a side panel
   of width `Look.panelWidth`.
 - **Forms**: Shortcuts and Dictionary write `Form` and `Section` with `.formStyle(.hairline)`
-  (`App/HairlineForm.swift`): small gray headers, rows on the page with hairlines between,
+  (`App/HairlineForm.swift`): section headings, rows on the page with hairlines between,
   footers as notes. A labeled row is `LabeledContent`; a switch row is `SwitchRow`, which
   uses AppKit's `NSSwitch` because SwiftUI's own switch outside a grouped form takes no
   keyboard focus. `just snapshots` draws each window in light, dark and both with Increase
@@ -122,7 +128,7 @@ unless it performs an action.
   6 pt at 65% opacity with 4 pt blur. The inner is 2 pt at 80% with 2 pt blur.
   Keep the 8 pt shadow allowance. Check the ends and lower edge for clipping.
   No hotspots, traveling highlights, pulsing, tinted text or filled centers.
-- Keep the glow out of Home, Assistant history, Dictionary, Settings, the menu
+- Keep the glow out of Dictation, Assistant history, Dictionary, Settings, the menu
   bar, focus rings, notifications, guides and screen annotations. The contrast
   outline on a drawn mark helps it read over a busy background and stays neutral.
 - Increase Contrast or Reduce Transparency uses opaque glass-free controls and

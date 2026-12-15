@@ -61,6 +61,8 @@ public enum CleanupGate {
         let marker = At(words: words, index: pivot)
         let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
         let skip = marker.isRestart ? 0 : (phrase?.split(separator: " ").count ?? 1)
+        // Even a full restart only replaces the immediately preceding clause.
+        let fixed = content(Array(words.prefix(marker.previousClause.lowerBound)))
         let before = content(Array(words.prefix(pivot)))
         let after = content(Array(words.dropFirst(pivot + skip)))
         func keeps(_ replacement: ArraySlice<String>) -> Bool {
@@ -68,12 +70,14 @@ public enum CleanupGate {
                 return false
             }
             let retained = proposed.dropLast(replacement.count)
-            let dropped = before.count - retained.count
-            // Replacing one day can't also erase the verb or the rest of the sentence.
-            // Only a restart can take back a whole clause.
-            let shortEdit = (1...4).contains(dropped) && dropped <= replacement.count
-            return before.starts(with: retained)
-                && (shortEdit || marker.isRestart || phrase == "scratch that" || phrase == "never mind")
+            guard retained.starts(with: fixed), before.starts(with: retained) else { return false }
+            if marker.isRestart { return retained.elementsEqual(fixed) }
+            let dropped = before.dropFirst(retained.count)
+            if phrase == "scratch that" || phrase == "never mind" { return !dropped.isEmpty }
+            // A short substitution may replace “at 3” with “at 4”. It cannot
+            // silently reverse an instruction by swallowing its negation.
+            return (1...4).contains(dropped.count) && dropped.count <= replacement.count
+                && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
         }
         if keeps(after[...]) { return true }
         if after.starts(with: ["make", "it"]) { return keeps(after.dropFirst(2)) }
@@ -276,14 +280,23 @@ private struct At {
     /// Who a clause starts with, for spotting a sentence begun again.
     static let subjects: Set<String> = ["i", "we", "you", "they", "he", "she", "let's", "i'm", "we're"]
 
+    var previousClause: Range<Int> {
+        var start = index
+        while start > 0 {
+            start -= 1
+            if words[start].before != .none { break }
+        }
+        return start..<index
+    }
+
     /// A false start: a short clause cut off at a comma and begun again,
     /// "I was going to, we should rewrite it".
     var isRestart: Bool {
         guard word.before == .comma, Self.subjects.contains(word.text) else { return false }
-        var start = index - 1
-        while start > 0, words[start].before == .none { start -= 1 }
-        let length = index - start
-        return (1...4).contains(length) && words[start].before == .stop && Self.subjects.contains(words[start].text)
+        let clause = previousClause
+        guard (1...4).contains(clause.count) else { return false }
+        let first = words[clause.lowerBound]
+        return first.before == .stop && Self.subjects.contains(first.text)
     }
 
     /// The first word of a sentence ("Sorry I'm late", "Actually, the second").

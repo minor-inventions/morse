@@ -121,7 +121,10 @@ package final class AgentProcess {
             guard ContinuousClock.now < deadline else { throw AssistantError.timeout }
             Thread.sleep(forTimeInterval: 0.04)
         }
-        return child.terminationReason == .exit && child.terminationStatus == 0
+        guard child.terminationReason == .exit, (0...1).contains(child.terminationStatus) else {
+            throw AssistantError.unreachable
+        }
+        return child.terminationStatus == 0
     }
 
     package func close() {

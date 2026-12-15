@@ -48,13 +48,13 @@ public struct CleanupProvider: Identifiable, Hashable, Sendable {
     public static let groq = CleanupProvider(
         id: "groq", name: "Groq", address: URL(string: "https://api.groq.com/openai/v1"), models: [.gptOSS20B])
     public static let ollama = CleanupProvider(
-        id: "ollama", name: "Ollama (this Mac)", address: URL(string: "http://localhost:11434/v1"),
+        id: "ollama", name: "Ollama", address: URL(string: "http://localhost:11434/v1"),
         editableAddress: true,
         note:
             "At its usual address it runs on this Mac, so your words don't leave it. Ollama must be running, with a model you've pulled.",
         modelPrompt: "A model you've pulled")
     public static let lmStudio = CleanupProvider(
-        id: "lmstudio", name: "LM Studio (this Mac)", address: URL(string: "http://localhost:1234/v1"),
+        id: "lmstudio", name: "LM Studio", address: URL(string: "http://localhost:1234/v1"),
         editableAddress: true,
         note:
             "At its usual address it runs on this Mac, so your words don't leave it. Start LM Studio's server and load a model.",

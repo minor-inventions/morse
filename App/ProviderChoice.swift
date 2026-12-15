@@ -122,7 +122,7 @@ extension AppModel {
             guard providers.hasKey(.fish) else { return false }
             assistant.fishVoice = id
             assistant.voice = .fishAudio
-        case .off(.assistant): assistant.brain = .off
+        case .off(.assistant): assistant.pause()
         case .off(.cleanup): cleanup.enabled = false
         case .off(.voice), .off(.speech): return false
         }

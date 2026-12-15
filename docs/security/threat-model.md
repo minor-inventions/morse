@@ -217,7 +217,7 @@ dictations, written after the paste, never for password fields or secure input
   the user typed instead) and `words.txt` (the user's word list) are kept until the user
   deletes them, and Clear History doesn't touch them. These are
   short fixes the user chose to save, not dictations, but "Clear History" doesn't mean
-  "everything Morse knows about what I said". Worth one line in Home's confirm dialog.
+  "everything Morse knows about what I said". The confirmation on either history page should say it clears both.
 
 ## 5. Model downloads
 

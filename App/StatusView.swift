@@ -242,7 +242,7 @@ private struct DictationRow: View {
 
 /// An app's icon at 16 pt, from its bundle ID. The Mac's plain app icon when macOS can't
 /// find the app, so every row has one and the text still lines up.
-private struct AppIcon: View {
+struct AppIcon: View {
     let bundleID: String?
     @MainActor private static var cache: [String: NSImage] = [:]
 
@@ -254,7 +254,7 @@ private struct AppIcon: View {
         .accessibilityHidden(true)
     }
 
-    @MainActor private static func image(_ id: String?) -> NSImage? {
+    @MainActor static func image(_ id: String?) -> NSImage? {
         guard let id else { return nil }
         if let cached = cache[id] { return cached }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }

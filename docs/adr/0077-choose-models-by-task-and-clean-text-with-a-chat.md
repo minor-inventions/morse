@@ -24,13 +24,16 @@ in the menu and beta enrollment in Settings. Keep destination icons on recent wo
 
 When Settings opens, check the installed Codex and Claude Code CLIs with
 `codex login status` and `claude auth status`. Use the exit status and, for Codex, verify that the CLI reports a ChatGPT login.
-Keep only the result in memory.
+Keep only the result in memory. A launch failure or timeout leaves the last
+confirmed status and catalog intact. A signed-out agent with no saved model
+belongs in Add provider.
 Do not read another app’s credentials. An explicit account check verifies model
 access through the installed agent. Disconnect hides its login from discovery
 until the user reconnects. No model list or conversation is needed for discovery.
 
 Locally built copies can authorize Morse through the browser in both Debug and
-Release. Keep the private distribution feed gated pending eligibility. Extend
+Release. Keep the private distribution feed gated pending eligibility. A
+distributed build leaves a saved plan inactive and does not overwrite it. Extend
 ADR 0052 to load the authorized account’s model list on opening a compatible
 task or reviewing its defaults. Preserve the service’s visible model order.
 Keep a failed refresh distinct from a successful response that omits a model.

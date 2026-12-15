@@ -70,11 +70,19 @@ public final class CleanupSettings {
 
     private let providers: ModelProviders
 
-    public init(defaults: UserDefaults = .standard, keys: any KeyStore = Keychain(), providers: ModelProviders? = nil) {
+    public convenience init(
+        defaults: UserDefaults = .standard, keys: any KeyStore = Keychain(), providers: ModelProviders? = nil
+    ) {
+        self.init(
+            defaults: defaults, keys: keys, providers: providers,
+            planAvailable: AssistantSettings.Cloud.available.contains(.chatGPT))
+    }
+
+    init(defaults: UserDefaults, keys: any KeyStore, providers: ModelProviders?, planAvailable: Bool) {
         self.providers = providers ?? ModelProviders(keys: keys)
         self.defaults = defaults
         self.keys = keys
-        enabled = defaults.bool(forKey: Keys.enabled)
+        var requested = defaults.bool(forKey: Keys.enabled)
         models = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
         addresses = defaults.dictionary(forKey: Keys.addresses) as? [String: String] ?? [:]
         if let saved = defaults.string(forKey: Keys.provider) {
@@ -83,9 +91,12 @@ public final class CleanupSettings {
             } else if saved == "onDevice" {
                 source = .onDevice
             } else if saved.hasPrefix("chatGPT."), let id = UUID(uuidString: String(saved.dropFirst(8))) {
-                source = .chatGPT(id)
+                // Both builds can read these preferences. Leave the saved choice for a
+                // local build without showing an unusable plan or routing it to an API.
+                if planAvailable { source = .chatGPT(id) } else { requested = false }
             }
         }
+        enabled = requested
         migrate()
     }
 
