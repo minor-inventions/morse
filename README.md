@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wordmark-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/brand/wordmark-light.png">
-    <img src="docs/brand/wordmark-light.png" width="300" alt="Morse">
+    <img src="docs/brand/wordmark-light.png" width="240" alt="Morse">
   </picture>
 </p>
 
@@ -159,7 +159,7 @@ in [the threat model](docs/security/threat-model.md).
 
 ## Develop
 
-You need Xcode 26 or later, plus:
+You need Xcode 27.1 or later, plus:
 
 ```bash
 brew install xcodegen just
@@ -189,6 +189,7 @@ AI agents working from it.
 Issues help most right now: what you said, what Morse typed, and which app you were in. For
 code, read [CONTRIBUTING.md](CONTRIBUTING.md) and check [SCOPE.md](SCOPE.md) first; ideas
 we've said no to are in [.out-of-scope/](.out-of-scope/README.md), each with the reason.
+GitHub runs `just check --unsigned` on every pull request.
 
 Found a security problem? Please don't open an issue. See [SECURITY.md](SECURITY.md).
 

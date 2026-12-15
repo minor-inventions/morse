@@ -282,10 +282,18 @@ identity, and see ADR 0048 for the update key, which can't simply be swapped.
 
 ## Beta builds
 
-Betas build on Savi's MacBook, as a self-hosted runner under its own user `morsebeta`, not on GitHub's Macs
-(ADR 0067). Setting it up is `just beta-runner-setup` on that Mac, then one login as Morse Beta;
-`just beta-runner-setup --check` says whether it's ready. That, telling a beta published,
-stopping it and adding a second Mac: [beta-runner.md](beta-runner.md). With no runner online, the job waits in the queue.
+Betas build on GitHub's hosted `xcode-27` runner, a standard runner that is free for public
+repositories and a fresh machine for every job (ADR 0073). There is nothing to set up or
+keep logged in. A run takes about 20 minutes and times out after 60.
+
+**Which Xcode.** `scripts/ci-setup.sh` picks the newest release Xcode 27.x installed on the
+image, at least 27.1, and the run's first step prints it. GitHub adds new minor Xcodes to the
+image about a week after Apple ships them (the image's README lists what's installed), so a
+beta can be built with an older 27.x than your Mac runs. Nothing needs changing when the
+image catches up. A new major Xcode means a new image label in both workflows.
+
+No workflow may use a self-hosted runner: the repository is public, and a fork's pull
+request could add a workflow that asks for one. `just guards` fails any that does.
 
 **Betas build only when asked** (ADR 0068). `just beta` starts the **Morse beta** workflow
 on `main` and prints the run's URL; Actions → Morse beta → **Run workflow** on `main` does
@@ -294,12 +302,11 @@ to Apple for notarization, checks the stapled tickets, Gatekeeper, the update ke
 signature and the download signature, and then publishes. Asking is publishing: there is
 no run that signs without publishing, and no switch to turn on first.
 
-For a local rehearsal without publishing, `scripts/test-beta.sh` checks the publish rules and the runner
-setup script offline.
+For a local rehearsal without publishing, `scripts/test-beta.sh` checks the publish rules offline.
 `just release 0.4.0-beta.1 --dry-run` builds the plain beta disk image with
 a development signature and a throwaway update key. Neither needs the release keychain.
 Local production signing still requires the keychain setup above. A login keychain
-alone will fail that check even if the runner's test passes.
+alone will fail that check even if `scripts/test-beta.sh` passes.
 
 Only a requested run on `main` can publish. The workflow names each prerelease
 `0.4.0-beta.N`, where N is the full commit count. Update the version prefix in
@@ -383,6 +390,12 @@ keychain and works without one. Use it to check a change to the
 release script. Don't hand that DMG to anyone: Gatekeeper will block it on other Macs.
 
 ## When something fails
+
+- **A beta run fails in "Pick the newest Xcode 27.x"**: the image has no release Xcode 27.1
+  or later. The step lists what it has. Wait for GitHub's next image, or look for a new
+  label in [actions/runner-images](https://github.com/actions/runner-images).
+- **A beta run fails building but `just check` passes on your Mac**: the image's Xcode is
+  older than yours and the code uses something newer. Check the Xcode the run printed.
 
 - **"Not ready to release"**: the list says which setup step is missing.
 - **"There's no release keychain" or "isn't in the keychain search list"**: "Moving the

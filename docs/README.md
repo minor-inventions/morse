@@ -25,7 +25,6 @@ that adds a doc.
 | [security/threat-model.md](security/threat-model.md) | What an attacker or a careless bug could do through each permission, file, key and dependency; what stops it; the privacy promise checked against the code; ranked briefs for what's open | Before touching permissions, the clipboard, keys, history, downloads, updates or releases |
 | [check-host.md](check-host.md) | Running `just check`, `run`, `snapshots`, `live-test` and `install` on another Mac of yours over SSH, and checks on this one at background priority when it isn't there: setup, signing, grants, numbers | Before `just check-host-setup`, or when something runs somewhere unexpected |
 | [RELEASING.md](RELEASING.md) | One-time signing setup, and the steps to cut a release | Before running `just release` |
-| [beta-runner.md](beta-runner.md) | The Mac that builds betas: setting it up with `just beta-runner-setup`, telling a beta published, stopping it, adding a second Mac | Before registering a runner Mac, or when betas stop appearing |
 | [troubleshooting.md](troubleshooting.md) | For users: permissions, the mic, the key, paste not working | When Morse won't listen or paste |
 | [qa/compat-matrix.md](qa/compat-matrix.md) | Which apps dictation works in, what was tested how, bugs found, hand tests | Before a release, or a change to pasting, places or password handling |
 | [quality/scoreboard.md](quality/scoreboard.md) | Speed and accuracy, one row per release, and the budgets `just scoreboard` holds them to | Before a release, or to see if a change made Morse slower or less accurate |
@@ -81,8 +80,9 @@ covers sharing files, applying changes and running tests.
 and the installed CLI’s ChatGPT login.
 The [beta proposal](adr/0059-morse-builds-signed-opt-in-betas-from-main.md)
 covers opt-in updates, signing in Actions and the switch that enables publishing.
-The [runner decision](adr/0067-betas-build-on-savi-s-own-macs-as-self-hosted-ru.md)
-moves that job onto Savi's own Mac.
+The [hosted runner decision](adr/0073-betas-and-checks-build-on-github-s-free-macs-now.md)
+builds betas and pull request checks on GitHub's free `xcode-27` runner now that the
+repository is public, and bans self-hosted runners.
 The [Control proposal](adr/0069-morse-control-acts-in-a-visible-session.md)
 covers routine commands, previewing suggestions, window identity, provider consent and Cua Driver.
 [Control delivery](adr/0071-cua-delivers-control-actions.md) explains why Morse

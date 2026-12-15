@@ -9,20 +9,24 @@ reason.
 
 ## Working on the code
 
-You need macOS 15 or later on Apple Silicon, Xcode 26 or later, and
+You need macOS 15 or later on Apple Silicon, Xcode 27.1 or later, and
 `brew install xcodegen just`. Then:
 
 ```bash
 just setup
-just test
 just run
 ```
 
 `just setup` turns on a pre-push hook that runs `just check`, which must pass before a PR.
-There's no remote CI; the hook is the check. The project signs with the maintainer's Apple
-Development team, so set `DEVELOPMENT_TEAM` in `project.yml` to your own, or run
-`just check --unsigned` for a compile-only app build. [docs/development.md](docs/development.md)
-has the rest of the setup and every recipe.
+The project signs with the maintainer's Apple Development team, so set `DEVELOPMENT_TEAM` in
+`project.yml` to your own, or run `just check --unsigned` for a compile-only app build.
+GitHub runs the same unsigned check on every pull request (`.github/workflows/checks.yml`).
+Unless you have write access, each run waits until a maintainer approves it.
+[docs/development.md](docs/development.md) has the rest of the setup and every recipe.
+
+Commit with your GitHub `noreply` address so your personal email stays out of the public
+history: `git config user.email "ID+USERNAME@users.noreply.github.com"` in your clone (your
+address is under GitHub → Settings → Emails).
 
 Read [AGENTS.md](AGENTS.md) before changing code. It has the layout and the rules, and three
 of them catch most first PRs:

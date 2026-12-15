@@ -426,16 +426,15 @@ also secrets in the `beta-release` environment of `minor-inventions/morse`. Only
 `main` get them, and `main` takes changes only through pull requests, with no bypass. That
 makes a merge into `main` the way to reach the keys: a PR that changes a workflow using
 `beta-release` gets read for where the secrets go. The beta job builds first and
-receives the signing secrets in a later step on the same Mac: Savi's MacBook, a
-self-hosted runner running as its own standard user, `morsebeta` (ADR 0067). Agents run
-branch code on that Mac as `savi`, who can't read `morsebeta`'s temp folder, processes or
-keychains; the job runs only tools owned by root or `morsebeta`, never Homebrew's, and
-its first step checks that. A compromised build tool could persist until signing, and on
-a Mac we keep, past it. Whoever controls that Mac during a job could sign a bad update,
-and any workflow on any branch that asks for the runner's labels runs there as
-`morsebeta` (without the secrets); `just guards` allows only `beta.yml` to. The workflow uses pinned
-packages and checkout, no shared cache, a temporary keychain deleted by a trap and again
-by `scripts/beta-runner-clean.sh`, and a separate publish step. Betas build only when someone
+receives the signing secrets in a later step on the same machine: GitHub's hosted
+`xcode-27` runner, a fresh machine for each job that GitHub throws away after it (ADR 0073).
+A compromised build tool or dependency could still act once the secrets arrive, so the
+workflow uses pinned packages and checkout, no shared cache, a temporary keychain deleted by
+a trap, and a separate publish step. The repository is public: anyone can open a pull
+request, and a workflow it adds runs only after a maintainer approves it for any outside
+contributor, without the secrets either way. Pull request checks (`checks.yml`) get no
+secrets and a read-only token. No workflow may use a self-hosted runner, which a fork's
+workflow could otherwise reach; `just guards` fails any that asks for one. Betas build only when someone
 starts a run on `main` (ADR 0068): anyone with write access, agents included, can, but only
 of what `main` already holds, which takes changes only through reviewed pull requests.
 

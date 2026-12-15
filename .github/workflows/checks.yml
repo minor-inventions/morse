@@ -1,0 +1,34 @@
+name: Checks
+# `just check --unsigned` on every pull request and every push to main, on GitHub's free
+# Xcode 27 image (ADR 0073). No secrets: the signed build stays on the pre-push hook, on
+# a maintainer's own Mac. A run from an outside contributor waits for a maintainer to approve it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request (or to main) cancels the run it replaces.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # The guards judge the change against origin/main (scripts/from-main.sh).
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Pick the newest Xcode 27.x and install the build tools
+        run: scripts/ci-setup.sh just
+
+      - name: just check --unsigned
+        # check.sh directly: `just check` would look for a check host and run in the background.
+        run: scripts/check.sh --unsigned

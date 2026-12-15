@@ -223,8 +223,9 @@ try write(
     """, "App/AppIcon.icon/icon.json")
 
 // Wordmark: the mark and "Morse" in New York, as the window's headings. PNG, since
-// New York can't travel inside an SVG.
-for (name, background, foreground) in [("light", paper, ink), ("dark", darkPaper, darkInk)] {
+// New York can't travel inside an SVG. Transparent, so it sits on GitHub's own light or
+// dark page; "light" is the ink for a light page, "dark" for a dark one.
+for (name, foreground) in [("light", ink), ("dark", darkInk)] {
     let scale = 2.0
     let fontSize = 64.0
     let system = NSFont.systemFont(ofSize: fontSize * scale)
@@ -240,13 +241,11 @@ for (name, background, foreground) in [("light", paper, ink), ("dark", darkPaper
     let markHeight = fontSize * 0.52 * scale
     let markWidth = markHeight * size.width / size.height
     let gap = 18 * scale
-    let pad = 40 * scale
+    let pad = 8 * scale
     let width = Int(pad * 2 + markWidth + gap + textWidth)
-    let height = Int(fontSize * scale * 1.9)
+    let height = Int(fontSize * scale * 1.4)
     try write(
         png(width: width, height: height) { context in
-            context.setFillColor(srgb(background))
-            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
             // The mark sits level with the middle of the capitals.
             let capHeight = CTFontGetCapHeight(serif)
             let baseline = Double(height) / 2 + CTFontGetCapHeight(serif) / 2

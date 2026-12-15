@@ -12,7 +12,8 @@ stands; update it in the PR that changes it.
 - **Swift and MIT:** decided (ADR 0001, 0002), so the two **needs Savi** marks below are
   settled.
 - **Week 1, the Swift rebuild:** shipped (#2). A pre-push hook runs `just check` locally
-  (`just setup`). GitHub Actions handles beta builds (ADR 0059).
+  (`just setup`). GitHub Actions builds betas on request and runs `just check --unsigned` on
+  every pull request, on its free `xcode-27` runner (ADR 0059, 0068, 0073).
 - **Week 2, talk to AI tools:** shipped. Morse knows the front app and sorts it into terminal,
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
   the terminal in front (#24), when a shell prompt there sits in a git repository (ADR
@@ -29,7 +30,7 @@ stands; update it in the PR that changes it.
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
   whether ten testers have it. The assistant release hold stays in place. See
   `SCOPE.md` for the limited development exception.
-- **Week 4, launch:** not started. The repo is still private.
+- **Week 4, launch:** started. The repo went public on 2026-12-15 (ADR 0073); the demo video and posts are still to do.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
   pressed by character so Dvorak works, and `just check` flags new network calls without an ADR.
   The local dictation trial checks the starting process before paste, recovers partial
