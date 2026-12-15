@@ -98,7 +98,9 @@ struct HomeView: View {
                     searching = true
                 }
                 .keyboardShortcut("f")
-                .hidden()
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
             }
         }
         .searchable(
