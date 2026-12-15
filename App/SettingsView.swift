@@ -48,10 +48,13 @@ struct SettingsView: View {
 /// Keep settings forms aligned with the History header.
 struct SettingsPage<Content: View>: View {
     let title: String
+    /// Where the title starts: lower in the main window, whose pages have toolbar controls.
+    var top: CGFloat = Look.headerTop
     @ViewBuilder let content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: String, top: CGFloat = Look.headerTop, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.top = top
         self.content = content()
     }
 
@@ -61,7 +64,7 @@ struct SettingsPage<Content: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 PageTitle(title: title)
                     .padding(.horizontal, inset)
-                    .padding(.top, Look.headerTop)
+                    .padding(.top, top)
                 content
                     .scrollContentBackground(.hidden)
                     .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)

@@ -3,29 +3,41 @@ import Testing
 
 @Suite("Home teaches one thing at a time")
 struct HomeTipsTests {
-    @Test("A new user sees the project-names tip and, with an ask key, Try this")
-    func firstRun() {
-        let tips = HomeTips(closed: [], hasOwnWords: false, hasAsked: false, canAsk: true)
-        #expect(tips.tip == .projectNames)
-        #expect(tips.tryThis == .askScreen)
+    @Test("A new user with an ask key sees asking first, then the project names")
+    func order() {
+        #expect(HomeTips(closed: [], hasOwnWords: false, hasAsked: false, canAsk: true).tip == .askScreen)
+        #expect(HomeTips(closed: [], hasOwnWords: false, hasAsked: true, canAsk: true).tip == .projectNames)
+        #expect(HomeTips(closed: [], hasOwnWords: false, hasAsked: false, canAsk: false).tip == .projectNames)
     }
 
-    @Test("Closing the tip hides it for good; Try this stays until the first question")
+    @Test("Closing a tip hides it for good and shows the next")
     func closed() {
-        let tips = HomeTips(closed: [HomeTip.projectNames.rawValue], hasOwnWords: false, hasAsked: false, canAsk: true)
-        #expect(tips.tip == nil)
-        #expect(tips.tryThis == .askScreen)
+        let one = HomeTips(closed: [HomeTip.askScreen.rawValue], hasOwnWords: false, hasAsked: false, canAsk: true)
+        #expect(one.tip == .projectNames)
+        let both = HomeTips(
+            closed: [HomeTip.askScreen.rawValue, HomeTip.projectNames.rawValue], hasOwnWords: false,
+            hasAsked: false, canAsk: true)
+        #expect(both.tip == nil)
     }
 
-    @Test("A word of the user's own in Dictionary ends the tip")
+    @Test("A word of the user's own in Dictionary ends the project-names tip")
     func ownWords() {
-        #expect(HomeTips(closed: [], hasOwnWords: true, hasAsked: false, canAsk: true).tip == nil)
+        #expect(HomeTips(closed: [], hasOwnWords: true, hasAsked: true, canAsk: true).tip == nil)
+        #expect(HomeTips(closed: [], hasOwnWords: true, hasAsked: false, canAsk: true).tip == .askScreen)
     }
 
-    @Test("Asking once ends Try this, and without an ask key it never shows")
-    func asking() {
-        #expect(HomeTips(closed: [], hasOwnWords: false, hasAsked: true, canAsk: true).tryThis == nil)
-        #expect(HomeTips(closed: [], hasOwnWords: false, hasAsked: false, canAsk: false).tryThis == nil)
+    @Test("The tip sits at the column's foot, else after the first day, else in the empty page")
+    func place() {
+        #expect(HomeTips.place(hasEntries: true, columnShown: true, searching: false) == .column)
+        #expect(HomeTips.place(hasEntries: true, columnShown: false, searching: false) == .afterFirstDay)
+        #expect(HomeTips.place(hasEntries: false, columnShown: false, searching: false) == .empty)
+        #expect(HomeTips.place(hasEntries: false, columnShown: true, searching: false) == .empty)
+    }
+
+    @Test("Searching or filtering hides the tip, so it never sits among results")
+    func searching() {
+        #expect(HomeTips.place(hasEntries: true, columnShown: true, searching: true) == nil)
+        #expect(HomeTips.place(hasEntries: true, columnShown: false, searching: true) == nil)
     }
 
     @Test("Closed tips are saved as one line of ids and read back the same, unknown ids kept")

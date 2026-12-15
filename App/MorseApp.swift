@@ -21,7 +21,9 @@ struct MorseApp: App {
             MainView(model: model)
         }
         .commands { SettingsCommand() }
-        .defaultSize(width: 920, height: 640)
+        // Room for Home's last-7-days column beside the history (HomeColumn), and it still fits
+        // a 13" MacBook Air (1470x956 points) with the Dock showing.
+        .defaultSize(width: 1100, height: 720)
         .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)

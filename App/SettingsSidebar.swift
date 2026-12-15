@@ -9,7 +9,7 @@ struct MainSidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             SidebarTitle()
                 .padding(.leading, 20)
-                .padding(.top, Look.sidebarTitleTop)
+                .padding(.top, Look.toolbarSidebarTitleTop)
                 .padding(.bottom, Look.sidebarTitleBottom)
             List(selection: Binding($page)) {
                 ForEach(MainView.Page.allCases) { item in
@@ -24,9 +24,8 @@ struct MainSidebar: View {
             } label: {
                 HStack(spacing: 9) {
                     Image(systemName: "gearshape").font(.title3).frame(width: 18)
-                    Text("Settings…").lineLimit(1).fixedSize()
+                    Text("Settings").lineLimit(1).fixedSize()
                     Spacer(minLength: 4)
-                    Text("⌘,").font(.callout).fixedSize()
                 }
                 .foregroundStyle(Look.quiet)
                 .padding(.horizontal, 10)
@@ -35,7 +34,7 @@ struct MainSidebar: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Settings")
-            .help("Settings (⌘,)")
+            .help("Settings")
             .padding(10)
         }
     }
