@@ -15,7 +15,7 @@ struct ShortcutsSettings: View {
                 ActionKeys(
                     keys: $model.keys, name: "Dictate", monitor: model.keyMonitor, refuse: model.refusal(for: .dictate))
             } header: {
-                Text("Dictation").font(Look.section)
+                Text("Dictation")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(
@@ -38,10 +38,10 @@ struct ShortcutsSettings: View {
                 ActionKeys(
                     keys: $model.askKeys, name: "Ask", monitor: model.keyMonitor, refuse: model.refusal(for: .ask))
                 if model.wakeTesting {
-                    Toggle("Listen for “\(WakeModel.bundled.shown)”", isOn: $model.wakeWord)
+                    SwitchRow("Listen for “\(WakeModel.bundled.shown)”", isOn: $model.wakeWord)
                 }
             } header: {
-                Text("Assistant").font(Look.section)
+                Text("Assistant")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if model.assistant.isOn {
@@ -65,13 +65,15 @@ struct ShortcutsSettings: View {
                         refuse: model.control.refused)
                 }
             } header: {
-                Text("Control").font(Look.section)
+                Text("Control")
             } footer: {
-                Text("Tap to type or hold to speak. Routine steps start right away. Press Esc to stop Control.")
-                    .settingsNote()
+                Text(
+                    "Tap to type or hold to speak. Routine steps start right away. Stop keeps the bar open. Esc closes it."
+                )
+                .settingsNote()
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.hairline)
     }
 }
 
@@ -83,9 +85,13 @@ private struct ActionKeys: View {
     let refuse: (Shortcut) -> String?
 
     var body: some View {
-        Picker("Keys", selection: separate) {
-            Text("One key").tag(false)
-            Text("Separate keys for hold and tap").tag(true)
+        LabeledContent("Keys") {
+            Picker("Keys", selection: separate) {
+                Text("One key").tag(false)
+                Text("Separate keys for hold and tap").tag(true)
+            }
+            .labelsHidden()
+            .fixedSize()
         }
         if keys.separate {
             LabeledContent("Hold to talk") {

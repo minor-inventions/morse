@@ -31,7 +31,8 @@ struct MorseApp: App {
         Window("Settings", id: SettingsWindow.id) {
             SettingsView(model: model)
         }
-        .defaultSize(width: 760, height: 560)
+        .defaultSize(SettingsWindow.defaultSize)
+        .defaultWindowPlacement { _, _ in SettingsWindow.placement() }
         .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)

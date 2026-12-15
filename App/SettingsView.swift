@@ -28,7 +28,7 @@ struct SettingsView: View {
         .navigationTitle(section.title)
         .toolbar(removing: .title)
         .frame(minWidth: 560, minHeight: 340)
-        .background(WindowStyle(frameName: "MorseSettingsPages"))
+        .background(WindowStyle())
     }
 }
 
@@ -184,7 +184,7 @@ struct SpeechModelSettings: View {
                 Text(failure).foregroundStyle(Look.danger)
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.hairline)
     }
 
     private var choice: Binding<SpeechModel> {
@@ -200,7 +200,7 @@ struct CleanupSettingsView: View {
     var body: some View {
         Form {
             SwiftUI.Section {
-                Toggle(
+                SwitchRow(
                     "Clean up what I say",
                     isOn: Binding(
                         get: { model.cleanup.enabled },
@@ -226,7 +226,7 @@ struct CleanupSettingsView: View {
                 Text(note).settingsNote()
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.hairline)
         .alert(
             review?.title ?? "",
             isPresented: Binding(

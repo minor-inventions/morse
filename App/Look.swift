@@ -148,14 +148,35 @@ enum Look {
     }
 
     /// A color for each appearance. Increase Contrast falls back to the plain value.
+    #if DEBUG
+        /// Snapshots set this to draw Increase Contrast values: macOS won't hand an app its
+        /// high-contrast appearances unless the setting is on.
+        nonisolated(unsafe) static var snapshotContrast = false
+        /// The windows' snapshot looks: light, dark, and both with Increase Contrast (ADR 0062).
+        static let snapshotLooks = [
+            ("", false, false), ("-dark", false, true), ("-contrast", true, false), ("-contrast-dark", true, true),
+        ]
+
+        /// Draws the app in a look for snapshots; `dark: nil` goes back to the system's.
+        @MainActor static func snapshotLook(contrast: Bool, dark: Bool?) {
+            snapshotContrast = contrast
+            NSApp.appearance = dark.map { NSAppearance(named: $0 ? .darkAqua : .aqua) } ?? nil
+        }
+    #endif
+
     private static func color(_ light: Tone, _ dark: Tone, _ lightContrast: Tone? = nil, _ darkContrast: Tone? = nil)
         -> Color
     {
         Color(
             nsColor: NSColor(name: nil) { appearance in
-                let match = appearance.bestMatch(from: [
+                var match = appearance.bestMatch(from: [
                     .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
                 ])
+                #if DEBUG
+                    if snapshotContrast {
+                        match = match == .darkAqua ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua
+                    }
+                #endif
                 let tone: Tone
                 if match == .darkAqua {
                     tone = dark

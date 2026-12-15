@@ -22,6 +22,12 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
   `title: nil` and draws a `PageBar`; a page with no toolbar items adds `ToolbarSteady()` so
   the top row keeps its height. Group headers in a list are `SectionLabel`; a side panel
   sits behind a `VerticalHairline` at `Look.panelWidth`.
+- **Forms**: Settings and Dictionary write `Form` and `Section` with `.formStyle(.hairline)`
+  (`App/HairlineForm.swift`): small gray headers, rows on the page with hairlines between,
+  footers as notes. A labeled row is `LabeledContent`; a switch row is `SwitchRow`, which
+  uses AppKit's `NSSwitch` because SwiftUI's own switch outside a grouped form takes no
+  keyboard focus. `just snapshots` draws each window in light, dark and both with Increase
+  Contrast (`-contrast`, `-contrast-dark`).
 - **Space**: `Look.Space.x2` … `x32` (2, 4, 6, 8, 12, 16, 20, 24, 32). Menu-like rows use
   `Look.Row.inset` (10) and `Look.Row.compact` (28); rows with a subtitle
   `Look.Row.regular` (44).

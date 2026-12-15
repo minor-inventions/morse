@@ -23,7 +23,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
         func body(content: Content) -> some View {
             content.task {
-                guard let folder = ProcessInfo.processInfo.environment["MORSE_SNAPSHOTS"] else { return }
+                guard let folder = WindowTrace.snapshotsFolder, !WindowTrace.on else { return }
                 await run(into: URL(fileURLWithPath: folder))
             }
         }
@@ -54,15 +54,15 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             log.notice(
                 "settings: app active \(NSApp.isActive), window key \(window.isKeyWindow), in front of every app \(frontmost(window)), resizable \(window.styleMask.contains(.resizable)), frame \(NSStringFromRect(window.frame), privacy: .public), min \(NSStringFromSize(window.minSize), privacy: .public), max \(NSStringFromSize(window.maxSize), privacy: .public)"
             )
-            for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
-                NSApp.appearance = appearance
+            for (name, contrast, dark) in Look.snapshotLooks {
+                Look.snapshotLook(contrast: contrast, dark: dark)
                 for section in SettingsView.Section.allCases {
                     AppDefaults.shared.set(section.rawValue, forKey: SettingsWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("settings-\(section.rawValue)\(name).png"))
                 }
             }
-            NSApp.appearance = nil
+            Look.snapshotLook(contrast: false, dark: nil)
 
             AppDefaults.shared.set(SettingsView.Section.shortcuts.rawValue, forKey: SettingsWindow.pageKey)
             model.keys = KeyBindings(one: .modifier(.rightOption))
@@ -93,15 +93,15 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             try? await Task.sleep(for: .seconds(1))
             guard let main = MainWindow.window else { return log.error("no main window") }
             await resize(main)
-            for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
-                NSApp.appearance = appearance
+            for (name, contrast, dark) in Look.snapshotLooks {
+                Look.snapshotLook(contrast: contrast, dark: dark)
                 for page in MainView.Page.allCases {
                     AppDefaults.shared.set(page.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(600))
                     save(main, to: folder.appendingPathComponent("settings-\(page.rawValue)\(name).png"))
                 }
             }
-            NSApp.appearance = nil
+            Look.snapshotLook(contrast: false, dark: nil)
             await shootHome(main, into: folder)
             await shootSetup(main, into: folder)
             await shootPopovers(into: folder)
@@ -391,7 +391,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
     }
 
     extension View {
-        func snapshots(_ model: AppModel) -> some View { modifier(SnapshotDriver(model: model)) }
+        func snapshots(_ m: AppModel) -> some View { modifier(SnapshotDriver(model: m)).modifier(WindowTrace()) }
     }
 #else
     extension View {
