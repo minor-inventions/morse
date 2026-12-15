@@ -54,16 +54,16 @@ page, light or dark with the Mac and switching live when it changes.
   the newest piece (or the lit step), moving there on the drawer curve.
 - **Colours** (`CanvasTheme.swift`), solid so they keep their contrast on the frame over
   any wallpaper. Text, labels and the frame are Morse's paper and ink, the same as `Look` in
-  the app (ADR 0061):
+  the app (ADR 0061, 0062):
 
 | | Light | Dark |
 |---|---|---|
-| Text, strokes (`--fg`) | `#23211D` | `#F1EDE4` |
-| Labels, captions (`--muted`) | `#686156` | `#B4ACA0` |
+| Text, strokes (`--fg`) | `#21201E` | `#F2F1EE` |
+| Labels, captions (`--muted`) | `#6C6964` | `#A6A39D` |
 | Ink, the step being spoken (`--accent`) | `#C23610` | `#FF7046` |
 | Rules (`--line`) | text at 16% | text at 14% |
 | Filled shapes (`--surface`) | text at 6% | text at 7% |
-| Frame | `#FBF9F4`, 97% | `#26241F`, 97% |
+| Frame | `#FBFAF8`, 97% | `#1F1E1C`, 97% |
 
 Canvas pages also get six hues for meaning (ADR 0042), one per part or system with a legend.
 Each is solid and passes 4.5:1 on the frame over pure white and pure black, and is at least

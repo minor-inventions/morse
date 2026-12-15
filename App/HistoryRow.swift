@@ -27,12 +27,12 @@ struct HistoryRow: View {
                 meta
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(selected ? Look.ink.opacity(0.09) : hovered ? Look.hover : .clear, in: .rect(cornerRadius: 7))
+        .padding(.horizontal, Look.Space.x12)
+        .padding(.vertical, Look.Space.x8)
+        .background(selected ? Look.selected : hovered ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
         .overlay {
             if selected && contrast == .increased {
-                RoundedRectangle(cornerRadius: 7)
+                RoundedRectangle(cornerRadius: Look.Radius.sm)
                     .strokeBorder(Look.quiet, lineWidth: 1)
                     .allowsHitTesting(false)
             }
@@ -78,14 +78,14 @@ struct HistoryRow: View {
         }
         .buttonStyle(.borderless)
         .tint(Look.quiet)
-        .font(.callout)
+        .font(Look.callout)
         .foregroundStyle(Look.quiet)
     }
 
     private func actionLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
         Label(title, systemImage: symbol)
             .labelStyle(.iconOnly)
-            .font(.system(size: 14))
+            .font(Look.reading)
             .frame(width: 26, height: 26)
             .contentShape(.rect)
     }

@@ -34,28 +34,24 @@ struct HomeView: View {
                 let matches = HistorySearch(
                     model.recent, query: query, scope: scope, bundleID: app?.id, calendar: calendar)
                 // History's own numbers beside it, when the page is wide enough for both.
-                let wide = scope == .dictations && space.size.width - 2 * inset >= HomeColumn.minPageWidth
+                let wide =
+                    scope == .dictations && space.size.width - 2 * inset - Look.panelWidth >= HomeColumn.minPageWidth
                 let week = wide ? WeekSummary(model.recent.entries, calendar: calendar) : nil
                 let tip = tips.tip
                 let place = HomeTips.place(
                     hasEntries: hasEntries, columnShown: wide, searching: !query.isEmpty || app != nil)
-                HStack(alignment: .top, spacing: 28) {
+                HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Group {
-                            if scope == .dictations {
-                                HomeHeader(model: model)
-                            } else {
-                                PageTitle(title: "Assistant")
-                            }
+                        if scope == .dictations {
+                            HomeHeader(model: model)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.bottom, Look.Space.x12)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, Look.toolbarClearance)
-                        .padding(.bottom, 12)
 
                         ScrollView {
                             Group {
                                 if !hasEntries {
-                                    VStack(alignment: .leading, spacing: 18) {
+                                    VStack(alignment: .leading, spacing: Look.Space.x16) {
                                         empty
                                         if let tip, place == .empty { tipView(tip, place: .empty) }
                                     }
@@ -74,14 +70,19 @@ struct HomeView: View {
                         .padding(.horizontal, -12)
                     }
                     .frame(maxWidth: Look.pageWidth, alignment: .leading)
+                    .padding(.top, Look.titleRow + Look.Space.x8)
+                    .padding(.horizontal, inset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     if wide {
+                        // Beside the history, behind a hairline, like an inspector.
+                        VerticalHairline().padding(.top, Look.titleRow)
                         HomeWeek(summary: week) {
                             if let tip, place == .column { tipView(tip, place: .column) }
                         }
-                        .padding(.top, Look.toolbarClearance + 4)
+                        .padding(.horizontal, Look.Space.x20)
+                        .padding(.top, Look.titleRow + Look.Space.x12)
                     }
                 }
-                .padding(.horizontal, inset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .onChange(of: submits) {
                     // Return in the search field: the first match, ready to copy or move from.
@@ -106,6 +107,20 @@ struct HomeView: View {
                 .accessibilityHidden(true)
             }
         }
+        .overlay(alignment: .topLeading) {
+            PageBar(title: scope == .dictations ? "Home" : "Assistant") {
+                if !apps.isEmpty { appFilter(apps) }
+                if let openAssistantSettings {
+                    Button("Assistant settings", systemImage: "gearshape", action: openAssistantSettings)
+                        .help("Assistant settings")
+                }
+                historyControls
+            }
+        }
+        .toolbar {
+            // Alone in the toolbar, search would sit at its leading edge, over the page's name.
+            if #available(macOS 26, *) { ToolbarSpacer(.flexible) }
+        }
         .searchable(
             text: $query, tokens: $appTokens, placement: .toolbar,
             prompt: Text(scope == .dictations ? "Search by words or app" : "Search questions")
@@ -115,18 +130,6 @@ struct HomeView: View {
         .searchFocused($searching)
         // Above .searchable, or the toolbar field never sees it; the page acts on the count.
         .onSubmit(of: .search) { submits += 1 }
-        .toolbar {
-            // Search and its buttons sit at the window's trailing edge, as in Mail and Finder.
-            if #available(macOS 26, *) { ToolbarSpacer(.flexible) }
-            ToolbarItemGroup(placement: .primaryAction) {
-                if !apps.isEmpty { appFilter(apps) }
-                if let openAssistantSettings {
-                    Button("Assistant settings", systemImage: "gearshape", action: openAssistantSettings)
-                        .help("Assistant settings")
-                }
-                historyControls
-            }
-        }
         .background(Look.surface)
         .foregroundStyle(Look.ink)
         .onChange(of: query) { selected = nil }
@@ -238,11 +241,8 @@ struct HomeView: View {
     private func rows(_ matches: HistorySearch, scroll: ScrollViewProxy, tip: HomeTip?) -> some View {
         LazyVStack(alignment: .leading, spacing: 2) {
             ForEach(matches.days) { day in
-                dayHeading(day.id)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(Look.quiet)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, day.id == matches.days.first?.id ? 0 : 16)
+                SectionLabel(dayHeading(day.id))
+                    .padding(.top, day.id == matches.days.first?.id ? 0 : Look.Space.x16)
                     .padding(.bottom, 2)
                 ForEach(day.entries) { entry in
                     HistoryRow(

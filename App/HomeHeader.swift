@@ -10,17 +10,17 @@ struct HomeHeader: View {
     var body: some View { line }
 
     private var line: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Look.Space.x6) {
             if let talk = Self.use(model.keys) {
                 // Smaller rather than broken over two lines in a narrow window.
                 ViewThatFits(in: .horizontal) {
-                    ForEach([24, 19, 15], id: \.self) { size in
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    ForEach(Self.lineStyles.indices, id: \.self) { index in
+                        HStack(alignment: .firstTextBaseline, spacing: Look.Space.x6) {
                             Text(talk.verb)
                             KeyCap(label: talk.key)
                             Text("and talk.")
                         }
-                        .font(.system(size: CGFloat(size), weight: .semibold))
+                        .font(Self.lineStyles[index])
                         .lineLimit(1)
                         .fixedSize()
                     }
@@ -29,7 +29,7 @@ struct HomeHeader: View {
                 .accessibilityAddTraits(.isHeader)
             } else {
                 Text("Set a key to talk.")
-                    .font(Look.homeLine)
+                    .font(Look.display)
                     .accessibilityAddTraits(.isHeader)
                 Button("Open Settings…") { SettingsWindow.open(with: openWindow, at: .shortcuts) }
             }
@@ -37,7 +37,7 @@ struct HomeHeader: View {
                 Text(
                     "\(ask.verb) \(Text(ask.key).fontWeight(.semibold).foregroundStyle(Look.ink)) to ask about what's on your screen."
                 )
-                .font(.title3)
+                .font(Look.body)
                 .foregroundStyle(Look.quiet)
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -47,36 +47,14 @@ struct HomeHeader: View {
 
     }
 
+    /// The line's style, then smaller ones for a narrow window.
+    static let lineStyles = [Look.display, Look.pageTitle, Look.section]
+
     /// The key to name and what to do with it. Talking is held by default; asking is
     /// tapped, so Morse hears when the question ends (ADR 0035).
     static func use(_ keys: KeyBindings, tapFirst: Bool = false) -> (verb: String, key: String)? {
         let hold = keys.holdKey.map { ("Hold", $0.label) }
         let tap = keys.tapKey.map { ("Tap", $0.label) }
         return tapFirst ? tap ?? hold : hold ?? tap
-    }
-}
-
-/// A key drawn like the key on the keyboard, sitting in a line of text.
-struct KeyCap: View {
-    let label: String
-    @Environment(\.pixelLength) private var pixel
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    var body: some View {
-        Text(label)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 1)
-            .background(Look.paper2, in: .rect(cornerRadius: 6))
-            .overlay {
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(contrast == .increased ? Look.quiet : Look.rule, lineWidth: pixel)
-            }
-            .overlay(alignment: .bottom) {
-                // The key's front edge.
-                UnevenRoundedRectangle(bottomLeadingRadius: 6, bottomTrailingRadius: 6)
-                    .fill(Look.rule)
-                    .frame(height: 2)
-            }
-            .accessibilityLabel(label)
     }
 }

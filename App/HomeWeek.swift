@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The column's width, and the narrowest page that still shows it beside the history.
 enum HomeColumn {
-    static let width: CGFloat = 188
-    static let minPageWidth: CGFloat = 660
+    static let width: CGFloat = Look.panelWidth - 2 * Look.Space.x20
+    static let minPageWidth: CGFloat = 480
 }
 
 /// Home's right column: the last 7 days, from the history on this Mac.
@@ -14,12 +14,12 @@ struct HomeWeek<Tip: View>: View {
     @ViewBuilder let tip: Tip
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: Look.Space.x16) {
             if let summary { numbers(summary) }
             Spacer(minLength: 0)
             tip.padding(.bottom, 24)
         }
-        .font(.body)
+        .font(Look.body)
         .foregroundStyle(Look.ink)
         .frame(width: HomeColumn.width, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -27,7 +27,7 @@ struct HomeWeek<Tip: View>: View {
 
     @ViewBuilder private func numbers(_ summary: WeekSummary) -> some View {
         Text("Last 7 days")
-            .font(.callout.weight(.semibold))
+            .font(Look.label)
             .foregroundStyle(Look.quiet)
             .accessibilityAddTraits(.isHeader)
         number(summary.words, "words said")
@@ -52,8 +52,8 @@ struct HomeWeek<Tip: View>: View {
     private func number(_ value: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value, format: .number)
-                .font(.system(size: 26, weight: .semibold))
-                .tracking(-0.4)
+                .font(Look.display)
+                .tracking(Look.displayTracking)
                 .monospacedDigit()
             Text(label).foregroundStyle(Look.quiet)
         }

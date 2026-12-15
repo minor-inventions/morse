@@ -15,21 +15,147 @@ struct PageTitle: View {
     }
 }
 
-/// The name at the top of a sidebar: a title, with room above and below it.
-struct SidebarTitle: View {
-    var title = "Morse"
-    var showsMark = true
+/// A window's sidebar and page on one surface, split by a hairline that runs the full height
+/// (ADR 0062). The window buttons sit in the sidebar's top row, beside the app's name; the
+/// page's name heads the page's top row, level with the window's toolbar.
+struct SidebarLayout<Sidebar: View, Page: View>: View {
+    /// The page's name, or nil for a page that draws its own `PageBar` with controls.
+    let title: String?
+    let appName: String
+    var showsMark = false
+    @ViewBuilder let sidebar: Sidebar
+    @ViewBuilder let page: Page
 
     var body: some View {
-        HStack(spacing: 9) {
-            if showsMark {
-                Mark.idle.view(height: 17).accessibilityHidden(true)
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Look.Space.x6) {
+                    if showsMark { Mark.idle.view(height: 11).accessibilityHidden(true) }
+                    Text(appName).font(Look.barTitle)
+                }
+                .foregroundStyle(Look.ink)
+                .padding(.leading, Look.windowButtonsWidth)
+                .frame(height: Look.titleRow)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                sidebar
             }
-            Text(title).font(.system(size: 20, weight: .semibold)).tracking(-0.3)
+            .frame(width: Look.sidebarWidth, alignment: .leading)
+            .frame(maxHeight: .infinity, alignment: .top)
+            VerticalHairline()
+            page
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .overlay(alignment: .topLeading) {
+                    if let title { PageBar(title: title) { EmptyView() } }
+                }
         }
-        .foregroundStyle(Look.ink)
-        .frame(minHeight: Look.headerHeight)
-        .accessibilityAddTraits(.isHeader)
+        .background(Look.surface)
+        .ignoresSafeArea(.container, edges: .top)
+        .toolbarBackground(.hidden, for: .windowToolbar)
+    }
+}
+
+/// The page's top row: its name, then the page's own small controls, as quiet icons.
+struct PageBar<Controls: View>: View {
+    let title: String
+    @ViewBuilder let controls: Controls
+
+    var body: some View {
+        HStack(spacing: Look.Space.x4) {
+            Text(title)
+                .font(Look.barTitle)
+                .foregroundStyle(Look.ink)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.trailing, Look.Space.x4)
+            controls
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .menuStyle(.button)
+                .foregroundStyle(Look.quiet)
+                .frame(minWidth: Look.hitTarget, minHeight: Look.hitTarget)
+        }
+        .padding(.leading, Look.Space.x20)
+        .frame(height: Look.titleRow)
+    }
+}
+
+/// A page with no toolbar items of its own keeps one invisible item, so the window's top row is
+/// always the toolbar's height and the sidebar's name never moves. Only on such pages: items
+/// from two levels of views get flexible space between them.
+struct ToolbarSteady: ToolbarContent {
+    var body: some ToolbarContent {
+        if #available(macOS 26, *) {
+            ToolbarItem(placement: .primaryAction) {
+                Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .primaryAction) {
+                Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// One page in a sidebar: a plain row, a soft fill when it's the page you're on.
+struct SidebarButton: View {
+    let title: String
+    let symbol: String
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Label {
+                Text(title).lineLimit(1)
+            } icon: {
+                Image(systemName: symbol).frame(width: Look.Space.x16 + Look.Space.x2)
+            }
+            .fontWeight(selected ? .medium : .regular)
+            .foregroundStyle(selected ? Look.ink : Look.quiet)
+            .padding(.horizontal, Look.Space.x8)
+            .frame(maxWidth: .infinity, minHeight: Look.Row.compact, alignment: .leading)
+            .background(
+                selected ? Look.selected : hovered ? Look.hover : Color.clear,
+                in: .rect(cornerRadius: Look.Radius.sm)
+            )
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A small gray label with a hairline running out from it, over a group of rows.
+struct SectionLabel: View {
+    let text: Text
+
+    init(_ text: Text) { self.text = text }
+    init(_ title: String) { text = Text(title) }
+
+    var body: some View {
+        HStack(spacing: Look.Space.x8) {
+            text
+                .font(Look.sectionLabel)
+                .foregroundStyle(Look.quiet)
+                .accessibilityAddTraits(.isHeader)
+            Hairline()
+        }
+    }
+}
+
+/// A hairline that runs top to bottom.
+struct VerticalHairline: View {
+    @Environment(\.pixelLength) private var pixel
+
+    var body: some View {
+        Rectangle()
+            .fill(Look.rule)
+            .frame(width: pixel)
+            .accessibilityHidden(true)
     }
 }
 
@@ -112,5 +238,30 @@ struct EditingSurface: ViewModifier {
                 )
                 .allowsHitTesting(false)
             }
+    }
+}
+
+/// A key drawn like the key on the keyboard, sitting in a line of text.
+struct KeyCap: View {
+    let label: String
+    @Environment(\.pixelLength) private var pixel
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Text(label)
+            .padding(.horizontal, Look.Space.x8)
+            .padding(.vertical, 1)  // the cap hugs the text, like a key
+            .background(Look.paper2, in: .rect(cornerRadius: Look.Radius.sm))
+            .overlay {
+                RoundedRectangle(cornerRadius: Look.Radius.sm)
+                    .strokeBorder(contrast == .increased ? Look.quiet : Look.rule, lineWidth: pixel)
+            }
+            .overlay(alignment: .bottom) {
+                // The key's front edge.
+                UnevenRoundedRectangle(bottomLeadingRadius: Look.Radius.sm, bottomTrailingRadius: Look.Radius.sm)
+                    .fill(Look.rule)
+                    .frame(height: 2)
+            }
+            .accessibilityLabel(label)
     }
 }

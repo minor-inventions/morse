@@ -153,7 +153,7 @@ it by hand; `just check` fails if it's out of date.
 | [0004](0004-bottom-pill.md) | A pill at the bottom of the screen, always there | Accepted; extended by 0028, 0031; "The 120 ms size change below is out of date: ADR 0031 set 200 ms to grow, 240 to change shape and 180 to shrink, and ADR 0061 moves those to 200, 250 and 150." | 2026-11-24 | ui |
 | [0005](0005-text-stages.md) | The text half of the pipeline is a short list of fixed stages | Accepted; extended by 0009, 0017, 0023, 0049 | 2026-11-24 | text, pipeline |
 | [0006](0006-latency-trace.md) | How Morse measures latency | Accepted; extended by 0046 | 2026-11-24 | performance |
-| [0007](0007-brand-in-content.md) | Native chrome, Morse's own look in the content | Accepted | 2026-11-24 | ui, brand |
+| [0007](0007-brand-in-content.md) | Native chrome, Morse's own look in the content | Superseded by 0062 | 2026-11-24 | ui, brand |
 | [0008](0008-text-to-cloud-language-model.md) | Text to a cloud language model | Accepted; extends 0003; extended by 0009, 0026 | 2026-11-25 | network, privacy, cleanup |
 | [0009](0009-fast-cleanup.md) | Fast cleanup: a latency budget, and how the stage meets it | Accepted; extends 0003, 0005, 0008; steps 1 and 2 built; later steps proposed | 2026-12-07 | cleanup, performance, pipeline |
 | [0010](0010-update-checks.md) | Morse checks for updates once a day | Accepted; extended by 0015, 0047, 0059 | 2026-12-07 | network, release, dependencies |
@@ -206,5 +206,6 @@ it by hand; `just check` fails if it's out of date.
 | [0058](0058-stream-codex-answers-and-review-edits-on-the-mac.md) | Stream Codex answers and review edits on the Mac | Proposed; extends 0026, 0040, 0052, 0057 | 2026-12-14 | network, dependencies, privacy, pipeline, ui |
 | [0059](0059-morse-builds-signed-opt-in-betas-from-main.md) | Morse builds signed opt-in betas from main | Proposed; extends 0010, 0047, 0048 | 2026-12-14 | release, network, process |
 | [0060](0060-builds-for-savi-s-macs-are-made-and-signed-on-th.md) | Builds for Savi's Macs are made and signed on the check host | Accepted; extends 0015 | 2026-12-14 | release, process |
-| [0061](0061-one-design-system-tokens-and-shared-parts-in-loo.md) | One design system: tokens and shared parts in Look, checked by just guards | Accepted; extends 0011, 0031, 0041; "Savi approved the design system direction on 2026-12-14 (relayed by the coordinator), after reviewing the design-system artifact with its audit and before/after drawings." | 2026-12-14 | ui, brand |
+| [0061](0061-one-design-system-tokens-and-shared-parts-in-loo.md) | One design system: tokens and shared parts in Look, checked by just guards | Accepted; extends 0011, 0031, 0041; extended by 0062; "Savi approved the design system direction on 2026-12-14 (relayed by the coordinator), after reviewing the design-system artifact with its audit and before/after drawings." | 2026-12-14 | ui, brand |
+| [0062](0062-one-window-surface-a-flush-sidebar-an-integrated.md) | One window surface: a flush sidebar, an integrated title row and near-neutral paper | Accepted; replaces 0007; extends 0061; "Savi picked option B (near-neutral paper) from the two surfaces drawn in the design-system artifact on 2026-12-14 and asked for the migration." | 2026-12-14 | ui, brand |
 <!-- adr-index:end -->
