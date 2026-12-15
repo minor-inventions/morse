@@ -24,6 +24,7 @@ struct VoiceFace: View {
             Mark.idle.view(height: Look.Space.x12)
                 .mask { Rectangle().offset(x: 5) }
                 .opacity(resting ? 1 : 0)
+                .accessibilityHidden(true)
             // Match the dot and head of the 22 × 16 template at 75% size.
             Circle()
                 .frame(width: resting ? 3.75 : 5, height: resting ? 3.75 : 5)
