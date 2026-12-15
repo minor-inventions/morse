@@ -39,7 +39,7 @@ struct HomeView: View {
                 let tip = tips.tip
                 let place = HomeTips.place(
                     hasEntries: hasEntries, columnShown: wide, searching: !query.isEmpty || app != nil)
-                HStack(alignment: .top, spacing: 28) {
+                HStack(alignment: .top, spacing: Look.Space.x32) {
                     VStack(alignment: .leading, spacing: 0) {
                         Group {
                             if scope == .dictations {
@@ -55,7 +55,7 @@ struct HomeView: View {
                         ScrollView {
                             Group {
                                 if !hasEntries {
-                                    VStack(alignment: .leading, spacing: 18) {
+                                    VStack(alignment: .leading, spacing: Look.Space.x16) {
                                         empty
                                         if let tip, place == .empty { tipView(tip, place: .empty) }
                                     }
@@ -239,7 +239,7 @@ struct HomeView: View {
         LazyVStack(alignment: .leading, spacing: 2) {
             ForEach(matches.days) { day in
                 dayHeading(day.id)
-                    .font(.callout.weight(.semibold))
+                    .font(Look.label)
                     .foregroundStyle(Look.quiet)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, day.id == matches.days.first?.id ? 0 : 16)

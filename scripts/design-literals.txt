@@ -5,9 +5,3 @@
 6 App/Coding/ReviewSource.swift
 6 App/Coding/ReviewTests.swift
 5 App/GuidancePanel.swift
-3 App/HistoryRow.swift
-4 App/HomeHeader.swift
-3 App/HomeTipView.swift
-2 App/HomeView.swift
-2 App/HomeWeek.swift
-4 App/SettingsSidebar.swift

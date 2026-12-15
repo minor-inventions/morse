@@ -23,9 +23,8 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
 - **Symbols** take the font of the text beside them. Icon-only buttons get
   `Look.hitTarget` (22), `.help(…)` and an accessibility label.
 - **Motion**: enter 200 ms, exit 150, a crossfade's old face 100, shape changes 250 on the
-  drawer curve, settle 300; nothing in the window animates on navigation. The pill and marks
-move to these values in their own migration. The values live in
-  `Pill.Timing` (MorseCore) and `MarkMotion` (MorseOverlay).
+  drawer curve, settle 300; nothing in the window animates on navigation. The values live
+  in `MotionDuration` (MorseCore), which the pill, `MarkMotion` and `BoardMotion` use.
 
 The board, canvas and marks are drawn in `MorseOverlay`, which can't import `App/`; their
 colors in `CanvasTheme` and `MarkStyle` copy `Look`'s by hand, so change both together.

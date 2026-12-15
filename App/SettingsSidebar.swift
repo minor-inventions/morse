@@ -22,20 +22,20 @@ struct MainSidebar: View {
             Button {
                 SettingsWindow.open(with: openWindow)
             } label: {
-                HStack(spacing: 9) {
+                HStack(spacing: Look.Space.x8) {
                     Image(systemName: "gearshape").font(.title3).frame(width: 18)
                     Text("Settings").lineLimit(1).fixedSize()
                     Spacer(minLength: 4)
                 }
                 .foregroundStyle(Look.quiet)
-                .padding(.horizontal, 10)
-                .frame(height: 30)
+                .padding(.horizontal, Look.Row.inset)
+                .frame(height: Look.headerHeight)
                 .contentShape(.rect)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Settings")
             .help("Settings")
-            .padding(10)
+            .padding(Look.Row.inset)
         }
     }
 }
@@ -59,7 +59,7 @@ struct SettingsSidebar: View {
             .scrollContentBackground(.hidden)
 
             Text("Morse \(Self.version)")
-                .font(.caption)
+                .font(Look.meta)
                 .monospacedDigit()
                 .foregroundStyle(Look.quiet)
                 .textSelection(.enabled)
@@ -95,7 +95,7 @@ private struct SidebarRow: View {
             Image(systemName: symbol)
                 .foregroundStyle(highlighted ? AnyShapeStyle(.primary) : AnyShapeStyle(Look.quiet))
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, Look.Space.x4)
     }
 }
 

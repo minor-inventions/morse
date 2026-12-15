@@ -62,7 +62,6 @@ enum Look {
     static let caption = Font.caption.weight(.semibold)
     static let code = Font.callout.monospaced()
     /// Home's top line. Moves to `hero` with Home's migration.
-    static let homeLine = Font.system(size: 24, weight: .semibold)
 
     // MARK: Space, corners and sizes
 

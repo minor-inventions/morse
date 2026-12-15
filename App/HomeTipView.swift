@@ -14,18 +14,18 @@ struct HomeTipView: View {
     var body: some View {
         switch place {
         case .column:
-            HStack(alignment: .top, spacing: 4) {
+            HStack(alignment: .top, spacing: Look.Space.x4) {
                 words(short: false).frame(maxWidth: .infinity, alignment: .leading)
                 closeButton
             }
-            .padding(.top, 14)
+            .padding(.top, Look.Space.x16)
             .overlay(alignment: .top) { Hairline() }
         case .afterFirstDay:
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: Look.Space.x4) {
                 words(short: true).frame(maxWidth: .infinity, alignment: .leading)
                 closeButton
             }
-            .padding(.top, 14)
+            .padding(.top, Look.Space.x16)
         case .empty:
             words(short: false)
                 .font(Look.reading)
@@ -38,7 +38,7 @@ struct HomeTipView: View {
         Button("Close tip", systemImage: "xmark", action: close)
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .font(.system(size: 10, weight: .semibold))
+            .font(Look.caption)
             .foregroundStyle(Look.quiet)
             .frame(width: 20, height: 20)
             .help("Close tip")

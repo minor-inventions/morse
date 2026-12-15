@@ -21,11 +21,11 @@ struct SidebarTitle: View {
     var showsMark = true
 
     var body: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: Look.Space.x8) {
             if showsMark {
                 Mark.idle.view(height: 17).accessibilityHidden(true)
             }
-            Text(title).font(.system(size: 20, weight: .semibold)).tracking(-0.3)
+            Text(title).font(Look.display).tracking(Look.displayTracking)
         }
         .foregroundStyle(Look.ink)
         .frame(minHeight: Look.headerHeight)
@@ -112,5 +112,30 @@ struct EditingSurface: ViewModifier {
                 )
                 .allowsHitTesting(false)
             }
+    }
+}
+
+/// A key drawn like the key on the keyboard, sitting in a line of text.
+struct KeyCap: View {
+    let label: String
+    @Environment(\.pixelLength) private var pixel
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Text(label)
+            .padding(.horizontal, Look.Space.x8)
+            .padding(.vertical, 1)  // the cap hugs the text, like a key
+            .background(Look.paper2, in: .rect(cornerRadius: Look.Radius.sm))
+            .overlay {
+                RoundedRectangle(cornerRadius: Look.Radius.sm)
+                    .strokeBorder(contrast == .increased ? Look.quiet : Look.rule, lineWidth: pixel)
+            }
+            .overlay(alignment: .bottom) {
+                // The key's front edge.
+                UnevenRoundedRectangle(bottomLeadingRadius: Look.Radius.sm, bottomTrailingRadius: Look.Radius.sm)
+                    .fill(Look.rule)
+                    .frame(height: 2)
+            }
+            .accessibilityLabel(label)
     }
 }
