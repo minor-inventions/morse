@@ -138,13 +138,13 @@ exec 3<&0 </dev/null
     cat >/dev/null
     launchctl bootout "gui/$uid/$label" 2>/dev/null
     echo 143 >"$status_file"
-) <&3 &
+) <&3 2>/dev/null &
 watcher=$!
 while [[ ! -s $status_file ]]; do sleep 1; done
 sleep 1
 pkill -P "$watcher" 2>/dev/null # its cat, which holds ssh's stdin
 kill "$tailer" "$watcher" 2>/dev/null
-wait "$tailer" 2>/dev/null
+wait "$tailer" "$watcher" 2>/dev/null
 status=$(cat "$status_file")
 [[ $status =~ ^[0-9]+$ ]] || status=1
 
