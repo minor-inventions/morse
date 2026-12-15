@@ -215,8 +215,8 @@ Checked with `gh api` on 2026-12-15:
 None needed: no secret was found, and the personal details found are ones Savi can choose to
 leave. A rewrite wouldn't help much anyway. GitHub keeps 195 `refs/pull/*` refs that point
 at the old commits and can't be deleted or rewritten from our side (only GitHub Support can
-purge them), so anything in a PR's history becomes public regardless. If gitleaks finds a
-real secret, the fix is to revoke it, not to rewrite.
+purge them), so anything in a PR's history becomes public regardless. If a real secret ever
+turns up, the fix is to revoke it, not to rewrite.
 
 ### Bonus: checks on PRs
 
