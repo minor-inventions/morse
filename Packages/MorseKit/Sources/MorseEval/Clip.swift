@@ -9,17 +9,14 @@ public enum Clip {
     }
 
     /// Has macOS `say` speak the prompt into a 16 kHz mono WAV, at `rate` words a minute if set.
-    public static func synthesize(_ text: String, voice: String? = nil, rate: Int? = nil, to url: URL) throws {
+    public static func synthesize(_ text: String, voice: String, rate: Int? = nil, to url: URL) throws {
         let say = Process()
         say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-        let speaker = voice.map { ["-v", $0] } ?? []
         let speed = rate.map { ["-r", String($0)] } ?? []
-        say.arguments = speaker + speed + ["--data-format=LEF32@16000", "-o", url.path, text]
+        say.arguments = ["-v", voice] + speed + ["--data-format=LEF32@16000", "-o", url.path, text]
         try say.run()
         say.waitUntilExit()
-        guard say.terminationStatus == 0 else {
-            throw Unreadable(description: "say failed for voice \(voice ?? "system default")")
-        }
+        guard say.terminationStatus == 0 else { throw Unreadable(description: "say failed for voice \(voice)") }
     }
 
     public static func read(_ url: URL) throws -> [Float] {

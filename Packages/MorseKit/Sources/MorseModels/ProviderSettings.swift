@@ -81,7 +81,7 @@ public final class ProviderSettings {
     /// Ask and cleanup must share one Keychain and one preferences domain.
     public init(
         defaults: UserDefaults, keys: any KeyStore,
-        http: any HTTP = URLSession.cleanup  // network-ok: Injects the assistant's existing transport, makes no request.
+        http: any HTTP = URLSession.cleanup  // network-ok: Reuses the assistant's HTTP client.
     ) {
         cleanup = CleanupSettings(defaults: defaults, keys: keys)
         assistant = AssistantSettings(defaults: defaults, keys: keys, http: http)

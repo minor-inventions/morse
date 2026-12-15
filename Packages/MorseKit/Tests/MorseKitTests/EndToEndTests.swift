@@ -97,11 +97,11 @@ struct EndToEndTests {
     }
 }
 
-/// Speak a test prompt in the Mac's default voice without playing it.
+/// Use one of the evaluation set’s English voices, independent of the Mac’s language.
 func spokenSamples(_ text: String) throws -> [Float] {
     let wav = FileManager.default.temporaryDirectory.appendingPathComponent("morse-e2e-\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: wav) }
-    try Clip.synthesize(text, to: wav)
+    try Clip.synthesize(text, voice: "Daniel", to: wav)
     return try Clip.read(wav)
 }
 
