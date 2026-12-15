@@ -51,7 +51,7 @@ class Publication(unittest.TestCase):
                 self.assertEqual(payload.get("sha"), "other" if changed else ("old" if previous else None))
                 return b"{}"
             if "/git/trees/" in args[1]:
-                if changed:
+                if changed and concurrent != previous:
                     return b'{"tree":[{"path":"beta/appcast.xml","sha":"other"}]}'
                 return b'{"tree":[{"path":"beta/appcast.xml","sha":"old"}]}' if previous else b'{"tree":[]}'
             return feed(concurrent if changed else previous)
@@ -73,7 +73,8 @@ class Publication(unittest.TestCase):
         self.assertFalse(self.calls)
 
     def test_stale_jobs_and_stable_items_fail_closed(self):
-        for prev, stable in [("222.1", "61"), ("221.1", "61"), (None, "221.99")]:
+        for prev, stable in [("222.1", "61"), ("221.1", "61"), (None, "221.99"),
+                             (None, "221.1"), (None, "1.-2")]:
             with self.assertRaises(ValueError):
                 self.run_beta(prev, stable)
         (self.folder / "appcast.xml").write_bytes(feed("221.1", ""))
@@ -85,10 +86,12 @@ class Publication(unittest.TestCase):
         self.run_beta(concurrent="220.1")
         self.assertEqual(sum("PUT" in args for args in self.calls), 2)
         self.assertEqual(sum("create" in args for args in self.calls), 1)
-        self.calls.clear()
-        with self.assertRaises(ValueError):
-            self.run_beta(previous="219.1", concurrent="222.1")
-        self.assertEqual(sum("PUT" in args for args in self.calls), 1)
+        # A newer build wins. An unchanged feed means this wasn't a conflict.
+        for current, error in [("222.1", ValueError), ("219.1", subprocess.CalledProcessError)]:
+            self.calls.clear()
+            with self.assertRaises(error):
+                self.run_beta(previous="219.1", concurrent=current)
+            self.assertEqual(sum("PUT" in args for args in self.calls), 1)
 
     def test_failed_upload_leaves_feed_alone(self):
         with self.assertRaises(RuntimeError):
