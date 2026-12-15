@@ -85,9 +85,11 @@ struct ControlGallery {
                             ControlDock(display: display).padding(15).background(background), dark: dark,
                             to: folder.appending(path: "\(label)-\(name).png"))
                     }
+                    let contrastURL = folder.appending(path: "contrast-\(name).png")
                     try save(
                         ControlDock(display: display).padding(15).background(Color.gray), dark: dark,
-                        contrast: true, to: folder.appending(path: "contrast-\(name).png"))
+                        contrast: true, to: contrastURL)
+                    if key == "listening" { try checkInlineVoice(in: contrastURL) }
                 }
                 if display.needsExpansion {
                     display.expanded = true
@@ -113,6 +115,8 @@ struct ControlGallery {
     /// As in App/Snapshots.swift, the compositor can render our own window
     /// without Screen Recording. A SwiftUI ImageRenderer omits native effects.
     static func save(_ content: some View, dark: Bool, contrast: Bool = false, to url: URL) throws {
+        Look.snapshotLook(contrast: contrast, dark: dark)
+        defer { Look.snapshotLook(contrast: false, dark: nil) }
         let view = NSHostingView(
             rootView: content.environment(\.colorScheme, dark ? .dark : .light)
                 .environment(\.staticControlBar, contrast))
@@ -120,11 +124,7 @@ struct ControlGallery {
         let panel = NSPanel(
             contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false)
-        let appearance: NSAppearance.Name =
-            contrast
-            ? (dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
-            : (dark ? .darkAqua : .aqua)
-        panel.appearance = NSAppearance(named: appearance)
+        panel.appearance = NSApp.appearance
         panel.hidesOnDeactivate = false
         panel.hasShadow = false
         panel.ignoresMouseEvents = true
@@ -156,6 +156,20 @@ struct ControlGallery {
             let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         else { throw Capture.unavailable }
         try data.write(to: url)
+    }
+
+    /// The dock clips while it resizes. Test the final composition too, since
+    /// the outer voice strokes can extend past the mark's own layout frame.
+    static func checkInlineVoice(in url: URL) throws {
+        guard let pixels = try NSBitmapImageRep(data: Data(contentsOf: url)) else { throw Capture.unavailable }
+        // In the solid appearance only the companion uses coral in the first fifth.
+        let columns = (0..<(pixels.pixelsWide / 5)).map { x in
+            guard let ink = pixels.colorAt(x: x, y: pixels.pixelsHigh / 2)?.usingColorSpace(.sRGB) else {
+                return false
+            }
+            return ink.redComponent - ink.greenComponent > 0.18
+        }
+        guard columns.split(separator: false).count == 3 else { throw Capture.voiceStrokes }
     }
 
     /// Compare silhouettes alone, so a tint or a new expression on the

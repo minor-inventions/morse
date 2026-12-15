@@ -8,7 +8,11 @@ struct ControlBar: View {
 
     var body: some View {
         HStack(spacing: Look.Space.x12) {
-            if !display.detached { ControlMark(display: display, palette: palette) }
+            if !display.detached {
+                // The voice strokes and heart reach past the resting dot.
+                ControlMark(display: display, palette: palette)
+                    .padding(.leading, Look.Space.x6)
+            }
             VStack(alignment: .leading, spacing: Look.Space.x4) {
                 context
                 task
