@@ -17,13 +17,13 @@ me=$(id -un)
 [[ ${RUNNER_ENVIRONMENT:-} == self-hosted ]] ||
     miss "Betas build on a registered runner Mac, not GitHub's (docs/beta-runner.md)."
 if [[ $me == savi ]] || id -Gn | tr ' ' '\n' | grep -qx admin; then
-    miss "The runner is running as '$me', which is savi or an administrator. It must run as its own standard user, such as morsebeta, that agents never use (docs/beta-runner.md, step 1)."
+    miss "The runner is running as '$me', which is savi or an administrator. It must run as its own standard user, such as morsebeta, that agents never use (just beta-runner-setup --check; docs/beta-runner.md)."
 fi
 brew_owner=$(stat -f %Su /opt/homebrew 2>/dev/null || true)
 [[ -n $brew_owner && $me == "$brew_owner" ]] &&
     miss "The runner is running as '$me', who owns Homebrew and so is the user agents run as. Use the runner's own user (docs/beta-runner.md)."
 (((8#$(stat -f %Lp "$HOME")) & 8#077)) &&
-    miss "$me's home folder can be read by other users: chmod 700 ~ (docs/beta-runner.md, step 2)."
+    miss "$me's home folder can be read by other users: chmod 700 ~ (just beta-runner-setup --check; docs/beta-runner.md)."
 [[ "$(launchctl managername 2>/dev/null)" == Aqua ]] ||
     miss "The runner isn't running in a login session, so codesign can't sign. Log in as $me (fast user switching) and start it with svc.sh (docs/beta-runner.md)."
 
@@ -41,14 +41,14 @@ xcode=$(xcodebuild -version 2>/dev/null | paste -sd' ' -)
 developer=$(xcode-select -p 2>/dev/null)
 app=${developer%%.app/*}.app
 [[ -n $developer ]] && safe "$app" ||
-    miss "Xcode ($app) must belong to root: sudo chown -R root:wheel '$app' (docs/beta-runner.md, step 3)."
+    miss "Xcode ($app) must belong to root: sudo chown -R root:wheel '$app' (just beta-runner-setup --check; docs/beta-runner.md)."
 for tool in xcodegen gh git python3; do
-    path=$(command -v "$tool") || { miss "$tool is missing for $me (docs/beta-runner.md, step 4)."; continue; }
+    path=$(command -v "$tool") || { miss "$tool is missing for $me (just beta-runner-setup --check; docs/beta-runner.md)."; continue; }
     safe "$path" && safe "$(dirname "$(realpath "$path")")" ||
-        miss "$tool comes from $path, which another user can change. Install it in $me's own ~/bin (docs/beta-runner.md, step 4)."
+        miss "$tool comes from $path, which another user can change. Install it in $me's own ~/bin (just beta-runner-setup --check; docs/beta-runner.md)."
 done
 xcrun -sdk macosx metal --version >/dev/null 2>&1 ||
-    miss "The Metal toolchain is missing: xcodebuild -downloadComponent MetalToolchain (docs/beta-runner.md, step 3)."
+    miss "The Metal toolchain is missing: xcodebuild -downloadComponent MetalToolchain (just beta-runner-setup --check; docs/beta-runner.md)."
 
 if ((${#problems[@]})); then
     for p in "${problems[@]}"; do echo "::error::$p"; done

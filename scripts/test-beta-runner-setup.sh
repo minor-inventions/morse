@@ -97,9 +97,10 @@ for step in "${order[@]}"; do
     last=$n
 done
 logged 'config.sh token-ok .*--name savis-macbook --labels morse-beta' || fail "config.sh got the wrong arguments"
+! logged '^config.sh.*--replace' || fail "took over an existing runner without --replace"
 [[ $(/usr/bin/stat -f %Lp "$fake/home/fakebeta") == 700 ]] || fail "home folder not private"
 [[ -x $fake/home/fakebeta/bin/xcodegen && -x $fake/home/fakebeta/bin/gh ]] || fail "tools not linked"
-grep -q 'Two things left' "$fake/out" && grep -q 'Morse Beta' "$fake/out" || fail "didn't say what's left"
+grep -q "two things, by hand" "$fake/out" && grep -q 'Morse Beta' "$fake/out" || fail "didn't say what's left"
 no_token "first run"
 
 # Second run: everything is done, so it changes nothing.

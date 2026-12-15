@@ -1,4 +1,4 @@
-"""Validate the signed beta, then publish only on an explicitly enabled main push."""
+"""Validate the signed beta, then publish it, only from a requested run on main (ADR 0068)."""
 import base64
 import json
 import os
@@ -43,10 +43,9 @@ def validate(folder, version, build):
 
 
 def publish(folder, version, build, github=gh):
-    if not (os.getenv("GITHUB_EVENT_NAME") == "push" and os.getenv("GITHUB_REF") == "refs/heads/main"
-            and os.getenv("GITHUB_REPOSITORY") == "minor-inventions/morse"
-            and os.getenv("MORSE_AUTO_BETA") == "enabled"):
-        raise ValueError("Publishing requires an enabled main push")
+    if not (os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch" and os.getenv("GITHUB_REF") == "refs/heads/main"
+            and os.getenv("GITHUB_REPOSITORY") == "minor-inventions/morse"):
+        raise ValueError("Publishing requires a requested run on main")
     xml = validate(folder, version, build)
     sha = previous_sha(github, xml)
     stable = github("release", "download", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")

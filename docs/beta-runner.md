@@ -3,7 +3,8 @@
 Betas build on a Mac of ours, not on GitHub's Macs, so they cost no Actions minutes
 ([ADR 0067](adr/0067-betas-build-on-savi-s-own-macs-as-self-hosted-ru.md)). The Mac runs
 GitHub's runner program, which takes the **Morse beta** job
-(`.github/workflows/beta.yml`) whenever `main` changes.
+(`.github/workflows/beta.yml`) when someone asks for a beta: `just beta`. Merges to `main`
+build nothing by themselves ([ADR 0068](adr/0068-betas-build-only-when-asked-on-a-runner-set-up-b.md)).
 
 The runner runs as its own standard macOS user, `morsebeta`, kept logged in in the
 background. Agents run branch code on the same Mac as `savi` (it's also the check host),
@@ -70,11 +71,20 @@ just beta-runner-setup --check
 
 `--dry-run` prints what it would run, with no sudo and no downloads.
 
-**The first beta.** Any push to `main` starts the job, and it waits up to 24 hours for a
-runner. If the PR that moved betas here was merged in the last day, its run starts by
-itself. Otherwise: **Actions → Morse beta**, the newest run from a push to `main`, **Re-run
-all jobs**. Use a push run: **Run workflow** (manual) signs and notarizes but never
-publishes. Then check it published (below).
+## Getting a beta
+
+From any checkout, as anyone with write access to the repository:
+
+```bash
+just beta
+```
+
+It starts the **Morse beta** workflow on `main` and prints the run's URL. That run builds,
+signs, notarizes and publishes `0.4.0-beta.N` of whatever `main` is now. (Actions → Morse
+beta → **Run workflow** on `main` does the same.) It builds only while Morse Beta is logged
+in on a runner Mac; otherwise it waits up to 24 hours, and `just beta` says no runner is
+online. One beta builds at a time, and a newer request replaces one still waiting. Then
+check it published (below).
 
 If the repository's Runners page has no **New self-hosted runner** button and
 registering fails, the organization blocks repository runners: **minor-inventions →
@@ -91,13 +101,12 @@ FileVault asks for a password at startup, and nothing builds until `morsebeta` i
 in. `morsebeta` can't unlock FileVault (the script doesn't give it a secure token), so log
 in as `savi` as usual, then menu bar → Fast User Switching → **Morse Beta**, enter
 its password, and switch straight back to `savi`. The runner starts by itself when
-`morsebeta` logs in. Pushes made while it was down wait in the queue (only the newest one;
-see "Stopping or removing it").
+`morsebeta` logs in. A beta asked for while it was down waits in the queue (only the newest
+request; see "Stopping or removing it").
 
 ## How to tell a beta published
 
-- The run is green and its step **Publish only on opted-in main pushes** ran (a skipped
-  step shows a grey icon: the run was manual, or `MORSE_AUTO_BETA` isn't `enabled`).
+- The run is green, step **Publish the beta from main** included.
 - The prerelease is there:
 
   ```bash
@@ -142,9 +151,9 @@ Pause betas without unregistering, as `morsebeta`:
 cd ~/actions-runner-morse && ./svc.sh stop
 ```
 
-`./svc.sh start` resumes. While it's stopped, only the newest push waits in the queue
-(earlier ones are dropped, and their changes come with it), for up to 24 hours. After that,
-the next merge builds a beta again.
+`./svc.sh start` resumes. While it's stopped, a requested beta waits in the queue for up to
+24 hours (only the newest request; it builds whatever `main` was when it was asked for).
+Logging out of Morse Beta pauses it the same way.
 
 Remove it for good: on the Runners page, open the runner, **Remove**, and copy the removal
 token it shows. Then, as `morsebeta`:
@@ -258,11 +267,7 @@ What the script does, if you'd rather, or it fails somewhere. Top to bottom, onc
    name. `morsebeta` stays logged in behind you, and the runner keeps running. Logging out
    of `morsebeta` stops it.
 
-8. **Get the first beta.** Any push to `main` starts the job, and it waits up to 24 hours
-   for a runner. If the PR that moved betas here was merged in the last day, its run starts
-   by itself. Otherwise: **Actions → Morse beta**, the newest run from a push to `main`,
-   **Re-run all jobs**. Use a push run: **Run workflow** (manual) signs and notarizes but
-   never publishes. Then check it published (above).
+8. **Get a beta:** `just beta` ("Getting a beta", above).
 
 ## Adding a second Mac
 
@@ -279,6 +284,6 @@ For Savi's partner, or anyone else. Not done yet.
    privately; they paste it (it stays hidden). It expires in an hour and registers one
    runner. Then the same two steps: log into Morse Beta, switch back.
 4. Each job goes to whichever runner Mac is idle. To check the new one, stop the other for a
-   while (`./svc.sh stop`), re-run a push run, and check it published as above.
+   while (`./svc.sh stop`), run `just beta`, and check it published as above.
 
 Removing a Mac is "Stopping or removing it", plus its row out of the table.

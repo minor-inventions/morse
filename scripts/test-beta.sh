@@ -22,6 +22,7 @@ export GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main
 reject 0.4.0 --beta-sign
 GITHUB_REF=refs/heads/feature reject 0.4.0-beta.1 --beta-sign
 GITHUB_EVENT_NAME=pull_request_target reject 0.4.0-beta.1 --beta-sign
+GITHUB_EVENT_NAME=push reject 0.4.0-beta.1 --beta-archive
 GITHUB_REPOSITORY=other/morse reject 0.4.0-beta.1 --beta-archive
 GITHUB_SHA=wrong reject 0.4.0-beta.1 --beta-sign
 reject 0.4.0-beta.1 --dry-run --beta-sign

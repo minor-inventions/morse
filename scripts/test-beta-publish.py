@@ -26,8 +26,8 @@ class Publication(unittest.TestCase):
         self.folder = Path(tmp.name)
         (self.folder / "Morse.dmg").write_bytes(b"dmg")
         (self.folder / "appcast.xml").write_bytes(feed("221.1"))
-        self.env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="push",
-                        GITHUB_REPOSITORY="minor-inventions/morse", MORSE_AUTO_BETA="enabled")
+        self.env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
+                        GITHUB_REPOSITORY="minor-inventions/morse")
         self.calls = []
 
     def run_beta(self, previous=None, stable="61", fail_upload=False, concurrent=None):
@@ -65,9 +65,9 @@ class Publication(unittest.TestCase):
             self.assertEqual(self.calls[-2][:2], ("release", "create"))
             self.assertIn("PUT", self.calls[-1])
 
-    def test_test_runs_and_wrong_refs_cannot_publish(self):
-        for key, value in [("GITHUB_EVENT_NAME", "workflow_dispatch"), ("GITHUB_REF", "refs/heads/other"),
-                           ("MORSE_AUTO_BETA", ""), ("GITHUB_REPOSITORY", "other/morse")]:
+    def test_pushes_and_wrong_refs_cannot_publish(self):
+        for key, value in [("GITHUB_EVENT_NAME", "push"), ("GITHUB_EVENT_NAME", "pull_request_target"),
+                           ("GITHUB_REF", "refs/heads/other"), ("GITHUB_REPOSITORY", "other/morse")]:
             with patch.dict(self.env, {key: value}), self.assertRaises(ValueError):
                 self.run_beta()
         self.assertFalse(self.calls)

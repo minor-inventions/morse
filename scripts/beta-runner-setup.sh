@@ -7,8 +7,10 @@
 #
 #   scripts/beta-runner-setup.sh             set up what's missing
 #   scripts/beta-runner-setup.sh --check     say what's done and what isn't; changes nothing
+#                                            (asks for sudo, to look inside morsebeta's home)
 #   scripts/beta-runner-setup.sh --dry-run   print what it would run; no sudo, no downloads
 #   --name <runner name>                     default savis-macbook (another Mac: its own)
+#   --replace                                take over a runner of that name already on GitHub
 #
 # The registration token goes from your gh (or a hidden paste) straight to config.sh on its
 # standard input: never printed, never on a command line, never on disk.
@@ -30,12 +32,14 @@ runner_version=2.339.0 # the runner updates itself after this
 runner_sha=663c02b9a236af59c56083952e19e0e8a92db6118f6dd6bb57f65bb40085d1a0
 
 mode=setup
+replace=
 while (($#)); do
     case $1 in
         --check) mode=check ;;
         --dry-run) mode=dry-run ;;
         --name) runner_name=${2:?--name needs a runner name}; shift ;;
-        -h | --help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --replace) replace=--replace ;;
+        -h | --help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "beta-runner-setup: unknown option $1 (try --help)" >&2; exit 2 ;;
     esac
     shift
@@ -119,7 +123,7 @@ if [[ ! -d $home ]]; then
     if [[ $mode == check ]]; then
         todo "no home folder for $user" "Make $user's home folder (just beta-runner-setup)."
     else
-        run sudo createhomedir -c -u "$user" >/dev/null
+        run sudo createhomedir -c -u "$user"
     fi
 fi
 if [[ $mode == dry-run && ! -d $home ]] || { [[ -d $home ]] && (((8#$(stat -f %Lp "$home")) & 8#077)); }; then
@@ -189,7 +193,7 @@ fetch() { # url sha file
 }
 tool() { # name version url sha path-inside-the-zip
     local name=$1 version=$2 dir="$home/tools/$1-$2"
-    if peek sh -c '"$1" --version | grep -qF "$2"' _ "$home/bin/$name" "$version"; then
+    if peek sh -c '"$1" --version | grep -qwF "$2"' _ "$home/bin/$name" "$version"; then
         ok "$name $version in $home/bin"
     elif [[ $mode == check ]]; then
         todo "no $name $version for $user" "Install $name for $user (just beta-runner-setup)."
@@ -242,7 +246,8 @@ else
         ok "registration token from your gh"
     else
         token=
-        echo "  Your gh couldn't make a registration token: that needs admin on $repo (gh auth status)."
+        echo "  Your gh couldn't make a registration token. That needs gh signed in (gh auth status)"
+        echo "  as an admin of $repo."
         echo "  Get one instead: github.com/$repo → Settings → Actions → Runners → New self-hosted"
         echo "  runner. Copy the token from its Configure step (it lasts an hour)."
         printf '  Paste the token (it stays hidden): '
@@ -254,11 +259,13 @@ else
     # which the runner reads for --token), never onto a command line other users could see.
     if ! printf '%s\n' "$token" | as_runner bash -c \
         'IFS= read -r ACTIONS_RUNNER_INPUT_TOKEN && export ACTIONS_RUNNER_INPUT_TOKEN && cd "$1" &&
-         exec ./config.sh --unattended --replace --url "$2" --name "$3" --labels "$4" --work _work' \
-        _ "$runner" "https://github.com/$repo" "$runner_name" "$label"; then
+         exec ./config.sh --unattended $5 --url "$2" --name "$3" --labels "$4" --work _work' \
+        _ "$runner" "https://github.com/$repo" "$runner_name" "$label" "$replace"; then
         unset token
-        die "config.sh couldn't register the runner. If GitHub says repository runners aren't allowed: \
-minor-inventions → Settings → Actions → Runners, allow them for morse, then run this again."
+        die "config.sh couldn't register the runner. If a runner named $runner_name is already on \
+GitHub and it's this Mac's old one, run this again with --replace; if it's another Mac's, use \
+--name. If GitHub says repository runners aren't allowed: minor-inventions → Settings → \
+Actions → Runners, allow them for morse, then run this again."
     fi
     unset token
     ok "registered as $runner_name with the label $label"
@@ -277,10 +284,10 @@ else
     did "launchd agent installed"
 fi
 ac_sleep=$(pmset -g custom 2>/dev/null | awk '/^AC Power:/{ac=1; next} /^[^ ]/{ac=0} ac && $1=="sleep"{print $2}')
-if [[ ${ac_sleep:-0} == 0 ]]; then
+if [[ $ac_sleep == 0 ]]; then
     ok "doesn't sleep on power (displays can)"
 elif [[ $mode == check ]]; then
-    todo "sleeps after $ac_sleep minutes on power" "sudo pmset -c sleep 0"
+    todo "sleeps on power (${ac_sleep:-setting unreadable})" "sudo pmset -c sleep 0"
 else
     run sudo pmset -c sleep 0
     did "no longer sleeps on power; the display still does, and a closed lid still sleeps"
@@ -296,19 +303,18 @@ fi
 if ((${#left[@]})); then
     step "Still to do:"
     printf '  - %s\n' "${left[@]}"
-    exit 1
 fi
 [[ $mode == dry-run ]] && { step "Dry run: nothing changed."; exit 0; }
 if $running; then
-    step "Done. Betas build here. Check one published: docs/beta-runner.md."
+    ((${#left[@]})) && exit 1
+    step "Done. Betas build here: just beta. Check one published: docs/beta-runner.md."
     exit 0
 fi
-[[ $mode == check ]] && { step "Everything's set up, but nobody has logged into Morse Beta since the last restart."; }
-step "Two things left:"
+step "Then two things, by hand:"
 echo "  1. Menu bar → Fast User Switching (your name, at the top right) → Morse Beta. Enter its"
 echo "     password and skip the Apple Account, Siri and the rest. The runner starts by itself."
 echo "     No such menu? System Settings → Control Center → Fast User Switching → Show in Menu Bar."
 echo "  2. Menu bar → Fast User Switching → $(id -F 2>/dev/null || echo "$me"), to switch back."
 echo "     Don't log out of Morse Beta: that stops the runner."
-[[ $mode == check ]] && exit 1
+[[ $mode == check ]] || ((${#left[@]})) && exit 1
 exit 0
