@@ -97,6 +97,13 @@ guard AXIsProcessTrusted() else {
     print("This needs Accessibility (to press the key and read the field) for the app running it.")
     exit(1)
 }
+// The script presses Left ⌥; with any other dictation key every run comes back empty.
+guard let keys = UserDefaults(suiteName: "fyi.savi.morse")?.data(forKey: "dictateKeys"),
+    String(decoding: keys, as: UTF8.self).contains("\"leftOption\"")
+else {
+    print("Morse's dictation key here isn't Left ⌥, which this script presses. Set it in Morse's Settings → Shortcuts.")
+    exit(1)
+}
 
 @discardableResult
 func shell(_ path: String, _ args: [String]) -> String {

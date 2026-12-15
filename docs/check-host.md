@@ -102,10 +102,15 @@ microphone allowed, accessibility allowed".
 Here the live test gets Accessibility from your terminal. On the host there is none, so
 `.build/live-test` is signed (as `fyi.savi.morse.live-test`) and runs as its own launchd
 job, and macOS asks Accessibility of it. The first run on the host stops with "This needs
-Accessibility", before it presses anything. Once, on the host: System Settings → Privacy &
-Security → Accessibility, turn on `live-test` and `Morse`. If `live-test` isn't in the list,
-click +, press ⌘⇧G, paste `~/morse-check/worktree/.build/live-test` and choose it. The grant
-outlasts rebuilds because the signature stays the same.
+Accessibility", before it presses anything. Once, on the host (not this Mac, whose Settings
+look the same): System Settings → Privacy & Security → Accessibility, turn on `live-test`
+and `Morse`. If `live-test` isn't in the list, click +; in the file dialog type `~` (or press
+⌘⇧G), paste `~/morse-check/worktree/.build/live-test` and choose it. `.build` is hidden, so
+browsing to it needs ⌘⇧. first. The grant matches the driver's signature, not its build,
+so it outlasts rebuilds.
+
+The script presses Left ⌥, so Morse on the host needs that as its dictation key (Settings →
+Shortcuts). With any other key it stops and says so.
 
 `live-test-release` and `just scoreboard --live` stay on this Mac, so the scoreboard's
 numbers keep coming from one machine.
