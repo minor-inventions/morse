@@ -23,7 +23,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
         func body(content: Content) -> some View {
             content.task {
-                guard let folder = ProcessInfo.processInfo.environment["MORSE_SNAPSHOTS"] else { return }
+                guard let folder = WindowTrace.snapshotsFolder, !WindowTrace.on else { return }
                 await run(into: URL(fileURLWithPath: folder))
             }
         }
@@ -391,7 +391,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
     }
 
     extension View {
-        func snapshots(_ model: AppModel) -> some View { modifier(SnapshotDriver(model: model)) }
+        func snapshots(_ m: AppModel) -> some View { modifier(SnapshotDriver(model: m)).modifier(WindowTrace()) }
     }
 #else
     extension View {

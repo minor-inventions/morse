@@ -28,7 +28,7 @@ struct SettingsView: View {
         .navigationTitle(section.title)
         .toolbar(removing: .title)
         .frame(minWidth: 560, minHeight: 340)
-        .background(WindowStyle(frameName: "MorseSettingsPages"))
+        .background(WindowStyle())
     }
 }
 
