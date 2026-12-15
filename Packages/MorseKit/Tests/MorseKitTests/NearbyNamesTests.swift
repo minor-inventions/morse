@@ -2,17 +2,9 @@ import Foundation
 import MorseContext
 import MorseCore
 import MorsePipeline
-import MorseSpeech
 import Synchronization
 import Testing
 
-private struct Heard: SpeechToText {
-    let name = "Fake"
-    let text: String
-    func transcribe(_ samples: [Float]) async throws -> String { text }
-}
-
-private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
 private let terminal = FrontApp(name: "Terminal", bundleID: "com.apple.Terminal", pid: 1)
 private let notes = FrontApp(name: "Notes", bundleID: "com.apple.Notes", pid: 1)
 /// What a terminal might show while someone works on Morse.
@@ -94,16 +86,18 @@ private let screen = """
     @Test("Names on screen spell what was said, and the code-words stage does the rest")
     func pipeline() async throws {
         let context = Context(frontApp: terminal, words: NearbyNames.words(in: screen))
-        let result = try await Pipeline(speech: Heard(text: "fluid audio loads it and the speech to text protocol"))
-            .run(speech, context: context, mode: .dictate)
+        let result = try await Pipeline(
+            speech: FixedSpeech(text: "fluid audio loads it and the speech to text protocol")
+        )
+        .run(testTone, context: context, mode: .dictate)
         #expect(result.outcome == .paste("FluidAudio loads it and the SpeechToText protocol"))
     }
 
     @Test("In a prose app code words are left as said")
     func proseUntouched() async throws {
         let said = "open app model dot swift and the speech to text protocol"
-        let result = try await Pipeline(speech: Heard(text: said))
-            .run(speech, context: Context(frontApp: notes), mode: .dictate)
+        let result = try await Pipeline(speech: FixedSpeech(text: said))
+            .run(testTone, context: Context(frontApp: notes), mode: .dictate)
         #expect(result.outcome == .paste(said))
     }
 }

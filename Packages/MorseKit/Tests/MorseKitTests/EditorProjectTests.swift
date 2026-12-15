@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 import Testing
 
-@testable import MorseCodeWords
 @testable import MorseContext
 @testable import MorseCore
 @testable import MorsePipeline
@@ -192,18 +191,10 @@ private let repository = URL(fileURLWithPath: #filePath)
         return ProjectWords(scanner: scanner, freshFor: .seconds(600))
     }()
 
-    /// The text stages after the lookup, as `FileTailsTests` runs them.
-    private func written(_ text: String, names: WordList, in place: Place) -> String {
-        let spelled = WordList.starter.adding(names).revise(text)
-        let matched = NearMisses(names: names).apply(to: spelled, in: place)
-        let ruled = TextRules.standard.apply(to: matched, in: place)
-        return CodeWords.standard.apply(to: ruled, in: place).text
-    }
-
     @Test(
         "With this repo open in Cursor, VS Code or Xcode, \"open app modal dot switch\" is AppModel.swift",
         arguments: [cursor, vsCode, xcode])
-    func appModelInEditor(_ editor: FrontApp) async {
+    func appModelInEditor(_ editor: FrontApp) async throws {
         let open = EditorWindow(
             document: repository.appendingPathComponent("Packages/MorseKit/Sources/MorseCore/WordList.swift"),
             title: "WordList.swift — morse")
@@ -211,15 +202,21 @@ private let repository = URL(fileURLWithPath: #filePath)
         let context = await Context.lookUp(editor, with: lookup)
         #expect(context.place == .codeEditor)
         #expect(context.words.entries.contains { $0.written == "AppModel.swift" })
-        #expect(written("open app modal dot switch", names: context.words, in: context.place) == "open AppModel.swift")
-        #expect(written("open app model dot swift", names: context.words, in: context.place) == "open AppModel.swift")
+        #expect(
+            try await written("open app modal dot switch", names: context.words, in: context.place)
+                == "open AppModel.swift")
+        #expect(
+            try await written("open app model dot swift", names: context.words, in: context.place)
+                == "open AppModel.swift")
     }
 
     @Test("Before: an editor with no project gets no AppModel.swift from \"app modal dot switch\"")
-    func withoutProject() async {
+    func withoutProject() async throws {
         let context = await Context.lookUp(cursor, with: lookup(nil))
         #expect(context.words.entries.isEmpty)
-        #expect(written("open app modal dot switch", names: context.words, in: .codeEditor) != "open AppModel.swift")
+        #expect(
+            try await written("open app modal dot switch", names: context.words, in: .codeEditor)
+                != "open AppModel.swift")
     }
 }
 
@@ -247,10 +244,7 @@ private let repository = URL(fileURLWithPath: #filePath)
         #expect(ProjectScanner.mainRepository(of: folder) == ProjectScanner.mainRepository(of: repository))
         let context = await Context.lookUp(editor, with: lookup)
         for heard in ["open app model dot swift", "open app modal dot switch"] {
-            let spelled = WordList.starter.adding(context.words).revise(heard)
-            let matched = NearMisses(names: context.words).apply(to: spelled, in: context.place)
-            let ruled = TextRules.standard.apply(to: matched, in: context.place)
-            let text = CodeWords.standard.apply(to: ruled, in: context.place).text
+            let text = try await written(heard, names: context.words, in: context.place)
             print("live: \"\(heard)\" → \"\(text)\"")
             #expect(text == "open AppModel.swift")
         }

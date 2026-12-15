@@ -21,8 +21,7 @@ import Testing
     }
 
     @Test func speechIsLouderThanSilence() {
-        let tone = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
-        #expect(Audio.loudness(tone) > Audio.silence)
+        #expect(Audio.loudness(testTone) > Audio.silence)
     }
 
     @Test func padsShortClips() {

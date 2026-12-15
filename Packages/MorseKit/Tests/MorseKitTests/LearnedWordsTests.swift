@@ -1,6 +1,5 @@
 import Foundation
 import MorsePipeline
-import MorseSpeech
 import Testing
 
 @testable import MorseCore
@@ -14,17 +13,13 @@ import Testing
 
     @Test("An explicit literal fix protects spoken initials from the code rule on the next take")
     func literalInitials() async throws {
-        struct Speech: SpeechToText {
-            let name = "Scripted"
-            func transcribe(_ samples: [Float]) async -> String { "Review the p r" }
-        }
-
         let learned = LearnedWords(url: scratchFile())
         let folder = learned.url.deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: folder) }
         let words = WordFile(url: folder.appendingPathComponent("words.txt"))
         let pipeline = Pipeline(
-            speech: Speech(), starter: .starter, words: WordSources.user(words: words, learned: learned))
+            speech: FixedSpeech(text: "Review the p r"), starter: .starter,
+            words: WordSources.user(words: words, learned: learned))
         let samples = [Float](repeating: 0.1, count: Audio.shortest)
         let context = Context(place: .terminal)
         let first = try await pipeline.run(samples, context: context, mode: .dictate)

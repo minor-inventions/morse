@@ -46,7 +46,7 @@ import Testing
 
     @Test("Parakeet has no style rules: what it writes goes to the other stages as it is")
     func parakeetHasNone() {
-        #expect(FakeEngine(name: "Parakeet").style.rules.isEmpty)
+        #expect(FixedSpeech(name: "Parakeet", text: "").style.rules.isEmpty)
         #expect(!TextRules.cohere.rules.isEmpty)
     }
 }

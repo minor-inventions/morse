@@ -3,7 +3,6 @@ import Testing
 
 @testable import MorseCore
 @testable import MorsePipeline
-@testable import MorseSpeech
 
 /// docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md: how a request starts
 /// is the whole rule. Never what's focused, never the shape of the sentence.
@@ -49,11 +48,11 @@ import Testing
     // MARK: Through the pipeline
 
     private func run(_ reply: String, start: Route.Start, wake: Bool = false) async throws -> Outcome {
-        let pipeline = Pipeline(speech: RouteSpeech(reply: reply))
+        let pipeline = Pipeline(speech: FixedSpeech(text: reply))
         let edges = wake ? SpokenEdges(phrase: ["hey", "jarvis"]) : nil
         let routing = Routing(start: start)
         return try await pipeline.run(
-            tone, context: Context(place: .prose), mode: .dictate, edges: edges, routing: routing
+            testTone, context: Context(place: .prose), mode: .dictate, edges: edges, routing: routing
         ).outcome
     }
 
@@ -81,13 +80,3 @@ import Testing
         #expect(try await run("Ask.", start: .assistantKey) == .skip(.noWords))
     }
 }
-
-private actor RouteSpeech: SpeechToText {
-    nonisolated let name = "Fake"
-    let reply: String
-    init(reply: String) { self.reply = reply }
-    func transcribe(_ samples: [Float]) async throws -> String { reply }
-}
-
-/// One second of a quiet tone: loud enough to count as speech.
-private let tone = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }

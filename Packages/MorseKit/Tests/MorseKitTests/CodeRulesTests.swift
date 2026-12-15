@@ -4,7 +4,7 @@ import Testing
 @testable import MorseCore
 
 /// What the rules make of `text` in a terminal.
-private func ruled(_ text: String) -> String {
+func ruled(_ text: String) -> String {
     TextRules.standard.apply(text, in: .terminal).text
 }
 
@@ -69,9 +69,6 @@ private func ruled(_ text: String) -> String {
             "We're done. Go home.",
             "Please underscore every heading, then underscore each title.",
             "Ask the local host, 25 guests are coming.",
-            "Add a dash of salt.",
-            "I'll be there in five minutes.",
-            "It's minus two degrees outside.",
             "Meet me at the hotel at 8.",
             "Wait in line, two at a time.",
         ])

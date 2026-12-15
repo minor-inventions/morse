@@ -3,11 +3,6 @@ import Testing
 
 @testable import MorseCore
 
-/// What the rules make of `text` in a terminal.
-private func ruled(_ text: String) -> String {
-    TextRules.standard.apply(text, in: .terminal).text
-}
-
 @Suite struct SpokenRulesTests {
     @Test(
         "Said flags become flags",

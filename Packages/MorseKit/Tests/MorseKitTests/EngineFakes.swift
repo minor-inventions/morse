@@ -1,4 +1,15 @@
+import Foundation
 import MorseSpeech
+
+/// A one-second tone above the silence threshold.
+let testTone = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
+
+/// The caller supplies what the speech model heard.
+struct FixedSpeech: SpeechToText {
+    var name = "Fake"
+    let text: String
+    func transcribe(_ samples: [Float]) async -> String { text }
+}
 
 /// Gives its value out once, then holds nothing.
 actor Handover<Value: Sendable> {

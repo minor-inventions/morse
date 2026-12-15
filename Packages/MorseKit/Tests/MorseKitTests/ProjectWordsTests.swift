@@ -322,20 +322,12 @@ private struct Folder {
 
 // MARK: - The pipeline seam
 
-private struct Heard: SpeechToText {
-    let name = "Fake"
-    let text: String
-    func transcribe(_ samples: [Float]) async throws -> String { text }
-}
-
-private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
-
 @Suite struct ProjectWordsPipelineTests {
     @Test("The project's words spell what was said")
     func projectWordsApply() async throws {
         let project = SpokenForms.words(files: ["AppModel.swift"])
-        let result = try await Pipeline(speech: Heard(text: "open app model dot swift"))
-            .run(speech, context: Context(words: project), mode: .dictate)
+        let result = try await Pipeline(speech: FixedSpeech(text: "open app model dot swift"))
+            .run(testTone, context: Context(words: project), mode: .dictate)
         #expect(result.outcome == .paste("open AppModel.swift"))
     }
 
@@ -343,8 +335,8 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
     func userWordsWin() async throws {
         let project = WordList(entries: [.init(said: "app model", written: "AppModel")])
         let mine = WordList(entries: [.init(said: "app model", written: "app_model")])
-        let result = try await Pipeline(speech: Heard(text: "rename app model"), words: mine)
-            .run(speech, context: Context(words: project), mode: .dictate)
+        let result = try await Pipeline(speech: FixedSpeech(text: "rename app model"), words: mine)
+            .run(testTone, context: Context(words: project), mode: .dictate)
         #expect(result.outcome == .paste("rename app_model"))
     }
 
@@ -352,8 +344,8 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
     func layers() async throws {
         let starter = WordList(entries: [.init(said: "app model", written: "app model")])
         let project = WordList(entries: [.init(said: "app model", written: "AppModel")])
-        let pipeline = Pipeline(speech: Heard(text: "rename app model"), starter: starter)
-        let result = try await pipeline.run(speech, context: Context(words: project), mode: .dictate)
+        let pipeline = Pipeline(speech: FixedSpeech(text: "rename app model"), starter: starter)
+        let result = try await pipeline.run(testTone, context: Context(words: project), mode: .dictate)
         #expect(result.outcome == .paste("rename AppModel"))
     }
 
@@ -362,7 +354,7 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         func plain(_ prefix: String, _ count: Int) -> WordList {
             WordList(entries: (0..<count).map { .init(said: "\(prefix) term\($0)", written: "\(prefix)\($0)") })
         }
-        let pipeline = Pipeline(speech: Heard(text: ""), starter: plain("starter", 300), words: plain("mine", 10))
+        let pipeline = Pipeline(speech: FixedSpeech(text: ""), starter: plain("starter", 300), words: plain("mine", 10))
         let terms = ParakeetSpeech.boostTerms(for: pipeline.words(for: Context(words: plain("project", 90))))
         #expect(terms.count == 100)
         #expect(terms.filter { $0.hasPrefix("mine") }.count == 10)
@@ -371,8 +363,8 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
 
     @Test("No project, dictation as before")
     func noProject() async throws {
-        let result = try await Pipeline(speech: Heard(text: "open app model dot swift"))
-            .run(speech, context: Context(), mode: .dictate)
+        let result = try await Pipeline(speech: FixedSpeech(text: "open app model dot swift"))
+            .run(testTone, context: Context(), mode: .dictate)
         #expect(result.outcome == .paste("open app model dot swift"))
     }
 }

@@ -4,7 +4,6 @@ import Testing
 
 @testable import MorseModels
 @testable import MorsePipeline
-@testable import MorseSpeech
 
 /// Keep the pipeline and its child tasks on a concurrent queue while measuring their
 /// deadlines. Full-project scans can otherwise occupy every cooperative worker for
@@ -148,15 +147,8 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
     }
 }
 
-/// One second of a quiet tone: loud enough to count as speech.
-private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
-
-private struct Heard: SpeechToText {
-    let name = "Fake"
-    func transcribe(_ samples: [Float]) async throws -> String { "so um we should ship it" }
-}
-
 @Suite struct PipelineBackupTests {
+    private let speech = FixedSpeech(text: "so um we should ship it")
     private let stuckThenFast = [
         Scripted.Step(writes: nil, ends: .seconds(5), result: .success("We should ship it.")),
         Scripted.Step(writes: .milliseconds(10), ends: .milliseconds(30), result: .success("We should ship it.")),
@@ -164,14 +156,15 @@ private struct Heard: SpeechToText {
 
     private func runCleanup(_ pipeline: Pipeline) async throws -> Dictation {
         try await withTaskExecutorPreference(TimerTestExecutor()) {
-            try await pipeline.run(speech, context: Context(), mode: .clean)
+            try await pipeline.run(testTone, context: Context(), mode: .clean)
         }
     }
 
     @Test("The pipeline sends a backup to a cloud model that's slow to start, and reports it")
     func pipelineBacksUp() async throws {
         let model = Scripted(stuckThenFast)
-        let pipeline = Pipeline(speech: Heard(), cleanup: model, cleanupBackupAfter: .milliseconds(50))
+        let pipeline = Pipeline(
+            speech: speech, cleanup: model, cleanupBackupAfter: .milliseconds(50))
         let result = try await runCleanup(pipeline)
         #expect(result.outcome == .paste("We should ship it."))
         guard case .cleaned(let took, let run) = result.cleanup else {
@@ -189,7 +182,8 @@ private struct Heard: SpeechToText {
         let model = Scripted(
             [.init(writes: .milliseconds(200), ends: .milliseconds(250), result: .success("We should ship it."))],
             allowsBackup: false)
-        let pipeline = Pipeline(speech: Heard(), cleanup: model, cleanupBackupAfter: .milliseconds(50))
+        let pipeline = Pipeline(
+            speech: speech, cleanup: model, cleanupBackupAfter: .milliseconds(50))
         let result = try await runCleanup(pipeline)
         #expect(result.outcome == .paste("We should ship it."))
         #expect(model.requests == 1)
@@ -201,7 +195,8 @@ private struct Heard: SpeechToText {
         let pipeline = Pipeline(
             // A wide gap between the backup (20 ms) and the limit (1 s), so a Mac busy with
             // other builds still sends the backup before the limit ends the wait.
-            speech: Heard(), cleanup: model, cleanupTimeout: .seconds(1), cleanupBackupAfter: .milliseconds(20))
+            speech: speech, cleanup: model, cleanupTimeout: .seconds(1),
+            cleanupBackupAfter: .milliseconds(20))
         let result = try await runCleanup(pipeline)
         #expect(result.outcome == .paste("so um we should ship it"))
         #expect(result.cleanup == .failed(.timeout))

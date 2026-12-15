@@ -100,8 +100,7 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
             codeWords: [])
         prompt.pauseAfter = "how do I"
         prompt.cleanup = "clean"
-        let voice = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
-        try recordings.save(voice, for: prompt, place: "prose")
+        try recordings.save(testTone, for: prompt, place: "prose")
 
         let set = try recordings.load()
         #expect(set.place == "prose")
