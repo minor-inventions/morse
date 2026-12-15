@@ -29,7 +29,7 @@ import Testing
         // A plain sleep: Task.sleep may oversleep past 1.0 s and hide the bug.
         let heard = try await offTheTaskThreads {
             try recorder.start(from: PlayedAudio(tone))
-            usleep(955_000)
+            usleep(955_000)  // timing-ok: oversleeping only hides the bug, never fails the test
             return recorder.stop()
         }
         let wanted = Int(0.95 * Double(Audio.sampleRate))
@@ -39,11 +39,13 @@ import Testing
         #expect(Audio.loudness(end) > 0.05)
     }
 
-    @Test("Stop waits for the last chunk no longer than it takes to come")
+    @Test(
+        "Stop waits for the last chunk no longer than it takes to come",
+        .needsRealMac("a time budget on real-time audio"))
     func stopWaitsBriefly() async throws {
         let recorder = Recorder()
         try recorder.start(from: PlayedAudio(tone(2)))
-        try await Task.sleep(for: .milliseconds(430))
+        try await Task.sleep(for: .milliseconds(430))  // timing-ok: lets real-time audio play into the recorder
         let took = try await offTheTaskThreads {
             let started = ContinuousClock.now
             _ = recorder.stop()

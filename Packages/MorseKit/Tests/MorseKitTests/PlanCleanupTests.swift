@@ -119,7 +119,8 @@ import Testing
         let cleanup = settings.cleanup.makeCleanup(allowed: { settings.cleanup.enabled })
         let task = Task { try await cleanup.clean("synthetic") }
         let watchdog = Task {
-            try await Task.sleep(for: .seconds(3))
+            // timing-ok: only rescues a stuck renewal. The test waits for events on both paths.
+            try await Task.sleep(for: .seconds(60))
             Issue.record("A cancelled cleanup waited for a shared credential renewal")
             http.started.continuation.finish()
             http.resume.continuation.finish()

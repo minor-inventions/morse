@@ -37,15 +37,17 @@ import Testing
     func gradualResize() async throws {
         let canvas = FakeCanvas()
         let world = MarkStageTests.World()
-        let stage = MarkStageTests().stage(canvas, world)
+        let clock = ManualClock()
+        let stage = MarkStageTests.stage(canvas, world, clock: clock)
         stage.show([.draw(MarkStageTests.a)])
         world.window?.origin.x += 10
         world.window?.size.width += 2
-        for _ in 0..<500 where canvas.calls.count == 1 { try await Task.sleep(for: .milliseconds(5)) }
+        try await windowCheck(clock)
+        try await waitForDrawing { canvas.calls.count == 2 }
         try #require(stage.shown.first?.rect == MarkStageTests.a.rect.offsetBy(dx: 10, dy: 0))
         world.window?.size.width += 2
-        for _ in 0..<500 where canvas.calls.count == 2 { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(stage.shown.isEmpty)
+        try await windowCheck(clock)
+        try await waitForDrawing { stage.shown.isEmpty }
     }
 
     @Test("Split offers never enter speech or conversation and can never run an action", arguments: [true, false])
@@ -166,13 +168,18 @@ import Testing
     func holdMark() async throws {
         let canvas = FakeCanvas()
         let world = MarkStageTests.World()
-        let stage = MarkStageTests().stage(canvas, world, linger: .milliseconds(10))
+        let clock = ManualClock()
+        let stage = MarkStageTests.stage(canvas, world, linger: .milliseconds(10), clock: clock)
         stage.show([.draw(MarkStageTests.a)])
         stage.finish()
         stage.hold()
-        try await Task.sleep(for: .milliseconds(60))
+        // Well past the linger, three window checks later: still up, and only the check waits.
+        for _ in 0..<3 { try await windowCheck(clock) }
+        try await clock.waitForTimers(1)
         #expect(stage.shown == [MarkStageTests.a])
+        #expect(clock.waiting == 1)
         world.allowed = false
+        try await windowCheck(clock)
         try await waitForDrawing { stage.shown.isEmpty }
     }
 
@@ -180,15 +187,16 @@ import Testing
     func moveWhileWaiting() async throws {
         let canvas = FakeCanvas()
         let world = MarkStageTests.World()
-        let stage = MarkStageTests().stage(canvas, world)
+        let clock = ManualClock()
+        let stage = MarkStageTests.stage(canvas, world, clock: clock)
         stage.hold()
         stage.show([.draw(MarkStageTests.a)])
         stage.finish()
-        // Waited for, not slept for: the stage checks the window on a timer, which a busy
-        // Mac at background priority can run late.
         world.window = MarkStageTests.window.offsetBy(dx: 75, dy: 120)
+        try await windowCheck(clock)
         try await waitForDrawing { stage.shown.first?.rect == MarkStageTests.a.rect.offsetBy(dx: 75, dy: 120) }
         world.window = MarkStageTests.window.insetBy(dx: 75, dy: 50)
+        try await windowCheck(clock)
         try await waitForDrawing { stage.shown.isEmpty }
     }
 
@@ -196,14 +204,22 @@ import Testing
     func ordinaryMark() async throws {
         let canvas = FakeCanvas()
         let world = MarkStageTests.World()
-        let stage = MarkStageTests().stage(canvas, world)
+        let clock = ManualClock()
+        let stage = MarkStageTests.stage(canvas, world, clock: clock)
         stage.show([.draw(MarkStageTests.a)])
         world.window = MarkStageTests.window.insetBy(dx: 40, dy: 40)
+        try await windowCheck(clock)
         try await waitForDrawing { stage.shown.isEmpty }
         world.window = MarkStageTests.window
         stage.show([.draw(MarkStageTests.b)])
         stage.invalidate()
         stage.show([.draw(MarkStageTests.a)])
         #expect(stage.shown.isEmpty)
+    }
+
+    /// Runs the stage's next window check (every 20 ms in these tests) on the test's clock.
+    private func windowCheck(_ clock: ManualClock) async throws {
+        try await clock.waitForTimers(1)
+        clock.advance(by: .milliseconds(20))
     }
 }

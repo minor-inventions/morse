@@ -136,13 +136,17 @@ public struct Pipeline: Sendable {
     public let skipsCleanText: Bool
     /// Match near misses of the context's real names. Off for `just eval --no-near-misses`.
     public let nearMisses: Bool
+    /// Times the cleanup's backup and limit. Always `.real` in the app; tests move theirs by hand.
+    let sleeper: any Sleeper
 
     public init(
         speech: any SpeechToText, starter: WordList = .empty, words: any WordSource = WordList.empty,
         cleanup: (any Cleanup)? = nil, cleanupTimeout: Duration = .seconds(4),
         cleanupBackupAfter: Duration? = Self.backupAfter, rules: TextRules = .standard,
-        codeWords: TextRules = CodeWords.standard, skipsCleanText: Bool = true, nearMisses: Bool = true
+        codeWords: TextRules = CodeWords.standard, skipsCleanText: Bool = true, nearMisses: Bool = true,
+        sleeper: any Sleeper = .real
     ) {
+        self.sleeper = sleeper
         self.nearMisses = nearMisses
         self.speech = speech
         self.starter = starter
@@ -309,8 +313,9 @@ public struct Pipeline: Sendable {
         let started = ContinuousClock.now
         do {
             let backupAfter = cleanup.allowsBackup ? cleanupBackupAfter : nil
-            let (reply, run) = try await withTimeout(cleanupTimeout) {
-                try await cleanup.clean(text, backupAfter: backupAfter, backupSent: backupSent)
+            let sleeper = sleeper
+            let (reply, run) = try await withTimeout(cleanupTimeout, sleeper) {
+                try await cleanup.clean(text, backupAfter: backupAfter, backupSent: backupSent, sleeper: sleeper)
             }
             let cleaned = Self.trimmed(reply)
             guard !cleaned.isEmpty, !Self.adds(cleaned, to: text), !Self.addsHidden(cleaned, to: text) else {
@@ -380,12 +385,12 @@ public struct Pipeline: Sendable {
 
 /// Runs `work`, or throws `CleanupError.timeout` once `limit` passes.
 private func withTimeout<T: Sendable>(
-    _ limit: Duration, _ work: @escaping @Sendable () async throws -> T
+    _ limit: Duration, _ sleeper: any Sleeper, _ work: @escaping @Sendable () async throws -> T
 ) async throws -> T {
     try await withThrowingTaskGroup(of: T.self) { group in
         group.addTask(operation: work)
         group.addTask {
-            try await Task.sleep(for: limit)
+            try await sleeper.sleep(for: limit)
             throw CleanupError.timeout
         }
         defer { group.cancelAll() }

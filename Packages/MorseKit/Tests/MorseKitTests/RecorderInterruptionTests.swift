@@ -40,6 +40,7 @@ private final class SyntheticMic: AudioSource {
         let mic = SyntheticMic([])
         try recorder.start(from: mic)
         let opened = mach_absolute_time()
+        // timing-ok: counts come from the real time elapsed, so a late wake can't fail it
         try await Task.sleep(for: .milliseconds(1300))
         let now = mach_absolute_time()
         // Both batches end now. One covers only the final 300 ms, the other

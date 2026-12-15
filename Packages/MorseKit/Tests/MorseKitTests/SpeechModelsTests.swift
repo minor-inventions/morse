@@ -191,7 +191,8 @@ import Testing
         let picking = Task { await models.choose(.verbatim) }
         await loader.waitUntilStarted(.verbatim)
         await loader.release(.clean)
-        try await Task.sleep(for: .milliseconds(50))  // a premature return from start() would happen here
+        // timing-ok: absence check, can't fail falsely (a premature return from start() would happen here)
+        try await Task.sleep(for: .milliseconds(50))
         await loader.release(.verbatim)
 
         #expect(await launching.value == "Parakeet Verbatim")

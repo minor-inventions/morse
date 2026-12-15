@@ -40,6 +40,7 @@ extension BoardCanvas {
 public final class BoardStage: Board {
     private let canvas: any BoardCanvas
     private let linger: Duration
+    private let sleeper: any Sleeper
     private var leaving: Task<Void, Never>?
     /// Speaking has ended: a step still on its way is drawn, then leaves on time too.
     private var spoken = false
@@ -51,9 +52,10 @@ public final class BoardStage: Board {
     /// A conversation is open: speaking ending doesn't take the board away.
     public private(set) var holding = false
 
-    public init(canvas: any BoardCanvas, linger: Duration = BoardMotion.linger) {
+    public init(canvas: any BoardCanvas, linger: Duration = BoardMotion.linger, sleeper: any Sleeper = .real) {
         self.canvas = canvas
         self.linger = linger
+        self.sleeper = sleeper
     }
 
     public func show(_ step: Visual.Step) {
@@ -86,8 +88,9 @@ public final class BoardStage: Board {
         leaving?.cancel()
         guard layout != nil, !holding else { return }
         let linger = linger
+        let sleeper = sleeper
         leaving = Task { [weak self] in
-            try? await Task.sleep(for: linger)
+            try? await sleeper.sleep(for: linger)
             guard !Task.isCancelled, let self else { return }
             self.layout = nil
             self.frames = []

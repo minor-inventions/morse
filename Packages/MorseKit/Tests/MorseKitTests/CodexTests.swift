@@ -131,7 +131,7 @@ struct CodexTests {
         let pending = Task { try await cli.client.propose(request, model: "demo") }
         defer { pending.cancel() }
         for _ in 0..<1000 where (try? cli.input.contains("turn/start")) != true {
-            try await Task.sleep(for: .milliseconds(5))
+            try await Task.sleep(for: .milliseconds(5))  // timing-ok: polls for a condition, capped
         }
         try #require(try cli.input.contains("turn/start"))
         let models = try await cli.client.models()

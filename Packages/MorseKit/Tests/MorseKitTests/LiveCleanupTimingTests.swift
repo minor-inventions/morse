@@ -61,7 +61,7 @@ struct LiveCleanupTimingTests {
         for i in 1...n {
             let (name, text) = Self.texts[i % 2]
             try await probe.time(Self.request(key, "gpt-6-luna", text, ["reasoning_effort": "none"]), "spread \(name)")
-            try await Task.sleep(for: .seconds(2))
+            try await Task.sleep(for: .seconds(2))  // timing-ok: live timing run, opt-in
         }
     }
 
@@ -69,7 +69,7 @@ struct LiveCleanupTimingTests {
         let key = try key()
         let probe = Probe()
         for gap in [0, 5, 20, 45, 90, 130] {
-            try await Task.sleep(for: .seconds(gap))
+            try await Task.sleep(for: .seconds(gap))  // timing-ok: live timing run, opt-in
             try await probe.time(
                 Self.request(key, "gpt-6-luna", Self.medium, ["reasoning_effort": "none"]), "after \(gap)s quiet")
         }
@@ -103,7 +103,7 @@ struct LiveCleanupTimingTests {
                 note = "first text \(run.firstText?.milliseconds ?? -1), backup \(run.backup)"
             }
             print("\(before ? "before" : "after") \(name) \(started.duration(to: .now).milliseconds) ms \(note)")
-            try await Task.sleep(for: .milliseconds(1500))
+            try await Task.sleep(for: .milliseconds(1500))  // timing-ok: live timing run, opt-in
         }
     }
 
@@ -164,7 +164,8 @@ private final class Probe: NSObject, URLSessionTaskDelegate, @unchecked Sendable
             print("\(label): HTTP \(status) \(body.prefix(200))")
             return
         }
-        try await Task.sleep(for: .milliseconds(50))  // metrics arrive just after the body
+        // timing-ok: live timing run, opt-in (metrics arrive just after the body)
+        try await Task.sleep(for: .milliseconds(50))
         let m = metrics
         func ms(_ a: Date?, _ b: Date?) -> String {
             guard let a, let b else { return "-" }

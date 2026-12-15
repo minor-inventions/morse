@@ -2,7 +2,7 @@
 
 Morse shares design tokens in `App/Look.swift` and components in `App/LookParts.swift`.
 The [window](../adr/0074-one-glass-morse-window-for-history-and-settings.md)
-and [typeface](../adr/0076-use-allo-throughout-morse.md) decisions update the
+and [typeface](../adr/0078-use-allo-throughout-morse.md) decisions update the
 [original design system](../adr/0061-one-design-system-tokens-and-shared-parts-in-loo.md).
 The [December 2026 audit](https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7)
 is private to Savi.

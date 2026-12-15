@@ -115,6 +115,7 @@ final class FakeServer: Sendable {
             "HTTP/1.1 \(status) \(reason)\r\nContent-Type: \(type)\r\n\(chunked)Connection: close\r\n\r\n",
             on: connection)
         for piece in pieces {
+            // timing-ok: paces the fake server's reply
             if piece.after > .zero { try? await Task.sleep(for: piece.after) }
             if body.chunked {
                 send(String(piece.data.count, radix: 16) + "\r\n", on: connection)
@@ -126,7 +127,7 @@ final class FakeServer: Sendable {
         }
         if body.cutOff {
             // Dropped, not closed: the connection is reset mid-reply.
-            try? await Task.sleep(for: .milliseconds(20))
+            try? await Task.sleep(for: .milliseconds(20))  // timing-ok: paces the fake server's reply
             return connection.forceCancel()
         }
         if body.chunked { send("0\r\n\r\n", on: connection) }

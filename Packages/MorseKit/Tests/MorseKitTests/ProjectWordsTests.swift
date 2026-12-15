@@ -377,22 +377,24 @@ import Testing
     }
 
     @Test("A lookup still running after the limit is given up on, not waited for")
-    func slowLookupSkipped() async {
-        await Task(priority: .userInitiated) {
-            let slow = Task<Context, Never> {
-                try? await Task.sleep(for: .seconds(5))
-                return Context()
-            }
-            defer { slow.cancel() }
-            let started = ContinuousClock.now
-            #expect(await Context.ready(slow, within: .milliseconds(20)) == nil)
-            #expect(started.duration(to: .now) < .seconds(3))
-        }.value
+    func slowLookupSkipped() async throws {
+        let clock = ManualClock()
+        let slow = Task<Context, Never> {
+            try? await clock.sleep(for: .seconds(5))
+            return Context()
+        }
+        defer { slow.cancel() }
+        let ready = Task { await Context.ready(slow, within: .milliseconds(20), sleeper: clock) }
+        try await clock.waitForTimers(2)  // the lookup and the limit
+        clock.advance(by: .milliseconds(20))
+        #expect(await ready.value == nil)
     }
 
     @Test("A finished lookup is used")
     func readyLookupUsed() async {
         let words = WordList(entries: [.init(said: "app model", written: "AppModel")])
-        #expect(await Context.ready(Task { Context(words: words) }, within: .seconds(1))?.words == words)
+        // The clock never moves, so the limit can't win however slow the Mac is.
+        let ready = await Context.ready(Task { Context(words: words) }, within: .seconds(1), sleeper: ManualClock())
+        #expect(ready?.words == words)
     }
 }

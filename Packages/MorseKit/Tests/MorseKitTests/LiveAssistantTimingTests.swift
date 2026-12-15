@@ -120,7 +120,7 @@ struct LiveAssistantTimingTests {
         for run in 0..<runs {
             for offset in 0..<variants.count {
                 let (name, keep, canvas) = variants[(run + offset) % variants.count]
-                try await Task.sleep(for: .seconds(1.5))
+                try await Task.sleep(for: .seconds(1.5))  // timing-ok: live timing run, opt-in
                 let timing = try await Self.time(session, request(question(run, picture: keep, canvas: canvas)))
                 print("\(name)  \(timing)")
                 times[name, default: []].append(timing)
@@ -163,7 +163,7 @@ struct LiveAssistantTimingTests {
         var busted: [Timing] = []
         for pair in 0..<pairs {
             for bust in pair % 2 == 0 ? [false, true] : [true, false] {
-                try await Task.sleep(for: .seconds(2))
+                try await Task.sleep(for: .seconds(2))  // timing-ok: live timing run, opt-in
                 let timing = try await Self.time(session, request(Self.question(pair, picture: picture), bust))
                 print("\(label) \(bust ? "nothing cached" : "as built")  \(timing)")
                 if bust { busted.append(timing) } else { cached.append(timing) }
@@ -254,6 +254,7 @@ struct LiveAssistantTimingTests {
         if status != 200 { Issue.record("HTTP \(status): \(error.prefix(300))") }
         timing.firstToken =
             first.map { Int($0.components.seconds * 1000 + $0.components.attoseconds / 1_000_000_000_000_000) } ?? -1
+        // timing-ok: live timing run, opt-in
         for _ in 0..<50 where metrics.value == nil { try await Task.sleep(for: .milliseconds(10)) }
         if let transaction = metrics.value?.transactionMetrics.last {
             timing.bodyBytes = Int(transaction.countOfRequestBodyBytesSent)

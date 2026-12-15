@@ -10,7 +10,7 @@ related: [0002, 0028, 0036, 0072]
 code: [App/Look.swift, App/Fonts/, App/Info.plist, App/HistoryRow.swift, App/StatusView.swift, App/Control/, Packages/MorseKit/Sources/MorseOverlay/, project.yml, docs/design/system.md]
 ---
 
-# 76. Use Allo throughout Morse
+# 78. Use Allo throughout Morse
 
 **Context.** The system typeface was part of [the original design system](0061-one-design-system-tokens-and-shared-parts-in-loo.md).
 In a 780 pt window, Allo took two lines for the first sample dictation where

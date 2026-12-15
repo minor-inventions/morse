@@ -72,7 +72,7 @@ explains model selection, ChatGPT sign-in and how Morse keeps accounts separate.
 covers plan cleanup, local models, downloads and sign-in checks.
 [One glass window](adr/0074-one-glass-morse-window-for-history-and-settings.md)
 covers Settings, the sidebar and the menu bar commands.
-[Allo in Morse](adr/0076-use-allo-throughout-morse.md) covers the bundled
+[Allo in Morse](adr/0078-use-allo-throughout-morse.md) covers the bundled
 fonts and how dictations preserve typed characters.
 The [Antigravity proposal](adr/0053-ask-an-installed-antigravity-agent-by-voice.md)
 explains which text goes to the CLI and how its history differs from Morse history.

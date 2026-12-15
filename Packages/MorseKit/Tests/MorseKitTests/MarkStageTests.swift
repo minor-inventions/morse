@@ -33,10 +33,19 @@ final class FakeCanvas: Canvas {
         var allowed = true
     }
 
+    /// Its linger and window checks run on `clock`, which only the test moves (ADR 0076).
+    let clock = ManualClock()
+
     func stage(_ canvas: FakeCanvas, _ world: World = World(), linger: Duration = .milliseconds(60)) -> MarkStage {
+        Self.stage(canvas, world, linger: linger, clock: clock)
+    }
+
+    static func stage(
+        _ canvas: FakeCanvas, _ world: World = World(), linger: Duration = .milliseconds(60), clock: ManualClock
+    ) -> MarkStage {
         MarkStage(
             canvas: canvas, window: Self.window, windowNow: { world.window }, allowed: { world.allowed },
-            linger: linger, check: .milliseconds(20))
+            linger: linger, check: .milliseconds(20), sleeper: clock)
     }
 
     @Test("One mark per sentence, and a new one replaces the last")
@@ -57,9 +66,13 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas, linger: .milliseconds(150))
         stage.show([.draw(Self.a)])
         stage.finish()
-        try await Task.sleep(for: .milliseconds(50))
+        try await clock.waitForTimers(2)  // the window check and the linger
+        clock.advance(by: .milliseconds(149))
+        // The window check ran and is waiting again; the linger isn't over.
+        try await clock.waitForTimers(2)
         #expect(canvas.calls == [.draw([Self.a])])
-        try await waitForDrawing(waitMilliseconds: 400) { canvas.calls.count > 1 }
+        clock.advance(by: .milliseconds(1))
+        try await waitForDrawing { canvas.calls.count > 1 }
         #expect(canvas.calls == [.draw([Self.a]), .fade])
         #expect(stage.shown.isEmpty)
     }
@@ -70,7 +83,9 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas)
         stage.finish()
         stage.show([.draw(Self.a)])
-        try await waitForDrawing(waitMilliseconds: 400) { canvas.calls.count > 1 }
+        try await clock.waitForTimers(2)  // the window check and the linger
+        clock.advance(by: .milliseconds(60))
+        try await waitForDrawing { canvas.calls.count > 1 }
         #expect(canvas.calls == [.draw([Self.a]), .fade])
     }
 
@@ -80,9 +95,12 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas)
         stage.show([.draw(Self.a)])
         stage.finish()
+        try await clock.waitForTimers(2)  // the window check and the linger
         stage.clear()
         #expect(canvas.calls == [.draw([Self.a]), .clear])
-        try await Task.sleep(for: .milliseconds(300))
+        // Both timers were cancelled, so nothing is left to fire, however long it's been.
+        #expect(clock.waiting == 0)
+        clock.advance(by: .seconds(10))
         #expect(canvas.calls == [.draw([Self.a]), .clear])
     }
 
@@ -117,7 +135,9 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas, world)
         stage.show([.draw(Self.a)])
         world.allowed = false
-        try await waitForDrawing(waitMilliseconds: 200) { canvas.calls.count > 1 }
+        try await clock.waitForTimers(1)  // the window check
+        clock.advance(by: .milliseconds(20))
+        try await waitForDrawing { canvas.calls.count > 1 }
         #expect(canvas.calls == [.draw([Self.a]), .clear])
     }
 
@@ -128,9 +148,12 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas, world)
         stage.show([.draw(Self.a)])
         stage.finish()
+        try await clock.waitForTimers(2)  // the window check and the linger
         world.window = nil
         stage.show([.draw(Self.b)])
-        try await Task.sleep(for: .milliseconds(400))
+        // Both timers were cancelled: nothing is left to fire.
+        #expect(clock.waiting == 0)
+        clock.advance(by: .seconds(10))
         #expect(canvas.calls == [.draw([Self.a]), .clear])
     }
 
@@ -183,7 +206,7 @@ final class FakeDrawing: Drawing {
         let running = Task { await turn.run(Question(text: "How do I share this?", screen: Self.screen)) }
         try await waitForDrawing { drawing.calls.count == 1 }
         // The first sentence is playing: only its mark is up, though all are queued.
-        try await Task.sleep(for: .milliseconds(50))
+        try await waitForDrawing { ears.said.withLock { $0 }.count == 3 }
         #expect(drawing.calls == [.show([.draw(Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20)))])])
         output.next()
         try await waitForDrawing { drawing.calls.count == 2 }
@@ -213,7 +236,7 @@ final class FakeDrawing: Drawing {
         #expect(answer.stopped)
         output.next()
         try await waitForDrawing { drawing.calls.contains(.clear) }
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(300))  // timing-ok: absence check, can't fail falsely
         #expect(drawing.calls.last == .clear)
         #expect(!drawing.calls.contains(.finish))
     }
@@ -222,14 +245,16 @@ final class FakeDrawing: Drawing {
     func trailingMarkInOrder() async throws {
         let drawing = FakeDrawing()
         let output = Queue()
+        let ears = Ears()
         let turn = AssistantTurn(
-            assistant: Writer(pieces: ["Open the menu. ", "Then choose Export. [[circle 2]]"]), voice: Ears(),
+            assistant: Writer(pieces: ["Open the menu. ", "Then choose Export. [[circle 2]]"]), voice: ears,
             output: output, provider: "Fake", drawing: drawing)
         let running = Task { await turn.run(Question(text: "How?", screen: Self.screen)) }
-        try await Task.sleep(for: .milliseconds(150))
+        // Both sentences, and so the trailing mark, have been read: still nothing drawn.
+        try await waitForDrawing { ears.said.withLock { $0 }.count == 2 }
         #expect(drawing.calls.isEmpty)
         output.next()
-        try await Task.sleep(for: .milliseconds(50))
+        try await Task.sleep(for: .milliseconds(50))  // timing-ok: absence check, can't fail falsely
         #expect(drawing.calls.isEmpty)
         output.next()
         _ = await running.value
@@ -237,11 +262,11 @@ final class FakeDrawing: Drawing {
         #expect(drawing.calls.first == .show([.draw(Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20)))]))
     }
 
-    /// Finds anything, after `delay`.
+    /// Finds anything, after `delay`. Nothing races it: the sentence plays until the test says.
     struct SlowResolver: Resolver {
         let delay: Duration
         func locate(_ reference: Reference, in scene: MorseLocator.Scene) async -> Located? {
-            try? await Task.sleep(for: delay)
+            try? await Task.sleep(for: delay)  // timing-ok: a lookup that takes a while; nothing races it
             return Located(CGRect(x: 10, y: 10, width: 40, height: 20), confidence: 1, resolver: "slow")
         }
     }
@@ -251,7 +276,9 @@ final class FakeDrawing: Drawing {
     struct GatedResolver: Resolver {
         let gate: Gate
         func locate(_ reference: Reference, in scene: MorseLocator.Scene) async -> Located? {
-            while !gate.isOpen.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(5)) }
+            while !gate.isOpen.withLock({ $0 }) {
+                try? await Task.sleep(for: .milliseconds(5))  // timing-ok: polls for the gate
+            }
             return Located(CGRect(x: 10, y: 10, width: 40, height: 20), confidence: 1, resolver: "gated")
         }
     }
@@ -302,11 +329,12 @@ final class FakeDrawing: Drawing {
     func notSure() async throws {
         let drawing = FakeDrawing()
         let output = Queue()
+        let ears = Ears()
         let turn = AssistantTurn(
-            assistant: Writer(pieces: [#"It's the [[circle "Print button"]]Print button."#]), voice: Ears(),
+            assistant: Writer(pieces: [#"It's the [[circle "Print button"]]Print button."#]), voice: ears,
             output: output, provider: "Fake", drawing: drawing)
         let running = Task { await turn.run(Question(text: "Where?", screen: Self.screen)) }
-        try await Task.sleep(for: .milliseconds(80))
+        try await waitForDrawing { !ears.said.withLock { $0 }.isEmpty }
         output.next()
         let answer = await running.value
         #expect(!drawing.calls.contains { if case .show = $0 { true } else { false } })

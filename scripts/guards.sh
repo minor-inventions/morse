@@ -24,8 +24,15 @@
 #    hosted label on its own line (xcode-27, ubuntu-latest): not `self-hosted`, not a list,
 #    a group or an expression, which could name a runner nobody reviewed. This catches
 #    mistakes; GitHub refusing self-hosted runners is what stops someone set on it.
+# 7. MorseKit's tests wait on order, not on the clock (ADR 0076). A slow or busy Mac (GitHub's
+#    3-core runner, a check at background priority) stretches every sleep, so a test that
+#    sleeps and then expects something to have happened fails falsely. App timers take a
+#    `Sleeper` that tests move by hand (`ManualClock`). Every sleep left in
+#    Packages/MorseKit/Tests says why it can't fail that way, in a `// timing-ok: <why>` on
+#    its line or in a comment line just above (a capped poll, an absence check, a fake's
+#    pacing).
 #
-# Tests and Tools/ are skipped. Comment lines don't count. A line that must break a rule
+# Tests and Tools/ are skipped, except by rule 7. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
 set -uo pipefail
 
@@ -194,6 +201,19 @@ bad=$({ git ls-files -- .github/workflows; git ls-files --others --exclude-stand
     done)
 [[ -n "$bad" ]] && fail "a workflow could run on a self-hosted runner. ADR 0073: the repository is public, so every job runs on a GitHub-hosted machine." \
     "use one GitHub-hosted label on the runs-on line, such as xcode-27." \
+    "$bad"
+
+# 7. Every sleep in MorseKit's tests (Task.sleep, Thread.sleep, usleep) says why time can't fail it
+bad=$({ git ls-files -- 'Packages/MorseKit/Tests/*.swift'
+    git ls-files --others --exclude-standard -- 'Packages/MorseKit/Tests/*.swift'; } |
+    sort -u | while IFS= read -r f; do
+        [[ -f $f ]] || continue
+        awk '/(Task\.sleep|Thread\.sleep|usleep\()/ && $0 !~ /^[[:space:]]*(\/\/|\/\*|\*)/ &&
+            $0 !~ /\/\/ timing-ok: [^[:space:]]/ && prev !~ /^[[:space:]]*\/\/ timing-ok: [^[:space:]]/ {
+            print FILENAME ":" FNR ": " $0 } { prev = $0 }' "$f"
+    done)
+[[ -n "$bad" ]] && fail "a test sleeps without saying why the clock can't fail it (ADR 0076)." \
+    "wait for a condition, or give the app timer a Sleeper and move a ManualClock by hand. If a sleep can't fail falsely (a capped poll, an absence check, a fake's pacing), say so: \`// timing-ok: <why>\` on its line or the line above." \
     "$bad"
 
 ((failures)) && exit 1

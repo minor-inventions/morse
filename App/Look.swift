@@ -72,7 +72,7 @@ enum Look {
     /// The window's surface, under the sidebar and the page alike.
     static var surface: some View { paper }
 
-    // MARK: Type. Allo follows the corresponding macOS text style (ADR 0076).
+    // MARK: Type. Allo follows the corresponding macOS text style (ADR 0078).
 
     struct TypeStyle: Sendable {
         enum Face: Sendable {

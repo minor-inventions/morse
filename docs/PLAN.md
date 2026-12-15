@@ -12,7 +12,7 @@ stands; update it in the PR that changes it.
 - **Swift and MIT:** decided (ADR 0001, 0002), so the two **needs Savi** marks below are
   settled.
 - **Mac interface.** Settings, the dictionary and history share a glass window.
-  Morse bundles Allo for its interface and dictations (ADRs 0074 and 0076).
+  Morse bundles Allo for its interface and dictations (ADRs 0074 and 0078).
 - **Week 1, the Swift rebuild:** shipped (#2). A pre-push hook runs `just check` locally
   (`just setup`). GitHub Actions builds betas on request and runs `just check --unsigned` on
   every pull request, on its free `xcode-27` runner (ADR 0059, 0068, 0073).

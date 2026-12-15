@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 import Synchronization
 
 /// How one cleanup went, for the log and the popover: times only, never text.
@@ -31,12 +32,14 @@ extension Cleanup {
     /// then a request sits in their queue for two or three; a second request
     /// rarely sits as long. Nil `backupAfter` sends one request only.
     /// `backupSent` is called when the backup goes out, so a cleanup that
-    /// then fails or times out can still say it tried.
+    /// then fails or times out can still say it tried. `sleeper` times the backup; tests
+    /// pass one they move by hand.
     public func clean(
-        _ text: String, backupAfter: Duration?, backupSent: @escaping @Sendable () -> Void = {}
+        _ text: String, backupAfter: Duration?, backupSent: @escaping @Sendable () -> Void = {},
+        sleeper: any Sleeper = .real
     ) async throws -> (String, CleanupRun) {
-        let started = ContinuousClock.now
-        let race = Race()
+        let started = sleeper.now
+        let race = Race(sleeper)
         guard let backupAfter else {
             let reply = try await clean(text) { race.wrote(.first) }
             return (reply, race.run(winner: .first, from: started))
@@ -48,7 +51,7 @@ extension Cleanup {
                 return .first(result)
             }
             group.addTask {
-                try? await Task.sleep(for: backupAfter)
+                try? await sleeper.sleep(for: backupAfter)
                 guard !Task.isCancelled, race.startBackup() else { return .noBackup }
                 backupSent()
                 return .backup(await Self.result { try await clean(text) { race.wrote(.backup) } })
@@ -108,9 +111,12 @@ private final class Race: Sendable {
         var backupSent = false
     }
     private let state = Mutex(State())
+    private let sleeper: any Sleeper
+
+    init(_ sleeper: any Sleeper) { self.sleeper = sleeper }
 
     func wrote(_ request: Request) {
-        let now = ContinuousClock.now
+        let now = sleeper.now
         state.withLock { if $0.wrote[request] == nil { $0.wrote[request] = now } }
     }
 
