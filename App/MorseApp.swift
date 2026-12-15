@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct MorseApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = AppModel()
     @State private var updates = Updates()
 
@@ -12,6 +13,7 @@ struct MorseApp: App {
             Image(model.mark.image)
                 .accessibilityLabel(model.mark.label)
                 .snapshots(model).modifier(OpensSettings(model: model))
+                .task { delegate.model = model }
         }
         .menuBarExtraStyle(.window)
 
@@ -43,5 +45,20 @@ struct MorseApp: App {
         .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
+    }
+}
+
+/// Opening Morse while it runs (from Finder, Spotlight or Launchpad) shows the main
+/// window. Morse has no Dock icon, and its mark can be hidden: behind the notch when the
+/// menu bar is full, or turned off in System Settings. Without this, a second open did
+/// nothing and left no way in.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    weak var model: AppModel?
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        model?.openMain()
+        // We opened the window ourselves; AppKit and SwiftUI have nothing left to do.
+        return false
     }
 }
