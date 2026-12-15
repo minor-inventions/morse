@@ -9,27 +9,6 @@ import Testing
 @testable import MorseVoice
 @testable import MorseWake
 
-/// A brain that writes `pieces`, then ends.
-private struct ScriptedBrain: Assistant {
-    let name = "Scripted"
-    let pieces: [String]
-
-    func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
-        AsyncThrowingStream { continuation in
-            for piece in pieces { continuation.yield(piece) }
-            continuation.finish()
-        }
-    }
-}
-
-/// One sample per character.
-private struct CountingVoice: TextToSpeech {
-    let name = "Counting"
-    func speak(_ sentence: String) async throws -> SpokenAudio {
-        SpokenAudio(samples: Array(repeating: 0.1, count: sentence.count), sampleRate: 24_000)
-    }
-}
-
 /// Plays the first `plays` sentences at once; the next one never starts, until stopped.
 private final class StallingOutput: AudioOutput {
     let plays: Int
@@ -280,7 +259,7 @@ private final class StallingOutput: AudioOutput {
         async -> AssistantTurn.Answer
     {
         let turn = AssistantTurn(
-            assistant: ScriptedBrain(pieces: pieces), voice: CountingVoice(), output: output, provider: "x",
+            assistant: Writer(pieces: pieces), voice: Ears(), output: output, provider: "x",
             carried: carried)
         return await turn.run(Question(text: "q"))
     }
@@ -300,7 +279,7 @@ private final class StallingOutput: AudioOutput {
     func stopped() async {
         let output = StallingOutput(plays: 1)
         let turn = AssistantTurn(
-            assistant: ScriptedBrain(pieces: ["One is short. Two is longer than one. Three."]), voice: CountingVoice(),
+            assistant: Writer(pieces: ["One is short. Two is longer than one. Three."]), voice: Ears(),
             output: output, provider: "x")
         let running = Task { await turn.run(Question(text: "q")) }
         // Until the second sentence is waiting to play, however busy the machine is.
@@ -323,8 +302,8 @@ private final class StallingOutput: AudioOutput {
         let first = await run(["[[board flow \"Clouds\"]] [[node a \"AWS\"]] Amazon is first."])
         let board = BoardRecorder()
         let turn = AssistantTurn(
-            assistant: ScriptedBrain(pieces: ["[[node o \"Oracle\"]] [[edge a o]] Then Oracle."]),
-            voice: CountingVoice(), output: StallingOutput(), provider: "x", board: board,
+            assistant: Writer(pieces: ["[[node o \"Oracle\"]] [[edge a o]] Then Oracle."]),
+            voice: Ears(), output: StallingOutput(), provider: "x", board: board,
             carried: .init(board: first.board, keep: true))
         let second = await turn.run(Question(text: "add Oracle"))
         #expect(second.boardPieces == 2)

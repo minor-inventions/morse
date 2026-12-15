@@ -70,13 +70,21 @@ import Testing
         #expect(await Placement(screen: Self.screen()).place(Mark(.point, .element(id))) == nil)
     }
 
-    @Test("Never on a password field, or close enough to cover one")
-    func passwords() async {
-        let placement = Placement(screen: Self.screen())
+    @Test(
+        "A secure role or a redacted label excludes a field and protects the area around it",
+        arguments: [("SecureTextField", "Account"), ("TextField", "(password field)")])
+    func passwords(role: String, label: String) async throws {
+        var screen = Self.screen()
+        let index = try #require(screen.elements.firstIndex { $0.id == 4 })
+        screen.elements[index].role = role
+        screen.elements[index].label = label
+        let placement = Placement(screen: screen)
+        #expect(!NumberedPicture.elements(of: screen).contains { $0.id == 4 })
+        #expect(!placement.scene.elements.contains { $0.id == 4 })
         #expect(await placement.place(Mark(.circle, .element(4))) == nil)
         #expect(await placement.place(Mark(.point, .element(5))) == nil)  // 16 pt under the password field
         #expect(await placement.place(Mark(.point, .described("Sign in", element: nil))) == nil)
-        #expect(await placement.place(Mark(.circle, .described("password field", element: nil))) == nil)
+        #expect(await placement.place(Mark(.circle, .described(label, element: nil))) == nil)
         #expect(await placement.place(Mark(.point, .pixel(x: 1, y: 1))) == nil)  // no picture anyway
     }
 

@@ -2,13 +2,13 @@ import MorseModels
 import SwiftUI
 
 struct SearchSettingsSection: View {
-    let settings: AssistantSettings
+    let settings: ProviderSettings
     let open: () -> Void
 
     var body: some View {
         SwiftUI.Section {
             LabeledContent("Web search") {
-                Button(settings.hasSearchKey ? "Exa · Key saved" : "Browser", action: open)
+                Button(settings.hasKey(.exa) ? "Exa · Key saved" : "Browser", action: open)
             }
         } footer: {
             Text(

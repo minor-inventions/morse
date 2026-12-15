@@ -4,27 +4,25 @@ import Testing
 @testable import MorseCore
 
 struct SampleProject {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    var file: URL { root.appendingPathComponent("Checkout.swift") }
+    let file: URL
+    var root: URL { file.deletingLastPathComponent() }
     var source: CodingSource { get throws { try CodingSource(project: root, file: file) } }
 
-    init(_ code: String = "let pickup = 12\nlet express = 15\n") throws {
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
-        try Data(code.utf8).write(to: file)
+    init(_ scratch: TestFolder, _ code: String = "let pickup = 12\nlet express = 15\n") throws {
+        file = try scratch.write("\(UUID())/Checkout.swift", code)
     }
-
-    func close() { try? FileManager.default.removeItem(at: root) }
 }
 
 @Suite struct CodingProposalTests {
+    private let scratch = TestFolder()
+
     let reply = #"""
         {"summary":"Remove the pickup fee.","edits":[{"before":"pickup = 12","after":"pickup = 0"}]}
         """#
 
     @Test("Applying and undoing keep extended attributes and file access rules")
     func metadata() throws {
-        let project = try SampleProject()
-        defer { project.close() }
+        let project = try SampleProject(scratch)
         let path = project.file.path
         let key = "com.morse.test"
         let tag = Data("keep me".utf8)
@@ -57,8 +55,7 @@ struct SampleProject {
 
     @Test("Review never writes. Applying affects only the approved file and can be undone")
     func approve() throws {
-        let project = try SampleProject()
-        defer { project.close() }
+        let project = try SampleProject(scratch)
         let original = try project.source
         let change = try CodingProposal(answer: reply, source: original)
         #expect(try project.source.contents == original.contents)
@@ -72,8 +69,7 @@ struct SampleProject {
 
     @Test("Ambiguous, unknown, overlapping and empty edits never apply")
     func invalid() throws {
-        let project = try SampleProject()
-        defer { project.close() }
+        let project = try SampleProject(scratch)
         let file = try project.source
         for edits in [
             #"{"before":"let","after":"var"}"#,
@@ -89,8 +85,7 @@ struct SampleProject {
 
     @Test("A new test or an outside edit invalidates the reviewed change")
     func changesOnDisk() throws {
-        let project = try SampleProject()
-        defer { project.close() }
+        let project = try SampleProject(scratch)
         let tests = project.root.appendingPathComponent("Tests.swift")
         try Data("let expected = 40".utf8).write(to: tests)
         let reference = try CodingSource(project: project.root, file: tests)
@@ -109,8 +104,7 @@ struct SampleProject {
 
     @Test("The reviewed bytes must still match, even if Unicode compares equal")
     func stale() throws {
-        let project = try SampleProject("let pickup = 12 // café")
-        defer { project.close() }
+        let project = try SampleProject(scratch, "let pickup = 12 // café")
         let change = try CodingProposal(answer: reply, source: project.source)
         let edited = Data("let pickup = 12 // cafe\u{301}".utf8)
         try edited.write(to: project.file)
@@ -120,10 +114,8 @@ struct SampleProject {
 
     @Test("Paths outside the project, symlinks, hidden files and binary data are refused")
     func limits() throws {
-        let project = try SampleProject()
-        defer { project.close() }
-        let other = try SampleProject()
-        defer { other.close() }
+        let project = try SampleProject(scratch)
+        let other = try SampleProject(scratch)
         let link = project.root.appendingPathComponent("Link.swift")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: other.file)
         let hidden = project.root.appendingPathComponent(".env")
@@ -136,8 +128,7 @@ struct SampleProject {
 
     @Test("A read-only target can be reviewed but a writable parent cannot override its permissions")
     func readOnly() throws {
-        let project = try SampleProject()
-        defer { project.close() }
+        let project = try SampleProject(scratch)
         try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: project.file.path)
         let change = try CodingProposal(answer: reply, source: project.source)
         #expect(throws: CodingError.cannotSave) { try change.apply() }

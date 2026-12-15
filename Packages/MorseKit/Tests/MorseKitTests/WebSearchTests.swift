@@ -5,7 +5,6 @@ import Testing
 @testable import MorseAgent
 @testable import MorseCore
 @testable import MorseModels
-@testable import MorseVoice
 
 /// Web search through Exa (ADR 0043): only the query goes, the results come back to the
 /// brain, and the answer goes on from them. Against a server on this Mac; nothing reaches Exa.
@@ -82,10 +81,11 @@ import Testing
     func turnGoesOn() async {
         let mac = FakeMac(results: [ExaSearch.Result(title: "Sunny", url: "https://w.example/a", text: "18 degrees")])
         let brain = Searcher()
-        let voice = Said()
+        let voice = Ears()
         let question = Question(text: "search lisbon weather", capabilities: ActionTests.acting)
         let turn = AssistantTurn(
-            assistant: brain, voice: voice, output: Quiet(), provider: "x", actions: Actions.for(question, on: mac))
+            assistant: brain, voice: voice, output: FakeOutput(), provider: "x", actions: Actions.for(question, on: mac)
+        )
         let answer = await turn.run(question)
         #expect(answer.text == "Let me look. Lisbon is sunny, says w.example.")
         #expect(voice.said.withLock { $0 } == ["Let me look.", "Lisbon is sunny, says w.example."])
@@ -147,19 +147,4 @@ private final class Searcher: Assistant {
             continuation.finish()
         }
     }
-}
-
-private final class Said: TextToSpeech {
-    let name = "Said"
-    let said = Mutex<[String]>([])
-    func speak(_ sentence: String) async throws -> SpokenAudio {
-        said.withLock { $0.append(sentence) }
-        return SpokenAudio(samples: [0], sampleRate: 24_000)
-    }
-}
-
-private final class Quiet: AudioOutput {
-    func play(_ audio: SpokenAudio) async throws {}
-    func drain() async {}
-    func stop() async {}
 }

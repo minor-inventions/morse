@@ -116,8 +116,8 @@ public struct ControlPlanner: Sendable {
         let controls = offered.map {
             Input.Choice(id: $0.id, name: $0.name, role: $0.role, checked: $0.checked, focused: $0.focused)
         }
-        var gestures = scene.supportsCua ? ["double_click", "right_click", "scroll_in", "choose", "arrange"] : []
-        if picture && scene.supportsCua { gestures += ["drag", "hover"] }
+        var gestures = ["double_click", "right_click", "scroll_in", "choose", "arrange"]
+        if picture { gestures += ["drag", "hover"] }
         let payload = Input(
             goal: goal, app: scene.app, previous: previous, controls: controls,
             keys: ControlKey.allCases.map(\.rawValue), gestures: gestures)

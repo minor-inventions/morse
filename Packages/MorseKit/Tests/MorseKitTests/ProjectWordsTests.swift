@@ -155,30 +155,11 @@ import Testing
 
 // MARK: - Scanning a project
 
-/// A throwaway project folder on disk.
-private struct Folder {
-    let url: URL
-
-    init() throws {
-        url = FileManager.default.temporaryDirectory.appendingPathComponent("morse-project-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    }
-
-    func write(_ path: String, _ text: String = "") throws {
-        let file = url.appendingPathComponent(path)
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: file, atomically: true, encoding: .utf8)
-    }
-
-    func remove() { try? FileManager.default.removeItem(at: url) }
-}
-
 @Suite struct ProjectScannerTests {
+    private let folder = TestFolder()
+
     @Test("File, folder and code names are found")
     func findsNames() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write("App/AppModel.swift", "final class AppModel {\n    func startListening() {}\n}\n")
         try folder.write(
             "Sources/MorseCore/Transcript.swift", "public enum Transcript {\n    public static func clean() {}\n}\n")
@@ -194,10 +175,21 @@ private struct Folder {
         #expect(names.symbols.contains("appModel.startListening"))
     }
 
+    @Test("Collect imports after the symbol limit, without joining declarations across lines")
+    func independentLimits() throws {
+        try folder.write("A.swift", "import\nNotAnImport\nstruct Project\r\n\tstatic let main = 1\r\n")
+        try folder.write("B.swift", "@testable import Extra\nimport Another\nstruct More {}\n")
+        try folder.write("Later/C.swift", "import Last\n")
+        var scanner = ProjectScanner()
+        scanner.maxNames = 2
+        let names = scanner.scan(folder.url)
+        #expect(names.symbols == ["Project", "Project.main"])
+        #expect(names.modules == ["Extra", "Another"])
+        #expect(names.folders == ["Later"])
+    }
+
     @Test("What .gitignore leaves out isn't scanned, at any depth")
     func respectsGitIgnore() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write(".gitignore", "Generated/\n*.secret.swift\n")
         try folder.write("Generated/BigGenerated.swift", "struct BigGenerated {}")
         try folder.write("Sources/ApiKeys.secret.swift", "struct ApiKeys {}")
@@ -216,8 +208,6 @@ private struct Folder {
 
     @Test("Heavy folders are skipped even without a .gitignore")
     func skipsHeavyFolders() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write("node_modules/leftPad/index.js")
         try folder.write(".git/HEAD")
         try folder.write("src/RealCode.ts")
@@ -229,8 +219,6 @@ private struct Folder {
 
     @Test("A repository inside the project, like a worktree, isn't scanned")
     func skipsNestedRepositories() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write(".claude/worktrees/copy/.git", "gitdir: elsewhere")
         try folder.write(".claude/worktrees/copy/CopiedFile.swift")
         try folder.write("Mine.swift")
@@ -242,8 +230,6 @@ private struct Folder {
 
     @Test("The number of files looked at is capped")
     func capsFiles() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         for index in 0..<30 { try folder.write("File\(index).swift") }
 
         var scanner = ProjectScanner()
@@ -253,8 +239,6 @@ private struct Folder {
 
     @Test("Only the start of a big file is read for names")
     func capsBytes() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         let padding = String(repeating: "// filler line\n", count: 200)
         try folder.write("Big.swift", "struct EarlyType {}\n" + padding + "struct LateType {}\n")
 
@@ -267,8 +251,6 @@ private struct Folder {
 
     @Test("The scan stops at its time limit")
     func capsTime() throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         for index in 0..<50 { try folder.write("Dir\(index)/File\(index).swift") }
 
         var scanner = ProjectScanner()
@@ -301,10 +283,10 @@ private struct Folder {
 // MARK: - Caching per project
 
 @Suite struct ProjectWordsCacheTests {
+    private let folder = TestFolder()
+
     @Test("A project is scanned once, then again once its words go stale")
     func refreshesWhenStale() async throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write("FirstFile.swift")
 
         let cache = ProjectWords(freshFor: .seconds(60))
@@ -322,39 +304,30 @@ private struct Folder {
 
 // MARK: - The pipeline seam
 
-private struct Heard: SpeechToText {
-    let name = "Fake"
-    let text: String
-    func transcribe(_ samples: [Float]) async throws -> String { text }
-}
-
-private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
-
 @Suite struct ProjectWordsPipelineTests {
     @Test("The project's words spell what was said")
     func projectWordsApply() async throws {
         let project = SpokenForms.words(files: ["AppModel.swift"])
-        let result = try await Pipeline(speech: Heard(text: "open app model dot swift"))
-            .run(speech, context: Context(words: project), mode: .dictate)
+        let result = try await Pipeline(speech: FixedSpeech(text: "open app model dot swift"))
+            .run(testTone, context: Context(words: project), mode: .dictate)
         #expect(result.outcome == .paste("open AppModel.swift"))
     }
 
-    @Test("The user's own words win over the project's")
-    func userWordsWin() async throws {
-        let project = WordList(entries: [.init(said: "app model", written: "AppModel")])
-        let mine = WordList(entries: [.init(said: "app model", written: "app_model")])
-        let result = try await Pipeline(speech: Heard(text: "rename app model"), words: mine)
-            .run(speech, context: Context(words: project), mode: .dictate)
-        #expect(result.outcome == .paste("rename app_model"))
-    }
-
-    @Test("The project's words win over the starter list, and the user's win over both")
-    func layers() async throws {
-        let starter = WordList(entries: [.init(said: "app model", written: "app model")])
-        let project = WordList(entries: [.init(said: "app model", written: "AppModel")])
-        let pipeline = Pipeline(speech: Heard(text: "rename app model"), starter: starter)
-        let result = try await pipeline.run(speech, context: Context(words: project), mode: .dictate)
-        #expect(result.outcome == .paste("rename AppModel"))
+    @Test(
+        "The project overrides the starter spelling and the user's spelling overrides both",
+        arguments: [
+            ("app model -> app model", "", "AppModel"),
+            ("", "app model -> app_model", "app_model"),
+            ("app model -> app model", "app model -> app_model", "app_model"),
+        ])
+    func layers(starter: String, mine: String, expected: String) async throws {
+        let pipeline = Pipeline(
+            speech: FixedSpeech(text: "rename app model"), starter: WordList(parsing: starter),
+            words: WordList(parsing: mine))
+        let context = Context(words: WordList(parsing: "app model -> AppModel"))
+        #expect(ParakeetSpeech.boostTerms(for: pipeline.words(for: context)) == ["app model"])
+        let result = try await pipeline.run(testTone, context: context, mode: .dictate)
+        #expect(result.outcome == .paste("rename " + expected))
     }
 
     @Test("A long starter list never pushes the user's or the project's words out of the word checker")
@@ -362,7 +335,7 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         func plain(_ prefix: String, _ count: Int) -> WordList {
             WordList(entries: (0..<count).map { .init(said: "\(prefix) term\($0)", written: "\(prefix)\($0)") })
         }
-        let pipeline = Pipeline(speech: Heard(text: ""), starter: plain("starter", 300), words: plain("mine", 10))
+        let pipeline = Pipeline(speech: FixedSpeech(text: ""), starter: plain("starter", 300), words: plain("mine", 10))
         let terms = ParakeetSpeech.boostTerms(for: pipeline.words(for: Context(words: plain("project", 90))))
         #expect(terms.count == 100)
         #expect(terms.filter { $0.hasPrefix("mine") }.count == 10)
@@ -371,17 +344,17 @@ private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
 
     @Test("No project, dictation as before")
     func noProject() async throws {
-        let result = try await Pipeline(speech: Heard(text: "open app model dot swift"))
-            .run(speech, context: Context(), mode: .dictate)
+        let result = try await Pipeline(speech: FixedSpeech(text: "open app model dot swift"))
+            .run(testTone, context: Context(), mode: .dictate)
         #expect(result.outcome == .paste("open app model dot swift"))
     }
 }
 
 @Suite struct ContextLookupTests {
+    private let folder = TestFolder()
+
     @Test("A terminal running Claude Code gives a context with the project's words")
     func terminalWithClaude() async throws {
-        let folder = try Folder()
-        defer { folder.remove() }
         try folder.write("AppModel.swift")
         let table = FakeProcesses(fakes: [
             process(100, parent: 1, "Terminal"),

@@ -83,38 +83,17 @@ public struct TurnLog: Sendable {
 
     /// Deletes the file, with history's "Clear History" or its switch turned off.
     public func clear() throws {
-        try Self.writes.sync {
-            guard FileManager.default.fileExists(atPath: url.path) else { return }
-            try FileManager.default.removeItem(at: url)
-        }
+        try Self.writes.sync { try PrivateFile.remove(url) }
     }
 
     private func write(_ record: TurnRecord) throws {
-        let files = FileManager.default
-        let folder = url.deletingLastPathComponent()
-        if !files.fileExists(atPath: folder.path) {
-            try files.createDirectory(
-                at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        }
         let records = (load() + [record]).suffix(keep)
         var data = Data()
         for record in records {
             data += try Self.encoder.encode(record)
             data += Data("\n".utf8)
         }
-        let temporary = folder.appendingPathComponent(".turns-\(UUID().uuidString).jsonl")
-        // open(2) with the mode, so the file is never readable by others.
-        let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
-        guard descriptor >= 0 else { throw CocoaError(.fileWriteUnknown) }
-        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        do {
-            try handle.write(contentsOf: data)
-            try handle.close()
-            _ = try files.replaceItemAt(url, withItemAt: temporary)
-        } catch {
-            try? files.removeItem(at: temporary)
-            throw error
-        }
+        try PrivateFile.write(data, to: url)
     }
 }
 
@@ -143,8 +122,6 @@ public struct TurnTimes: Sendable {
     public struct Step: Sendable {
         public var name: String
         public var spread: Spread
-        public var median: Int { spread.median }
-        public var p90: Int { spread.p90 }
     }
 
     public struct EndingCount: Sendable {

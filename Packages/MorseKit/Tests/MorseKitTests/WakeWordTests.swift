@@ -6,7 +6,6 @@ import Testing
 @testable import MorseCore
 @testable import MorseKeys
 @testable import MorsePipeline
-@testable import MorseSpeech
 @testable import MorseWake
 
 // The wake word (docs/adr/0018-wake-word.md, docs/adr/0020-wake-word-in-the-app.md):
@@ -163,18 +162,10 @@ import Testing
 
     @Test("The pipeline cuts the edges before spelling, rules and cleanup")
     func pipeline() async throws {
-        let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
-        let pipeline = Pipeline(speech: Reply("Morse, run just check, done."))
-        let result = try await pipeline.run(speech, context: Context(), mode: .dictate, edges: edges)
+        let pipeline = Pipeline(speech: FixedSpeech(text: "Morse, run just check, done."))
+        let result = try await pipeline.run(testTone, context: Context(), mode: .dictate, edges: edges)
         #expect(result.outcome == .paste("Run just check."))
     }
-}
-
-private struct Reply: SpeechToText {
-    let name = "Fake"
-    let text: String
-    init(_ text: String) { self.text = text }
-    func transcribe(_ samples: [Float]) async throws -> String { text }
 }
 
 // MARK: - Trigger

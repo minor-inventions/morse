@@ -13,26 +13,13 @@ public enum NearbyText {
     /// nil without Accessibility, without a focused text element, in a password
     /// field, or if the app doesn't answer within 50 ms per question.
     public static func read(in pid: Int32?, limit: Int = mostCharacters) -> String? {
-        guard let pid, pid > 0 else { return nil }
-        let system = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(system, 0.05)
-        var focused: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-            let focused, CFGetTypeID(focused) == AXUIElementGetTypeID()
-        else { return nil }
-        let element = focused as! AXUIElement  // Checked by type ID above.
-        AXUIElementSetMessagingTimeout(element, 0.05)
+        guard let pid, pid > 0, let element = FocusedField.current() else { return nil }
         // The user may have switched apps since the shortcut. Only the original
         // app was checked for whether it's a place where code is typed.
         var owner: pid_t = 0
-        guard AXUIElementGetPid(element, &owner) == .success, owner == pid else { return nil }
-        // Never a password field, whatever the caller checked.
-        var subrole: CFTypeRef?
-        if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success,
-            (subrole as? String) == (kAXSecureTextFieldSubrole as String)
-        {
-            return nil
-        }
+        guard AXUIElementGetPid(element, &owner) == .success, owner == pid,
+            ScreenReader.kind(of: element)?.secure == false
+        else { return nil }
         // How long the text is, without fetching it: a terminal's scrollback can be megabytes.
         var count: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &count) == .success,
@@ -41,7 +28,7 @@ public enum NearbyText {
         // A window around the cursor, mostly before it; the end when there's no cursor.
         var wanted: AXValue?
         if length > limit {
-            let cursor = selection(of: element)?.location ?? length
+            let cursor = ScreenReader.selectedRange(of: element)?.location ?? length
             let start = max(0, min(cursor - limit * 3 / 4, length - limit))
             var range = CFRange(location: start, length: limit)
             wanted = AXValueCreate(.cfRange, &range)
@@ -58,15 +45,5 @@ public enum NearbyText {
                 AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &text)
             }
         return status == .success ? text as? String : nil
-    }
-
-    static func selection(of element: AXUIElement) -> CFRange? {
-        var selected: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &selected) == .success,
-            let selected, CFGetTypeID(selected) == AXValueGetTypeID()
-        else { return nil }
-        var range = CFRange()
-        guard AXValueGetValue(selected as! AXValue, .cfRange, &range) else { return nil }  // Checked by type ID above.
-        return range
     }
 }

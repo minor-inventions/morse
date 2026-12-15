@@ -133,10 +133,10 @@ final class AppModel {
     }
 
     let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: SpeechEngines.loader)
-    /// Settings → Cleanup: when it's on, every dictation is cleaned up by the
-    /// user's chosen model before it's pasted.
-    @ObservationIgnored lazy var providers = ProviderSettings(assistant: assistant, cleanup: cleanup)
-    let cleanup = CleanupSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys)
+    // Snapshots copy preferences, but must never resolve user account IDs to a real email or credential.
+    let providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys)
+    var cleanup: CleanupSettings { providers.cleanup }
+    var assistant: AssistantSettings { providers.assistant }
     let keyMonitor = KeyMonitor()
     let control = ControlCoordinator()
     /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
@@ -178,7 +178,7 @@ final class AppModel {
     func pipeline(speech: any SpeechToText, job: ReleasedTake? = nil) -> Pipeline {
         Pipeline(
             speech: speech, starter: .starter,
-            words: WordSources.user(words: AppDefaults.words, learned: AppDefaults.learned),
+            words: AppDefaults.dictionary,
             cleanup: job.flatMap(cleanupForTake))
     }
     let log = Log.make("app")
@@ -208,12 +208,6 @@ final class AppModel {
     let wakeTesting = AppDefaults.shared.bool(forKey: AppModel.wakeTestingKey)
     /// Listens for the wake word while the setting is on: owns the mic then.
     var wakeListener: WakeListener?
-    /// Settings → Assistant: off, a cloud model, or a server on this Mac (ADR 0026).
-    // Snapshot preferences are copied from the user. Their saved account IDs
-    // must never resolve to a real email or credential in a screenshot.
-    let assistant = AssistantSettings(
-        defaults: AppDefaults.shared,
-        keys: AppDefaults.providerKeys)
     /// How this request started, which decides dictation or a question (ADR 0037).
     var start = Route.Start.dictationKey
     /// When the last request's recording ended: where "end of question → first audio" starts.
@@ -332,7 +326,7 @@ final class AppModel {
         // Nothing is asked for here: the microphone on the first dictation, Accessibility
         // on the first paste (or when a lone-modifier key is set).
         // So there's a word list to open and edit. Read on every dictation.
-        try? AppDefaults.words.createIfMissing()
+        try? AppDefaults.dictionary.words.createIfMissing()
 
         let loading = ContinuousClock.now
         await speechModels.start()

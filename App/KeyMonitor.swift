@@ -185,20 +185,6 @@ final class KeyMonitor {
     }
 }
 
-extension ModifierKey {
-    /// Which modifiers are down, by side, from an event's flags.
-    static func held(in flags: NSEvent.ModifierFlags) -> Set<ModifierKey> {
-        // Side-specific bits from IOKit's NX_DEVICE*KEYMASK.
-        let sides: [(ModifierKey, UInt)] = [
-            (.leftControl, 0x0001), (.leftShift, 0x0002), (.rightShift, 0x0004), (.leftCommand, 0x0008),
-            (.rightCommand, 0x0010), (.leftOption, 0x0020), (.rightOption, 0x0040), (.rightControl, 0x2000),
-        ]
-        var held = Set(sides.filter { flags.rawValue & $0.1 != 0 }.map(\.0))
-        if flags.contains(.function) { held.insert(.function) }
-        return held
-    }
-}
-
 extension Shortcut {
     /// The system hotkey for a combination.
     var hotkey: KeyboardShortcuts.Shortcut? {

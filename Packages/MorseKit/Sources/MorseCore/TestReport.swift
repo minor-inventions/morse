@@ -70,12 +70,6 @@ public struct TestReport: Sendable {
     private let passes: Set<String>
     private let incomplete: Bool
 
-    public init(output: String, exit: Int32) {
-        var stream = Output()
-        stream.append(Data(output.utf8))
-        self = stream.finish(exit: exit)
-    }
-
     /// Read evidence while the test runs. A verbose command can push a failure or
     /// a skipped test out of the visible tail long before the summary arrives.
     package struct Output: Sendable {

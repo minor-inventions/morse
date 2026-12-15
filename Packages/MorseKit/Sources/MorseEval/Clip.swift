@@ -2,10 +2,21 @@ import AVFoundation
 import Foundation
 import MorseCore
 
-/// Reads and writes 16 kHz mono WAV clips.
+/// Reads, writes and synthesizes 16 kHz mono WAV clips.
 public enum Clip {
     public struct Unreadable: Error, CustomStringConvertible {
         public let description: String
+    }
+
+    /// Has macOS `say` speak the prompt into a 16 kHz mono WAV, at `rate` words a minute if set.
+    public static func synthesize(_ text: String, voice: String, rate: Int? = nil, to url: URL) throws {
+        let say = Process()
+        say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+        let speed = rate.map { ["-r", String($0)] } ?? []
+        say.arguments = ["-v", voice] + speed + ["--data-format=LEF32@16000", "-o", url.path, text]
+        try say.run()
+        say.waitUntilExit()
+        guard say.terminationStatus == 0 else { throw Unreadable(description: "say failed for voice \(voice)") }
     }
 
     public static func read(_ url: URL) throws -> [Float] {

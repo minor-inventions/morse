@@ -5,6 +5,8 @@ import Testing
 @testable import MorseModels
 
 @Suite struct ChatGPTAccessTests {
+    private let test = ProviderFixture()
+
     @Test("Token renewal honors fractional seconds in the earliest refresh time")
     func refreshTime() async throws {
         let http = ProviderTestHTTP { _ in
@@ -37,7 +39,7 @@ import Testing
             }
             return try fixture.respond(request, lifetime: 1)
         }
-        let accounts = ChatGPTAccounts(keys: ProviderTestKeys(), http: http)
+        let accounts = ChatGPTAccounts(keys: test.keys, http: http)
         let profile = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
         await #expect(throws: ChatGPTError.usageLimit) {
             try await accounts.withAccess(to: profile.id) { token -> Void in
@@ -50,21 +52,19 @@ import Testing
                 throw ChatGPTError.usageLimit
             }
         }
-        #expect(await accounts.profiles([profile.id]).first?.status == (reauthorize ? .ready : .limited))
+        #expect(ChatGPTAccounts.savedProfile(profile.id, keys: test.keys)?.status == (reauthorize ? .ready : .limited))
     }
 
     @MainActor
     @Test("Switching to a ChatGPT plan never activates API billing in an older installed build")
     func downgrade() throws {
-        let defaults = UserDefaults(suiteName: "plan-settings-\(UUID())")!
-        let keys = ProviderTestKeys()
-        let settings = AssistantSettings(defaults: defaults, keys: keys)
+        let settings = test.providers.assistant
         settings.brain = .cloud
-        try settings.setKey("paid", for: .openAI)
+        try test.providers.saveKey("paid", for: .api(.openAI))
         settings.cloud = .chatGPT
         // Previous builds treat an unknown cloud provider as OpenAI but an unknown brain as off.
         func legacyBrain() -> AssistantSettings.Brain {
-            defaults.string(forKey: "assistantBrain").flatMap(AssistantSettings.Brain.init(rawValue:))
+            test.defaults.string(forKey: "assistantBrain").flatMap(AssistantSettings.Brain.init(rawValue:))
                 ?? .off
         }
         #expect(legacyBrain() == .off)
@@ -72,20 +72,19 @@ import Testing
         #expect(legacyBrain() == .local)
         settings.brain = .cloud
         #expect(legacyBrain() == .off)
-        let restored = AssistantSettings(defaults: defaults, keys: keys)
+        let restored = test.reopen().assistant
         #expect(!restored.isOn && restored.selection == nil)
+        if !AssistantSettings.Cloud.available.contains(.chatGPT) { #expect(restored.brain == .off) }
         settings.cloud = .openAI
         #expect(legacyBrain() == .cloud)
         #expect(
-            try AssistantSettings(defaults: defaults, keys: keys).makeAssistant()
+            try test.reopen().assistant.makeAssistant()
                 is OpenAICompatibleAssistant)
     }
 
     @Test("A confirmed denial stops plan requests even after restart", arguments: [true, false])
     @MainActor func denied(catalog: Bool) async throws {
         guard AssistantSettings.Cloud.available.contains(.chatGPT) else { return }
-        let defaults = UserDefaults(suiteName: "plan-settings-\(UUID())")!
-        let keys = ProviderTestKeys()
         let fixture = try ChatGPTFixture()
         let requests = Mutex(0)
         let http = ProviderTestHTTP { request in
@@ -97,14 +96,9 @@ import Testing
                 #"data: {"type":"response.failed","response":{"error":{"code":"chatpass_v2_scope_not_authorized"}}}"#
             )
         }
-        let settings = AssistantSettings(defaults: defaults, keys: keys, http: http)
-        settings.brain = .cloud
-        settings.cloud = .chatGPT
-        let accounts = settings.providers.chatGPT
-        let account = try await accounts.complete(
-            fixture.attempt, callback: fixture.callback, returning: nil)
-        settings.chooseChatGPT(account)
-        settings.cloudModel = "choice"
+        let providers = test.reopen(http: http)
+        let settings = providers.assistant
+        let account = try await fixture.select(in: providers)
         let connection = try #require(settings.connection)
         #expect(settings.isOn)
         if catalog {
@@ -119,7 +113,7 @@ import Testing
         }
         #expect(!settings.isOn && settings.selection == nil)
         #expect(settings.accountIssue == .permission)
-        let restored = AssistantSettings(defaults: defaults, keys: keys, http: http)
+        let restored = test.reopen(http: http).assistant
         #expect(!restored.isOn && restored.chatGPTID == account.id)
         await #expect(throws: ChatGPTError.permission) {
             try await restored.providers.models(for: connection)
@@ -140,6 +134,6 @@ import Testing
         }
         let accounts = ChatGPTAccounts(keys: keys, http: revocation)
         #expect(try await !accounts.signOut(account.id))
-        #expect(await accounts.profiles([account.id]).first?.status == .signedOut)
+        #expect(ChatGPTAccounts.savedProfile(account.id, keys: keys)?.status == .signedOut)
     }
 }

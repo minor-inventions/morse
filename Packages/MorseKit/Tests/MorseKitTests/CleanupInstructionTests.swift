@@ -1,7 +1,6 @@
 import MorseCore
 import MorseModels
 import MorsePipeline
-import MorseSpeech
 import Testing
 
 @Suite struct CleanupInstructionTests {
@@ -141,15 +140,9 @@ import Testing
     }
 
     private func clean(_ text: String, reply: String, in place: Place) async throws -> Dictation {
-        let pipeline = Pipeline(speech: Heard(text: text), cleanup: Replies(text: reply))
+        let pipeline = Pipeline(speech: FixedSpeech(text: text), cleanup: Replies(text: reply))
         return try await pipeline.run(
             Array(repeating: 0.1, count: Audio.shortest), context: Context(place: place), mode: .clean)
-    }
-
-    private struct Heard: SpeechToText {
-        let name = "Fake speech"
-        let text: String
-        func transcribe(_ samples: [Float]) async throws -> String { text }
     }
 
     private struct Replies: Cleanup {

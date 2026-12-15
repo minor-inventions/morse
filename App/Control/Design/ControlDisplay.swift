@@ -1,6 +1,5 @@
-import AppKit
+import Foundation
 import Observation
-import SwiftUI
 
 /// The bar has no authority to inspect a window. A review carries just one
 /// opaque identifier, so a stale click can't approve the next step.
@@ -17,12 +16,12 @@ final class ControlDisplay {
     }
 
     enum Recovery {
-        case edit, permission, plan, suggest, type, look
+        case edit, permission, plan, suggest, type, look, unavailable
     }
 
     enum Action {
         case close, stop, edit, submit, speak, finish, plan, permission, approve(UUID)
-        case example(String), driver(Bool), expand, follow
+        case example(String), expand, follow
         case choose(UUID, Int), page(UUID, forward: Bool)
         case confirm(UUID), suggest, look, labels, pictures(Bool)
 
@@ -50,8 +49,6 @@ final class ControlDisplay {
     var shortcut = ""
     var levels = Array(repeating: 0.0, count: 22)
     var focus = 0
-    var hasCua = false
-    var useCua = false
     var usesPictures = false
     var offersPicture = false
     var offersLabels = false
@@ -88,13 +85,4 @@ final class ControlDisplay {
         levels.removeFirst()
         levels.append(min(1, max(0, value)))
     }
-}
-
-struct ControlPalette {
-    let dark: Bool
-    var surface: Color { Look.paper }
-    var ink: Color { Look.ink }
-    var muted: Color { Look.ink.opacity(0.85) }
-    var record: Color { Look.recording }
-    var focus: Color { Look.accentText }
 }

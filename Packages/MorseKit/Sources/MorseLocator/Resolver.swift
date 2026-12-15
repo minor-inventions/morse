@@ -27,14 +27,10 @@ public struct Scene: Sendable, Equatable {
     var elements: [Screen.Element] {
         screen.elements.filter { element in
             let frame = element.frame.standardized
-            guard frame.width >= 1, frame.height >= 1, !Self.isSecret(element) else { return false }
+            guard frame.width >= 1, frame.height >= 1, !element.isPasswordField else { return false }
             if let window = screen.window, !window.isEmpty { return window.intersects(frame) }
             return true
         }
-    }
-
-    static func isSecret(_ element: Screen.Element) -> Bool {
-        element.role == "SecureTextField" || element.label == "(password field)"
     }
 }
 
@@ -43,8 +39,6 @@ public struct Scene: Sendable, Equatable {
 /// with a confidence, even a low one, so the debug snapshot can show what it nearly
 /// matched; the `Locator` decides what's good enough.
 public protocol Resolver: Sendable {
-    /// For the debug snapshot and logs: "elements", "text".
-    var name: String { get }
     func locate(_ reference: Reference, in scene: Scene) async -> Located?
 }
 

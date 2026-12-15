@@ -1,5 +1,6 @@
 @preconcurrency import FluidAudio
 import Foundation
+import MorseEval
 import WhisperKit
 
 /// What one local run returns. Times are in milliseconds.
@@ -97,13 +98,11 @@ final class PythonWorker: LocalEngine, @unchecked Sendable {
     var lines: AsyncLineSequence<FileHandle.AsyncBytes>.AsyncIterator
 
     init(model: String, streaming: Bool) throws {
-        let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MORSE_CALLER_DIR"] ?? ".")
-            .appendingPathComponent("Tools/speech-bench/python")
+        let root = evaluationURL("Tools/speech-bench/python")
         process.executableURL = root.appendingPathComponent(".venv/bin/python")
         process.arguments = ["-I", root.appendingPathComponent("worker.py").path, model] + (streaming ? ["--stream"] : [])
         // Model downloads go under .build/ (git ignores it), never into the repo.
-        let cache = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MORSE_CALLER_DIR"] ?? ".")
-            .appendingPathComponent(".build/speech-bench/models")
+        let cache = evaluationURL(".build/speech-bench/models")
         var environment = ProcessInfo.processInfo.environment
         environment["HF_HOME"] = cache.appendingPathComponent("huggingface").path
         environment["MOONSHINE_VOICE_CACHE"] = cache.appendingPathComponent("moonshine").path

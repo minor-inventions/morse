@@ -37,13 +37,6 @@ extension ControlTarget {
 }
 
 extension ControlCommand {
-    var requiresCua: Bool {
-        switch self {
-        case .gesture, .window, .menu: true
-        default: false
-        }
-    }
-
     var mayLook: Bool {
         switch self {
         case .gesture(.choose, _, _): false

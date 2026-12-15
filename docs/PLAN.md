@@ -88,9 +88,10 @@ stands; update it in the PR that changes it.
 - **Stage 3, Control Mac** is implemented for review. Tap ⌃⇧Space to type or hold
   it to speak. Routine steps start immediately. The pointer companion follows
   the task until Control closes. Morse checks the result before continuing and
-  asks about uncertain steps. Local commands work without an account. Prepared
-  builds use Cua Driver with Accessibility. Window pictures, model suggestions
-  and sharing a picture each need a user choice (proposed ADR 0069).
+  asks about uncertain steps. Local commands work without an account. Control
+  needs Cua Driver for input and Accessibility to check targets. Window pictures,
+  model suggestions and sharing a picture each need a user choice (proposed
+  ADRs 0069 and 0071).
   Dictation and Ask have no access to this session.
 - **Echo cancelling on speakers:** built. In a conversation on speakers, LocalVQE (a 5.3 MB
   model run on this Mac, downloaded the first time) takes Morse's own voice out of the mic

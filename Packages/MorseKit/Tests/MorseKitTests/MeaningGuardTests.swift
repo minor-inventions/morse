@@ -4,7 +4,6 @@ import Testing
 @testable import MorseCore
 @testable import MorseModels
 @testable import MorsePipeline
-@testable import MorseSpeech
 
 @Suite struct MeaningGuardTests {
     @Test(
@@ -85,13 +84,6 @@ import Testing
     }
 }
 
-/// Stands in for the speech model.
-private struct Heard: SpeechToText {
-    let name = "Fake"
-    let text: String
-    func transcribe(_ samples: [Float]) async throws -> String { text }
-}
-
 /// Replies with `reply`.
 private struct Replies: Cleanup {
     let name = "Fake Model"
@@ -100,13 +92,13 @@ private struct Replies: Cleanup {
 }
 
 @Suite struct MeaningGuardPipelineTests {
-    private let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
-
     @Test("A cleanup that drops a \"don't\" is thrown away, and what was heard is pasted")
     func droppedNegation() async throws {
         let said = "um don't deploy it to production"
-        let result = try await Pipeline(speech: Heard(text: said), cleanup: Replies(reply: "Deploy it to production."))
-            .run(speech, context: Context(), mode: .clean)
+        let result = try await Pipeline(
+            speech: FixedSpeech(text: said), cleanup: Replies(reply: "Deploy it to production.")
+        )
+        .run(testTone, context: Context(), mode: .clean)
         #expect(result.outcome == .paste(said))
         #expect(result.cleanup == .failed(.changedMeaning))
     }
@@ -115,9 +107,9 @@ private struct Replies: Cleanup {
     func kept() async throws {
         let said = "um don't deploy it to port three thousand"
         let result = try await Pipeline(
-            speech: Heard(text: said), cleanup: Replies(reply: "Don't deploy it to port 3000.")
+            speech: FixedSpeech(text: said), cleanup: Replies(reply: "Don't deploy it to port 3000.")
         )
-        .run(speech, context: Context(), mode: .clean)
+        .run(testTone, context: Context(), mode: .clean)
         #expect(result.outcome == .paste("Don't deploy it to port 3000."))
     }
 }

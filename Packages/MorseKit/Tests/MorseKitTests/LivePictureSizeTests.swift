@@ -27,11 +27,6 @@ struct LivePictureSizeTests {
     let env = ProcessInfo.processInfo.environment
     var rounds: Int { env["MORSE_TIMING_N"].flatMap(Int.init) ?? 2 }
 
-    func key(_ variable: String, account: String) -> String? {
-        if let key = env[variable], !key.isEmpty { return key }
-        return Keychain().key(for: account)
-    }
-
     static let screens = Dictionary(
         uniqueKeysWithValues: PictureScenes.scenes.keys.map { ($0, PictureScenes.screen($0)) })
 
@@ -44,7 +39,7 @@ struct LivePictureSizeTests {
     }
 
     @Test func openAI() async throws {
-        let key = try #require(key("OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
+        let key = try #require(liveKey("OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
         let model = env["MORSE_TIMING_MODEL"] ?? "gpt-6-luna"
         let assistant = OpenAICompatibleAssistant(
             baseURL: OpenAICompatibleCleanup.openAI, model: model, key: key, provider: "OpenAI",
@@ -63,7 +58,7 @@ struct LivePictureSizeTests {
     }
 
     @Test func anthropic() async throws {
-        let key = try #require(key("ANTHROPIC_API_KEY", account: "anthropic"), "no Anthropic key")
+        let key = try #require(liveKey("ANTHROPIC_API_KEY", account: "anthropic"), "no Anthropic key")
         let model = env["MORSE_TIMING_ANTHROPIC_MODEL"] ?? "claude-haiku-5-5"
         let assistant = AnthropicAssistant(model: model, key: key)
         let variants = [

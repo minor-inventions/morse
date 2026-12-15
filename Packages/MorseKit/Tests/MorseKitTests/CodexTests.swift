@@ -7,29 +7,30 @@ import Testing
 @testable import MorseModels
 
 struct CodexTests {
+    private let scratch = TestFolder()
+
+    private let test = ProviderFixture()
+
     @Test("Codex is available for screen questions without enabling action tools")
     @MainActor func selectCodex() throws {
-        let defaults = UserDefaults(suiteName: "codex-\(UUID())")!
-        let settings = AssistantSettings(defaults: defaults, keys: ProviderTestKeys())
+        let settings = test.providers.assistant
         settings.brain = .cloud
         settings.cloud = try #require(AssistantSettings.Cloud.available.first { $0.rawValue == "codex" })
         #expect(settings.destination == "Codex")
-        #expect(!settings.hasKey && !settings.spokenQuestionsOnly && !settings.allowsActionTools)
+        #expect(settings.connection?.keyAccount == nil && !settings.spokenQuestionsOnly && !settings.allowsActionTools)
     }
 
     @Test("The Codex login and saved model are independent of the API and other installed agents")
     @MainActor func codexAccount() async throws {
-        let defaults = UserDefaults(suiteName: "codex-\(UUID())")!
-        let keys = ProviderTestKeys()
-        let assistant = AssistantSettings(defaults: defaults, keys: keys)
-        let settings = ProviderSettings(assistant: assistant, cleanup: CleanupSettings(defaults: defaults, keys: keys))
+        let settings = test.providers
+        let assistant = settings.assistant
         let selection = ModelSelection(connection: .codex, modelID: "demo")
         #expect(!settings.canUse(selection))
         try await settings.load(.codex) { [ProviderModel(id: "demo", name: "Demo")] }
         #expect(settings.select(selection))
         #expect(try assistant.makeAssistant() is CodexAssistant)
         #expect(assistant.model(for: .claudeCode).isEmpty)
-        #expect(AssistantSettings(defaults: defaults, keys: keys).selection == selection)
+        #expect(test.reopen().assistant.selection == selection)
         settings.answerFailed(.notSetUp(CodexError.signIn.localizedDescription), for: assistant.selectionRevision)
         #expect(!assistant.isOn && settings.problem(.codex) == "Sign in again")
         #expect(!settings.canUse(selection))
@@ -37,8 +38,7 @@ struct CodexTests {
 
     @Test("List visible models across pages without starting a turn")
     func catalog() async throws {
-        let cli = try CodexFixture()
-        defer { cli.remove() }
+        let cli = try CodexFixture(scratch)
         let models = try await cli.client.models()
         #expect(models.map(\.id) == ["demo", "other"])
         #expect(try !cli.input.contains("thread/start"))
@@ -46,8 +46,7 @@ struct CodexTests {
 
     @Test("The first sentence reaches the consumer before the CLI is allowed to finish")
     func incremental() async throws {
-        let cli = try CodexFixture("wait")
-        defer { cli.remove() }
+        let cli = try CodexFixture(scratch, "wait")
         var q = Question(text: "Why?", screen: Screen(app: "Checkout", picture: Data([1, 2, 3])))
         q.history = [Exchange(question: "Earlier question", answer: "Earlier answer")]
         var received: [AssistantEvent] = []
@@ -64,8 +63,7 @@ struct CodexTests {
 
     @Test("Codex can speak and mark the first sentence before the second sentence arrives")
     @MainActor func streamingVoice() async throws {
-        let cli = try CodexFixture("speech")
-        defer { cli.remove() }
+        let cli = try CodexFixture(scratch, "speech")
         let screen = Screen(
             app: "Editor", window: CGRect(x: 0, y: 0, width: 800, height: 600),
             elements: [
@@ -91,8 +89,7 @@ struct CodexTests {
     @Test("Do not send the question to an API key, a different model or a session with tools")
     func privateInput() async throws {
         for mode in ["apiKey", "reroute", "tools", "environment", "hooks", "project"] {
-            let cli = try CodexFixture(mode)
-            defer { cli.remove() }
+            let cli = try CodexFixture(scratch, mode)
             await #expect(throws: AssistantError.self) {
                 for try await _ in cli.assistant.answer(Question(text: "secret question")) {
                     Issue.record("Unexpected text")
@@ -105,8 +102,7 @@ struct CodexTests {
 
     @Test("A failed turn cannot become a successful answer")
     func failedTurn() async throws {
-        let cli = try CodexFixture("failed")
-        defer { cli.remove() }
+        let cli = try CodexFixture(scratch, "failed")
         await #expect(throws: AssistantError.cutOff) {
             for try await _ in cli.assistant.answer(Question(text: "Why?")) {}
         }
@@ -114,8 +110,7 @@ struct CodexTests {
 
     @Test("Stopping mid-sentence interrupts this turn and releases the next request")
     func interrupt() async throws {
-        let cli = try CodexFixture("interrupt")
-        defer { cli.remove() }
+        let cli = try CodexFixture(scratch, "interrupt")
         let (heard, signal) = AsyncStream<Void>.makeStream()
         let reading = Task {
             defer { signal.finish() }
@@ -130,12 +125,8 @@ struct CodexTests {
 
     @Test("A pending proposal leaves the same account available for other requests")
     func independentProposal() async throws {
-        let cli = try CodexFixture("interrupt")
-        let project = try SampleProject()
-        defer {
-            cli.remove()
-            project.close()
-        }
+        let cli = try CodexFixture(scratch, "interrupt")
+        let project = try SampleProject(scratch)
         let request = try CodingRequest(brief: "Free pickup", source: project.source)
         let pending = Task { try await cli.client.propose(request, model: "demo") }
         defer { pending.cancel() }
@@ -152,12 +143,8 @@ struct CodexTests {
 
     @Test("A completed proposal is reviewed before any write and stale source stays private")
     func review() async throws {
-        let cli = try CodexFixture("edit")
-        let project = try SampleProject()
-        defer {
-            cli.remove()
-            project.close()
-        }
+        let cli = try CodexFixture(scratch, "edit")
+        let project = try SampleProject(scratch)
         let request = try CodingRequest(brief: "Free pickup", source: project.source)
         let proposal = try await cli.client.propose(request, model: "demo")
         #expect(try project.source.contents == request.source.contents)
@@ -186,7 +173,7 @@ struct CodexTests {
 
 /// Drive the real pipes. No account, Keychain access or network required.
 private struct CodexFixture {
-    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let root: URL
     let client: Codex
     var assistant: CodexAssistant { CodexAssistant(name: "demo", client: client) }
 
@@ -194,11 +181,7 @@ private struct CodexFixture {
         get throws { try String(contentsOf: root.appending(path: "input"), encoding: .utf8) }
     }
 
-    func remove() { try? FileManager.default.removeItem(at: root) }
-
-    init(_ mode: String = "") throws {
-        let executable = root.appending(path: "fake codex")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+    init(_ scratch: TestFolder, _ mode: String = "") throws {
         let script = #"""
             #!/usr/bin/python3
             import json, os, sys, time
@@ -278,8 +261,8 @@ private struct CodexFixture {
                     item("completed",id="a",phase="final_answer",text=text)
                     event("turn/completed",turn=dict(id="u",status="failed" if mode=="failed" else "completed"))
             """#
-        try Data(script.utf8).write(to: executable)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        let executable = try scratch.executable("\(UUID())/fake codex", script)
+        root = executable.deletingLastPathComponent()
         client = Codex(executable: executable, timeout: 15)
     }
 }

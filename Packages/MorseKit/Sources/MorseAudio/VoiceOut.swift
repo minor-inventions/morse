@@ -11,22 +11,18 @@ final class VoiceOut: @unchecked Sendable {
     // @unchecked: the engine and its nodes are touched only under `lock`; the tap's block
     // only uses `reference` and its own converter.
     private let lock = NSLock()
-    private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
+    private let playback = ConversationPlayer()
     private let reference: PlayedReference
-    private var voiceFormat: AVAudioFormat?
-    private var running = false
 
     init(reference: PlayedReference) {
         self.reference = reference
-        engine.attach(player)
     }
 
     func start() throws {
         try lock.withLock {
-            guard !running else { return }
-            // 24 kHz mono, Kokoro's rate, until a voice says.
-            try connect(at: voiceFormat?.sampleRate ?? 24_000)
+            guard !playback.isRunning else { return }
+            let engine = playback.engine
+            try playback.prepare()
             let mixer = engine.mainMixerNode
             let format = mixer.outputFormat(forBus: 0)
             guard format.sampleRate > 0, let resampler = Resampler(from: format) else {
@@ -44,46 +40,68 @@ final class VoiceOut: @unchecked Sendable {
                     : mach_absolute_time() - AVAudioTime.hostTime(forSeconds: Double(chunk.frameLength) / rate)
                 reference.add(samples, at: start)
             }
-            engine.prepare()
-            do {
-                try engine.start()
-            } catch {
-                mixer.removeTap(onBus: 0)
-                throw error
-            }
-            running = true
+            try playback.start(tapping: mixer)
         }
     }
 
-    func stop() {
-        lock.withLock {
-            guard running else { return }
-            running = false
-            player.stop()
-            engine.mainMixerNode.removeTap(onBus: 0)
-            engine.stop()
-        }
-    }
+    func stop() { lock.withLock { playback.stop() } }
 
     /// The player, connected at the voice's rate, for `Speaker`.
     func voice(at sampleRate: Double) throws -> (
         engine: AVAudioEngine, player: AVAudioPlayerNode, format: AVAudioFormat
     ) {
-        try lock.withLock {
-            guard running else { throw RecorderError.noMicrophone }
-            if voiceFormat?.sampleRate != sampleRate { try connect(at: sampleRate) }
-            guard let voiceFormat else { throw RecorderError.unsupportedFormat }
-            return (engine, player, voiceFormat)
+        try lock.withLock { try playback.voice(at: sampleRate) }
+    }
+}
+
+/// One per conversation engine. Its owner holds the lock during setup, playback changes and teardown.
+final class ConversationPlayer {
+    let engine = AVAudioEngine()
+    private let player = AVAudioPlayerNode()
+    private var tap: AVAudioNode?
+    var isRunning: Bool { tap != nil }
+    private var format: AVAudioFormat?
+
+    init() { engine.attach(player) }
+
+    /// Always reconnect on restart. Use Kokoro's mono rate until a voice asks for another.
+    func prepare() throws { try connectToMixer(at: format?.sampleRate ?? 24_000) }
+
+    /// Take responsibility for removing the owner's tap, even if the engine fails to start.
+    func start(tapping node: AVAudioNode) throws {
+        engine.prepare()
+        do {
+            try engine.start()
+            tap = node
+        } catch {
+            node.removeTap(onBus: 0)
+            throw error
         }
     }
 
-    /// Under `lock`.
-    private func connect(at sampleRate: Double) throws {
+    func stop() {
+        guard let tap else { return }
+        self.tap = nil
+        player.stop()
+        tap.removeTap(onBus: 0)
+        engine.stop()
+    }
+
+    func voice(at sampleRate: Double) throws -> (
+        engine: AVAudioEngine, player: AVAudioPlayerNode, format: AVAudioFormat
+    ) {
+        guard isRunning else { throw RecorderError.noMicrophone }
+        if format?.sampleRate != sampleRate { try connectToMixer(at: sampleRate) }
+        guard let format else { throw RecorderError.unsupportedFormat }
+        return (engine, player, format)
+    }
+
+    private func connectToMixer(at sampleRate: Double) throws {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
             throw RecorderError.unsupportedFormat
         }
         engine.disconnectNodeOutput(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
-        voiceFormat = format
+        self.format = format
     }
 }

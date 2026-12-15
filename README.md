@@ -23,6 +23,7 @@ Open Morse and turn on **Get beta updates**.
 Choose **Check for Updates…** to check right away. Turning beta updates off keeps your
 current build until a newer stable release is available.
 
+In Finder, look for Morse’s two eyes on a warm paper square.
 Morse lives in the menu bar as a dot and a dash. The dash waves while it listens, breaks into
 three dots while it works, and turns into `!` when something's wrong. A pill at the bottom of
 the screen shows the same, so you can see it in full-screen apps too. On first launch Morse
@@ -68,7 +69,9 @@ sessions open, it also learns that project's file and function names (in the Cla
 projects whose sessions worked most recently), and in code apps the code names on screen
 near the cursor. When the speech model nearly hears one of those names ("app modal dot
 switch", or "app model docs work" said fast), Morse writes the real name
-(`AppModel.swift`). The list of names stays in memory on this Mac. Add your own in **Dictionary**, or in
+(`AppModel.swift`). If Parakeet hears a listed filename like “core tests dot swift”,
+its word checker keeps it even if another file sounds similar. The list of names stays
+in memory on this Mac. Add your own in **Dictionary**, or in
 `~/Library/Application Support/Morse/words.txt`, one per line, how you say it and how it's
 written:
 
@@ -338,15 +341,17 @@ in one place. Reduce Motion keeps the shapes still. On macOS 26 and later
 the bar uses Liquid Glass, with a solid background for Reduce Transparency
 or Increase Contrast.
 
-**On this Mac.** Standard commands use local speech and Accessibility.
-Prepared builds use [Cua Driver](https://cua.ai/docs/cua-driver) alongside
-Accessibility. Both ways of controlling a window need macOS Accessibility
-permission. Morse checks the active field and any selected text before typing.
-Switch between them from the bar's app menu. Cua runs as a
-local child process and can read the target window's Accessibility tree,
-including text. It doesn't need a separate installation, account or CUDA.
-Run `just prepare-cua` to include the pinned driver in a development build.
-The install and release recipes prepare it automatically.
+**On this Mac.** Control uses local speech and the bundled
+[Cua Driver](https://cua.ai/docs/cua-driver) to operate the front window.
+Allow Accessibility so Morse can check the window, the focused field and
+any selected text before typing. Cua runs locally and can read the target
+window’s Accessibility tree, including text. It needs no separate installation,
+account or CUDA.
+
+Building from source? Run `just prepare-cua` before you build to enable Control.
+Morse checks the helper before reading a window for a command and again
+before starting the helper. You can still dictate and use Ask if that check
+fails. The install and release recipes prepare the helper automatically.
 
 **Window pictures.** If a control is drawn without an accessible label,
 choose **Look** or enable window pictures from the bar's menu. If a planner
@@ -364,7 +369,7 @@ If a command doesn't match and a compatible assistant
 is selected, **Share & plan** shares your task, the app name, available control
 labels, roles and states, and prior steps for this task. Names may be private.
 The assistant gets no audio, field values or picture by default. If pictures
-are enabled in Assistant settings and Cua is available, **Include a picture
+are enabled in Assistant settings, **Include a picture
 of this window** also shares the window, including any visible text. The
 checkbox starts off for each request. **Run & plan** approves a step and
 requests another observation after it succeeds. **Next & plan** confirms a
@@ -519,9 +524,9 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just prepare-cua` | Fetch and verify Cua Driver 0.76.1 and its notices for builds in this worktree |
 | `just test-control-package` | Check the helper and its notices in temporary Debug and Release bundles |
 | `just test-control-visual` | Click and drag on a synthetic canvas with no accessible buttons. Requires a prepared driver and existing Accessibility and Screen Recording access for the test host. |
-| `just test-control` | Try real controls in isolated native and WebKit windows, also using Cua when prepared. The test host needs Accessibility. |
+| `just test-control` | Try real controls in isolated native and WebKit windows. Requires `just prepare-cua` and Accessibility for the test host. |
 | `just test-control-voice` / `just test-control-planner` | Test local Parakeet with synthetic speech or the on-device model with Apple Intelligence available |
-| `just test-control-interface` | Exercise the Debug bar and both fixture windows. Prefix with `MORSE_CONTROL_SPEECH=1` to include a synthetic recording. |
+| `just test-control-interface` | Exercise the Debug bar and both fixture windows after `just prepare-cua`. Prefix with `MORSE_CONTROL_SPEECH=1` to include a synthetic recording. |
 | `just control-snapshots <folder>` | Render the Control bar in both appearances without starting Morse or recording your screen |
 | `just checkout-demo` | Run the offline checkout example with two scripted proposals and a real temporary Swift package. Catch a new express failure, undo, then check both totals |
 | `just marks-film <folder> checkout` | Film the failing test, spoken captions and side-by-side totals offscreen. Requires ffmpeg for MP4 and GIF |
@@ -529,7 +534,7 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed. `--model cohere-nano` for the other engine |
 | `just scoreboard` | Speed and accuracy for the next release, checked against budgets. History in `docs/quality/scoreboard.md` |
 | `just must-not-act` | The assistant's evals for acting: requests where it must not open, time or search anything. A brain may act only with none (ADR 0043) |
-| `just speech-bench` | Compares speech engines (Parakeet, other local models, Deepgram) on the eval clips. `--cloud` measures the cloud speech providers and voices with your own keys, after showing the cost. Research only |
+| `just speech-bench` | Compares Parakeet, other local engines and Deepgram on the eval clips. Synthetic clips use the same voice and speaking rate as `just eval`. `--cloud` measures the cloud speech providers and voices with your own keys, after showing the cost. Research only |
 | `just test-e2e` | `say` speaks a prompt and Parakeet and Cohere Nano transcribe it; also checks Cohere Nano's memory and speed |
 | `just live-test` | Drives the real app with recordings in place of the mic, into TextEdit or `--app <name>`. Takes over the keyboard. App results: [docs/qa/compat-matrix.md](docs/qa/compat-matrix.md) |
 | `just logs` | Streams the app's logs |
@@ -582,7 +587,8 @@ that the cursor stayed in the same field.
   app's state, one file per concern: keys, dictation, paste, history, setup, problems,
   the pill. `App/Control/` owns the glass bar, pointer companion and microphone.
 - `Packages/MorseKit/Sources/MorseControl/` resolves commands, checks each step and
-  operates the front app through Accessibility and Cua. `Tools/control-fixtures/` supplies isolated test windows.
+  uses Cua for input and macOS Accessibility to verify the target and result.
+  `Tools/control-fixtures/` supplies isolated test windows.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   [AGENTS.md](AGENTS.md) says what each one does.
 - `evals/`: test sets for `just eval`.

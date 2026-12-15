@@ -15,20 +15,18 @@ enum AppDefaults {
 
     /// Settings, Fix a Word and dictation must all use the same files. A snapshot
     /// can supply fixtures, otherwise it gets a fresh folder for this run.
-    private static let wordFolder: URL? = {
+    static let dictionary: UserWords = {
         #if DEBUG
             if let path = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_WORDS"], !path.isEmpty {
-                return URL(fileURLWithPath: path)
+                return UserWords(folder: URL(fileURLWithPath: path))
             }
             if snapshotting {
-                return FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                return UserWords(
+                    folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
             }
         #endif
-        return nil
+        return .standard
     }()
-
-    static let words = wordFolder.map { WordFile(url: $0.appendingPathComponent("words.txt")) } ?? .standard
-    static let learned = wordFolder.map { LearnedWords(url: $0.appendingPathComponent("learned.txt")) } ?? .standard
 
     static let shared: UserDefaults = {
         guard snapshotting, let copy = UserDefaults(suiteName: "fyi.savi.morse.snapshots") else { return .standard }

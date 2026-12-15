@@ -47,17 +47,23 @@ public final class DrawnMark {
 
     // MARK: - Shapes
 
-    private func strokes(_ path: CGPath, style: MarkStyle, delay: Double = 0) {
-        for (color, width) in [(style.halo, style.line + style.haloWidth * 2), (style.ink, style.line)] {
+    private func outline(_ path: CGPath, style: MarkStyle, width: CGFloat) -> [CAShapeLayer] {
+        [(style.halo, width + style.haloWidth * 2), (style.ink, width)].map { color, lineWidth in
             let layer = CAShapeLayer()
             layer.frame = root.bounds
             layer.path = path
             layer.strokeColor = color
             layer.fillColor = nil
-            layer.lineWidth = width
+            layer.lineWidth = lineWidth
             layer.lineCap = .round
             layer.lineJoin = .round
             layer.contentsScale = root.contentsScale
+            return layer
+        }
+    }
+
+    private func strokes(_ path: CGPath, style: MarkStyle, delay: Double = 0) {
+        for layer in outline(path, style: style, width: style.line) {
             root.addSublayer(layer)
             parts.append(.stroke(layer, delay: delay))
         }
@@ -103,16 +109,7 @@ public final class DrawnMark {
         path.addPath(Self.head(at: tip, out: out, length: 10))
         let container = CALayer()
         container.frame = root.bounds
-        for (color, width) in [(style.halo, style.line + 1 + style.haloWidth * 2), (style.ink, style.line + 1)] {
-            let layer = CAShapeLayer()
-            layer.frame = root.bounds
-            layer.path = path
-            layer.strokeColor = color
-            layer.fillColor = nil
-            layer.lineWidth = width
-            layer.lineCap = .round
-            layer.lineJoin = .round
-            layer.contentsScale = root.contentsScale
+        for layer in outline(path, style: style, width: style.line + 1) {
             container.addSublayer(layer)
         }
         root.addSublayer(container)

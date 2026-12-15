@@ -9,7 +9,7 @@ Copies installed from that DMG check for updates about once a day and offer the 
 (what a check sends: `docs/adr/0010-update-checks.md`). Builds from `just run` and
 `just install` never check.
 
-The install and archive recipes prepare Cua Driver 0.76.1 in the worktree.
+Control requires Cua Driver. The install and archive recipes prepare version 0.76.1 in the worktree.
 The first run needs access to the pinned GitHub release and its notices.
 The Xcode build phase copies the verified helper and notices. The archive and
 the copy used for signing must match the vendor's hashes and signature.

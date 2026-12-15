@@ -59,7 +59,9 @@ public struct WordList: Hashable, Sendable {
 
     /// This list with `other`'s entries added. `other` wins where both say the same thing.
     public func adding(_ other: WordList) -> WordList {
-        WordList(entries: entries + other.entries)
+        if entries.isEmpty { return other }
+        if other.entries.isEmpty { return self }
+        return WordList(entries: entries + other.entries)
     }
 
     /// Replaces said words in a transcript with how they're written. Matches
@@ -75,21 +77,40 @@ public struct WordList: Hashable, Sendable {
         guard !entries.isEmpty else { return Revision(text) }
         let words = Self.words(in: text)
         guard !words.isEmpty else { return Revision(text) }
-        var spans: [Range<Int>] = []
         // Longest first, so "app model dot swift" wins over "app model".
-        let sorted = entries.map { (entry: $0, said: $0.said.split(separator: " ").map(String.init)) }
-            .sorted { ($0.entry.said.count, $1.entry.said) > ($1.entry.said.count, $0.entry.said) }
+        func precedes(_ a: Entry, _ b: Entry) -> Bool {
+            let left = a.said.count
+            let right = b.said.count
+            return left == right ? a.said < b.said : left > right
+        }
+        // Only sort phrases that can start here. A period can stand for "dot".
+        let starts = Set(words.map(\.text)).union(["dot"])
+        // "PyTest", "GHPR" and "appmodel.swift" can match words run together.
+        // Ordinary prose needs no second index of the whole dictionary.
+        let canJoin = words.contains { word in
+            text[word.gapStart..<word.range.lowerBound] == "."
+                || text[word.range].dropFirst().contains(where: \.isUppercase)
+        }
+        var candidates: [(entry: Entry, said: [Substring])] = []
+        var joined: [String: Entry] = [:]
+        for entry in entries {
+            let said = entry.said.split(separator: " ")
+            if let first = said.first, starts.contains(String(first)) { candidates.append((entry, said)) }
+            if canJoin, said.count > 1 {
+                let key = said.joined()
+                if let previous = joined[key], precedes(previous, entry) { continue }
+                joined[key] = entry
+            }
+        }
+        candidates.sort { precedes($0.entry, $1.entry) }
 
+        var spans: [Range<Int>] = []
         var out = ""
         var copied = text.startIndex  // text before this is already in `out`
         var index = 0
-        // Said words a model wrote as one ("PyTest" for "py test", "GHPR" for "g h p r"):
-        // only words with a capital inside, so English ("attest") is never read as code.
-        let joined = Dictionary(
-            sorted.filter { $0.said.count > 1 }.map { ($0.said.joined(), $0.entry) }, uniquingKeysWith: { a, _ in a })
         while index < words.count {
             let found =
-                sorted.lazy.compactMap { candidate in
+                candidates.lazy.compactMap { candidate in
                     Self.match(candidate.said, written: candidate.entry.written, at: index, in: words, text: text)
                         .map { (candidate.entry, $0) }
                 }.first ?? Self.joinedMatch(at: index, in: words, text: text, joined: joined)
@@ -184,10 +205,9 @@ public struct WordList: Hashable, Sendable {
             let range = words[index].range.lowerBound..<words[last].range.upperBound
             let written = text[range]
             if let entry = joined[key] {
+                // Keep an exact filename intact even if its stem has another spelling.
                 guard last > index || written.dropFirst().contains(where: \.isUppercase), written != entry.written
-                else {
-                    continue
-                }
+                else { return nil }
                 return (entry, Match(start: range.lowerBound, end: range.upperBound, next: last + 1))
             }
             // A file name with the word before it run on: "OpenStatusView.swift",
@@ -221,7 +241,7 @@ public struct WordList: Hashable, Sendable {
 
     /// Whether `said` matches the transcript's words starting at word `first`.
     /// "dot" matches the word "dot" or a "." the model wrote between words.
-    private static func match(_ said: [String], written: String, at first: Int, in words: [Word], text: String)
+    private static func match(_ said: [Substring], written: String, at first: Int, in words: [Word], text: String)
         -> Match?
     {
         var index = first
@@ -320,10 +340,6 @@ public struct WordFile: WordSource {
         self.url = url
     }
 
-    /// `~/Library/Application Support/Morse/words.txt`.
-    public static let standard = WordFile(
-        url: URL.applicationSupportDirectory.appendingPathComponent("Morse/words.txt"))
-
     /// A missing or unreadable file is an empty list: dictation never fails over it.
     public func load() -> WordList {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return .empty }
@@ -346,27 +362,4 @@ public struct WordFile: WordSource {
         # app model dot swift -> AppModel.swift
 
         """
-}
-
-/// Several sources read together. Later sources win where two say the same thing.
-public struct WordSources: WordSource {
-    public let sources: [any WordSource]
-
-    public init(_ sources: [any WordSource]) {
-        self.sources = sources
-    }
-
-    /// The starter list, then fixes learned in the popover, then the user's own
-    /// file, which wins over both.
-    public static let standard = WordSources([WordList.starter, user()])
-
-    /// The user's words: learned fixes, then their word file. The file wins a clash,
-    /// because it's what they wrote down on purpose.
-    public static func user(words: WordFile = .standard, learned: LearnedWords = .standard) -> WordSources {
-        WordSources([learned, words])
-    }
-
-    public func load() -> WordList {
-        sources.reduce(WordList.empty) { $0.adding($1.load()) }
-    }
 }

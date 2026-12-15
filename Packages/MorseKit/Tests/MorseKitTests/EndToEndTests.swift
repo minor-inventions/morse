@@ -1,5 +1,5 @@
-import AVFoundation
 import Foundation
+import MorseEval
 import Testing
 
 @testable import MorseSpeech
@@ -9,11 +9,33 @@ import Testing
 /// `just test-e2e`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_E2E"] == "1"), .serialized)
 struct EndToEndTests {
+    private let scratch = TestFolder()
+
+    @Test("A benchmark clip is reusable only for the same words, voice and speed")
+    func benchmarkClips() throws {
+        let url = scratch.url.appendingPathComponent("set.json")
+        let prompt = Prompt(id: "task", say: "Open the editor.", audio: nil, expected: "", codeWords: [])
+        var set = TestSet(name: "custom", voices: ["Daniel"], prompts: [prompt])
+        func clip() throws -> URL {
+            try #require(try set.prepareClip(at: 0, in: url, scratch: scratch.url, reuse: true))
+        }
+        let normal = try clip()
+        set.rate = 300
+        let fast = try clip()
+        set.voices = ["Samantha"]
+        let otherVoice = try clip()
+        set.prompts[0].say = "Run the tests."
+        let newText = try clip()
+        #expect(Set([normal, fast, otherVoice, newText]).count == 4)
+        #expect(newText.lastPathComponent == "task.wav")
+        #expect(try clip() == newText)
+    }
+
     @Test func transcribesASpokenPrompt() async throws {
         let said = "Refactor the use effect hook in the React component and open a PR on GitHub."
-        let samples = try spoken(said)
+        let samples = try spokenSamples(said)
 
-        let speech = try await ParakeetSpeech.load()
+        let speech = try await SpeechEngines.loader(.standard) { _ in }
         _ = try await speech.transcribe(samples)  // first run warms up the Neural Engine
         let started = ContinuousClock.now
         let heard = try await speech.transcribe(samples)
@@ -27,7 +49,7 @@ struct EndToEndTests {
 
     @Test("Verbatim keeps the \"um\"s that Clean drops")
     func verbatimKeepsFillers() async throws {
-        let samples = try spoken("So, um, I think we should, um, ship it today.")
+        let samples = try spokenSamples("So, um, I think we should, um, ship it today.")
         let clean = try await ParakeetSpeech.load(.clean).transcribe(samples)
         let verbatim = try await ParakeetSpeech.load(.verbatim).transcribe(samples)
         print("clean:    \(clean)\nverbatim: \(verbatim)")
@@ -38,9 +60,9 @@ struct EndToEndTests {
     @Test("Cohere Nano: loads, hears a prompt, and answers quickly once warm")
     func cohereTranscribes() async throws {
         let said = "Run pie test on test underscore pipeline dot pie, then open app model dot swift."
-        let samples = try spoken(said)
+        let samples = try spokenSamples(said)
         let loadStarted = ContinuousClock.now
-        let speech = try await CohereSpeech.load()
+        let speech = try await SpeechEngines.loader(.cohereNano) { _ in }
         let load = loadStarted.duration(to: .now)
         var times: [Duration] = []
         var heard = ""
@@ -61,13 +83,13 @@ struct EndToEndTests {
             "Open app model dot swift and run the tests.",
             "The quarterly report is attached, and revenue grew eight percent, mostly from the new plan.",
             "Push the branch.",
-        ].map(spoken)
+        ].map(spokenSamples)
         let speech = try await CohereSpeech.load()
         for clip in clips { _ = try await speech.transcribe(clip) }
-        let before = footprint()
+        let before = processMemoryMB()
         let count = 300
         for index in 0..<count { _ = try await speech.transcribe(clips[index % clips.count]) }
-        let growth = (footprint() - before) / Double(count)
+        let growth = (processMemoryMB() - before) / Double(count)
         print(
             "Cohere Nano: \(Int(before)) MB after warming up, \(String(format: "%.3f", growth)) MB more per dictation")
         #expect(growth < 0.5)
@@ -75,14 +97,14 @@ struct EndToEndTests {
 
     @Test("Switching engines gives the other one's memory back, and each still works after")
     func switchingGivesMemoryBack() async throws {
-        let samples = try spoken("Push the branch and open a pull request.")
-        let start = footprint()
+        let samples = try spokenSamples("Push the branch and open a pull request.")
+        let start = processMemoryMB()
         var cohere: CohereSpeech? = try await CohereSpeech.load()
         _ = try await cohere?.transcribe(samples)
-        let loaded = footprint()
+        let loaded = processMemoryMB()
         cohere = nil
         try await Task.sleep(for: .seconds(3))
-        let released = footprint()
+        let released = processMemoryMB()
         let parakeet = try await ParakeetSpeech.load(.clean, boosting: false)
         let heard = try await parakeet.transcribe(samples)
         cohere = try await CohereSpeech.load()
@@ -92,36 +114,26 @@ struct EndToEndTests {
         #expect(heard.lowercased().contains("branch") && again.lowercased().contains("branch"))
     }
 
-    /// What Activity Monitor calls this process's memory, GPU memory included, in MB.
-    private func footprint() -> Double {
-        var info = rusage_info_v4()
-        let status = withUnsafeMutablePointer(to: &info) { pointer in
-            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
-                proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0)
-            }
-        }
-        return status == 0 ? Double(info.ri_phys_footprint) / 1_048_576 : 0
-    }
-
     private func words(_ text: String) -> [String] {
         text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
     }
+}
 
-    /// 16 kHz mono samples of macOS `say` speaking `text`.
-    func spoken(_ text: String) throws -> [Float] {
-        let wav = FileManager.default.temporaryDirectory.appendingPathComponent("morse-e2e-\(UUID().uuidString).wav")
-        defer { try? FileManager.default.removeItem(at: wav) }
-        let say = Process()
-        say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-        say.arguments = ["--data-format=LEF32@16000", "-o", wav.path, text]
-        try say.run()
-        say.waitUntilExit()
-        #expect(say.terminationStatus == 0)
+/// Use one of the evaluation set’s English voices, independent of the Mac’s language.
+func spokenSamples(_ text: String) throws -> [Float] {
+    let wav = FileManager.default.temporaryDirectory.appendingPathComponent("morse-e2e-\(UUID()).wav")
+    defer { try? FileManager.default.removeItem(at: wav) }
+    try Clip.synthesize(text, voice: "Daniel", to: wav)
+    return try Clip.read(wav)
+}
 
-        let file = try AVAudioFile(forReading: wav)
-        let buffer = try #require(
-            AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
-        try file.read(into: buffer)
-        return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+/// What Activity Monitor calls this process's memory, GPU memory included, in MB.
+func processMemoryMB() -> Double {
+    var info = rusage_info_v4()
+    let status = withUnsafeMutablePointer(to: &info) { pointer in
+        pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+            proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0)
+        }
     }
+    return status == 0 ? Double(info.ri_phys_footprint) / 1_048_576 : 0
 }

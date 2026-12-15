@@ -42,8 +42,6 @@ public struct MarkStyle: Sendable {
 /// strong ease-out the pill uses, under 300 ms, from 96% size at the smallest, and leaves
 /// the way it came, quicker.
 public enum MarkMotion {
-    public typealias Curve = Pill.Curve
-
     /// A stroke draws on like a pen.
     public static let draw = Pill.Timing(.easeOut, MotionDuration.move)
     /// A capsule or wash fades in from 96% size; the pointer slides in its last 10 pt.

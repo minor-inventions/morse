@@ -15,23 +15,9 @@ public struct WordDocument: Hashable, Sendable {
         public let said: String
     }
 
-    private enum Content: Hashable, Sendable {
-        case entry(WordList.Entry, text: String)
-        case other(String)
-
-        var entry: WordList.Entry? {
-            if case .entry(let entry, _) = self { entry } else { nil }
-        }
-
-        var text: String {
-            switch self {
-            case .entry(_, let text), .other(let text): text
-            }
-        }
-    }
-
     private struct Line: Hashable, Sendable {
-        var content: Content
+        let text: String
+        let said: String?
         /// The line ending as it was in the file ("\n", "\r\n"), or "" for a last line without one.
         var end: String
     }
@@ -42,8 +28,7 @@ public struct WordDocument: Hashable, Sendable {
         // Split the way `WordList(parsing:)` does, keeping each line ending.
         var line = ""
         func finish(_ end: String) {
-            let content = WordList.Entry(line: line).map { Content.entry($0, text: line) } ?? .other(line)
-            lines.append(Line(content: content, end: end))
+            lines.append(Line(text: line, said: WordList.Entry(line: line)?.said, end: end))
             line = ""
         }
         for character in text {
@@ -52,15 +37,9 @@ public struct WordDocument: Hashable, Sendable {
         if !line.isEmpty { finish("") }
     }
 
-    /// The words, in file order, as dictation reads them: where a word is
-    /// listed twice, the later one wins.
-    public var entries: [WordList.Entry] {
-        WordList(entries: lines.compactMap(\.content.entry)).entries
-    }
-
     /// The file's text.
     public var text: String {
-        lines.map { $0.content.text + $0.end }.joined()
+        lines.map { $0.text + $0.end }.joined()
     }
 
     /// Adds a new word. Throws `Taken` if it's already in the list.
@@ -81,48 +60,39 @@ public struct WordDocument: Hashable, Sendable {
         let old = said.map(WordList.Entry.normalized) ?? entry.said
         if old != entry.said, contains(entry.said) { throw Taken(said: entry.said) }
 
-        let content = Content.entry(entry, text: entry.line)
-        if let index = lines.firstIndex(where: { $0.content.entry?.said == old }) {
-            lines[index].content = content
-            lines = lines.enumerated().filter { offset, line in
-                offset == index || line.content.entry?.said != old
-            }.map(\.element)
+        if let index = lines.firstIndex(where: { $0.said == old }) {
+            let end = lines[index].end
+            remove(said: old)
+            lines.insert(Line(text: entry.line, said: entry.said, end: end), at: index)
         } else {
             let end = lines.first(where: { !$0.end.isEmpty })?.end ?? "\n"
             if let last = lines.indices.last, lines[last].end.isEmpty { lines[last].end = end }
-            lines.append(Line(content: content, end: end))
+            lines.append(Line(text: entry.line, said: entry.said, end: end))
         }
     }
 
     /// Removes every line for the word said as `said`.
     public mutating func remove(said: String) {
         let said = WordList.Entry.normalized(said)
-        lines.removeAll { $0.content.entry?.said == said }
+        lines.removeAll { $0.said == said }
     }
 
     private func contains(_ said: String) -> Bool {
-        lines.contains { $0.content.entry?.said == said }
+        lines.contains { $0.said == said }
     }
 }
 
 extension WordFile {
-    /// The file opened for editing. A missing or unreadable file is empty.
-    public func document() -> WordDocument {
-        (try? read()) ?? WordDocument(parsing: "")
-    }
-
     /// Reads the file, applies `change` and writes it back, so edits made
     /// elsewhere since the last read aren't lost. A file that's there but
     /// can't be read throws instead of being overwritten.
-    @discardableResult
-    public func update(_ change: (inout WordDocument) throws -> Void) throws -> WordDocument {
+    public func update(_ change: (inout WordDocument) throws -> Void) throws {
         let before = try read()
         var document = before
         try change(&document)
-        guard document != before else { return document }
+        guard document != before else { return }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try document.text.write(to: url, atomically: true, encoding: .utf8)
-        return document
     }
 
     private func read() throws -> WordDocument {

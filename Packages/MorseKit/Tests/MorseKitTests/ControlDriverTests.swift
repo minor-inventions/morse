@@ -26,28 +26,68 @@ struct ControlDriverTests {
         #expect(reply == #"{"action":"stop"}"#)
     }
 
-    @Test("A text view with no AXEnabled value can only supply an insertion token at a known selection")
-    func textView() {
+    private let window = CuaWindow(
+        pid: 23, title: "Fixture", frame: CGRect(x: -600, y: 80, width: 600, height: 400)
+    ) { true }
+
+    @Test("Focus and insertion use the verified field, even when Cua labels it with its contents")
+    func textView() throws {
         let bounds = CGRect(x: 1, y: 2, width: 18, height: 20)
-        let field = ControlTarget(
-            id: 1, name: "Message", role: .field, frame: bounds, focused: true,
-            selection: NSRange(location: 0, length: 0))
-        var row: [String: Any] = [
-            "label": "Message", "role": "AXTextArea", "frame": ["x": 1, "y": 2, "w": 18, "h": 20],
-            "element_token": "s01:1",
-        ]
-        func token(for target: ControlTarget, typing: Bool = true) -> String? {
-            let snapshot: [String: Any] = [
-                "snapshot_id": "s01", "ui_tree_revision": 451, "pid": 23, "window_id": 155,
-                "elements": [row], "truncated": false,
-            ]
-            return CuaObservation.token(in: snapshot, pid: 23, window: 155, target: target, typing: typing)?.token
+        let field = ControlTarget(id: 1, name: "Notes", role: .field, frame: bounds)
+        func focused(_ label: String) -> ControlTarget {
+            ControlTarget(
+                id: 1, name: label, role: .field, frame: bounds, focused: true,
+                selection: NSRange(location: 2, length: 0))
         }
-        #expect(token(for: field) == "s01:1")
-        #expect(token(for: field, typing: false) == nil)
-        #expect(token(for: .init(id: 1, name: "Message", role: .field, frame: bounds)) == nil)
+        let active = focused("")
+        let named = focused("Text field")
+        #expect(active.name == named.name)
+        #expect(throws: ControlIssue.changed) { try ControlAnchor(field: named).focusedField(in: [active]) }
+        var row: [String: Any] = [
+            "label": "Notes", "description": "Notes", "role": "AXTextArea", "actions": ["AXShowMenu"],
+            "frame": ["x": 1, "y": 2, "w": 18, "h": 20], "element_token": "s01:1",
+        ]
+        // Cua also says “Notes” for this unnamed field whose contents happen to match.
+        let other: [String: Any] = [
+            "label": "Notes", "value": "Notes", "role": "AXTextArea",
+            "frame": ["x": 22, "y": 2, "w": 18, "h": 20], "element_token": "s01:2",
+        ]
+        func request(_ step: ControlStep) throws -> (String, [String: Any]) {
+            try CuaDriver.Wire.request(for: step, window: window, id: 155, image: nil, layout: nil) {
+                [
+                    "snapshot_id": "s01", "ui_tree_revision": 451, "pid": 23, "window_id": 155,
+                    "elements": [row, other], "truncated": false,
+                ]
+            }
+        }
+        let (click, focus) = try request(.focus(field))
+        #expect(click == "click" && focus["action"] as? String == "press")
+        #expect(focus["element_token"] as? String == "s01:1")
+        row["enabled"] = true
+        #expect(throws: ControlIssue.changed) { _ = try request(.type(field, "hello")) }
         row["enabled"] = false
-        #expect(token(for: field) == nil)
+        #expect(throws: ControlIssue.changed) { _ = try request(.focus(field)) }
+
+        let type = ControlStep.type(active, "hello")
+        row["enabled"] = nil
+        row["label"] = "draft"
+        row["value"] = "draft"
+        #expect(throws: ControlIssue.changed) { _ = try request(type) }
+        row["description"] = nil
+        #expect(throws: ControlIssue.changed) { _ = try request(.type(named, "hello")) }
+        let (insert, args) = try request(type)
+        #expect(insert == "type_text" && args["text"] as? String == "hello" && args["literal"] as? Bool == true)
+        #expect(args["delivery_mode"] as? String == "background" && args["ui_tree_revision"] as? Int == 451)
+        #expect(args["element_token"] as? String == "s01:1" && args["value"] == nil)
+        row["label"] = nil
+        row["value"] = nil
+        #expect(try request(type).0 == "type_text")
+        row["label"] = "Search here"
+        #expect(throws: ControlIssue.changed) { _ = try request(type) }
+        row["placeholder"] = "Search here"
+        #expect(try request(type).0 == "type_text")
+        row["enabled"] = false
+        #expect(throws: ControlIssue.changed) { _ = try request(type) }
     }
 
     @Test("Cua may press only the unique, enabled, exact snapshot element in this window")
@@ -63,39 +103,48 @@ struct ControlDriverTests {
             "snapshot_id": "s00000001", "ui_tree_revision": 451, "pid": 23, "window_id": 155,
             "elements": [row], "truncated": false,
         ]
-        let found = CuaObservation.press(in: snapshot, pid: 23, window: 155, target: target)
+        func press(id: Int = 155, numbered: Bool = false) -> (token: String, revision: Int)? {
+            var destination = window
+            destination.numbered = numbered
+            return CuaObservation.token(in: snapshot, window: destination, id: id, for: .set(target, true))
+        }
+        let found = press()
+        let (name, args) = try CuaDriver.Wire.request(
+            for: .set(target, true), window: window, id: 155, image: nil, layout: nil
+        ) { snapshot }
+        #expect(name == "click" && args["action"] as? String == "press")
+        #expect(args["element_token"] as? String == found?.token && args["ui_tree_revision"] as? Int == 451)
         #expect(found?.token == "s00000001:1" && found?.revision == 451)
-        #expect(CuaObservation.press(in: snapshot, pid: 23, window: 156, target: target) == nil)
+        #expect(press(id: 156) == nil)
         snapshot["elements"] = [row, ["role": "AXStaticText", "label": "Wrap"]]
-        #expect(CuaObservation.press(in: snapshot, pid: 23, window: 155, target: target) != nil)
+        #expect(press() != nil)
         snapshot["elements"] = [row, row]
-        #expect(CuaObservation.press(in: snapshot, pid: 23, window: 155, target: target) == nil)
-        #expect(CuaObservation.press(in: snapshot, pid: 23, window: 155, target: target, numbered: true) == nil)
+        #expect(press() == nil)
+        #expect(press(numbered: true) == nil)
         var alternate = row
         alternate["frame"] = ["x": 1, "y": 52, "w": 18, "h": 20]
         alternate["element_token"] = "s00000001:8"
         snapshot["elements"] = [row, alternate]
-        #expect(CuaObservation.press(in: snapshot, pid: 23, window: 155, target: target) == nil)
+        #expect(press() == nil)
         #expect(
-            CuaObservation.press(in: snapshot, pid: 23, window: 155, target: target, numbered: true)?.token
+            press(numbered: true)?.token
                 == "s00000001:1")
         for (key, value) in [
             ("enabled", false as Any), ("label", "Wrap All" as Any), ("value", "1" as Any),
             ("element_token", "s00000002:1" as Any), ("actions", [] as [String] as Any),
         ] {
             snapshot["elements"] = [row.merging([key: value]) { _, new in new }]
-            #expect(CuaObservation.press(in: snapshot, pid: 23, window: 155, target: target) == nil)
+            #expect(press() == nil)
         }
         snapshot["elements"] = [row]
         snapshot["truncated"] = true
-        #expect(CuaObservation.press(in: snapshot, pid: 23, window: 155, target: target) == nil)
+        #expect(press() == nil)
     }
 }
 extension ControlDriverTests {
     @Test("A key, menu, scroll or hover uses the approved background window")
     func backgroundRequests() throws {
-        let frame = CGRect(x: -600, y: 80, width: 600, height: 400)
-        let window = CuaWindow(pid: 23, title: "Fixture", frame: frame) { true }
+        let frame = window.frame
         func request(_ step: ControlStep, image: CuaImage? = nil) throws -> (String, [String: Any]) {
             try CuaDriver.Wire.request(for: step, window: window, id: 155, image: image, layout: nil) {
                 Issue.record("No element token expected")

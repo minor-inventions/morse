@@ -54,7 +54,7 @@ extension ProviderSettings {
         if case .api(let provider) = item, provider.editableAddress,
             let host = CleanupSettings.server(at: cleanup.address(for: provider))?.host()
         {
-            if needsKey(provider) { return host }
+            if cleanup.needsKey(for: provider) { return host }
             return provider == .other ? "On this Mac" : provider.name
         }
         return item.name
@@ -130,7 +130,7 @@ struct SelectionReview: Equatable {
             }
         case .cleanup(let provider, _, let address):
             if !model.cleanup.enabled || model.cleanup.provider != provider || model.cleanup.address != address {
-                if settings.needsKey(provider) {
+                if settings.cleanup.needsKey(for: provider) {
                     lines.append("Dictations that need cleanup will go to \(name) using your saved key.")
                 } else {
                     lines.append("Cleanup will run on this Mac.")

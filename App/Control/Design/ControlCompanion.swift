@@ -89,8 +89,6 @@ struct ControlCompanion: View {
     let display: ControlDisplay
     let motion: CompanionMotion
     @Environment(\.reducedControlMotion) private var reduced
-    @Environment(\.colorScheme) private var scheme
-    private var palette: ControlPalette { ControlPalette(dark: scheme == .dark) }
     static let size = CGSize(width: 258, height: 96)
 
     private var scale: CGFloat {
@@ -126,13 +124,13 @@ struct ControlCompanion: View {
     var body: some View {
         VStack(spacing: 0) {
             ControlMark(
-                display: display, palette: palette, pose: pose, floating: true, lookLeft: motion.lookLeft,
+                display: display, pose: pose, floating: true, lookLeft: motion.lookLeft,
                 departing: motion.departing, magnification: 1.5
             )
             .scaleEffect(scale / 1.5)
             .rotationEffect(.degrees(pose == .sleeping ? 7 : pose == .blink ? -5 : 0))
             .offset(y: pose == .sleeping ? 3 : 0)
-            .shadow(color: palette.surface.opacity(0.9), radius: 1.3)
+            .shadow(color: Look.paper.opacity(0.9), radius: 1.3)
             .shadow(color: .black.opacity(0.21), radius: 3, y: 2)
             .frame(height: 55)
             .animation(
@@ -144,8 +142,8 @@ struct ControlCompanion: View {
                     .lineLimit(1).truncationMode(.middle)
                     .padding(.horizontal, Look.Space.x12)
                     .frame(minHeight: 27)
-                    .foregroundStyle(palette.ink)
-                    .background { CompanionGlass(palette: palette) }
+                    .foregroundStyle(Look.ink)
+                    .background { CompanionGlass() }
                     .padding(.horizontal, Look.Space.x8)
                     .shadow(color: .black.opacity(0.13), radius: 5, y: 2)
                     .transition(.opacity.combined(with: .scale(scale: 0.88, anchor: .top)))
@@ -163,19 +161,19 @@ struct ControlCompanion: View {
 }
 
 struct CompanionGlass: View {
-    let palette: ControlPalette
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.solidControlBar) private var solid
 
     var body: some View {
         if solid {
-            Capsule().fill(palette.surface)
-                .overlay(Capsule().strokeBorder(palette.ink.opacity(0.58), lineWidth: 1))
+            Capsule().fill(Look.paper)
+                .overlay(Capsule().strokeBorder(Look.ink.opacity(0.58), lineWidth: 1))
         } else if #available(macOS 26, *) {
-            Capsule().inset(by: 1).fill(palette.surface.opacity(palette.dark ? 0.66 : 0.59))
+            Capsule().inset(by: 1).fill(Look.paper.opacity(scheme == .dark ? 0.66 : 0.59))
                 .glassEffect(.regular, in: Capsule())
                 .environment(\.appearsActive, true)
         } else {
-            Capsule().fill(.regularMaterial).overlay(Capsule().fill(palette.surface.opacity(0.75)))
+            Capsule().fill(.regularMaterial).overlay(Capsule().fill(Look.paper.opacity(0.75)))
         }
     }
 }

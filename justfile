@@ -164,11 +164,13 @@ test-control-visual:
     xcrun swiftc -parse-as-library -swift-version 6 Tools/control-fixtures/CanvasFixture.swift -o .build/control-fixtures/CanvasFixture
     MORSE_CUA_CANVAS="$PWD/.build/control-fixtures" just test --filter CuaCanvasTests --no-parallel
 
+_control-fixture:
+    mkdir -p .build/control-fixtures
+    xcrun swiftc -parse-as-library -swift-version 6 Tools/control-fixtures/Fixture.swift -o .build/control-fixtures/Fixture
+
 # Exercise native and WebKit controls in synthetic, nonactivating windows.
 # Keep opt-in speech and planner startup out of the time-limited Accessibility reads.
-test-control:
-    mkdir -p .build/control-fixtures
-    for fixture in Fixture WebFixture; do xcrun swiftc -parse-as-library -swift-version 6 "Tools/control-fixtures/$fixture.swift" -o ".build/control-fixtures/$fixture"; done
+test-control: _control-fixture
     MORSE_CONTROL_TEST_FIXTURES="$PWD/.build/control-fixtures" just test --filter Control --no-parallel
 
 # Compare synthetic spoken commands to their typed equivalents, using local Parakeet.

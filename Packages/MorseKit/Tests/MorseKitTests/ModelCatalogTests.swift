@@ -3,19 +3,6 @@ import Testing
 
 @testable import MorseModels
 
-/// An in-memory provider. All tests use synthetic credentials.
-struct ProviderTestHTTP: HTTP {
-    let respond: @Sendable (URLRequest) throws -> (Int, String)
-
-    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (status, text) = try respond(request)
-        return (
-            Data(text.utf8),
-            HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
-        )
-    }
-}
-
 @Suite struct ModelCatalogTests {
     @Test("Local model choices refuse remote hosts, embedded credentials and query strings before contacting a server")
     func localOnly() async throws {
@@ -85,18 +72,18 @@ struct ProviderTestHTTP: HTTP {
     @MainActor
     @Test("A rejected local address cannot put a pasted credential in preferences")
     func localPreferences() {
-        let defaults = UserDefaults(suiteName: "local-settings-\(UUID())")!
-        let settings = AssistantSettings(defaults: defaults, keys: ProviderTestKeys())
+        let test = ProviderFixture()
+        let settings = test.reopen().assistant
         settings.brain = .local
         for address in ["http://user:private-key@127.0.0.1", "http://localhost/v1?token=private-key"] {
             settings.localAddress = address
             #expect(settings.connection == nil)
-            #expect(!defaults.dictionaryRepresentation().values.contains { "\($0)".contains("private-key") })
-            let restored = AssistantSettings(defaults: defaults, keys: ProviderTestKeys())
+            #expect(!test.defaults.dictionaryRepresentation().values.contains { "\($0)".contains("private-key") })
+            let restored = test.reopen().assistant
             #expect(restored.connection == nil)
         }
         settings.localAddress = "http://127.0.0.1:11434/v1"
-        let restored = AssistantSettings(defaults: defaults, keys: ProviderTestKeys())
+        let restored = test.reopen().assistant
         #expect(restored.localAddress == "http://127.0.0.1:11434/v1")
     }
 }

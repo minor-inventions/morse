@@ -10,7 +10,7 @@ struct FixWords: View {
     let done: () -> Void
     @State private var anchor: Int?
     @State private var end: Int?
-    @State private var vocabulary: LearnedWords.Vocabulary?
+    @State private var vocabulary: UserWords.Vocabulary?
     @State private var said = ""
     @State private var typed = ""
     @State private var failed = false
@@ -135,7 +135,7 @@ struct FixWords: View {
 
     private func begin() {
         guard let selection else { return }
-        let current = AppDefaults.learned.vocabulary(words: AppDefaults.words)
+        let current = AppDefaults.dictionary.vocabulary()
         vocabulary = current
         let correction = current.list.correction(for: selection)
         said = correction.said ?? ""
@@ -145,7 +145,7 @@ struct FixWords: View {
         field = said.isEmpty ? .said : .written
     }
 
-    private func hint(_ fix: LearnedWords.Fix) -> String {
+    private func hint(_ fix: UserWords.Fix) -> String {
         if failed { return "Couldn’t confirm that fix. Try again." }
         if said.isEmpty { return "Enter the words you said." }
         if typed.isEmpty { return "Enter how to write it." }
@@ -163,7 +163,7 @@ struct FixWords: View {
             return
         }
         guard case .spelling(let entry) = result else {
-            vocabulary = AppDefaults.learned.vocabulary(words: AppDefaults.words)
+            vocabulary = AppDefaults.dictionary.vocabulary()
             failed = false
             return
         }

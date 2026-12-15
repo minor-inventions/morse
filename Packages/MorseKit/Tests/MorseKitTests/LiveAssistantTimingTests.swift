@@ -30,15 +30,9 @@ struct LiveAssistantTimingTests {
         "what's this chart about", "can I rename this file from here",
     ]
 
-    func key(_ variable: String, account: String) -> String? {
-        if let key = env[variable], !key.isEmpty { return key }
-        return Keychain().key(for: account)
-    }
-
     /// The mock window from the drawing prototype, as the JPEG `ScreenPicture` would send.
     static func picture() throws -> Data {
-        let png = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../research/assistant/mock/mock.png").standardized
+        let png = morseRepository.appendingPathComponent("research/assistant/mock/mock.png")
         let source = try #require(CGImageSourceCreateWithURL(png as CFURL, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         let data = NSMutableData()
@@ -70,7 +64,7 @@ struct LiveAssistantTimingTests {
     }
 
     @Test func openAI() async throws {
-        let key = try #require(key("OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
+        let key = try #require(liveKey("OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
         let model = env["MORSE_TIMING_MODEL"] ?? "gpt-6-luna"
         let assistant = OpenAICompatibleAssistant(
             baseURL: OpenAICompatibleCleanup.openAI, model: model, key: key, provider: "OpenAI",
@@ -93,7 +87,7 @@ struct LiveAssistantTimingTests {
     /// of each (default 20), taking turns. `just assistant-timing openAIVariants`. About 81
     /// requests of 5,000–12,000 tokens: about 4 cents.
     @Test func openAIVariants() async throws {
-        let key = try #require(key("OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
+        let key = try #require(liveKey("OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
         let model = env["MORSE_TIMING_MODEL"] ?? "gpt-6-luna"
         let assistant = OpenAICompatibleAssistant(
             baseURL: OpenAICompatibleCleanup.openAI, model: model, key: key, provider: "OpenAI",
@@ -146,7 +140,7 @@ struct LiveAssistantTimingTests {
     }
 
     @Test func anthropic() async throws {
-        let key = try #require(key("ANTHROPIC_API_KEY", account: "anthropic"), "no Anthropic key")
+        let key = try #require(liveKey("ANTHROPIC_API_KEY", account: "anthropic"), "no Anthropic key")
         let model = env["MORSE_TIMING_ANTHROPIC_MODEL"] ?? "claude-haiku-5-5"
         let assistant = AnthropicAssistant(model: model, key: key)
         try await run("Anthropic \(model)") { question, busted in

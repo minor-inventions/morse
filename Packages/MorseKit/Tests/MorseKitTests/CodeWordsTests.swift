@@ -4,13 +4,6 @@ import Testing
 
 @testable import MorseCodeWords
 
-/// What the starter list, the rules and the code-words stage make of `text` in `place`,
-/// in the order the pipeline runs them.
-private func written(_ text: String, in place: Place = .terminal) -> String {
-    let ruled = TextRules.standard.apply(to: WordList.starter.revise(text), in: place)
-    return CodeWords.standard.apply(to: ruled, in: place).text
-}
-
 @Suite struct CodeWordsTests {
     @Test(
         "Words before a file extension become one file name, cased the way its language names files",
@@ -31,8 +24,8 @@ private func written(_ text: String, in place: Place = .terminal) -> String {
             ("fix the build in server. go", "fix the build in server.go"),
             ("open the config dot jason", "open the config.json"),
         ])
-    func files(heard: String, expected: String) {
-        #expect(written(heard) == expected)
+    func files(heard: String, expected: String) async throws {
+        #expect(try await written(heard) == expected)
     }
 
     @Test(
@@ -47,8 +40,8 @@ private func written(_ text: String, in place: Place = .terminal) -> String {
             ),
             ("log under fyi dot savi dot morse", "log under fyi.savi.morse"),
         ])
-    func members(heard: String, expected: String) {
-        #expect(written(heard) == expected)
+    func members(heard: String, expected: String) async throws {
+        #expect(try await written(heard) == expected)
     }
 
     @Test(
@@ -67,8 +60,8 @@ private func written(_ text: String, in place: Place = .terminal) -> String {
             ("the URL session class", "the URLSession class"),
             ("the parse URL function", "the parseURL function"),
         ])
-    func names(heard: String, expected: String) {
-        #expect(written(heard) == expected)
+    func names(heard: String, expected: String) async throws {
+        #expect(try await written(heard) == expected)
     }
 
     @Test(
@@ -82,8 +75,8 @@ private func written(_ text: String, in place: Place = .terminal) -> String {
             ("Mark it at published in the view model", "Mark it @Published in the view model"),
             ("hit it with curl -x post on localhost:5000", "hit it with curl -X POST on localhost:5000"),
         ])
-    func spoken(heard: String, expected: String) {
-        #expect(written(heard) == expected)
+    func spoken(heard: String, expected: String) async throws {
+        #expect(try await written(heard) == expected)
     }
 
     /// Ordinary sentences, said in a terminal, where code words are on. None may change.
@@ -138,8 +131,8 @@ private func written(_ text: String, in place: Place = .terminal) -> String {
     ]
 
     @Test("Ordinary sentences come through unchanged in a terminal", arguments: ordinary)
-    func ordinarySentences(sentence: String) {
-        #expect(written(sentence) == sentence)
+    func ordinarySentences(sentence: String) async throws {
+        #expect(try await written(sentence) == sentence)
     }
 
     /// In a chat app people also write plain English about anything.
@@ -159,15 +152,18 @@ private func written(_ text: String, in place: Place = .terminal) -> String {
         ]
 
     @Test("Ordinary sentences come through unchanged in a chat app", arguments: chat)
-    func chatSentences(sentence: String) {
-        #expect(written(sentence, in: .aiChat) == sentence)
+    func chatSentences(sentence: String) async throws {
+        #expect(try await written(sentence, in: .aiChat) == sentence)
     }
 
     @Test("In a chat app only nouns that can't be English name what's before them")
-    func chatNames() {
-        #expect(written("make the user settings struct", in: .aiChat) == "make the UserSettings struct")
-        #expect(written("make the speech to text protocol", in: .aiChat) == "make the speech to text protocol")
-        #expect(written("rename the get user by id function", in: .aiChat) == "rename the get user by id function")
+    func chatNames() async throws {
+        #expect(try await written("make the user settings struct", in: .aiChat) == "make the UserSettings struct")
+        #expect(
+            try await written("make the speech to text protocol", in: .aiChat) == "make the speech to text protocol")
+        #expect(
+            try await written("rename the get user by id function", in: .aiChat) == "rename the get user by id function"
+        )
     }
 
     @Test("In prose apps the stage changes nothing")

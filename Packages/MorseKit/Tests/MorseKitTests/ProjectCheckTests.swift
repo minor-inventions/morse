@@ -4,7 +4,17 @@ import Testing
 @testable import MorseCore
 @testable import MorseModels
 
+private extension TestReport {
+    init(output: String, exit: Int32) {
+        var stream = Output()
+        stream.append(Data(output.utf8))
+        self = stream.finish(exit: exit)
+    }
+}
+
 @Suite struct ProjectCheckTests {
+    private let scratch = TestFolder()
+
     @Test("Two suites can fail tests with the same display name")
     func duplicateTitles() {
         func failure(_ file: String) -> String {
@@ -66,8 +76,7 @@ import Testing
 
     @Test("A failing line opens only a file the reviewer already picked")
     func link() throws {
-        let project = try SampleProject()
-        defer { project.close() }
+        let project = try SampleProject(scratch)
         let report = TestReport(
             output: "✘ Test pickup() recorded an issue at Checkout.swift:2:5: mismatch", exit: 1)
         let failure = try #require(report.failures.first)
@@ -177,30 +186,28 @@ import Testing
 }
 
 @Suite struct ProjectCheckRunTests {
-    private func setup(_ script: String) throws -> (SampleProject, ProjectCheck) {
-        let project = try SampleProject()
-        let file = project.root.appendingPathComponent("justfile")
-        try Data("test:\n    echo tests".utf8).write(to: file)
-        let fixture = project.root.appendingPathComponent("fake-just")
-        try Data(
+    private let scratch = TestFolder()
+
+    private func setup(_ script: String) throws -> ProjectCheck {
+        try scratch.write("Checkout.swift")
+        try scratch.write("justfile", "test:\n    echo tests")
+        let fixture = try scratch.executable(
+            "fake-just",
             """
             #!/bin/sh
             test "$#" = 1 && test "$1" = test && test -f Checkout.swift || exit 2
             \(script)
-            """.utf8
-        ).write(to: fixture)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fixture.path)
-        return (project, try #require(ProjectCheck(project: project.root, just: fixture)))
+            """)
+        return try #require(ProjectCheck(project: scratch.url, just: fixture))
     }
 
     @Test("Run only the fixed test recipe in the selected folder, with bounded output")
     func run() async throws {
-        let (project, check) = try setup(
+        let check = try setup(
             """
             i=0; while [ "$i" -lt 5000 ]; do printf 'another line of output\\n'; i=$((i+1)); done
             echo '✔ Test run with 7 tests passed after 0.05 seconds.' >&2
             """)
-        defer { project.close() }
         #expect(check.command == "just test")
         let report = try await check.run()
         #expect(report.count == 7 && report.status == .passed)
@@ -209,16 +216,14 @@ import Testing
 
     @Test("A failing process wins over any success in the output")
     func failing() async throws {
-        let (project, check) = try setup("echo '✔ Test run with 7 tests passed after 0.05 seconds.'; exit 5")
-        defer { project.close() }
+        let check = try setup("echo '✔ Test run with 7 tests passed after 0.05 seconds.'; exit 5")
         let report = try await check.run()
         #expect(report.status == .failed && report.exit == 5)
     }
 
     @Test("Stopping a test run never yields a pass")
     func cancel() async throws {
-        let (project, check) = try setup("exec /bin/sleep 30")
-        defer { project.close() }
+        let check = try setup("exec /bin/sleep 30")
         let task = Task { try await check.run() }
         try await Task.sleep(for: .milliseconds(100))
         task.cancel()
@@ -227,7 +232,7 @@ import Testing
 
     @Test("Stop also ends a test child that ignored shutdown after its parent exited")
     func childStops() async throws {
-        let (project, check) = try setup(
+        let check = try setup(
             """
             trap 'exit 0' TERM
             (
@@ -237,10 +242,9 @@ import Testing
             ) &
             wait
             """)
-        defer { project.close() }
         // Hold the child at a pipe until it is stopped. This works even when
         // the test runner is paused by the scheduler for several seconds.
-        let gate = project.root.appendingPathComponent("child-gate").path
+        let gate = check.project.appendingPathComponent("child-gate").path
         try #require(mkfifo(gate, 0o600) == 0)
         func writer() -> Int32 { open(gate, O_WRONLY | O_NONBLOCK | O_CLOEXEC) }
         let task = Task { try await check.run() }

@@ -115,7 +115,7 @@ import Testing
         let first = Handover(parakeet)
         let models = SpeechModels(defaults: defaults) { model, _ in
             if model.engine == .parakeet, let engine = await first.take() { return engine }
-            return FakeEngine(name: model.name)
+            return FixedSpeech(name: model.name, text: model.name)
         }
         await models.start()
         let engine = try #require(models.engine)
@@ -301,11 +301,6 @@ import Testing
     }
 }
 
-struct FakeEngine: SpeechToText {
-    let name: String
-    func transcribe(_ samples: [Float]) async throws -> String { name }
-}
-
 /// Stands in for the model download: reports half-way progress (or `steps`), can
 /// be held at that point until the test releases it, or made to fail.
 actor FakeLoader {
@@ -338,7 +333,7 @@ actor FakeLoader {
     ) async throws -> any SpeechToText {
         for step in await steps { await progress(step) }
         try await run(model)
-        return FakeEngine(name: model.name)
+        return FixedSpeech(name: model.name, text: model.name)
     }
 
     private func run(_ model: SpeechModel) async throws {

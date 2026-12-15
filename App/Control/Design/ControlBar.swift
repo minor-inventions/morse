@@ -3,14 +3,12 @@ import SwiftUI
 /// The full row of the dock. Its actions only apply to the current command.
 struct ControlBar: View {
     @Bindable var display: ControlDisplay
-    @Environment(\.colorScheme) private var scheme
-    private var palette: ControlPalette { ControlPalette(dark: scheme == .dark) }
 
     var body: some View {
         HStack(spacing: Look.Space.x12) {
             if !display.detached {
                 // The voice strokes and heart reach past the resting dot.
-                ControlMark(display: display, palette: palette)
+                ControlMark(display: display)
                     .padding(.leading, Look.Space.x6)
             }
             VStack(alignment: .leading, spacing: Look.Space.x4) {
@@ -21,10 +19,10 @@ struct ControlBar: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: Look.Space.x6) {
-                actions
+                ControlActions(display: display)
             }
         }
-        .foregroundStyle(palette.ink)
+        .foregroundStyle(Look.ink)
         .padding(.trailing, Look.Space.x16)
         .padding(.vertical, Look.Space.x16)
     }
@@ -41,29 +39,21 @@ struct ControlBar: View {
                     example("Click ", label: "Click a control…")
                     example("Turn on ", label: "Turn on a setting…")
                     example("Type ", label: "Type into a field…")
-                    if display.useCua {
-                        example("Right click ", label: "Open a shortcut menu…")
-                        example("Drag ", label: "Drag one item to another…")
-                        example("Move this window to the left half")
-                    }
+                    example("Right click ", label: "Open a shortcut menu…")
+                    example("Drag ", label: "Drag one item to another…")
+                    example("Move this window to the left half")
                 }
                 if display.hasLocalModel {
                     Section("Other requests") {
                         Toggle("Suggest a step with Apple Intelligence", isOn: $display.useLocalModel)
                     }
                 }
-                if display.hasCua {
-                    Section("Control this Mac with") {
-                        driver(false, "macOS Accessibility")
-                        driver(true, "Cua Driver + macOS")
-                        if display.useCua {
-                            Toggle(
-                                "Use window pictures for this session",
-                                isOn: Binding(
-                                    get: { display.usesPictures }, set: { display.send(.pictures($0)) }
-                                ))
-                        }
-                    }
+                Section {
+                    Toggle(
+                        "Use window pictures for this session",
+                        isOn: Binding(
+                            get: { display.usesPictures }, set: { display.send(.pictures($0)) }
+                        ))
                 }
             } label: {
                 HStack(spacing: Look.Space.x6) {
@@ -86,14 +76,6 @@ struct ControlBar: View {
         Button(label ?? text) { display.send(.example(text)) }
     }
 
-    private func driver(_ useCua: Bool, _ title: String) -> some View {
-        Button {
-            display.send(.driver(useCua))
-        } label: {
-            if display.useCua == useCua { Label(title, systemImage: "checkmark") } else { Text(title) }
-        }
-    }
-
     @ViewBuilder private var caption: some View {
         HStack(spacing: Look.Space.x6) {
             if !display.app.isEmpty {
@@ -105,20 +87,20 @@ struct ControlBar: View {
             }
         }
         .font(Look.callout)
-        .foregroundStyle(palette.muted)
+        .foregroundStyle(Look.controlHint)
         .frame(minHeight: 17, alignment: .leading)
     }
 
     @ViewBuilder private var task: some View {
         switch display.phase {
         case .entry:
-            ControlCommandField(display: display, palette: palette)
+            ControlCommandField(display: display)
                 .frame(maxWidth: .infinity, minHeight: 22)
         case .listening:
             HStack(spacing: Look.Space.x12) {
                 Text("Listening")
-                ControlWave(display: display, palette: palette)
-                    .foregroundStyle(palette.record)
+                ControlWave(display: display)
+                    .foregroundStyle(Look.recording)
             }
         case .choosing(let id):
             HStack(spacing: Look.Space.x6) {
@@ -174,20 +156,27 @@ struct ControlBar: View {
         }
     }
 
-    @ViewBuilder private var actions: some View {
+}
+
+/// Both sizes of the bar use the same actions, shortcuts and accessible names.
+struct ControlActions: View {
+    let display: ControlDisplay
+    var compact = false
+
+    @ViewBuilder var body: some View {
         switch display.phase {
         case .entry:
             if display.empty {
                 let hint = display.shortcut.isEmpty ? "" : " (hold \(display.shortcut))"
-                icon("mic.fill", label: "Speak a command" + hint, action: .speak, primary: palette.ink)
+                icon("mic.fill", label: "Speak a command" + hint, action: .speak, primary: Look.ink)
             } else {
-                icon("arrow.up", label: display.submitLabel, action: .submit, primary: palette.ink)
+                icon("arrow.up", label: display.submitLabel, action: .submit, primary: Look.ink)
             }
         case .listening:
-            icon("stop.fill", label: "Finish speaking", action: .finish, primary: palette.record)
-                .background { ControlLight(display: display, palette: palette, radius: 37) }
+            icon("stop.fill", label: "Finish speaking", action: .finish, primary: Look.recording)
+                .background { if !compact { ControlLight(display: display, radius: 37) } }
         case .busy:
-            icon("stop.fill", label: "Stop task", action: .stop, primary: palette.ink)
+            icon("stop.fill", label: "Stop task", action: .stop, primary: Look.ink)
         case .choosing(let id):
             if display.hasPrevious || display.hasNext {
                 icon("chevron.left", label: "Previous controls", action: .page(id, forward: false), size: 26)
@@ -195,7 +184,7 @@ struct ControlBar: View {
                 icon("chevron.right", label: "More controls", action: .page(id, forward: true), size: 26)
                     .disabled(!display.hasNext).opacity(display.hasNext ? 1 : 0.35)
             }
-            icon("mic.fill", label: "Say a number", action: .speak, primary: palette.ink)
+            icon("mic.fill", label: "Say a number", action: .speak, primary: Look.ink)
         case .review(let id, let more):
             edit
             if display.needsExpansion && !display.expanded {
@@ -231,6 +220,7 @@ struct ControlBar: View {
             case .suggest:
                 edit
                 primary("Suggest", action: .suggest)
+            case .unavailable: EmptyView()
             case .type: primary("Type", action: .edit)
             case .edit: primary("Edit", action: .edit)
             }
@@ -238,7 +228,7 @@ struct ControlBar: View {
             primary("Review", action: .follow)
                 .help("Review a step for this control")
         case .notice, .success, .point:
-            icon("plus", label: "New command", action: .edit, primary: palette.ink)
+            icon("plus", label: "New command", action: .edit, primary: compact ? nil : Look.ink)
         }
     }
 
@@ -252,30 +242,34 @@ struct ControlBar: View {
                 .font(Look.bodyStrong)
                 .padding(.horizontal, Look.Space.x16)
                 .frame(minHeight: 36)
-                .foregroundStyle(palette.surface)
-                .background(palette.ink, in: Capsule())
+                .foregroundStyle(Look.paper)
+                .background(Look.ink, in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(ControlPress(light: palette.focus))
+        .buttonStyle(ControlPress(light: Look.accentText))
         .fixedSize()
     }
 
     private func icon(
         _ symbol: String, label: String, action: ControlDisplay.Action, primary: Color? = nil, size: CGFloat = 36
     ) -> some View {
-        Button {
+        let side = compact ? 30 : size
+        let secondaryInk = compact ? Look.ink : Look.controlHint
+        let secondaryFill = compact ? Look.ink.opacity(0.07) : Color.clear
+        return Button {
             display.send(action)
         } label: {
             Image(systemName: symbol)
-                .font(primary == nil ? Look.label : Look.section)
-                .foregroundStyle(primary == nil ? palette.muted : palette.surface)
-                .frame(width: size, height: size)
-                .background(primary ?? .clear, in: Circle())
+                .font(compact || primary == nil ? Look.label : Look.section)
+                .foregroundStyle(primary == nil ? secondaryInk : Look.paper)
+                .frame(width: side, height: side)
+                .background(primary ?? secondaryFill, in: Circle())
                 .contentShape(Circle())
         }
         .accessibilityLabel(label)
         .help(action.help(label))
-        .buttonStyle(ControlPress(secondary: primary == nil, light: display.listening ? palette.record : palette.focus))
+        .buttonStyle(
+            ControlPress(secondary: primary == nil, light: display.listening ? Look.recording : Look.accentText))
     }
 }
 

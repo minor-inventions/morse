@@ -1,25 +1,24 @@
 import AppKit
 import MorseContext
 
-extension ControlStep {
-    var sentThroughDriver: Bool {
-        switch self {
-        case .gesture, .window, .menu, .scroll, .key: true
-        case .press: needsPicture
-        // A named field can be re-identified by Cua. Generic focused fields
-        // use the exact AX handle instead of guessing at an unnamed control.
-        case .type(let field, _): field.name != "Text field"
-        default: false
-        }
-    }
-}
-
 @MainActor enum ControlDelivery {
     static func execute(
         _ step: ControlStep, at address: CuaWindow, driver: CuaConnection, image: CuaImage?,
-        window: AXUIElement?, element: AXUIElement?
+        window: AXUIElement?, element: AXUIElement?, active: () -> Bool
     ) async throws -> ControlReceipt {
         guard let window, address.valid() else { throw ControlIssue.changed }
+        // Avoid clicking a field that already has focus. Some apps would
+        // move the caret or select the whole line on a second click.
+        if case .focus(let target) = step, target.focused {
+            guard let element, ControlNodes.isFocused(element, pid: address.pid) else { throw ControlIssue.changed }
+            return .init("Focused \(target.name)", verified: true)
+        }
+        let before: ControlNodes.PressState
+        if case .press = step, let element {
+            before = ControlNodes.pressState(element)
+        } else {
+            before = .unknown
+        }
         let layout: CGRect?
         if case .window(let position) = step {
             guard let visible = visibleFrame(containing: address.frame) else { throw ControlIssue.unavailable }
@@ -29,34 +28,65 @@ extension ControlStep {
         }
         try await driver.perform(step, at: address, image: image, layout: layout)
         try Task.checkCancellation()
+
+        // An input receipt says only that Cua delivered the request. Read
+        // back this control in this window, without ever resending input.
+        func confirm(_ message: String, otherwise warning: String, when observed: () -> Bool) async throws
+            -> ControlReceipt
+        {
+            for attempt in 0..<6 {
+                guard active() else { break }
+                if observed() { return .init(message, verified: true) }
+                if attempt < 5 { try await Task.sleep(for: .milliseconds(60)) }
+            }
+            return .init(warning, verified: false)
+        }
+
         switch step {
         case .window:
-            for _ in 0..<6 {
+            for attempt in 0..<6 {
+                guard active() else { throw ControlIssue.changed }
                 if let actual = ScreenReader.frame(of: window), let layout,
                     abs(actual.minX - layout.minX) <= 2, abs(actual.minY - layout.minY) <= 2,
                     abs(actual.width - layout.width) <= 2, abs(actual.height - layout.height) <= 2
                 {
                     return .init(arrangedFrame: actual)
                 }
-                try await Task.sleep(for: .milliseconds(50))
+                if attempt < 5 { try await Task.sleep(for: .milliseconds(50)) }
             }
             // A window can enforce a minimum size. Keep its measured frame
             // for the confirmation only, without declaring the move successful.
             if let actual = ScreenReader.frame(of: window), !actual.isEmpty {
                 return .init(arrangedFrame: actual, verified: false)
             }
-        case .type(let field, let text):
-            guard let element, let before = field.selection else { throw ControlIssue.changed }
-            for _ in 0..<5 {
-                if ControlInput.insertionConfirmed(element, from: before, text: text) {
-                    return .init("Text inserted", verified: true)
-                }
-                try await Task.sleep(for: .milliseconds(60))
+        case .focus(let target):
+            guard let element else { throw ControlIssue.changed }
+            return try await confirm("Focused \(target.name)", otherwise: "Check the text field") {
+                ControlNodes.isFocused(element, pid: address.pid)
             }
-            return .init("Check the text field", verified: false)
+        case .type(let field, let text):
+            guard let element, let selection = field.selection else { throw ControlIssue.changed }
+            let caret = NSRange(location: selection.location + text.utf16.count, length: 0)
+            return try await confirm("Text inserted", otherwise: "Check the text field") {
+                ControlNodes.isFocused(element, pid: address.pid) && ControlNodes.selection(element) == caret
+            }
+        case .set(let target, let desired):
+            guard let element else { throw ControlIssue.changed }
+            return try await confirm(
+                "Turned \(desired ? "on" : "off") \(target.name)", otherwise: "Check \(target.name) in the app"
+            ) {
+                ControlNodes.role(of: element) == .checkbox && ControlNodes.checked(element) == desired
+            }
+        case .press(let target) where element != nil:
+            let warning = "Check \(target.name) in the app"
+            guard let element, before != .unknown else { return .init(warning, verified: false) }
+            return try await confirm("Clicked \(target.name)", otherwise: warning) {
+                before.confirmed(by: ControlNodes.pressState(element))
+            }
         case .gesture(.choose(let value), let target, _):
-            if let element, ScreenReader.string(element, kAXValueAttribute) == value {
-                return .init("Selected \(value) in \(target.name)", verified: true)
+            guard let element else { throw ControlIssue.changed }
+            return try await confirm("Selected \(value) in \(target.name)", otherwise: step.title) {
+                ScreenReader.string(element, kAXValueAttribute) == value
             }
         case .scroll(let direction): return .init("Sent scroll \(direction.rawValue)", verified: false)
         case .key(let key): return .init("Sent \(key.rawValue)", verified: false)

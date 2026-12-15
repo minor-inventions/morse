@@ -11,13 +11,6 @@ public protocol Board: AnyObject, Sendable {
     func finish()
     /// Stopped: it goes at once.
     func clear()
-    /// An answer in the same conversation points with marks instead: the board leaves the
-    /// way it came, now (ADR 0040).
-    func fade()
-}
-
-extension Board {
-    public func fade() { clear() }
 }
 
 /// Where the board is drawn: a panel over the front window's display, the film, or a fake
@@ -110,16 +103,6 @@ public final class BoardStage: Board {
         frames = []
         currentStep = nil
         canvas.clear()
-    }
-
-    public func fade() {
-        leaving?.cancel()
-        leaving = nil
-        guard layout != nil else { return }
-        layout = nil
-        frames = []
-        currentStep = nil
-        canvas.fade()
     }
 
     /// Stays up after speaking until `release()`.

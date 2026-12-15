@@ -15,10 +15,7 @@ public final class Duplex: AudioSource, @unchecked Sendable {
     // @unchecked: the engine and its nodes are touched only under `lock`; the tap's block
     // only calls `deliver`, which is set before the engine starts.
     private let lock = NSLock()
-    private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
-    private var running = false
-    private var voiceFormat: AVAudioFormat?
+    private let playback = ConversationPlayer()
     /// Why the last start failed, for the log: a stage and an error code, nothing heard.
     public var failure: String? { lock.withLock { lastFailure } }
     private var lastFailure: String?
@@ -26,23 +23,25 @@ public final class Duplex: AudioSource, @unchecked Sendable {
     /// Levels for the once-a-second log line while it runs.
     private let meter = Meter()
 
-    public init() {
-        engine.attach(player)
-    }
+    public init() {}
 
     /// Whether the engine is up with voice processing on.
-    public var isRunning: Bool { lock.withLock { running } }
+    public var isRunning: Bool { lock.withLock { playback.isRunning } }
 
     /// The mic side, for the wake word's listener: starts the engine with voice processing on
     /// and hands over what the mic hears, Morse's own voice taken out.
     public func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
         try lock.withLock {
+            let engine = playback.engine
             let input = engine.inputNode
             do {
                 try input.setVoiceProcessingEnabled(true)
             } catch {
                 lastFailure = "voice processing \((error as NSError).code)"
                 throw error
+            }
+            defer {
+                if !playback.isRunning { try? input.setVoiceProcessingEnabled(false) }
             }
             if #available(macOS 14.0, *) {
                 input.voiceProcessingOtherAudioDuckingConfiguration = .init(
@@ -51,7 +50,6 @@ public final class Duplex: AudioSource, @unchecked Sendable {
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else {
                 lastFailure = "no mic"
-                try? input.setVoiceProcessingEnabled(false)
                 throw RecorderError.noMicrophone
             }
             let rate = format.sampleRate
@@ -62,6 +60,8 @@ public final class Duplex: AudioSource, @unchecked Sendable {
             if let mixed = AVAudioFormat(standardFormatWithSampleRate: rate, channels: max(1, device.channelCount)) {
                 engine.connect(engine.mainMixerNode, to: engine.outputNode, format: mixed)
             }
+            // Connect before installing the tap so a format failure leaves no live tap.
+            try playback.prepare()
             let meter = meter
             let log = log
             meter.reset()
@@ -73,21 +73,14 @@ public final class Duplex: AudioSource, @unchecked Sendable {
                 let start = when.isHostTimeValid ? when.hostTime : mach_absolute_time()
                 deliver(chunk, start + AVAudioTime.hostTime(forSeconds: Double(chunk.frameLength) / rate))
             }
-            // The player is connected before the engine starts, so the canceller knows the
-            // output from the first sample. 24 kHz mono, Kokoro's rate, until a voice says.
-            try connect(at: voiceFormat?.sampleRate ?? 24_000)
-            engine.prepare()
             do {
-                try engine.start()
+                try playback.start(tapping: input)
             } catch {
                 lastFailure =
                     "engine \((error as NSError).code), mic \(Int(rate)) Hz, output \(Int(device.sampleRate)) Hz"
-                input.removeTap(onBus: 0)
-                try? input.setVoiceProcessingEnabled(false)
                 throw error
             }
             lastFailure = nil
-            running = true
             // A format only.
             log.info(
                 "duplex: on, mic at \(rate, privacy: .public) Hz, \(format.channelCount, privacy: .public) channels")
@@ -97,12 +90,9 @@ public final class Duplex: AudioSource, @unchecked Sendable {
 
     public func stop() {
         lock.withLock {
-            guard running else { return }
-            running = false
-            player.stop()
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-            try? engine.inputNode.setVoiceProcessingEnabled(false)
+            guard playback.isRunning else { return }
+            playback.stop()
+            try? playback.engine.inputNode.setVoiceProcessingEnabled(false)
             log.info("duplex: off")
         }
     }
@@ -112,22 +102,7 @@ public final class Duplex: AudioSource, @unchecked Sendable {
     public func voice(at sampleRate: Double) throws -> (
         engine: AVAudioEngine, player: AVAudioPlayerNode, format: AVAudioFormat
     ) {
-        try lock.withLock {
-            guard running else { throw RecorderError.noMicrophone }
-            if voiceFormat?.sampleRate != sampleRate { try connect(at: sampleRate) }
-            guard let voiceFormat else { throw RecorderError.unsupportedFormat }
-            return (engine, player, voiceFormat)
-        }
-    }
-
-    /// Under `lock`.
-    private func connect(at sampleRate: Double) throws {
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
-            throw RecorderError.unsupportedFormat
-        }
-        engine.disconnectNodeOutput(player)
-        engine.connect(player, to: engine.mainMixerNode, format: format)
-        voiceFormat = format
+        try lock.withLock { try playback.voice(at: sampleRate) }
     }
 }
 

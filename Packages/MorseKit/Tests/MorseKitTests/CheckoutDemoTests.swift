@@ -8,19 +8,12 @@ import Testing
 /// replies, so this exercises the local edit and test loop with no account or key.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_CHECKOUT_DEMO"] == "1"))
 struct CheckoutDemoTests {
+    private let folder = TestFolder()
+
     @Test("Catch a regression when the failure count stays at one, then verify both delivery methods")
     func checkout() async throws {
-        let files = FileManager.default
-        let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try files.createDirectory(at: root, withIntermediateDirectories: false)
-        defer { try? files.removeItem(at: root) }
-        func write(_ path: String, _ contents: String) throws -> URL {
-            let url = root.appendingPathComponent(path)
-            try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data(contents.utf8).write(to: url)
-            return url
-        }
-        _ = try write(
+        let root = folder.url
+        try folder.write(
             "Package.swift",
             """
             // swift-tools-version: 6.0
@@ -30,7 +23,7 @@ struct CheckoutDemoTests {
                 .testTarget(name: "CheckoutTests", dependencies: ["Checkout"]),
             ])
             """)
-        let file = try write(
+        let file = try folder.write(
             "Sources/Checkout/Checkout.swift",
             """
             enum Delivery { case pickup, express }
@@ -39,7 +32,7 @@ struct CheckoutDemoTests {
                 return subtotal + 12
             }
             """)
-        let tests = try write(
+        let tests = try folder.write(
             "Tests/CheckoutTests/CheckoutTests.swift",
             """
             import Testing

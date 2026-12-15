@@ -34,7 +34,7 @@ let package = Package(
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
             ]),
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
-        .target(name: "MorseControl", dependencies: ["MorseCore", "MorseContext", "MorseModels", "MorseInsert"]),
+        .target(name: "MorseControl", dependencies: ["MorseCore", "MorseContext", "MorseModels"]),
         .target(name: "MorseInsert", dependencies: ["MorseCore"]),
         .target(name: "MorseKeys"),
         .target(name: "MorseModels", dependencies: ["MorseCore"]),

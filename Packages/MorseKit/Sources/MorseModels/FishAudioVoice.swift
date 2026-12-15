@@ -11,6 +11,7 @@ import MorseCore
 /// ephemeral, no-redirect session cleanup uses (ADR 0008). Logs timings and sizes, never
 /// the text, the audio or the key.
 public actor FishAudioVoice: TextToSpeech {
+    static let account = "fish-audio"
     public nonisolated let name = "Fish Audio"
     public static let address = URL(string: "https://api.fish.audio")!
     /// Fish's recommended model, which its docs say is faster than S2.1 Pro, and the one

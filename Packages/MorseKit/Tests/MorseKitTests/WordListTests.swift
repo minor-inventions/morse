@@ -50,6 +50,7 @@ import Testing
             ("Open it with GHPR create.", "Open it with gh pr create."),
             ("Open appmodel.swift now.", "Open AppModel.swift now."),
             ("Open AppModel.swift now.", "Open AppModel.swift now."),
+            ("Open PillFilm.swift now.", "Open PillFilm.swift now."),
             ("I can attest to that.", "I can attest to that."),
             ("The appmodel is fine.", "The appmodel is fine."),
             ("OpenAppModel.swift now.", "Open AppModel.swift now."),
@@ -62,6 +63,8 @@ import Testing
                 py test -> pytest
                 g h p r -> gh pr
                 app model dot swift -> AppModel.swift
+                pill film dot swift -> PillFilm.swift
+                pill film -> pill-film
                 at test -> @Test
                 app model -> AppModel
                 """)
@@ -73,6 +76,11 @@ import Testing
         let list = WordList(parsing: "app model -> AppModel\napp model dot swift -> AppModel.swift")
         #expect(list.spell("Open app model dot swift now.") == "Open AppModel.swift now.")
         #expect(list.spell("The app model is fine.") == "The AppModel is fine.")
+        // The same letters can come from two spellings. Prefer the longest
+        // phrase, breaking ties alphabetically, regardless of file order.
+        let joined = WordList(parsing: "gh p r -> second\ng h pr -> first")
+        #expect(joined.spell("GHPR") == "first")
+        #expect(joined.adding(WordList(parsing: "g h p r -> longest")).spell("GHPR") == "longest")
     }
 
     @Test(
@@ -149,34 +157,27 @@ import Testing
 }
 
 @Suite struct WordFileTests {
-    private func scratchFile() -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("morse-tests-\(UUID().uuidString)")
-            .appendingPathComponent("words.txt")
-    }
+    private let scratch = TestFolder()
+    private var file: WordFile { UserWords(folder: scratch.url).words }
 
     @Test("A missing file is an empty list")
     func missing() {
-        #expect(WordFile(url: scratchFile()).load().entries.isEmpty)
+        #expect(file.load().entries.isEmpty)
     }
 
     @Test("Editing the file changes the next read")
     func rereads() throws {
-        let url = scratchFile()
-        let file = WordFile(url: url)
         try file.createIfMissing()
         #expect(file.load().entries.isEmpty)
 
-        try "fluid audio -> FluidAudio\n".write(to: url, atomically: true, encoding: .utf8)
+        try "fluid audio -> FluidAudio\n".write(to: file.url, atomically: true, encoding: .utf8)
         #expect(file.load().spell("fluid audio") == "FluidAudio")
     }
 
     @Test("Creating the file never overwrites one that's there")
     func keepsExisting() throws {
-        let url = scratchFile()
-        let file = WordFile(url: url)
         try file.createIfMissing()
-        try "fluid audio -> FluidAudio\n".write(to: url, atomically: true, encoding: .utf8)
+        try "fluid audio -> FluidAudio\n".write(to: file.url, atomically: true, encoding: .utf8)
         try file.createIfMissing()
         #expect(file.load().entries.count == 1)
     }

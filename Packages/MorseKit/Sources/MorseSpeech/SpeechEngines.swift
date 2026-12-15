@@ -7,17 +7,17 @@ public enum SpeechEngines {
     public static func loader(
         _ model: SpeechModel, progress: @escaping @MainActor @Sendable (LoadStep) -> Void
     ) async throws -> any SpeechToText {
-        switch model.engine {
-        case .parakeet: try await ParakeetSpeech.loader(model, progress: progress)
-        case .cohere: try await CohereSpeech.loader(model, progress: progress)
-        }
+        try await load(model) { step in Task { @MainActor in progress(step) } }
     }
 
-    /// Loads `model` outside the app. `boosting` only matters to Parakeet's word checker.
-    public static func load(_ model: SpeechModel, boosting: Bool = true) async throws -> any SpeechToText {
+    /// `boosting` controls Parakeet's word checker. Cohere doesn't use it.
+    public static func load(
+        _ model: SpeechModel, boosting: Bool = true,
+        progress: @escaping @Sendable (LoadStep) -> Void = { _ in }
+    ) async throws -> any SpeechToText {
         switch model.engine {
-        case .parakeet: try await ParakeetSpeech.load(model, boosting: boosting)
-        case .cohere: try await CohereSpeech.load(model)
+        case .parakeet: try await ParakeetSpeech.load(model, boosting: boosting, progress: progress)
+        case .cohere: try await CohereSpeech.load(model, progress: progress)
         }
     }
 }

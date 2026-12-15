@@ -129,10 +129,12 @@ public struct ProjectScanner: Sendable {
                     continue
                 }
                 if seen.files.count < maxNames, seen.files.insert(name).inserted { names.files.append(name) }
-                guard Self.sourceExtensions.contains(item.pathExtension.lowercased()), sourcesRead < maxSourceFiles
+                guard sourcesRead < maxSourceFiles, seen.symbols.count < maxNames || seen.modules.count < maxNames,
+                    Self.sourceExtensions.contains(item.pathExtension.lowercased())
                 else { continue }
                 sourcesRead += 1
-                let found = Self.declarations(in: Self.head(of: item, bytes: maxBytesPerFile))
+                let text = Self.head(of: item, bytes: maxBytesPerFile)
+                let found = Self.declarations(in: text, includeSymbols: seen.symbols.count < maxNames)
                 for symbol in found.symbols where seen.symbols.count < maxNames {
                     if seen.symbols.insert(symbol).inserted { names.symbols.append(symbol) }
                 }
@@ -160,60 +162,51 @@ public struct ProjectScanner: Sendable {
         return String(decoding: data, as: UTF8.self)
     }
 
+    // Anchor matches at each line in the file. One level of nesting is a tab or up to four spaces.
+    // The possessive + skips backtracking on deeper lines.
+    // \h and \v keep a modifier or attribute from swallowing the next line.
     // swift-format-ignore
     private static let declaration = try! NSRegularExpression(
         pattern:
-            #"^([ \t]*)((?:(?:public|private|internal|fileprivate|open|static|final|class|export|default|async|override|abstract|pub|nonisolated|mutating|indirect|@\w+(?:\([^)]*\))?)\s+)*)(class|struct|enum|protocol|actor|extension|func|interface|type|def|fn|function|trait|typealias|object|let|var|const)\s+([A-Za-z_][A-Za-z0-9_]*)"#
-    )
+            #"^(\t| {0,4}+)((?:(?:public|private|internal|fileprivate|open|static|final|class|export|default|async|override|abstract|pub|nonisolated|mutating|indirect|@\w+(?:\([^)\v]*\))?)\h+)*)(class|struct|enum|protocol|actor|extension|func|interface|type|def|fn|function|trait|typealias|object|let|var|const)\h+([A-Za-z_][A-Za-z0-9_]*)"#,
+        options: .anchorsMatchLines)
     // swift-format-ignore
     private static let importLine = try! NSRegularExpression(
-        pattern: #"^(?:@\w+\s+)*import\s+(?:(?:class|struct|enum|protocol|func|var|typealias)\s+)?([A-Za-z_][A-Za-z0-9_]*)"#)
+        pattern: #"^(?:@\w+\h+)*import\h+(?:(?:class|struct|enum|protocol|func|var|typealias)\h+)?([A-Za-z_][A-Za-z0-9_]*)"#,
+        options: .anchorsMatchLines)
 
-    /// The capture groups of `regex`'s first match in `line`, or nil if it doesn't match.
-    private static func groups(_ regex: NSRegularExpression, in line: String) -> [Substring]? {
-        let range = NSRange(line.startIndex..., in: line)
-        guard let match = regex.firstMatch(in: line, range: range) else { return nil }
-        return (1..<match.numberOfRanges).map { index in
-            Range(match.range(at: index), in: line).map { line[$0] } ?? ""
+    private static func groups(_ regex: NSRegularExpression, in text: String) -> [[Substring]] {
+        let range = NSRange(text.startIndex..., in: text)
+        return regex.matches(in: text, range: range).map { match in
+            (1..<match.numberOfRanges).map { index in
+                Range(match.range(at: index), in: text).map { text[$0] } ?? ""
+            }
         }
     }
 
-    static let typeKinds: Set<String> = [
+    private static let typeKinds: Set<String> = [
         "class", "struct", "enum", "protocol", "actor", "extension", "interface", "trait", "object",
     ]
 
     /// Top-level declarations, the functions and types one level in, and
     /// static members as "Type.member". Found by reading lines, not by parsing.
-    static func declarations(in text: String) -> (symbols: [String], modules: [String]) {
+    private static func declarations(in text: String, includeSymbols: Bool) -> (symbols: [String], modules: [String]) {
+        let modules = groups(importLine, in: text).map { String($0[0]) }
+        guard includeSymbols else { return ([], modules) }
         var symbols: [String] = []
-        var modules: [String] = []
         var currentType: String?
-        for line in text.split(whereSeparator: \.isNewline) {
-            let line = String(line)
-            if let module = groups(importLine, in: line)?.first {
-                modules.append(String(module))
-                continue
-            }
-            guard let found = groups(declaration, in: line), found.count == 4 else { continue }
-            let (indentText, modifiers) = (found[0], found[1])
+        for found in groups(declaration, in: text) {
+            let (indent, modifiers) = (found[0], found[1])
             let kind = String(found[2])
             let name = String(found[3])
-            let indent = indentText.reduce(0) { $0 + ($1 == "\t" ? 4 : 1) }
-            let isStatic = modifiers.contains("static")
-
-            if indent == 0 {
-                if typeKinds.contains(kind) {
-                    currentType = name
-                    symbols.append(name)
-                } else {
-                    currentType = nil
-                    symbols.append(name)
-                }
-            } else if indent <= 4 {
+            if indent.isEmpty {
+                currentType = typeKinds.contains(kind) ? name : nil
+                symbols.append(name)
+            } else {
                 let isVariable = kind == "let" || kind == "var" || kind == "const"
                 if !isVariable { symbols.append(name) }
                 if let currentType, !typeKinds.contains(kind) {
-                    if isStatic {
+                    if modifiers.contains("static") {
                         symbols.append(currentType + "." + name)
                     } else if !isVariable {
                         // Swift names a value after its type (`let recorder = Recorder()`),

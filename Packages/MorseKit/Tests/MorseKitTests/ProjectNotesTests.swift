@@ -4,6 +4,9 @@ import Testing
 @testable import MorseCore
 
 @Suite struct ProjectNotesTests {
+    private let folder = TestFolder()
+    private var url: URL { folder.url.appendingPathComponent("notes.json") }
+
     @Test("Saving a project draft after Forget cannot restore an old personal note")
     func concurrentReviews() {
         let saved = ProjectNotes.Notes(personal: "Old", project: "Pickup")
@@ -19,11 +22,8 @@ import Testing
 
     @Test("Personal preferences carry across briefs and project constraints stay with their folder")
     func memory() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appendingPathComponent("notes.json")
-        let first = folder.appendingPathComponent("Shop")
-        let second = folder.appendingPathComponent("Other/Shop")
+        let first = folder.url.appendingPathComponent("Shop")
+        let second = folder.url.appendingPathComponent("Other/Shop")
         let file = ProjectNotes(url: url)
         #expect(try file.load(for: first) == .init())
         #expect(!FileManager.default.fileExists(atPath: url.path))
@@ -40,13 +40,11 @@ import Testing
 
     @Test("A damaged file cannot silently erase other project notes")
     func unreadable() throws {
-        let folder = FileManager.default.temporaryDirectory
-        let url = folder.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: url) }
+        try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
         let data = Data("bad JSON".utf8)
         try data.write(to: url)
         let file = ProjectNotes(url: url)
-        #expect(throws: (any Error).self) { try file.save(.init(project: "New note"), for: folder) }
+        #expect(throws: (any Error).self) { try file.save(.init(project: "New note"), for: folder.url) }
         #expect(try Data(contentsOf: url) == data)
     }
 }

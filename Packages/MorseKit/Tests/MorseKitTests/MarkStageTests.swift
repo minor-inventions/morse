@@ -1,5 +1,4 @@
 import AppKit
-import Synchronization
 import Testing
 
 @testable import MorseAgent
@@ -7,7 +6,6 @@ import Testing
 @testable import MorseLocator
 @testable import MorseModels
 @testable import MorseOverlay
-@testable import MorseVoice
 
 /// Records what it was told to draw.
 @MainActor
@@ -20,10 +18,6 @@ final class FakeCanvas: Canvas {
     func draw(_ marks: [Placed]) { calls.append(.draw(marks)) }
     func fade() { calls.append(.fade) }
     func clear() { calls.append(.clear) }
-}
-
-@MainActor private func until(waitMilliseconds: Int = 2500, _ condition: @MainActor () -> Bool) async throws {
-    for _ in 0..<(waitMilliseconds / 5) where !condition() { try await Task.sleep(for: .milliseconds(5)) }
 }
 
 /// When marks appear and go (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
@@ -64,7 +58,7 @@ final class FakeCanvas: Canvas {
         stage.finish()
         try await Task.sleep(for: .milliseconds(50))
         #expect(canvas.calls == [.draw([Self.a])])
-        try await until(waitMilliseconds: 400) { canvas.calls.count > 1 }
+        try await waitForDrawing(waitMilliseconds: 400) { canvas.calls.count > 1 }
         #expect(canvas.calls == [.draw([Self.a]), .fade])
         #expect(stage.shown.isEmpty)
     }
@@ -75,7 +69,7 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas)
         stage.finish()
         stage.show([.draw(Self.a)])
-        try await until(waitMilliseconds: 400) { canvas.calls.count > 1 }
+        try await waitForDrawing(waitMilliseconds: 400) { canvas.calls.count > 1 }
         #expect(canvas.calls == [.draw([Self.a]), .fade])
     }
 
@@ -122,7 +116,7 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas, world)
         stage.show([.draw(Self.a)])
         world.allowed = false
-        try await until(waitMilliseconds: 200) { canvas.calls.count > 1 }
+        try await waitForDrawing(waitMilliseconds: 200) { canvas.calls.count > 1 }
         #expect(canvas.calls == [.draw([Self.a]), .clear])
     }
 
@@ -164,85 +158,6 @@ final class FakeDrawing: Drawing {
     func clear() { calls.append(.clear) }
 }
 
-/// A voice that keeps what it was given, so we can check no markup got through.
-final class Ears: TextToSpeech {
-    let name = "Fake"
-    let said = Mutex<[String]>([])
-    func speak(_ sentence: String) async throws -> SpokenAudio {
-        said.withLock { $0.append(sentence) }
-        return SpokenAudio(samples: Array(repeating: 0.1, count: max(1, sentence.count)), sampleRate: 24_000)
-    }
-}
-
-/// Calls `started` for each sentence only when the one before it has "played": the test
-/// plays them one by one.
-final class Queue: AudioOutput {
-    private struct State {
-        var permits = 1  // The first sentence starts immediately. next() may arrive before play().
-        var pending: [@Sendable () -> Void] = []
-        var starting = 0
-    }
-    private let state = Mutex(State())
-    private let stopped = AsyncStream<Void>.makeStream()
-    let holds: Bool
-    init(holds: Bool = false) { self.holds = holds }
-
-    func play(_ audio: SpokenAudio) async throws {}
-    func play(_ audio: SpokenAudio, started: @escaping @Sendable () -> Void) async throws {
-        let ready = state.withLock { state in
-            guard state.permits > 0 else {
-                state.pending.append(started)
-                return false
-            }
-            state.permits -= 1
-            return true
-        }
-        if ready { started() }
-    }
-
-    func next() {
-        let start = state.withLock { state -> (@Sendable () -> Void)? in
-            guard !state.pending.isEmpty else { state.permits += 1; return nil }
-            state.starting += 1
-            return state.pending.removeFirst()
-        }
-        guard let start else { return }
-        start()
-        state.withLock { $0.starting -= 1 }
-    }
-
-    func drain() async {
-        if holds {
-            for await _ in stopped.stream {}
-            return
-        }
-        // A dequeued callback can still be registering its drawing task.
-        while !Task.isCancelled, state.withLock({ !$0.pending.isEmpty || $0.starting > 0 }) {
-            do { try await Task.sleep(for: .milliseconds(5)) } catch { return }
-        }
-    }
-    func stop() async { stopped.continuation.finish() }
-}
-
-struct Writer: Assistant {
-    let name = "Fake"
-    let pieces: [String]
-    var gap: Duration = .zero
-    func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                for piece in pieces {
-                    if gap > .zero { try? await Task.sleep(for: gap) }
-                    if Task.isCancelled { return continuation.finish(throwing: CancellationError()) }
-                    continuation.yield(piece)
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-}
-
 /// The turn ties each sentence's marks to the moment that sentence starts playing.
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct DrawingTurnTests {
@@ -265,16 +180,16 @@ struct Writer: Assistant {
             ]),
             voice: ears, output: output, provider: "Fake", drawing: drawing)
         let running = Task { await turn.run(Question(text: "How do I share this?", screen: Self.screen)) }
-        try await until { drawing.calls.count == 1 }
+        try await waitForDrawing { drawing.calls.count == 1 }
         // The first sentence is playing: only its mark is up, though all are queued.
         try await Task.sleep(for: .milliseconds(50))
         #expect(drawing.calls == [.show([.draw(Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20)))])])
         output.next()
-        try await until { drawing.calls.count == 2 }
+        try await waitForDrawing { drawing.calls.count == 2 }
         #expect(drawing.calls.last == .show([.draw(Placed(.point, CGRect(x: 700, y: 10, width: 60, height: 24)))]))
         output.next()
         let answer = await running.value
-        try await until { drawing.calls.last == .finish }
+        try await waitForDrawing { drawing.calls.last == .finish }
         // The missing target clears the previous highlight rather than leaving it on Share.
         #expect(drawing.calls.suffix(2) == [.clear, .finish])
         #expect(ears.said.withLock { $0 } == ["Open the File menu.", "Then click Share.", "That's all."])
@@ -291,12 +206,12 @@ struct Writer: Assistant {
                 pieces: ["It's [[circle 2]]File. ", "Then [[point 1]]Share. ", "And more."], gap: .milliseconds(80)),
             voice: Ears(), output: output, provider: "Fake", drawing: drawing)
         let running = Task { await turn.run(Question(text: "Where?", screen: Self.screen)) }
-        try await until { !drawing.calls.isEmpty }
+        try await waitForDrawing { !drawing.calls.isEmpty }
         running.cancel()
         let answer = await running.value
         #expect(answer.stopped)
         output.next()
-        try await until { drawing.calls.contains(.clear) }
+        try await waitForDrawing { drawing.calls.contains(.clear) }
         try await Task.sleep(for: .milliseconds(300))
         #expect(drawing.calls.last == .clear)
         #expect(!drawing.calls.contains(.finish))
@@ -317,17 +232,16 @@ struct Writer: Assistant {
         #expect(drawing.calls.isEmpty)
         output.next()
         _ = await running.value
-        try await until { drawing.calls.last == .finish }
+        try await waitForDrawing { drawing.calls.last == .finish }
         #expect(drawing.calls.first == .show([.draw(Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20)))]))
     }
 
     /// Finds anything, after `delay`.
     struct SlowResolver: Resolver {
-        let name = "slow"
         let delay: Duration
         func locate(_ reference: Reference, in scene: MorseLocator.Scene) async -> Located? {
             try? await Task.sleep(for: delay)
-            return Located(CGRect(x: 10, y: 10, width: 40, height: 20), confidence: 1, resolver: name)
+            return Located(CGRect(x: 10, y: 10, width: 40, height: 20), confidence: 1, resolver: "slow")
         }
     }
 
@@ -340,7 +254,7 @@ struct Writer: Assistant {
             output: output, provider: "Fake", drawing: drawing,
             locator: Locator(resolvers: [SlowResolver(delay: .milliseconds(150))], threshold: 0.7))
         let running = Task { await turn.run(Question(text: "Where?", screen: Self.screen)) }
-        try await until { drawing.calls.count == 1 }
+        try await waitForDrawing { drawing.calls.count == 1 }
         #expect(drawing.calls == [.show([.draw(Placed(.circle, CGRect(x: 10, y: 10, width: 40, height: 20)))])])
         output.next()
         output.next()
@@ -360,7 +274,7 @@ struct Writer: Assistant {
         let running = Task { await turn.run(Question(text: "Where?", screen: Self.screen)) }
         // Both sentences go to the voice without waiting for the mark (waited for, not slept
         // for: a fixed sleep failed on a busy Mac).
-        try await until { ears.said.withLock { $0 }.count == 2 }
+        try await waitForDrawing { ears.said.withLock { $0 }.count == 2 }
         #expect(ears.said.withLock { $0 } == ["Open the File menu.", "Then Share."])
         output.next()
         output.next()

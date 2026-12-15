@@ -35,20 +35,15 @@ struct InterfaceTest {
         let speech =
             ProcessInfo.processInfo.environment["MORSE_CONTROL_SPEECH"] == "1"
             ? try await ParakeetSpeech.load(.clean, boosting: false) : nil
-        for fixture in ["Fixture", "WebFixture"] {
-            let modes: [CuaDriver?] =
-                FileManager.default.isExecutableFile(atPath: executable.path)
-                ? [nil, CuaDriver(executable: executable)] : [nil]
-            for driver in modes {
-                try await exercise(
-                    output.appending(path: fixture), driver: driver,
-                    speech: fixture == "Fixture" && driver == nil ? speech : nil)
-            }
+        guard FileManager.default.isExecutableFile(atPath: executable.path) else {
+            throw Failure.unexpected("Run just prepare-cua and rebuild the app")
         }
+        let driver = CuaDriver(executable: executable)
+        let fixture = output.appending(path: "Fixture")
+        try await exercise(fixture, kind: "AppKit", driver: driver, speech: speech)
+        try await exercise(fixture, kind: "WebKit", driver: driver, speech: nil)
     }
 
-    /// SwiftUI may finish laying out the old set of numbers while its source
-    /// has already moved to review. Exercise both directions on one hosting view.
     static func verifyTransitions() async throws {
         let display = ControlDisplay()
         let bar = FixtureBar(display: display)
@@ -88,9 +83,10 @@ struct InterfaceTest {
         throw Failure.unexpected("The fixture did not report its checkbox state after \(operation)")
     }
 
-    static func exercise(_ fixture: URL, driver: CuaDriver?, speech: (any SpeechToText)?) async throws {
+    static func exercise(_ fixture: URL, kind: String, driver: CuaDriver, speech: (any SpeechToText)?) async throws {
         let child = Process()
         child.executableURL = fixture
+        child.arguments = [kind]
         let pipe = Pipe()
         child.standardOutput = pipe
         try child.run()
@@ -100,14 +96,14 @@ struct InterfaceTest {
         }
         let pid = child.processIdentifier
         let announced = String(decoding: pipe.fileHandleForReading.availableData, as: UTF8.self)
-        guard announced.hasPrefix("ready") else { throw Failure.unexpected("Fixture didn't launch") }
-        func editor(_ name: String) -> MacControlDesktop {
+        guard announced == "ready \(kind)\n" else { throw Failure.unexpected("Fixture didn't launch") }
+        func editor(_ name: String, using helper: CuaDriver = driver) -> MacControlDesktop {
             let targetApp = FrontApp(name: name, bundleID: "fixture", pid: pid)
             let focus = MacControlDesktop.Focus(
                 current: { child.isRunning ? targetApp : nil },
                 window: { requested in requested == pid && child.isRunning ? window(pid) : nil },
                 allowed: { child.isRunning && $0 == targetApp })
-            return MacControlDesktop(installed: { [:] }, focus: focus, cua: driver)
+            return MacControlDesktop(installed: { [:] }, focus: focus, cua: helper)
         }
         let desktop = editor("Editor Settings")
         for _ in 0..<20 {
@@ -122,7 +118,10 @@ struct InterfaceTest {
             throw Failure.unexpected("An app step lost the preceding window")
         }
         desktop.clear()
-        if driver == nil && fixture.lastPathComponent == "Fixture" {
+        if kind == "AppKit" {
+            let missing = CuaDriver(executable: fixture.appendingPathExtension("missing"))
+            try await verifyUnavailable(on: editor("Editor", using: missing))
+            try await verifyUnavailable(on: editor("Editor", using: CuaDriver(executable: fixture)))
             try await verifyInterruption(on: desktop)
         }
         let coordinator = ControlCoordinator(desktop: desktop)
@@ -131,24 +130,7 @@ struct InterfaceTest {
         coordinator.present(in: bar)
         defer { coordinator.close() }
         try await wait("entry") { display.phase == .entry && bar.visible }
-        guard display.hasCua == (driver != nil), display.useCua == (driver != nil), desktop.useCua == display.useCua
-        else {
-            throw Failure.unexpected("The driver menu didn't reflect the available helper")
-        }
-        // Use the same action as the app menu. An unavailable driver stays off.
-        display.send(.driver(true))
-        guard display.useCua == (driver != nil), desktop.useCua == display.useCua else {
-            throw Failure.unexpected("The driver menu disagrees with the actual click handler")
-        }
-        if driver != nil {
-            display.send(.driver(false))
-            guard !display.useCua, !desktop.useCua else { throw Failure.unexpected("Couldn't return to native clicks") }
-            display.send(.driver(true))
-            guard display.context == "Cua Driver", desktop.useCua else {
-                throw Failure.unexpected("Couldn't select Cua")
-            }
-            try await verifyLabelOffer(coordinator, bar: bar)
-        }
+        try await verifyLabelOffer(coordinator, bar: bar)
         try await bar.enter("Turn on Wrap Lines")
         try await wait("first review") { coordinator.session.review != nil }
         guard let old = coordinator.session.review, bar.target == old.step.target?.frame else {
@@ -166,8 +148,6 @@ struct InterfaceTest {
         try await bar.press("Review")
         try await wait("second review") { coordinator.session.review != nil }
         guard display.draft == original else { throw Failure.unexpected("Follow-up lost the original command") }
-        display.send(.driver(driver == nil))
-        guard desktop.useCua == (driver != nil) else { throw Failure.unexpected("A stale menu changed the driver") }
         display.send(.approve(old.id))
         guard let review = coordinator.session.review, review.id != old.id, review.step.title == "Turn on Line Numbers",
             display.title == review.step.title, bar.target == review.step.target?.frame
@@ -187,7 +167,7 @@ struct InterfaceTest {
             bar.target == nil
         else { throw Failure.unexpected("Wrong state after Run") }
         let elapsed = start.duration(to: .now)
-        if fixture.lastPathComponent == "Fixture" && driver == nil {
+        if kind == "AppKit" {
             try await bar.press("New command")
             let long = "Type I can read the whole sentence before I decide to put these words into my note."
             try await bar.enter(long)
@@ -216,7 +196,7 @@ struct InterfaceTest {
                 return display.phase == .success || display.phase == .notice
             }
             let after = try ControlNodes.scan(window: window)
-            guard let field = after.targets.first(where: { $0.role == .field }),
+            guard let field = after.targets.first(where: { $0.role == .field && $0.focused }),
                 let element = after.element(for: field),
                 ControlNodes.value(element, kAXValueAttribute) as? String == "Hello from Morse"
             else { throw Failure.unexpected("Unexpected text in synthetic field") }
@@ -243,33 +223,29 @@ struct InterfaceTest {
         else { throw Failure.unexpected("No number for Wrap Lines") }
         try await bar.press("Choose \(index + 1), Wrap Lines")
         try await wait("final review") { coordinator.session.review != nil }
-        if driver != nil {
-            try await bar.press("Run")
-            guard case .performing = coordinator.session.state else {
-                throw Failure.unexpected("Expected pending Cua press")
-            }
-            if fixture.lastPathComponent == "Fixture" {
-                display.send(.stop)
-                guard display.phase == .entry, display.draft.isEmpty, bar.visible,
-                    coordinator.session.state == .ready, coordinator.visible
-                else { throw Failure.unexpected("Stop failed to return to an empty bar") }
-                try await bar.press("Close Control")
-            } else {
-                display.send(.close)
-            }
-            try await Task.sleep(for: .milliseconds(400))
-        } else {
-            try await bar.press("Close Control")
+        try await bar.press("Run")
+        guard case .performing = coordinator.session.state else {
+            throw Failure.unexpected("Expected pending Cua press")
         }
+        if kind == "AppKit" {
+            display.send(.stop)
+            guard display.phase == .entry, display.draft.isEmpty, bar.visible,
+                coordinator.session.state == .ready, coordinator.visible
+            else { throw Failure.unexpected("Stop failed to return to an empty bar") }
+            try await bar.press("Close Control")
+        } else {
+            display.send(.close)
+        }
+        try await Task.sleep(for: .milliseconds(400))
         let stopped = try await result(in: window, after: "Close")
         guard stopped.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false
         else { throw Failure.unexpected("Late press after cancellation") }
         guard !coordinator.visible, coordinator.session.review == nil, !bar.visible, display.draft.isEmpty
         else { throw Failure.unexpected("Close retained a request") }
         print(
-            "Control interface \(fixture.lastPathComponent) via \(driver == nil ? "native" : "Cua") passed in \(elapsed) from Run to result"
+            "Control interface \(kind) via Cua passed in \(elapsed) from Run to result"
         )
-        try await verifyRoutine(in: window, on: editor("Editor"), fixture: fixture.lastPathComponent)
+        try await verifyRoutine(in: window, on: editor("Editor"), fixture: kind)
     }
 
     static func spoken(_ coordinator: ControlCoordinator, bar: FixtureBar, engine: any SpeechToText) async throws {

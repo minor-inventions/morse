@@ -11,9 +11,7 @@ import Testing
 /// recorded from the code before the move. `MORSE_RECORD_GOLDEN=1 just test --filter
 /// CapabilityGolden` records them again, only when a prompt or the parser changes on purpose.
 @Suite struct CapabilityGoldenTests {
-    static let folder = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("evals/assistant")
+    static let folder = morseRepository.appendingPathComponent("evals/assistant")
     static let recording = ProcessInfo.processInfo.environment["MORSE_RECORD_GOLDEN"] == "1"
 
     /// What every kind of turn is told today, by name.

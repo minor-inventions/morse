@@ -373,8 +373,8 @@ extension ControlTests {
     }
 }
 extension ControlTests {
-    @Test("Typing reveals replacement, and moving the insertion point invalidates approval")
-    @MainActor func selection() async throws {
+    @Test("Replacing a selection requires unchanged, unambiguous focus", arguments: [true, false])
+    @MainActor func selection(extraFocus: Bool) async throws {
         let desktop = TestDesktop()
         let session = ControlSession(desktop: desktop)
         let selected = ControlTarget(
@@ -384,11 +384,10 @@ extension ControlTests {
         await session.submit("Type Hello")
         let review = try #require(session.review)
         #expect(review.step.title == "Replace selection with “Hello”")
-        desktop.targets = [
-            .init(
-                id: 1, name: "Message", role: .field, focused: true,
-                selection: NSRange(location: 5, length: 0))
-        ]
+        let other = ControlTarget(
+            id: extraFocus ? 2 : 1, name: extraFocus ? "Subject" : "Message", role: .field, focused: true,
+            selection: NSRange(location: 5, length: 0))
+        desktop.targets = extraFocus ? [selected, other] : [other]
         await session.approve(review.id)
         #expect(session.state == .failed(.changed))
         #expect(desktop.applied.isEmpty)

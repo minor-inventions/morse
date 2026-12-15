@@ -1,4 +1,13 @@
+import CryptoKit
 import Foundation
+
+/// Both evaluation commands run from their own packages. Resolve input and output
+/// paths relative to the caller, even when the working directory has changed.
+public func evaluationURL(_ path: String) -> URL {
+    if path.hasPrefix("/") { return URL(fileURLWithPath: path) }
+    let base = ProcessInfo.processInfo.environment["MORSE_CALLER_DIR"] ?? FileManager.default.currentDirectoryPath
+    return URL(fileURLWithPath: base).appendingPathComponent(path).standardizedFileURL
+}
 
 /// A list of prompts with the text Morse should produce for each. The synthetic
 /// set lives in `evals/synthetic.json`; recorded sets (issue #11) use the same shape.
@@ -33,6 +42,28 @@ public struct TestSet: Codable, Sendable {
     /// Where a prompt's recorded clip is, if it has one. `setURL` is this set's file.
     public func clipURL(for prompt: Prompt, in setURL: URL) -> URL? {
         prompt.audio.map { URL(fileURLWithPath: $0, relativeTo: setURL.deletingLastPathComponent()) }
+    }
+
+    /// Both tools prefer a real recording and use the same voice and rate for synthetic clips.
+    public func prepareClip(at index: Int, in setURL: URL, scratch: URL, reuse: Bool) throws -> URL? {
+        let prompt = prompts[index]
+        if let audio = clipURL(for: prompt, in: setURL) { return audio }
+        guard let text = prompt.say else { return nil }
+        guard !voices.isEmpty else { throw Clip.Unreadable(description: "\(name) needs a voice for \(prompt.id)") }
+        let voice = voice(for: index)
+        var folder = scratch
+        if reuse {
+            // Replay needs the prompt ID as the filename. Keep different recordings in separate folders.
+            let input = try JSONEncoder().encode([text, voice, rate.map(String.init)])
+            let key = SHA256.hash(data: input).map { String(format: "%02x", $0) }.joined()
+            folder = scratch.appendingPathComponent(key)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let wav = folder.appendingPathComponent("\(prompt.id).wav")
+        if !reuse || !FileManager.default.fileExists(atPath: wav.path) {
+            try Clip.synthesize(text, voice: voice, rate: rate, to: wav)
+        }
+        return wav
     }
 }
 

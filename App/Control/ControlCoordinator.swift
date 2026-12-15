@@ -40,10 +40,8 @@ final class ControlCoordinator {
     init(desktop: MacControlDesktop = MacControlDesktop(installed: { AppModel.MacActions.installed() })) {
         self.desktop = desktop
         session = ControlSession(desktop: desktop)
-        display.useCua = desktop.useCua
         let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
-        display.hasCua = desktop.cuaAvailable
         display.send = { [weak self] in self?.handle($0) }
         session.onChange = { [weak self] in self?.show($0) }
     }
@@ -53,7 +51,7 @@ final class ControlCoordinator {
             guard !keyHeld else { return }
             if display.listening { return voice.finish() }
             if !visible { open() }
-            guard visible else { return }
+            guard visible, display.phase != .problem(.unavailable) else { return }
             if display.phase != .entry, session.choices == nil { edit("", keepingPoint: session.canFollow) }
             keyHeld = true
             hold = Task { [weak self] in
@@ -88,8 +86,10 @@ final class ControlCoordinator {
     func present(in panel: any ControlPresenting) {
         self.panel = panel
         visible = true
-        display.hasLocalModel = ControlPlanner.onDevice != nil
-        refreshApp()
+        if desktop.available {
+            display.hasLocalModel = ControlPlanner.onDevice != nil
+            refreshApp()
+        }
         edit("")
         panel.show()
     }
@@ -144,7 +144,8 @@ final class ControlCoordinator {
         display.draft = text
         display.options = []
         display.title = ""
-        display.context = keepingPoint ? "Say “Do it” to review" : display.useCua ? "Cua Driver" : "On this Mac"
+        guard desktop.available else { return problem(.needsCua) }
+        display.context = keepingPoint ? "Say “Do it” to review" : "On this Mac"
         display.phase = .entry
         display.focus += 1
         panel?.update(target: nil)
@@ -237,12 +238,6 @@ final class ControlCoordinator {
                 await session.approve(id)
             }
         case .example(let text): edit(text)
-        case .driver(let use):
-            guard display.phase == .entry, desktop.cuaAvailable else { return }
-            desktop.useCua = use
-            display.useCua = use
-            if !use { _ = allowPictures(false) }
-            edit(display.draft)
         }
     }
 
@@ -260,7 +255,7 @@ final class ControlCoordinator {
         offeredRevision = nil
         let picture = display.sharePicture
         if picture {
-            guard display.offersPicture, assistant.seesPictures, desktop.useCua else { return problem(.picture) }
+            guard display.offersPicture, assistant.seesPictures else { return problem(.picture) }
             guard allowPictures(true) else { return }
         }
         let planner = ControlPlanner(name: provider, assistant: transport, picture: picture) {
@@ -356,16 +351,17 @@ final class ControlCoordinator {
 
     private func problem(_ issue: ControlIssue, offerLook: Bool = true) {
         if issue == .cancelled { return close() }
+        if issue == .needsCua { return missingDriver() }
         permission = issue
         let canSuggest = session.canPlan && session.state == .failed(issue)
-        if offerLook, session.canLook, desktop.useCua, !desktop.allowsPicture {
+        if offerLook, session.canLook, !desktop.allowsPicture {
             display.offersLabels = canSuggest && (provider != nil || display.hasLocalModel)
             return present(.problem(.look), "Use a picture of this window to find it?", context: "On this Mac")
         }
         if canSuggest, let provider {
             offeredRevision = model?.assistant.selectionRevision
             display.sharePicture = false
-            display.offersPicture = desktop.useCua && model?.assistant.seesPictures == true
+            display.offersPicture = model?.assistant.seesPictures == true
             return present(
                 .problem(.plan), "Share your task and control labels with \(provider) for each step?",
                 context: "Plan a task")

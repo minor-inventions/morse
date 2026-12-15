@@ -41,33 +41,6 @@ struct Failure: Error, CustomStringConvertible {
     let description: String
 }
 
-/// Has macOS `say` speak the prompt into a 16 kHz mono WAV, at `rate` words a minute if set.
-func speak(_ text: String, voice: String, rate: Int? = nil, to url: URL) throws {
-    let say = Process()
-    say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-    let speed = rate.map { ["-r", String($0)] } ?? []
-    say.arguments = ["-v", voice] + speed + ["--data-format=LEF32@16000", "-o", url.path, text]
-    try say.run()
-    say.waitUntilExit()
-    guard say.terminationStatus == 0 else { throw Failure(description: "say failed for voice \(voice)") }
-}
-
-func clip(for prompt: Prompt, at index: Int, in set: TestSet, setURL: URL, scratch: URL) throws -> [Float] {
-    if let recorded = set.clipURL(for: prompt, in: setURL) { return try Clip.read(recorded) }
-    guard let text = prompt.say else { throw Failure(description: "\(prompt.id) has neither say nor audio") }
-    let wav = scratch.appendingPathComponent("\(prompt.id).wav")
-    try speak(text, voice: set.voice(for: index), rate: set.rate, to: wav)
-    return try Clip.read(wav)
-}
-
-/// `just eval` runs from inside the package, so relative paths are read from
-/// the folder `just` was started in (MORSE_CALLER_DIR), not the package.
-func resolve(_ path: String) -> URL {
-    if path.hasPrefix("/") { return URL(fileURLWithPath: path) }
-    let base = ProcessInfo.processInfo.environment["MORSE_CALLER_DIR"] ?? FileManager.default.currentDirectoryPath
-    return URL(fileURLWithPath: base).appendingPathComponent(path).standardizedFileURL
-}
-
 func main() async throws {
     var arguments = CommandLine.arguments.dropFirst()
     var setPath: String?
@@ -85,7 +58,7 @@ func main() async throws {
     var cleaning = false
     while let argument = arguments.popFirst() {
         switch argument {
-        case "--set": setPath = arguments.popFirst().map { resolve($0).path }
+        case "--set": setPath = arguments.popFirst().map { evaluationURL($0).path }
         case "--all": showAll = true
         case "--place":
             let name = arguments.popFirst() ?? ""
@@ -96,14 +69,14 @@ func main() async throws {
             place = chosen
         case "--words":
             guard let path = arguments.popFirst() else { throw Failure(description: "--words needs a file") }
-            let url = resolve(path)
+            let url = evaluationURL(path)
             guard FileManager.default.fileExists(atPath: url.path) else {
                 throw Failure(description: "No word file at \(url.path)")
             }
             words = words.adding(WordFile(url: url).load())
         case "--project":
             guard let path = arguments.popFirst() else { throw Failure(description: "--project needs a folder") }
-            let url = resolve(path)
+            let url = evaluationURL(path)
             var isFolder: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue else {
                 throw Failure(description: "No folder at \(url.path)")
@@ -119,8 +92,9 @@ func main() async throws {
             project = list
         case "--nearby":
             guard let path = arguments.popFirst() else { throw Failure(description: "--nearby needs a file") }
-            guard let text = try? String(contentsOf: resolve(path), encoding: .utf8) else {
-                throw Failure(description: "Can't read \(resolve(path).path)")
+            let url = evaluationURL(path)
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+                throw Failure(description: "Can't read \(url.path)")
             }
             let list = NearbyNames.words(in: text)
             print("Nearby text: \(NearbyNames.names(in: text).count) code names → \(list.entries.count) words")
@@ -131,7 +105,7 @@ func main() async throws {
         case "--no-boost": boosting = false
         case "--json":
             guard let path = arguments.popFirst() else { throw Failure(description: "--json needs a file") }
-            jsonPath = resolve(path).path
+            jsonPath = evaluationURL(path).path
         case "--cleanup": cleaning = true
         case "--model":
             guard let id = arguments.popFirst(), let picked = SpeechModel(id: id) else {
@@ -169,7 +143,10 @@ func main() async throws {
     let voices = set.voices.isEmpty ? "recorded" : "voices: \(set.voices.joined(separator: ", "))"
     print("Preparing \(set.prompts.count) clips (\(set.name), \(voices))…")
     let clips = try set.prompts.enumerated().map { index, prompt in
-        try clip(for: prompt, at: index, in: set, setURL: setURL, scratch: scratch)
+        guard let wav = try set.prepareClip(at: index, in: setURL, scratch: scratch, reuse: false) else {
+            throw Failure(description: "\(prompt.id) has neither say nor audio")
+        }
+        return try Clip.read(wav)
     }
 
     print("Loading the speech model…")

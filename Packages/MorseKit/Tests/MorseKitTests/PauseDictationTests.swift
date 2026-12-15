@@ -44,11 +44,6 @@ private actor CheckCleanup: Cleanup {
     }
 }
 
-private actor OtherEngine: SpeechToText {
-    let name = "Synthetic"
-    func transcribe(_ samples: [Float]) async throws -> String { "Never early" }
-}
-
 private let voice = [Float](repeating: 0.1, count: 5 * Audio.sampleRate)
 private let pause = [Float](repeating: 0.001, count: 9600)
 
@@ -179,7 +174,7 @@ private let pause = [Float](repeating: 0.001, count: 9600)
         #expect(trial(.wake, long: true, stop: true) == nil)
         #expect(trial(.assistantKey, long: true, stop: true) == nil)
         #expect(trial(secret: true, long: true, stop: true) == nil)
-        #expect(trial(speech: OtherEngine(), long: true, stop: true) == nil)
+        #expect(trial(speech: FixedSpeech(text: "Never early"), long: true, stop: true) == nil)
     }
 
     @Test("A blocked mic, silence, mis-press and too-long snapshot never trigger early work")

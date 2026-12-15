@@ -12,11 +12,12 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
   object on the page, `Look.rule` for edges, `Look.hover` and `Look.selected` for rows.
   `Look.accent` is a fill for the one action that moves you forward; as text it's
   `Look.accentText`. Problems are `Look.danger`, attention `Look.warning`, passed checks
-  `Look.success`. Reserve `Look.recording` for the voice strokes and microphone control.
+  `Look.success`. On Control’s translucent bar, use `Look.controlHint` for secondary
+  text. Reserve `Look.recording` for the voice strokes and microphone control.
   Never a hex value or `.red`.
 - **Type**: `Look.hero` (Setup only), `display`, `pageTitle`, `section`, `reading`, `body`,
   `bodyStrong`, `barTitle` (the window's top row), `label`, `sectionLabel`, `callout`, `meta`,
-  `caption`, `code`. All are macOS text styles; never `.system(size:)`.
+  `caption`. All are macOS text styles; never `.system(size:)`.
 - **Windows**: `SidebarLayout` gives a window its flush 200 pt sidebar, the hairline and the
   52 pt top row for the window controls and page title. The Morse mark and name sit
   together below the controls, 20 pt from the left edge. Sidebar buttons have a 34 pt

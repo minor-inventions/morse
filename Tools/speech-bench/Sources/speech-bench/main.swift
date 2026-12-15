@@ -82,21 +82,6 @@ struct Measurement: Codable {
     var notes: [String]?
 }
 
-func resolve(_ path: String) -> URL {
-    if path.hasPrefix("/") { return URL(fileURLWithPath: path) }
-    let base = ProcessInfo.processInfo.environment["MORSE_CALLER_DIR"] ?? FileManager.default.currentDirectoryPath
-    return URL(fileURLWithPath: base).appendingPathComponent(path).standardizedFileURL
-}
-
-func speak(_ text: String, voice: String, to url: URL) throws {
-    let say = Process()
-    say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-    say.arguments = ["-v", voice, "--data-format=LEF32@16000", "-o", url.path, text]
-    try say.run()
-    say.waitUntilExit()
-    guard say.terminationStatus == 0 else { throw Failure(description: "say failed for voice \(voice)") }
-}
-
 /// Env var first, then the Keychain item, read through `/usr/bin/security` (no prompt).
 func deepgramKey() -> String? {
     Keys().key(account: Accounts.deepgram.id, env: Accounts.deepgram.env)
@@ -105,25 +90,16 @@ func deepgramKey() -> String? {
 /// The eval sets' clips, spoken by `say` the way `just eval` makes them (or a prompt's own
 /// recording when it has one).
 func loadClips(_ setPaths: [String], limit: Int) throws -> [Clip] {
+    let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("speech-bench/synthesized")
     var clips: [Clip] = []
     for path in setPaths {
-        let url = resolve(path)
+        let url = evaluationURL(path)
         let set = try TestSet.load(url)
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("speech-bench/\(set.name)")
-        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         let place = set.place.flatMap(Place.init(rawValue:)) ?? .terminal
         for (index, prompt) in set.prompts.enumerated().prefix(limit) {
-            var wav = scratch.appendingPathComponent("\(prompt.id).wav")
-            if let recorded = set.clipURL(for: prompt, in: url) {
-                wav = recorded
-            } else if let text = prompt.say {
-                if !FileManager.default.fileExists(atPath: wav.path) {
-                    try speak(text, voice: set.voice(for: index), to: wav)
-                }
-            } else {
-                continue
-            }
-            clips.append(Clip(set: set.name, wav: wav, prompt: prompt, place: place, samples: try MorseEval.Clip.read(wav)))
+            guard let wav = try set.prepareClip(at: index, in: url, scratch: scratch, reuse: true) else { continue }
+            clips.append(
+                Clip(set: set.name, wav: wav, prompt: prompt, place: place, samples: try MorseEval.Clip.read(wav)))
         }
     }
     return clips
@@ -132,9 +108,9 @@ func loadClips(_ setPaths: [String], limit: Int) throws -> [Clip] {
 /// The names around each set, as `just scoreboard` runs them (scripts/scoreboard.sh): this
 /// repo's names for synthetic and prose, a web project's screen for holdout.
 func namesAround() throws -> [String: WordList] {
-    let repo = resolve(".")
+    let repo = evaluationURL(".")
     let project = ProjectScanner().scan(ProjectScanner.projectRoot(containing: repo)).words
-    let screen = try String(contentsOf: resolve("evals/screens/web-project.txt"), encoding: .utf8)
+    let screen = try String(contentsOf: evaluationURL("evals/screens/web-project.txt"), encoding: .utf8)
     return ["synthetic": project, "prose": project, "holdout": NearbyNames.words(in: screen)]
 }
 
@@ -226,7 +202,7 @@ func main() async throws {
             print("  loading Parakeet…")
             engine = try await Parakeet.load(boosting: provider == "parakeet", words: starter)
         case _ where provider.hasPrefix("replay:"):
-            engine = try Replay(json: resolve(String(provider.dropFirst(7))))
+            engine = try Replay(json: evaluationURL(String(provider.dropFirst(7))))
         case _ where Cohere.handles(provider):
             print("  loading \(provider)…")
             engine = try await Cohere.load(provider)
@@ -346,8 +322,9 @@ func main() async throws {
     if let jsonPath {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(measurements).write(to: resolve(jsonPath))
-        print("\nEvery run: \(resolve(jsonPath).path)")
+        let url = evaluationURL(jsonPath)
+        try encoder.encode(measurements).write(to: url)
+        print("\nEvery run: \(url.path)")
     }
 }
 

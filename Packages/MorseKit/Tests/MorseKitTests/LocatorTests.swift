@@ -13,6 +13,8 @@ import Testing
 /// The locator finds what the brain named, exactly, or says it isn't sure
 /// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md).
 @Suite struct LocatorTests {
+    private let scratch = TestFolder()
+
     static let window = CGRect(x: 100, y: 100, width: 800, height: 500)
 
     static func element(_ id: Int, _ role: String, _ label: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat = 80)
@@ -42,15 +44,18 @@ import Testing
         #expect(Matching.words("Export…") == ["export"])
         #expect(Matching.words("Don't Save") == ["dont", "save"])
         #expect(Matching.words("Café — Résumé.pdf") == ["cafe", "resume", "pdf"])
-        #expect(Matching.Query("the Export button") == Matching.Query("the Export button"))
-        #expect(Matching.Query("the Export button").name == ["export"])
-        #expect(Matching.Query("the Export button").kinds == [.button])
+        let query = Matching.Query("the Export button")
+        #expect(query.all == ["the", "export", "button"])
+        #expect(query.name == ["export"])
+        #expect(query.kinds == [.button])
     }
 
     @Test("A misread letter still matches; a different word doesn't")
     func misreads() {
         #expect(Matching.same("permision", "permission"))
         #expect(Matching.same("denled", "denied"))
+        #expect(Matching.same("settlng5", "settings"))  // two misreads in eight letters
+        #expect(!Matching.same("s3ttlng5", "settings"))
         #expect(!Matching.same("save", "sale"))  // short words must be exact
         #expect(!Matching.same("export", "import"))
     }
@@ -168,8 +173,7 @@ import Testing
         "The debug snapshot keeps the picture, the boxes, every guess and only marks that reached the screen; the newest turns"
     )
     func debugSnapshot() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "morse-debug-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
+        let folder = scratch.url
         var screen = Self.screen
         screen.picture = Self.picture(["Export settings"], size: Self.window.size)
         let log = PointingLog()

@@ -169,7 +169,7 @@ extension ChatGPTAssistantTests {
         }
         #expect(requests.withLock { $0 } == 1)
         let restarted = ModelProviders(keys: keys, http: http)
-        #expect(await restarted.chatGPT.profiles([profile.id]).first?.status == .limited)
+        #expect(ChatGPTAccounts.savedProfile(profile.id, keys: keys)?.status == .limited)
         await #expect(throws: ChatGPTError.usageLimit) { try await restarted.models(for: selection.connection) }
         try await restarted.chatGPT.resume(profile.id)
         #expect(try await restarted.chatGPT.accessToken(for: profile.id) == "access")

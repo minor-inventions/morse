@@ -17,15 +17,18 @@ enum PrivateFile {
         do {
             try handle.write(contentsOf: data)
             try handle.close()
+            guard rename(temporary.path, url.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
         } catch {
             try? files.removeItem(at: temporary)
             throw error
         }
-        guard rename(temporary.path, url.path) == 0 else {
-            try? files.removeItem(at: temporary)
-            throw CocoaError(.fileWriteUnknown)
-        }
         // A file from before this check, or one copied in, is made owner-only too.
         try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
+    static func remove(_ url: URL) throws {
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch CocoaError.fileNoSuchFile {}
     }
 }

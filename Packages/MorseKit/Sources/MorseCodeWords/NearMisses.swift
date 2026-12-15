@@ -69,8 +69,6 @@ public struct NearMisses: Sendable {
         self.spelledAs = spelledAs
     }
 
-    public var isEmpty: Bool { names.isEmpty }
-
     /// Two said words or more, besides "dot" and spelled letters, and a written form with
     /// something only code has: a capital inside, an underscore or a dot.
     static func isMatchable(said: [String], written: String) -> Bool {
@@ -215,13 +213,12 @@ public struct NearMisses: Sendable {
         // "dictation" for "dictations", "recorded" for "recorder": another English word
         // from the same stem, not a mishearing.
         guard stem(heard) != stem(said), !heard.hasPrefix(said), !said.hasPrefix(heard) else { return nil }
-        let letters = distance(heard, said)
-        guard letters <= 2 else { return nil }
+        guard editDistance(heard, said, isAtMost: 2) else { return nil }
         let saidKey = key(said)
         // A vowel heard wrong: "modal" for "model", "speach" for "speech".
         if heardKey == saidKey { return 1 }
         // A sound off in a longer word: "parapet" for "parakeet".
-        if said.count >= 6, distance(heardKey, saidKey) <= 1 { return 2 }
+        if said.count >= 6, editDistance(heardKey, saidKey, isAtMost: 1) { return 2 }
         return nil
     }
 
@@ -257,21 +254,6 @@ public struct NearMisses: Sendable {
             out.append(character)
         }
         return out
-    }
-
-    /// Levenshtein distance between two short words.
-    static func distance(_ a: String, _ b: String) -> Int {
-        let a = Array(a)
-        let b = Array(b)
-        var previous = Array(0...b.count)
-        for (i, x) in a.enumerated() {
-            var row = [i + 1]
-            for (j, y) in b.enumerated() {
-                row.append(min(previous[j] + (x == y ? 0 : 1), previous[j + 1] + 1, row[j] + 1))
-            }
-            previous = row
-        }
-        return previous[b.count]
     }
 
     // MARK: - Words in the text

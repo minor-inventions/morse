@@ -38,6 +38,12 @@ public enum ProviderConnection: Hashable, Sendable {
         }
     }
 
+    static func localURL(_ address: String) -> URL? {
+        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)), isLocalServer(url)
+        else { return nil }
+        return url
+    }
+
     static func isLocalServer(_ url: URL) -> Bool {
         ["http", "https"].contains(url.scheme?.lowercased() ?? "") && CleanupSettings.isThisMac(url)
             && url.user == nil && url.password == nil && url.query == nil && url.fragment == nil

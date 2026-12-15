@@ -45,7 +45,6 @@ struct ControlGallery {
                 display.title = title
                 display.draft = phase == .entry ? title : ""
                 display.context = context
-                display.hasCua = true
                 display.offersPicture = phase == .problem(.plan)
                 display.offersLabels = phase == .problem(.look)
                 if case .choosing = phase {
@@ -182,7 +181,7 @@ struct ControlGallery {
             display.startLevels()
             display.level(level)
             let renderer = ImageRenderer(
-                content: ControlMark(display: display, palette: ControlPalette(dark: false))
+                content: ControlMark(display: display)
                     .padding(.horizontal, 4)
                     .environment(\.staticControlBar, reduced))
             renderer.scale = 2

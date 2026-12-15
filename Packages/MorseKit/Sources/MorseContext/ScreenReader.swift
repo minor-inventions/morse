@@ -15,15 +15,6 @@ public enum ScreenReader {
         "AXTable", "AXOutline", "AXWebArea", "AXTabGroup", "AXToolbar",
     ]
 
-    /// The front window of `front`, walked breadth-first until `Screen.Limits` (time,
-    /// elements, characters), then whatever was read. Nil without Accessibility or a window.
-    /// Blocks for up to the walk's time limit: run it off the main thread.
-    public static func read(
-        _ front: FrontApp, deadline limit: Duration = Screen.Limits.walk, includeSelection: Bool = false
-    ) -> Screen? {
-        observe(front, deadline: limit, includeSelection: includeSelection)?.screen
-    }
-
     public struct Window: @unchecked Sendable {
         // @unchecked: private immutable AX handle used only with CFEqual. Every lookup makes its own handle.
         public let pid: Int32
@@ -81,6 +72,8 @@ public enum ScreenReader {
         public let observedElements: [Screen.Element]
     }
 
+    /// Walk the front window breadth-first up to the time, element and character limits.
+    /// Run off the main thread. Without Accessibility or a matching window this returns nil.
     /// Bind the screen to the actual AX handle we walked. Looking up the window
     /// again when speech ends could silently bind a guide to a different document.
     public static func observe(
@@ -109,30 +102,27 @@ public enum ScreenReader {
                 break
             }
             let element = queue.removeFirst()
-            let role = string(element, kAXRoleAttribute) ?? ""
-            if let label = label(of: element, role: role) {
+            // Check before reading any content. Never visit a secure field's children.
+            guard let (role, secure) = kind(of: element) else {
+                screen.cut = true
+                continue
+            }
+            if let label = secure ? Screen.Element.passwordLabel : label(of: element, role: role) {
                 screen.elements.append(
                     Screen.Element(
                         id: screen.elements.count + 1, role: String(role.dropFirst(2)), label: label,
                         frame: frame(of: element) ?? .zero))
                 characters += label.count
             }
-            // Secure fields have nothing worth walking into, and their value is never read.
-            if role == "AXSecureTextField" || string(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole {
-                continue
-            }
-            queue += children(of: element)
+            if !secure { queue += children(of: element) }
         }
         let limited = screen.limited()
         return Observation(
             screen: limited, window: Window(pid: pid, element: window), observedElements: limited.elements)
     }
 
-    /// What an element says, or nil for one that only holds others. Never a secure field's value.
-    static func label(of element: AXUIElement, role: String) -> String? {
-        if role == "AXSecureTextField" || string(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole {
-            return "(password field)"
-        }
+    /// The label of a non-secure element, or nil for one that only holds others.
+    private static func label(of element: AXUIElement, role: String) -> String? {
         let title = string(element, kAXTitleAttribute) ?? ""
         let description = string(element, kAXDescriptionAttribute) ?? ""
         let value = textRoles.contains(role) ? string(element, kAXValueAttribute) ?? "" : ""
@@ -158,6 +148,64 @@ public enum ScreenReader {
         return element(app, kAXFocusedWindowAttribute) ?? element(app, kAXMainWindowAttribute)
     }
 
+    /// Some apps mark a password in the role, others in the subrole. Ask for
+    /// both in one round trip, including on the dictation shortcut path.
+    package static func kind(of element: AXUIElement) -> (role: String, secure: Bool)? {
+        guard let values = Attributes(element, [kAXRoleAttribute, kAXSubroleAttribute]) else { return nil }
+        let role = values.string(kAXRoleAttribute)
+        let secure =
+            role == kAXSecureTextFieldSubrole || values.string(kAXSubroleAttribute) == kAXSecureTextFieldSubrole
+        guard let role else { return secure ? (kAXSecureTextFieldSubrole, true) : nil }
+        return (role, secure)
+    }
+
+    /// Read related attributes in one call. An unsupported attribute may be
+    /// absent, but an interrupted read invalidates the entire observation.
+    package struct Attributes {
+        private let values: [String: AnyObject]
+
+        package init?(_ node: AXUIElement, _ keys: [String]) {
+            var result: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(node, keys as CFArray, [], &result) == .success,
+                let items = result as? [AnyObject], items.count == keys.count
+            else { return nil }
+            var found: [String: AnyObject] = [:]
+            for (key, item) in zip(keys, items) {
+                if CFGetTypeID(item) == AXValueGetTypeID(), AXValueGetType(item as! AXValue) == .axError {
+                    // AppKit can return .failure for an unnamed text view's description.
+                    var error = AXError.success
+                    guard AXValueGetValue(item as! AXValue, .axError, &error),
+                        error == .attributeUnsupported || error == .noValue
+                            || (error == .failure && key == kAXDescriptionAttribute)
+                    else { return nil }
+                } else {
+                    found[key] = item
+                }
+            }
+            values = found
+        }
+
+        package var focused: Bool { values[kAXFocusedAttribute] as? Bool == true }
+        package var enabled: Bool? { values[kAXEnabledAttribute] as? Bool }
+        package var number: Int? { values[kAXValueAttribute] as? Int }
+
+        package func string(_ key: String) -> String? {
+            ScreenReader.text(values[key])
+        }
+
+        package var frame: CGRect? {
+            guard let position = values[kAXPositionAttribute], let size = values[kAXSizeAttribute],
+                CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID()
+            else { return nil }
+            var point = CGPoint.zero
+            var extent = CGSize.zero
+            guard AXValueGetValue(position as! AXValue, .cgPoint, &point),
+                AXValueGetValue(size as! AXValue, .cgSize, &extent)
+            else { return nil }
+            return CGRect(origin: point, size: extent)
+        }
+    }
+
     static func children(of element: AXUIElement) -> [AXUIElement] {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) == .success,
@@ -177,21 +225,15 @@ public enum ScreenReader {
     package static func string(_ element: AXUIElement, _ attribute: String) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+        return text(value)
+    }
+
+    private static func text(_ value: AnyObject?) -> String? {
         let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         return text?.isEmpty == false ? text : nil
     }
 
     package static func frame(of element: AXUIElement) -> CGRect? {
-        var position: CFTypeRef?
-        var size: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
-            AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
-            let position, let size, CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID()
-        else { return nil }
-        var point = CGPoint.zero
-        var extent = CGSize.zero
-        AXValueGetValue(position as! AXValue, .cgPoint, &point)  // Checked by type ID above.
-        AXValueGetValue(size as! AXValue, .cgSize, &extent)
-        return CGRect(origin: point, size: extent)
+        Attributes(element, [kAXPositionAttribute, kAXSizeAttribute])?.frame
     }
 }

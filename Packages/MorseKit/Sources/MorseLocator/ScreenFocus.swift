@@ -10,14 +10,14 @@ public enum ScreenFocus {
         guard !box.isEmpty, screen.window?.contains(box) == true else { return false }
         let margin = box.insetBy(dx: -48, dy: -48)
         return !screen.elements.contains {
-            Scene.isSecret($0) && !$0.frame.isEmpty && margin.intersects($0.frame)
+            $0.isPasswordField && !$0.frame.isEmpty && margin.intersects($0.frame)
         }
     }
 
     public static func applying(_ gesture: ScreenGesture.Focus?, to original: Screen) -> Screen {
         var screen = original
         screen.selection = nil
-        if var selection = original.selection, !Scene.isSecret(selection), allows(selection.frame, on: screen),
+        if var selection = original.selection, !selection.isPasswordField, allows(selection.frame, on: screen),
             let window = screen.window, selection.label.count <= Screen.Limits.perLabel
         {
             if case .circle = gesture {
@@ -29,7 +29,7 @@ public enum ScreenFocus {
             var count = screen.elements.reduce(selection.label.count) { $0 + $1.label.count }
             while screen.elements.count >= Screen.Limits.elements || count > Screen.Limits.characters {
                 // Preserve secure-field geometry and the IDs already drawn on a numbered picture.
-                guard let index = screen.elements.lastIndex(where: { !Scene.isSecret($0) }) else { return screen }
+                guard let index = screen.elements.lastIndex(where: { !$0.isPasswordField }) else { return screen }
                 count -= screen.elements.remove(at: index).label.count
                 screen.cut = true
             }

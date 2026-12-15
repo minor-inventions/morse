@@ -46,11 +46,6 @@ public enum CleanupGate {
         return found
     }
 
-    /// True if `text` has nothing the model would clean.
-    public static func canSkip(_ text: String) -> Bool {
-        signals(in: text).isEmpty
-    }
-
     /// The two things cleanup did that a skipped dictation still needs in a
     /// sentence place (prose, chat): a capital first letter and an ending.
     /// The speech model often writes "the build is green" for a whole sentence.

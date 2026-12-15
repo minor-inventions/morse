@@ -46,7 +46,7 @@ import Testing
 
     @Test("Parakeet has no style rules: what it writes goes to the other stages as it is")
     func parakeetHasNone() {
-        #expect(FakeEngine(name: "Parakeet").style.rules.isEmpty)
+        #expect(FixedSpeech(name: "Parakeet", text: "").style.rules.isEmpty)
         #expect(!TextRules.cohere.rules.isEmpty)
     }
 }
@@ -137,7 +137,6 @@ private struct CohereLike: SpeechToText {
     @Test("A valid cache hashes each pinned file once and downloads nothing", arguments: [false, true])
     func validCache(hasExtra: Bool) async throws {
         let (pinned, folder) = try fixture()
-        defer { try? FileManager.default.removeItem(at: folder) }
         if hasExtra {
             try Data("x".utf8).write(to: folder.appending(path: "stray.bin"))
         }
@@ -158,7 +157,6 @@ private struct CohereLike: SpeechToText {
     @Test("Repair fetches the needed pins, or every pin for a new cache", arguments: [false, true])
     func repair(empty: Bool) async throws {
         let (pinned, folder) = try fixture()
-        defer { try? FileManager.default.removeItem(at: folder) }
         if empty {
             try FileManager.default.removeItem(at: folder)
         } else {
@@ -190,7 +188,6 @@ private struct CohereLike: SpeechToText {
         arguments: [("b.json", false), ("b.json", true), ("a.json", true)])
     func invalidRepair(path: String, corrupt: Bool) async throws {
         let (pinned, folder) = try fixture()
-        defer { try? FileManager.default.removeItem(at: folder) }
         let needed = folder.appending(path: "b.json")
         try FileManager.default.removeItem(at: needed)
 
@@ -206,10 +203,11 @@ private struct CohereLike: SpeechToText {
         #expect(FileManager.default.fileExists(atPath: folder.path) == !corrupt)
     }
 
+    private let scratch = TestFolder()
     private let good = Data("good".utf8)
 
     private func fixture() throws -> (PinnedModel, URL) {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "cohere-\(UUID().uuidString)")
+        let folder = scratch.url
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let pin = PinnedModel.File(good.count, "770e607624d689265ca6c44884d0807d9b054d23c473c106c72be9de08b7376c")
         let pinned = PinnedModel(

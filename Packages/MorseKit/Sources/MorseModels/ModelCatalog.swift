@@ -5,35 +5,6 @@ public struct ProviderModel: Identifiable, Equatable, Sendable {
     public let name: String
 }
 
-extension AssistantSettings {
-    /// Leave the installed agent signed in. Disconnect only the selection in Morse.
-    public func disconnectAgent() {
-        guard connection?.item.agent == true else { return }
-        agentModels = nil
-        cloudModel = ""
-    }
-
-    /// If the CLI stopped recognizing the account or model between questions,
-    /// release the shortcut and wake word even while Settings is closed.
-    public func answerFailed(_ error: AssistantError, for revision: Int) {
-        guard revision == selectionRevision else { return }
-        switch error {
-        case .notSetUp, .badModel: disconnectAgent()
-        default: break
-        }
-    }
-
-    /// Account access is determined by the provider's list. Only a successful response
-    /// from the current account can invalidate a saved choice.
-    public func reconcileModels(_ models: [ProviderModel], for source: ProviderConnection) -> Bool {
-        guard source.requiresCatalog, connection == source else { return false }
-        if source.item.agent { agentModels = models }
-        guard !cloudModel.isEmpty, !models.contains(where: { $0.id == cloudModel }) else { return false }
-        cloudModel = ""
-        return true
-    }
-}
-
 extension ModelProviders {
     /// Requested from Settings only. Catalogs carry no question, screen, or conversation.
     public func models(for connection: ProviderConnection) async throws -> [ProviderModel] {

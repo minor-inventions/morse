@@ -6,15 +6,11 @@ import Testing
 struct HistoryFileTests {
     let nine = Date(timeIntervalSince1970: 1_800_000_000)
 
-    func file() -> HistoryFile {
-        HistoryFile(
-            url: FileManager.default.temporaryDirectory
-                .appendingPathComponent("morse-history-\(UUID().uuidString)/Morse/history.json"))
-    }
+    private let folder = TestFolder()
+    private var file: HistoryFile { HistoryFile(url: folder.url.appendingPathComponent("Morse/history.json")) }
 
     @Test("What's saved comes back after a relaunch")
     func roundTrip() throws {
-        let file = file()
         var recent = RecentDictations()
         recent.add("Thanks Sam, that works for me.", app: "Mail", bundleID: "com.apple.mail", at: nine)
         recent.add("Ship it.", app: "Slack", at: nine + 60)
@@ -24,7 +20,6 @@ struct HistoryFileTests {
 
     @Test("No file, or a broken one, is an empty history")
     func missingOrBroken() throws {
-        let file = file()
         #expect(file.load().entries.isEmpty)
         try FileManager.default.createDirectory(
             at: file.url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -32,22 +27,12 @@ struct HistoryFileTests {
         #expect(file.load().entries.isEmpty)
     }
 
-    @Test("Only this user can read the file")
+    @Test("Morse creates a private folder and saves owner-only history even over a readable file")
     func ownerOnly() throws {
-        let file = file()
         var recent = RecentDictations()
         recent.add("hello", app: "Notes", at: nine)
         try file.save(recent)
-        let mode = try FileManager.default.attributesOfItem(atPath: file.url.path)[.posixPermissions] as? Int
-        #expect(mode == 0o600)
-    }
-
-    @Test("A new Morse folder is owner-only, and an old file made readable is fixed on the next save")
-    func folderAndOldFile() throws {
-        let file = file()
-        var recent = RecentDictations()
-        recent.add("hello", app: "Notes", at: nine)
-        try file.save(recent)
+        #expect(try FileManager.default.attributesOfItem(atPath: file.url.path)[.posixPermissions] as? Int == 0o600)
         let folder = file.url.deletingLastPathComponent().path
         #expect(try FileManager.default.attributesOfItem(atPath: folder)[.posixPermissions] as? Int == 0o700)
 
@@ -61,7 +46,6 @@ struct HistoryFileTests {
 
     @Test("Loading drops what's gone past a week")
     func prunedOnLoad() throws {
-        let file = file()
         var recent = RecentDictations()
         recent.add("hello", app: "Notes", at: nine)
         try file.save(recent)
@@ -70,7 +54,6 @@ struct HistoryFileTests {
 
     @Test("Clear deletes the file, and clearing twice is fine")
     func clear() throws {
-        let file = file()
         var recent = RecentDictations()
         recent.add("hello", app: "Notes", at: nine)
         try file.save(recent)

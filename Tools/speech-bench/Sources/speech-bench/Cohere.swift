@@ -1,6 +1,7 @@
 @preconcurrency import FluidAudio
 import Foundation
 import MorseCore
+import MorseEval
 import MorseSpeech
 
 /// Cohere Transcribe 2.0 (2B) and 2.0 Nano (450M) on Core ML, through FluidAudio's
@@ -42,8 +43,7 @@ struct Cohere: LocalEngine {
         guard let (size, mode, auto) = parse(provider), let build = builds[size] else {
             throw Failure(description: "Unknown Cohere provider \(provider)")
         }
-        let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MORSE_CALLER_DIR"] ?? ".")
-        let folder = root.appendingPathComponent(
+        let folder = evaluationURL(
             ".build/speech-bench/models/pinned/\(build.repo)/\(build.commit)/\(build.folder)")
         guard FileManager.default.fileExists(atPath: folder.appendingPathComponent("vocab.json").path) else {
             throw Failure(description: "No \(size) model at \(folder.path). Run: python3 -I research/asr-cohere/fetch.py")

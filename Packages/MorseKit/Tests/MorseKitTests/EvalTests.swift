@@ -80,10 +80,7 @@ import Testing
 }
 
 @Suite struct TestSetTests {
-    static let synthetic = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("evals/synthetic.json")
+    static let synthetic = morseRepository.appendingPathComponent("evals/synthetic.json")
 
     @Test("The synthetic set has about 30 prompts, each spoken by a voice, with its code words in the expected text")
     func syntheticSetIsWellFormed() throws {

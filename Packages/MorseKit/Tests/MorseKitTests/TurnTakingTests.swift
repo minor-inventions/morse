@@ -271,9 +271,8 @@ private struct Untouchable: SpeechToText {
 @Suite struct TranscriptAheadTests {
     @Test("A transcript made in the pause is used as is: the clip isn't transcribed again")
     func usesTranscript() async throws {
-        let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         let result = try await Pipeline(speech: Untouchable()).run(
-            speech, context: Context(), mode: .dictate, edges: SpokenEdges(phrase: ["hey", "jarvis"]),
+            testTone, context: Context(), mode: .dictate, edges: SpokenEdges(phrase: ["hey", "jarvis"]),
             routing: Routing(start: .wake),
             transcript: "Hey Jarvis, ask how do LLMs work")
         #expect(result.outcome == .ask("How do LLMs work"))
@@ -379,9 +378,8 @@ private final class Streaming: Assistant, Sendable {
         let routing = Routing(start: .wake)
         let heard = "Hey Jarvis, ask what's this error?"
         let early = pipeline.route(heard, place: .prose, edges: edges, routing: routing)
-        let speech = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
         let result = try await pipeline.run(
-            speech, context: Context(), mode: .dictate, edges: edges, routing: routing, transcript: heard)
+            testTone, context: Context(), mode: .dictate, edges: edges, routing: routing, transcript: heard)
         guard case .ask(let question) = early else {
             Issue.record("not a question")
             return

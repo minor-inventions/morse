@@ -115,10 +115,5 @@ public struct OpenAICompatibleAssistant: Assistant {
         return message?["content"] as? String ?? ""
     }
 
-    /// `<base>/chat/completions`, with or without a trailing slash on the base.
-    var endpoint: URL {
-        var base = baseURL.absoluteString
-        while base.hasSuffix("/") { base.removeLast() }
-        return URL(string: base + "/chat/completions") ?? baseURL
-    }
+    var endpoint: URL { OpenAICompatibleCleanup.endpoint(for: baseURL) }
 }

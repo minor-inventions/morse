@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import MorseAgent
@@ -125,7 +124,7 @@ import Testing
     func fallsBack() async throws {
         let server = try Self.errorServer(401)
         defer { server.stop() }
-        let mac = SayingVoice()
+        let mac = Ears(name: "Mac")
         let voice = FallbackVoice(try await Self.voice(server), else: mac)
         #expect(voice.name == "Fish Audio")
         _ = try await voice.speak("First.")
@@ -145,7 +144,7 @@ import Testing
     func noFallbackWhenFine() async throws {
         let server = try Self.audioServer(pieces: 1)
         defer { server.stop() }
-        let mac = SayingVoice()
+        let mac = Ears(name: "Mac")
         let voice = FallbackVoice(try await Self.voice(server), else: mac)
         let audio = try await voice.speak("Hi.")
         #expect(audio.samples.count == 2400)
@@ -156,9 +155,10 @@ import Testing
     func throughATurn() async throws {
         let server = try Self.audioServer(pieces: 3, gap: .milliseconds(20))
         defer { server.stop() }
-        let output = PlayedPieces()
+        let output = FakeOutput()
         let turn = AssistantTurn(
-            assistant: Writes(["One. Two."]), voice: try await Self.voice(server), output: output, provider: "Fake")
+            assistant: Writer(pieces: ["One. Two."]), voice: try await Self.voice(server), output: output,
+            provider: "Fake")
         let answer = await turn.run(Question(text: "Go"))
         #expect(answer.sentences == 2)
         #expect(output.played.withLock { $0 }.reduce(0, +) == 14_400)
@@ -170,9 +170,9 @@ import Testing
         // Two seconds of speech, a piece every 100 ms: far longer than the test waits.
         let server = try Self.audioServer(pieces: 20, gap: .milliseconds(100))
         defer { server.stop() }
-        let output = PlayedPieces()
+        let output = FakeOutput()
         let turn = AssistantTurn(
-            assistant: Writes(["A long sentence about language models. Another one."]),
+            assistant: Writer(pieces: ["A long sentence about language models. Another one."]),
             voice: try await Self.voice(server), output: output, provider: "Fake")
         let running = Task { await turn.run(Question(text: "Go")) }
         for _ in 0..<500 where output.played.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
@@ -235,89 +235,46 @@ import Testing
 /// Switching voices between answers: each answer gets the voice picked when it's asked.
 @MainActor
 @Suite struct VoiceChoiceTests {
-    private final class Keys: KeyStore, @unchecked Sendable {
-        // @unchecked: tests only, used from the main actor.
-        var keys: [String: String] = [:]
-        func key(for account: String) -> String? { keys[account] }
-        func setKey(_ key: String?, for account: String) throws { keys[account] = key }
-    }
-
-    private func fresh() -> (AssistantSettings, Keys) {
-        let suite = "morse-voice-tests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        let keys = Keys()
-        return (AssistantSettings(defaults: defaults, keys: keys), keys)
-    }
+    private let test = ProviderFixture()
+    private var settings: AssistantSettings { test.providers.assistant }
 
     @Test("This Mac's voice out of the box; Fish Audio only once picked and given a key")
     func switching() throws {
-        let (settings, keys) = fresh()
         #expect(settings.voice == .mac && settings.makeCloudVoice() == nil)
         settings.voice = .fishAudio
-        #expect(!settings.hasVoiceKey && settings.makeCloudVoice() == nil)
-        try settings.setVoiceKey("  sk-fish-abc \n")
-        #expect(keys.keys["fish-audio"] == "sk-fish-abc" && settings.hasVoiceKey)
+        #expect(!test.providers.hasKey(.fish) && settings.makeCloudVoice() == nil)
+        try test.providers.saveKey("  sk-fish-abc \n", for: .fish)
+        #expect(test.keys.key(for: "fish-audio") == "sk-fish-abc" && test.providers.hasKey(.fish))
         #expect(settings.makeCloudVoice()?.name == "Fish Audio")
         settings.voice = .mac
         #expect(settings.makeCloudVoice() == nil)
         settings.voice = .fishAudio
         #expect(settings.makeCloudVoice() != nil)
-        try settings.removeVoiceKey()
-        #expect(keys.keys["fish-audio"] == nil && settings.makeCloudVoice() == nil)
+        try test.providers.saveKey(nil, for: .fish)
+        #expect(test.keys.key(for: "fish-audio") == nil && settings.makeCloudVoice() == nil)
     }
 
     @Test("The voice picked and its ID are remembered")
     func remembered() {
-        let suite = "morse-voice-remembered-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        let first = AssistantSettings(defaults: defaults, keys: Keys())
+        let first = settings
         first.voice = .fishAudio
         first.fishVoice = "abc"
-        let again = AssistantSettings(defaults: defaults, keys: Keys())
+        let again = test.reopen().assistant
         #expect(again.voice == .fishAudio && again.fishVoice == "abc")
-        defaults.removePersistentDomain(forName: suite)
     }
 
-    @Test("The Fish Audio key has its own Keychain item, apart from the models' keys")
+    @Test("Voice, search and the assistant each read only their own key")
     func ownItem() throws {
-        let (settings, keys) = fresh()
         settings.voice = .fishAudio
-        try settings.setVoiceKey("sk-fish")
+        try test.providers.saveKey("sk-fish", for: .fish)
         settings.brain = .cloud
-        #expect(!settings.hasKey)
-        #expect(keys.keys.keys.sorted() == ["fish-audio"])
+        #expect(!test.providers.hasKey(.api(.openAI)))
+        #expect(test.keys.accounts == ["fish-audio"])
+        #expect(!test.providers.hasKey(.exa) && settings.makeWebSearch() == nil)
+        try test.providers.saveKey("sk-search", for: .exa)
+        #expect(test.providers.hasKey(.exa) && settings.makeWebSearch() != nil)
+        try test.providers.saveKey(nil, for: .exa)
+        #expect(settings.makeWebSearch() == nil && settings.makeCloudVoice() != nil)
+        #expect(test.keys.accounts == ["fish-audio"])
     }
-}
-
-/// This Mac's voice, standing in: one sample per character, and a list of what it said.
-private final class SayingVoice: TextToSpeech {
-    let name = "Mac"
-    let said = Mutex<[String]>([])
-    func speak(_ sentence: String) async throws -> SpokenAudio {
-        said.withLock { $0.append(sentence) }
-        return SpokenAudio(samples: Array(repeating: 0.1, count: sentence.count), sampleRate: 24_000)
-    }
-}
-
-/// A model that writes `pieces` at once.
-private struct Writes: Assistant {
-    let name = "Fake"
-    let pieces: [String]
-    init(_ pieces: [String]) { self.pieces = pieces }
-    func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
-        AsyncThrowingStream { continuation in
-            for piece in pieces { continuation.yield(piece) }
-            continuation.finish()
-        }
-    }
-}
-
-/// Records each piece it's asked to play, and stops.
-private final class PlayedPieces: AudioOutput {
-    let played = Mutex<[Int]>([])
-    let stops = Mutex(0)
-    func play(_ audio: SpokenAudio) async throws { played.withLock { $0.append(audio.samples.count) } }
-    func drain() async {}
-    func stop() async { stops.withLock { $0 += 1 } }
 }
