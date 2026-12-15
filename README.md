@@ -101,7 +101,8 @@ with no app identifier.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 In **Assistant**, this copies the answer if available. Right-click for **Copy question**.
-While Morse speaks, the pill shows a speaker and **Esc to stop**.
+The same seven bars follow your voice as you talk and Morse’s voice as it answers.
+A speaker symbol and a soft halo identify Morse.
 Press Esc to end the conversation.
 
 Click the pencil (**Make Brief…**) to draft a coding brief from the selected dictation.

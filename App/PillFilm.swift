@@ -109,7 +109,8 @@
 
         func run() async {
             let pill = model.pill
-            for scene in Self.scenes {
+            let selected = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SCENE"]
+            for scene in Self.scenes where selected == nil || scene.name == selected {
                 for slowdown in scene.slow ? [1.0, 4.0] : [1.0] {
                     let name = scene.name + (slowdown > 1 ? "-slow" : "")
                     PillPanel.slowdown = slowdown

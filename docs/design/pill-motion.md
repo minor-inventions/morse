@@ -110,7 +110,7 @@ fade (150 ms in, 100 ms out, plain ease). No scale, no blur, no gliding bars.
 ## The assistant
 
 Waiting uses the working dots. When playback starts, the same capsule grows to fit
-the speaker symbol, Speaking and Esc to stop. The stationary halo follows the whole
+the speaker symbol and seven bars driven by the current sentence at 20 Hz. The stationary halo follows the whole
 rim. It indicates playback, with no simulated microphone levels. An interruption
 moves directly to the next face. A follow-up uses the listening bars.
 

@@ -113,16 +113,15 @@ private struct PillFace: View {
             VoiceFace(model: model, handsFree: pill == .handsFree, waiting: pill == .followUp)
         case .speaking:
             HStack(spacing: Look.Space.x8) {
-                Label("Speaking", systemImage: "speaker.wave.2.fill")
-                    .font(Look.bodyStrong)
-                Text("Esc to stop").font(Look.callout).opacity(0.85)
+                Image(systemName: "speaker.wave.2.fill").font(Look.callout)
+                LevelBars(levels: model.levels)
             }
             .foregroundStyle(.white)
             .padding(.horizontal, Look.Space.x16)
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
             .frame(height: Look.speakingHeight)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Morse is speaking")
+            .accessibilityHint("Press Escape to stop")
         case .dots:
             HStack(spacing: 8) {
                 WorkingDots()

@@ -49,7 +49,8 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
   implicit animation on that fill. Increase Contrast uses the stronger token pair.
 - Reserve `Look.voiceGlow` for the full rim of the speaking capsule. A soft outer
   stroke and a tighter inner stroke follow the same shape. Keep the center legible.
-  The speaker, Speaking label and Esc hint carry the meaning without color.
+  Use the same seven live bars for both voices. A speaker symbol identifies playback
+  without color. VoiceOver announces the state and Escape hint.
   Increase Contrast and Reduce Transparency use the solid surface without a halo.
   Reduce Motion keeps the face fade and skips the resize. No looping pulse.
 

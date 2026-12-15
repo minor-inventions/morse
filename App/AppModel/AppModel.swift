@@ -136,7 +136,7 @@ final class AppModel {
     let keyMonitor = KeyMonitor()
     /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
     let pill = PillPanel()
-    /// Feeds the pill's voice level while listening.
+    /// Feeds the pill's voice level while listening or speaking.
     var levels: Task<Void, Never>?
     /// Each action's own hold-and-tap state machine. The keys of one never reach the other's.
     var dictateTrigger: Trigger

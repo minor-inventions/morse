@@ -6,7 +6,7 @@ import MorseSpeech
 /// The pill at the bottom of the screen.
 extension AppModel {
     /// Shows the phase in the pill, and reads the voice level 20 times a second while
-    /// listening (from audio already being recorded; nothing is kept).
+    /// listening or speaking. Each state reads only its own audio source.
     func showPill() {
         let shown: Pill.Phase =
             switch phase {
@@ -24,16 +24,22 @@ extension AppModel {
             Pill(
                 shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
                 blockedBy: blockedBy, cleaningWith: cleaningWith))
-        if phase == .listening, levels == nil {
-            let recorder = recorder
+        if phase == .listening || phase == .answering {
+            guard levels == nil else { return }
             levels = Task { [weak self] in
                 while !Task.isCancelled {
                     guard let self else { return }
-                    pill.level(Pill.level(recorder.loudness(lastSeconds: 0.05)))
+                    let loudness: Float
+                    switch phase {
+                    case .listening: loudness = recorder.loudness(lastSeconds: 0.05)
+                    case .answering: loudness = speaker?.playbackLoudness ?? 0
+                    default: return
+                    }
+                    pill.level(Pill.level(loudness))
                     try? await Task.sleep(for: .milliseconds(50))
                 }
             }
-        } else if phase != .listening {
+        } else {
             levels?.cancel()
             levels = nil
         }

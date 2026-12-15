@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0064]
 date: 2026-12-14
 deciders: [Savi]
 note: "Savi chose to remove search and approved the wordmark below the controls and full-halo speaking glass on 2026-12-14."

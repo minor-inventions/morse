@@ -143,7 +143,7 @@ final class PillPanel {
         landNext = false
         guard pill != model.stage.pill else { return }
         let wasListening = model.stage.face == .voice
-        if pill == .listening || pill == .handsFree, !wasListening {
+        if pill == .answering || (!wasListening && (pill == .listening || pill == .handsFree || pill == .followUp)) {
             model.levels = model.levels.map { _ in 0 }
             model.since = .now
         }
