@@ -94,7 +94,7 @@ Every PR fixes the docs it makes wrong, in the same PR. Not in a follow-up.
 
 | If the PR changes | Update |
 |---|---|
-| Anything a user or contributor would notice: a feature, a setting, a permission, a network call, a `just` recipe, setup steps | `README.md`, and the Commands or Layout table here |
+| Anything a user or contributor would notice: a feature, a setting, a permission, a network call, a `just` recipe, setup steps | `docs/guide.md` (users) or `docs/development.md` (contributors), `README.md` if its summary changes, and the Commands or Layout table here |
 | A decision (the list in `docs/adr/README.md`) | A new ADR (`adr` skill), or a superseding one; `scripts/adr-check.sh --fix` rewrites the index |
 | Roadmap status: something in `docs/PLAN.md` or `SCOPE.md` shipped, moved or was dropped | The status section of `docs/PLAN.md`, and `SCOPE.md` if scope moved |
 | The release steps or `scripts/release.sh` | `docs/RELEASING.md` |

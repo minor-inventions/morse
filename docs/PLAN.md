@@ -36,7 +36,7 @@ stands; update it in the PR that changes it.
   text after missing audio and checks code tokens as well as numbers and negations
   during cleanup. History has app filters and a local brief preview. Assistant shows
   past questions and answers. Dictionary holds custom spellings and spoken fixes.
-  [Pause transcription, a spoken stop and overlapping takes](../README.md#local-dictation-trials)
+  [Pause transcription, a spoken stop and overlapping takes](development.md#local-dictation-trials)
   are off by default. Continuation spacing is test-only.
 - **Wake word:** decided (ADR 0018) and built in the app behind a test switch, off by
   default (ADR 0020, `MorseWake`), on LiveKit's stock "hey Jarvis" model until "hey Morse" is
