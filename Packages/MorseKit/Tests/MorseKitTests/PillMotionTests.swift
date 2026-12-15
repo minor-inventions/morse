@@ -13,6 +13,8 @@ struct PillMotionTests {
             (.listening, false, .voice, .solid),
             (.handsFree, false, .voice, .solid),
             (.working, false, .dots, .solid),
+            (.looking, false, .dots, .solid),
+            (.answering, false, .speaking, .solid),
             (.cleaning("Groq"), false, .dots, .solid),
             (.problem(.noSound), false, .problem, .solid),
             (.hint("⌥Space"), false, .hint, .solid),

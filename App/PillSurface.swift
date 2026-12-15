@@ -17,6 +17,22 @@ struct PillSurface: View {
     }
 
     var body: some View {
+        material.background {
+            if !solid && stage.face == .speaking {
+                // Keep both strokes concentric and inside the panel’s 8 pt shadow allowance.
+                ZStack {
+                    Capsule().stroke(Look.voiceGlow.opacity(0.65), lineWidth: Look.Space.x6)
+                        .blur(radius: Look.Space.x4)
+                    Capsule().stroke(Look.voiceGlow.opacity(0.8), lineWidth: Look.Space.x2)
+                        .blur(radius: Look.Space.x2)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    @ViewBuilder private var material: some View {
         if solid {
             Capsule().inset(by: 1)
                 .fill(surface == .frosted ? .white : Look.capsule)

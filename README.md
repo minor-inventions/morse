@@ -29,16 +29,16 @@ downloads its speech model (Parakeet Clean, about 440 MB) and walks you through 
 Choose **Open Morse** from the menu bar for Home (your keys, your history and your last 7 days in numbers), Assistant and Dictionary.
 Can't see the dot and dash, say because a full menu bar pushed it behind the notch? Open Morse
 again from Applications or Spotlight and the same window comes up.
-**Settings…** (⌘,, in the menu bar or the window's sidebar) opens its own window with Keys, Speech,
-Cleanup, Model & Voice and Providers.
+**Settings…** (⌘,, in the menu bar or the window's sidebar) opens its own window with Shortcuts, Speech recognition,
+Cleanup, Assistant and Providers.
 
-Settings → Speech also offers Cohere Nano, which keeps up better when you talk fast
+Settings → Speech recognition also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
 this Mac like Parakeet. Parakeet Ultra is there too, on trial: English with the same files as
 Parakeet Multilingual (about 630 MB), and Morse's rules for how it writes numbers.
 
 **The key.** Hold ⌥Space and talk, then let go. Or tap it, talk hands-free, and tap again
-to finish. Settings → Keys lets you use separate keys for hold and tap, or a modifier
+to finish. Settings → Shortcuts lets you use separate keys for hold and tap, or a modifier
 on its own like Right ⌥ or 🌐 Fn. After a second of holding that modifier, a mouse click
 keeps the recording going. Esc still cancels.
 
@@ -76,10 +76,13 @@ app model dot swift -> AppModel.swift
 fluid audio -> FluidAudio
 ```
 
-Right-click a dictation in the menu bar popover and choose **Fix a Word…**. Click a word
-or Shift-click to select a phrase. Check **You say** against what you actually said,
+Right-click a dictation in the menu bar popover and choose **Fix a Word…**. Or select a row
+with ↑ or ↓ and press ⌘E. Click a word or Shift-click to select a phrase.
+With the keyboard, use ← or →, hold Shift to extend, then press Return. Check **You say** against what you actually said,
 edit **Write** and press Return. For example, to undo `useState`, put “use state” in both
-fields. Your own entries in Dictionary take priority over learned fixes. **Dictionary** →
+fields. Each word is also a button you can reach with the keyboard.
+Use **Dictionary → Add a word** to save a spelling. **Undo** restores the last
+removed spelling while the page is open. Your own entries in Dictionary take priority over learned fixes. **Dictionary** →
 **Try a phrase** previews code spellings locally, using the starter list and your saved
 words. It skips project names, speech recognition and cleanup.
 
@@ -91,15 +94,17 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 `[BLANK_AUDIO]` and `(keyboard clicking)`.
 [How Morse uses nearby names](docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
 
-**Find a prompt.** Choose **History** for dictations grouped by day. Search sits at the top
-right of the window. Use **Filter by app** beside it to see just one app: the app shows in
-the search field, and deleting it there shows every app again. Morse builds the menu on
-your Mac from the app identifiers in your dictations. Entries without an identifier still
-appear in History.
+**Browse dictations.** Open **Home** to see dictations grouped by day. Choose
+**Filter by app** beside Home to see one app’s dictations. The menu shows the
+selected app. Choose **All apps** to see everything again, including dictations
+with no app identifier.
 
-Press ⌘F to search the current list by text or app name. Press Return to select the first
-match, ↑ or ↓ to move, and ⌘C or Return to copy. To draft a coding brief from one
-dictation, select the row and click the pencil (**Make Brief…**).
+Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
+In **Assistant**, this copies the answer if available. Right-click for **Copy question**.
+While Morse speaks, the pill shows a speaker and **Esc to stop**.
+Press Esc to end the conversation.
+
+Click the pencil (**Make Brief…**) to draft a coding brief from the selected dictation.
 It separates labels you supplied, like “Goal:” and “Constraints:”.
 Edit the draft and press ⌘Return to copy it. Closing discards edits. Drafting leaves
 history unchanged. **Review task…** opens a separate review before anything is sent.
@@ -190,7 +195,7 @@ tokens from the Mac. The account stays in the menu for signing in again.
 **Ask about the screen.** With a provider that supports the screen, press ⌥⇧Space and ask, or
 say the wake phrase ("Hey Jarvis, what's on my screen?"). The wake phrase only ever asks, and
 listens only while a brain is picked; ⌥Space only ever dictates. Both keys can be changed in
-Settings → Keys ([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Morse reads the text of the window in front, sends it with your
+Settings → Shortcuts ([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Morse reads the text of the window in front, sends it with your
 question, and speaks the answer as it streams in. While it talks, it can point at what it's
 talking about: a ring, an arrow, a highlight or a short note drawn over the real window, each
 appearing as the sentence about it starts. Marks usually fade 3 seconds after Morse stops. The model
@@ -255,9 +260,8 @@ its longest side, for a quicker answer; the full-size one is used only on your M
 things it points at); it's off
 by default and asks for Screen Recording only when you turn it on. With a password field or
 password manager in front, Morse reads and sends nothing. Choose **Assistant** in the sidebar
-to see past questions and answers, even when the assistant is off. Press ⌘F to search
-your questions by text or app name. Copy uses the question. The gear opens Assistant
-settings. What was on screen is never kept
+to see past questions and answers, even when the assistant is off. Copy uses the answer when available. Right-click for **Copy question**.
+The gear opens Assistant settings. What was on screen is never kept
 ([ADR 0023](docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md)–[0027](docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md)).
 A woken question doesn't wait out the 2-second pause dictation uses: a small model on your Mac
 (Pipecat's Smart Turn, 8.7 MB, in the app) listens to how you finished, and if it heard a
@@ -321,10 +325,10 @@ seconds back so the phrase is caught whole; the phrase and anything before it ar
 the question, unless the phrase was misheard
 ([ADR 0037](docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)).
 
-History and Assistant share one local history of up to 500 entries from the last 7 days.
-Open **History options** (•••, at the top right) on either page to turn off saving and keep only this
-session in memory. **Clear History…** clears both pages, including entries hidden by
-search or an app filter. These controls only affect Morse’s own history.
+Home and Assistant share one local history of up to 500 entries from the last 7 days.
+Open **History options** (•••, beside the page title) on either page to turn off saving and keep only this
+session in memory. **Clear all Morse history…** clears both pages, including entries hidden by
+an app filter. These controls only affect Morse’s own history.
 While saving is on, the assistant's timings
 (how long each step of an answer took, never the words) are kept beside it for `just
 turn-times`, and go when you clear it ([ADR 0046](docs/adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is

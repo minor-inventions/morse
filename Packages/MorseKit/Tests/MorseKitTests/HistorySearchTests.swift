@@ -4,6 +4,14 @@ import Testing
 
 @Suite("Find a prompt in History")
 struct HistorySearchTests {
+    @Test func copyChoice() {
+        var recent = RecentDictations()
+        recent.add("Dictation", app: "Notes", at: now - 2)
+        recent.add("Question", app: "Notes", at: now - 1, answer: "Answer")
+        recent.add("Interrupted", app: "Notes", at: now, answer: "  ")
+        #expect(recent.entries.map(\.historyCopyText) == ["Interrupted", "Answer", "Dictation"])
+    }
+
     // 08:07 UTC: seven minutes past a quarter hour, so no time zone has midnight between
     // `now` and the minute or two before it. At 08:00 UTC it is midnight in Pacific time.
     let now = Date(timeIntervalSince1970: 1_800_000_420)

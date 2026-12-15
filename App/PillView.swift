@@ -111,6 +111,18 @@ private struct PillFace: View {
             .accessibilityHint("Click to talk to Morse")
         case .voice:
             VoiceFace(model: model, handsFree: pill == .handsFree, waiting: pill == .followUp)
+        case .speaking:
+            HStack(spacing: Look.Space.x8) {
+                Label("Speaking", systemImage: "speaker.wave.2.fill")
+                    .font(Look.bodyStrong)
+                Text("Esc to stop").font(Look.callout).opacity(0.85)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, Look.Space.x16)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(height: Look.speakingHeight)
+            .accessibilityElement(children: .combine)
         case .dots:
             HStack(spacing: 8) {
                 WorkingDots()
@@ -181,7 +193,7 @@ private struct VoiceFace: View {
                             .foregroundStyle(.white.opacity(0.9))
                     }
                     Button(action: model.click) {
-                        Capsule()
+                        RoundedRectangle(cornerRadius: Look.Space.x2)
                             .fill(.white)
                             .frame(width: 7, height: 7)
                             .frame(width: 20, height: 20)

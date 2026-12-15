@@ -66,6 +66,7 @@ final class AppModel {
     var status = "Getting ready…"
     /// Home and the popover: the last week of what you said, read back at launch
     /// (docs/adr/0013-local-history.md).
+    var historyClearFailures = 0
     var recent = RecentDictations()
     /// Where history is kept. A snapshot run gets a throwaway file, never the real one.
     let history: HistoryFile =
@@ -188,7 +189,7 @@ final class AppModel {
     /// How long key release → paste may wait for the project's words.
     static let longestContextWait: Duration = .milliseconds(100)
 
-    /// Settings → Keys → Assistant: say the wake word to ask. Off by default (ADR 0018), and
+    /// Settings → Shortcuts → Assistant: say the wake word to ask. Off by default (ADR 0018), and
     /// listening only while a model is picked (ADR 0037). Listening keeps the mic open, so it
     /// only starts once the mic is allowed.
     var wakeWord: Bool {
@@ -360,6 +361,7 @@ final class AppModel {
         @ObservationIgnored var snapshotPick: (from: Int, to: Int, typed: String)?
         /// Snapshots only: dictations to show on Home, and which row is selected.
         @ObservationIgnored var snapshotHomeSelection: Int?
+        @ObservationIgnored var snapshotHomeAppID: String?
         /// Snapshots only: the popover row to start on, and whether it shows as copied
         /// or opens to fix a word.
         @ObservationIgnored var snapshotPopoverRow: (index: Int, copied: Bool, fixing: Bool)?

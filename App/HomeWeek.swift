@@ -14,10 +14,11 @@ struct HomeWeek<Tip: View>: View {
     @ViewBuilder let tip: Tip
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Look.Space.x16) {
-            if let summary { numbers(summary) }
-            Spacer(minLength: 0)
-            tip.padding(.bottom, 24)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Look.Space.x16) {
+                if let summary { numbers(summary) }
+                tip.padding(.bottom, Look.Space.x24)
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(Look.body)
         .foregroundStyle(Look.ink)
@@ -30,8 +31,9 @@ struct HomeWeek<Tip: View>: View {
             .font(Look.label)
             .foregroundStyle(Look.quiet)
             .accessibilityAddTraits(.isHeader)
-        number(summary.words, "words said")
-        number(summary.dictations, summary.today > 0 ? "dictations, \(summary.today) today" : "dictations")
+        number(summary.words, summary.words == 1 ? "word said" : "words said")
+        let noun = summary.dictations == 1 ? "dictation" : "dictations"
+        number(summary.dictations, summary.today > 0 ? "\(noun), \(summary.today) today" : noun)
         if !summary.apps.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Mostly into").foregroundStyle(Look.quiet)

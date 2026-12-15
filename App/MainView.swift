@@ -39,9 +39,10 @@ struct MainView: View {
             switch page {
             case .home: HomeView(model: model, scope: .dictations)
             case .questions:
-                HomeView(model: model, scope: .questions) {
-                    SettingsWindow.open(with: openWindow, at: .assistant)
-                }
+                HomeView(
+                    model: model, scope: .questions,
+                    openAssistantSettings: { SettingsWindow.open(with: openWindow, at: .assistant) },
+                    openShortcuts: { SettingsWindow.open(with: openWindow, at: .shortcuts) })
             case .words:
                 SettingsPage { WordsSettings() }
             }

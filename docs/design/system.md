@@ -1,7 +1,7 @@
 # Design system
 
 Morse's look is one set of tokens in `App/Look.swift` and a few shared parts in
-`App/LookParts.swift` (ADR 0061), on one flat window surface (ADR 0062). The reference, with every token's light, dark and Increase
+`App/LookParts.swift` (ADR 0061), on one flat window surface (ADRs 0062 and 0063). The reference, with every token's light, dark and Increase
 Contrast value, the components, the December 2026 audit and each surface drawn before and
 after, is the "Morse design system" artifact:
 https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for access).
@@ -17,10 +17,14 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
   `bodyStrong`, `barTitle` (the window's top row), `label`, `sectionLabel`, `callout`, `meta`,
   `caption`, `code`. All are macOS text styles; never `.system(size:)`.
 - **Windows**: `SidebarLayout` gives a window its flush 200 pt sidebar, the hairline and the
-  52 pt top row with the app's and the page's names. A page with its own controls passes
-  `title: nil` and draws a `PageBar`; a page with no toolbar items adds `ToolbarSteady()` so
-  the top row keeps its height. Group headers in a list are `SectionLabel`; a side panel
-  sits behind a `VerticalHairline` at `Look.panelWidth`.
+  52 pt top row for the window controls and page title. The Morse mark and name sit
+  together below the controls, 20 pt from the left edge. Sidebar buttons have a 34 pt
+  minimum height (`Look.Row.navigation`), 4 pt gaps and 12 pt outer margins.
+  History titles follow the same 20 or 32 pt inset as their content. Home and Assistant draw their controls in
+  `PageBar` and use `ToolbarSteady()` to keep the same row height as Dictionary.
+  Neither page has text search. The app filter shows its selection in the menu label.
+  Use `SectionLabel` for list headings and `VerticalHairline` before a side panel
+  of width `Look.panelWidth`.
 - **Forms**: Settings and Dictionary write `Form` and `Section` with `.formStyle(.hairline)`
   (`App/HairlineForm.swift`): small gray headers, rows on the page with hairlines between,
   footers as notes. A labeled row is `LabeledContent`; a switch row is `SwitchRow`, which
@@ -36,6 +40,18 @@ https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7 (private to Savi; ask him for 
 - **Motion**: enter 200 ms, exit 150, a crossfade's old face 100, shape changes 250 on the
   drawer curve, settle 300; nothing in the window animates on navigation. The values live
   in `MotionDuration` (MorseCore), which the pill, `MarkMotion` and `BoardMotion` use.
+
+## Feedback and overlays
+
+- Rows name their copy action. Assistant prefers an available answer and offers
+  Copy question separately. Keep failed edits and their error together in Dictionary.
+- Use one physical pixel of `Look.rule` for sidebar and section separators. Disable
+  implicit animation on that fill. Increase Contrast uses the stronger token pair.
+- Reserve `Look.voiceGlow` for the full rim of the speaking capsule. A soft outer
+  stroke and a tighter inner stroke follow the same shape. Keep the center legible.
+  The speaker, Speaking label and Esc hint carry the meaning without color.
+  Increase Contrast and Reduce Transparency use the solid surface without a halo.
+  Reduce Motion keeps the face fade and skips the resize. No looping pulse.
 
 The board, canvas and marks are drawn in `MorseOverlay`, which can't import `App/`; their
 colors in `CanvasTheme` and `MarkStyle` copy `Look`'s by hand, so change both together.

@@ -18,6 +18,7 @@ extension Pill {
         case voice
         /// The three dots: transcribing, and a slow cleanup with its model's name.
         case dots
+        case speaking
         case problem, hint, download
     }
 
@@ -36,7 +37,8 @@ extension Pill {
         case .idle: hovering ? .key : .mark
         case .locked: hovering ? .lockNote : .lock
         case .listening, .handsFree, .followUp: .voice
-        case .working, .cleaning, .looking, .answering: .dots
+        case .working, .cleaning, .looking: .dots
+        case .answering: .speaking
         case .problem: .problem
         case .hint: .hint
         case .download: .download

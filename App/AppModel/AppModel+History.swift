@@ -4,7 +4,7 @@ import MorseCore
 /// The last week of what you said, on this Mac (docs/adr/0013-local-history.md), and
 /// click-to-fix.
 extension AppModel {
-    /// Home's "Clear History": empties the list and deletes the file.
+    /// Clear all Morse history: empties the list and deletes the file.
     func clearHistory() {
         recent = RecentDictations()
         clearHistoryFile()
@@ -21,11 +21,18 @@ extension AppModel {
 
     func clearHistoryFile() {
         do {
-            try history.clear()
+            // A retry may come after another dictation. Keep new entries on disk.
+            if keepHistory && !recent.entries.isEmpty {
+                try history.save(recent)
+            } else {
+                try history.clear()
+            }
             // The assistant's turn timings go with it (ADR 0046).
             try TurnLog.standard.clear()
+            historyClearFailures = 0
             log.info("history cleared")
         } catch {
+            historyClearFailures += 1
             log.error("couldn't clear history: \(error.localizedDescription, privacy: .public)")
         }
     }

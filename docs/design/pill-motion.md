@@ -107,22 +107,12 @@ The dim-down after a paste is cancelled if anything else is shown first.
 With Reduce Motion on, the capsule changes size and fill at once, and only the faces
 fade (150 ms in, 100 ms out, plain ease). No scale, no blur, no gliding bars.
 
-## The assistant (coming)
+## The assistant
 
-The assistant (decision records 23 to 28, in progress) adds four states. They use the
-same shape and the same moves; none needs a new curve:
-
-| State | Face | Arrives by |
-|---|---|---|
-| looking (Morse is reading the screen) | a new **looking** face: the mark's dot, the dash as a thin open bracket | grow from idle, or change shape from voice |
-| thinking | the **dots** face | change shape |
-| speaking | the **voice** face, the bars following Morse's own voice | change shape |
-| stopped (Esc, or the key) | the faint mark | shrink, like a cancel |
-| answered | the bright mark, then dim | change shape, then ease, like a paste |
-
-To add one: a `Pill` case, its line in `Pill.face(hovering:)` (a new `Face` only if no
-existing face fits), and its drawing in `PillFace` in `App/PillView.swift`. The moves come
-from the faces and fills; nothing else changes.
+Waiting uses the working dots. When playback starts, the same capsule grows to fit
+the speaker symbol, Speaking and Esc to stop. The stationary halo follows the whole
+rim. It indicates playback, with no simulated microphone levels. An interruption
+moves directly to the next face. A follow-up uses the listening bars.
 
 ## Inside the window
 

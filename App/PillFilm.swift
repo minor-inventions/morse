@@ -33,6 +33,12 @@
 
         static let scenes: [Scene] = [
             Scene(
+                name: "speaking",
+                steps: [
+                    .wait(0.4), .show(.looking), .wait(0.6), .show(.answering), .wait(1.2),
+                    .show(.listening), .wait(0.7), .show(.idle), .wait(0.5),
+                ], slow: true),
+            Scene(
                 name: "hold-to-talk",
                 steps: [
                     .wait(0.5), .show(.listening), .wait(1.6), .show(.working), .wait(0.5), .land, .show(.idle),

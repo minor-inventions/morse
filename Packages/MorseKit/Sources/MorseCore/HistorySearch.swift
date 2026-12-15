@@ -65,3 +65,14 @@ public struct HistorySearch: Sendable {
         return entries.indices.contains(next) ? entries[next] : entries[index]
     }
 }
+
+extension RecentDictations.Entry {
+    public var hasCopyableAnswer: Bool {
+        answer?.contains(where: { !$0.isWhitespace }) == true
+    }
+
+    public var historyCopyText: String {
+        if let answer, hasCopyableAnswer { return answer }
+        return text
+    }
+}

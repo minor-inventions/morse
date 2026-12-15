@@ -15,6 +15,7 @@ struct FixWords: View {
     @State private var typed = ""
     @State private var failed = false
     @State private var saved: String?
+    @FocusState private var wordFocus: Int?
     @FocusState private var field: Field?
 
     private enum Field { case said, written }
@@ -36,20 +37,45 @@ struct FixWords: View {
             Flow(spacing: 0) {
                 ForEach(Array(words.enumerated()), id: \.offset) { index, word in
                     let selected = picked?.contains(index) == true
-                    Text(word)
-                        .font(Look.reading)
-                        .underline(selected)
-                        .foregroundStyle(selected ? Look.ink : Look.quiet)
-                        .padding(2)
-                        .background(
-                            RoundedRectangle(cornerRadius: Look.Radius.xs)
-                                .fill(selected ? Look.rule : .clear)
-                        )
-                        .contentShape(Rectangle())
-                        .onTapGesture { pick(index) }
-                        .help("Click to fix this word. Shift-click to take in more words.")
+                    Button {
+                        pick(index)
+                    } label: {
+                        Text(word)
+                            .font(Look.reading)
+                            .underline(selected)
+                            .foregroundStyle(selected ? Look.ink : Look.quiet)
+                            .padding(2)
+                            .background(
+                                RoundedRectangle(cornerRadius: Look.Radius.xs)
+                                    .fill(selected ? Look.rule : .clear)
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .focused($wordFocus, equals: index)
+                    .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+                        guard vocabulary == nil else { return .ignored }
+                        let next = index + (press.key == .leftArrow ? -1 : 1)
+                        guard words.indices.contains(next) else { return .ignored }
+                        if press.modifiers.contains(.shift) {
+                            if anchor == nil { anchor = index }
+                            end = next
+                        } else {
+                            anchor = next
+                            end = next
+                        }
+                        wordFocus = next
+                        return .handled
+                    }
+                    .onKeyPress(.return) {
+                        if end == index { begin() } else { pick(index) }
+                        return .handled
+                    }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .help("Click to fix this word. Shift-click to take in more words.")
                 }
             }
+            .onAppear { if !words.isEmpty { wordFocus = 0 } }
             if let vocabulary {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                     GridRow {
@@ -74,7 +100,7 @@ struct FixWords: View {
                     .font(.callout)
                     .foregroundStyle(Look.quiet)
             } else {
-                Text("Click the word Morse got wrong.")
+                Text("Select a word or use Shift and the arrow keys, then press Return.")
                     .font(.callout)
                     .foregroundStyle(Look.quiet)
             }
@@ -146,6 +172,7 @@ struct FixWords: View {
     }
 
     private func cancel() {
+        wordFocus = end
         anchor = nil
         end = nil
         vocabulary = nil

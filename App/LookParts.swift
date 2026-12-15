@@ -16,8 +16,7 @@ struct PageTitle: View {
 }
 
 /// A window's sidebar and page on one surface, split by a hairline that runs the full height
-/// (ADR 0062). The window buttons sit in the sidebar's top row, beside the app's name; the
-/// page's name heads the page's top row, level with the window's toolbar.
+/// (ADR 0063). The main window reserves its own line for the wordmark.
 struct SidebarLayout<Sidebar: View, Page: View>: View {
     /// The page's name, or nil for a page that draws its own `PageBar` with controls.
     let title: String?
@@ -30,12 +29,14 @@ struct SidebarLayout<Sidebar: View, Page: View>: View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Look.Space.x6) {
-                    if showsMark { Mark.idle.view(height: 11).accessibilityHidden(true) }
-                    Text(appName).font(Look.barTitle)
+                    if showsMark { Mark.idle.view(height: Look.Space.x16).accessibilityHidden(true) }
+                    Text(appName).font(showsMark ? Look.display : Look.barTitle)
                 }
                 .foregroundStyle(Look.ink)
-                .padding(.leading, Look.windowButtonsWidth)
-                .frame(height: Look.titleRow)
+                .padding(.leading, showsMark ? Look.Space.x20 : Look.windowButtonsWidth)
+                .frame(height: showsMark ? Look.Space.x32 : Look.titleRow)
+                .padding(.top, showsMark ? Look.titleRow : 0)
+                .padding(.bottom, showsMark ? Look.Space.x12 : 0)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 sidebar
@@ -46,7 +47,13 @@ struct SidebarLayout<Sidebar: View, Page: View>: View {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .overlay(alignment: .topLeading) {
-                    if let title { PageBar(title: title) { EmptyView() } }
+                    if let title {
+                        GeometryReader { space in
+                            PageBar(title: title, leading: Look.inset(for: space.size.width)) { EmptyView() }
+                        }
+                        .frame(height: Look.titleRow)
+                        .allowsHitTesting(false)
+                    }
                 }
         }
         .background(Look.surface)
@@ -58,6 +65,7 @@ struct SidebarLayout<Sidebar: View, Page: View>: View {
 /// The page's top row: its name, then the page's own small controls, as quiet icons.
 struct PageBar<Controls: View>: View {
     let title: String
+    let leading: CGFloat
     @ViewBuilder let controls: Controls
 
     var body: some View {
@@ -75,7 +83,7 @@ struct PageBar<Controls: View>: View {
                 .foregroundStyle(Look.quiet)
                 .frame(minWidth: Look.hitTarget, minHeight: Look.hitTarget)
         }
-        .padding(.leading, Look.Space.x20)
+        .padding(.leading, leading)
         .frame(height: Look.titleRow)
     }
 }
@@ -116,7 +124,7 @@ struct SidebarButton: View {
             .fontWeight(selected ? .medium : .regular)
             .foregroundStyle(selected ? Look.ink : Look.quiet)
             .padding(.horizontal, Look.Space.x8)
-            .frame(maxWidth: .infinity, minHeight: Look.Row.compact, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: Look.Row.navigation, alignment: .leading)
             .background(
                 selected ? Look.selected : hovered ? Look.hover : Color.clear,
                 in: .rect(cornerRadius: Look.Radius.sm)
@@ -154,6 +162,7 @@ struct VerticalHairline: View {
     var body: some View {
         Rectangle()
             .fill(Look.rule)
+            .transaction { $0.animation = nil }
             .frame(width: pixel)
             .accessibilityHidden(true)
     }
@@ -213,6 +222,7 @@ struct Hairline: View {
     var body: some View {
         Rectangle()
             .fill(Look.rule)
+            .transaction { $0.animation = nil }
             .frame(height: pixel)
             .accessibilityHidden(true)
     }

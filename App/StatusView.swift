@@ -119,6 +119,7 @@ struct StatusView: View {
                 .contextMenu {
                     Button("Copy") { copy(entry) }
                     Button("Fix a Word…") { fixing = entry }
+                        .keyboardShortcut("e", modifiers: .command)
                 }
                 .accessibilityAction(named: "Fix a word") { fixing = entry }
             }
@@ -129,6 +130,13 @@ struct StatusView: View {
         .onAppear { focused = true }
         .onKeyPress(.upArrow) { move(-1) }
         .onKeyPress(.downArrow) { move(1) }
+        .onKeyPress(keys: ["e"]) { key in
+            guard key.modifiers == .command, let entry = entries.first(where: { $0.id == selected }) else {
+                return .ignored
+            }
+            fixing = entry
+            return .handled
+        }
         .onKeyPress(.return) {
             guard let entry = entries.first(where: { $0.id == selected }) else { return .ignored }
             copy(entry)
