@@ -18,6 +18,10 @@
 #    per file. scripts/design-literals.txt lists the files that still have some; a count may
 #    only go down, and never above origin/main's copy. `--update-design` lowers the list to
 #    today's counts. Look.swift, LookParts.swift, Snapshots.swift and PillFilm.swift are exempt.
+# 6. Only .github/workflows/beta.yml may ask for the self-hosted runner (ADR 0067). A job
+#    whose runs-on names any of the runner's labels (self-hosted, macOS, ARM64, morse-beta;
+#    any case) or is built from an expression could land on Savi's Mac as his user. Hosted
+#    labels such as macos-15 pass. This catches mistakes, not someone set on getting around it.
 #
 # Tests and Tools/ are skipped. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
@@ -127,6 +131,7 @@ fi
     "add \`// @unchecked: <why it's safe>\` (which lock or queue guards what) right below the declaration, or make the type Sendable for real." \
     "${bad%$'\n'}"
 
+
 # 5. Design literals in App/ views, ratcheted
 design_list=scripts/design-literals.txt
 off='(1|3|5|7|9|10|11|13|14|15|17|18|19|21|22|23|25|26|27|28|29|30|31|33|34|35|36|40|44|48)(\.[0-9]+)?'
@@ -177,6 +182,17 @@ if [[ -n "$bad" ]]; then
 fi
 [[ -n "$bad" ]] && fail "a view uses design literals instead of Look's tokens (ADR 0061)." \
     "use Look's colors and text styles, Look.Space, Look.Radius and Look.Row. A literal that must stay ends in \`// guard-ok: <why>\`. After removing some, scripts/guards.sh --update-design lowers the list." \
+    "$bad"
+
+# 6. Self-hosted runner labels only in beta.yml
+labels='(^|[^-a-z0-9_.])(self-hosted|morse-beta|macos|arm64)([^-a-z0-9_.]|$)'
+bad=$({ git ls-files -- .github/workflows; git ls-files --others --exclude-standard -- .github/workflows; } |
+    sort -u | grep -vx '.github/workflows/beta.yml' | while IFS= read -r f; do
+        [[ -f $f ]] || continue
+        grep -niE "$labels|runs-on:.*\\$\{\{" "$f" /dev/null | grep -v 'guard-ok:'
+    done)
+[[ -n "$bad" ]] && fail "a workflow other than beta.yml could run on the self-hosted runner. ADR 0067: it runs on Savi's Mac as his user." \
+    "use a GitHub-hosted label such as macos-15, or write an ADR that lets this workflow run there and add it here." \
     "$bad"
 
 ((failures)) && exit 1

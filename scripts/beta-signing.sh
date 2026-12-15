@@ -1,4 +1,5 @@
-# Used only on the disposable GitHub runner. Keep the Sparkle key out of Keychain.
+# Used only in the beta job on a runner Mac (ADR 0067): a temporary keychain and key files in
+# release.sh's temp folder, both deleted when it exits. Keep the Sparkle key out of Keychain.
 prepare_beta_keys() {
     umask 077
     : "${DEVELOPER_ID_P12_BASE64:?}" "${DEVELOPER_ID_P12_PASSWORD:?}" "${SPARKLE_EDDSA_PRIVATE_KEY:?}"
