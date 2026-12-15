@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import Synchronization
 import Testing
 
 @testable import MorseModels
@@ -210,9 +211,21 @@ import Testing
         let agent = try FakeAntigravity("receive\nreceive", timeout: 0.4)
         defer { agent.remove() }
         await #expect(throws: AssistantError.timeout) { _ = try await agent.client.models() }
-        let start = try #require(try agent.requests().last?["params"] as? [String: Any])
-        let workspace = try #require(start["cwd"] as? String)
-        #expect(!FileManager.default.fileExists(atPath: workspace))
+        // The deadline starts at launch, so on a busy Mac it can pass before the fake CLI logs a
+        // single request. Take the workspace from where Morse makes it, not from the CLI's log.
+        let launched = Mutex<(workspace: URL, existed: Bool)?>(nil)
+        await #expect(throws: AssistantError.timeout) {
+            try await AgentProcess.run(
+                on: DispatchQueue(label: "deadline"), timeout: 0.4,
+                launch: { workspace in
+                    launched.withLock { $0 = (workspace, FileManager.default.fileExists(atPath: workspace.path)) }
+                    return try agent.installation.launch(in: workspace)
+                }
+            ) { pipe, workspace in try AntigravitySession(pipe: pipe, workspace: workspace).start() }
+        }
+        let run = try #require(launched.withLock { $0 })
+        #expect(run.existed)
+        #expect(!FileManager.default.fileExists(atPath: run.workspace.path))
     }
 
     @Test(

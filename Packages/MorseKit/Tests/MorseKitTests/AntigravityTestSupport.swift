@@ -21,6 +21,8 @@ struct FakeAntigravity {
 
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let client: Antigravity
+    /// The same launch the client uses, for tests that drive `AgentProcess.run` themselves.
+    let installation: AntigravityInstallation
 
     init(_ replies: String, timeout: TimeInterval = 5) throws {
         let executable = root.appending(path: "fake agy")
@@ -36,6 +38,8 @@ struct FakeAntigravity {
             """
         try Data(script.utf8).write(to: executable)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        installation = AntigravityInstallation(
+            executable: Self.launcher, profile: root.appending(path: "profile"), timeout: timeout)
         client = Antigravity(executable: Self.launcher, profile: root.appending(path: "profile"), timeout: timeout)
     }
 
