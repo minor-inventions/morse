@@ -12,8 +12,8 @@
 # One check at a time: a second one waits for the first, saying whose it is, rather than
 # sharing the worktree and the caches or slowing both down.
 #
-# Exits with check.sh's status, or 75 when the host itself can't run the signed check
-# (another Xcode, nobody logged in), so the caller can check elsewhere.
+# Exits with check.sh's status (0, 1 or 2), or 75 when the host itself can't run the signed
+# check (another Xcode, nobody logged in), so the caller can check elsewhere.
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
@@ -46,17 +46,22 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
 # Wait for any check already running. The lock is a folder (mkdir is atomic) holding the
-# runner's pid and whose check it is. A lock whose runner is gone (killed, or the host
-# restarted) is stale and taken over. While waiting, a closed stdin means the caller is gone.
+# runner's pid, the host's boot time and whose check it is. A lock whose runner is gone
+# (killed, or from before a restart, when its pid may belong to something else now) is
+# stale. It's taken over by renaming it away first, which only one waiter can do.
+boot=$(sysctl -n kern.boottime | sed 's/.*sec = \([0-9]*\).*/\1/')
 waiting_for=""
 while ! mkdir "$lock" 2>/dev/null; do
     holder=$(cat "$lock/pid" 2>/dev/null)
-    if [[ -n $holder ]] && ! kill -0 "$holder" 2>/dev/null; then
-        rm -rf "$lock"
-        continue
+    holder_boot=$(cat "$lock/boot" 2>/dev/null)
+    stale=0
+    if [[ -n $holder ]]; then
+        [[ $holder_boot != "$boot" ]] || ! kill -0 "$holder" 2>/dev/null && stale=1
+    elif [[ -n $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+        stale=1 # made, then its runner died before writing its pid
     fi
-    if [[ -z $holder && -n $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
-        rm -rf "$lock" # made, then its runner died before writing its pid
+    if ((stale)); then
+        mv "$lock" "$lock.stale.$$" 2>/dev/null && rm -rf "$lock.stale.$$"
         continue
     fi
     owner=$(cat "$lock/who" 2>/dev/null)
@@ -67,6 +72,7 @@ while ! mkdir "$lock" 2>/dev/null; do
     waited=$SECONDS
     if ! read -r -t 5 _ && ((SECONDS - waited < 3)); then exit 130; fi
 done
+echo "$boot" >"$lock/boot"
 echo $$ >"$lock/pid"
 echo "$who" >"$lock/who"
 owned=1
@@ -136,6 +142,7 @@ exec 3<&0 </dev/null
 watcher=$!
 while [[ ! -s $status_file ]]; do sleep 1; done
 sleep 1
+pkill -P "$watcher" 2>/dev/null # its cat, which holds ssh's stdin
 kill "$tailer" "$watcher" 2>/dev/null
 wait "$tailer" 2>/dev/null
 status=$(cat "$status_file")
@@ -145,7 +152,7 @@ status=$(cat "$status_file")
 # problem, not the commit's.
 if ((status != 0)) && grep -qE 'errSecInternalComponent|User interaction is not allowed|The specified item could not be found in the keychain' .build/check/build.log 2>/dev/null; then
     echo "check host: codesign couldn't use the signing key on $host."
-    echo "  Fix it once on that Mac: docs/check-host.md, \"Signing over SSH\"."
+    echo "  Fix it once on that Mac: docs/check-host.md, \"Signing\"."
     exit 75
 fi
 exit "$status"

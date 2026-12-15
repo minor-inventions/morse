@@ -25,31 +25,34 @@ set -uo pipefail
 # runs, so a checkout or an edit that changes this file mid-check would otherwise break it.
 main() {
     local_only=0
-    commit=""
+    commits=()
     args=()
     while (($#)); do
         case "$1" in
             --local) local_only=1 ;;
-            --commit) commit=${2:?--commit needs a sha}; shift ;;
+            --commit) commits+=("${2:?--commit needs a sha}"); shift ;;
             *) args+=("$1") ;;
         esac
         shift
     done
+    asked=(${commits[@]+"${commits[@]}"}) # the commits asked for, not one made below
 
     root=$(git rev-parse --show-toplevel)
     cd "$root"
 
-    # On this Mac the check runs on the working tree, which may not be the commit asked for.
-    # Always at background QoS (efficiency cores, throttled disk), so the Mac stays responsive
-    # however many sessions check at once; slower than full speed (docs/check-host.md).
+    # On this Mac the check runs once, on the working tree, which may not be the commits
+    # asked for. Always at background QoS (efficiency cores, throttled disk), so the Mac stays
+    # responsive however many sessions check at once; slower than full speed
+    # (docs/check-host.md).
     check_local() {
-        if [[ -n $commit ]]; then
-            if [[ $(git rev-parse HEAD) != $(git rev-parse "$commit^{commit}" 2>/dev/null) ]]; then
-                echo "check: on this Mac this checks the working tree at HEAD, not ${commit:0:8}"
+        local c
+        for c in ${asked[@]+"${asked[@]}"}; do
+            if [[ $(git rev-parse HEAD) != $(git rev-parse "$c^{commit}" 2>/dev/null) ]]; then
+                echo "check: on this Mac this checks the working tree at HEAD, not ${c:0:8}"
             elif [[ -n $(git status --porcelain --untracked-files=normal) ]]; then
                 echo "check: on this Mac this checks the working tree, uncommitted changes included"
             fi
-        fi
+        done
         # Bash 3.2 (macOS's) calls "${args[@]}" on an empty array unbound under set -u.
         exec taskpolicy -b bash scripts/check.sh ${args[@]+"${args[@]}"}
     }
@@ -82,7 +85,7 @@ main() {
 
     # What to check. Without --commit, the working tree as it is: a commit made from a
     # throwaway index, so nothing here changes (not the index, not the stash).
-    if [[ -z "$commit" ]]; then
+    if ((${#commits[@]} == 0)); then
         commit=$(git rev-parse HEAD)
         index=$(mktemp -t morse-check-index)
         tree=$(GIT_INDEX_FILE=$index bash -c 'git read-tree HEAD && git add -A && git write-tree')
@@ -91,14 +94,27 @@ main() {
             commit=$(git commit-tree "$tree" -p HEAD -m "just check: working tree")
             echo "check: uncommitted changes included"
         fi
+        commits=("$commit")
     fi
-    commit=$(git rev-parse --verify "$commit^{commit}") || exit 1
 
+    # ssh joins its arguments into one command line for the host's shell, so quote them.
+    quoted_args=()
+    for arg in ${args[@]+"${args[@]}"}; do quoted_args+=("$(printf '%q' "$arg")"); done
+    xcode=$(xcodebuild -version 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')
+    for commit in "${commits[@]}"; do
+        commit=$(git rev-parse --verify "$commit^{commit}") || exit 1
+        check_remote
+    done
+    exit 0
+}
+
+# Checks $commit on $host, and returns if it passed. Anything else ends the script: a failed
+# check exits with its status; a host that can't run it checks on this Mac instead.
+check_remote() {
     id="$(date +%s)-${commit:0:8}-$$"
     refs=("+$commit:refs/check/$id")
     main=$(git rev-parse --verify -q origin/main) && refs+=("+$main:refs/remotes/origin/main")
 
-    xcode=$(xcodebuild -version 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')
     started=$SECONDS
     if ! git push -q --no-verify "$host:$remote_repo" "${refs[@]}" 2>&1; then
         echo "check: couldn't send ${commit:0:8} to $host, so checking on this Mac at background priority"
@@ -113,7 +129,7 @@ main() {
     sleep 86400 >"$fifo" &
     keeper=$!
     ssh "${ssh_opts[@]}" "$host" "bash -c $(printf '%q' "$(cat scripts/check-host-run.sh)") check-host-run" \
-        "$remote_dir" "$id" "$commit" "$(printf '%q' "$xcode")" "$(printf '%q' "$(basename "$root")")" ${args[@]+"${args[@]}"} <"$fifo"
+        "$remote_dir" "$id" "$commit" "$(printf '%q' "$xcode")" "$(printf '%q' "$(basename "$root")")" ${quoted_args[@]+"${quoted_args[@]}"} <"$fifo"
     status=$?
     kill "$keeper" 2>/dev/null
     wait "$keeper" 2>/dev/null
@@ -125,13 +141,13 @@ main() {
             check_local
             ;;
         75)
-            # The host's own setup failed (signing, Xcode, nobody logged in), not the code.
+            # check.sh exits 0, 1 or 2; 75 is the runner's. The host's own setup failed (signing, Xcode, nobody logged in), not the code.
             echo "check: $host couldn't run the check (above), so checking on this Mac at background priority"
             check_local
             ;;
         *)
             echo "check: ran on $host in $((SECONDS - started))s"
-            exit $status
+            ((status == 0)) || exit $status
             ;;
     esac
 }

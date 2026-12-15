@@ -93,13 +93,19 @@ done
 
 # The Debug build signs with an Apple Development identity of team 7V37E9XS66 (project.yml).
 team=7V37E9XS66
-identity=$(on_host "security find-identity -v -p codesigning" 2>/dev/null |
-    sed -n 's/^ *[0-9]*) \([0-9A-F]\{40\}\) "\(Apple Development: .*\)"$/\1 \2/p' | head -1)
+# The first Apple Development identity whose certificate is the team's.
+identity=""
 team_ok=0
-if [[ -n $identity ]]; then
-    subjects=$(on_host "security find-certificate -c '${identity#* }' -p | openssl x509 -noout -subject" 2>/dev/null)
-    [[ $subjects == *"OU=$team"* || $subjects == *"OU = $team"* ]] && team_ok=1
-fi
+while read -r hash name; do
+    subject=$(on_host "security find-certificate -a -Z -p -c \"$name\" | awk '/SHA-1 hash: $hash/{p=1;next} /SHA-1 hash:/{p=0} p' | openssl x509 -noout -subject" 2>/dev/null)
+    if [[ $subject == *"OU=$team"* || $subject == *"OU = $team"* ]]; then
+        identity="$hash $name"
+        team_ok=1
+        break
+    fi
+    [[ -z $identity ]] && identity="$hash $name"
+done < <(on_host "security find-identity -v -p codesigning" 2>/dev/null |
+    sed -n 's/^ *[0-9]*) \([0-9A-F]\{40\}\) "\(Apple Development: .*\)"$/\1 \2/p')
 if [[ -z $identity || $team_ok == 0 ]]; then
     miss "an Apple Development signing identity for team $team" \
         "On $host: open Xcode → Settings → Accounts, sign in with the team's Apple ID," \
