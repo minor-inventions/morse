@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0072]
 date: 2026-12-15
 deciders: [Savi]
 area: [ui, brand]

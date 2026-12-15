@@ -61,11 +61,11 @@ voice pill. Keep all other surfaces quiet, including other glass overlays.
 
 | Moment | What appears in the pill | Glow |
 |---|---|---|
-| At rest | Faint dot and dash. Hover shows the shortcut. | Off |
+| At rest | Faint companion with a dot. Hover shows the shortcut. | Off |
 | You hold the key | Dot on the left and seven live bars. Release to finish. | Off |
 | You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. | Off |
 | You ask a question | One left dot, just like dictation. The wake phrase and Ask shortcut share the same meter. | Off |
-| Morse waits for text or audio | Three dots. A slow cleanup may name its provider. | Off |
+| Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. | Off |
 | Morse speaks | Seven playback bars with the dot on the right. Esc stops the answer. | On |
 | Morse listens for a follow-up | One left dot and dimmed live bars while the microphone is open. | Off |
 | Text lands | Briefly brighten the mark inside the capsule. | Off |
@@ -75,8 +75,8 @@ voice pill. Keep all other surfaces quiet, including other glass overlays.
 
 The dot answers “who?” and the bars answer “how loud?” Never add a dot to indicate how a take started.
 VoiceOver still distinguishes Asking and Dictating. Only the wake phrase plays a tone. Keep the dot on the left
-for input, on the right for output. The dash opens into seven bars as the 27 × 16 pt
-resting capsule grows to 72 × 30 pt. The 80 × 38 pt reply leaves room around the bars.
+for input, on the right for output. Seven bars spread out from behind the [companion](../adr/0072-morse-uses-the-companion-across-its-icons.md)
+as the 27 × 16 pt resting capsule grows to 72 × 30 pt. The 80 × 38 pt reply leaves room around the bars.
 Keep the rhythm visible without a counter, record button, speaker glyph or text label.
 
 Click anywhere on the hands-free capsule to finish. On hover, leave the input dot

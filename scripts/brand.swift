@@ -1,4 +1,4 @@
-// Draws the Morse mark and its companion, then writes the files made from them
+// Draws the Morse companion and writes the assets that use it
 //   App/Assets.xcassets/mark-<state>.imageset   menu bar template images (vector PDF)
 //   App/AppIcon.icon                             the app icon, for Icon Composer and Xcode
 //   docs/brand/                                  mark SVGs and the wordmark, for the README and anyone else
@@ -8,80 +8,79 @@
 import AppKit
 import CoreText
 
-// MARK: - The mark: one dot and one dash, in a 22 × 16 pt box
-
-/// What a state is made of. Coordinates are in points, y down.
-enum Part {
-    case dot(x: Double, y: Double)
-    case bar(x1: Double, y1: Double, x2: Double, y2: Double, width: Double)
-    case wave(x1: Double, x2: Double, amplitude: Double, periods: Double, width: Double)
-}
+// MARK: - Menu bar companion, in a 22 × 16 pt box, y down
 
 let size = (width: 22.0, height: 16.0)
-let radius = 2.35  // the dot
-let dash = 4.0  // the dash's thickness
 
-let states: [(name: String, parts: [Part])] = [
-    ("idle", [.dot(x: 2.5, y: 8), .bar(x1: 9.7, y1: 8, x2: 20, y2: 8, width: dash)]),
-    ("listening", [.dot(x: 2.5, y: 8), .wave(x1: 8.6, x2: 20.6, amplitude: 3.3, periods: 1.5, width: 2.3)]),
-    ("working", [.dot(x: 2.5, y: 8), .dot(x: 11, y: 8), .dot(x: 19.5, y: 8)]),
-    ("problem", [.bar(x1: 11, y1: 2.4, x2: 11, y2: 8.4, width: dash), .dot(x: 11, y: 13.4)]),
+// Each piece is a circle or a capsule. The eyes are holes in the same
+// path as the head, so even the highlighted menu bar shows through them.
+let face = [
+    CGRect(x: 7.5, y: 2.5, width: 14.5, height: 11),
+    CGRect(x: 12, y: 6, width: 2, height: 4),
+    CGRect(x: 17, y: 6, width: 2, height: 4),
+]
+let states: [(name: String, parts: [CGRect])] = [
+    ("idle", [CGRect(x: 0.5, y: 5.5, width: 5, height: 5)] + face),
+    (
+        "listening",
+        [
+            CGRect(x: 0, y: 5.5, width: 1.5, height: 5),
+            CGRect(x: 2.5, y: 3, width: 1.5, height: 10),
+            CGRect(x: 5, y: 5.5, width: 1.5, height: 5),
+        ] + face
+    ),
+    (
+        "working",
+        [
+            CGRect(x: 0.5, y: 1, width: 4, height: 4),
+            CGRect(x: 1.5, y: 6.5, width: 3, height: 3),
+            CGRect(x: 4, y: 11, width: 2, height: 2),
+        ] + face
+    ),
+    (
+        "problem",
+        [
+            CGRect(x: 2, y: 1.5, width: 2.5, height: 8),
+            CGRect(x: 1.75, y: 11.5, width: 3, height: 3),
+        ] + face
+    ),
 ]
 
-func wavePoints(_ x1: Double, _ x2: Double, _ amplitude: Double, _ periods: Double) -> [CGPoint] {
-    (0...48).map { i in
-        let t = Double(i) / 48
-        return CGPoint(x: x1 + (x2 - x1) * t, y: 8 - amplitude * sin(2 * .pi * periods * t))
+func draw(_ parts: [CGRect], in context: CGContext, color: CGColor) {
+    let path = CGMutablePath()
+    for box in parts {
+        let radius = min(box.width, box.height) / 2
+        path.addRoundedRect(in: box, cornerWidth: radius, cornerHeight: radius)
     }
-}
-
-// MARK: - Drawing
-
-/// Draws the parts in the current context, already flipped so y is down.
-func draw(_ parts: [Part], in context: CGContext, color: CGColor) {
     context.setFillColor(color)
-    context.setStrokeColor(color)
-    context.setLineCap(.round)
-    context.setLineJoin(.round)
-    for part in parts {
-        switch part {
-        case .dot(let x, let y):
-            context.fillEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2))
-        case .bar(let x1, let y1, let x2, let y2, let width):
-            context.setLineWidth(width)
-            context.strokeLineSegments(between: [CGPoint(x: x1, y: y1), CGPoint(x: x2, y: y2)])
-        case .wave(let x1, let x2, let amplitude, let periods, let width):
-            context.setLineWidth(width)
-            context.addLines(between: wavePoints(x1, x2, amplitude, periods))
-            context.strokePath()
-        }
-    }
+    context.addPath(path)
+    context.fillPath(using: .evenOdd)
 }
 
-func svg(_ parts: [Part], fill: String) -> String {
-    func n(_ v: Double) -> String { String(format: "%.3f", v) }
-    let body = parts.map { part -> String in
-        switch part {
-        case .dot(let x, let y):
-            return "<circle cx=\"\(n(x))\" cy=\"\(n(y))\" r=\"\(n(radius))\" fill=\"\(fill)\"/>"
-        case .bar(let x1, let y1, let x2, let y2, let width):
-            return
-                "<line x1=\"\(n(x1))\" y1=\"\(n(y1))\" x2=\"\(n(x2))\" y2=\"\(n(y2))\" stroke=\"\(fill)\" stroke-width=\"\(n(width))\" stroke-linecap=\"round\"/>"
-        case .wave(let x1, let x2, let amplitude, let periods, let width):
-            let points = wavePoints(x1, x2, amplitude, periods).map { "\(n($0.x)),\(n($0.y))" }.joined(separator: " ")
-            return
-                "<polyline points=\"\(points)\" fill=\"none\" stroke=\"\(fill)\" stroke-width=\"\(n(width))\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+func svg(_ parts: [CGRect], fill: String) -> String {
+    let paths = parts.map { box in
+        let r = min(box.width, box.height) / 2
+        let arc = "A\(r) \(r) 0 0 1"
+        if box.width > box.height {
+            return """
+                M\(box.minX + r) \(box.minY) H\(box.maxX - r) \(arc) \(box.maxX - r) \(box.maxY) \
+                H\(box.minX + r) \(arc) \(box.minX + r) \(box.minY)Z
+                """
         }
+        return """
+            M\(box.minX) \(box.minY + r) \(arc) \(box.maxX) \(box.minY + r) \
+            V\(box.maxY - r) \(arc) \(box.minX) \(box.maxY - r)Z
+            """
     }
     return """
-        <svg xmlns="http://www.w3.org/2000/svg" width="\(n(size.width))" height="\(n(size.height))" viewBox="0 0 \(n(size.width)) \(n(size.height))">
-        \(body.joined(separator: "\n"))
+        <svg xmlns="http://www.w3.org/2000/svg" width="\(size.width)" height="\(size.height)" viewBox="0 0 \(size.width) \(size.height)">
+          <path fill="\(fill)" fill-rule="evenodd" d="\(paths.joined(separator: "\n"))"/>
         </svg>
 
         """
 }
 
-func pdf(_ parts: [Part]) -> Data {
+func pdf(_ parts: [CGRect]) -> Data {
     let data = NSMutableData()
     var box = CGRect(x: 0, y: 0, width: size.width, height: size.height)
     let consumer = CGDataConsumer(data: data as CFMutableData)!
@@ -294,10 +293,12 @@ for scale in [1.0, 2.0] {
             context.setStrokeColor(arrow)
             context.setLineCap(.round)
             context.setLineJoin(.round)
-            context.setLineWidth(dash)
+            context.setLineWidth(4)
             // One path, so where the head meets the shaft isn't drawn twice.
             context.addLines(between: [CGPoint(x: from, y: y), CGPoint(x: to, y: y)])
-            context.addLines(between: [CGPoint(x: to - 10, y: y - 10), CGPoint(x: to, y: y), CGPoint(x: to - 10, y: y + 10)])
+            context.addLines(between: [
+                CGPoint(x: to - 10, y: y - 10), CGPoint(x: to, y: y), CGPoint(x: to - 10, y: y + 10),
+            ])
             context.strokePath()
         }, "scripts/dmg/\(file)")
 }
