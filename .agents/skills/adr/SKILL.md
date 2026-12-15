@@ -68,5 +68,5 @@ If `adr-check` says your number is already on main, `scripts/adr-new.sh --renumb
 ## Also update
 
 - AGENTS.md if the ADR changes a rule there (0013 changed the privacy line).
-- README.md if users would notice (a network call belongs in its privacy paragraph).
+- `docs/guide.md` if users would notice (a network call belongs in its privacy list), and README.md if its summary changes.
 - The PR description lists the ADR under docs touched, and its status.
