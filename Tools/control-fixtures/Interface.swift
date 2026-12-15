@@ -39,8 +39,9 @@ struct InterfaceTest {
             throw Failure.unexpected("Run just prepare-cua and rebuild the app")
         }
         let driver = CuaDriver(executable: executable)
-        try await exercise(output.appending(path: "Fixture"), driver: driver, speech: speech)
-        try await exercise(output.appending(path: "WebFixture"), driver: driver, speech: nil)
+        let fixture = output.appending(path: "Fixture")
+        try await exercise(fixture, kind: "AppKit", driver: driver, speech: speech)
+        try await exercise(fixture, kind: "WebKit", driver: driver, speech: nil)
     }
 
     static func verifyTransitions() async throws {
@@ -82,9 +83,10 @@ struct InterfaceTest {
         throw Failure.unexpected("The fixture did not report its checkbox state after \(operation)")
     }
 
-    static func exercise(_ fixture: URL, driver: CuaDriver, speech: (any SpeechToText)?) async throws {
+    static func exercise(_ fixture: URL, kind: String, driver: CuaDriver, speech: (any SpeechToText)?) async throws {
         let child = Process()
         child.executableURL = fixture
+        child.arguments = [kind]
         let pipe = Pipe()
         child.standardOutput = pipe
         try child.run()
@@ -94,7 +96,7 @@ struct InterfaceTest {
         }
         let pid = child.processIdentifier
         let announced = String(decoding: pipe.fileHandleForReading.availableData, as: UTF8.self)
-        guard announced.hasPrefix("ready") else { throw Failure.unexpected("Fixture didn't launch") }
+        guard announced == "ready \(kind)\n" else { throw Failure.unexpected("Fixture didn't launch") }
         func editor(_ name: String, using helper: CuaDriver? = driver) -> MacControlDesktop {
             let targetApp = FrontApp(name: name, bundleID: "fixture", pid: pid)
             let focus = MacControlDesktop.Focus(
@@ -116,7 +118,7 @@ struct InterfaceTest {
             throw Failure.unexpected("An app step lost the preceding window")
         }
         desktop.clear()
-        if fixture.lastPathComponent == "Fixture" {
+        if kind == "AppKit" {
             try await verifyUnavailable(on: editor("Editor", using: nil))
             try await verifyUnavailable(on: editor("Editor", using: CuaDriver(executable: fixture)))
             try await verifyInterruption(on: desktop)
@@ -164,7 +166,7 @@ struct InterfaceTest {
             bar.target == nil
         else { throw Failure.unexpected("Wrong state after Run") }
         let elapsed = start.duration(to: .now)
-        if fixture.lastPathComponent == "Fixture" {
+        if kind == "AppKit" {
             try await bar.press("New command")
             let long = "Type I can read the whole sentence before I decide to put these words into my note."
             try await bar.enter(long)
@@ -224,7 +226,7 @@ struct InterfaceTest {
         guard case .performing = coordinator.session.state else {
             throw Failure.unexpected("Expected pending Cua press")
         }
-        if fixture.lastPathComponent == "Fixture" {
+        if kind == "AppKit" {
             display.send(.stop)
             guard display.phase == .entry, display.draft.isEmpty, bar.visible,
                 coordinator.session.state == .ready, coordinator.visible
@@ -240,9 +242,9 @@ struct InterfaceTest {
         guard !coordinator.visible, coordinator.session.review == nil, !bar.visible, display.draft.isEmpty
         else { throw Failure.unexpected("Close retained a request") }
         print(
-            "Control interface \(fixture.lastPathComponent) via Cua passed in \(elapsed) from Run to result"
+            "Control interface \(kind) via Cua passed in \(elapsed) from Run to result"
         )
-        try await verifyRoutine(in: window, on: editor("Editor"), fixture: fixture.lastPathComponent)
+        try await verifyRoutine(in: window, on: editor("Editor"), fixture: kind)
     }
 
     static func spoken(_ coordinator: ControlCoordinator, bar: FixtureBar, engine: any SpeechToText) async throws {

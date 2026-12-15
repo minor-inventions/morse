@@ -9,10 +9,7 @@ contents="$products/Morse.app/Contents"
 checkouts="$PWD/.build/xcode/SourcePackages/checkouts"
 maps="$build/Intermediates.noindex/GeneratedModuleMaps"
 out="$PWD/.build/control-fixtures"
-mkdir -p "$out"
-for fixture in Fixture WebFixture; do
-    xcrun swiftc -swift-version 6 -parse-as-library "Tools/control-fixtures/$fixture.swift" -o "$out/$fixture"
-done
+just _control-fixture
 xcrun swiftc -swift-version 6 Tools/control-fixtures/Press.swift -o "$out/Press"
 # Import the app itself. Swift loads the C modules referenced by the speech engines
 # even though this test never starts the app's audio pipeline.

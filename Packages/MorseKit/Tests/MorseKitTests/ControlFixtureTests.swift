@@ -12,14 +12,14 @@ struct ControlFixtureTests {
     static let root = ProcessInfo.processInfo.environment["MORSE_CONTROL_TEST_FIXTURES"]
     @Test(
         "One action changes the right checkbox, including in embedded web content",
-        .enabled(if: root != nil), arguments: ["Fixture", "WebFixture"])
+        .enabled(if: root != nil), arguments: ["AppKit", "WebKit"])
     @MainActor func fixture(_ name: String) async throws {
         let folder = URL(fileURLWithPath: try #require(Self.root))
         let driver = folder.deletingLastPathComponent().appending(path: "cua/cua-driver")
         try #require(FileManager.default.isExecutableFile(atPath: driver.path), "Run just prepare-cua")
-        let executable = folder.appendingPathComponent(name)
         let child = Process()
-        child.executableURL = executable
+        child.executableURL = folder.appendingPathComponent("Fixture")
+        child.arguments = [name]
         let output = Pipe()
         child.standardOutput = output
         try child.run()
@@ -27,7 +27,8 @@ struct ControlFixtureTests {
             if child.isRunning { child.terminate() }
             child.waitUntilExit()
         }
-        #expect(String(decoding: output.fileHandleForReading.availableData, as: UTF8.self).hasPrefix("ready"))
+        let announced = String(decoding: output.fileHandleForReading.availableData, as: UTF8.self)
+        try #require(announced == "ready \(name)\n")
         try #require(AXIsProcessTrusted(), "Needs the test host’s existing Accessibility grant")
         let pid = child.processIdentifier
         let app = AXUIElementCreateApplication(pid)
@@ -71,7 +72,7 @@ struct ControlFixtureTests {
         #expect(after.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false)
         #expect(containsStatus(window, depth: 0))
         print("Control fixture \(name) verified a single Cua press in the right window")
-        guard name == "Fixture" else { return }
+        guard name == "AppKit" else { return }
         await session.submit("Type snow")
         #expect(session.state == .finished("Text inserted"))
         let initial = try ControlNodes.scan(window: window)
