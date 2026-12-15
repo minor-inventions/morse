@@ -45,6 +45,8 @@ enum SettingsWindow {
     /// (the first open after launch; after that the closed window is kept and `WindowFront`
     /// places it): centered on the main window when that's open, else where macOS puts
     /// windows. Either way at the size Settings was last left at.
+    /// SwiftUI's placement closure isn't marked main-actor, but it runs as SwiftUI makes the
+    /// window, on the main thread.
     nonisolated static func placement() -> WindowPlacement {
         let (topLeft, size) = MainActor.assumeIsolated { () -> (CGPoint?, CGSize) in
             let size = savedSize
@@ -59,8 +61,17 @@ enum SettingsWindow {
     }
 
     private static var savedSize: CGSize {
-        let size = AppDefaults.shared.string(forKey: sizeKey).map(NSSizeFromString) ?? .zero
+        let size = AppDefaults.shared.string(forKey: sizeKey).map(NSSizeFromString) ?? autosavedSize
         return size.width > 0 && size.height > 0 ? size : defaultSize
+    }
+
+    /// The size AppKit kept while it saved Settings' frame ("x y width height …"), so
+    /// nobody's Settings shrinks back once when that stopped.
+    private static var autosavedSize: CGSize {
+        let parts =
+            UserDefaults.standard.string(forKey: "NSWindow Frame MorseSettingsPages")?
+            .split(separator: " ").compactMap { Double($0) } ?? []
+        return parts.count >= 4 ? CGSize(width: parts[2], height: parts[3]) : .zero
     }
 
     private static var keepingSize = false
@@ -87,7 +98,8 @@ private enum WindowFront {
     /// (on its screen, kept fully on it) when that one is open. One already open is only
     /// brought forward.
     static func open(id: String, with openWindow: OpenWindowAction, centeredOver anchorID: String? = nil) {
-        let wasOpen = window(id) != nil
+        // Minimized counts as open: it comes back where it was.
+        let wasOpen = window(id, includingHidden: true).map { $0.isVisible || $0.isMiniaturized } ?? false
         NSApplication.shared.activate()
         openWindow(id: id)
         // SwiftUI has made the window (or kept the closed one) by now, but orders it on screen

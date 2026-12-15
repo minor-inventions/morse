@@ -4,7 +4,7 @@
     import os
     import SwiftUI
 
-    /// Debug builds only: `just snapshots <folder> MORSE_SNAPSHOT_WINDOWS=only` opens and
+    /// Debug builds only: `just snapshots <folder> MORSE_SNAPSHOT_WINDOWS=1` opens and
     /// closes Settings around a moved main window and writes `window-trace.txt`: every
     /// position the window server showed Settings at, from the moment `open` is called,
     /// sampled every few milliseconds. One line per open means it never jumped.
