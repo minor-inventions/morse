@@ -38,6 +38,12 @@ public struct ControlReceipt: Sendable {
     public let message: String
     public let verified: Bool
     public let openedPID: Int32?
+    private(set) var arrangedFrame: CGRect?
+
+    init(arrangedFrame: CGRect) {
+        self.init("Window arranged", verified: true)
+        self.arrangedFrame = arrangedFrame
+    }
 
     public init(_ message: String, verified: Bool, openedPID: Int32? = nil) {
         self.message = message

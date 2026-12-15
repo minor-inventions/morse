@@ -69,6 +69,19 @@ struct ControlRoutineTests {
         if !sameApp { #expect(session.state == .failed(.changed)) }
     }
 
+    @Test("Arranging a window permits its new frame, never another window of the same app", arguments: [true, false])
+    func arrangedWindow(_ sameWindow: Bool) async {
+        let desk = Desk()
+        let session = ControlSession(desktop: desk, mode: .routine)
+        desk.onRead = { [weak desk] count in
+            if count == 3 && !sameWindow { desk?.window = UUID() }
+        }
+        await session.submit("Move this window to the left half then turn on Line Numbers")
+        #expect(desk.actions.first == .window(.left))
+        #expect(desk.actions.count == (sameWindow ? 2 : 1))
+        if !sameWindow { #expect(session.state == .failed(.changed)) }
+    }
+
     @Test("A revoked provider cannot carry out an earlier suggestion")
     func cancelledProvider() async throws {
         let desk = Desk()
@@ -82,6 +95,25 @@ struct ControlRoutineTests {
         await session.approve(review.id)
         #expect(session.state == .failed(.changed))
         #expect(desk.actions.isEmpty)
+    }
+
+    @Test("A planner cannot replay an earlier step when the rest of a routine needs help")
+    func noReplay() async throws {
+        let desk = Desk()
+        let session = ControlSession(desktop: desk, mode: .routine)
+        desk.targets.append(.init(id: 3, name: "Next", role: .button))
+        await session.submit("Click Next then turn on Line Numbers then turn on Ruler")
+        try #require(session.canPlan)
+        let planner = ControlPlanner(name: "Fixture") { input in
+            let json = try JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any]
+            #expect(json?["previous"] as? [String] == ["Click Next", "Turn on Line Numbers"])
+            return #"{"action":"press","target":3}"#
+        }
+        await session.plan(with: planner)
+        #expect(session.state == .failed(.provider))
+        #expect(desk.actions == [.press(desk.targets[2]), .set(desk.targets[0], true)])
+        await session.submit("Click Next")
+        #expect(desk.actions.count == 3)
     }
 
     @Test("Interruption during final validation cancels this step and the rest")

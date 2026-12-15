@@ -91,7 +91,8 @@ public final class ControlSession {
     private func offer(_ issue: ControlIssue, in scene: ControlScene) {
         remaining.removeAll()
         planner = nil
-        previousSteps.removeAll()
+        // Keep completed steps until the request ends. A planner picking
+        // up a partial routine must know what has already happened.
         observation = scene
         app = scene.app
         state = .failed(issue)
@@ -252,7 +253,7 @@ public final class ControlSession {
         await propose(generation, previous: offered)
     }
 
-    private func propose(_ id: UUID, previous: ControlScene? = nil) async {
+    private func propose(_ id: UUID, previous: ControlScene? = nil, followingPlan: Bool = false) async {
         guard let planner, current(id) else { return }
         guard planner.allowed() else { return end(.failed(.changed)) }
         if planner.picture, !desktop.allowsPicture { return end(.failed(.picture)) }
@@ -267,11 +268,9 @@ public final class ControlSession {
             guard current(id) else { return }
             guard let (step, more) = next else {
                 if previous == nil { return offer(.noMatch, in: scene) }
-                return end(previousSteps.isEmpty ? .failed(.noMatch) : .finished("No more steps"))
+                return end(followingPlan ? .finished("No more steps") : .failed(.noMatch))
             }
-            if let previous = previousSteps.last, previous == step.title {
-                guard step.isScroll else { throw ControlIssue.provider }
-            }
+            guard step.isScroll || !previousSteps.contains(step.title) else { throw ControlIssue.provider }
             if step.needsPicture { state = .looking }
             let fresh = try await desktop.observe(step.scope)
             guard current(id) else { return }
@@ -326,13 +325,13 @@ public final class ControlSession {
                 end(.uncertain(receipt.message))
             } else if review.continues {
                 previousSteps.append(review.step.title)
-                await propose(id, previous: fresh)
+                await propose(id, previous: fresh, followingPlan: true)
             } else if !remaining.isEmpty {
+                previousSteps.append(review.step.title)
                 switch review.step {
                 case .open:
                     guard let opened = receipt.openedPID else { throw ControlIssue.changed }
                     await advance(id, expectedPID: opened)
-                case .window: await advance(id, expectedPID: fresh.pid)
                 default: await advance(id, previous: fresh)
                 }
             } else {
@@ -351,6 +350,7 @@ public final class ControlSession {
         let result = try await desktop.observe(.window)
         guard current(id) else { return }
         guard result.pid == scene.pid, result.app == scene.app else { throw ControlIssue.changed }
+        if case .window = review.step, !result.sameWindow(as: scene) { throw ControlIssue.changed }
         observation = result
         state = .checking(
             ControlCheckpoint(title: review.step.title, provider: review.continues ? review.provider : nil))
@@ -359,9 +359,9 @@ public final class ControlSession {
     public func confirm(_ checkID: UUID) async {
         guard let checkpoint, checkpoint.id == checkID, let result = observation else { return }
         observation = nil
+        previousSteps.append(checkpoint.title)
         if checkpoint.provider != nil {
-            previousSteps.append(checkpoint.title)
-            await propose(generation, previous: result)
+            await propose(generation, previous: result, followingPlan: true)
         } else {
             await advance(generation, previous: result)
         }

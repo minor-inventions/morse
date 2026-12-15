@@ -2,7 +2,7 @@ import Foundation
 import MorseCore
 
 /// The same local speech model as dictation, without cleanup, history, clipboard
-/// or an assistant route. The transcript is always an editable request.
+/// or an assistant route. Spoken and typed requests follow the same rules.
 public enum ControlVoice {
     public static func transcript(
         _ samples: [Float], interrupted: Bool,

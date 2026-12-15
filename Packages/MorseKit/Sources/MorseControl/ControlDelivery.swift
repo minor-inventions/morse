@@ -43,7 +43,7 @@ extension ControlStep {
                     abs(actual.minX - layout.minX) <= 2, abs(actual.minY - layout.minY) <= 2,
                     abs(actual.width - layout.width) <= 2, abs(actual.height - layout.height) <= 2
                 {
-                    return .init("Window arranged", verified: true)
+                    return .init(arrangedFrame: actual)
                 }
                 try await Task.sleep(for: .milliseconds(50))
             }

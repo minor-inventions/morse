@@ -95,7 +95,7 @@ public final class MacControlDesktop: ControlDesktop {
         let app: FrontApp
         let pid: Int32
         let window: AXUIElement?
-        let frame: CGRect?
+        var frame: CGRect?
         let title: String?
         let id: UUID
 
@@ -227,9 +227,18 @@ public final class MacControlDesktop: ControlDesktop {
             let address = try address(for: binding, stamp: stamp, targets: handles)
             let snapshot = step.needsPicture ? image : nil
             if step.needsPicture && (snapshot == nil || !allowsPicture) { throw ControlIssue.picture }
-            return try await ControlDelivery.execute(
+            let receipt = try await ControlDelivery.execute(
                 step, at: address, driver: connection(), image: snapshot, window: binding.window,
                 element: step.target.flatMap { observation?.element(for: $0) })
+            if let frame = receipt.arrangedFrame {
+                // Only the geometry the driver verified may change. Keep the
+                // same AX window, title and process for the next step.
+                var moved = binding
+                moved.frame = frame
+                guard revision == stamp, moved.valid else { throw ControlIssue.changed }
+                self.binding = moved
+            }
+            return receipt
         }
         switch step {
         case .open(let app):
