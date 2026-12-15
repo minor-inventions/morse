@@ -99,7 +99,7 @@ import Testing
 
     @Test(
         "Text Accessibility didn't place is found by reading the picture, just the words named",
-        .disabled(if: HostedRunner.isActive, "Vision reads no text on GitHub's virtual Macs"))
+        .needsRealMac("Vision reads no text on GitHub's virtual Macs"))
     func readsThePicture() async throws {
         let lines = [
             "$ git push origin main", "error: Permission denied (publickey).",
@@ -124,7 +124,7 @@ import Testing
 
     @Test(
         "A few words inside a big text element, with its number: the line, not the whole element",
-        .disabled(if: HostedRunner.isActive, "Vision reads no text on GitHub's virtual Macs"))
+        .needsRealMac("Vision reads no text on GitHub's virtual Macs"))
     func numberOfAContainer() async throws {
         let lines = ["$ git push origin main", "error: Permission denied (publickey)."]
         let text = Screen.Element(
@@ -153,6 +153,17 @@ import Testing
         #expect(screen.described.contains("number is drawn"))
     }
 
+    @Test(
+        "Text is read off the full-size picture, not the brain's smaller copy",
+        .needsRealMac("Vision reads no text on GitHub's virtual Macs"))
+    func readsTheFullPicture() async {
+        var screen = Self.screen
+        screen.picture = Self.picture(["Export settings"], size: Self.window.size)
+        screen.shrinkForBrain(longestSide: 800)
+        let scene = await Scene.prepare(screen)
+        #expect(scene.lines.contains { $0.text.contains("Export settings") })
+    }
+
     @Test("The brain gets a smaller copy; a spot in it lands where it points, and the locator keeps the full picture")
     func smallerForTheBrain() async throws {
         var screen = Self.screen
@@ -164,12 +175,6 @@ import Testing
         // "Save", at 680–760 × 10–34 in the window: in the 800-pixel copy, the same numbers.
         let found = try #require(await locate(Reference(pixel: CGPoint(x: 720, y: 22)), screen))
         #expect(found.rect == Self.screen.elements[2].frame)
-        // The text is read off the full-size picture (not on GitHub's virtual Macs, where
-        // Vision reads none).
-        if !HostedRunner.isActive {
-            let scene = await Scene.prepare(screen)
-            #expect(scene.lines.contains { $0.text.contains("Export settings") })
-        }
         // With Set-of-Mark on, the numbered copy goes as drawn: shrunk, its tags couldn't be read.
         screen.numbered = NumberedPicture.draw(screen)
         screen.shrinkForBrain(longestSide: 800)
