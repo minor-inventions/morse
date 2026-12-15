@@ -32,7 +32,7 @@ enum Look {
     static let voiceGlow = color(Tone(0x4385EF), Tone(0x80BCFF))
     enum Voice {
         static let listening = CGSize(width: 72, height: 30)
-        static let speaking = CGSize(width: 80, height: 38)
+        static let speaking = CGSize(width: 54, height: 30)
         static let resting = CGSize(width: 27, height: 16)
         static let outerOpacity = 0.65
         static let innerOpacity = 0.8
