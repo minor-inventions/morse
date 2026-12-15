@@ -137,7 +137,7 @@ public struct Pipeline: Sendable {
     /// Match near misses of the context's real names. Off for `just eval --no-near-misses`.
     public let nearMisses: Bool
     /// Times the cleanup's backup and limit. Always `.real` in the app; tests move theirs by hand.
-    public let sleeper: any Sleeper
+    let sleeper: any Sleeper
 
     public init(
         speech: any SpeechToText, starter: WordList = .empty, words: any WordSource = WordList.empty,

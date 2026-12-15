@@ -161,10 +161,11 @@ final class FakeBoardCanvas: BoardCanvas {
         let stage = BoardStage(canvas: canvas, linger: .milliseconds(40), sleeper: clock)
         stage.show(Self.step([.node(id: "a", label: "A")]))
         stage.finish()
+        try await clock.waitForTimers(1)  // the linger
         stage.clear()
-        // No timer is left to fire, however long it's been.
-        clock.advance(by: .seconds(10))
+        // The linger was cancelled, so nothing is left to fire, however long it's been.
         #expect(clock.waiting == 0)
+        clock.advance(by: .seconds(10))
         #expect(canvas.calls == [.show(steps: 1), .clear])
     }
 }

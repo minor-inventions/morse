@@ -52,8 +52,9 @@ final class ManualClock: Sleeper {
         }
     }
 
-    /// Moves time on by `duration`, waking every timer whose deadline it reaches, earliest
-    /// first. What they then do runs on their own tasks: wait for its effect.
+    /// Moves time on by `duration`, waking every timer whose deadline it reaches. What they
+    /// then do runs on their own tasks, in no promised order: wait for its effect. A timer that
+    /// repeats (a window check) fires once per call however far time moves, so step it.
     func advance(by duration: Duration) {
         let due = state.withLock { state in
             state.elapsed += duration

@@ -345,8 +345,8 @@ private final class StallingOutput: AudioOutput {
         stage.hold()
         stage.show(Visual.Step(kind: .flow, title: "T", pieces: [.node(id: "a", label: "A")]))
         stage.finish()
-        // Held: no linger started, however long it's been.
-        clock.advance(by: .seconds(10))
+        // Held: no linger starts. A wrongly started one would be waiting on the clock by now.
+        try await Task.sleep(for: .milliseconds(50))  // timing-ok: absence check, can't fail falsely
         #expect(clock.waiting == 0)
         #expect(canvas.calls == [.show(steps: 1)])
         stage.show(Visual.Step(kind: .flow, title: "T", pieces: [.node(id: "b", label: "B")]))
@@ -367,8 +367,8 @@ private final class StallingOutput: AudioOutput {
         stage.hold()
         stage.open("One")
         stage.finish()
-        // Held: no linger started, however long it's been.
-        clock.advance(by: .seconds(10))
+        // Held: no linger starts. A wrongly started one would be waiting on the clock by now.
+        try await Task.sleep(for: .milliseconds(50))  // timing-ok: absence check, can't fail falsely
         #expect(clock.waiting == 0)
         #expect(canvas.calls == [.open("One")])
         stage.light(1)

@@ -95,11 +95,12 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas)
         stage.show([.draw(Self.a)])
         stage.finish()
+        try await clock.waitForTimers(2)  // the window check and the linger
         stage.clear()
         #expect(canvas.calls == [.draw([Self.a]), .clear])
-        // No timer is left to fire, however long it's been.
-        clock.advance(by: .seconds(10))
+        // Both timers were cancelled, so nothing is left to fire, however long it's been.
         #expect(clock.waiting == 0)
+        clock.advance(by: .seconds(10))
         #expect(canvas.calls == [.draw([Self.a]), .clear])
     }
 
@@ -147,11 +148,12 @@ final class FakeCanvas: Canvas {
         let stage = stage(canvas, world)
         stage.show([.draw(Self.a)])
         stage.finish()
+        try await clock.waitForTimers(2)  // the window check and the linger
         world.window = nil
         stage.show([.draw(Self.b)])
-        // Nothing is left to fire: no linger on an empty stage, no window check.
-        clock.advance(by: .seconds(10))
+        // Both timers were cancelled: nothing is left to fire.
         #expect(clock.waiting == 0)
+        clock.advance(by: .seconds(10))
         #expect(canvas.calls == [.draw([Self.a]), .clear])
     }
 

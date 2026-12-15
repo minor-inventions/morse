@@ -116,10 +116,11 @@ final class FakePageCanvas: PageCanvas {
         let stage = PageStage(canvas: canvas, linger: .milliseconds(20), sleeper: clock)
         stage.open("T")
         stage.finish()
+        try await clock.waitForTimers(1)  // the linger
         stage.clear()
-        // No timer is left to fire, however long it's been.
-        clock.advance(by: .seconds(10))
+        // The linger was cancelled, so nothing is left to fire, however long it's been.
         #expect(clock.waiting == 0)
+        clock.advance(by: .seconds(10))
         #expect(canvas.calls == [.open("T"), .clear])
         #expect(stage.html.isEmpty)
     }

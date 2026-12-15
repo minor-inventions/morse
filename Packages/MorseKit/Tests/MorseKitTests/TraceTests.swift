@@ -7,10 +7,11 @@ import Testing
     func summary() {
         let began = ContinuousClock.now
         let trace = Trace(at: began)
+        // timing-ok: every check below is a lower bound, which a late wake can't break
         _ = trace.measure("stop") { usleep(20_000) }
-        usleep(10_000)
+        usleep(10_000)  // timing-ok: lower bounds only
         let value = trace.measure("transcribe") { () -> Int in
-            usleep(30_000)
+            usleep(30_000)  // timing-ok: lower bounds only
             return 42
         }
         #expect(value == 42)
@@ -26,7 +27,11 @@ import Testing
         #expect(total >= .milliseconds(60))
 
         let line = trace.summary
-        #expect(line.hasPrefix("release→paste \(total.milliseconds) ms | stop "))
+        // A busy Mac may open with a gap before "stop"; the spans come in order either way.
+        #expect(line.hasPrefix("release→paste \(total.milliseconds) ms | "))
+        let stop = try! #require(line.range(of: "stop \(spans[0].length.milliseconds)"))
+        let transcribe = try! #require(line.range(of: "transcribe \(spans[1].length.milliseconds)"))
+        #expect(stop.upperBound < transcribe.lowerBound)
         #expect(line.contains(", gap "))
         #expect(line.contains(", transcribe "))
     }
@@ -46,7 +51,7 @@ import Testing
         let trace = Trace()
         trace.finish()
         let first = trace.total
-        usleep(5_000)
+        usleep(5_000)  // timing-ok: only says time passed; any amount passes
         trace.finish()
         #expect(trace.total == first)
     }
