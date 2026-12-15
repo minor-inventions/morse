@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/pill.gif" width="440" alt="Morse's pill at the bottom of the screen: sound bars while you hold the key, three dots while it works, then a hands-free take and Morse speaking an answer">
+  <img src="docs/images/pill.gif" width="360" alt="Morse's pill at the bottom of the screen: sound bars while you hold the key, three dots while it works, then a hands-free take and Morse speaking an answer">
 </p>
 
 Morse is a menu bar app. You hold a key and say what you want, and the text is pasted into
