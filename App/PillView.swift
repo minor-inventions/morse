@@ -79,9 +79,9 @@ private struct PillFace: View {
         case .key:
             Button(action: model.click) {
                 Text(model.key)
-                    .font(.system(size: 12))
+                    .font(Look.callout)
                     .foregroundStyle(.white.opacity(0.9))
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, PillInset.text)
                     .frame(height: 30)
                     .contentShape(Capsule())
             }
@@ -89,7 +89,8 @@ private struct PillFace: View {
             .accessibilityLabel("Talk to Morse")
         case .lock:
             Image(systemName: "lock.fill")
-                .font(.system(size: 9))
+                .font(Look.caption)
+                .imageScale(.small)
                 .foregroundStyle(.black.opacity(0.7))
                 .frame(width: 30, height: 20)
                 .accessibilityLabel("Morse can't hear its key in this app")
@@ -97,8 +98,8 @@ private struct PillFace: View {
             let app: String? = if case .locked(let app) = pill { app } else { nil }
             Button(action: model.click) {
                 HStack(spacing: 8) {
-                    Image(systemName: "lock.fill").font(.system(size: 10))
-                    Text(Pill.lockMessage(app: app, key: model.key)).font(.system(size: 12)).lineLimit(1)
+                    Image(systemName: "lock.fill").font(Look.callout).imageScale(.small)
+                    Text(Pill.lockMessage(app: app, key: model.key)).font(Look.callout).lineLimit(1)
                 }
                 .foregroundStyle(.white.opacity(0.85))
                 .padding(.horizontal, 12)
@@ -115,14 +116,14 @@ private struct PillFace: View {
                 WorkingDots()
                 if case .cleaning(let provider) = pill {
                     Text(Pill.cleaningMessage(provider: provider))
-                        .font(.system(size: 12))
+                        .font(Look.callout)
                         .foregroundStyle(.white.opacity(0.85))
                         .lineLimit(1)
                         .fixedSize()
                         .transition(.pillFace(model.motion))
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, PillInset.text)
             .frame(height: 30)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(pill == .working ? "Morse is working" : cleaningLabel(pill))
@@ -132,9 +133,9 @@ private struct PillFace: View {
             let key: String = if case .hint(let key) = pill { key } else { model.key }
             Button(action: model.click) {
                 Text(Pill.hintMessage(key: key))
-                    .font(.system(size: 12))
+                    .font(Look.callout)
                     .foregroundStyle(.white.opacity(0.9))
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, PillInset.text)
                     .frame(height: 30)
                     .contentShape(Capsule())
             }
@@ -171,16 +172,16 @@ private struct VoiceFace: View {
             }
             LevelBars(levels: model.levels)
                 .opacity(waiting ? 0.4 : 1)
-                .animation(.easeOut(duration: 0.2), value: waiting)
+                .animation(Pill.Timing(.ease, 0.2).animation, value: waiting)
             if handsFree {
                 HStack(spacing: 8) {
                     TimelineView(.periodic(from: model.since, by: 1)) { context in
                         Text(Pill.clock(context.date.timeIntervalSince(model.since)))
-                            .font(.system(size: 12).monospacedDigit())
+                            .font(Look.callout.monospacedDigit())
                             .foregroundStyle(.white.opacity(0.9))
                     }
                     Button(action: model.click) {
-                        RoundedRectangle(cornerRadius: 1.5)
+                        Capsule()
                             .fill(.white)
                             .frame(width: 7, height: 7)
                             .frame(width: 20, height: 20)
@@ -194,7 +195,7 @@ private struct VoiceFace: View {
             }
         }
         .padding(.leading, 12)
-        .padding(.trailing, handsFree ? 5 : 12)
+        .padding(.trailing, handsFree ? PillInset.button : Look.Space.x12)
         .frame(height: 30)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
@@ -218,7 +219,7 @@ private struct ProblemFace: View {
                 .accessibilityHidden(true)
             // Two lines rather than cut off mid-sentence.
             Text(problem.message)
-                .font(.system(size: 12))
+                .font(Look.callout)
                 .foregroundStyle(.white)
                 .lineLimit(2)
                 .truncationMode(.tail)
@@ -226,9 +227,9 @@ private struct ProblemFace: View {
             if let fix = problem.fix {
                 Button(action: model.fix) {
                     Text(fix.label)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(Look.callout.weight(.medium))
                         .foregroundStyle(.black)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, PillInset.buttonText)
                         .frame(height: 22)
                         .background(.white.opacity(0.9), in: Capsule())
                         .contentShape(Capsule())
@@ -237,7 +238,7 @@ private struct ProblemFace: View {
             }
             Button(action: model.dismiss) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(Look.caption)
                     .foregroundStyle(.white.opacity(0.88))
                     .frame(width: 20, height: 20)
                     .contentShape(Circle())
@@ -262,7 +263,7 @@ private struct DownloadFace: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(download.message)
-                .font(.system(size: 12).monospacedDigit())
+                .font(Look.callout.monospacedDigit())
                 .foregroundStyle(.white.opacity(0.85))
             if case .downloading(let fraction) = download {
                 let done = min(1, max(0, fraction))
@@ -276,7 +277,7 @@ private struct DownloadFace: View {
                     .animation(reduceMotion ? nil : .linear(duration: 0.25), value: done)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, PillInset.text)
         .frame(height: 30)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(download.message)
@@ -301,11 +302,11 @@ private struct LevelBars: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: PillInset.bars) {
             Circle().fill(.white).frame(width: 5, height: 5)
             HStack(spacing: 2) {
                 ForEach(levels.indices, id: \.self) { index in
-                    RoundedRectangle(cornerRadius: 1.5)
+                    Capsule()
                         .fill(.white)
                         .frame(width: 3, height: 3 + 13 * levels[index])
                 }
@@ -344,4 +345,17 @@ private struct FaceFade: ViewModifier {
     func body(content: Content) -> some View {
         content.opacity(opacity).scaleEffect(scale).blur(radius: blur)
     }
+}
+
+/// The pill's own insets, tuned with its shape (docs/design/pill-motion.md); everything else
+/// comes from `Look`.
+private enum PillInset {
+    /// Words inside the capsule.
+    static let text: CGFloat = 14
+    /// Between the clock and the hands-free finish button's edge.
+    static let button: CGFloat = 5
+    /// Words inside the problem face's button.
+    static let buttonText: CGFloat = 10
+    /// The listening dot to the first voice bar.
+    static let bars: CGFloat = 5
 }
