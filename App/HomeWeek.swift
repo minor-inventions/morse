@@ -1,40 +1,28 @@
 import MorseCore
 import SwiftUI
 
-/// Home's right column: the last 7 days, from the history on this Mac.
-struct HomeWeek: View {
-    let summary: WeekSummary?
-    var tryThis: HomeTip?
-    let askKey: String?
-
-    /// The column's width, and the narrowest page that still shows it beside the history.
+/// The column's width, and the narrowest page that still shows it beside the history.
+enum HomeColumn {
     static let width: CGFloat = 188
     static let minPageWidth: CGFloat = 660
+}
+
+/// Home's right column: the last 7 days, from the history on this Mac.
+struct HomeWeek<Tip: View>: View {
+    let summary: WeekSummary?
+    /// At the column's foot, below the numbers.
+    @ViewBuilder let tip: Tip
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if let summary { numbers(summary) }
-            if tryThis == .askScreen, let askKey {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Try this")
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(Look.quiet)
-                        .padding(.bottom, 2)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Ask about your screen").fontWeight(.semibold)
-                    Text(
-                        "\(askKey) and ask “what does this error mean?” Morse answers out loud and points at the line."
-                    )
-                    .foregroundStyle(Look.quiet)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.top, summary == nil ? 0 : 16)
-                .overlay(alignment: .top) { if summary != nil { Hairline() } }
-            }
+            Spacer(minLength: 0)
+            tip.padding(.bottom, 24)
         }
         .font(.body)
         .foregroundStyle(Look.ink)
-        .frame(width: Self.width, alignment: .leading)
+        .frame(width: HomeColumn.width, alignment: .leading)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     @ViewBuilder private func numbers(_ summary: WeekSummary) -> some View {

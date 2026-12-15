@@ -319,7 +319,7 @@ extension AppModel {
         }
         // Checks are in-memory walkthrough turns, never synthetic entries in spoken history.
         guard !checking, !answer.text.isEmpty else { return }
-        AppDefaults.shared.set(true, forKey: HomeTips.askedKey)  // Home's "Try this" ends, history on or off.
+        AppDefaults.shared.set(true, forKey: HomeTips.askedKey)  // Home's ask tip ends, history on or off.
         recent.add(question, app: app, bundleID: bundleID, answer: answer.text)
         if keepHistory { saveHistory() }
     }
