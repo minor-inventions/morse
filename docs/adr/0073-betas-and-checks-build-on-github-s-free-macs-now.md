@@ -46,8 +46,9 @@ ADR 0048 and 0059 set them. ADR 0068's runner setup script is gone with the runn
   the run it replaces. It can't run the signed build: that needs Savi's Apple Development
   identity, and a fork's pull request gets no secrets. The pre-push hook, which runs the
   signed check on a maintainer's Mac, stays as it is. Tests that need a real Mac
-  carry `.needsRealMac(why)` and skip on CI: three read text off a picture with Vision,
-  which reads none on GitHub's virtual Macs, and one holds name matching to a real Mac's
+  carry `.needsRealMac(why)` and skip on CI: three read text off a picture with
+  Vision's accurate recognition, which fails with `nilError` on the runners' paravirtual GPU
+  (the fast one works there), and one holds name matching to a real Mac's
   speed. `scripts/check.sh` lists every such skip on CI, and the pre-push hook still runs
   them all.
 - **No self-hosted runners.** Anyone can open a pull request on a public repository, and a

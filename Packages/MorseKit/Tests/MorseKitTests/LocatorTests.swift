@@ -99,7 +99,7 @@ import Testing
 
     @Test(
         "Text Accessibility didn't place is found by reading the picture, just the words named",
-        .needsRealMac("Vision reads no text on GitHub's virtual Macs"))
+        .needsRealMac("Vision's accurate text reading fails on a virtual GPU"))
     func readsThePicture() async throws {
         let lines = [
             "$ git push origin main", "error: Permission denied (publickey).",
@@ -124,7 +124,7 @@ import Testing
 
     @Test(
         "A few words inside a big text element, with its number: the line, not the whole element",
-        .needsRealMac("Vision reads no text on GitHub's virtual Macs"))
+        .needsRealMac("Vision's accurate text reading fails on a virtual GPU"))
     func numberOfAContainer() async throws {
         let lines = ["$ git push origin main", "error: Permission denied (publickey)."]
         let text = Screen.Element(
@@ -155,7 +155,7 @@ import Testing
 
     @Test(
         "Text is read off the full-size picture, not the brain's smaller copy",
-        .needsRealMac("Vision reads no text on GitHub's virtual Macs"))
+        .needsRealMac("Vision's accurate text reading fails on a virtual GPU"))
     func readsTheFullPicture() async {
         var screen = Self.screen
         screen.picture = Self.picture(["Export settings"], size: Self.window.size)

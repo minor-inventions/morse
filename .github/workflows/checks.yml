@@ -29,9 +29,6 @@ jobs:
       - name: Pick the newest Xcode 27.x and install the build tools
         run: scripts/ci-setup.sh just
 
-      - name: TEMPORARY probe of Vision on this runner (PR 197, removed before merge)
-        run: swift .github/probe/vision.swift || true
-
       - name: just check --unsigned
         # check.sh directly: `just check` would look for a check host and run in the background.
         run: scripts/check.sh --unsigned
