@@ -108,7 +108,7 @@ extension MainView {
 
         var title: String {
             switch self {
-            case .home: "History"
+            case .home: "Home"
             case .questions: "Assistant"
             case .words: "Dictionary"
             }
@@ -116,7 +116,7 @@ extension MainView {
 
         var symbol: String {
             switch self {
-            case .home: "clock"
+            case .home: "house"
             case .questions: "bubble.left.and.bubble.right"
             case .words: "book"
             }
