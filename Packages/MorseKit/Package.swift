@@ -5,9 +5,12 @@ let package = Package(
     name: "MorseKit",
     platforms: [.macOS(.v15)],
     products: [
-        .library(name: "MorseKit", targets: [
-                "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
-                "MorseCodeWords", "MorsePipeline", "MorseWake", "MorseVoice", "MorseAgent", "MorseOverlay", "MorseLocator",
+        .library(
+            name: "MorseKit",
+            targets: [
+                "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert",
+                "MorseKeys", "MorseModels", "MorseCodeWords", "MorsePipeline", "MorseWake", "MorseVoice",
+                "MorseAgent", "MorseOverlay", "MorseLocator",
             ]),
         // For tools outside the app, like Tools/speech-bench. The app doesn't link it.
         .library(name: "MorseEval", targets: ["MorseEval"]),
@@ -49,7 +52,8 @@ let package = Package(
         // The assistant's voice and glue (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md).
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
         .target(
-            name: "MorseAgent", dependencies: ["MorseCore", "MorseModels", "MorseVoice", "MorseOverlay", "MorseLocator"]),
+            name: "MorseAgent",
+            dependencies: ["MorseCore", "MorseModels", "MorseVoice", "MorseOverlay", "MorseLocator"]),
         // Marks on the screen while Morse answers (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
         .target(name: "MorseOverlay", dependencies: ["MorseCore", "MorseLocator"]),
         // Finds what a mark names on screen: Accessibility, then text read off the picture
@@ -65,7 +69,8 @@ let package = Package(
         .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),
         // Films marks over a mock window offscreen, for PRs (`just marks-film`).
         .executableTarget(
-            name: "morse-marks", dependencies: ["MorseCore", "MorseOverlay", "MorseAgent", "MorseLocator", "MorseModels"]),
+            name: "morse-marks",
+            dependencies: ["MorseCore", "MorseOverlay", "MorseAgent", "MorseLocator", "MorseModels"]),
         // The locator benchmark's runner (research/assistant/locator/).
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseLocator"]),
         .executableTarget(name: "morse-must-not-act", dependencies: ["MorseCore", "MorseModels", "MorseAgent"]),
@@ -74,8 +79,9 @@ let package = Package(
         .testTarget(
             name: "MorseKitTests",
             dependencies: [
-                "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
-                "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake", "MorseVoice", "MorseAgent", "MorseOverlay", "MorseLocator",
+                "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert",
+                "MorseKeys", "MorseModels", "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake", "MorseVoice",
+                "MorseAgent", "MorseOverlay", "MorseLocator",
             ],
             // Recorded clips for the echo canceller (research/own-voice/fixture.py, ADR 0044).
             resources: [.copy("Resources/Echo")]),
