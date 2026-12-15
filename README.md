@@ -102,7 +102,8 @@ with no app identifier.
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 In **Assistant**, this copies the answer if available. Right-click for **Copy question**.
 The same seven bars follow your voice as you talk and Morse’s voice as it answers.
-The dot sits to the left of the bars for you and to the right for Morse.
+One dot sits on the left whether you dictate, use the Ask shortcut or say “Hey Jarvis.”
+When Morse answers, the dot moves to the right.
 Only Morse’s voice lights the rim. In hands-free mode, hover to reveal **Finish**.
 Click the pill or tap your shortcut again to finish.
 Press Esc to end the conversation.

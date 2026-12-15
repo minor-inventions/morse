@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0066]
 date: 2026-12-14
 deciders: [Savi]
 note: "Savi chose the left dot for input and right dot for Morse after reviewing the timer-free hover design."

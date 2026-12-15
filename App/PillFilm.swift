@@ -17,6 +17,8 @@
 
         enum Step {
             case show(Pill)
+            /// Hold identical levels for a pixel comparison across input routes.
+            case sample(Pill, asking: Bool)
             /// The paste landed: the next idle keeps the bright mark a moment.
             case land
             case hover(Bool)
@@ -32,6 +34,13 @@
         }
 
         static let scenes: [Scene] = [
+            Scene(
+                name: "voice-cues",
+                steps: [
+                    .sample(.listening, asking: false), .sample(.listening, asking: true),
+                    .sample(.handsFree, asking: true), .sample(.answering, asking: false),
+                    .sample(.followUp, asking: true),
+                ]),
             Scene(
                 name: "speaking",
                 steps: [
@@ -142,6 +151,10 @@
             for step in steps {
                 switch step {
                 case .show(let shown): pill.show(shown)
+                case .sample(let shown, let asking):
+                    _ = model.snapshotPill(shown, level: 0.9)
+                    pill.asking = asking
+                    try? await Task.sleep(for: .milliseconds(800))
                 case .land: pill.landed()
                 case .hover(let on): pill.hover(on)
                 case .wait(let seconds):
