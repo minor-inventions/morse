@@ -53,16 +53,17 @@ page, light or dark with the Mac and switching live when it changes.
 - **Morse's cursor**: a small arrow in ink with a white edge, at the bottom-right corner of
   the newest piece (or the lit step), moving there on the drawer curve.
 - **Colours** (`CanvasTheme.swift`), solid so they keep their contrast on the frame over
-  any wallpaper:
+  any wallpaper. Text, labels and the frame are Morse's paper and ink, the same as `Look` in
+  the app (ADR 0061):
 
 | | Light | Dark |
 |---|---|---|
-| Text, strokes (`--fg`) | `#1D1D1F` | `#F5F5F7` |
-| Labels, captions (`--muted`) | `#5E5E64` | `#A1A1A8` |
+| Text, strokes (`--fg`) | `#23211D` | `#F1EDE4` |
+| Labels, captions (`--muted`) | `#686156` | `#B4ACA0` |
 | Ink, the step being spoken (`--accent`) | `#C23610` | `#FF7046` |
-| Rules (`--line`) | 16% grey-blue | 14% white |
-| Filled shapes (`--surface`) | 8% grey | 7% white |
-| Frame | white, 97% | `#26262A`, 97% |
+| Rules (`--line`) | text at 16% | text at 14% |
+| Filled shapes (`--surface`) | text at 6% | text at 7% |
+| Frame | `#FBF9F4`, 97% | `#26241F`, 97% |
 
 Canvas pages also get six hues for meaning (ADR 0042), one per part or system with a legend.
 Each is solid and passes 4.5:1 on the frame over pure white and pure black, and is at least
@@ -105,10 +106,10 @@ size, out the way it came and quicker.
 | The panel | fades in rising 10 pt with its first piece | 220 ms, ease-out |
 | The panel growing to fit | grows down; its top stays put | 300 ms, drawer curve |
 | A box, event, row or bar | fades in from 96%; a bar grows up from its base | 200 ms, ease-out |
-| An arrow or the timeline's line | draws on like a pen; the head follows | 260 ms, ease-out |
+| An arrow or the timeline's line | draws on like a pen; the head follows | 250 ms, ease-out |
 | Pieces in one sentence | one after another, 120 ms apart, at most two steps | |
 | The view making room, bars rescaling | drawer curve | 300 ms |
-| Leaving | the panel fades out, dropping 10 pt | 160 ms, ease-out |
+| Leaving | the panel fades out, dropping 10 pt | 150 ms, ease-out |
 | Reduce Motion | fades only: nothing draws on, grows, slides or rescales | 150 / 120 ms, ease |
 
 ## When

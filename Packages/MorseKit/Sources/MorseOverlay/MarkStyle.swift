@@ -18,13 +18,16 @@ public struct MarkStyle: Sendable {
     public var words: CGColor
     public var fontSize: CGFloat
 
+    /// The pill's solid fill, `Look.capsule` in the app (ADR 0061): change them together.
+    public static let capsule = CGColor(srgbRed: 33 / 255, green: 31 / 255, blue: 27 / 255, alpha: 1)
+
     /// The look Morse ships.
     public static let morse = MarkStyle(
         ink: CGColor(srgbRed: 0.94, green: 0.33, blue: 0.16, alpha: 1),
         halo: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.85),
         line: 3, haloWidth: 2.5,
         wash: CGColor(srgbRed: 0.94, green: 0.33, blue: 0.16, alpha: 0.16),
-        capsule: CGColor(gray: 0.12, alpha: 0.92), words: CGColor(gray: 1, alpha: 1), fontSize: 13)
+        capsule: Self.capsule, words: CGColor(gray: 1, alpha: 1), fontSize: 13)
 
     /// The other look drawn for the pick: the pill's dark ink.
     public static let darkInk = MarkStyle(
@@ -32,7 +35,7 @@ public struct MarkStyle: Sendable {
         halo: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.9),
         line: 3, haloWidth: 2.5,
         wash: CGColor(gray: 0.12, alpha: 0.12),
-        capsule: CGColor(gray: 0.12, alpha: 0.92), words: CGColor(gray: 1, alpha: 1), fontSize: 13)
+        capsule: Self.capsule, words: CGColor(gray: 1, alpha: 1), fontSize: 13)
 }
 
 /// The timings, in one place, checked by `MarkMotionTests`. Everything enters with the
@@ -42,16 +45,16 @@ public enum MarkMotion {
     public typealias Curve = Pill.Curve
 
     /// A stroke draws on like a pen.
-    public static let draw = Pill.Timing(.easeOut, 0.26)
+    public static let draw = Pill.Timing(.easeOut, MotionDuration.move)
     /// A capsule or wash fades in from 96% size; the pointer slides in its last 10 pt.
-    public static let appear = Pill.Timing(.easeOut, 0.2)
+    public static let appear = Pill.Timing(.easeOut, MotionDuration.enter)
     /// An arrow's head follows its shaft by this much.
     public static let headDelay = 0.16
     /// Everything leaves along the way it came: strokes pull back, capsules shrink to 96%.
-    public static let leave = Pill.Timing(.easeOut, 0.16)
+    public static let leave = Pill.Timing(.easeOut, MotionDuration.exit)
     /// With Reduce Motion: a fade, nothing drawn on or moving.
-    public static let reducedIn = Pill.Timing(.ease, 0.15)
-    public static let reducedOut = Pill.Timing(.ease, 0.12)
+    public static let reducedIn = Pill.Timing(.ease, MotionDuration.reducedIn)
+    public static let reducedOut = Pill.Timing(.ease, MotionDuration.reducedOut)
     public static let startScale: CGFloat = 0.96
     public static let slide: CGFloat = 10
     /// How long marks stay after Morse stops speaking.

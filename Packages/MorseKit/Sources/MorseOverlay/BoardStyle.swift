@@ -80,7 +80,7 @@ public enum BoardMotion {
     public typealias Timing = Pill.Timing
     /// The panel fades in rising `rise` points as it opens, and leaves the same way, quicker.
     public static let panelIn = Timing(.easeOut, 0.22)
-    public static let panelOut = Timing(.easeOut, 0.16)
+    public static let panelOut = Timing(.easeOut, MotionDuration.exit)
     public static let rise: CGFloat = 10
     /// A box, event, row or bar fades in from 96%.
     public static let piece = Timing(.easeOut, 0.2)
