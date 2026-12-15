@@ -12,7 +12,7 @@ private final class AgentJob: Sendable {
 
 /// All blocking I/O runs on the agent's serial dispatch queue. Neither a line of
 /// agent output nor the command line should ever appear in the app log.
-final class AgentProcess {
+package final class AgentProcess {
     static func executable(named name: String, mise: String) -> URL? {
         let home = FileManager.default.homeDirectoryForCurrentUser
         // Finder launches with a minimal PATH. Never search the foreground project or invoke a login shell.
@@ -31,7 +31,7 @@ final class AgentProcess {
             && (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     }
 
-    static func run<Result: Sendable>(
+    package static func run<Result: Sendable>(
         on queue: DispatchQueue, timeout: TimeInterval, launch: @escaping @Sendable (URL) throws -> Process,
         _ action: @escaping @Sendable (AgentProcess, URL) throws -> Result
     ) async throws -> Result {
@@ -129,7 +129,7 @@ final class AgentProcess {
         }
     }
 
-    func send(_ message: [String: Any]) throws {
+    package func send(_ message: [String: Any]) throws {
         var frame = try JSONSerialization.data(withJSONObject: message)
         frame.append(10)
         let file = input.fileHandleForWriting.fileDescriptor
@@ -145,7 +145,7 @@ final class AgentProcess {
         }
     }
 
-    func line() throws -> Data {
+    package func line() throws -> Data {
         let file = output.fileHandleForReading.fileDescriptor
         let limit = 2 * 1024 * 1024
         while true {

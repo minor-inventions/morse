@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [
         .library(name: "MorseKit", targets: [
-                "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
+                "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
                 "MorseCodeWords", "MorsePipeline", "MorseWake", "MorseVoice", "MorseAgent", "MorseOverlay", "MorseLocator",
             ]),
         // For tools outside the app, like Tools/speech-bench. The app doesn't link it.
@@ -31,6 +31,7 @@ let package = Package(
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
             ]),
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
+        .target(name: "MorseControl", dependencies: ["MorseCore", "MorseContext", "MorseModels", "MorseInsert"]),
         .target(name: "MorseInsert", dependencies: ["MorseCore"]),
         .target(name: "MorseKeys"),
         .target(name: "MorseModels", dependencies: ["MorseCore"]),
@@ -73,7 +74,7 @@ let package = Package(
         .testTarget(
             name: "MorseKitTests",
             dependencies: [
-                "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
+                "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert", "MorseKeys", "MorseModels",
                 "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake", "MorseVoice", "MorseAgent", "MorseOverlay", "MorseLocator",
             ],
             // Recorded clips for the echo canceller (research/own-voice/fixture.py, ADR 0044).

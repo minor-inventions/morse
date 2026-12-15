@@ -51,6 +51,7 @@ extension AppModel {
     func refusal(for action: Action) -> (Shortcut) -> String? {
         { [weak self] shortcut in
             guard let self else { return nil }
+            if shortcut == control.shortcut { return "That’s the Control Mac key." }
             let keys: [Action: KeyBindings] = [.dictate: keys, .ask: askKeys]
             return switch KeyClash.check(shortcut, for: action, keys: keys, system: SystemShortcuts.enabled()) {
             case .other(.dictate): "That's the dictation key."
@@ -62,6 +63,7 @@ extension AppModel {
     }
 
     func useKeys() {
+        control.close()
         cancel()
         timer?.cancel()
         keyMonitor.catchEscape(false)
@@ -69,6 +71,7 @@ extension AppModel {
         dictateTrigger = Trigger(keys.layout)
         keyMonitor.use(keys, for: .dictate)
         useAskKeys()
+        control.useKey()
         if phase == .idle { status = "Ready. \(howTo)" }
         showPill()  // The hint names the key.
     }
@@ -88,6 +91,13 @@ extension AppModel {
     /// clock, which go to the take under way). The action's trigger decides; then Morse does
     /// what it says.
     func handle(_ event: Trigger.Event, for action: Action? = nil, endedByVoice: Bool = false) {
+        if control.visible {
+            switch event {
+            case .down: control.close()
+            case .escape: return control.close()
+            default: return
+            }
+        }
         // While the assistant answers, a key, a click or Esc stops it. A key then listens for
         // the next question, a click waits for one, and Esc ends the conversation (ADR 0040).
         // A local notice plays while idle. A click there still starts dictation.

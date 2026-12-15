@@ -108,8 +108,9 @@ struct EndToEndTests {
     }
 
     /// 16 kHz mono samples of macOS `say` speaking `text`.
-    private func spoken(_ text: String) throws -> [Float] {
+    func spoken(_ text: String) throws -> [Float] {
         let wav = FileManager.default.temporaryDirectory.appendingPathComponent("morse-e2e-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: wav) }
         let say = Process()
         say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
         say.arguments = ["--data-format=LEF32@16000", "-o", wav.path, text]

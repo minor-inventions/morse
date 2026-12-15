@@ -93,7 +93,11 @@ final class AppModel {
     /// The menu bar mark: idle, listening, working, or something's wrong
     /// (decision record 11). Each is a template image in `Assets.xcassets`.
     var mark: Mark {
-        switch phase {
+        if control.visible {
+            if control.display.listening { return .listening }
+            if control.display.busy { return .working }
+        }
+        return switch phase {
         case .idle: .idle
         case .listening: .listening
         case .loading, .working, .looking, .answering: .working
@@ -133,6 +137,7 @@ final class AppModel {
     @ObservationIgnored lazy var providers = ProviderSettings(assistant: assistant, cleanup: cleanup)
     let cleanup = CleanupSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys)
     let keyMonitor = KeyMonitor()
+    let control = ControlCoordinator()
     /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
     let pill = PillPanel()
     /// Feeds the pill's voice level while listening.
@@ -300,7 +305,10 @@ final class AppModel {
         askTrigger = Trigger(.oneKey(lone: false))
         if keepHistory { recent = history.load() }
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
+        control.model = self
+        keyMonitor.onControl = { [weak self] down in self?.control.key(down: down) }
         assistant.onSelectionChange = { [weak self] activationChanged in
+            self?.control.close()
             self?.assistantSelectionChanged()
             if activationChanged { self?.useAssistant() }
         }

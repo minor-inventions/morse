@@ -9,6 +9,7 @@ struct ShortcutsSettings: View {
     @Bindable var model: AppModel
 
     var body: some View {
+        @Bindable var control = model.control
         Form {
             Section {
                 ActionKeys(
@@ -57,6 +58,18 @@ struct ShortcutsSettings: View {
                 .settingsNote()
             }
             .disabled(!model.assistant.isOn)
+            Section {
+                LabeledContent("Control Mac") {
+                    ShortcutField(
+                        shortcut: $control.shortcut, monitor: model.keyMonitor,
+                        refuse: model.control.refused)
+                }
+            } header: {
+                Text("Control").font(Look.section)
+            } footer: {
+                Text("Tap to type a command, or hold to speak. Review each step before it runs. Esc closes Control.")
+                    .settingsNote()
+            }
         }
         .formStyle(.grouped)
     }

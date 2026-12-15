@@ -1,0 +1,267 @@
+import AVFoundation
+import AppKit
+import MorseAudio
+import MorseContext
+import MorseSpeech
+import SwiftUI
+
+@testable import Morse
+@testable import MorseControl
+
+/// This executable links the actual Debug app. The sole target is the child it
+/// launches, with no access to the user's windows, account, microphone or shortcuts.
+@main @MainActor
+struct InterfaceTest {
+    enum Failure: Error { case unexpected(String) }
+
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        Task { @MainActor in
+            do { try await run(); exit(0) } catch { print("Failure \(error)"); exit(1) }
+        }
+        app.run()
+    }
+
+    static func run() async throws {
+        guard AXIsProcessTrusted() else { throw Failure.unexpected("Test host needs Accessibility") }
+        try await verifyTransitions()
+        let output = URL(fileURLWithPath: CommandLine.arguments[1])
+        let executable = URL(fileURLWithPath: CommandLine.arguments[2])
+        let speech =
+            ProcessInfo.processInfo.environment["MORSE_CONTROL_SPEECH"] == "1"
+            ? try await ParakeetSpeech.load(.clean, boosting: false) : nil
+        for fixture in ["Fixture", "WebFixture"] {
+            let modes: [CuaDriver?] =
+                FileManager.default.isExecutableFile(atPath: executable.path)
+                ? [nil, CuaDriver(executable: executable)] : [nil]
+            for driver in modes {
+                try await exercise(
+                    output.appending(path: fixture), driver: driver,
+                    speech: fixture == "Fixture" && driver == nil ? speech : nil)
+            }
+        }
+    }
+
+    /// SwiftUI may finish laying out the old set of numbers while its source
+    /// has already moved to review. Exercise both directions on one hosting view.
+    static func verifyTransitions() async throws {
+        let display = ControlDisplay()
+        let bar = FixtureBar(display: display)
+        bar.show()
+        defer { bar.hide() }
+        for turn in 1...50 {
+            display.options = (1...(turn % 6 + 1)).map { .init(name: "Item \($0)", frame: .zero) }
+            display.phase = .choosing(UUID())
+            bar.update(target: nil)
+            try await Task.sleep(for: .milliseconds(8))
+            display.options = []
+            display.title = "Turn on Line Numbers"
+            display.phase = .review(UUID(), continues: false)
+            bar.update(target: nil)
+            try await Task.sleep(for: .milliseconds(8))
+        }
+        print("Control interface 50 number-to-review transitions passed")
+    }
+
+    nonisolated static func window(_ pid: pid_t) -> AXUIElement? {
+        let app = AXUIElementCreateApplication(pid)
+        let windows = ControlNodes.value(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+        return windows.first { ControlNodes.value($0, kAXTitleAttribute) as? String == "Morse Synthetic Editor" }
+    }
+
+    static func exercise(_ fixture: URL, driver: CuaDriver?, speech: (any SpeechToText)?) async throws {
+        let child = Process()
+        child.executableURL = fixture
+        let pipe = Pipe()
+        child.standardOutput = pipe
+        try child.run()
+        defer {
+            if child.isRunning { child.terminate() }
+            child.waitUntilExit()
+        }
+        let pid = child.processIdentifier
+        let announced = String(decoding: pipe.fileHandleForReading.availableData, as: UTF8.self)
+        guard announced.hasPrefix("ready") else { throw Failure.unexpected("Fixture didn't launch") }
+        let targetApp = FrontApp(name: "Editor", bundleID: "fixture", pid: pid)
+        let focus = MacControlDesktop.Focus(
+            current: { child.isRunning ? targetApp : nil },
+            window: { requested in requested == pid && child.isRunning ? window(pid) : nil },
+            allowed: { child.isRunning && $0 == targetApp })
+        let desktop = MacControlDesktop(useCua: driver != nil, installed: { [:] }, focus: focus, cua: driver)
+        for _ in 0..<20 {
+            if let window = window(pid), let nodes = try? ControlNodes.scan(window: window), nodes.targets.count >= 2 {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let coordinator = ControlCoordinator(desktop: desktop)
+        let display = coordinator.display
+        let bar = FixtureBar(display: display)
+        coordinator.present(in: bar)
+        defer { coordinator.close() }
+        try await wait("entry") { display.phase == .entry && bar.visible }
+        try await bar.enter("Turn on Wrap Lines")
+        try await wait("first review") { coordinator.session.review != nil }
+        guard let old = coordinator.session.review, bar.target == old.step.target?.frame else {
+            throw Failure.unexpected("Missing target outline")
+        }
+        try await bar.press("Edit command")
+        try await wait("edit") { display.phase == .entry }
+        if let speech {
+            try await spoken(coordinator, bar: bar, engine: speech)
+        } else {
+            try await bar.enter("Show me where to turn on Line Numbers")
+        }
+        try await wait("point") { display.phase == .point }
+        try await bar.press("Review")
+        try await wait("second review") { coordinator.session.review != nil }
+        display.send(.approve(old.id))
+        guard let review = coordinator.session.review, review.id != old.id, review.step.title == "Turn on Line Numbers",
+            display.title == review.step.title, bar.target == review.step.target?.frame
+        else {
+            throw Failure.unexpected("Stale consent or the wrong target")
+        }
+        let start = ContinuousClock.now
+        try await bar.press("Run")
+        try await wait("read-back") {
+            if case .problem = display.phase { throw Failure.unexpected(display.title) }
+            return display.phase == .success
+        }
+        guard let window = window(pid) else { throw Failure.unexpected("Fixture exited") }
+        let nodes = try ControlNodes.scan(window: window)
+        guard nodes.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false,
+            nodes.targets.first(where: { $0.name == "Line Numbers" })?.checked == true,
+            bar.target == nil
+        else { throw Failure.unexpected("Wrong state after Run") }
+        let elapsed = start.duration(to: .now)
+        if fixture.lastPathComponent == "Fixture" && driver == nil {
+            try await bar.press("New command")
+            try await bar.enter("Type Hello from Morse")
+            try await wait("text review") {
+                if case .problem = display.phase { throw Failure.unexpected("Text review " + display.title) }
+                return coordinator.session.review != nil
+            }
+            try await bar.press("Run")
+            try await wait("insertion") {
+                if case .problem = display.phase { throw Failure.unexpected("Insertion " + display.title) }
+                return display.phase == .success || display.phase == .notice
+            }
+            let after = try ControlNodes.scan(window: window)
+            guard let field = after.targets.first(where: { $0.role == .field }),
+                let element = after.element(for: field),
+                ControlNodes.value(element, kAXValueAttribute) as? String == "Hello from Morse"
+            else { throw Failure.unexpected("Unexpected text in synthetic field") }
+            print("Control interface typed literal text into the target text view")
+        }
+        try await bar.press("New command")
+        try await bar.enter("Show controls")
+        try await wait("numbered controls") { coordinator.session.choices != nil }
+        guard let index = display.options.firstIndex(where: { $0.name == "Wrap Lines" })
+        else { throw Failure.unexpected("No number for Wrap Lines") }
+        try await bar.press("Choose \(index + 1), Wrap Lines")
+        try await wait("final review") { coordinator.session.review != nil }
+        if driver != nil {
+            try await bar.press("Run")
+            guard case .performing = coordinator.session.state else {
+                throw Failure.unexpected("Expected pending Cua press")
+            }
+            display.send(.close)
+            try await Task.sleep(for: .milliseconds(400))
+        } else {
+            try await bar.press("Close Control (Esc)")
+        }
+        let stopped = try ControlNodes.scan(window: window)
+        guard stopped.targets.first(where: { $0.name == "Wrap Lines" })?.checked == false
+        else { throw Failure.unexpected("Late press after cancellation") }
+        guard !coordinator.visible, coordinator.session.review == nil, !bar.visible, display.draft.isEmpty
+        else { throw Failure.unexpected("Close retained a request") }
+        print(
+            "Control interface \(fixture.lastPathComponent) via \(driver == nil ? "native" : "Cua") passed in \(elapsed) from Run to result"
+        )
+    }
+
+    static func spoken(_ coordinator: ControlCoordinator, bar: FixtureBar, engine: any SpeechToText) async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "morse-control-\(UUID()).wav")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let say = Process()
+        say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+        say.arguments = ["--data-format=LEF32@48000", "-o", file.path, "Show me where to turn on Line Numbers"]
+        try say.run()
+        while say.isRunning { try await Task.sleep(for: .milliseconds(20)) }
+        let duration = Double(try AVAudioFile(forReading: file).length) / 48_000
+        coordinator.listen(
+            to: try PlayedAudio(contentsOf: file), engine: engine, queue: .init(label: "trial"),
+            holding: false)
+        var peak = 0.0
+        let start = ContinuousClock.now
+        while start.duration(to: .now) < .seconds(duration + 0.2) {
+            try await Task.sleep(for: .milliseconds(45))
+            peak = max(peak, coordinator.display.levels.max() ?? 0)
+        }
+        guard peak > 0, coordinator.display.listening else { throw Failure.unexpected("No voice in the bar") }
+        try await bar.press("Finish speaking")
+        let released = ContinuousClock.now
+        try await wait("spoken pointing", attempts: 1200) {
+            switch coordinator.display.phase {
+            case .point: return true
+            case .busy: return false
+            default:
+                throw Failure.unexpected(
+                    "Speech fixture \(coordinator.display.phase) \(coordinator.display.title), heard \(coordinator.display.draft)"
+                )
+            }
+        }
+        print("Control interface speech to target in \(released.duration(to: .now)), peak \(peak)")
+    }
+
+    static func wait(_ description: String, attempts: Int = 200, until ready: () throws -> Bool) async throws {
+        for _ in 0..<attempts {
+            if try ready() { return }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        throw Failure.unexpected("Timed out waiting for \(description)")
+    }
+}
+
+@MainActor final class FixtureBar: ControlPresenting {
+    let display: ControlDisplay
+    var target: CGRect?
+    private let view: NSHostingView<ControlBar>
+    private let panel = NSPanel(
+        contentRect: NSRect(x: -30000, y: -30000, width: ControlBar.width, height: 76),
+        styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+    init(display: ControlDisplay) {
+        self.display = display
+        view = NSHostingView(rootView: ControlBar(display: display))
+        panel.title = "Morse Control Fixture"
+        panel.alphaValue = 0
+        panel.hidesOnDeactivate = false
+        panel.ignoresMouseEvents = true
+        panel.contentView = view
+    }
+    var visible: Bool { panel.isVisible }
+    func show() { panel.orderBack(nil) }
+    func hide() { panel.orderOut(nil) }
+    func update(target: CGRect?) {
+        self.target = target
+        panel.setContentSize(view.fittingSize)
+    }
+
+    func enter(_ command: String) async throws {
+        try await press("--enter", text: command)
+        try await InterfaceTest.wait("field to accept command") { display.draft == command }
+        try await press("Review command (Return)")
+    }
+
+    func press(_ label: String, text: String? = nil) async throws {
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: CommandLine.arguments[1]).appending(path: "Press")
+        helper.arguments = [label] + (text.map { [$0] } ?? [])
+        try helper.run()
+        while helper.isRunning { try await Task.sleep(for: .milliseconds(15)) }
+        guard helper.terminationStatus == 0 else {
+            throw InterfaceTest.Failure.unexpected("Missing bar button \(label)")
+        }
+    }
+}

@@ -1,0 +1,136 @@
+import AppKit
+import SwiftUI
+
+/// Render the production SwiftUI content, never the desktop or a running Morse.
+/// Keep this executable independent of user defaults, models and permissions.
+@main @MainActor
+struct ControlGallery {
+    static func main() throws {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+        app.finishLaunching()
+        let folder = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let states: [(String, ControlDisplay.Phase, String, String)] = [
+            ("ready", .entry, "", "On this Mac"),
+            ("typed", .entry, "Turn on Line Numbers", "On this Mac"),
+            ("listening", .listening, "", "Release to finish"),
+            ("reading", .busy, "Checking the window…", "On this Mac"),
+            ("point", .point, "Line Numbers", "Here it is"),
+            ("review", .review(UUID(), continues: false), "Turn on Line Numbers", "Ready to run"),
+            ("choose", .choosing(UUID()), "", "Which “Edit”?"),
+            ("controls", .choosing(UUID()), "", "Choose a control"),
+            ("done", .success, "Turned on Line Numbers", "On this Mac"),
+            ("no-match", .problem(.edit), "I couldn’t find that control", "On this Mac"),
+            ("plan", .problem(.plan), "Share task and control labels with Codex?", "Plan a step"),
+            ("suggestion", .review(UUID(), continues: true), "Click Format", "Codex · Step 2"),
+            (
+                "long", .review(UUID(), continues: false),
+                "Type “I thought the old room was dark until we took down the heavy curtains, repainted the walls and opened the windows. Now the evening light falls all the way across the warm floorboards.”",
+                "Ready to run"
+            ),
+            ("permission", .problem(.permission), "Allow Accessibility to control this app", "On this Mac"),
+        ]
+        for dark in [false, true] {
+            for (key, phase, title, context) in states {
+                let display = ControlDisplay()
+                display.phase = phase
+                display.app = "Editor"
+                display.icon = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
+                display.canFollow = phase == .point
+                display.title = title
+                display.draft = phase == .entry ? title : ""
+                display.context = context
+                display.hasCua = true
+                if case .choosing = phase {
+                    display.options = (0..<(key == "choose" ? 2 : 6)).map { _ in .init(name: "Edit", frame: .zero) }
+                    display.hasNext = key != "choose"
+                }
+                display.levels = [
+                    0, 0.12, 0.22, 0.43, 0.86, 0.5, 0.25, 0.1, 0.29, 0.17, 0.14,
+                    0.4, 0.63, 0.99, 0.82, 0.43, 0.18, 0.29, 0.6, 0.62, 0.25, 0.07,
+                ]
+                let name = key + (dark ? "-dark" : "")
+                try render(ControlBar(display: display), dark: dark, url: folder.appending(path: "\(name).png"))
+                if ["ready", "typed", "listening", "point", "review", "done"].contains(key) {
+                    try save(
+                        ControlStage(display: display), dark: dark,
+                        to: folder.appending(path: "editor-\(name).png"))
+                }
+                if key == "listening" || key == "review" {
+                    for (label, background) in [("white", Color.white), ("black", .black)] {
+                        try save(
+                            ControlBar(display: display).padding(15).background(background), dark: dark,
+                            to: folder.appending(path: "\(label)-\(name).png"))
+                    }
+                    try save(
+                        ControlBar(display: display).padding(15).background(Color.gray), dark: dark,
+                        contrast: true, to: folder.appending(path: "contrast-\(name).png"))
+                }
+                if display.needsExpansion {
+                    display.expanded = true
+                    try render(
+                        ControlBar(display: display), dark: dark, url: folder.appending(path: "\(name)-full.png"))
+                }
+            }
+        }
+    }
+
+    static func render(_ content: some View, dark: Bool, url: URL) throws {
+        let size = NSHostingView(rootView: content).fittingSize
+        precondition(abs(size.width - ControlBar.width) < 1 && (68...252).contains(size.height), "\(url) \(size)")
+        let background = LinearGradient(
+            colors: dark ? [.indigo, .black, .teal] : [.cyan, .white, .indigo],
+            startPoint: .topLeading, endPoint: .bottomTrailing)
+        try save(content.padding(15).background(background), dark: dark, to: url)
+        print("\(url.lastPathComponent)  \(Int(size.width)) × \(Int(size.height))")
+    }
+
+    /// As in App/Snapshots.swift, the compositor can render our own window
+    /// without Screen Recording. A SwiftUI ImageRenderer omits native effects.
+    static func save(_ content: some View, dark: Bool, contrast: Bool = false, to url: URL) throws {
+        let view = NSHostingView(rootView: content.environment(\.colorScheme, dark ? .dark : .light))
+        let rect = NSRect(origin: CGPoint(x: -30_000, y: -30_000), size: view.fittingSize)
+        let panel = NSPanel(
+            contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
+        let appearance: NSAppearance.Name =
+            contrast
+            ? (dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
+            : (dark ? .darkAqua : .aqua)
+        panel.appearance = NSAppearance(named: appearance)
+        panel.hidesOnDeactivate = false
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.isReleasedWhenClosed = false
+        panel.isExcludedFromWindowsMenu = true
+        panel.isRestorable = false
+        panel.animationBehavior = .none
+        view.frame = NSRect(origin: .zero, size: rect.size)
+        panel.contentView = view
+        panel.orderBack(nil)
+        defer {
+            panel.orderOut(nil)
+            panel.contentView = nil
+        }
+        view.layoutSubtreeIfNeeded()
+        panel.displayIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.11))
+
+        typealias Create =
+            @convention(c) (CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+            panel.windowNumber > 0
+        else { throw Capture.unavailable }
+        let create = unsafeBitCast(symbol, to: Create.self)
+        guard
+            let image = create(
+                .null, .optionIncludingWindow, CGWindowID(panel.windowNumber),
+                [.bestResolution, .boundsIgnoreFraming])?.takeRetainedValue(),
+            let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+        else { throw Capture.unavailable }
+        try data.write(to: url)
+    }
+
+    enum Capture: Error { case unavailable }
+}

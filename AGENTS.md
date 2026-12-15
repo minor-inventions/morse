@@ -1,8 +1,7 @@
 # Morse
 
-Open-source macOS voice assistant. Today: hold ⌥Space and talk (or tap it, talk, tap
-again), and Morse checks the starting app before pasting. Where it's going: `VISION.md`. The
-plan and the reasoning: `docs/PLAN.md`.
+Open-source macOS voice assistant. Use ⌥Space to dictate or ⌃⇧Space to review a computer command.
+See `VISION.md` and `docs/PLAN.md` for the direction and plan.
 
 Savi Singh owns the product. Explain results in plain language with proof (screenshots, numbers).
 AI agents write the code. Claude acts as CTO, builds, and gives honest product advice, including "no".
@@ -17,6 +16,7 @@ AI agents write the code. Claude acts as CTO, builds, and gives honest product a
 | `scripts/file-size-ratchet.sh` | Fails if a Swift file grows past 400 lines, or past its own limit in `scripts/file-size-limits.txt`. Limits only go down: after shrinking a file, `--update` lowers them. Part of `just check` |
 | `just guards` | The rules below marked "checked by `just guards`". Part of `just check`. A line that must break one on purpose ends in `// guard-ok: <why>` |
 | `just test` | MorseKit unit tests (Swift Testing). Fast, no permissions needed. `just test --filter <Name>` runs one suite |
+| `just test-control` / `just test-control-interface` | Native and WebKit fixtures, or the Debug bar and fixtures (test host needs Accessibility). `MORSE_CONTROL_SPEECH=1` adds synthetic speech. `just test-control-voice` and `just test-control-planner` check Parakeet and Apple Intelligence. `just control-snapshots <folder>` captures the bar offscreen. `just prepare-cua` verifies and enables the optional Cua Driver for Debug builds here |
 | `just test-e2e` | `say` speaks a prompt, Parakeet and Cohere Nano transcribe it, prints the time; Nano's memory over 300 dictations and after switching away. Downloads ~1 GB once |
 | `just test-cleanup` | Cleanup against a real provider, with timings. Needs a key (env var or Settings); costs a fraction of a cent |
 | `just cleanup-timing` | Where cleanup's time goes against OpenAI (`models`, `spread`, `idle`, `beforeAfter`). Needs a key; fractions of a cent. `just assistant-timing [openAI\|openAIVariants\|anthropic]`: the assistant's real request, as built against nothing cached, first token and cached tokens; a few cents a provider (`pictures`: the brain's picture at each size, answers judged right or wrong, ~12 cents) |
@@ -66,7 +66,7 @@ AI agents write the code. Claude acts as CTO, builds, and gives honest product a
 | ↳ `MorseModels` | Cleanup providers, assistant connections and model lists (ADR 0026, 0052), ChatGPT sign-in in development builds, spoken questions via Antigravity and Claude Code (ADR 0053, 0054), streamed screen answers through the installed Codex CLI (ADR 0058), reviewed Claude Code and Codex proposals and local project checks (ADR 0057), cloud voices (Fish Audio, ADR 0033), keys and tokens in Keychain |
 | ↳ `MorseWake` | The wake word: LiveKit WakeWord's detector on the mic, a 3 s rolling buffer, the hand-over to the recorder, and when a woken question ends (ADR 0020): Smart Turn hears whether it's finished (ADR 0035). The wake word only asks, and listens only while a brain is picked (ADR 0037). Both models in the bundle |
 | ↳ `MorsePipeline` | Per-place starter filtering, ordered takes, interrupted recovery and opt-in local pause trials. Clip in, text to paste (or why not) out, or a question for the assistant (`Route.swift`, ADR 0024, 0037). The app and `just eval` both run it |
-| ↳ `MorseVoice`, `MorseAgent` | The assistant (ADR 0023): sentences from a streamed answer, the speaker, Apple's voice and the fallback behind a cloud voice; one turn from question to spoken answer, with each sentence's marks; the conversation it belongs to (ADR 0040); what the brain can do, one module each in `MorseAgent/Capabilities/` behind `Capability` (ADR 0038): marks, board, canvas and walkthrough cues show (ADR 0055, 0056); opening an app, a timer and a web search act, as tool calls, only for brains `ActionGate` lets act (ADR 0043). Brains are in `MorseModels`, Kokoro and Phonon in `MorseSpeech`, the screen in `MorseContext` |
+| ↳ `MorseVoice`, `MorseAgent` | The assistant (ADR 0023): sentences from a streamed answer, the speaker, Apple's voice and the fallback behind a cloud voice; one turn from question to spoken answer, with each sentence's marks; the conversation it belongs to (ADR 0040); what the brain can do, one module each in `MorseAgent/Capabilities/` behind `Capability` (ADR 0038): marks, board, canvas and walkthrough cues show (ADR 0055, 0056); opening an app, a timer and a web search act, as tool calls, only for brains `ActionGate` lets act (ADR 0043). Brains are in `MorseModels`, Kokoro and Phonon in `MorseSpeech`, the screen in `MorseContext`. `MorseControl` handles explicit computer commands, step approval, local and provider suggestions, Accessibility and optional Cua Driver (ADR 0061). `App/Control/` owns its bar and mic. |
 | ↳ `MorseOverlay`, `MorseLocator` | The assistant’s marks, pointer targets and replayable diagrams (ADR 0028, 0032, 0055): `[[circle "Export button"]]` parsed out of the answer; the locator finds the thing (Accessibility, then text read off the picture with Vision, each with a confidence, nothing drawn below it); timed to sentences and drawn in a click-through panel per display, arrows from clear space. `morse-marks` films them, `morse-locate` runs the benchmark |
 | ↳ `MorseEval`, `morse-eval`, `morse-record`, `morse-turns` | Scoring, the `just eval` runner, `just record-evals`, and `just turn-times` |
 | `scripts/` | `check.sh` (`just check`), `check-dispatch.sh` (where it runs: the check host or here), `check-host-run.sh` (its side on the host), `check-host-setup.sh`, `on-host.sh` and `host-lib.sh` (the app recipes there), and the checks `check.sh` runs (`guards.sh`, `network-guard.sh`, `adr-check.sh`, `from-main.sh`), `adr-new.sh` (numbers a new ADR), `app-lock.sh` (one app user at a time), `seed-packages.sh` (a fresh worktree borrows the package downloads another checkout has; `just gen` and `just check` run it, then points them at its own copy), `reclaim-scan.sh` (what's safe to delete when the disk fills; the `reclaim-disk` skill), `release.sh` (`just release`), `release-keychain.sh` (the keychain the release keys live in), `scoreboard.sh` and `scoreboard.swift` (`just scoreboard`), `live-test/` (`just live-test`; `qa/` has its test pages), `brand.swift`, `pill-film.sh` (the pill's videos), `pin-models.py` (re-pins the speech models, ADR 0014) |
@@ -112,7 +112,7 @@ measured.
   permission, an engine, a module boundary or release mechanics needs one: `docs/adr/README.md`.
 - **Privacy.** The mic and screen are used only while the user has asked: holding the key,
   or tapped on until tapped off (● shows the whole time), or the wake word turned on with a brain picked (the mic
-  stays open, with only a 3 s rolling buffer before the phrase, ADR 0020). A requested walkthrough check reads one window without recording audio (ADR 0056).
+  stays open, with only a 3 s rolling buffer before the phrase, ADR 0020). A requested walkthrough check reads one window without recording audio (ADR 0056). Control reads the requested window, records only while listening and shares a task and control metadata only on explicit approval (ADR 0061).
   What the user says stays on their Mac: history is kept locally (`docs/adr/0013-local-history.md`)
   and dictated text never goes into logs. Users choose cleanup, assistant, cloud voice and provider account calls
   (ADR 0052). Installed agents manage their own accounts. Only an explicit coding review can share files (ADR 0053, 0054, 0057, 0058). Only model downloads and chosen providers go online. A new kind
@@ -132,7 +132,7 @@ measured.
 - **Minimal UI.** The menu bar mark (a dot and a dash: waves listening, three dots working,
   `!` problem; `docs/adr/0011-visual-language.md`), the pill at the bottom of the screen
   (`docs/adr/0004-bottom-pill.md`), one small popover, and the assistant's marks over the
-  screen, walkthrough controls and a user-opened coding review (ADR 0028, 0056, 0057). No onboarding wizards, badges or toggles nobody asked for.
+  screen, walkthrough controls, user-opened coding review and Control bar (ADR 0028, 0056, 0057, 0061). No onboarding wizards, badges or toggles nobody asked for.
 - **Signing.** The default build signs with Savi's Apple Development identity (team `7V37E9XS66`)
   so macOS keeps Microphone and Accessibility grants. If grants vanish, check signing first.
   Local signing requires `morse-release.keychain-db` and hosted betas use `beta-release` (ADR 0015, 0048, 0059).

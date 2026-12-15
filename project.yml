@@ -46,6 +46,10 @@ targets:
         product: MorseKit
       - package: KeyboardShortcuts
       - package: Sparkle
+    postBuildScripts:
+      - name: Embed optional Cua Driver for debugging
+        script: '"$SRCROOT/scripts/cua.sh" embed'
+        basedOnDependencyAnalysis: false
     info:
       path: App/Info.plist
       properties:

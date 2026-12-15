@@ -117,6 +117,34 @@ brand:
 test *args:
     cd Packages/MorseKit && swift test {{spm}} {{args}}
 
+# Opt in to the hash-pinned Cua Driver for this worktree's Debug builds.
+prepare-cua:
+    scripts/cua.sh prepare
+
+# Exercise native and WebKit controls in synthetic, nonactivating windows.
+test-control:
+    mkdir -p .build/control-fixtures
+    for fixture in Fixture WebFixture; do xcrun swiftc -parse-as-library -swift-version 6 "Tools/control-fixtures/$fixture.swift" -o ".build/control-fixtures/$fixture"; done
+    MORSE_CONTROL_TEST_FIXTURES="$PWD/.build/control-fixtures" just test --filter Control
+
+# Compare synthetic spoken commands to their typed equivalents, using local Parakeet.
+test-control-voice:
+    MORSE_CONTROL_SPEECH=1 just test --filter ControlVoiceTests
+
+# Optional on-device command test for Macs with Apple Intelligence ready.
+test-control-planner:
+    MORSE_CONTROL_DEVICE_MODEL=1 just test --filter ControlTests
+
+# Link the Debug app and press its actual Control buttons in an isolated fixture.
+test-control-interface: _build-unsigned-check
+    scripts/control-interface.sh
+
+# Isolated renders of the real bar, without launching Morse or taking the mic.
+control-snapshots folder:
+    mkdir -p .build/control-fixtures
+    xcrun swiftc -parse-as-library -swift-version 6 App/Control/Design/*.swift Tools/control-fixtures/Gallery.swift Tools/control-fixtures/ControlStage.swift -o .build/control-fixtures/Gallery
+    scripts/app-lock.sh .build/control-fixtures/Gallery "{{folder}}"
+
 # End-to-end speech test: `say` speaks a prompt, Parakeet transcribes it
 test-e2e:
     cd Packages/MorseKit && MORSE_E2E=1 swift test {{spm}} -c release --filter EndToEnd

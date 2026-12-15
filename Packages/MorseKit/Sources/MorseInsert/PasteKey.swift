@@ -7,7 +7,7 @@ import Carbon
 /// QWERTY ⌘" switch to QWERTY while ⌘ is held, which the lookup sees because
 /// it asks with ⌘ down. Looked up once, and again when the input source changes.
 @MainActor
-enum PasteKey {
+package enum PasteKey {
     /// "V on QWERTY layouts": used when no key on the layout types "v".
     nonisolated static let fallback: CGKeyCode = 9
 
@@ -39,7 +39,7 @@ enum PasteKey {
         }
     }
 
-    private static func lookUp() -> CGKeyCode? {
+    package static func lookUp(_ character: Character = "v") -> CGKeyCode? {
         guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
             let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
         else { return nil }
@@ -49,7 +49,7 @@ enum PasteKey {
             let keyboard = UInt32(LMGetKbdType())
             // UCKeyTranslate takes the Carbon modifier bits shifted down by 8.
             let command = UInt32((cmdKey >> 8) & 0xFF)
-            return keyCode(typing: "v") { code in
+            return keyCode(typing: character) { code in
                 var deadKeys: UInt32 = 0
                 var length = 0
                 var characters = [UniChar](repeating: 0, count: 4)

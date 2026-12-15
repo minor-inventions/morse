@@ -30,11 +30,12 @@ extension AssistantPrompt {
 
     /// The system prompt for this question: `instructions`, then the conversation's rules.
     public static func prompt(_ question: Question) -> String {
-        instructions(question) + "\n\n" + conversation
+        question.controlInstructions ?? (instructions(question) + "\n\n" + conversation)
     }
 
     /// The user's message: `message`, or one line in place of a screen sent last turn.
     public static func said(_ question: Question) -> String {
+        if question.controlInstructions != nil { return question.text }
         guard question.screenUnchanged, question.screen != nil else { return message(question) }
         return "(The screen hasn't changed since the last question.)\n\n\(question.text)"
     }

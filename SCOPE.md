@@ -3,9 +3,9 @@
 What Morse is building right now. If an idea isn't here, it waits. Ideas we've decided
 against live in `.out-of-scope/`, one file each, with the reason.
 
-**Stage 1 remains the priority until ten testers use dictation daily.** The one
-assistant exception is the walkthrough and coding review described below. The
-assistant release hold stays in place.
+**Stage 1 remains the priority until ten testers use dictation daily.** Work on
+walkthroughs, coding review and user-initiated Control can proceed in parallel.
+The assistant release hold stays in place.
 
 ## Now: stage 1, talk to your AI tools
 
@@ -28,7 +28,15 @@ The exception lets you point or circle while asking, see a diagram beside the
 source, revisit steps and ask Morse to check one step at a time. A separate
 review window can send chosen files and notes to Claude Code or Codex, apply a proposed
 edit to one file and check the result with local tests. Each of those actions
-requires a user choice. General desktop control and background monitoring stay
+requires a user choice.
+
+## Stage 3, control this Mac
+
+Speak or type a request in a separate bar. Point to a named control, choose
+between matches, review a proposed action and run it once in the active app.
+Morse can suggest a step on-device or share labels with a chosen provider when
+asked. Test both native Accessibility and optional Cua Driver in local builds.
+Keep autonomous actions, background monitoring and unattended desktop sessions
 out of scope.
 
 ## Not now

@@ -76,3 +76,5 @@ covers sharing files, applying changes and running tests.
 and the installed CLI’s ChatGPT login.
 The [beta proposal](adr/0059-morse-builds-signed-opt-in-betas-from-main.md)
 covers opt-in updates, hosted signing and the switch that enables publishing.
+The [Control proposal](adr/0061-control-reviews-each-step-in-the-active-window.md)
+covers window identity, review, local commands, provider consent and optional Cua Driver.
