@@ -371,7 +371,7 @@ requests another observation after it succeeds. **Next & plan** confirms a
 result the app couldn't verify. A new picture for a follow-up requires one
 of these choices. Your provider's charges and retention rules can apply.
 
-[Control design and privacy](docs/adr/0068-morse-control-acts-in-a-visible-session.md)
+[Control design and privacy](docs/adr/0069-morse-control-acts-in-a-visible-session.md)
 
 ### Coding review
 
@@ -512,6 +512,8 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just` | Lists every recipe |
 | `just setup` | Once per clone: every `git push` runs `just check` first and stops if it fails |
 | `just check-host-setup <user@host>` | Once per Mac: run `just check` on another Mac of yours over SSH, so this one stays usable. Checks that Mac has what a check needs and says what to fix ([docs/check-host.md](docs/check-host.md)) |
+| `just beta-runner-setup` | Once per beta runner Mac, by its owner: makes the `morsebeta` user, installs its tools and registers GitHub's runner; `--check` says what's left ([docs/beta-runner.md](docs/beta-runner.md)) |
+| `just beta` | Build and publish a beta of `main` now on the runner Mac, and print the run's URL. Needs Morse Beta logged in there ([docs/beta-runner.md](docs/beta-runner.md)) |
 | `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, signed app build, no compiler warnings. Add `--unsigned` for a local compile-only app build. Runs on your check host if you set one up, else on this Mac at background priority so it stays usable; `--local` skips the check host |
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just prepare-cua` | Fetch and verify Cua Driver 0.76.1 and its notices for builds in this worktree |
@@ -608,8 +610,9 @@ decides you've finished, `research/turn-taking`) and 10 messy dictations
 `just release <version>` builds a signed, notarized DMG and an update feed and uploads
 nothing. Downloads and the feed are published to
 [minor-inventions/morse-releases](https://github.com/minor-inventions/morse-releases). Local signing requires
-the dedicated release keychain (ADR 0015). Betas build in GitHub Actions on a
-self-hosted runner Mac with the `beta-release` environment ([docs/beta-runner.md](docs/beta-runner.md)). A manual run signs and notarizes a test build without publishing.
+the dedicated release keychain (ADR 0015). Betas build only when asked:
+`just beta` starts one on a self-hosted runner Mac with the `beta-release` environment,
+which signs, notarizes and publishes it ([docs/beta-runner.md](docs/beta-runner.md)).
 For setup and the opt-in publishing switch, see
 [docs/RELEASING.md](docs/RELEASING.md).
 

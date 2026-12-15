@@ -410,7 +410,7 @@ manifest.
   FluidAudio; the same mitigation (exact pins, a PR that measures again to move them).
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
 - **Build checks.** The pre-push hook runs locally. The beta job on the runner Mac rebuilds from
-  the merged commit but does not independently verify what ran before the push.
+  the `main` commit it was asked for but does not independently verify what ran before the push.
 
 ## 10. The release Mac and its keys
 
@@ -435,7 +435,9 @@ a Mac we keep, past it. Whoever controls that Mac during a job could sign a bad 
 and any workflow on any branch that asks for the runner's labels runs there as
 `morsebeta` (without the secrets); `just guards` allows only `beta.yml` to. The workflow uses pinned
 packages and checkout, no shared cache, a temporary keychain deleted by a trap and again
-by `scripts/beta-runner-clean.sh`, and a separate publish step skipped for all manual tests.
+by `scripts/beta-runner-clean.sh`, and a separate publish step. Betas build only when someone
+starts a run on `main` (ADR 0068): anyone with write access, agents included, can, but only
+of what `main` already holds, which takes changes only through reviewed pull requests.
 
 **Threats.**
 - **An agent misled into releasing.** A prompt injection in something an agent reads (a web

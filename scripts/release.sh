@@ -120,7 +120,7 @@ if [[ "$phase" != local ]]; then
     [[ -n "$beta_number" && "$dry_run" == false && -z "$notes" &&
         "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REPOSITORY:-}" == minor-inventions/morse &&
         "${GITHUB_REF:-}" == refs/heads/main && "${GITHUB_SHA:-}" == "$(git rev-parse HEAD)" &&
-        "${GITHUB_EVENT_NAME:-}" =~ ^(push|workflow_dispatch)$ ]] || fail "Requires a beta on GitHub main"
+        "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]] || fail "Requires a beta on GitHub main"
 fi
 [[ "$(git rev-parse --is-shallow-repository)" == false ]] || fail "Release builds need full git history"
 

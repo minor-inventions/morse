@@ -6,7 +6,7 @@ area: [release, process]
 supersedes: []
 extends: [0059, 0048]
 related: [0015]
-code: [.github/workflows/beta.yml, scripts/beta-runner-check.sh, scripts/beta-runner-clean.sh, scripts/beta-signing.sh, docs/beta-runner.md]
+code: [.github/workflows/beta.yml, scripts/beta-runner-setup.sh, scripts/beta-runner-check.sh, scripts/beta-runner-clean.sh, scripts/beta-signing.sh, docs/beta-runner.md]
 ---
 
 # 67. Betas build on Savi's own Macs, as a runner user of their own

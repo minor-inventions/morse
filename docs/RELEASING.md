@@ -283,24 +283,25 @@ identity, and see ADR 0048 for the update key, which can't simply be swapped.
 ## Beta builds
 
 Betas build on Savi's MacBook, as a self-hosted runner under its own user `morsebeta`, not on GitHub's Macs
-(ADR 0067). Registering it, telling a beta published, stopping it and adding a second Mac:
-[beta-runner.md](beta-runner.md). With no runner online, the job waits in the queue.
+(ADR 0067). Setting it up is `just beta-runner-setup` on that Mac, then one login as Morse Beta;
+`just beta-runner-setup --check` says whether it's ready. That, telling a beta published,
+stopping it and adding a second Mac: [beta-runner.md](beta-runner.md). With no runner online, the job waits in the queue.
 
-**Test without publishing.** Run **Morse beta → Run workflow** on `main`. This runs on
-the runner Mac and submits the signed app and disk image to Apple for notarization.
-The run checks the stapled tickets, Gatekeeper, the update key, the feed signature and
-the download signature. The manual run never receives the publishing token, creates
-a tag or release, or uploads a build artifact. The runner discards the files.
+**Betas build only when asked** (ADR 0068). `just beta` starts the **Morse beta** workflow
+on `main` and prints the run's URL; Actions → Morse beta → **Run workflow** on `main` does
+the same. Merges build nothing by themselves. The run signs, submits the app and disk image
+to Apple for notarization, checks the stapled tickets, Gatekeeper, the update key, the feed
+signature and the download signature, and then publishes. Asking is publishing: there is
+no run that signs without publishing, and no switch to turn on first.
 
-For a local rehearsal, `scripts/test-beta.sh` checks the publish rules offline.
+For a local rehearsal without publishing, `scripts/test-beta.sh` checks the publish rules and the runner
+setup script offline.
 `just release 0.4.0-beta.1 --dry-run` builds the plain beta disk image with
 a development signature and a throwaway update key. Neither needs the release keychain.
 Local production signing still requires the keychain setup above. A login keychain
 alone will fail that check even if the runner's test passes.
 
-**Automatic betas are off by default.** After approval to publish, set the repository
-Actions variable `MORSE_AUTO_BETA` to `enabled`. Remove it to stop future builds.
-Only pushes to `main` can publish. The workflow names each prerelease
+Only a requested run on `main` can publish. The workflow names each prerelease
 `0.4.0-beta.N`, where N is the full commit count. Update the version prefix in
 `.github/workflows/beta.yml` when starting the next series. The public DMG and signed
 appcast go to a prerelease on `minor-inventions/morse-releases`. Once uploaded,

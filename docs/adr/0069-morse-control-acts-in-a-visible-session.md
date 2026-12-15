@@ -9,7 +9,7 @@ related: [0004, 0011, 0016, 0052]
 code: [App/Control/, Packages/MorseKit/Sources/MorseControl/, scripts/cua.sh, scripts/release.sh, project.yml]
 ---
 
-# 68. Morse Control acts in a visible session
+# 69. Morse Control acts in a visible session
 
 **Context.** Someone working in another app should be able to say what to do,
 watch it happen and interrupt. A walkthrough can point with an approximate match.
