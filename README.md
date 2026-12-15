@@ -86,7 +86,7 @@ a private take, Morse throws the text away.
 Claude and ChatGPT apps, Morse also learns the names in the project you're in (from Claude
 Code's folder, the shell's git repository, or the file an editor's window shows) and the
 code names near your cursor. Add your own in **Dictionary**, or right-click a dictation and
-choose **Fix a Word…**.
+choose **Fix a Word…** to correct one.
 
 **Two speech models, both on your Mac.** Parakeet Clean runs on the Neural Engine and is
 the default. Cohere Nano (a 570 MB download, only if you pick it) keeps up better when you
@@ -115,13 +115,13 @@ The full guide, with every setting, is in [docs/guide.md](docs/guide.md).
 ## How it works
 
 ```
-key down  → record from the mic, 16 kHz mono
-key up    → too quiet? stop: silence never reaches a model
-          → speech to text on this Mac (Parakeet on the Neural Engine, or Cohere Nano on the GPU)
-          → spelling: built-in words, project names, your fixes, your words
-          → text rules like localhost:3000, only in terminals, editors and AI chats
-          → optional cleanup, with checks on the reply
-          → check the app in front is still the one you started in, then ⌘V
+key down → record from the mic, 16 kHz mono
+key up   → too quiet? stop here: silence never reaches a model
+         → speech to text on this Mac (Parakeet or Cohere Nano)
+         → spelling: built-in words, project names, your words
+         → text rules like localhost:3000 (code places only)
+         → optional cleanup, with checks on the reply
+         → same app still in front? press ⌘V
 ```
 
 On Savi's Mac mini (M4 Pro), release 0.3.5 took a median 220 ms from letting go of the key
