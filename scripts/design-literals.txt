@@ -9,8 +9,9 @@
 2 App/FixWords.swift
 5 App/GuidancePanel.swift
 3 App/HistoryRow.swift
-9 App/HomeHeader.swift
-6 App/HomeView.swift
+4 App/HomeHeader.swift
+3 App/HomeTipView.swift
+2 App/HomeView.swift
 2 App/HomeWeek.swift
 11 App/ProvidersSettingsView.swift
 4 App/SettingsSidebar.swift
