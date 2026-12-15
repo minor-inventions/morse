@@ -12,10 +12,19 @@
 # 3. Network APIs appear only in MorseModels (App/ and the other MorseKit targets).
 # 4. Every `@unchecked Sendable` has a `// @unchecked: <why it's safe>` comment on the
 #    line above, the same line or the line below.
+# 5. Views take their look from `Look` (docs/adr/0061-one-design-system-tokens-and-shared-parts-in-loo.md).
+#    Design literals in App/ (fixed font sizes, raw colors and SwiftUI named hues, numeric
+#    corner radii, paddings and spacings off the 2/4/6/8/12/16/20/24/32 scale) are counted
+#    per file. scripts/design-literals.txt lists the files that still have some; a count may
+#    only go down, and never above origin/main's copy. `--update-design` lowers the list to
+#    today's counts. Look.swift, LookParts.swift, Snapshots.swift and PillFilm.swift are exempt.
 #
 # Tests and Tools/ are skipped. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
 set -uo pipefail
+
+update_design=0
+[[ ${1:-} == --update-design ]] && update_design=1
 
 cd "$(git rev-parse --show-toplevel)"
 
@@ -117,6 +126,58 @@ fi
 [[ -n "$bad" ]] && fail "@unchecked Sendable without a reason. AGENTS.md: \"No @unchecked Sendable without a comment saying why it's safe.\"" \
     "add \`// @unchecked: <why it's safe>\` (which lock or queue guards what) right below the declaration, or make the type Sendable for real." \
     "${bad%$'\n'}"
+
+# 5. Design literals in App/ views, ratcheted
+design_list=scripts/design-literals.txt
+off='(1|3|5|7|9|10|11|13|14|15|17|18|19|21|22|23|25|26|27|28|29|30|31|33|34|35|36|40|44|48)(\.[0-9]+)?'
+design='\.system\(size:|Color\((red|white|hue|\.sRGB)|NSColor\((srgbRed|red|white|calibrated|deviceRed)|0x[0-9A-Fa-f]{6}|(Color)?\.(red|orange|green|blue|yellow|purple|pink|mint|teal|cyan|indigo|brown)\b[^(]|cornerRadius: *[0-9]|\.padding\((\.[a-zA-Z]+, *|\[[^]]*\], *)?'"$off"'\)|spacing: *'"$off"'\b'
+counts=$(mktemp)
+allowed=$(mktemp)
+base=$(mktemp)
+trap 'rm -f "$counts" "$allowed" "$base"' EXIT
+while IFS= read -r f; do
+    [[ $f =~ ^App/(Look|LookParts|Snapshots|PillFilm)\.swift$ ]] && continue
+    [[ -f $f ]] || continue
+    n=$(code_matches "$design" "$f" | grep -c . || true)
+    ((n > 0)) && echo "$n $f"
+done < <(swift_files App) | sort -k2 >"$counts"
+if ((update_design)); then
+    # Lower, never raise: keep each file's smaller number. With no list yet, start one.
+    if [[ -f $design_list ]]; then
+        grep -E '^[0-9]+ ' "$design_list" >"$allowed" || : >"$allowed"
+        awk 'NR == FNR { old[$2] = $1; next }
+            ($2 in old) { print ($1 < old[$2] ? $1 : old[$2]), $2 }' "$allowed" "$counts" >"$design_list.tmp"
+    else
+        cp "$counts" "$design_list.tmp"
+    fi
+    { echo "# Design literals each App/ file may still have (ADR 0061). Counts only go down:"
+      echo "# scripts/guards.sh --update-design lowers them after a migration."
+      cat "$design_list.tmp"; } >"$design_list"
+    rm -f "$design_list.tmp"
+    echo "guards: lowered $design_list"
+fi
+[[ -f $design_list ]] && grep -E '^[0-9]+ ' "$design_list" >"$allowed" || : >"$allowed"
+git show "origin/main:$design_list" 2>/dev/null | grep -E '^[0-9]+ ' >"$base" || cp "$allowed" "$base"
+bad=$(awk '
+    FILENAME == ARGV[1] { allow[$2] = $1; next }
+    FILENAME == ARGV[2] { if (!($2 in main)) main[$2] = $1; seen_main = 1; next }
+    {
+        limit = ($2 in allow) ? allow[$2] : 0
+        if (($2 in main) && main[$2] < limit) limit = main[$2]
+        else if (!($2 in main) && seen_main) limit = 0
+        if ($1 > limit) printf "%s %d %d\n", $2, $1, limit
+    }' "$allowed" "$base" "$counts")
+if [[ -n "$bad" ]]; then
+    report=""
+    while read -r f n limit; do
+        report+="$f: $n design literals, $limit allowed"$'\n'
+        report+=$(code_matches "$design" "$f" | sed -E 's/^([^:]+:[0-9]+):[[:space:]]*/  \1: /')$'\n'
+    done <<<"$bad"
+    bad=${report%$'\n'}
+fi
+[[ -n "$bad" ]] && fail "a view uses design literals instead of Look's tokens (ADR 0061)." \
+    "use Look's colors and text styles, Look.Space, Look.Radius and Look.Row. A literal that must stay ends in \`// guard-ok: <why>\`. After removing some, scripts/guards.sh --update-design lowers the list." \
+    "$bad"
 
 ((failures)) && exit 1
 exit 0

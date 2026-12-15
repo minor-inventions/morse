@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-11-24
 deciders: [Savi]
+note: "The 120 ms size change below is out of date: ADR 0031 set 200 ms to grow, 240 to change shape and 180 to shrink, and ADR 0061 moves those to 200, 250 and 150."
 area: [ui]
 code: [App/PillPanel.swift, App/AppModel/AppModel+Pill.swift, Packages/MorseKit/Sources/MorseCore/Pill.swift]
 ---
