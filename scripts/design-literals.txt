@@ -1,0 +1,22 @@
+# Design literals each App/ file may still have (ADR 0061). Counts only go down:
+# scripts/guards.sh --update-design lowers them after a migration.
+1 App/AssistantModelField.swift
+3 App/AssistantSwitchRow.swift
+3 App/BriefPreview.swift
+12 App/Coding/CodingReviewView.swift
+6 App/Coding/ReviewSource.swift
+6 App/Coding/ReviewTests.swift
+1 App/ConnectionDetail.swift
+2 App/FixWords.swift
+5 App/GuidancePanel.swift
+3 App/HistoryRow.swift
+9 App/HomeHeader.swift
+6 App/HomeView.swift
+2 App/HomeWeek.swift
+19 App/PillView.swift
+11 App/ProvidersSettingsView.swift
+4 App/SettingsSidebar.swift
+2 App/SettingsView.swift
+1 App/SetupView.swift
+10 App/StatusView.swift
+1 App/WordsSettings.swift
