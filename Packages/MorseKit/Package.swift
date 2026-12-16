@@ -70,6 +70,8 @@ let package = Package(
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXLLM", package: "mlx-swift-lm"),
                 .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
+                // The local decision model's Qwen3.5 backbone, vision tower and image processor.
+                .product(name: "MLXVLM", package: "mlx-swift-lm"), .product(name: "MLXNN", package: "mlx-swift"),
                 .product(name: "Tokenizers", package: "swift-transformers"),
             ]),
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
@@ -119,7 +121,7 @@ let package = Package(
         // The agent from the command line (`just do`).
         .executableTarget(name: "morse-do", dependencies: ["MorseDecide", "MorseDo", "MorseModels"]),
         // The decision judgment set's runner (`just decide-eval`).
-        .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels"]),
+        .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels", "MorseSpeech"]),
         .testTarget(name: "MorseKitTests", dependencies: layered.map { .target(name: $0) } + ["MorseEval"]),
     ]
 )

@@ -22,7 +22,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
         func body(content: Content) -> some View {
             content.task {
-                guard let folder = WindowTrace.snapshotsFolder, !WindowTrace.on else { return }
+                guard let folder = WindowTrace.snapshotsFolder, !WindowTrace.on, !ScrollerShots.on else { return }
                 await run(into: URL(fileURLWithPath: folder))
             }
         }
@@ -362,28 +362,13 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             return NSApp.windows.lazy.compactMap { find($0.contentView) }.first
         }
 
-        /// `CGWindowListCreateImage` is marked unavailable from macOS 15, but
-        /// still works for an app's own windows without Screen Recording
-        /// permission, which ScreenCaptureKit would need. Debug builds only.
-        func save(_ window: NSWindow, to url: URL) {
-            typealias CreateImage =
-                @convention(c) (CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption) -> Unmanaged<CGImage>?
-            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
-                return log.error("no CGWindowListCreateImage")
-            }
-            let create = unsafeBitCast(symbol, to: CreateImage.self)
-            guard window.windowNumber > 0 else { return log.error("window has no number to capture") }
-            guard
-                let image = create(
-                    .null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.bestResolution]
-                )?.takeRetainedValue()
-            else { return log.error("window capture failed") }
-            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
-        }
+        func save(_ window: NSWindow, to url: URL) { window.snapshotSave(to: url) }
     }
 
     extension View {
-        func snapshots(_ m: AppModel) -> some View { modifier(SnapshotDriver(model: m)).modifier(WindowTrace()) }
+        func snapshots(_ m: AppModel) -> some View {
+            modifier(SnapshotDriver(model: m)).modifier(WindowTrace()).modifier(ScrollerShots(model: m))
+        }
     }
 #else
     extension View {

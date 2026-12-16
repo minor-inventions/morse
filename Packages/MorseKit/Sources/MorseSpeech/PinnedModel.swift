@@ -35,8 +35,9 @@ public struct PinnedModel: Sendable, Equatable {
     public static let all: [PinnedModel] = [
         .clean, .verbatim, .multilingual, .wordChecker, .kokoro, .kokoroPronunciation,
     ]
-    /// Every model Morse downloads itself (`ModelDownload`): Cohere Nano and Qwen3 for MLX.
-    public static let own: [PinnedModel] = [.cohereNano, .qwen]
+    /// Every model Morse downloads itself (`ModelDownload`): Cohere Nano, Qwen3 and the
+    /// decision model, for MLX.
+    public static let own: [PinnedModel] = [.cohereNano, .qwen, .decider]
 
     /// Cheap inventory for Settings. Loading still verifies each digest off the main actor.
     func isPresent(in directory: URL) -> Bool {

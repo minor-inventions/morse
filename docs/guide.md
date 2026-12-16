@@ -257,15 +257,17 @@ A question asked hands-free (⌥⇧Space tapped) ends after a 2-second pause, or
 your cloud brain while you're still talking, and it starts speaking at the answer's first
 comma. Ask answers and points; it doesn't open apps, search the web or type into another app.
 
-**Decision model.** Morse has a decision model (None or OpenAI; its setting is hidden until
-something uses it). It's for the computer-use agent being rebuilt, which will ask itself quick
-checks as it acts: was that said to me, which thing did "this" mean, did the last step work, is
-the next one risky, has the plan gone stale. So far only `just do` asks it one: is the next step
-risky. Morse's own rules answer
+**Decision model.** Morse has a decision model (None, OpenAI or On this Mac; its setting is
+hidden until something uses it). It's for the computer-use agent being rebuilt, which will ask
+itself quick checks as it acts: was that said to me, which thing did "this" mean, did the last
+step work, is the next one risky, has the plan gone stale. So far only `just do` asks it one, of
+OpenAI: is the next step risky. Morse's own rules answer
 first, from what Accessibility shows; a label like Send, Delete or Buy, or a password field, is
 always risky, and no model can clear that. A check the rules can't settle goes to the decision
-model, if you picked one, using the OpenAI API key saved under Providers. With None, or when
-the model refuses, takes over 3 seconds or answers badly, Morse asks you. `just decide-eval`
+model, if you picked one: OpenAI uses the OpenAI API key saved under Providers; On this Mac
+runs Perplexity's open Decider Flash on your Mac, with no key, after a one-time download
+(9.1 GB, also under Settings → Local models). With None, or when the model refuses, takes over
+3 seconds or answers badly, Morse asks you. `just decide-eval`
 scores the rules and the model on a labelled set (`evals/decisions/`).
 
 ## Control Mac
@@ -373,8 +375,9 @@ Universal Clipboard. After a private paste Morse restores the previous clipboard
 on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
 
 It goes online for these, and nothing else:
-- Downloading models: the speech models, Qwen3 and the Kokoro voice, each from a
-  fixed version on Hugging Face, checked against hashes built into Morse.
+- Downloading models: the speech models, Qwen3, the Kokoro voice and the decision model
+  (Perplexity's Decider Flash), each from a fixed version on Hugging Face, checked against
+  hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - In [Control](#control-mac), **Share & plan** lets the selected assistant see your
   task, app name, offered controls and previous steps. Sharing a window picture
@@ -412,10 +415,10 @@ It goes online for these, and nothing else:
 - The decision model, once its setting is back (it's hidden until the agent uses it; None by default):
   when Morse's own rules can't decide a check, that model gets the question (with its choices,
   which can be labels on screen), the window's picture, the step and any structured state the
-  step carries, while the check runs. Nothing goes to it otherwise, and with None nothing goes
-  at all. Its key (your OpenAI API key, saved under Providers) and what you say never reach
-  logs. Nothing in the app calls it yet (`just do` above does): the agent that will use it is
-  still being rebuilt.
+  step carries, while the check runs. Nothing goes to it otherwise, and with None or On this
+  Mac nothing goes at all. Its key (your OpenAI API key, saved under Providers) and what you
+  say never reach logs. Nothing in the app calls it yet (`just do` above does): the agent that
+  will use it is still being rebuilt.
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,
   nothing you said, no settings. Beta checks go to `raw.githubusercontent.com` with the same

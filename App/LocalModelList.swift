@@ -1,3 +1,4 @@
+import MorseDecide
 import MorseModels
 import MorseSpeech
 import SwiftUI
@@ -9,7 +10,8 @@ struct LocalModelList: View {
         Text("Models run on this Mac. Download once, then choose where to use each model.").settingsNote()
         VStack(spacing: 0) {
             ForEach(LocalAsset.all, id: \.self) { asset in
-                if asset != .text(.apple) || LocalTextModel.appleAvailable {
+                // The decision model's setting is hidden, so it shows only once picked or downloaded.
+                if asset != .text(.apple) || LocalTextModel.appleAvailable, asset != .decider || model.decidesLocally {
                     ModelLine(title: asset.name, detail: asset.tasks + " · " + model.detail(for: asset)) {
                         if model.ready(asset) {
                             Text("Ready").foregroundStyle(Look.windowHint).font(Look.callout)
@@ -25,6 +27,8 @@ struct LocalModelList: View {
 }
 
 extension AppModel {
+    var decidesLocally: Bool { ready(.decider) || DecisionModel.saved(in: AppDefaults.shared) == .local }
+
     func ready(_ asset: LocalAsset) -> Bool {
         if asset == .text(.apple) { return LocalTextModel.appleAvailable }
         if let speech = speechModels.active, ProviderChoice.speech(speech).asset == asset { return true }
