@@ -242,6 +242,16 @@ A question asked hands-free (⌥⇧Space tapped) ends after a 2-second pause, or
 your cloud brain while you're still talking, and it starts speaking at the answer's first
 comma. Ask answers and points; it doesn't open apps, search the web or type into another app.
 
+**Decision model.** With actions switched on, Settings → Assistant also has **Decision model**
+(None or OpenAI). Nothing uses it yet: it's for the computer-use agent being rebuilt, which
+will ask itself quick checks as it acts: was that said to me, which thing did "this" mean, did
+the last step work, is the next one risky, has the plan gone stale. Morse's own rules answer
+first, from what Accessibility shows; a label like Send, Delete or Buy, or a password field, is
+always risky, and no model can clear that. A check the rules can't settle goes to the decision
+model, if you picked one, using the OpenAI API key saved under Providers. With None, or when
+the model refuses, takes over 3 seconds or answers badly, Morse asks you. `just decide-eval`
+scores the rules and the model on a labelled set (`evals/decisions/`).
+
 ## Control Mac
 
 Hold **⌃⇧Space** to speak a command or tap it to type. You can also choose
@@ -376,6 +386,12 @@ It goes online for these, and nothing else:
   has a password field focused, holds secure typing or is a password manager, or when secure
   typing is on and Morse can't tell which app holds it. It clicks and types nothing, and
   keeps only step timings on your Mac.
+- The decision model you chose (Settings → Assistant → **Decision model**; None by default):
+  when Morse's own rules can't decide a check, that model gets the question (with its choices,
+  which can be labels on screen), the window's picture, the step and any structured state the
+  step carries, while the check runs. Nothing goes to it otherwise, and with None nothing goes
+  at all. Its key (your OpenAI API key, saved under Providers) and what you say never reach
+  logs. Nothing calls it yet: the agent that will use it is still being rebuilt.
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,
   nothing you said, no settings. Beta checks go to `raw.githubusercontent.com` with the same

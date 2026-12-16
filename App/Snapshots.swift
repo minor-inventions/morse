@@ -4,6 +4,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
     import AppKit
     import MorseCore
     import MorseKeys
+    import MorseModels
     import MorseSpeech
     import os
 
@@ -73,11 +74,17 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             // The assistant on, through a ChatGPT plan.
             MainWindow.settings.show(.assistant)
             let brain = model.assistant.brain
+            // ChatGPT, then an OpenAI key, scrolled to the decision model row.
             let cloud = model.assistant.cloud
-            model.assistant.cloud = .chatGPT
             model.assistant.brain = .cloud
-            try? await Task.sleep(for: .milliseconds(600))
-            save(window, to: folder.appendingPathComponent("settings-assistant-chatgpt.png"))
+            for (pick, name) in [(AssistantSettings.Cloud.chatGPT, "chatgpt"), (.openAI, "decisions")] {
+                AppDefaults.shared.set(pick == .openAI ? "openAI" : "off", forKey: "decisionModel")
+                model.assistant.cloud = pick
+                try? await Task.sleep(for: .milliseconds(600))
+                if pick == .openAI { await window.snapshotScrollToBottom() }
+                save(window, to: folder.appendingPathComponent("settings-assistant-\(name).png"))
+            }
+            AppDefaults.shared.removeObject(forKey: "decisionModel")
             model.assistant.cloud = cloud
             model.assistant.brain = brain
 

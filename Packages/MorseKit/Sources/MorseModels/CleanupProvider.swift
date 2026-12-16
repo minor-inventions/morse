@@ -101,3 +101,12 @@ public struct CleanupProvider: Identifiable, Hashable, Sendable {
         self.modelPrompt = modelPrompt
     }
 }
+
+extension CleanupProvider {
+    /// The Keychain item holding this preset's key. Cleanup, the assistant and the decision
+    /// model share it, so a key is saved once. Nil for a server the user can move (Ollama,
+    /// LM Studio, Other): its item follows the saved address (`CleanupSettings`).
+    public var keyAccount: String? {
+        editableAddress ? nil : CleanupSettings.account(for: api, server: address)
+    }
+}

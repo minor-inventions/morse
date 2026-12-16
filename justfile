@@ -46,10 +46,12 @@ resolve: gen
 build: gen
     {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build
 
-# The unsigned check has its own build products and reuses the seeded package cache.
+# The unsigned check has its own build products and reuses the seeded package cache. Nothing
+# reads its index, so it writes none.
 _build-unsigned-check: gen
     {{debug_build}} -derivedDataPath .build/xcode-check-unsigned \
-        -clonedSourcePackagesDirPath {{derived}}/SourcePackages {{xcflags}} build CODE_SIGNING_ALLOWED=NO
+        -clonedSourcePackagesDirPath {{derived}}/SourcePackages {{xcflags}} build CODE_SIGNING_ALLOWED=NO \
+        COMPILER_INDEX_STORE_ENABLE=NO
 
 # Build, then (re)launch the app: on the check host when one answers (docs/check-host.md),
 # else here. `--here` always here. Waits if another worktree holds the app lock
@@ -205,6 +207,13 @@ marks-film folder *args:
 # and scores it against Qwen3 (`qwen`) or Apple's (`apple`): docs/research/cleanup-models.md.
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
+
+# The decision model's judgment set (evals/decisions/set.json): right answers per question and
+# time per call (p50, p95) for the rules alone, and with OPENAI_API_KEY in the environment also
+# OpenAI Decisions and rules+OpenAI, billed per input token. `--backend rules|openai|combined`,
+# `--repeat N`, `--all` prints every answer, `--json <file>`.
+decide-eval *args:
+    cd Packages/MorseKit && swift run {{spm}} --quiet morse-decide --set "{{justfile_directory()}}/evals/decisions/set.json" {{args}}
 
 # Research tool: the eval clips through Parakeet, other local models and Deepgram's
 # streaming API: end of audio → final text (p50/p90), accuracy, peak memory. Deepgram needs

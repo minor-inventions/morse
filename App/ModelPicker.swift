@@ -40,7 +40,7 @@ struct ModelPicker: View {
             Button("Other providers…") { navigation.push(.add(task)) }.settingsLink()
         }
         if task == .assistant {
-            AssistantSettingsView(model: model, settings: model.assistant)
+            AssistantSettingsView(model: model, settings: model.assistant) { navigation.push(.connection($0)) }
         }
     }
 

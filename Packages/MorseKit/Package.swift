@@ -24,14 +24,14 @@ let services = [
 let features = [
     "dictation": ["MorsePipeline", "MorseCodeWords", "MorseInsert"],
     // MorseAgent and MorseControl are the old Ask and Control, which the rebuilt assistant replaces.
-    "assistant": ["MorseAgent", "MorseControl", "MorseDo"],
+    "assistant": ["MorseAgent", "MorseControl", "MorseDo", "MorseDecide"],
 ]
 // The app's own logic: which feature a take goes to. May use any feature.
 let shell = ["MorseShell"]
 // Tools and tests outside the app may use anything.
 let tools = [
     "MorseEval", "morse-eval", "morse-record", "morse-marks", "morse-locate",
-    "morse-do", "MorseKitTests",
+    "morse-do", "morse-decide", "MorseKitTests",
 ]
 // A feature-to-feature dependency allowed for now, as "From -> To", each with the change
 // that removes it. The check fails on one that no longer exists, so the list only shrinks.
@@ -99,6 +99,9 @@ let package = Package(
         // The computer-use agent: the command grammar, the planner's turn, the run, the
         // dry run. Platform targets only (screen reading, providers), no other feature.
         .target(name: "MorseDo", dependencies: ["MorseContext", "MorseModels"]),
+        // The assistant's quick typed questions (is this risky, did that step work): rules
+        // first, a decision model only for what they're unsure of.
+        .target(name: "MorseDecide", dependencies: ["MorseCore", "MorseModels"]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(
             name: "morse-eval",
@@ -115,6 +118,8 @@ let package = Package(
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
         // The agent from the command line, dry runs only (`just do`).
         .executableTarget(name: "morse-do", dependencies: ["MorseDo", "MorseModels"]),
+        // The decision judgment set's runner (`just decide-eval`).
+        .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels"]),
         .testTarget(name: "MorseKitTests", dependencies: layered.map { .target(name: $0) } + ["MorseEval"]),
     ]
 )

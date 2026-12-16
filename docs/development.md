@@ -27,11 +27,19 @@ The checks run on GitHub, on every pull request: formatting and the guards, the 
 and an unsigned app build, as three jobs at once; a pull request that changes docs alone
 skips the tests and the build (`scripts/checks-scope.sh`). A pull request merges through the
 merge queue (`gh pr merge --auto --squash`), which runs every check on exactly the commit that
-will land on main and merges only if they pass; a push to main runs no checks. Nothing runs
-before a push. `just test` gives quick feedback while you
-work, and `just check` runs everything CI runs on this Mac, at background priority so it
+will land on main and merges only if they pass; a push to main runs no checks, only the beta
+and the cache warmer below. Nothing runs before a push. `just test` gives quick feedback while
+you work, and `just check` runs everything CI runs on this Mac, at background priority so it
 stays usable (`just check static` for the quick part, `--unsigned` without a signing
 identity).
+
+CI compiles only what a change touched: a push to main that changes code saves a build of the
+tests and the app, with our own code compiled from scratch (`.github/workflows/warm.yml`, not
+a check), and the checks, on a pull request or in the merge queue, start from the newest one,
+with every file's time set by its git history so unchanged code isn't rebuilt
+(`.github/actions/check-stage`, `scripts/ci-mtimes.py`). A change to `Package.swift`,
+`Package.resolved` or `project.yml` builds everything again, keeping only the package
+downloads.
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
 launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
@@ -74,13 +82,17 @@ milliseconds, never text.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent being rebuilt: the line
   command grammar and its streaming parser, the planner's turn, the run and the dry run.
   `just do --dry-run --text "…"` runs it from a terminal; it isn't in the app yet.
+- `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
+  that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
+  from Accessibility first, then the decision model picked in Settings. `just decide-eval`
+  scores it on `evals/decisions/`; the live loop doesn't call it yet.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which
   know nothing about any feature; features (dictation, the assistant), which use services
   and never each other; and `MorseShell`, which sends each take to dictation or the
   assistant by how it started. `scripts/boundaries.py` checks the layers in `just check`.
-- `evals/`: test sets for `just eval`.
+- `evals/`: test sets for `just eval`, and `evals/decisions/` for `just decide-eval`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the
   checks (`check.sh` and the guards it runs).
 - `docs/`: the plan, decisions and research. Start at [docs/README.md](README.md).

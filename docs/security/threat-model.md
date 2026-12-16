@@ -415,7 +415,8 @@ manifest.
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
 - **Build checks.** GitHub runs the checks on every pull request, and the merge queue runs all
   of them again on exactly the commit that lands on `main`. An automatic beta builds only a
-  commit whose queue checks passed, and checks that again before it publishes.
+  commit whose queue checks passed, and checks that again before it publishes. The checks
+  start from a build that only pushes to `main` save (`warm.yml`); betas never use it.
 
 ## 10. The release keys
 
@@ -541,6 +542,17 @@ picked, and speaks the streamed answer.
   connection over HTTPS without a key, question, screen or cookie. ChatGPT plan and
   local connections skip this step. The API provider learns only that a
   question may follow. The question itself goes only once it has ended.
+- *Decision model*. Not called by the app yet (only `just decide-eval`); this is what it does
+  once the rebuilt agent uses it. With Settings → Assistant → Decision model set
+  to OpenAI, a check the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's
+  text, the question and its choices, any JSON state the caller adds and the window's picture
+  to `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
+  the assistant share). Same no-redirect, no-cookie connection, made only in `MorseModels`
+  (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
+  answer, so the combinator (`MorseDecide/Decisions.swift`) never sends a question the rules
+  answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be
+  cleared, and a refusal, a timeout (3 s), or a reply that doesn't fit the question (checked
+  for every backend) leaves the check unanswered, which asks the user.
 - *Logs and history.* Logs keep timings and counts, never the question, the screen or the
   answer. History keeps the question and answer like a dictation, never the
   screen or the picture.
@@ -559,7 +571,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | — |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. Once the rebuilt agent calls it (nothing does yet), a picked decision model gets the step, its question and choices, any structured state and the window's picture for checks the rules can't settle. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps
