@@ -44,7 +44,7 @@ while IFS= read -r part; do
   [[ $part =~ ${sec}(unlock-keychain|export|dump-keychain)([[:space:]]|$) ]] && block "only a person unlocks or exports a keychain"
   [[ $part =~ ${sec}find-[a-z]+-password([[:space:]].*)?[[:space:]]-[a-zA-Z]*[wg][a-zA-Z]*([[:space:]]|$) ]] && block "only a person reads a password from a keychain"
 
-  # rm -rf (any flag order) aimed at the repo root or the main checkout.
+  # rm -rf (any flag order) aimed at the repo root or the main checkout, or a folder holding one.
   if [[ $part =~ (^|[[:space:]])rm[[:space:]] ]] && [[ $part =~ [[:space:]]-[a-zA-Z]*[rR] || $part =~ --recursive ]]; then
     for t in $part; do
       case "$t" in rm|-*) continue ;; esac
@@ -57,8 +57,9 @@ while IFS= read -r part; do
       resolved=$(cd "$t" 2>/dev/null && pwd -P)
       [ -n "$resolved" ] || continue
       for keep in "$root" "$main"; do
-        [ -n "$keep" ] && [ "$resolved" = "$(cd "$keep" 2>/dev/null && pwd -P)" ] &&
-          block "rm -rf of the repo root is not allowed"
+        [ -n "$keep" ] || continue
+        keep=$(cd "$keep" 2>/dev/null && pwd -P) || continue
+        [[ "$keep/" == "${resolved%/}/"* ]] && block "rm -rf of the repo root, or a folder holding it, is not allowed"
       done
     done
   fi
