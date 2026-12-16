@@ -37,7 +37,7 @@ stands; update it in the PR that changes it.
   pressed by character so Dvorak works, and `just check` flags new network calls the guide's privacy list doesn't name.
   The local dictation trial checks the starting process before paste, recovers partial
   text after missing audio and checks code tokens as well as numbers and negations
-  during cleanup. History has app filters and a local brief preview. Assistant shows
+  during cleanup. History has app filters. Assistant shows
   past questions and answers. Dictionary holds custom spellings and spoken fixes.
   [Pause transcription, a spoken stop and overlapping takes](development.md#local-dictation-trials)
   are off by default.
@@ -45,47 +45,30 @@ stands; update it in the PR that changes it.
 - **Stage 2, show me, v1 (speak):** built, off until a brain is picked in Settings →
   Assistant. ⌥⇧Space (changeable) asks about the front
   window; the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
-  Kokoro or Phonon on this Mac (Apple's voice until it downloads), or by Fish Audio with the user's own key (Kokoro
-  takes over if it fails). Not yet: lowering other apps' sound while Morse talks.
+  Kokoro on this Mac (Apple's voice until it downloads). Not yet: lowering other apps' sound while Morse talks.
 - **Assistant model selection** keeps a connection and model ID
   together. In the main window, Settings lists models by task and previews a provider’s
   recommended defaults. Local offers Apple Intelligence for cleanup and downloadable
   Qwen3 for cleanup and spoken questions. A ChatGPT plan works for cleanup and answers in
-  every build, including the private beta. Ask also works
-  with installed Antigravity and Claude Code agents for spoken questions and answers
-  without the screen or actions. Codex streams screen-aware answers through the
-  installed CLI’s ChatGPT login. The assistant release hold still applies.
+  every build, including the private beta. The assistant release hold still applies.
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
   as its sentence starts and normally gone 3 s after speaking ends (`MorseOverlay`).
   The model names what it means ("the Export button") and Morse finds it itself, in the
   Accessibility list and then in text read off the window's picture, drawing nothing when
   unsure (`MorseLocator`; numbers in `docs/research/assistant-locator.md`).
-- **Stage 2, guided explanations and coding review:** implemented for review. Morse
-  uses the user's selection, circle or pointer, can keep a source mark beside a
-  diagram and lets the user revisit its steps. A walkthrough checks one requested
-  step at a time. The user can separately review a Claude Code or Codex brief, save notes,
-  approve a one-file edit, undo it and compare local test runs. `just checkout-demo`
-  exercises the regression case offline.
+- **Stage 2, pointing while asking:** built. Morse uses the user's selection, circle or
+  pointer.
 - **Stage 2, conversations:** built. Questions one after another share the last six
   exchanges in memory; the assistant's key within 8 s of an answer continues the
-  conversation, and a closer, a new app or the window passing ends it; the key over an
-  answer stops it and listens; the board and page stay up while it lasts (`Conversation`,
-  `FollowUp`, `Closers`). Voice follow-ups, voice barge-in and the echo canceller ran only on
-  the wake word's open mic, so the app no longer uses them; their parts (`BargeIn`,
-  `FollowUp`'s voice rules, `Duplex`, `LocalVqeCanceller`) are still in MorseKit, unwired.
-- **Stage 2, show me, v3 (draw):** built. Beyond marks, Morse draws a picture of its own in a
-  glass panel sized to fit, light or dark with the system: a board for a
-  brain on this Mac, and for a cloud brain a canvas page it writes in HTML and SVG, by
-  default whenever a picture helps, drawing the thing itself in a semantic palette
-  (decision 1; generated illustrations wait).
+  conversation, and a new app or the window passing ends it; the key over an answer stops
+  it and listens (`Conversation`, `FollowUp`).
+- **Cut on 2026-12-16 to lean the assistant down:** the board and canvas, walkthroughs, the
+  coding review, the Codex, Claude Code and Antigravity brains, actions in Ask (and Exa
+  search), the Phonon and Fish Audio voices, Smart Turn and early questions, closers,
+  echo cancelling and voice barge-in, and turn timings. Any can come back.
 - **Capability registry:** built. What the brain can do is one module each behind
-  `Capability` (`MorseAgent/Capabilities/`): marks, the board and the canvas show by tags in
-  the answer, and actions are tool calls.
-- **First actions in Ask:** built, off. A cloud brain can open an app, set a timer or search the
-  web (Exa with the user's own key, else the browser), only once it passes the must-not-act
-  evals (`just must-not-act`). No model has passed yet, so it's behind a hidden
-  switch (`assistantActions`).
+  `Capability` (`MorseAgent/Capabilities/`): today, marks shown by tags in the answer.
 - **Stage 3, Control Mac** is implemented for review. Tap ⌃⇧Space to type or hold
   it to speak. Routine steps start immediately. The pointer companion follows
   the task until Control closes. Morse checks the result before continuing and
@@ -94,13 +77,8 @@ stands; update it in the PR that changes it.
   model suggestions and sharing a picture each need a user choice (ADR 0086 covers the
   helper).
   Dictation and Ask have no access to this session.
-- **Echo cancelling on speakers:** built in MorseKit (LocalVQE, a 5.3 MB model run on this
-  Mac, in place of Apple's canceller; `CancelledMic`), but unused since the wake word went:
-  it ran only on the wake word's open mic.
-- **Assistant speed:** a hands-free question goes to a cloud brain in the pause where Smart Turn
-  heard it finished, about 0.3 s before the turn ends, and is dropped if the user talks on.
-  On by default since 2026-12-10 (`assistantEarlyQuestions` turns it off). Each answer's step timings, never words, are kept on the Mac while history is, for
-  `just turn-times`.
+- **Assistant speed:** the screen is read and the brain's connection opened while the user is
+  still talking; a hands-free question ends after a 2 s pause.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models
   are Swift data for now: `SpeechModel` and `CleanupProvider.all`), per-package `AGENTS.md`
@@ -176,7 +154,7 @@ Every thinking part is a slot behind one small interface, picked by the user per
 |---|---|---|
 | Speech to text | Parakeet (FluidAudio), Cohere Nano (MLX), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
 | Language model, per job: cleanup, answers, agent | Apple Intelligence, downloaded Qwen3 or a local server | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
-| Text to speech | Kokoro, Phonon, Apple voices | ElevenLabs, Cartesia, OpenAI |
+| Text to speech | Kokoro, Apple voices | ElevenLabs, Cartesia, OpenAI |
 | Vision / computer use | Same as the language model | Same |
 
 - **Models are data.** `registry/models.json` lists every model and what it can do (vision,

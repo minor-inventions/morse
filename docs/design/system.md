@@ -145,8 +145,8 @@ follow-up expire. Check that the rim clears every time. Repeat with each
 accessibility option separately. See [pill motion](pill-motion.md) for timing
 and the native film recipe.
 
-The board, canvas and marks are drawn in `MorseOverlay`, which can't import `App/`; their
-colors in `CanvasTheme` and `MarkStyle` copy `Look`'s by hand, so change both together.
+Marks are drawn in `MorseOverlay`, which can't import `App/`; their colors in `MarkStyle`
+copy `Look`'s by hand, so change both together.
 
 ## The check
 

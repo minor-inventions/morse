@@ -8,7 +8,7 @@ that adds a doc.
 | Doc | What it's for | Read it when |
 |---|---|---|
 | [README.md](../README.md) | What Morse is, how to install it, what it does, privacy in short, how to build it | First |
-| [guide.md](guide.md) | For users: every feature and setting, the assistant, Control, coding review, and the full privacy list | When you want to know how something works |
+| [guide.md](guide.md) | For users: every feature and setting, the assistant, Control, and the full privacy list | When you want to know how something works |
 | [development.md](development.md) | Building from source, where the `just` recipes are, how a dictation moves through the code, where things live | Before your first build |
 | [AGENTS.md](../AGENTS.md) | The judgment calls no check makes, and where things are. `CLAUDE.md` links to it. The checked rules are in `scripts/guards.sh` and the other checks `scripts/check.sh` runs | Before changing any code |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How outside contributors can help | Before opening an issue or PR |
@@ -42,7 +42,6 @@ that adds a doc.
 | [research/open-source-and-free-runners.md](research/open-source-and-free-runners.md) | Making the repo public so betas and checks run on GitHub's free `xcode-27` runner: which Xcode each free image has and when 27.3 lands, what it costs, a history scan for secrets and personal details, the beta workflow's settings in public, and a step-by-step path | Before changing repo visibility, where betas build, or adding CI checks on PRs |
 | [design/pill-motion.md](design/pill-motion.md) | How the pill moves between states, the listening meter and speech bubble, Reduce Motion and how to film each transition | Before changing the pill or adding a state to it |
 | [design/marks.md](design/marks.md) | The assistant's marks: the look options and the pick, each mark's shape, the motion, timing and the film | Before changing how Morse points or draws, or starting the whiteboard |
-| [design/board.md](design/board.md) | The assistant's board and canvas: the tags the brain writes, the look, layouts, motion, when they show, and the films | Before changing how Morse draws a new picture |
 | [design/system.md](design/system.md) | The design system: Look's tokens and shared parts, how to use them, the literal check, and the link to the full reference | Before building or changing any UI |
 | [brand/](brand/) | The companion in all four states as SVG and the wordmark as PNG, drawn by `just brand` | When you need the logo |
 

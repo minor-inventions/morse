@@ -119,8 +119,7 @@ as if they were on screen.
 your settings (Qwen3 downloads if missing); `qwen3.5-2b`, `gemma4-e4b` or `gemma4-e2b`
 downloads a candidate the app doesn't offer (`docs/research/cleanup-models.md`).
 `just record-evals` records your own voice in one sitting of about 15 minutes: the 30
-dictation prompts (`just eval --mine`), 40 questions for the assistant (for tuning when it
-decides you've finished, `research/turn-taking`) and 10 messy dictations
+dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
 (`just eval --mine messy`). The clips stay in Application Support and never go in the repo.
 
 ## Releases
