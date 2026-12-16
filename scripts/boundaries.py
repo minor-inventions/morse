@@ -46,18 +46,68 @@ def swift(*args: str, cwd: Path) -> str:
     return result.stdout
 
 
+def uncommented(swift: str) -> str:
+    """`swift` with its comments blanked out, strings kept (lines stay where they were)."""
+    out, index, depth = [], 0, 0
+    while index < len(swift):
+        if depth:  # in a /* */ comment, which nests
+            if swift.startswith("*/", index):
+                depth, index = depth - 1, index + 2
+            elif swift.startswith("/*", index):
+                depth, index = depth + 1, index + 2
+            else:
+                out.append("\n" if swift[index] == "\n" else " ")
+                index += 1
+        elif swift.startswith("/*", index):
+            depth, index = 1, index + 2
+            out.append("  ")
+        elif swift.startswith("//", index):
+            end = swift.find("\n", index)
+            index = len(swift) if end < 0 else end
+        elif swift[index] == '"':
+            end = string_end(swift, index)
+            out.append(swift[index:end])
+            index = end
+        else:
+            out.append(swift[index])
+            index += 1
+    return "".join(out)
+
+
+def string_end(swift: str, start: int) -> int:
+    """Where the string literal opening at `start` ends (just past its closing quote)."""
+    quote = '"""' if swift.startswith('"""', start) else '"'
+    index = start + len(quote)
+    while index < len(swift):
+        if swift[index] == "\\":
+            index += 2
+        elif swift.startswith(quote, index):
+            return index + len(quote)
+        elif quote == '"' and swift[index] == "\n":
+            break
+        else:
+            index += 1
+    raise Broken("Package.swift has a string that never closes")
+
+
 def block(manifest: str, name: str) -> str:
-    """What's inside the brackets of `let <name> = [...]`, comments dropped."""
+    """What's inside the brackets of `let <name> = [...]`, in `manifest` without comments."""
     match = re.search(rf"^let {name}\b[^=\n]*=\s*\[", manifest, re.M)
     if not match:
         raise Broken(f"Package.swift has no `let {name} = [...]` layer list")
-    depth, start = 0, match.end() - 1
-    for index in range(start, len(manifest)):
+    depth, start, index = 0, match.end() - 1, match.end() - 1
+    while index < len(manifest):
+        if manifest[index] == '"':
+            index = string_end(manifest, index)
+            continue
         depth += {"[": 1, "]": -1}.get(manifest[index], 0)
+        index += 1
         if depth == 0:
-            if manifest[index + 1 :].split("\n", 1)[0].split("//")[0].strip():
+            # Only a new declaration (or the end) may follow: not `+ [...]`, `.map`, `[0]`...
+            rest = manifest[index:].lstrip()
+            if manifest[index:].split("\n", 1)[0].strip() or (rest and not re.match(r"[\w@#]", rest)):
                 raise Broken(f"`let {name}` in Package.swift holds more than plain strings")
-            return "\n".join(line.split("//")[0] for line in manifest[start + 1 : index].splitlines())
+            return manifest[start + 1 : index - 1]
     raise Broken(f"`let {name}` in Package.swift never closes")
 
 
@@ -78,6 +128,7 @@ def layers(manifest: str) -> tuple[dict[str, str], set[tuple[str, str]]]:
             problems.append(f"{target} is in two layers: {layer[target]} and {where}")
         layer[target] = where
 
+    manifest = uncommented(manifest)
     for target in strings(block(manifest, "services"), "services"):
         put(target, "service")
     features = block(manifest, "features")
@@ -153,15 +204,21 @@ def check(package: Path) -> list[str]:
             kind = next(iter(dependency))
             if kind in ("byName", "target") and dependency[kind][0] in declared:
                 edges.setdefault((name, dependency[kind][0]), "Package.swift")
-        if layer[name] == "tool":
+        if layer[name] in ("shell", "tool"):  # may use anything
             continue
         folder = package / (target.get("path") or f"{'Tests' if target['type'] == 'test' else 'Sources'}/{name}")
         sources = sorted(folder.rglob("*.swift"))
+        if not sources:
+            failures.append(f"{name}: no Swift files in {shown(folder, package)}, so its imports can't be checked")
+            continue
         try:
-            modules = imported(sources, package) & set(declared) - {name}
-            for module in sorted(modules):
-                where = next((source for source in sources if module in imported([source], package)), folder)
-                edges.setdefault((name, module), shown(where, package))
+            for module in sorted(imported(sources, package) & set(declared) - {name}):
+                if (name, module) in edges:
+                    continue
+                where = folder
+                if not allowed(name, module, layer) and (name, module) not in grandfathered:
+                    where = next((source for source in sources if module in imported([source], package)), folder)
+                edges[(name, module)] = shown(where, package)
         except Broken as error:
             failures.append(f"{name}: {error}")
 

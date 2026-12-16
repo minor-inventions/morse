@@ -12,8 +12,11 @@ boundaries = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(boundaries)
 
 LAYERS = """
+/* Not a layer list: a comment.
+let grandfathered = ["FeatA -> FeatB"]
+*/
 let services = [
-    "Svc",  // a shared service
+    "Svc",  // a shared service [see "notes]"
 ]
 let features = [
     "one": ["FeatA", "FeatA2"],
@@ -51,10 +54,12 @@ class BoundariesTests(unittest.TestCase):
             )
             (package / "Package.swift").write_text(manifest)
             for name in [*declared, "Extra"]:
-                folder = package / ("Tests" if name == "Tests" else "Sources") / name
-                folder.mkdir(parents=True, exist_ok=True)
-                (folder / "x.swift").write_text("import Foundation\n")
+                if "path:" not in declared.get(name, ""):
+                    folder = package / ("Tests" if name == "Tests" else "Sources") / name
+                    folder.mkdir(parents=True, exist_ok=True)
+                    (folder / "x.swift").write_text("import Foundation\n")
             for path, text in (sources or {}).items():
+                (package / path).parent.mkdir(parents=True, exist_ok=True)
                 (package / path).write_text(text)
             return boundaries.check(package)
 
@@ -124,21 +129,35 @@ class BoundariesTests(unittest.TestCase):
                 self.fails(failures, f'"{entry}" can\'t be grandfathered')
 
     def test_layer_lists_hold_only_plain_strings(self):
-        failures = self.check(grandfathered='"FeatA -> FeatB"] + more + [')
-        self.fails(failures, "`let grandfathered` in Package.swift holds more than plain strings")
+        for value in ['"FeatA -> FeatB"] + more + [', '"FeatA -> FeatB"]\n    + ["FeatB -> FeatA"', '].map { $0 } + [']:
+            with self.subTest(value=value):
+                failures = self.check(grandfathered=value)
+                self.fails(failures, "`let grandfathered` in Package.swift holds more than plain strings")
+
+    def test_comments_in_layer_lists_change_nothing(self):
+        # LAYERS also has brackets in a comment, and a commented-out list.
+        commented = '\n  // ] [ "FeatA -> FeatB"\n] /* ] */ // [\nlet unused: [String] = ['
+        failures = self.check({"Sources/FeatA/x.swift": "import FeatB\n"}, grandfathered=commented)
+        self.fails(failures, "FeatA (feature:one) depends on FeatB")
 
     def test_every_target_in_exactly_one_layer(self):
         self.fails(self.check(targets={"Extra": '.target(name: "Extra", path: "Sources/Extra")'}), "Extra is in no layer")
         self.fails(self.check(drop=["Tool"]), "Tool is in a layer but isn't a target")
-        self.assertEqual(self.check(targets={"Svc": '.target(name: "Svc", path: "Sources/Svc")'}), [])
+        self.assertEqual(self.check({"Sources/Svc/x.swift": ""}, targets={"Svc": '.target(name: "Svc", path: "Sources/Svc")'}), [])
 
     def test_a_manifest_swiftpm_rejects_fails(self):
         targets = {"Dup": '.target(name: "FeatB", dependencies: ["FeatA"])'}
         self.fails(self.check(targets=targets), "swift package dump-package")
 
     def test_a_custom_path_is_scanned(self):
-        os_path = {"Svc": '.target(name: "Svc", path: "Sources/Svc")'}
-        self.fails(self.check({"Sources/Svc/x.swift": "import FeatA\n"}, targets=os_path), "Svc (service) depends on FeatA")
+        custom = {"Svc": '.target(name: "Svc", path: "Custom/Svc")'}
+        self.fails(self.check({"Custom/Svc/x.swift": "import FeatA\n"}, targets=custom), "Svc (service) depends on FeatA", "Custom/Svc/x.swift")
+
+    def test_a_target_without_swift_files_fails(self):
+        for path, sources in [("Missing/Svc", {}), ("Empty/Svc", {"Empty/Svc/notes.txt": ""})]:
+            with self.subTest(path=path):
+                custom = {"Svc": f'.target(name: "Svc", path: "{path}")'}
+                self.fails(self.check(sources, targets=custom), f"Svc: no Swift files in {path}")
 
 
 if __name__ == "__main__":
