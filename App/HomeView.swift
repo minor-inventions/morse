@@ -50,22 +50,29 @@ struct HomeView: View {
                 HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         let compact = inset == Look.formMargin
-                        PageBar(title: page.title, compact: compact) {
-                            FeatureSwitch(model: model, page: page, openAssistant: openAssistantSettings)
-                            Spacer(minLength: 0)
-                            HStack(spacing: Look.Space.x8) {
-                                if !apps.isEmpty { appFilter(apps, selected: app, compact: compact) }
-                                if let openAssistantSettings {
-                                    AssistantModelButton(model: model, compact: compact, open: openAssistantSettings)
+                        VStack(alignment: .leading, spacing: 0) {
+                            PageBar(title: page.title, compact: compact) {
+                                FeatureSwitch(model: model, page: page, openAssistant: openAssistantSettings)
+                                Spacer(minLength: 0)
+                                HStack(spacing: Look.Space.x8) {
+                                    if !apps.isEmpty { appFilter(apps, selected: app, compact: compact) }
+                                    if let openAssistantSettings {
+                                        AssistantModelButton(
+                                            model: model, compact: compact, open: openAssistantSettings)
+                                    }
+                                    historyControls
                                 }
-                                historyControls
+                                .buttonStyle(.borderless)
+                                .menuStyle(.button)
                             }
-                            .buttonStyle(.borderless)
-                            .menuStyle(.button)
+                            HomeHeader(model: model, page: page, empty: !hasEntries)
+                                .padding(.bottom, Look.Space.x16)
                         }
-                        HomeHeader(model: model, page: page, empty: !hasEntries)
-                            .padding(.bottom, Look.Space.x16)
+                        .frame(maxWidth: Look.pageWidth, alignment: .leading)
+                        .padding(.horizontal, inset)
 
+                        // The scroll area spans the page, so its bar rides the window's edge (or
+                        // the week column's hairline) instead of the rows; the column sits inside.
                         ScrollView {
                             Group {
                                 if !hasEntries {
@@ -77,9 +84,11 @@ struct HomeView: View {
                                     rows(matches, scroll: scroll, tip: place == .afterFirstDay ? tip : nil)
                                 }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: Look.pageWidth, alignment: .leading)
                             .padding(.top, Look.Space.x8)
                             .padding(.bottom, Look.Space.x24)
+                            .padding(.horizontal, inset)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .id("top")
                         }
                         .scrollPosition($position)
@@ -89,11 +98,7 @@ struct HomeView: View {
                         } action: { _, y in
                             state.offset = y
                         }
-                        .contentMargins(.horizontal, Look.Space.x12, for: .scrollContent)
-                        .padding(.horizontal, -Look.Space.x12)
                     }
-                    .frame(maxWidth: Look.pageWidth, alignment: .leading)
-                    .padding(.horizontal, inset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if wide {
                         // Beside the history, behind a hairline, like an inspector.
@@ -101,7 +106,6 @@ struct HomeView: View {
                         HomeWeek(summary: week) {
                             if let tip, place == .column { tipView(tip, place: .column) }
                         }
-                        .padding(.horizontal, Look.Space.x20)
                         .padding(.top, Look.pageBand - Look.Space.x2)
                     }
                 }

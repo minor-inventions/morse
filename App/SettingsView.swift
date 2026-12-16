@@ -50,12 +50,10 @@ struct SettingsView: View {
         case .shortcuts:
             ShortcutsSettings(model: model).pageForm(inset: inset)
         case .defaults(let item):
-            DefaultsReview(model: model, item: item)
-                .frame(maxWidth: Look.formWidth).padding(.horizontal, inset)
+            DefaultsReview(model: model, item: item, inset: inset)
         case .review(let choice):
             if let item = choice.item {
-                DefaultsReview(model: model, item: item, single: choice)
-                    .frame(maxWidth: Look.formWidth).padding(.horizontal, inset)
+                DefaultsReview(model: model, item: item, single: choice, inset: inset)
             }
         default:
             ScrollView {
@@ -66,10 +64,8 @@ struct SettingsView: View {
                         ProvidersSettingsView(model: model, short: short)
                     }
                 }
-                .frame(maxWidth: Look.formWidth, alignment: .topLeading)
-                .padding(.horizontal, inset)
                 .padding(.bottom, Look.Space.x32)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .modifier(PageColumn(inset: inset))
             }
         }
     }
@@ -120,11 +116,24 @@ extension SettingsView {
     }
 }
 
+/// A page's reading column inside a scroll area that spans the page: the column keeps the
+/// settings width and side margin, and the scroll bar rides the window's edge, not the rows.
+struct PageColumn: ViewModifier {
+    let inset: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: Look.formWidth, alignment: .topLeading)
+            .padding(.horizontal, inset)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
 extension View {
     func pageForm(inset: CGFloat) -> some View {
         scrollContentBackground(.hidden)
-            .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
-            .frame(maxWidth: Look.formWidth + 2 * inset, maxHeight: .infinity, alignment: .topLeading)
+            .contentMargins(.leading, inset - Look.formMargin, for: .scrollContent)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
