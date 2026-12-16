@@ -1,5 +1,6 @@
 import MorseCore
 import MorseKeys
+import MorseShell
 import MorseSpeech
 import Testing
 

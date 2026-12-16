@@ -1,4 +1,5 @@
 import MorseCore
+import MorseShell
 import MorseSpeech
 import Testing
 

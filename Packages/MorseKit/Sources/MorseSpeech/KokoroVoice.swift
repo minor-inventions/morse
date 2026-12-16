@@ -1,6 +1,7 @@
 @preconcurrency import FluidAudio
 import Foundation
 import MorseCore
+import MorseVoice
 
 /// Kokoro-82M on this Mac, through FluidAudio's Core ML build: the assistant's voice.
 /// Here, not in

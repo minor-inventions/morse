@@ -23,7 +23,7 @@ check-host-setup host:
 
 # Build and publish a beta of main now, whatever changed: starts the Morse
 # beta workflow on GitHub's free Xcode 27 runner and prints its run's URL. About 20 minutes.
-# Merges that change the app ship a beta by themselves once their checks pass.
+# Merges that change the app ship a beta by themselves (the merge queue checked them).
 beta:
     @scripts/dispatch.sh beta.yml
 
@@ -186,7 +186,7 @@ assistant-timing test="":
     cd Packages/MorseKit && MORSE_LIVE_ASSISTANT=1 swift test {{spm}} --filter "{{ if test == "pictures" { "LivePictureSizeTests" } else if test == "" { "LiveAssistantTimingTests" } else { "LiveAssistantTimingTests/" + test } }}"
 
 # What CI runs on every pull request: formatting, no audio in git, the network guard, the
-# ADRs, the guards, tests, a signed app build and no compiler warnings. Name stages to run
+# ADRs, the guards, MorseKit's layers, tests, a signed app build and no compiler warnings. Name stages to run
 # only those (`static`, `tests`, `build`). `--unsigned` skips signing; `--verbose` prints
 # everything. At background priority, so the Mac stays usable.
 check *args:

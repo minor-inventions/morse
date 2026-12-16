@@ -5,6 +5,7 @@ import MorseAudio
 import MorseContext
 import MorseCore
 import MorsePipeline
+import MorseShell
 import MorseTurnTaking
 
 /// One dictation: open the mic, look up what's in front, close the mic, transcribe.
@@ -256,7 +257,7 @@ extension AppModel {
             let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)
             let result = try await pipeline.run(
                 samples, prepared: prepared, mode: mode, trace: trace,
-                routing: Routing(start: job.start),
+                handoff: Routing(start: job.start),
                 transcript: transcript,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted(job) } })
             guard isCurrent(job) else { return }
@@ -271,7 +272,7 @@ extension AppModel {
                 logUnanswered(recording, silence: why == .silence)
                 showResult(status: why == .silence ? "Didn't hear anything. \(howTo)" : "Didn't catch any words.")
                 if job.start.asks { openWindow() }
-            case .ask(let question):
+            case .handedOff(let question):
                 guard job.assistantRevision == assistant.selectionRevision else {
                     dropSpeculation()
                     turn = nil

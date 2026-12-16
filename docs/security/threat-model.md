@@ -412,10 +412,9 @@ manifest.
   when asked to (`verbose`), which Morse never does. Likelihood low, impact high, as for
   FluidAudio; the same mitigation (exact pins, a PR that measures again to move them).
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
-- **Build checks.** GitHub runs the checks on every pull request. On `main`, a push skips what
-  the pull request it merged already passed on the identical tree, in this repository's own
-  checks (`scripts/checks-scope.sh`). The beta rebuilds from the `main` commit it was asked for
-  but does not independently verify what ran before the push.
+- **Build checks.** GitHub runs the checks on every pull request, and the merge queue runs all
+  of them again on exactly the commit that lands on `main`. An automatic beta builds only a
+  commit whose queue checks passed, and checks that again before it publishes.
 
 ## 10. The release keys
 
@@ -446,7 +445,8 @@ request checks (`checks.yml`) get no secrets and a read-only token. No workflow 
 self-hosted runner, which a fork's workflow could otherwise reach; `scripts/guards.sh` fails
 any that asks for one.
 
-A beta builds after each push to `main` whose checks pass, and when someone starts a run on
+A beta builds after each push to `main` whose commit passed the checks in the merge queue, and
+when someone starts a run on
 `main`; a stable release only when someone starts one. Anyone with
 write access can start either, agents included, with no approval step. A pull request's own
 checks, or a fork's, never start one. A beta publishes only what `main` already holds. A stable release republishes only a beta that is
@@ -465,8 +465,9 @@ already out and passes its signature, notarization and Gatekeeper checks.
 
 **Defenses today.** Secrets never go in chat or the repo (`RELEASING.md`), and agents never
 read, print or set them. The release scripts refuse to sign or publish outside a run on
-`main` that someone requested or that passing checks on a push to `main` started, and a
-stable release only from a requested one (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
+`main` that someone requested or that a push to `main` started; a pushed beta publishes only
+if the merge queue's checks passed on its commit, and a stable release only from a requested
+run, of a beta whose commit passed them (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
 direct pushes, force-pushes and deletion.
 
 **Still open.**

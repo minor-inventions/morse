@@ -1,4 +1,5 @@
 import AppKit
+import MorseContext
 import Synchronization
 import Testing
 

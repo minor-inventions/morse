@@ -1,4 +1,5 @@
 import CoreGraphics
+import MorseContext
 import MorseCore
 import MorseLocator
 
