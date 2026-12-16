@@ -8,7 +8,6 @@ import SwiftUI
 struct AssistantSettingsView: View {
     let model: AppModel
     @Bindable var settings: AssistantSettings
-    let open: (ProviderItem) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x12) {
@@ -19,7 +18,6 @@ struct AssistantSettingsView: View {
                     "When you ask, your assistant gets the front window’s text. Morse skips private screens. Pictures require Screen Recording."
                 )
             }
-            DecisionModelSection(settings: model.providers, open: open)
         }
         .onChange(of: settings.seesPictures) { _, on in
             // Asked only now, when the user turns pictures on.

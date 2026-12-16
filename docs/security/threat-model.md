@@ -543,7 +543,7 @@ picked, and speaks the streamed answer.
   local connections skip this step. The API provider learns only that a
   question may follow. The question itself goes only once it has ended.
 - *Decision model*. Not called by the app yet (only `just decide-eval`); this is what it does
-  once the rebuilt agent uses it. With Settings → Assistant → Decision model set
+  once the rebuilt agent uses it and its setting (hidden for now) is back. With the decision model set
   to OpenAI, a check the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's
   text, the question and its choices, any JSON state the caller adds and the window's picture
   to `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and

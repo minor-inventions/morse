@@ -85,6 +85,12 @@ extension ProviderSettings {
         return result + connected.filter { $0.cloud != .chatGPT }
     }
 
+    /// More than one thing to pick for `task`, here or from a provider that could be added:
+    /// a row with a single choice has nothing to show.
+    public func hasChoice(for task: ProviderTask) -> Bool {
+        options(.onDevice, for: task).count + addable(for: task).count > 1
+    }
+
     public func items(for task: ProviderTask, localReady: Bool = true) -> [ProviderItem] {
         let items = visibleProviders.filter { $0.supports(task) }
         let plans = items.filter { $0.cloud == .chatGPT && profile($0)?.status == .ready }

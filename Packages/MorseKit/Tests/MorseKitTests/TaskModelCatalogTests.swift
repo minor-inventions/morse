@@ -33,6 +33,13 @@ import Testing
         #expect(!settings.addable(for: nil).contains(.onDevice))
     }
 
+    @Test("Voice has one choice, Kokoro, so its row hides; the other jobs have more")
+    func oneChoice() {
+        let settings = ProviderFixture().providers
+        #expect(!settings.hasChoice(for: .voice))
+        for task in [ProviderTask.speech, .cleanup, .assistant] { #expect(settings.hasChoice(for: task)) }
+    }
+
     @Test("Plan defaults use the account’s available models, are scoped to text tasks and never commit a change")
     func planDefaults() async throws {
         let fixture = ProviderFixture()
