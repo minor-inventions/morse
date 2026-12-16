@@ -103,8 +103,8 @@ let package = Package(
         .target(name: "MorseOverlay", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
         // Finds what a mark names on screen: Accessibility, then text read off the picture.
         .target(name: "MorseLocator", dependencies: ["MorseCore", "MorseContext"]),
-        // The computer-use agent: the command grammar, the planner's turn, the run, the
-        // dry run. Platform targets only (screen reading, providers), no other feature.
+        // The computer-use agent: the command grammar, the planner's turn, the run, the dry
+        // run, the live executor and its safety gate. Shared services only, no other feature.
         .target(name: "MorseDo", dependencies: ["MorseContext", "MorseCore", "MorseDecide", "MorseModels"]),
         // The assistant's quick typed questions (is this risky, did that step work): rules
         // first, a decision model only for what they're unsure of.
@@ -124,7 +124,7 @@ let package = Package(
         // The locator benchmark's runner (research/assistant/locator/).
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
         .executableTarget(name: "morse-must-not-act", dependencies: ["MorseCore", "MorseModels", "MorseAgent"]),
-        // The agent from the command line, dry runs only (`just do`).
+        // The agent from the command line (`just do`).
         .executableTarget(name: "morse-do", dependencies: ["MorseDecide", "MorseDo", "MorseModels"]),
         // Where the assistant's waits went, from the turns file (`just turn-times`).
         .executableTarget(name: "morse-turns", dependencies: ["MorseCore"]),

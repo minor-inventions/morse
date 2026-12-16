@@ -190,7 +190,8 @@ public struct AccessibilityControls: ControlActing {
         let element = try handle(number, observation)
         guard AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString) == .success
         else { return false }
-        return ScreenReader.string(element, kAXValueAttribute) == text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (ScreenReader.string(element, kAXValueAttribute) ?? "")
+            == text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func handle(_ number: Int, _ observation: Observation) throws -> AXUIElement {
@@ -199,6 +200,7 @@ public struct AccessibilityControls: ControlActing {
         else {
             throw StepRefusal("there's no control #\(number)")
         }
+        AXUIElementSetMessagingTimeout(element, 0.25)
         guard let frame = ScreenReader.frame(of: element), Self.same(frame, control.frame) else {
             throw StepRefusal("#\(number) moved or closed since the picture: look again")
         }

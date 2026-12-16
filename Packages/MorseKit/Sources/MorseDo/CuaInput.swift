@@ -50,32 +50,33 @@ public actor CuaInput: InputDriver {
     }
 
     public func click(at point: CGPoint, button: MouseButton, count: Int) async throws {
-        let (window, at) = try target(point)
-        try perform(
-            "click", window.arguments(["x": at.x, "y": at.y, "button": button.rawValue, "count": count]), in: window)
+        try perform("click", at: point) { window, frame in
+            let at = try Self.pixel(point, in: frame)
+            return window.arguments(["x": at.x, "y": at.y, "button": button.rawValue, "count": count])
+        }
     }
 
     public func drag(from start: CGPoint, to end: CGPoint) async throws {
-        let (window, from) = try target(start)
-        guard let to = read[window.id]?.pixel(end) else {
-            throw StepRefusal("a drag in Background mode stays inside one window")
-        }
-        try perform(
-            "drag",
-            window.arguments([
+        try perform("drag", at: start) { window, frame in
+            let from = try Self.pixel(start, in: frame)
+            guard let to = frame.pixel(end) else {
+                throw StepRefusal("a drag in Background mode stays inside one window")
+            }
+            return window.arguments([
                 "from_x": from.x, "from_y": from.y, "to_x": to.x, "to_y": to.y, "duration_ms": 250, "steps": 12,
-            ]), in: window)
+            ])
+        }
     }
 
     public func scroll(at point: CGPoint, dx: Int, dy: Int) async throws {
-        let (window, at) = try target(point)
         for (amount, positive, negative) in [(dy, "down", "up"), (dx, "right", "left")] where amount != 0 {
-            try perform(
-                "scroll",
-                window.arguments([
+            try perform("scroll", at: point) { window, frame in
+                let at = try Self.pixel(point, in: frame)
+                return window.arguments([
                     "x": at.x, "y": at.y, "direction": amount > 0 ? positive : negative, "by": "line",
                     "amount": min(50, abs(amount)),
-                ]), in: window)
+                ])
+            }
         }
     }
 
@@ -115,13 +116,9 @@ public actor CuaInput: InputDriver {
         workspace = nil
     }
 
-    /// The window under `point` and the point in the driver's picture of it, reading the
-    /// window first when the driver hasn't yet, or it has moved since.
-    private func target(_ point: CGPoint) throws -> (CuaWindowRef, CGPoint) {
-        guard let window = windows.window(at: point) else { throw StepRefusal("there's no window at that point") }
-        if read[window.id]?.bounds != window.bounds { try look(at: window) }
-        guard let at = read[window.id]?.pixel(point) else { throw StepRefusal("that point is outside its window") }
-        return (window, at)
+    static func pixel(_ point: CGPoint, in frame: CuaFrame) throws -> CGPoint {
+        guard let at = frame.pixel(point) else { throw StepRefusal("that point is outside its window") }
+        return at
     }
 
     /// Has the driver read `window`, so it can click in it. Only the picture's size comes back
@@ -140,16 +137,29 @@ public actor CuaInput: InputDriver {
         read[window.id] = CuaFrame(bounds: window.bounds, pixels: CGSize(width: width, height: height))
     }
 
-    /// One pointer action in `window`. When the driver lost its picture of the window (it
-    /// refuses before posting anything), it reads the window again and tries once more.
-    private func perform(_ tool: String, _ arguments: CuaWire.Object, in window: CuaWindowRef) throws {
+    /// One pointer action in the window under `point`, with `arguments` in the driver's picture
+    /// of it, read first when the driver hasn't yet or the window moved since. When the driver
+    /// lost that picture (it refuses before posting anything), it reads the window again and
+    /// tries once more, with the arguments worked out from the new picture.
+    private func perform(
+        _ tool: String, at point: CGPoint, _ arguments: (CuaWindowRef, CuaFrame) throws -> CuaWire.Object
+    ) throws {
+        guard let window = windows.window(at: point), !window.isPrivate else {
+            throw StepRefusal("there's no window Morse may act on at that point")
+        }
+        if read[window.id]?.bounds != window.bounds { try look(at: window) }
         do {
-            try call(tool, arguments, posts: true, retrying: true)
+            try call(tool, try arguments(window, try frame(window)), posts: true, retrying: true)
         } catch let refusal as CuaRefusal where refusal.code == Self.lostPicture {
             read[window.id] = nil
             try look(at: window)
-            try call(tool, arguments, posts: true)
+            try call(tool, try arguments(window, try frame(window)), posts: true)
         }
+    }
+
+    private func frame(_ window: CuaWindowRef) throws -> CuaFrame {
+        guard let frame = read[window.id] else { throw StepRefusal("Cua Driver couldn't see that window") }
+        return frame
     }
 
     static let lostPicture = "screenshot_context_missing"
@@ -293,7 +303,7 @@ public struct MacWindows: WindowFinder {
         windows(in: list, ours: ours, isPrivate: isPrivate).first { $0.bounds.contains(point) }
     }
 
-    /// Ordinary windows, front to back, never this process's own.
+    /// Ordinary windows, front to back, never this process's own or a clear or empty one.
     static func windows(
         in list: [[String: Any]], ours: Int32, isPrivate: (Int32) -> Bool = { _ in false }
     ) -> [CuaWindowRef] {
@@ -302,7 +312,9 @@ public struct MacWindows: WindowFinder {
                 let pid = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid != ours,
                 let id = info[kCGWindowNumber as String] as? Int,
                 let bounds = info[kCGWindowBounds as String] as? [String: Any],
-                let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary)
+                let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+                // A clear or empty window (a browser's helper) gets no clicks: it isn't one.
+                rect.width > 1, rect.height > 1, (info[kCGWindowAlpha as String] as? Double ?? 1) > 0
             else { return nil }
             return CuaWindowRef(pid: pid, id: id, bounds: rect, isPrivate: isPrivate(pid))
         }

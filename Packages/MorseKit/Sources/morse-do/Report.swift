@@ -40,7 +40,7 @@ final class Marks: @unchecked Sendable {
 
 /// Runs the request, printing each event as it comes; the marks for the summary.
 /// Runs it and prints each step; on a failure, `cleanup` (ending the driver) runs before exiting.
-func execute(_ run: AgentRun, cleanup: () async -> Void) async -> Marks {
+func execute(_ run: AgentRun, cleanup: @Sendable () async -> Void) async -> Marks {
     let marks = Marks()
     let indent = String(repeating: " ", count: 10)
     do {
@@ -80,7 +80,8 @@ func execute(_ run: AgentRun, cleanup: () async -> Void) async -> Marks {
         case .done: show("done.")
         case .outOfTurns:
             show(
-                "stopped after \(run.turns) turn\(run.turns == 1 ? "" : "s") without done (a live run would look again)."
+                "stopped after \(run.turns) turn\(run.turns == 1 ? "" : "s") without done"
+                    + (run.executor.isLive ? "." : " (--turns lets it look again).")
             )
         }
     } catch let error as AssistantError {
@@ -121,7 +122,7 @@ func countdown(_ confirmation: Confirmation) async -> Bool {
     show("  ⏳ about to act on \(confirmation.target) (flagged by \(confirmation.source)). Ctrl-C to stop.")
     for second in stride(from: 3, to: 0, by: -1) {
         show("     \(second)…")
-        try? await Task.sleep(for: .seconds(1))
+        do { try await Task.sleep(for: .seconds(1)) } catch { return false }
     }
     return true
 }

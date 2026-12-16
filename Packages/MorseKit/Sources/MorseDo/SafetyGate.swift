@@ -116,7 +116,6 @@ public struct SafetyGate: Sendable {
     }
 
     func reach(_ command: AgentCommand, on observation: Observation) async -> Reach? {
-        let app = observation.app ?? ""
         switch command {
         case .click(let pixel, _, _), .double(let pixel):
             guard let point = observation.geometry?.point(pixel) else { return nil }

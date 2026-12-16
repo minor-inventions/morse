@@ -113,6 +113,8 @@ public struct DriveInput: InputDriver {
             case .text(let chunk):
                 for down in [true, false] {
                     let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
+                    // Text, never a shortcut, whatever modifier the user still holds.
+                    event?.flags = []
                     let units = Array(chunk.utf16)
                     event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
                     try post(event)

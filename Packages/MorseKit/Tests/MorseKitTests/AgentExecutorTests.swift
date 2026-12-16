@@ -228,15 +228,17 @@ private func observation() -> Observation {
         #expect(frame.pixel(CGPoint(x: 500, y: 350)) == CGPoint(x: 784, y: 588))
         #expect(frame.pixel(CGPoint(x: 900, y: 50)) == nil)
 
-        func window(_ pid: Int32, _ id: Int, _ rect: CGRect, layer: Int = 0) -> [String: Any] {
+        func window(_ pid: Int32, _ id: Int, _ rect: CGRect, layer: Int = 0, alpha: Double = 1) -> [String: Any] {
             [
                 "kCGWindowLayer": layer, "kCGWindowOwnerPID": NSNumber(value: pid), "kCGWindowNumber": id,
-                "kCGWindowBounds": rect.dictionaryRepresentation as NSDictionary,
+                "kCGWindowBounds": rect.dictionaryRepresentation as NSDictionary, "kCGWindowAlpha": alpha,
             ]
         }
         let list = [
             window(1, 10, CGRect(x: 0, y: 0, width: 2000, height: 30), layer: 25),  // the menu bar
             window(99, 11, CGRect(x: 0, y: 0, width: 400, height: 400)),  // Morse's own
+            window(5, 14, CGRect(x: 0, y: 0, width: 600, height: 600), alpha: 0),  // a clear helper window
+            window(5, 15, CGRect(x: 10, y: 10, width: 1, height: 1)),  // an empty one
             window(7, 12, CGRect(x: 0, y: 0, width: 1000, height: 800)),
             window(8, 13, CGRect(x: 0, y: 0, width: 2000, height: 1000)),
         ]

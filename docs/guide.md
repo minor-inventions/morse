@@ -528,8 +528,8 @@ It goes online for these, and nothing else:
   the question (with its choices, which can be labels on screen), the window's picture, the step
   and any structured state the step carries, while the check runs. Nothing goes to it otherwise,
   and with None nothing goes at all. Its key (your OpenAI API key, saved under Providers) and
-  what you say never reach logs. Nothing calls it yet: the agent that will use it is still
-  being rebuilt.
+  what you say never reach logs. Nothing in the app calls it yet: the agent that will use it
+  is still being rebuilt (`just do` above does).
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,
   nothing you said, no settings. Beta checks go to `raw.githubusercontent.com` with the same
