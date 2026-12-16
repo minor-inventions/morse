@@ -36,10 +36,12 @@ class Publication(unittest.TestCase):
         changed = False
         def github(*args, payload=None, token=None):
             nonlocal changed
-            if "/actions/workflows/checks.yml/runs" in args[1]:
-                self.queue_query = (args[1], token)
-                return self.queue_runs
             self.calls.append(args)
+            if "/actions/workflows/checks.yml/runs" in args[1]:
+                self.queue_query = (args, token)
+                if self.queue_runs is None:
+                    raise subprocess.CalledProcessError(1, "gh")
+                return self.queue_runs
             if args[0:2] == ("release", "download"):
                 return feed(stable, "", released)
             if args[0:2] == ("release", "create"):
@@ -73,27 +75,40 @@ class Publication(unittest.TestCase):
     def merged(self, commit="a" * 40):
         return {"GITHUB_EVENT_NAME": "push", "GITHUB_SHA": commit, "CHECKS_TOKEN": "job-token"}
 
-    def test_a_request_or_a_merge_the_queue_checked_publishes(self):
+    def test_a_request_or_a_merge_the_checks_passed_on_publishes(self):
         for env in [{"GITHUB_EVENT_NAME": "workflow_dispatch"}, self.merged()]:
             self.calls.clear()
             with patch.dict(self.env, env):
                 self.run_beta()
             self.assertEqual(self.calls[-2][:2], ("release", "create"))
-        url, token = self.queue_query
-        self.assertIn(f"head_sha={'a' * 40}&event=merge_group&status=success", url)
+        args, token = self.queue_query
+        self.assertIn(f"head_sha={'a' * 40}&status=success", args[1])
+        self.assertIn('select(.event == "merge_group" or .event == "push")', args[-1])
         self.assertEqual(token, "job-token")
 
-    def test_only_merges_that_passed_the_queue_publish(self):
-        self.queue_runs = b"0"
-        with patch.dict(self.env, self.merged()), self.assertRaises(ValueError):
-            self.run_beta()
-        self.queue_runs = b"1"
+    def test_only_merges_the_checks_passed_on_publish(self):
+        for runs, error in [(b"0\n", ValueError), (None, subprocess.CalledProcessError)]:
+            self.queue_runs = runs
+            with patch.dict(self.env, self.merged()), self.assertRaises(error):
+                self.run_beta()
+            self.assertFalse(any("create" in call or "PUT" in call for call in self.calls))
+        self.calls.clear()
         for env in [self.merged("not-a-commit"), self.merged(""), {"GITHUB_EVENT_NAME": "workflow_run"},
                     dict(self.merged(), GITHUB_REF="refs/heads/feature"),
                     dict(self.merged(), GITHUB_REPOSITORY="fork/morse")]:
             with patch.dict(self.env, env), self.assertRaises(ValueError):
                 self.run_beta()
         self.assertFalse(self.calls)
+
+    def test_checked_tells_not_passed_from_github_not_answering(self):
+        gh = self.folder / "gh"
+        script = Path(__file__).with_name("beta_publish.py")
+        for answer, code in [("echo 1", 0), ("echo 0", 3), ("exit 1", 1)]:
+            gh.write_text(f"#!/bin/sh\n{answer}\n")
+            gh.chmod(0o755)
+            run = subprocess.run(["python3", script, "checked", "a" * 40], capture_output=True,
+                                 env=dict(os.environ, PATH=f"{self.folder}:{os.environ['PATH']}"))
+            self.assertEqual(run.returncode, code, answer)
 
     def test_newest_reads_the_feed_testers_see(self):
         def github(tree, blob=None):
@@ -111,8 +126,7 @@ class Publication(unittest.TestCase):
             self.assertEqual(beta.next_version(marketing, tags), expected)
 
     def test_other_events_and_wrong_refs_cannot_publish(self):
-        self.queue_runs = b"0"
-        for key, value in [("GITHUB_EVENT_NAME", "push"), ("GITHUB_EVENT_NAME", "pull_request_target"),
+        for key, value in [("GITHUB_EVENT_NAME", "pull_request_target"),
                            ("GITHUB_EVENT_NAME", "pull_request"),
                            ("GITHUB_REF", "refs/heads/other"), ("GITHUB_REPOSITORY", "other/morse")]:
             with patch.dict(self.env, {key: value}), self.assertRaises(ValueError):
@@ -232,7 +246,7 @@ class Stable(unittest.TestCase):
         out = self.folder / "appcast.xml"
         release = release or dict(isDraft=False, isPrerelease=False, assets=[dict(name="Morse.dmg", size=3),
                                                                           dict(name="appcast.xml", size=9)])
-        def github(*args, payload=None, token=None):
+        def github(*args, payload=None):
             self.calls.append(args)
             if args[:3] == ("release", "view", "v0.4.0"):
                 if published is None:

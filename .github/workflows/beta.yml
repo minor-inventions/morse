@@ -15,8 +15,9 @@ permissions:
   actions: read # whether the merge queue's checks passed on the commit
 
 # One beta at a time; a newer one replaces one still waiting, so a burst of merges ships the
-# last. Only runs that can build join the line: a paused switch, or anything not on main of
-# this repository, gets a group of its own, so it never bumps a waiting beta.
+# last. A paused switch, or anything not on main of this repository, gets a group of its own,
+# so it never bumps a waiting beta. A push the queue didn't check (an admin's direct push)
+# still joins the line and ships nothing; `just beta` ships what it bumped.
 concurrency:
   group: >-
     ${{ (github.ref == 'refs/heads/main' && github.repository == 'minor-inventions/morse' &&
@@ -55,11 +56,15 @@ jobs:
             echo "Asked for: building main." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          if ! python3 scripts/beta_publish.py queue-checked "$CHECKED"; then
+          # 3: the checks didn't pass on it. Anything else, such as GitHub not answering, fails.
+          status=0
+          python3 scripts/beta_publish.py checked "$CHECKED" || status=$?
+          if (( status == 3 )); then
             echo "ship=false" >> "$GITHUB_OUTPUT"
             echo "beta: ${CHECKED:0:8} didn't pass the checks in the merge queue" | tee -a "$GITHUB_STEP_SUMMARY" >&2
             exit 0
           fi
+          (( status == 0 )) || exit "$status"
           git fetch --no-tags origin main
           # The beta testers are offered now, from the feed itself.
           last=$(python3 scripts/beta_publish.py newest)

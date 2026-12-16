@@ -3,8 +3,8 @@ release. A beta publishes from a run on main that was requested, or from a push 
 whose commit passed the checks in the merge queue; a stable release only from a requested one.
 
 `newest` prints the beta number testers are offered now (for scripts/beta-ship.sh),
-`beta-version` the version the next beta of HEAD gets, and `queue-checked <commit>` whether the
-merge queue's checks passed on that commit (exit status)."""
+`beta-version` the version the next beta of HEAD gets, and `checked <commit>` whether the
+checks passed on that commit (exit status)."""
 import base64
 from datetime import datetime, timezone
 import html
@@ -62,16 +62,17 @@ def require_requested_run():
         raise ValueError("Publishing requires a requested run on main")
 
 
-def queue_checked(commit, github=gh):
-    """Whether the checks passed in the merge queue on exactly this commit, which is the one
-    the queue then puts on main. The job's own token reads this repository's runs
-    (CHECKS_TOKEN), whatever token publishes."""
+def checked(commit, github=gh, token=None):
+    """Whether the checks passed on exactly this commit: in the merge queue, which then puts
+    that commit on main, or, for a commit from before the queue, on its push to main.
+    A failed read raises; it never looks like "not checked"."""
     if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
         return False
-    count = github("api", f"repos/minor-inventions/morse/actions/workflows/checks.yml/runs"
-                   f"?head_sha={commit}&event=merge_group&status=success", "--jq", ".total_count",
-                   token=os.getenv("CHECKS_TOKEN"))
-    return int(count.strip() or b"0") > 0
+    passed = github("api", f"repos/minor-inventions/morse/actions/workflows/checks.yml/runs"
+                    f"?head_sha={commit}&status=success", "--jq",
+                    '[.workflow_runs[] | select(.event == "merge_group" or .event == "push")] | length',
+                    token=token)
+    return int(passed) > 0
 
 
 def beta_run(github=gh):
@@ -82,7 +83,8 @@ def beta_run(github=gh):
         return False
     if event == "workflow_dispatch":
         return True
-    return event == "push" and queue_checked(os.getenv("GITHUB_SHA"), github)
+    # The job's own token reads this repository's runs, whatever token publishes.
+    return event == "push" and checked(os.getenv("GITHUB_SHA"), github, os.getenv("CHECKS_TOKEN"))
 
 
 def beta_feed(github):
@@ -293,9 +295,9 @@ if __name__ == "__main__":
     if mode in ("newest", "beta-version"):
         print((newest() or "") if mode == "newest" else beta_version())
         sys.exit()
-    if mode == "queue-checked":
+    if mode == "checked":  # checked <commit>: exits 0 if the checks passed on it, 3 if not
         commit, = args
-        sys.exit(0 if queue_checked(commit) else 1)
+        sys.exit(0 if checked(commit) else 3)
     if mode in ("verify", "publish"):
         name, = args
         count = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], text=True).strip()
