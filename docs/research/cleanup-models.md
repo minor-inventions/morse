@@ -14,7 +14,7 @@ None of these are comparable with each other: hardware, test sets and judges all
 | Qwen3.5 2B | 1.7 GB | 72.2 (Oct) | 96 |
 | Qwen3 4B Instruct 2507 | – | 80.3 (Dec) | 101 (Qwen3 4B) |
 | Granite 4 3B | – | 78.6 (Dec); 84.8 on chained self-corrections | – |
-| Gemma 4 E2B | – | 80.1 (Dec); 38.8 on chained self-corrections | – |
+| Gemma 4 E2B | 3.6 GB | 80.1 (Dec); 38.8 on chained self-corrections | – |
 | Gemma 4 E4B | 5.1 GB | 88.5 (Dec); 77.0 on chained self-corrections | – |
 
 - Scribe found thinking variants unusable unless thinking is off (all 75 Qwen3 4B replies
@@ -51,16 +51,18 @@ clean dictations, three `say` voices taking turns, through the real pipeline (Pa
 model, meaning checks). Accuracy is word accuracy against the clean target on the
 dictations the gate sent. `evals/prose.json` checks clean sentences come through unchanged.
 
-`qwen3.5-2b` and `gemma4-e4b` are pinned in `Packages/MorseKit/Sources/MorseSpeech/TextWeights.swift`
-for the eval only; the app neither offers nor downloads them. Both get Qwen3's
-instructions and worked examples, unchanged.
+`qwen3.5-2b`, `gemma4-e4b` and `gemma4-e2b` are pinned in
+`Packages/MorseKit/Sources/MorseSpeech/TextWeights.swift` for the eval only; the app neither
+offers nor downloads them. All three get Qwen3's instructions and worked examples, unchanged.
 
 Measured 2026-12-15 on a 10-core M1 Pro with 32 GB, macOS 27.2.1, release build. The Mac
 was not idle: other sessions kept the load average at 12–15 throughout, so times are under
 load. Two timed passes were run; the table is the second (p95 moved between passes, e.g.
 Qwen3 2,334 → 1,401 ms, Apple 1,143 → 838 ms). Peak memory is `/usr/bin/time -l`'s "peak
 memory footprint" for the whole `morse-eval` run (Parakeet, the cleanup model and the eval);
-Apple's model runs in a macOS process outside it.
+Apple's model runs in a macOS process outside it. Gemma 4 E2B was added on 2026-12-16, on
+the same Mac and the same way: the load average was 13 before its timed pass and 7 after,
+and up to 33 during the pass before it.
 
 | Model | Download | Sent | Pasted | Meaning guard | Unusable | Accuracy before → after | Cleanup median / p95 | `prose.json` | Peak memory |
 |---|---|---|---|---|---|---|---|---|---|
@@ -68,42 +70,47 @@ Apple's model runs in a macOS process outside it.
 | Qwen3 1.7B (Morse) | 0.93 GB | 14 of 40 | 14 | 0 | 0 | 65.4% → 65.4% | 500 / 1,401 ms | 0 of 15 sent, unchanged | 1.72 GB |
 | Qwen3.5 2B | 1.74 GB | 14 of 40 | 11 | 0 | 3 | 65.4% → 65.4% | 565 / 605 ms | 0 of 15 sent, unchanged | 2.10 GB |
 | Gemma 4 E4B | 5.18 GB | 14 of 40 | 10 | 0 | 3, and 1 past the 4 s limit | 65.4% → 76.1% | 1,532 / 1,724 ms | 0 of 15 sent, unchanged | 5.54 GB |
+| Gemma 4 E2B | 3.58 GB | 14 of 40 | 9 | 0 | 4, and 1 past the 4 s limit | 65.4% → 76.1% | 780 / 856 ms | 0 of 15 sent, unchanged | 3.77 GB |
 
 "Unusable" here is always Morse's local check (`CleanupGate.keepsLocalContent`) throwing a
 reply out; no model returned nothing. The rejected replies below were read in a third,
 untimed pass with a temporary print (not committed); it rejected the same prompts, except
-that Gemma answered `long-clean` within 4 s. `just eval --mine messy` was not run: this Mac
+that both Gemmas answered `long-clean` within 4 s. `just eval --mine messy` was not run: this Mac
 has no recordings from `just record-evals`.
 
 The nine self-corrections the gate sent. ✓ the reply was right and pasted; "right,
 rejected" the reply was the expected text and the local check threw it out; ✗ the
 correction was not made.
 
-| Prompt (as heard) | Apple | Qwen3 | Qwen3.5 | Gemma 4 |
-|---|---|---|---|---|
-| tuesday-no: "Tuesday. No, Wednesday at ten" | ✗ dropped only "No" (rejected) | ✗ | ✗ | ✓ |
-| scratch-that: "Monday. Scratch that. Book it for Tuesday" | right, rejected | ✗ | ✗ | right, rejected |
-| false-start: "I was going to, we should just rewrite the parser" | ✓ | ✗ | ✗ | ✓ |
-| i-mean: "Sarah. I mean Priya, she owns that page" | ✗ also dropped "she owns that page" (rejected) | ✗ | ✗ | right, rejected |
-| actually-correction: "five seconds actually ten seconds" | ✓ | ✗ | ✗ | ✓ |
-| sorry-correction: "the red folder sorry the blue folder" | ✗ "open the red folder open the blue folder" (rejected) | ✗ | ✗ | ✓ |
-| or-rather: "March or rather early April" | ✗ dropped only "rather" (rejected) | ✗ | ✗ | ✗ |
-| wait: "six wait make it seven" | ✓ | ✗ | ✗ | ✓ |
-| never-mind: "can you check the logs never mind I found it" | ✗ kept "can you check the logs" (rejected) | ✗ | ✗ kept "Can you check the logs?" (rejected) | ✗ |
+| Prompt (as heard) | Apple | Qwen3 | Qwen3.5 | Gemma 4 E4B | Gemma 4 E2B |
+|---|---|---|---|---|---|
+| tuesday-no: "Tuesday. No, Wednesday at ten" | ✗ dropped only "No" (rejected) | ✗ | ✗ | ✓ | ✓ |
+| scratch-that: "Monday. Scratch that. Book it for Tuesday" | right, rejected | ✗ | ✗ | right, rejected | right, rejected |
+| false-start: "I was going to, we should just rewrite the parser" | ✓ | ✗ | ✗ | ✓ | ✓ |
+| i-mean: "Sarah. I mean Priya, she owns that page" | ✗ also dropped "she owns that page" (rejected) | ✗ | ✗ | right, rejected | ✗ "Send it to Sarah. Priya owns that page." (rejected) |
+| actually-correction: "five seconds actually ten seconds" | ✓ | ✗ | ✗ | ✓ | ✓ |
+| sorry-correction: "the red folder sorry the blue folder" | ✗ "open the red folder open the blue folder" (rejected) | ✗ | ✗ | ✓ | ✓ |
+| or-rather: "March or rather early April" | ✗ dropped only "rather" (rejected) | ✗ | ✗ | ✗ | ✗ dropped only "rather" (rejected) |
+| wait: "six wait make it seven" | ✓ | ✗ | ✗ | ✓ | ✓ |
+| never-mind: "can you check the logs never mind I found it" | ✗ kept "can you check the logs" (rejected) | ✗ | ✗ kept "Can you check the logs?" (rejected) | ✗ | ✗ |
 
-The other messy prompts sent: `basically` kept its filler in all four. `ramble` was rejected
-for Apple (dropped only "okay so"), Qwen3.5 and Gemma (split it into sentences and dropped
-some "and"s); Qwen3 left it as it was. `um-ship` and `you-know` were already right word for
+The other messy prompts sent: `basically` kept its filler in all five. `ramble` was rejected
+for Apple (dropped only "okay so"), Qwen3.5 and both Gemmas (split it into sentences and
+dropped some "and"s); Qwen3 left it as it was. `um-ship` and `you-know` were already right word for
 word after Parakeet, apart from a stray comma; Apple's `you-know` reply also dropped "a lot"
 (rejected). On `long-clean`, the one clean dictation the gate sent for its length, Apple
 lowercased it and rewrote "on cutting" as "cut", Qwen3.5 wrapped its reply in
-`<transcript>` tags, and Gemma corrected Parakeet's "Chern" to "churn"; all three were
-rejected.
+`<transcript>` tags, and Gemma 4 E4B corrected Parakeet's "Chern" to "churn"; all three were
+rejected. Gemma 4 E2B ran past the 4 s limit on it in the timed pass; in the untimed pass it
+only added the capital.
 
 Gemma 4 E4B did best on this set: the right reply on 7 of 9 self-corrections and 76.1% word
 accuracy after cleanup, at about three times Qwen3's median time, with 5.6x its download and
-3.2x the run's peak memory. Qwen3 1.7B and Qwen3.5 2B changed no words in any reply they pasted, only
-capitals and punctuation, so word accuracy did not move. The local check threw out three
-replies that matched the expected text exactly (Gemma's `scratch-that` and `i-mean`, Apple's
-`scratch-that`). The meaning guard rejected nothing for any model, and the prose set never
-reached a model.
+3.2x the run's peak memory. Gemma 4 E2B came close: the right reply on 6 of 9 (it kept
+"Sarah" on `i-mean`, which the local check caught) and the same 76.1%, at about half E4B's
+median time, with 3.8x Qwen3's download and 2.2x its peak memory. Its times were taken a
+day later than the others', under a different load, so compare them loosely. Qwen3 1.7B and
+Qwen3.5 2B changed no words in any reply they pasted, only capitals and punctuation, so
+word accuracy did not move. The local check threw out four replies that matched the
+expected text exactly (`scratch-that` from Apple and both Gemmas, and E4B's `i-mean`). The
+meaning guard rejected nothing for any model, and the prose set never reached a model.
