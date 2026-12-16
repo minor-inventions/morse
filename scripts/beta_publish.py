@@ -297,6 +297,7 @@ if __name__ == "__main__":
         folder, name = args
         item = ET.fromstring(validate(Path(folder), name, beta_fields(name)[1])).find("./channel/item")
         print(item.find("enclosure").get(SPARKLE + "edSignature"), item.findtext(SPARKLE + "minimumSystemVersion") or "")
+        sys.exit()
     elif mode == "stable-feed":  # stable-feed <beta appcast> <beta> <notes file>: prints it, unsigned
         feed, name, notes = args
         sys.stdout.buffer.write(stable_feed(Path(feed).read_bytes(), beta_fields(name)[0], Path(notes).read_text()))
