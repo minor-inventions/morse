@@ -35,8 +35,8 @@ anywhere but your own Mac, over SSH.
 
 A check host only runs checks. Betas build on GitHub's hosted runner, not on any Mac of
 ours (ADR 0073), and GitHub runs the unsigned check on every pull request too
-(`.github/workflows/checks.yml`). The signed check the pre-push hook runs is still this
-one.
+(`.github/workflows/checks.yml`). The check the pre-push hook runs is still this one:
+signed, or unsigned in a clone set up with `just setup --unsigned` (ADR 0079).
 
 ## Setting one up
 

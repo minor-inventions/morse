@@ -247,7 +247,8 @@ Also: **diagnosing-bugs** (reproduce first, then fix), **run-morse** (build, lau
 sessions). Most of these come from mattpocock/skills (MIT) and get adapted to Morse.
 
 Guardrails: a Claude Code hook blocks force-push and other destructive git commands, and
-`just check` must pass before every push: a pre-push hook runs it (`just setup`).
+`just check` must pass before every push: a pre-push hook runs it (`just setup`; unsigned
+without Savi's signing identity, ADR 0079).
 
 ## License: MIT (needs Savi)
 
