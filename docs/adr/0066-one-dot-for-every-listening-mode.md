@@ -8,7 +8,7 @@ area: [ui, brand]
 supersedes: [0037, 0065]
 extends: [0011, 0031, 0061]
 related: [0040]
-code: [Packages/MorseKit/Sources/MorsePipeline/Route.swift, Packages/MorseKit/Sources/MorseKeys/, App/KeyMonitor.swift, App/KeysSettings.swift, App/AppModel/AppModel+Wake.swift, App/AppModel/AppModel+Keys.swift, docs/research/invocation.md, App/PillView.swift, App/VoiceFace.swift, App/PillPanel.swift, App/PillSurface.swift, App/AppModel/AppModel+Pill.swift, Packages/MorseKit/Sources/MorseCore/Pill.swift, Packages/MorseKit/Sources/MorseCore/PillMotion.swift, Packages/MorseKit/Sources/MorseVoice/Speaker.swift, App/Look.swift, App/LookParts.swift, App/HomeView.swift, docs/design/system.md]
+code: [Packages/MorseKit/Sources/MorsePipeline/Route.swift, Packages/MorseKit/Sources/MorseKeys/, App/KeyMonitor.swift, App/KeysSettings.swift, App/AppModel/AppModel+Wake.swift, App/AppModel/AppModel+Keys.swift, App/PillView.swift, App/VoiceFace.swift, App/PillPanel.swift, App/PillSurface.swift, App/AppModel/AppModel+Pill.swift, Packages/MorseKit/Sources/MorseCore/Pill.swift, Packages/MorseKit/Sources/MorseCore/PillMotion.swift, Packages/MorseKit/Sources/MorseVoice/Speaker.swift, App/Look.swift, App/LookParts.swift, App/HomeView.swift, docs/design/system.md]
 ---
 
 # 66. One dot for every listening mode

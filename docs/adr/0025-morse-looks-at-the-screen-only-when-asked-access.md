@@ -6,7 +6,7 @@ area: [privacy, permissions, network, ui]
 supersedes: []
 extends: [0013, 0016, 0017]
 related: [0011, 0023, 0024, 0026]
-code: [Packages/MorseKit/Sources/MorseContext/ScreenReader.swift, Packages/MorseKit/Sources/MorseContext/ScreenPrivacy.swift, Packages/MorseKit/Sources/MorseContext/ScreenPicture.swift, Packages/MorseKit/Sources/MorseCore/Screen.swift, docs/research/assistant.md, research/assistant/ax-walk/, research/assistant/ocr/, research/assistant/notes/screen-and-overlay.md]
+code: [Packages/MorseKit/Sources/MorseContext/ScreenReader.swift, Packages/MorseKit/Sources/MorseContext/ScreenPrivacy.swift, Packages/MorseKit/Sources/MorseContext/ScreenPicture.swift, Packages/MorseKit/Sources/MorseCore/Screen.swift, docs/research/assistant.md]
 note: "Savi, 2026-12-09: calls 1-3 as recommended (text on screen by default, a picture only when turned on; the front window; the screen with every question). Built in v1; the looking state reuses the pill and mark until the concept-loop."
 ---
 

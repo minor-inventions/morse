@@ -6,7 +6,7 @@ area: [network, privacy, dependencies, performance]
 supersedes: []
 extends: [0003, 0008, 0013]
 related: [0009, 0023, 0025, 0027]
-code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseModels/AssistantStream.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/OpenAICompatibleAssistant.swift, Packages/MorseKit/Sources/MorseModels/AnthropicAssistant.swift, docs/research/assistant.md, research/assistant/bench_vlm.py, research/assistant/apple-model/, research/assistant/notes/brain.md]
+code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseModels/AssistantStream.swift, Packages/MorseKit/Sources/MorseModels/AssistantSettings.swift, Packages/MorseKit/Sources/MorseModels/OpenAICompatibleAssistant.swift, Packages/MorseKit/Sources/MorseModels/AnthropicAssistant.swift, docs/research/assistant.md]
 note: "Savi, 2026-12-09: cascaded; OpenAI-compatible and Anthropic adapters; a local server rather than in-process; assistant turns in history. Built in v1, without Apple's on-device model."
 ---
 

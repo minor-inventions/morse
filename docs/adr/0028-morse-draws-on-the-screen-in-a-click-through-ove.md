@@ -6,7 +6,7 @@ area: [ui, brand, privacy]
 supersedes: []
 extends: [0004, 0011]
 related: [0023, 0025, 0027]
-code: [Packages/MorseKit/Sources/MorseOverlay/, Packages/MorseKit/Sources/MorseAgent/MarkedSentences.swift, Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift, Packages/MorseKit/Sources/morse-marks/, App/AppModel/AppModel+Assistant.swift, docs/design/marks.md, docs/research/assistant.md, research/assistant/overlay/]
+code: [Packages/MorseKit/Sources/MorseOverlay/, Packages/MorseKit/Sources/MorseAgent/MarkedSentences.swift, Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift, Packages/MorseKit/Sources/morse-marks/, App/AppModel/AppModel+Assistant.swift, docs/design/marks.md, docs/research/assistant.md]
 note: "Accepted for v2 (pointing) on 2026-12-09: Savi took calls 3 and 4 as recommended and left the look to the CTO. The whiteboard's details stay open for v3."
 ---
 

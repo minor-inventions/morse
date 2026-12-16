@@ -7,13 +7,13 @@ area: [pipeline, ui, privacy]
 supersedes: [0024]
 extends: [0020, 0035]
 related: [0018, 0023, 0031]
-code: [Packages/MorseKit/Sources/MorsePipeline/Route.swift, Packages/MorseKit/Sources/MorseKeys/, App/KeyMonitor.swift, App/KeysSettings.swift, App/AppModel/AppModel+Wake.swift, App/AppModel/AppModel+Keys.swift, docs/research/invocation.md]
+code: [Packages/MorseKit/Sources/MorsePipeline/Route.swift, Packages/MorseKit/Sources/MorseKeys/, App/KeyMonitor.swift, App/KeysSettings.swift, App/AppModel/AppModel+Wake.swift, App/AppModel/AppModel+Keys.swift]
 note: "Savi accepted on 2026-12-09, all six calls as recommended, with one change: no one-time pill hint for the assistant key (minimal UI); the Assistant page names the key instead. Built in this PR."
 ---
 
 # 37. The wake word is the assistant's, and each action has its own key the user sets
 
-Research: [`docs/research/invocation.md`](../research/invocation.md).
+Research: [`docs/research/invocation.md`](https://github.com/minor-inventions/morse/blob/e83d904/docs/research/invocation.md).
 
 **Context.** ADR 0024 routes a woken request by its first word ("ask", "type") and, failing
 that, by what's focused: a text field means dictation, nothing focused means a question. So

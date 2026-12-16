@@ -8,7 +8,7 @@ area: [ui, pipeline]
 supersedes: []
 extends: [0028, 0023]
 related: [0032, 0031, 0026]
-code: [Packages/MorseKit/Sources/MorseOverlay/Visual.swift, Packages/MorseKit/Sources/MorseOverlay/Board.swift, Packages/MorseKit/Sources/MorseOverlay/BoardLayout.swift, Packages/MorseKit/Sources/MorseOverlay/BoardPainter.swift, Packages/MorseKit/Sources/MorseOverlay/BoardPieces.swift, Packages/MorseKit/Sources/MorseOverlay/BoardStyle.swift, Packages/MorseKit/Sources/MorseOverlay/OverlayBoard.swift, Packages/MorseKit/Sources/MorseOverlay/Page.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, Packages/MorseKit/Sources/MorseOverlay/PageSplitter.swift, Packages/MorseKit/Sources/MorseOverlay/OverlayPage.swift, Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift, Packages/MorseKit/Sources/MorseModels/Assistant.swift, docs/design/board.md, research/assistant/visuals/, docs/research/assistant-visuals.md]
+code: [Packages/MorseKit/Sources/MorseOverlay/Visual.swift, Packages/MorseKit/Sources/MorseOverlay/Board.swift, Packages/MorseKit/Sources/MorseOverlay/BoardLayout.swift, Packages/MorseKit/Sources/MorseOverlay/BoardPainter.swift, Packages/MorseKit/Sources/MorseOverlay/BoardPieces.swift, Packages/MorseKit/Sources/MorseOverlay/BoardStyle.swift, Packages/MorseKit/Sources/MorseOverlay/OverlayBoard.swift, Packages/MorseKit/Sources/MorseOverlay/Page.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, Packages/MorseKit/Sources/MorseOverlay/PageSplitter.swift, Packages/MorseKit/Sources/MorseOverlay/OverlayPage.swift, Packages/MorseKit/Sources/MorseAgent/AssistantTurn.swift, Packages/MorseKit/Sources/MorseModels/Assistant.swift, docs/design/board.md]
 ---
 
 # 36. Morse draws new pictures on a board of its own, from a small catalog the brain fills in as it speaks
@@ -17,7 +17,7 @@ code: [Packages/MorseKit/Sources/MorseOverlay/Visual.swift, Packages/MorseKit/So
 assistant to draw something new when the screen has nothing useful or the question is about
 an idea: how something works, a comparison, a timeline, a few numbers. ADR 0028 reserved
 `[[node]]` and `[[edge]]` for this and left it to v3. The research
-([`docs/research/assistant-visuals.md`](../research/assistant-visuals.md)) built three ways
+([`docs/research/assistant-visuals.md`](https://github.com/minor-inventions/morse/blob/e83d904/docs/research/assistant-visuals.md)) built three ways
 and ran them on 30 questions with two local models (Qwen3.5-4B and Qwen3-VL-8B):
 
 - **Board:** inline tags from a catalog of four kinds (flow, timeline, table, bars), one piece

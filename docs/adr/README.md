@@ -4,7 +4,7 @@ One file per decision, numbered, in this folder. An ADR records a choice that wo
 expensive to undo or that a future session could undo by accident without knowing why it
 was made. Accepted ADRs are binding: if a change you're making contradicts one, stop and
 propose a new ADR instead of working around it. The research behind these rules, with
-sources, is in [`docs/research/adr-practice.md`](../research/adr-practice.md).
+sources, is in [`docs/research/adr-practice.md`](https://github.com/minor-inventions/morse/blob/e83d904/docs/research/adr-practice.md).
 
 `scripts/adr-check.sh` (part of `just check`) holds the format, the links and the index
 below to these rules. `scripts/adr-new.sh "<decision>"` starts a new one.
