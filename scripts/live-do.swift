@@ -78,7 +78,7 @@ var end = Int(buffer.frameLength)
 while end > 0 && abs(samples[end - 1]) < 0.003 { end -= 1 }
 buffer.frameLength = AVAudioFrameCount(end)
 try AVAudioFile(forWriting: clip, settings: file.processingFormat.settings).write(from: buffer)
-let seconds = Double(end) / 48_000
+let seconds = Double(end) / file.processingFormat.sampleRate
 
 // Morse, in live-test mode, once its speech model is ready.
 shell("/usr/bin/pkill", ["-x", "Morse"])
@@ -130,6 +130,7 @@ while ending == nil, Date() < deadline {
     }
     ending = morseLog(containing: "request ended", since: started).last
 }
+for line in morseLog(containing: "key up: held", since: started) { print(line) }
 for line in morseLog(containing: "key release to first step", since: started) { print(line) }
 if escape, !escaped { print("No countdown started.") }
 print(ending ?? "The request didn't end within \(wait) s.")

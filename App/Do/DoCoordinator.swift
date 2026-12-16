@@ -18,6 +18,7 @@ final class DoCoordinator {
     @ObservationIgnored private lazy var panel = DoPanel(session: session)
     @ObservationIgnored private let mic = DoMicrophone()
     @ObservationIgnored private var keyHeld = false
+    @ObservationIgnored private var pressed = ContinuousClock.now
     @ObservationIgnored private var released = ContinuousClock.now
     @ObservationIgnored private var input: (any InputDriver)?
     @ObservationIgnored private var takeover: [Any] = []
@@ -55,11 +56,15 @@ final class DoCoordinator {
         if down {
             guard !keyHeld else { return }
             keyHeld = true
+            pressed = .now
+            log.info("key down")
             listen()
         } else {
             guard keyHeld else { return }
             keyHeld = false
             released = .now
+            let ms = Int(((released - pressed) / .milliseconds(1)).rounded())
+            log.info("key up: held \(ms, privacy: .public) ms")
             mic.finish()
         }
     }
