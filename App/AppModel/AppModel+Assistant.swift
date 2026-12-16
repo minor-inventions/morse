@@ -51,7 +51,7 @@ extension AppModel {
         refreshKeyFeedback()
     }
 
-    /// A question is coming (the assistant key, or "ask" heard while the user talks): start
+    /// A question is coming (the assistant key, or a take switched to a question): start
     /// looking at the screen and open the connection to the brain now, so neither waits
     /// until they stop. The look keeps the private-screen checks (`ScreenPrivacy`), and `ask` checks again.
     func prepareToAnswer() {

@@ -311,8 +311,7 @@ A question asked hands-free (⌥⇧Space tapped) doesn't wait out the 2-second p
 finished question, Morse answers after half a second of quiet. A question that trails off
 ("and um…") still gets the full 2 seconds. Antigravity, Codex and Claude Code wait for
 the finished question. Antigravity and Claude Code skip the screen. Codex receives
-the front window’s text and, if enabled, a picture. For other providers, once Morse
-hears "ask", it reads the screen and
+the front window’s text and, if enabled, a picture. For other providers, once you press ⌥⇧Space, Morse reads the screen and
 opens the connection to your cloud brain while you're still talking, and it starts speaking
 at the answer's first comma. The question itself goes to the brain in the pause where it was
 heard finished, about 0.3 s before the turn ends; if you keep talking, that request is

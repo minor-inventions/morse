@@ -48,7 +48,7 @@ func detect(endings: [Ending], voices: [String]) async throws -> [Scored] {
         var score = Scored(ending: ending)
         for clip in finished {
             let heard = try await listen(
-                clip.samples, start: 0, key: "f\(clip.voice)\(clip.id)", ending: ending, judge: judge)
+                clip.samples, start: keyTap, key: "f\(clip.voice)\(clip.id)", ending: ending, judge: judge)
             score.finishedDelays.append(heard.end - heard.lastSpeech)
             score.wasted += heard.wasted
             score.turns += 1
@@ -56,7 +56,7 @@ func detect(endings: [Ending], voices: [String]) async throws -> [Scored] {
         for clip in paused {
             guard let rest = clip.restStarts else { continue }
             let key = "p\(clip.voice)\(clip.id)\(clip.innerPause!)"
-            let heard = try await listen(clip.samples, start: 0, key: key, ending: ending, judge: judge)
+            let heard = try await listen(clip.samples, start: keyTap, key: key, ending: ending, judge: judge)
             score.pausedTotal += 1
             score.wasted += heard.wasted
             score.turns += 1
@@ -75,7 +75,7 @@ func detect(endings: [Ending], voices: [String]) async throws -> [Scored] {
                 Audio.loudness(Array(samples[$0..<min(samples.count, $0 + step)])) >= speaking
             }
             guard let lastLoud = loud.last else { continue }
-            let heard = try await listen(samples, start: 0, key: "l\(id)", ending: ending, judge: judge)
+            let heard = try await listen(samples, start: keyTap, key: "l\(id)", ending: ending, judge: judge)
             score.libriTotal += 1
             score.wasted += heard.wasted
             score.turns += 1

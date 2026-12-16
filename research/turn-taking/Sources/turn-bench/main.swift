@@ -22,9 +22,10 @@ case "probe":
     for clip in try finishedClips(voices: Array(voices.prefix(2))).prefix(6)
         + pausedClips(voices: Array(voices.prefix(2)), pauses: [1.4]).prefix(8)
     {
-        print("\(clip.voice) \(clip.id) inner \(clip.innerPause ?? 0) rest at \(Double(clip.restStarts ?? 0) / Double(rate))")
+        let rest = Double((clip.restStarts ?? keyTap) - keyTap) / Double(rate)
+        print("\(clip.voice) \(clip.id) inner \(clip.innerPause ?? 0) rest at \(rest)")
         _ = try await listen(
-            clip.samples, start: 0, key: clip.id + clip.voice, ending: Ending(threshold: 0.99, finishedPause: 0.5),
+            clip.samples, start: keyTap, key: clip.id + clip.voice, ending: Ending(threshold: 0.99, finishedPause: 0.5),
             judge: judge)
     }
 case "detect-fixed":

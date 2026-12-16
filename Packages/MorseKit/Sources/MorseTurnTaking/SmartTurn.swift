@@ -73,9 +73,10 @@ public final class SmartTurn: TurnDetector, @unchecked Sendable {
         }
     }
 
-    /// The CPU provider on one thread that never spins while it waits: ONNX Runtime's
-    /// defaults (a thread per core, spinning between steps) cost about 35% of a core in real
-    /// time here, against about 2% on one thread.
+    /// The CPU provider on one thread that never spins while it waits. ONNX Runtime's
+    /// defaults (a thread per core, spinning between steps) cost the wake word's small model
+    /// about 35% of a core in real time, against about 2% on one thread
+    /// (docs/research/wake-word.md); Smart Turn wasn't measured apart.
     private static func options() throws -> ORTSessionOptions {
         let options = try ORTSessionOptions()
         // ONNX Runtime 1.27.0 on arm64 runs batch-1 convolutions through KleidiAI kernels that

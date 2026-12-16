@@ -4,8 +4,8 @@ import MorseCore
 import MorseModels
 import MorsePipeline
 import MorseSpeech
-import MorseVoice
 import MorseTurnTaking
+import MorseVoice
 
 // `turn-bench turns`: a whole turn, stage by stage, before and after each change. Real:
 // `DictationEnd`, Smart Turn, Parakeet, the sentence cutter,
@@ -82,12 +82,12 @@ func turns(voices: [String]) async throws {
     var speakerTimes: [Double] = []
     var ids: [String] = []
     for (n, clip) in clips.enumerated() {
-        let recordingStart = 0
+        let recordingStart = keyTap
         let answer = answers[n % answers.count]
         func cut(_ from: Int, _ to: Int) -> [Float] { Array(clip.samples[from..<min(to, clip.samples.count)]) }
         // Real transcription times, once per clip.
-        let today = try await listen(clip.samples, start: 0, key: "t\(n)", ending: .today, judge: nil)
-        let quick = try await listen(clip.samples, start: 0, key: "q\(n)", ending: ending, judge: judge)
+        let today = try await listen(clip.samples, start: keyTap, key: "t\(n)", ending: .today, judge: nil)
+        let quick = try await listen(clip.samples, start: keyTap, key: "q\(n)", ending: ending, judge: judge)
         func transcribe(_ samples: [Float]) async throws -> (String, Double) {
             let started = ContinuousClock.now
             let text = try await speech.transcribe(samples)

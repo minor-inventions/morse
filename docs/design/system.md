@@ -96,7 +96,6 @@ voice pill. Keep all other surfaces quiet, including other glass overlays.
 | You ask a question | The Ask shortcut and dictation share the same meter. | Off |
 | Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. | Off |
 | Morse speaks | Three bars inside a chat bubble follow the reply. Esc stops the answer. | On |
-| Morse listens for a follow-up | Dimmed companion and live bars while the microphone is open. | Off |
 | Text lands | Briefly brighten the mark inside the capsule. | Off |
 | Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. | Off |
 
@@ -123,8 +122,7 @@ unless it performs an action.
 - Start at the first playback event. Keep the rim steady through pauses between
   sentences in the same reply. Release it on completion, cancellation, failure or
   interruption. The next listening or waiting state must never inherit it.
-- Read dictation, question and playback levels 20 times a second. Dimmed follow-up
-  bars sample 10 times a second. Silence settles the bars. Volume changes only their height. Keep the glass still.
+- Read dictation, question and playback levels 20 times a second. Silence settles the bars. Volume changes only their height. Keep the glass still.
 - Use `Look.voiceGlow` on two concentric capsule strokes. The outer stroke is
   6 pt at 65% opacity with 4 pt blur. The inner is 2 pt at 80% with 2 pt blur.
   Keep the 8 pt shadow allowance. Check the ends and lower edge for clipping.

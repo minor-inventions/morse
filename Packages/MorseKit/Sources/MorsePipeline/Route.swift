@@ -22,7 +22,7 @@ public enum Route: Sendable, Equatable {
         public var asks: Bool { self != .dictationKey }
     }
 
-    /// `heard`: the transcript, with its edges already cut (`SpokenEdges`).
+    /// `heard`: the transcript.
     public static func decide(start: Start, heard: String) -> Route {
         start.asks ? .ask(heard) : .dictate(heard)
     }

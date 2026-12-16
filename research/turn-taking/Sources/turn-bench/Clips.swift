@@ -114,7 +114,11 @@ struct Clip {
     var question: String
 }
 
-/// The question with a second of room before and three after: the key is tapped at the start.
+/// Where the assistant's key is tapped in a clip: 0.3 s before the speech, after 0.7 s of room
+/// to measure.
+let keyTap = rate - Int(0.3 * Double(rate))
+
+/// The question with a second of room before and three after.
 func clip(_ text: String, voice: String) throws -> [Float] {
     let speech = try say(text, voice: voice)
     let padded = [Float](repeating: 0, count: rate) + speech + [Float](repeating: 0, count: 3 * rate)

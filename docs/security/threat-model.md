@@ -585,8 +585,7 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   reply quoting the key can't reach a log or the screen (`FishAudioVoiceTests`). If Fish
   fails, this Mac's voice finishes the answer; a hostile Fish could only speak wrong audio.
 - *Starting early*. Once Morse knows a question is coming (the assistant key
-  down, or "ask" heard in a transcript made on this Mac while the user is still talking),
-  it reads the screen then rather than after the end, with the same secure-input and password checks, and
+  down, or the assistant's key pressed to switch a take to a question), it reads the screen then rather than after the end, with the same secure-input and password checks, and
   checks them again before anything is sent. For an OpenAI or Anthropic API key it also
   sends one `HEAD` to the provider's root (`MorseModels/Warmup.swift`) to open the
   connection over HTTPS without a key, question, screen or cookie. ChatGPT plan and

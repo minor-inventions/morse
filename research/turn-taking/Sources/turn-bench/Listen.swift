@@ -108,13 +108,16 @@ func background(_ samples: [Float], before end: Int) -> Float {
 }
 
 /// Listens to `samples` from `start` (a sample index: the assistant's key tapped) the way the
-/// app does, until the end. After a key the app measures no room, so neither does this.
+/// app does, until the end. Unlike the app after a key, it measures the room before `start`,
+/// so each ending's quietest-slice floor (`Ending.floor`) takes effect; the app keeps
+/// `Audio.quiet` then.
 func listen(_ samples: [Float], start: Int, key: String, ending: Ending, judge: Judge?) async throws -> Listened {
     let step = rate / 10
     let started = Double(start) / Double(rate)
     let recordingStart = start
     var end = DictationEnd(
-        started: started, judging: ending.threshold != nil, finishedPause: ending.finishedPause, floor: ending.floor)
+        started: started, background: background(samples, before: start), judging: ending.threshold != nil,
+        finishedPause: ending.finishedPause, floor: ending.floor)
     var result = Listened(start: started, lastSpeech: started, end: Double(samples.count) / Double(rate))
     var pending: (pause: Int, complete: Bool, at: Double)?
     var finishedAt: Double?

@@ -8,7 +8,11 @@ prompts, no brain calls, nothing of Savi's sent anywhere.
 
 Until 2026-12-16 the bench replayed questions started by a wake word, so every result below
 dated before then began each turn just after the wake phrase was heard. Morse dropped the
-wake word that day; the bench now starts each turn where the key would be tapped.
+wake word that day; the bench now starts each turn where the assistant's key would be tapped,
+0.3 s before the speech, and still measures the room before it, so the quietest-slice floors
+it sweeps take effect (after a key the app itself keeps `Audio.quiet`). Questions recorded
+for `mine` before that date start with the old wake phrase; it only adds speech before the
+question.
 
 ```bash
 cd research/turn-taking

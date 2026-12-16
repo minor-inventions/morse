@@ -70,7 +70,7 @@ extension AppModel {
         let interrupted: Bool
         let trial: PauseDictation?
         let transcript: Task<String?, Never>?
-        let after: AfterPhrase?
+        let levels: TakeLevels?
     }
 
     func processNext() {

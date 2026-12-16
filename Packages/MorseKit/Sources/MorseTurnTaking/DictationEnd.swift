@@ -21,7 +21,7 @@ public struct DictationEnd: Sendable {
         /// whether it's a question, so the assistant can start looking. Once per dictation,
         /// and only with `judging` on.
         case peek
-        /// It's over. `SpokenEdges` cuts the "done" only if `said` ended it.
+        /// It's over.
         case finish
     }
 
@@ -164,6 +164,6 @@ public struct DictationEnd: Sendable {
         guard pause == pauses, checked else { return nil }
         let words = text.split(whereSeparator: \.isWhitespace)
         guard words.count == 1, let word = words.first else { return nil }
-        return SpokenEdges.bare(String(word)) == SpokenEdges.done ? .finish : nil
+        return SpokenWord.bare(String(word)) == SpokenWord.done ? .finish : nil
     }
 }

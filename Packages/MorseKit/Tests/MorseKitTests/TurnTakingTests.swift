@@ -320,16 +320,12 @@ private struct Untouchable: SpeechToText {
     @Test("The question asked early from a pause's transcript is the one the pipeline asks")
     func sameQuestion() async throws {
         let pipeline = Pipeline(speech: Untouchable())
-        let edges = SpokenEdges(endWord: SpokenEdges.done)
         let routing = Routing(start: .assistantKey)
-        let heard = "What's this error, done?"
-        let early = pipeline.route(heard, place: .prose, edges: edges, routing: routing)
+        let heard = "Ask if the job is done?"
+        let early = pipeline.route(heard, place: .prose, routing: routing)
         let result = try await pipeline.run(
-            testTone, context: Context(), mode: .dictate, edges: edges, routing: routing, transcript: heard)
-        guard case .ask(let question) = early else {
-            Issue.record("not a question")
-            return
-        }
-        #expect(result.outcome == .ask(question))
+            testTone, context: Context(), mode: .dictate, routing: routing, transcript: heard)
+        #expect(early == .ask(heard))
+        #expect(result.outcome == .ask(heard))
     }
 }

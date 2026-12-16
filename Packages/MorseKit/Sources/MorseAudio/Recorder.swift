@@ -135,10 +135,13 @@ public final class Recorder: @unchecked Sendable {
         return take.withLock { $0.samples.count <= limit ? $0.samples : nil }
     }
 
-    /// Three seconds without frames (`MicHealth`). Quiet frames
+    /// How long without frames a recording counts as stalled.
+    static let stalledAfter = 3.0
+
+    /// `stalledAfter` without frames. Quiet frames
     /// still advance the clock, even when every sample is exactly zero.
     public var isStalled: Bool {
-        take.withLock { $0.missingSeconds(at: mach_absolute_time()) >= MicHealth.deadAfter }
+        take.withLock { $0.missingSeconds(at: mach_absolute_time()) >= Self.stalledAfter }
     }
 
     /// For callers that only need the samples, including discarding a cancelled take.

@@ -88,7 +88,7 @@ extension AppModel {
             return
         }
         let routing = Routing(start: start)
-        guard case .ask(let question) = pipeline.route(heard, place: place, edges: nil, routing: routing),
+        guard case .ask(let question) = pipeline.route(heard, place: place, routing: routing),
             !question.isEmpty, !passwordShowing(), let model = try? assistant.makeAssistant()
         else { return }
         if screen == nil { startLooking() }

@@ -1,15 +1,10 @@
-import AVFoundation
 import Foundation
 import Testing
 
-@testable import MorseAudio
 @testable import MorseCore
-@testable import MorsePipeline
 @testable import MorseTurnTaking
 
-// A hands-free take: the ending rules, and the "done" cut from its text.
-
-// MARK: - Ending
+// When a hands-free take ends.
 
 @Suite struct DictationEndTests {
     /// Feeds 100 ms slices from `from` to `to`, all at one loudness; returns the first action.
@@ -107,44 +102,5 @@ import Testing
             if end.heard(loudness: 0.03, at: Double(step) / 10) == .finish { finished = Double(step) / 10; break }
         }
         #expect(finished.map { abs($0 - 4.0) < 0.05 } == true)
-    }
-}
-
-// MARK: - Text
-
-@Suite struct SpokenEdgesTests {
-    let edges = SpokenEdges(endWord: SpokenEdges.done)
-
-    @Test(
-        "\"done\" is cut from the end",
-        arguments: [
-            ("Send it to Bob, done.", "Send it to Bob."),
-            ("Send it to Bob done.", "Send it to Bob."),
-            ("Send it to Bob. Done.", "Send it to Bob."),
-            ("Done.", ""),
-            ("open the file", "open the file"),
-            ("The job is done now.", "The job is done now."),
-            ("I'm done", "I'm"),
-        ])
-    func cuts(said: String, pasted: String) {
-        #expect(edges.apply(to: said) == pasted)
-    }
-
-    @Test("After the key ended it, a closing \"done\" was meant and stays")
-    func keyEnded() {
-        #expect(SpokenEdges().apply(to: "Mark it as done.") == "Mark it as done.")
-    }
-
-    @Test("Text with nothing to cut comes back exactly as it was")
-    func untouched() {
-        let text = "3 + 4  =  7 — right?"
-        #expect(edges.apply(to: text) == text)
-    }
-
-    @Test("The pipeline cuts the edges before spelling, rules and cleanup")
-    func pipeline() async throws {
-        let pipeline = Pipeline(speech: FixedSpeech(text: "Run just check, done."))
-        let result = try await pipeline.run(testTone, context: Context(), mode: .dictate, edges: edges)
-        #expect(result.outcome == .paste("Run just check."))
     }
 }

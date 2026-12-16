@@ -5,6 +5,7 @@ import MorseAudio
 import MorseContext
 import MorseCore
 import MorsePipeline
+import MorseTurnTaking
 
 /// One dictation: open the mic, look up what's in front, close the mic, transcribe.
 extension AppModel {
@@ -187,18 +188,18 @@ extension AppModel {
             if dictating, stalled || interrupted {
                 recording = Recording(
                     take: job, samples: Audio.trimmingQuietEnd(heard), interrupted: true,
-                    trial: nil, transcript: nil, after: nil)
+                    trial: nil, transcript: nil, levels: nil)
             } else if let trial {
                 // The trial rechecks the whole flushed recording before trimming.
                 recording = Recording(
                     take: job, samples: heard, interrupted: false,
-                    trial: trial, transcript: nil, after: AfterPhrase(heard, start: 0))
+                    trial: trial, transcript: nil, levels: TakeLevels(heard))
             } else {
                 let final = AheadTranscript.finalAudio(
                     heard, ahead: ahead, take: take, pause: pause, trimQuiet: trimQuiet, trace: trace)
                 recording = Recording(
                     take: job, samples: final.samples, interrupted: false,
-                    trial: nil, transcript: final.transcript, after: AfterPhrase(heard, start: 0))
+                    trial: nil, transcript: final.transcript, levels: TakeLevels(heard))
             }
             let hop = ContinuousClock.now
             DispatchQueue.main.async {
@@ -300,12 +301,12 @@ extension AppModel {
     }
 
     /// A take that ended with nothing pasted and nothing asked: why, and how loud the
-    /// recording was after the phrase. A reason and levels only.
+    /// recording was. A reason and levels only.
     func logUnanswered(_ recording: Recording, silence: Bool) {
-        let after = recording.after
-        let why = Unanswered.reason(silence: silence, after: after, nothingSaid: recording.take.nothingSaid)
+        let why = Unanswered.reason(
+            silence: silence, levels: recording.levels, nothingSaid: recording.take.nothingSaid)
         let kind = recording.take.start.asks ? "question" : "dictation"
-        let levels = after?.summary ?? "no levels"
+        let levels = recording.levels?.summary ?? "no levels"
         log.info(
             "\(kind, privacy: .public): nothing came of it (\(why.rawValue, privacy: .public)); \(levels, privacy: .public)"
         )

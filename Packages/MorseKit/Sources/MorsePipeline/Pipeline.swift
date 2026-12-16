@@ -197,12 +197,11 @@ public struct Pipeline: Sendable {
 
     /// What `run` does with a transcript before the text stages: the engine's own way of
     /// writing made Morse's ("2 minutes" → "two minutes", so every later stage sees what
-    /// Parakeet would have written), the spoken edges cut, then dictation or a question
+    /// Parakeet would have written), then dictation or a question
     /// (`Route`; without `routing`, always dictation). A question asked early, in the pause,
     /// is the one `run` would ask from the same transcript.
-    public func route(_ said: String, place: Place, edges: SpokenEdges?, routing: Routing?) -> Route {
-        let styled = speech.style.rules.isEmpty ? said : speech.style.apply(said, in: place).text
-        let heard = edges?.apply(to: styled) ?? styled
+    public func route(_ said: String, place: Place, routing: Routing?) -> Route {
+        let heard = speech.style.rules.isEmpty ? said : speech.style.apply(said, in: place).text
         guard let routing else { return .dictate(heard) }
         return Route.decide(start: routing.start, heard: heard)
     }
@@ -212,24 +211,23 @@ public struct Pipeline: Sendable {
 
     /// Runs without preparation. The matcher is built on demand when the text stage needs it.
     public func run(
-        _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil, edges: SpokenEdges? = nil,
+        _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil,
         routing: Routing? = nil, transcript: String? = nil, cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         try await run(
-            samples, prepared: PreparedContext(context), mode: mode, trace: trace, edges: edges,
+            samples, prepared: PreparedContext(context), mode: mode, trace: trace,
             routing: routing, transcript: transcript, cleaningStarted: cleaningStarted)
     }
 
     /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
     /// gets a span for each stage.
     /// `cleaningStarted` is called once, as the text goes to the cleanup model.
-    /// `edges`: what a hands-free take cuts off its own text, before any other stage.
     /// `routing`: whether this may be a question for the assistant; a question comes back as
     /// `.ask`, straight after transcribing, and goes through no text stage and no cleanup.
     /// `transcript`: what `transcribe(_:context:)` already heard in these samples (all their
     /// speech, less some quiet at the end), used in place of transcribing them again.
     public func run(
-        _ samples: [Float], prepared: PreparedContext, mode: Mode, trace: Trace? = nil, edges: SpokenEdges? = nil,
+        _ samples: [Float], prepared: PreparedContext, mode: Mode, trace: Trace? = nil,
         routing: Routing? = nil, transcript: String? = nil, cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         let trace = trace ?? Trace()
@@ -259,7 +257,7 @@ public struct Pipeline: Sendable {
             said = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
         }
         let heard: String
-        switch route(said, place: context.place, edges: edges, routing: routing) {
+        switch route(said, place: context.place, routing: routing) {
         case .ask(let question):
             let outcome: Outcome = question.isEmpty ? .skip(.noWords) : .ask(question)
             return Dictation(outcome: outcome, took: started.duration(to: .now))
