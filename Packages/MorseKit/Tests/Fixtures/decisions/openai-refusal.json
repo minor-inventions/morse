@@ -1,0 +1,9 @@
+{
+  "model": "gpt-6-luna",
+  "answers": [
+    {"type": "predicate", "name": "done", "probability": 0.2},
+    {"type": "refusal", "name": "pick"},
+    {"type": "score", "name": "risk", "score": 1, "confidence": 1}
+  ],
+  "usage": {"input_tokens": 300, "output_tokens": 0, "total_tokens": 300}
+}

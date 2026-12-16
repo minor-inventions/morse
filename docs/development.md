@@ -74,13 +74,17 @@ milliseconds, never text.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent being rebuilt: the line
   command grammar and its streaming parser, the planner's turn, the run and the dry run.
   `just do --dry-run --text "…"` runs it from a terminal; it isn't in the app yet.
+- `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
+  that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
+  from Accessibility first, then the decision model picked in Settings. `just decide-eval`
+  scores it on `evals/decisions/`; the live loop doesn't call it yet.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which
   know nothing about any feature; features (dictation, the assistant), which use services
   and never each other; and `MorseShell`, which sends each take to dictation or the
   assistant by how it started. `scripts/boundaries.py` checks the layers in `just check`.
-- `evals/`: test sets for `just eval`.
+- `evals/`: test sets for `just eval`, and `evals/decisions/` for `just decide-eval`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the
   checks (`check.sh` and the guards it runs).
 - `docs/`: the plan, decisions and research. Start at [docs/README.md](README.md).

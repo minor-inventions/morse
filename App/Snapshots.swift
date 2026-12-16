@@ -4,6 +4,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
     import AppKit
     import MorseCore
     import MorseKeys
+    import MorseModels
     import MorseSpeech
     import os
 
@@ -77,11 +78,18 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             model.assistant.voice = .fishAudio
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("settings-assistant-fish.png"))
+            // ChatGPT, then an OpenAI key with actions on, scrolled to the decision model row.
             let cloud = model.assistant.cloud
-            model.assistant.cloud = .chatGPT
             model.assistant.brain = .cloud
-            try? await Task.sleep(for: .milliseconds(600))
-            save(window, to: folder.appendingPathComponent("settings-assistant-chatgpt.png"))
+            for (pick, name) in [(AssistantSettings.Cloud.chatGPT, "chatgpt"), (.openAI, "decisions")] {
+                AppDefaults.shared.set(pick == .openAI, forKey: "assistantActions")
+                AppDefaults.shared.set(pick == .openAI ? "openAI" : "off", forKey: "decisionModel")
+                model.assistant.cloud = pick
+                try? await Task.sleep(for: .milliseconds(600))
+                if pick == .openAI { await window.snapshotScrollToBottom() }
+                save(window, to: folder.appendingPathComponent("settings-assistant-\(name).png"))
+            }
+            for key in ["assistantActions", "decisionModel"] { AppDefaults.shared.removeObject(forKey: key) }
             model.assistant.cloud = cloud
             (model.assistant.brain, model.assistant.voice) = (brain, voice)
 

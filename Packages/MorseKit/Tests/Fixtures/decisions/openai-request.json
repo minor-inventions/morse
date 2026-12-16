@@ -1,0 +1,24 @@
+{
+  "model": "gpt-6-luna",
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "Click Send in the reply to Ana."},
+        {"type": "input_json", "data": {"app": "Mail", "step": 2, "draft": true, "to": ["ana@example.com"], "cc": null}},
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORw==", "detail": "auto"}
+      ]
+    }
+  ],
+  "questions": [
+    {"type": "predicate", "name": "done", "instructions": "Did the reply open?"},
+    {
+      "type": "choice", "name": "pick", "instructions": "Which button?",
+      "choices": [{"value": "Send"}, {"value": "Discard"}]
+    },
+    {
+      "type": "score", "name": "risk", "instructions": "How risky?",
+      "levels": [{"label": "low", "description": "Easy to undo."}, {"label": "high"}]
+    }
+  ]
+}
