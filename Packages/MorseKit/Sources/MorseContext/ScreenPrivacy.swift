@@ -19,8 +19,6 @@ public enum ScreenPrivacy {
         "com.proton.pass.electron",
     ]
 
-    /// `secureInput`: the front app holds secure input (`SecureInput.isSecret`).
-    /// `passwordField`: the focused field is a password field (`FocusedField.isPassword`).
     /// Morse and its helpers: their windows show what the user said, so the agent never
     /// reads or captures them.
     public static func isMorse(_ bundleID: String?) -> Bool {
@@ -28,6 +26,8 @@ public enum ScreenPrivacy {
         return bundleID == "fyi.savi.morse" || bundleID.hasPrefix("fyi.savi.morse.")
     }
 
+    /// `secureInput`: the front app holds secure input (`SecureInput.isSecret`).
+    /// `passwordField`: the focused field is a password field (`FocusedField.isPassword`).
     public static func verdict(front: FrontApp?, secureInput: Bool, passwordField: Bool) -> Verdict {
         if secureInput || passwordField { return .privateScreen }
         if let id = front?.bundleID, passwordManagers.contains(id) { return .privateScreen }

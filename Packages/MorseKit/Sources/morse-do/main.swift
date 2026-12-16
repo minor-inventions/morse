@@ -14,7 +14,7 @@ import MorseModels
 // its key set), `--app <name or bundle ID>` to work in a running app that isn't in front,
 // `--turns N` (1 to 20) to look again after a turn without `done` (default 1), `--log <full
 // path>` to add the timings to a file of yours (default: ~/Library/Application Support/Morse/
-// agent-steps.jsonl, trimmed past 1 MB), `--no-log`.
+// agent-steps.jsonl, moved to .old past 1 MB), `--no-log`.
 // The screen picture, the app's controls and the task go to the planner's provider. Timings
 // keep names and milliseconds only.
 

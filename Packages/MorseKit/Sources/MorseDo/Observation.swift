@@ -54,7 +54,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     case privateScreen
     /// The planner wrote nothing the agent could run.
     case nothingPlanned
-    /// One reply ran past `AgentRun.mostLines`.
+    /// One reply ran past `AgentRun.mostLines` or `AgentRun.mostText`.
     case runaway
     /// The app it was asked to work in isn't running.
     case noApp(String)
@@ -65,7 +65,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
             "A password is in front, or secure typing is on (as with Terminal's Secure Keyboard Entry), "
                 + "so Morse didn't look at the screen or send anything."
         case .nothingPlanned: "The planner wrote no command Morse could run."
-        case .runaway: "The planner wrote more than \(AgentRun.mostLines) lines in one turn, so Morse stopped it."
+        case .runaway: "The planner's reply ran past what one turn may hold, so Morse stopped it."
         case .noApp(let name): "No running app is named \(name), so Morse didn't look or send anything."
         }
     }

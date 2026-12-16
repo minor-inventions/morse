@@ -17,6 +17,8 @@ public struct AgentRun: Sendable {
     /// Lines one reply may hold before the run stops it: a turn is a handful of commands,
     /// and a reply that repeats itself would otherwise go on costing (and, live, typing).
     public static let mostLines = 40
+    /// The same for a reply's text, which could otherwise run on without ever ending a line.
+    public static let mostText = 16_000
 
     public init(
         task: String, planner: any Planner, observer: any Observer, executor: any CommandExecutor, turns: Int = 1,
@@ -67,6 +69,9 @@ public struct AgentRun: Sendable {
             var started = false
             var tally = Tally()
             for try await text in planner.plan(request) {
+                tally.text += text.utf8.count
+                // Leaving the reply's loop ends its stream, which cancels the request.
+                guard tally.text <= AgentRun.mostText else { throw AgentError.runaway }
                 if !started {
                     started = true
                     state.record(.firstToken) { .firstText(turn: turn, at: $0) }
@@ -94,6 +99,8 @@ public struct AgentRun: Sendable {
     private struct Tally {
         var lines = 0
         var commands = 0
+        /// UTF-8 bytes received.
+        var text = 0
     }
 
     /// The run's clock, steps and log as it goes.
@@ -136,7 +143,6 @@ public struct AgentRun: Sendable {
         {
             try Task.checkCancellation()
             tally.lines += 1
-            // Leaving the reply's loop ends its stream, which cancels the request.
             guard tally.lines <= AgentRun.mostLines else { throw AgentError.runaway }
             switch line {
             case .unreadable(let text, let error):

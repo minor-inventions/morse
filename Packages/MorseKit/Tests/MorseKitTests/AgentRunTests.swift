@@ -209,13 +209,36 @@ final class Events: Sendable {
         #expect(observer.looks.withLock { $0 } == 1 && planner.asked.withLock { $0 }.count == 1)
     }
 
-    @Test("A reply that runs on is stopped, and its stream ended, after the most lines one turn may hold")
+    @Test("A reply that runs on is stopped after the most lines one turn may hold")
     func runaway() async throws {
         let planner = ScriptedPlanner(pieces: Array(repeating: "wait 1\n", count: AgentRun.mostLines + 10))
         let events = Events()
         let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
         await #expect(throws: AgentError.runaway) { try await run.run(events.add) }
         #expect(events.all.filter { $0.hasPrefix("ran ") }.count == AgentRun.mostLines)
+    }
+
+    @Test("A reply that never ends a line is stopped too, and its stream is ended", .timeLimit(.minutes(1)))
+    func endless() async throws {
+        let (stopped, signal) = AsyncStream<Void>.makeStream()
+        let planner = ScriptedPlanner { _ in
+            AsyncThrowingStream { output in
+                let writing = Task {
+                    while !Task.isCancelled {
+                        output.yield("type \"" + String(repeating: "la", count: 500))
+                        await Task.yield()
+                    }
+                }
+                output.onTermination = { _ in
+                    writing.cancel()
+                    signal.yield()
+                }
+            }
+        }
+        let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
+        await #expect(throws: AgentError.runaway) { try await run.run { _ in } }
+        // Only an ended stream gets here: a reply still running would hold the test to its limit.
+        for await _ in stopped { break }
     }
 
     @Test("The planner gets the instructions, the frame, and the controls in picture pixels")

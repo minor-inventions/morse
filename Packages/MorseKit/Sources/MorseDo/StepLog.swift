@@ -78,7 +78,8 @@ public struct StepLog: Sendable {
         return encoder
     }()
 
-    /// Past this many bytes Morse's own file drops its older half.
+    /// Past this many bytes Morse's own file becomes `agent-steps.jsonl.old` (replacing the
+    /// one before) and a new one starts.
     public static let largest = 1 << 20
 
     public func add(_ timing: StepTiming) throws {
@@ -88,26 +89,19 @@ public struct StepLog: Sendable {
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         if owned, let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int,
-            size > Self.largest, let kept = try? Data(contentsOf: url)
+            size > Self.largest
         {
-            let tail = kept.suffix(Self.largest / 2)
-            let start = tail.firstIndex(of: UInt8(ascii: "\n")).map { $0 + 1 } ?? tail.endIndex
-            // Written beside it and swapped in whole, so a failed write never loses the old steps.
-            let trimmed = url.appendingPathExtension("trimmed")
-            try Self.write(kept[start...], to: trimmed, flags: O_TRUNC, lock: true)
-            guard rename(trimmed.path, url.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+            // One rename: no copy to half-write, and another run doing the same at once can
+            // only move a newer file aside.
+            _ = rename(url.path, url.path + ".old")
         }
-        try Self.write(line, to: url, flags: O_APPEND, lock: owned)
-    }
-
-    /// Owner-only from creation: open(2) with the mode, never a file made first and locked
-    /// after. `lock`: an existing file is made owner-only too.
-    private static func write(_ data: Data, to url: URL, flags: Int32, lock: Bool) throws {
-        let descriptor = open(url.path, O_WRONLY | O_CREAT | flags, 0o600)
+        // Owner-only from creation: open(2) with the mode, never a file made first and locked
+        // after. Morse's own file, if an older build left it readable, is locked too.
+        let descriptor = open(url.path, O_WRONLY | O_CREAT | O_APPEND, 0o600)
         guard descriptor >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        if lock { guard fchmod(descriptor, 0o600) == 0 else { throw CocoaError(.fileWriteNoPermission) } }
-        try handle.write(contentsOf: data)
+        if owned { guard fchmod(descriptor, 0o600) == 0 else { throw CocoaError(.fileWriteNoPermission) } }
+        try handle.write(contentsOf: line)
         try handle.close()
     }
 

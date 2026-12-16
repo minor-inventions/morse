@@ -115,6 +115,7 @@ import Testing
         #expect(reason("open \"Notes\u{7}\"") == "open takes one line")
         #expect(reason("open \"Notes\u{7F}\"") == "open takes one line")
         #expect(reason("open \"Notes\u{9B}\"") == "open takes one line")
+        #expect(reason("open \"Notes\u{2028}file:///etc\"") == "open takes one line")
     }
 }
 
