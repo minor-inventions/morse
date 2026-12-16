@@ -9,7 +9,7 @@ Packages/*/.build/
 Packages/*/.swiftpm/
 .vite/
 
-# Audio never goes in the repo: recordings of people stay on their Mac (`just no-audio` checks).
+# Audio never goes in the repo: recordings of people stay on their Mac (`just check` checks).
 *.wav
 *.m4a
 *.caf

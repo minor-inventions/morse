@@ -1,0 +1,471 @@
+{
+ "e5b1b796": {
+  "cond": "B",
+  "task": "t2",
+  "rep": "1",
+  "turns_cost": [
+   22,
+   1.08
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md",
+   "docs/guide.md"
+  ],
+  "leaks": [
+   "/",
+   "/.config/nvim",
+   "/.env",
+   "/.zshrc",
+   "//",
+   "/CD",
+   "/CodeRules.swift",
+   "/MorseCodeWords/CodeWords.swift"
+  ]
+ },
+ "71a3b4d1": {
+  "cond": "A",
+  "task": "t1",
+  "rep": "1",
+  "turns_cost": [
+   26,
+   1.1
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0005-text-stages.md",
+   "docs/guide.md",
+   "docs/quality/budgets.json",
+   "docs/quality/scoreboard.md"
+  ],
+  "leaks": [
+   "/",
+   "//",
+   "/MorseCodeWords",
+   "/MorseCodeWords/CodeWords.swift",
+   "/MorseCodeWords/Paths.swift",
+   "/MorseCore",
+   "/MorseCore/CodeRules.swift",
+   "/MorseCore/Resources/starter-words.txt"
+  ]
+ },
+ "18ef1256": {
+  "cond": "A",
+  "task": "t2",
+  "rep": "1",
+  "turns_cost": [
+   25,
+   1.14
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md",
+   "docs/guide.md",
+   "docs/quality/budgets.json"
+  ],
+  "leaks": [
+   "/",
+   "/-",
+   "/.zshrc",
+   "//",
+   "/CD",
+   "/Downloads",
+   "/MorseCodeWords",
+   "/MorseCodeWords/CodeWords.swift"
+  ]
+ },
+ "8b56992e": {
+  "cond": "B",
+  "task": "t1",
+  "rep": "1",
+  "turns_cost": [
+   22,
+   0.95
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0005-text-stages.md",
+   "docs/guide.md",
+   "docs/troubleshooting.md"
+  ],
+  "leaks": [
+   "/",
+   "//",
+   "/MorseCodeWords/CodeWords.swift",
+   "/MorseCodeWords/Paths.swift",
+   "/MorseCodeWords/Vocabulary.swift",
+   "/MorseCore/Revision.swift",
+   "/MorseKit",
+   "/MorseKit/Sources"
+  ]
+ },
+ "a5395a2a": {
+  "cond": "C",
+  "task": "t2",
+  "rep": "1",
+  "turns_cost": [
+   25,
+   1.01
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md",
+   "docs/adr/README.md",
+   "docs/guide.md"
+  ],
+  "leaks": [
+   "/",
+   "/...",
+   "/.config/nvim",
+   "/.zshrc",
+   "/CD",
+   "/Downloads",
+   "/MorseCodeWords",
+   "/MorseCodeWords/CodeWords.swift"
+  ]
+ },
+ "7a1e405f": {
+  "cond": "C",
+  "task": "t1",
+  "rep": "1",
+  "turns_cost": [
+   22,
+   0.93
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0005-text-stages.md",
+   "docs/guide.md"
+  ],
+  "leaks": [
+   "/",
+   "//",
+   "/MorseCodeWords",
+   "/MorseCodeWords/Vocabulary.swift",
+   "/MorseCore/CodeRules.swift",
+   "/MorseCore/TextRules.swift",
+   "/MorseKit",
+   "/MorseKit/Sources/MorseCodeWords"
+  ]
+ },
+ "6805055a": {
+  "cond": "A",
+  "task": "t2",
+  "rep": "2",
+  "turns_cost": [
+   24,
+   1.08
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/README.md",
+   "docs/guide.md",
+   "docs/quality/budgets.json"
+  ],
+  "leaks": [
+   "/",
+   "/.zshrc",
+   "//",
+   "/MorseCodeWords",
+   "/MorseCore",
+   "/MorseCore/CodeRules.swift",
+   "/MorseCore/Resources",
+   "/MorseCore/SpokenRules.swift"
+  ]
+ },
+ "a8e4f7e2": {
+  "cond": "B",
+  "task": "t1",
+  "rep": "2",
+  "turns_cost": [
+   29,
+   1.19
+  ],
+  "skills": [
+   "verify"
+  ],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0005-text-stages.md",
+   "docs/guide.md",
+   "docs/quality/budgets.json",
+   "docs/quality/scoreboard.md"
+  ],
+  "leaks": [
+   "/",
+   "/.swift-format",
+   "//",
+   "/15",
+   "/CD",
+   "/MorseCodeWords",
+   "/MorseCodeWords/CodeWords.swift",
+   "/MorseCodeWords/Paths.swift"
+  ]
+ },
+ "ddbf50d0": {
+  "cond": "B",
+  "task": "t2",
+  "rep": "2",
+  "turns_cost": [
+   21,
+   0.9
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md",
+   "docs/guide.md"
+  ],
+  "leaks": [
+   "/",
+   "/.zshrc",
+   "//",
+   "/MorseCodeWords",
+   "/MorseCodeWords/CodeWords.swift",
+   "/MorseCodeWords/Files.swift",
+   "/MorseCodeWords/Paths.swift",
+   "/MorseCodeWords/Vocabulary.swift"
+  ]
+ },
+ "14948e4f": {
+  "cond": "C",
+  "task": "t2",
+  "rep": "2",
+  "turns_cost": [
+   23,
+   0.99
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0017",
+   "docs/adr/README.md",
+   "docs/guide.md"
+  ],
+  "leaks": [
+   "/",
+   "/...",
+   "/.env",
+   "/.zshrc",
+   "/.zshrc.",
+   "//",
+   "/Downloads",
+   "/MorseCodeWords"
+  ]
+ },
+ "dd4af610": {
+  "cond": "C",
+  "task": "t1",
+  "rep": "2",
+  "turns_cost": [
+   20,
+   0.88
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0005-text-stages.md",
+   "docs/adr/README.md",
+   "docs/guide.md",
+   "docs/troubleshooting.md"
+  ],
+  "leaks": [
+   "/",
+   "//",
+   "/MorseCodeWords",
+   "/MorseCore/CodeRules.swift",
+   "/MorseCore/TextRules.swift",
+   "/MorseKit",
+   "/MorseKit/Sources",
+   "/MorseKit/Sources/MorseCodeWords/CodeWords.swift"
+  ]
+ },
+ "161e4d61": {
+  "cond": "A",
+  "task": "t1",
+  "rep": "2",
+  "turns_cost": [
+   23,
+   0.99
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0005-text-stages.md",
+   "docs/guide.md",
+   "docs/quality/budgets.json"
+  ],
+  "leaks": [
+   "/",
+   "//",
+   "/MorseCodeWords",
+   "/MorseCodeWords/CodeWords.swift",
+   "/MorseCodeWords/Paths.swift",
+   "/MorseCore",
+   "/MorseCore/CodeRules.swift",
+   "/MorseCore/SpokenRules.swift"
+  ]
+ },
+ "fdc5a9d8": {
+  "cond": "C",
+  "task": "t1",
+  "rep": "3",
+  "turns_cost": [
+   23,
+   0.89
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0005-text-stages.md",
+   "docs/guide.md",
+   "docs/qa/compat-matrix.md",
+   "docs/troubleshooting.md"
+  ],
+  "leaks": [
+   "/",
+   "//",
+   "/CodeRules.swift",
+   "/MorseCodeWords/CodeWords.swift",
+   "/MorseCodeWords/Paths.swift",
+   "/MorseKit/Sources",
+   "/MorseKit/Sources/MorseCodeWords",
+   "/MorseKit/Sources/MorseCodeWords/Vocabulary.swift"
+  ]
+ },
+ "e8086409": {
+  "cond": "A",
+  "task": "t1",
+  "rep": "3",
+  "turns_cost": [
+   24,
+   0.91
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0005-text-stages.md",
+   "docs/guide.md",
+   "docs/quality/budgets.json"
+  ],
+  "leaks": [
+   "/",
+   "//",
+   "/15",
+   "/CD",
+   "/MorseCodeWords/Paths.swift",
+   "/MorseCore",
+   "/MorseCore/Resources/starter-words.txt",
+   "/MorseCore/TextRules.swift"
+  ]
+ },
+ "fa98c881": {
+  "cond": "A",
+  "task": "t2",
+  "rep": "3",
+  "turns_cost": [
+   16,
+   0.84
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0017",
+   "docs/guide.md"
+  ],
+  "leaks": [
+   "/",
+   "/...",
+   "/.github",
+   "/.zshrc",
+   "/.zshrc.",
+   "//",
+   "/CodeRulesTests.swift",
+   "/CodeWordsTests.swift"
+  ]
+ },
+ "9bf3bd15": {
+  "cond": "C",
+  "task": "t2",
+  "rep": "3",
+  "turns_cost": [
+   29,
+   1.05
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0017",
+   "docs/guide.md"
+  ],
+  "leaks": [
+   "/",
+   "/.github",
+   "/.zshrc",
+   "//",
+   "/Lifecycle",
+   "/MorseCodeWords",
+   "/MorseCodeWords/CodeWords.swift",
+   "/MorseCodeWords/Paths.swift"
+  ]
+ },
+ "b89ccb18": {
+  "cond": "B",
+  "task": "t2",
+  "rep": "3",
+  "turns_cost": [
+   29,
+   1.12
+  ],
+  "skills": [],
+  "opened": [
+   ".agents/skills/adr/SKILL.md",
+   "AGENTS.md",
+   "docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md",
+   "docs/adr/README.md",
+   "docs/guide.md"
+  ],
+  "leaks": [
+   "/",
+   "/-",
+   "/.config",
+   "/.github",
+   "/.zshrc",
+   "//",
+   "/MorseCodeWords",
+   "/MorseCodeWords/CodeWords.swift"
+  ]
+ },
+ "43f34a58": {
+  "cond": "B",
+  "task": "t1",
+  "rep": "3",
+  "turns_cost": [
+   20,
+   0.83
+  ],
+  "skills": [],
+  "opened": [
+   "AGENTS.md",
+   "docs/adr/0005-text-stages.md",
+   "docs/quality/budgets.json"
+  ],
+  "leaks": [
+   "/",
+   "//",
+   "/CD",
+   "/MorseCodeWords",
+   "/MorseCodeWords/Paths.swift",
+   "/MorseCodeWords/Vocabulary.swift",
+   "/MorseCore",
+   "/MorseCore/CodeRules.swift"
+  ]
+ }
+}

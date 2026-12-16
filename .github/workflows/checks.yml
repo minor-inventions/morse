@@ -69,6 +69,9 @@ jobs:
           path: |
             Packages/MorseKit/.build
           key: tests-${{ steps.xcode.outputs.version }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
+      # The cached build description names the Metal compiler by a path that changes with
+      # every runner; drop it so it's made again. What was built stays.
+      - run: find Packages/MorseKit/.build -name '*.xcbuilddata' -prune -exec rm -rf {} + || true
       - run: scripts/check.sh --verbose tests
 
   build:

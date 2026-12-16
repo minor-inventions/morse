@@ -11,7 +11,7 @@ import SwiftUI
 
 /// Morse's design tokens: native glass, warm paper and ink inside
 /// the window (ADRs 0007, 0011, 0061 and 0074). Views take every color, font, space and corner from here;
-/// `just guards` counts the literals that don't (`scripts/design-literals.txt`).
+/// `scripts/guards.sh` counts the literals that don't (`scripts/design-literals.txt`).
 enum Look {
     typealias Motion = MotionDuration
     // MARK: Color roles. Light, dark, and each with Increase Contrast.

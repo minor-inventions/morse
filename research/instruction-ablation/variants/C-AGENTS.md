@@ -1,0 +1,32 @@
+# Morse
+
+Open-source macOS voice assistant: ⌥Space dictates, ⌃⇧Space gives a computer command.
+Direction: `VISION.md`, `docs/PLAN.md`, `SCOPE.md` (ideas already declined: `.out-of-scope/`).
+
+Savi Singh owns the product. Agents write the code: act as CTO and give honest product advice,
+including "no". Explain results to Savi in plain language with proof (screenshots, numbers).
+
+## Finding things
+
+- `just` lists every recipe with its options. `just test` runs MorseKit's tests (`--filter`);
+  `just check` runs what CI runs.
+- `App/` is the thin macOS app. Logic lives in `Packages/MorseKit/Sources/<Target>/`, each target
+  testable alone with Swift Testing. Keep logic out of `App/`.
+- Decisions are in `docs/adr/`; its README says when a change needs one. `scripts/adr-check.sh`
+  names the ADRs that cover the files you changed: read those before you change them.
+  `docs/README.md` maps every doc.
+
+## Judgment no check makes
+
+- Accepted ADRs are binding. If a change contradicts one, stop and propose a superseding ADR.
+- Privacy: the mic and screen run only while the user asked; what they say stays on the Mac and
+  out of logs; only model downloads and providers the user chose go online.
+- Speed: measure key release → text pasted. A change that could slow it shows numbers in the PR.
+- Minimal UI: no onboarding, badges or settings nobody asked for.
+- Every PR fixes the docs it makes wrong, in the same PR, and its description lists them (or says
+  "no docs affected"). Write only what's true at that commit; no numbers that weren't measured.
+- Several sessions share a Mac, each in its own worktree. Start the app only through
+  `just run`, `install`, `snapshots` or `live-test`: they take a lock.
+- If Microphone or Accessibility grants vanish, check code signing first. Never unlock, export or
+  read the release keychain; only Savi does.
+- Commit messages are plain, with no `Co-Authored-By` trailers.
