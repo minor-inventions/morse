@@ -59,7 +59,7 @@ expect "the merge kept the old time of a file the pull request changed" \
 
 git clone -q --depth 1 "file://$main" "$tmp/shallow"
 expect "a shallow checkout was stamped" bash -c "! (cd '$tmp/shallow' && GITHUB_ACTIONS=true python3 '$script') 2>/dev/null"
-expect "it ran outside CI" bash -c "! (cd '$tmp/one' && python3 '$script') 2>/dev/null"
+expect "it ran outside CI" bash -c "! (cd '$tmp/one' && env -u GITHUB_ACTIONS python3 '$script') 2>/dev/null"
 
 ((fails)) && exit 1
 echo "ci-mtimes: $cases cases pass"
