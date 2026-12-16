@@ -51,7 +51,7 @@ build: gen
 _build-unsigned-check: gen
     {{debug_build}} -derivedDataPath .build/xcode-check-unsigned \
         -clonedSourcePackagesDirPath {{derived}}/SourcePackages {{xcflags}} build CODE_SIGNING_ALLOWED=NO \
-        COMPILER_INDEX_STORE_ENABLE=NO
+        COMPILER_INDEX_STORE_ENABLE=NO -showBuildTimingSummary
 
 # Build, then (re)launch the app: on the check host when one answers (docs/check-host.md),
 # else here. `--here` always here. Waits if another worktree holds the app lock

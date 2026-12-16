@@ -81,3 +81,10 @@ jobs:
       - uses: ./.github/actions/check-stage
         with:
           stage: build
+      - if: ${{ !cancelled() }} # DIAG: drop
+        run: |
+          echo "metal: $(xcrun --find metal)"; ls /var/run/com.apple.security.cryptexd/mnt/ || true
+          xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Debug -derivedDataPath .build/xcode-check-unsigned \
+            -clonedSourcePackagesDirPath .build/xcode/SourcePackages -onlyUsePackageVersionsFromResolvedFile \
+            -showBuildTimingSummary build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 |
+            grep -E "Build Timing Summary|seconds|CompileMetal|MetalLink|\*\* BUILD" | tail -40
