@@ -124,4 +124,51 @@ private func renewal(_ request: URLRequest) -> String? {
         #expect(try await accounts.accessToken(for: profile.id) == "theirs")
         #expect(ChatGPTAccounts.savedProfile(profile.id, keys: keys)?.status == .ready)
     }
+
+    @Test("The app's Keychain renews under the shared lock. Test credentials don't touch it.")
+    func wiring() {
+        let http = ProviderTestHTTP { _ in throw URLError(.badURL) }
+        let app = ChatGPTAccounts(keys: Keychain(service: "morse-tests-\(UUID())"), http: http)
+        #expect(app.renewal?.folder == ChatGPTRenewalLock.standard.folder)
+        #expect(ChatGPTAccounts(keys: ProviderTestKeys(), http: http).renewal == nil)
+    }
+
+    @Test("Signed out in another copy during renewal: Morse stays signed out and revokes the new token")
+    func signedOutElsewhere() async throws {
+        let keys = ProviderTestKeys()
+        let fixture = try ChatGPTFixture()
+        let signIn = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0, lifetime: 1) })
+        let profile = try await signIn.complete(fixture.attempt, callback: fixture.callback, returning: nil)
+        let account = "chatgpt.\(profile.id.uuidString)"
+        let revoked = Mutex<[String]>([])
+        let http = ProviderTestHTTP { request in
+            let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            switch request.url?.path {
+            case "/.well-known/openid-configuration":
+                return (
+                    200,
+                    #"{"issuer":"https://auth.openai.com","revocation_endpoint":"https://auth.openai.com/api/accounts/oauth/revoke"}"#
+                )
+            case "/api/accounts/oauth/revoke":
+                revoked.withLock { $0.append(body) }
+                return (200, "")
+            default:
+                guard renewal(request) == "renew" else { return try fixture.respond(request) }
+                // The other copy signs out while this renewal is in flight.
+                var saved = try #require(
+                    try JSONSerialization.jsonObject(with: Data(try #require(keys.key(for: account)).utf8))
+                        as? [String: Any])
+                saved["tokens"] = nil
+                try keys.setKey(
+                    String(decoding: try JSONSerialization.data(withJSONObject: saved), as: UTF8.self), for: account)
+                return (
+                    200, #"{"access_token":"next","refresh_token":"rotated","token_type":"Bearer","expires_in":3600}"#
+                )
+            }
+        }
+        let accounts = ChatGPTAccounts(keys: keys, http: http, renewal: ChatGPTRenewalLock(folder: folder.url))
+        await #expect(throws: ChatGPTError.signIn) { try await accounts.accessToken(for: profile.id) }
+        #expect(ChatGPTAccounts.savedProfile(profile.id, keys: keys)?.status == .signedOut)
+        #expect(revoked.withLock { $0 }.map { $0.contains("token=rotated") } == [true])
+    }
 }

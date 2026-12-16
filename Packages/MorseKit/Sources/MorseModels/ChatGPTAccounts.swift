@@ -37,7 +37,7 @@ public actor ChatGPTAccounts {
 
     private let keys: any KeyStore
     private let oauth: ChatGPTOAuth
-    private let renewal: ChatGPTRenewalLock?
+    nonisolated let renewal: ChatGPTRenewalLock?
     private let changed: @MainActor @Sendable (ChatGPTAccount) -> Void
     private var refreshes: [UUID: Task<String, any Error>] = [:]
     private var requests: [UUID: [UUID: @Sendable () -> Void]] = [:]
@@ -214,9 +214,11 @@ public actor ChatGPTAccounts {
             await changed(latest.profile(id))
             throw error
         }
-        var latest = try record(id)
+        // The old token is spent: if the record can't be read now, keep the new one anyway.
+        var latest = (try? record(id)) ?? current
         // Signed out, signed in again or renewed elsewhere during the exchange.
         guard latest.tokens != nil else {
+            if let unused = next.refresh { _ = await oauth.revoke(unused, clientID: current.clientID) }
             await changed(latest.profile(id))
             throw ChatGPTError.signIn
         }
