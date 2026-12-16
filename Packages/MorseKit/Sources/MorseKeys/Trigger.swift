@@ -36,8 +36,7 @@ public struct Trigger: Sendable {
         case tick
         /// The pill was clicked: the same as a tap, whichever keys are set.
         case click
-        /// Hands-free listening is over: a long pause, or Smart Turn heard a finished question
-        /// (MorseTurnTaking's `DictationEnd`).
+        /// Hands-free listening is over: a long pause (MorseTurnTaking's `DictationEnd`).
         case ended
     }
 

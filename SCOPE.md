@@ -4,7 +4,7 @@ What Morse is building right now. If an idea isn't here, it waits. Ideas we've d
 against live in `.out-of-scope/`, one file each, with the reason.
 
 **Stage 1 remains the priority until ten testers use dictation daily.** Work on
-walkthroughs, coding review and user-initiated Control can proceed in parallel.
+user-initiated Control can proceed in parallel.
 The assistant release hold stays in place.
 
 ## Now: stage 1, talk to your AI tools
@@ -16,18 +16,11 @@ The assistant release hold stays in place.
 
 ## Stage 2, show me
 
-Ask about the screen, get a spoken answer. Off until a brain is picked in Settings. In
-phases, all built: v1 speaks, v2 points, v3 draws a board or, for cloud brains, a canvas
-page. Questions one after another are a conversation: the assistant's key continues it.
-Morse dropped the wake word on 2026-12-16: it uses push-to-talk. The first actions
-(open an app, set a timer, search the web) are built but off behind a hidden switch until a
-brain passes the must-not-act evals.
-
-The exception lets you point or circle while asking, see a diagram beside the
-source, revisit steps and ask Morse to check one step at a time. A separate
-review window can send chosen files and notes to Claude Code or Codex, apply a proposed
-edit to one file and check the result with local tests. Each of those actions
-requires a user choice.
+Ask about the screen, get a spoken answer. Off until a brain is picked in Settings. It
+speaks and points at what it's talking about. Questions one after another are a
+conversation: the assistant's key continues it. Morse dropped the wake word on 2026-12-16:
+it uses push-to-talk. You can point or circle while asking. Ask doesn't act: no apps opened,
+no web search, nothing typed.
 
 ## Stage 3, control this Mac
 

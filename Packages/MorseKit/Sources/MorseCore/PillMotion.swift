@@ -14,7 +14,7 @@ extension Pill {
         case key
         /// The small lock (secure input), and hovering it: what's wrong.
         case lock, lockNote
-        /// The voice bars: holding the key, hands-free or waiting for more.
+        /// The voice bars: holding the key or hands-free.
         case voice
         /// The three dots: transcribing, and a slow cleanup with its model's name.
         case dots
@@ -45,7 +45,7 @@ extension Pill {
         switch self {
         case .idle: hovering ? .key : .mark
         case .locked: hovering ? .lockNote : .lock
-        case .listening, .handsFree, .followUp: .voice
+        case .listening, .handsFree: .voice
         case .working, .cleaning, .looking: .dots
         case .answering: .speaking
         case .problem: .problem

@@ -27,7 +27,9 @@ struct ProvidersSettingsView: View {
                 .accessibilityLabel("Use defaults from a provider")
             }
             VStack(spacing: 0) {
-                ForEach(ProviderTask.allCases, id: \.self) { task in
+                // Voice shows only once there's a second voice to pick.
+                ForEach(ProviderTask.allCases.filter { $0 != .voice || settings.hasChoice(for: .voice) }, id: \.self) {
+                    task in
                     taskRow(task)
                 }
             }
@@ -102,8 +104,7 @@ struct ProvidersSettingsView: View {
     private var defaults: [ProviderItem] {
         let featured = settings.visibleProviders.filter { $0.cloud == .chatGPT }
         let others = settings.visibleProviders.filter {
-            $0 != .onDevice && $0.cloud != .chatGPT
-                && (settings.hasAgentLogin($0) || !settings.recommended(from: $0).isEmpty)
+            $0 != .onDevice && $0.cloud != .chatGPT && !settings.recommended(from: $0).isEmpty
         }
         return featured + [.onDevice] + others
     }
@@ -192,7 +193,7 @@ struct AddProvider: View {
     private var navigation: SettingsNavigation { MainWindow.settings }
 
     var body: some View {
-        let items = model.providers.all.filter(eligible)
+        let items = model.providers.addable(for: task)
         let accounts = items.filter { !$0.isServer }
         let servers = items.filter(\.isServer)
         if !accounts.isEmpty { section("Accounts", accounts) }
@@ -200,13 +201,6 @@ struct AddProvider: View {
             section("Optional servers", servers)
             Text("Local models work without a separate server.").settingsNote()
         }
-    }
-
-    private func eligible(_ item: ProviderItem) -> Bool {
-        if case .chatGPT(.some) = item { return false }
-        if item == .exa { return task == nil && (model.assistantMayAct || model.providers.hasKey(.exa)) }
-        if let task, !item.supports(task) { return false }
-        return item != .onDevice
     }
 
     private func section(_ title: String, _ items: [ProviderItem]) -> some View {
@@ -228,7 +222,7 @@ struct AddProvider: View {
         if item == .chatGPT(nil) {
             return model.assistant.chatGPTIDs.isEmpty ? "Use your plan" : "Add another account"
         }
-        if model.providers.configured.contains(item) || item.agent { return model.providers.status(item) }
+        if model.providers.configured.contains(item) { return model.providers.status(item) }
         return item.purpose
     }
 }
@@ -246,8 +240,7 @@ extension ProviderItem {
     }
 
     var purpose: String {
-        if self == .exa { return "Web search" }
-        return ProviderTask.allCases.filter(supports).map(\.rawValue).joined(separator: ", ")
+        ProviderTask.allCases.filter(supports).map(\.rawValue).joined(separator: ", ")
     }
 }
 

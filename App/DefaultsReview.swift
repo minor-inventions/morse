@@ -135,7 +135,7 @@ struct DefaultsReview: View {
         proposals = nil
         excluded = []
         if single == nil, let source = settings.connection(item),
-            item.cloud == .chatGPT || (item.agent && settings.hasAgentLogin(item)),
+            item.cloud == .chatGPT,
             settings.catalogs[source] == nil || reload > 0
         {
             guard !AppDefaults.snapshotting else { return }

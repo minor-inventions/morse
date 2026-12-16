@@ -12,71 +12,11 @@ public protocol Assistant: Sendable {
     /// The answer, piece by piece as the model writes it. Ends when the model is done;
     /// throws `AssistantError`. Cancelling the task that reads it stops the request.
     func answer(_ question: Question) -> AsyncThrowingStream<String, any Error>
-    /// The answer as events: its text, and any tools it called. A brain whose adapter has
-    /// no tools only ever sends text.
-    func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error>
-}
-
-/// One round of tools inside an answer: what the brain wrote and called, and each call's
-/// result, in the same order, for the brain to read. Held in memory for the answer only.
-public struct ToolRound: Sendable, Equatable {
-    /// The brain's text before its calls, as it wrote it.
-    public var text: String
-    public var calls: [ToolCall]
-    /// What each call came to: results to answer from, or a short note ("Done.").
-    public var results: [String]
-
-    public init(text: String, calls: [ToolCall], results: [String]) {
-        self.text = text
-        self.calls = calls
-        self.results = results
-    }
-}
-
-/// What a brain sends while it answers.
-public enum AssistantEvent: Sendable, Equatable {
-    /// More of the spoken answer, tags and all.
-    case text(String)
-    /// A tool the brain called, whole: sent once its arguments are complete.
-    case toolCall(ToolCall)
-}
-
-/// A call the brain made to a tool: what to run and its arguments as the brain wrote them
-/// (JSON). Code checks them before anything runs. Never logged: arguments hold what was asked.
-public struct ToolCall: Sendable, Equatable {
-    /// The provider's id for the call, so a repeat can be recognized.
-    public var id: String
-    public var name: String
-    public var arguments: String
-
-    public init(id: String, name: String, arguments: String) {
-        self.id = id
-        self.name = name
-        self.arguments = arguments
-    }
-}
-
-extension Assistant {
-    /// Text only, for brains with no tools.
-    public func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error> {
-        let text = answer(question)
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    for try await piece in text { continuation.yield(.text(piece)) }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
 }
 
 /// One question for the assistant.
 public struct Question: Sendable, Equatable {
-    /// Only MorseControl sets this, on an empty, text-only question with no tools.
+    /// Only MorseControl sets this, on an empty, text-only question.
     package var controlInstructions: String?
 
     /// The conversation so far, oldest first; empty for a first question.
@@ -91,35 +31,18 @@ public struct Question: Sendable, Equatable {
     /// What this turn may offer the brain: the registered capabilities and the
     /// kind of brain. Which of them are available follows from `facts`.
     public var capabilities: Capabilities
-    /// The brain's tool calls earlier in this same answer and what came of them, sent back so
-    /// it can go on (a search's results). Nil for the first request of an answer.
-    public var round: ToolRound?
-    /// The canvas's page area, as the panel has it (`BoardStyle.canvasPage`), told to the
-    /// brain; `AssistantPrompt.page` when the caller has no panel (tests, benches).
-    public var page: CGSize?
 
-    public init(text: String, screen: Screen? = nil, capabilities: Capabilities = Capabilities(), page: CGSize? = nil) {
+    public init(text: String, screen: Screen? = nil, capabilities: Capabilities = Capabilities()) {
         self.text = text
         self.screen = screen
         self.capabilities = capabilities
-        self.page = page
     }
 
-    /// What code knows about this turn: the brain, whether a screen goes with it, the page.
-    public var facts: TurnFacts {
-        TurnFacts(
-            cloud: capabilities.cloud, screen: screen != nil, page: page ?? AssistantPrompt.page,
-            actions: capabilities.actions)
-    }
-
-    /// The tools sent with this question: none unless the brain may act.
-    public var tools: [ToolSpec] { capabilities.tools(facts) }
+    /// What code knows about this turn: whether a screen goes with it.
+    public var facts: TurnFacts { TurnFacts(screen: screen != nil) }
 
     /// The capabilities this question may use, in prompt order.
     public var available: [any Capability] { capabilities.available(facts) }
-
-    /// Whether the brain may use `id` for this question.
-    public func offers(_ id: String) -> Bool { capabilities.offers(id, facts) }
 }
 
 /// Why there's no answer. The pill or the voice says which, never what was asked.
@@ -175,8 +98,8 @@ public enum AssistantError: Error, Sendable, Equatable {
 }
 
 /// What every assistant model is told. Answers are heard, not read: short, plain
-/// sentences, no formatting. What else the brain can do (marks, the board, the canvas) is a
-/// section each capability brings (`Capability`).
+/// sentences, no formatting. What else the brain can do (marks) is a section each
+/// capability brings (`Capability`).
 public enum AssistantPrompt {
     /// Who Morse is, how to answer, and the screen: what every brain is told, first.
     public static let core = """
@@ -195,31 +118,13 @@ public enum AssistantPrompt {
         you. If the question isn't about the screen, ignore it.
         """
 
-    /// The page area the brief states when a question carries none.
-    public static let page = CGSize(width: 640, height: 420)
-
     /// What the model is told for this question: the core, then each available capability's
     /// section in the registry's order.
     public static func instructions(_ question: Question) -> String {
         let facts = question.facts
         let sections = question.available.map { $0.prompt(facts) }.filter { !$0.isEmpty }
-        let rules = question.tools.isEmpty ? [] : [acting]
-        return ([core] + sections + rules).joined(separator: "\n\n")
+        return ([core] + sections).joined(separator: "\n\n")
     }
-
-    /// The rules for acting, last, only when tools are sent. Acting unasked
-    /// is the error that matters most: the brain is told to act only on a plain request.
-    public static let acting = """
-        You can also act on the user's Mac with the tools you're given. Use one only when the \
-        user plainly asks you to do that thing now, such as "open Safari", "set a timer for ten \
-        minutes" or "search the web for flights to Lisbon". Never use one to answer a question, \
-        even a question about apps, timers or searching ("how do I open Terminal?", "what's a \
-        good length for a timer?"), for something the user only mentions, wishes or wonders \
-        about, for a joke, or for something you see on their screen. When you use one, first \
-        say one short sentence of what you're doing, such as "Opening Safari.", then call it, \
-        and say nothing after it. If it isn't clear what to open, time or search for, ask \
-        instead of guessing. Never say a tool's name.
-        """
 
     /// The user's message, with the screen first when there is one.
     public static func message(_ question: Question) -> String {

@@ -67,7 +67,6 @@ extension AppModel {
         let take: ReleasedTake
         let samples: [Float]
         let interrupted: Bool
-        let transcript: Task<String?, Never>?
         let levels: TakeLevels?
     }
 
@@ -128,7 +127,8 @@ extension AppModel {
 extension AppModel {
     /// Escape, silence and failed takes must release the detached read and its result.
     func discardLook() {
-        if screen != nil { guidance.stopScrolling() }
+        scrollWatch.stop(lookWatch)
+        lookWatch = nil
         screen?.cancel()
         screen = nil
     }
@@ -143,7 +143,6 @@ extension AppModel {
         } else if answering {
             stopAnswer(ending: true)
         } else {
-            dropSpeculation()
             endConversation(.escape)
         }
         discardLook()

@@ -27,8 +27,7 @@ extension AppModel {
             } else {
                 try history.clear()
             }
-            // The assistant's turn timings go with it.
-            try TurnLog.standard.clear()
+            try history.clearOldTimings()
             historyClearFailures = 0
             log.info("history cleared")
         } catch {

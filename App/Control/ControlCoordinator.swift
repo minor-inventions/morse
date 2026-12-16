@@ -37,7 +37,7 @@ final class ControlCoordinator {
         }
     }
 
-    init(desktop: MacControlDesktop = MacControlDesktop(installed: { AppModel.MacActions.installed() })) {
+    init(desktop: MacControlDesktop = MacControlDesktop(installed: InstalledApps.all)) {
         self.desktop = desktop
         session = ControlSession(desktop: desktop)
         let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))

@@ -128,13 +128,6 @@ public final class Recorder: @unchecked Sendable {
         return take.withLock { Array($0.samples.suffix(count)) }
     }
 
-    /// All samples delivered so far, bounded for speculative transcription. A transcript
-    /// from a clipped recording would miss the beginning of the question.
-    public func prefix(maxSeconds: Double) -> [Float]? {
-        let limit = Int(Double(Audio.sampleRate) * maxSeconds)
-        return take.withLock { $0.samples.count <= limit ? $0.samples : nil }
-    }
-
     /// How long without frames a recording counts as stalled.
     static let stalledAfter = 3.0
 

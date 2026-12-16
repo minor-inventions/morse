@@ -84,7 +84,7 @@ milliseconds, never text.
   `just do --dry-run --text "…"` runs it from a terminal; it isn't in the app yet.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
-  from Accessibility first, then the decision model picked in Settings. `just decide-eval`
+  from Accessibility first, then the decision model (its setting is hidden until the agent uses it). `just decide-eval`
   scores it on `evals/decisions/`; the live loop doesn't call it yet.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
@@ -117,8 +117,7 @@ as if they were on screen.
 your settings (Qwen3 downloads if missing); `qwen3.5-2b`, `gemma4-e4b` or `gemma4-e2b`
 downloads a candidate the app doesn't offer (`docs/research/cleanup-models.md`).
 `just record-evals` records your own voice in one sitting of about 15 minutes: the 30
-dictation prompts (`just eval --mine`), 40 questions for the assistant (for tuning when it
-decides you've finished, `research/turn-taking`) and 10 messy dictations
+dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
 (`just eval --mine messy`). The clips stay in Application Support and never go in the repo.
 
 ## Releases
