@@ -11,6 +11,7 @@ struct AssistantSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x12) {
+            if let cut = settings.cutBrain { note("\(cut) is no longer supported — continue with ChatGPT.") }
             note(howToAsk)
             if settings.isOn && !settings.spokenQuestionsOnly {
                 SwitchRow("Also send a picture of the window", isOn: $settings.seesPictures)

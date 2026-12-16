@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import MorseCore
 import ScreenCaptureKit
 
 /// One picture of the front window, for the assistant, only when the user turned pictures
@@ -13,9 +14,15 @@ public enum ScreenPicture {
     /// Whether Morse may capture the screen. Never prompts.
     public static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
 
-    /// Asks macOS for Screen Recording. Only when the user turns pictures on.
+    /// Asks macOS for Screen Recording. Only when the user turns pictures on. Not allowed,
+    /// Morse first forgets its own row: one switched on for a Morse signed differently keeps
+    /// saying no, and macOS asks only once per row (`PrivacyEntry`).
     @discardableResult
-    public static func askToAllow() -> Bool { CGRequestScreenCaptureAccess() }
+    public static func askToAllow() -> Bool {
+        if isAllowed { return true }
+        PrivacyEntry.forget(.screenRecording, bundleID: Bundle.main.bundleIdentifier)
+        return CGRequestScreenCaptureAccess()
+    }
 
     /// Accessibility and ScreenCaptureKit both report global points, but can round
     /// differently on a scaled display. Two stacked windows are indistinguishable.
