@@ -1,0 +1,100 @@
+import AppKit
+import ApplicationServices
+
+/// One control of an app's front window, numbered for a planner to name as `#N`.
+public struct AppControl: Sendable, Equatable {
+    /// From 1, in reading order of the walk (breadth-first from the window).
+    public let number: Int
+    /// "button", "text field", "checkbox", …
+    public let role: String
+    /// Its title, description or placeholder. Nil for a secure field, which is never read.
+    public let label: String?
+    /// A field's text, a checkbox's state. Nil for a secure field.
+    public let value: String?
+    /// Global points.
+    public let frame: CGRect
+    /// A password field: listed so the planner knows it's there, nothing in it read.
+    public let secure: Bool
+
+    public init(number: Int, role: String, label: String?, value: String?, frame: CGRect, secure: Bool = false) {
+        self.number = number
+        self.role = role
+        self.label = label
+        self.value = value
+        self.frame = frame
+        self.secure = secure
+    }
+}
+
+/// Reads the controls of an app's focused window through Accessibility, for a computer-use
+/// planner: what can be pressed, typed into or focused, each with where it is. One read
+/// per planning turn, held in memory. A secure field's label and value are never read, and
+/// nothing inside it is visited.
+public enum AppControls {
+    /// Roles a planner can act on, and what it's told each is.
+    static let roles: [String: String] = [
+        "AXButton": "button", "AXTextField": "text field", "AXTextArea": "text area", "AXCheckBox": "checkbox",
+        "AXRadioButton": "radio button", "AXPopUpButton": "pop-up button", "AXComboBox": "combo box",
+        "AXLink": "link", "AXMenuButton": "menu button", "AXMenuItem": "menu item", "AXSlider": "slider",
+        "AXIncrementor": "stepper", "AXDisclosureTriangle": "disclosure triangle", "AXSearchField": "search field",
+    ]
+    static let subroles: [String: String] = [
+        "AXSearchField": "search field", "AXTabButton": "tab", "AXSwitch": "switch",
+    ]
+    /// Longest label or value passed on, in characters.
+    static let longest = 80
+
+    /// The focused window's controls, up to `limit` or until `deadline` passes. Empty without
+    /// Accessibility, for Morse itself, or with no window.
+    public static func read(pid: Int32, limit: Int = 120, deadline: Duration = .milliseconds(400)) -> [AppControl] {
+        guard pid != getpid(), let window = ScreenReader.focusedWindow(pid: pid) else { return [] }
+        let ends = ContinuousClock.now.advanced(by: deadline)
+        var controls: [AppControl] = []
+        var queue = [window]
+        var visited = 0
+        while !queue.isEmpty, controls.count < limit, ContinuousClock.now < ends, visited < 4000 {
+            guard !Task.isCancelled else { return [] }
+            let element = queue.removeFirst()
+            visited += 1
+            // Check before reading any content. Never visit a secure field's children.
+            guard let (role, secure) = ScreenReader.kind(of: element) else { continue }
+            if secure {
+                if let frame = ScreenReader.frame(of: element), frame.width > 0, frame.height > 0 {
+                    controls.append(
+                        AppControl(
+                            number: controls.count + 1, role: "secure text field", label: nil, value: nil,
+                            frame: frame, secure: true))
+                }
+                continue
+            }
+            if let control = control(element, role: role, number: controls.count + 1) { controls.append(control) }
+            queue += ScreenReader.children(of: element)
+        }
+        return controls
+    }
+
+    private static func control(_ element: AXUIElement, role: String, number: Int) -> AppControl? {
+        let keys = [
+            kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
+            kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute,
+        ]
+        guard let attributes = ScreenReader.Attributes(element, keys) else { return nil }
+        let subrole = attributes.string(kAXSubroleAttribute)
+        guard let name = subrole.flatMap({ subroles[$0] }) ?? roles[role], let frame = attributes.frame,
+            frame.width > 0, frame.height > 0
+        else { return nil }
+        let parts = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute]
+            .compactMap { attributes.string($0) }
+        var label: [String] = []
+        for part in parts where !label.contains(part) { label.append(part) }
+        let value = attributes.string(kAXValueAttribute) ?? attributes.number.map(String.init)
+        return AppControl(
+            number: number, role: name, label: label.isEmpty ? nil : clipped(label.joined(separator: " — ")),
+            value: value.map(clipped), frame: frame)
+    }
+
+    static func clipped(_ text: String) -> String {
+        let line = text.replacingOccurrences(of: "\n", with: " ")
+        return line.count <= longest ? line : String(line.prefix(longest - 1)) + "…"
+    }
+}

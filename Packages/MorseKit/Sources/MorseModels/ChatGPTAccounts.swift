@@ -118,14 +118,17 @@ public actor ChatGPTAccounts {
 
     /// Each caller owns cancellation of its request. Signing out stops every caller
     /// using that account, without touching other accounts or the shared renewal.
+    /// `renew: false` (a process other than the app, which may not write the Keychain item)
+    /// uses the current token only and never rotates it: a rotation it couldn't save would
+    /// sign the app out.
     func withAccess<Value: Sendable>(
-        to id: UUID, _ operation: @escaping @Sendable (String) async throws -> Value
+        to id: UUID, renew: Bool = true, _ operation: @escaping @Sendable (String) async throws -> Value
     ) async throws -> Value {
         try Task.checkCancellation()
         guard !signingOut.contains(id) else { throw ChatGPTError.signIn }
         let job = UUID()
         let request = Task {
-            let token = try await accessToken(for: id)
+            let token = try await accessToken(for: id, renew: renew)
             try Task.checkCancellation()
             do {
                 return try await operation(token)
@@ -153,7 +156,7 @@ public actor ChatGPTAccounts {
 
     /// All jobs using one account wait for the same rotation. Cancelling one job
     /// must not cancel the exchange and lose the replacement refresh token.
-    func accessToken(for id: UUID) async throws -> String {
+    func accessToken(for id: UUID, renew: Bool = true) async throws -> String {
         try Task.checkCancellation()
         // A local copy and a distributed build can share the same Keychain.
         guard planAvailable else { throw ChatGPTError.unavailable }
@@ -174,6 +177,7 @@ public actor ChatGPTAccounts {
             if expiresIn > 60 || (expiresIn > 0 && (tokens.earliestRefresh ?? .distantPast) > .now) {
                 return tokens.access
             }
+            guard renew else { throw ChatGPTError.renewInApp }
             pending = Task {
                 defer { refreshes[id] = nil }
                 var updated = current

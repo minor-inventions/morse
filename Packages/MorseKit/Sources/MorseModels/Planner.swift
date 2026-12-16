@@ -1,0 +1,167 @@
+import Foundation
+
+/// One planning turn of the computer-use agent as it goes to the planner model: the fixed
+/// instructions, this turn's text (task, numbered controls, recent steps) and the newest
+/// picture of the screen. Held in memory for the turn only, never logged.
+public struct PlannerTurn: Sendable {
+    public var instructions: String
+    public var text: String
+    /// A JPEG of the whole screen, or nil when Morse may not capture it.
+    public var frame: Data?
+
+    public init(instructions: String, text: String, frame: Data?) {
+        self.instructions = instructions
+        self.text = text
+        self.frame = frame
+    }
+}
+
+/// A model that writes computer-use commands, one per line. Its reply arrives as text pieces,
+/// in order, as the model writes them; a reply cut off before the provider said it ended
+/// throws at the end, so the caller never acts on half a line it can't trust.
+public protocol Planner: Sendable {
+    /// "ChatGPT", "OpenAI", "Anthropic".
+    var provider: String { get }
+    /// The provider's model id.
+    var model: String { get }
+    func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error>
+}
+
+/// The planners Morse has, each a thin client of one provider's streaming API.
+public enum Planners {
+    /// A picture of the whole screen takes longer to read than a window's: as long as the
+    /// assistant waits for a local model's first word.
+    static let timeout = OpenAICompatibleAssistant.timeout
+
+    /// OpenAI's Responses API, with the user's API key.
+    public static func openAI(model: String, key: String, http: any HTTP = URLSession.cleanup) -> any Planner {
+        ResponsesPlanner(model: model, access: .key(key), http: http)
+    }
+
+    /// Anthropic's Messages API, with the user's API key.
+    public static func anthropic(model: String, key: String, http: any HTTP = URLSession.cleanup) -> any Planner {
+        AnthropicPlanner(model: model, key: key, http: http)
+    }
+}
+
+extension ModelProviders {
+    /// The Responses API with a signed-in ChatGPT plan: `store` off, streamed, the
+    /// instructions in `instructions` (no system-role input). `renew: false` for a process
+    /// other than the app, which uses the current token and never rotates it.
+    public func planner(chatGPT id: UUID, model: String, renew: Bool = true) -> any Planner {
+        ResponsesPlanner(model: model, access: .plan(id, chatGPT, renew: renew), http: http)
+    }
+}
+
+struct ResponsesPlanner: Planner {
+    enum Access: Sendable {
+        case key(String)
+        case plan(UUID, ChatGPTAccounts, renew: Bool)
+    }
+
+    let model: String
+    let access: Access
+    let http: any HTTP
+
+    var provider: String {
+        if case .plan = access { return "ChatGPT" }
+        return "OpenAI"
+    }
+
+    func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { output in
+            let reading = Task {
+                do {
+                    switch access {
+                    case .key(let key):
+                        let request = try request(turn, token: key, reasoning: true)
+                        try await http.planResponse(request, reject: Self.rejectKeyed) { output.yield($0) }
+                    case .plan(let id, let accounts, let renew):
+                        try await accounts.withAccess(to: id, renew: renew) { token in
+                            let request = try request(turn, token: token, reasoning: false)
+                            try await http.planResponse(request) { output.yield($0) }
+                        }
+                    }
+                    output.finish()
+                } catch let error as ChatGPTError {
+                    output.finish(throwing: AssistantError.notSetUp(error.localizedDescription))
+                } catch {
+                    output.finish(throwing: error)
+                }
+            }
+            output.onTermination = { _ in reading.cancel() }
+        }
+    }
+
+    /// `reasoning`: send the listed model's lowest effort. Only with an API key: the plan's
+    /// request keeps the shape the assistant already uses.
+    func request(_ turn: PlannerTurn, token: String, reasoning: Bool) throws -> URLRequest {
+        var content: [[String: Any]] = [["type": "input_text", "text": turn.text]]
+        if let frame = turn.frame {
+            content.append([
+                "type": "input_image", "image_url": "data:image/jpeg;base64,\(frame.base64EncodedString())",
+            ])
+        }
+        var body: [String: Any] = [
+            "model": model, "instructions": turn.instructions,
+            "input": [["role": "user", "content": content]], "store": false, "stream": true,
+        ]
+        if reasoning, let effort = CleanupProvider.openAI.model(model)?.reasoningEffort {
+            body["reasoning"] = ["effort": effort]
+        }
+        return try URLSession.request(
+            OpenAICompatibleCleanup.openAI.appending(path: "responses"),
+            headers: ["Authorization": "Bearer \(token)"], body: body, timeout: Planners.timeout)
+    }
+
+    /// An API key's errors: the usual status mapping, never the server's text.
+    static func rejectKeyed(status: Int?, body: Data) throws -> Never {
+        guard let status else { throw AssistantError.cutOff }
+        do {
+            try URLSession.check(status, body, refine: { _, _ in nil })
+        } catch let error as CleanupError {
+            throw AssistantError(error)
+        }
+        throw AssistantError.server(status)
+    }
+}
+
+struct AnthropicPlanner: Planner {
+    let model: String
+    let key: String
+    let http: any HTTP
+
+    var provider: String { "Anthropic" }
+
+    func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
+        http.streamText(
+            AnthropicCleanup.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"],
+            body: body(turn), timeout: Planners.timeout, event: AnthropicAssistant.event,
+            whole: AnthropicAssistant.whole)
+    }
+
+    func body(_ turn: PlannerTurn) -> [String: Any] {
+        var content: [[String: Any]] = []
+        if let frame = turn.frame {
+            content.append([
+                "type": "image",
+                "source": ["type": "base64", "media_type": "image/jpeg", "data": frame.base64EncodedString()],
+            ])
+        }
+        content.append(["type": "text", "text": turn.text])
+        var body: [String: Any] = [
+            "model": model,
+            // A turn is a handful of command lines; this only stops a runaway reply.
+            "max_tokens": 1024,
+            // The instructions never change between turns: cached.
+            "system": [["type": "text", "text": turn.instructions, "cache_control": AnthropicAssistant.cache]],
+            "messages": [["role": "user", "content": content]],
+            "stream": true,
+        ]
+        if let listed = CleanupProvider.anthropic.model(model) {
+            if let effort = listed.effort { body["output_config"] = ["effort": effort] }
+            if let thinking = listed.thinking { body["thinking"] = ["type": thinking] }
+        }
+        return body
+    }
+}
