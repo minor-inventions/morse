@@ -27,11 +27,19 @@ The checks run on GitHub, on every pull request: formatting and the guards, the 
 and an unsigned app build, as three jobs at once; a pull request that changes docs alone
 skips the tests and the build (`scripts/checks-scope.sh`). A pull request merges through the
 merge queue (`gh pr merge --auto --squash`), which runs every check on exactly the commit that
-will land on main and merges only if they pass; a push to main runs no checks. Nothing runs
-before a push. `just test` gives quick feedback while you
-work, and `just check` runs everything CI runs on this Mac, at background priority so it
+will land on main and merges only if they pass; a push to main runs no checks, only the beta
+and the cache warmer below. Nothing runs before a push. `just test` gives quick feedback while
+you work, and `just check` runs everything CI runs on this Mac, at background priority so it
 stays usable (`just check static` for the quick part, `--unsigned` without a signing
 identity).
+
+CI compiles only what a change touched: a push to main that changes code saves a build of the
+tests and the app, with our own code compiled from scratch (`.github/workflows/warm.yml`, not
+a check), and the checks, on a pull request or in the merge queue, start from the newest one,
+with every file's time set by its git history so unchanged code isn't rebuilt
+(`.github/actions/check-stage`, `scripts/ci-mtimes.py`). A change to `Package.swift`,
+`Package.resolved` or `project.yml` builds everything again, keeping only the package
+downloads.
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
 launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
