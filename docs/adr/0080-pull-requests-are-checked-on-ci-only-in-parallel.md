@@ -32,6 +32,12 @@ hook.
   MorseKit's tests and `build` does an unsigned app build; both fail on compiler warnings
   in our code. `scripts/check.sh` runs the same stages locally (`just check`, or
   `just check static`), and nothing runs before a push.
+- **GitHub enforces it.** The `main` ruleset requires `changes`, `static`, `tests` and `build`
+  to pass before a merge (`changes` too, so a failed change check can't leave the other two
+  skipped and passing). A branch doesn't have to be up to date with `main` first; the run on
+  `main` catches the rare pair of changes that only fail together. Auto-merge is on: `gh pr
+  merge --auto --squash` queues a merge that happens when the checks pass, and the branch
+  is deleted after.
 - **Docs alone skip the slow jobs.** A change whose files are all Markdown, under `docs/`,
   `.agents/` or `.out-of-scope/` skips `tests` and `build` (the `changes` job decides;
   GitHub counts a skipped job as passed). The static job still checks it.

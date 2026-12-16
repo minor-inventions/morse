@@ -11,7 +11,8 @@ including "no". Explain results to Savi in plain language with proof (screenshot
 - The `justfile` documents every recipe. `just test` runs MorseKit's tests (`--filter`);
   `just check` runs what CI runs.
 - To ship: push a branch and open a pull request; its body follows
-  `.github/pull_request_template.md`. Merge only once GitHub's checks pass (ADR 0080).
+  `.github/pull_request_template.md`. `gh pr merge --auto --squash` merges it once the required
+  checks pass (ADR 0080).
 - `App/` is the thin macOS app. Logic lives in `Packages/MorseKit/Sources/<Target>/`, each target
   testable alone with Swift Testing. Keep logic out of `App/`.
 - Decisions are in `docs/adr/`; its README says when a change needs one. `scripts/adr-check.sh`

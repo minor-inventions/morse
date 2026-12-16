@@ -17,7 +17,7 @@ just run
 ```
 
 Push your branch and open a pull request: GitHub runs the checks on it
-(`.github/workflows/checks.yml`). Merge only once they pass. Unless you have write
+(`.github/workflows/checks.yml`), and GitHub merges it only once they pass. Unless you have write
 access, each run waits until a maintainer approves it. `just test` runs the unit tests
 locally in seconds; `just check --unsigned` runs everything CI runs.
 The project signs with the maintainer's Apple Development team, so set `DEVELOPMENT_TEAM` in
