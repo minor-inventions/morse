@@ -4,8 +4,9 @@ name: Warm caches
 # so the checks on a pull request or in the merge queue start from main as it is and compile
 # only what changed (.github/actions/check-stage). Not a check: nothing waits for it, and it
 # never gates a merge or a beta. One runs at a time, one stage after the other; a burst of
-# pushes warms the last, and a stage that gets a Mac only after newer code reached main leaves
-# it to that push's run.
+# pushes warms the last. A stage that gets a Mac only after newer code reached main leaves it
+# to that push's run, unless main has no build of the same packages and targets yet: the
+# checks would build those from scratch until one comes.
 on:
   push:
     branches: [main]
@@ -43,12 +44,12 @@ jobs:
           git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/latest
           scripts/checks-scope.sh since "$GITHUB_SHA" origin/latest >>"$GITHUB_OUTPUT"
       - id: stage
-        if: steps.newer.outputs.code == 'false'
         uses: ./.github/actions/check-stage
         with:
           stage: ${{ matrix.stage }}
           rebuild-ours: "true"
-      - if: steps.newer.outputs.code == 'false'
+          skip-if-warm: ${{ steps.newer.outputs.code }}
+      - if: steps.stage.outputs.ran == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.stage.outputs.path }}

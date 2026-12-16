@@ -12,7 +12,15 @@ inputs:
       "true" compiles our own code from scratch over the restored third-party build, so the
       build warm.yml saves never carries leftovers of code or resources we removed
     default: "false"
+  skip-if-warm:
+    description: >-
+      "true" skips the stage when main already has a build of the same packages and targets:
+      warm.yml, once newer code reached main, leaves a build only of other ones to be replaced
+    default: "false"
 outputs:
+  ran:
+    description: Whether the stage ran ("false" when skip-if-warm skipped it)
+    value: ${{ steps.go.outputs.run }}
   key:
     description: The key this commit's build saves under (warm.yml)
     value: ${{ steps.stage.outputs.key }}
@@ -54,12 +62,34 @@ runs:
           echo "built=$built"
           echo "path<<EOF"; printf '%s\n' "${path[@]}"; echo EOF
         } >>"$GITHUB_OUTPUT"
+    # A build of the same packages and targets from main, without downloading it.
+    - id: warm
+      if: inputs.skip-if-warm == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.stage.outputs.path }}
+        key: ${{ steps.stage.outputs.key }}
+        restore-keys: ${{ steps.stage.outputs.same }}
+        lookup-only: true
+    - id: go
+      shell: bash
+      env:
+        WARM: ${{ steps.warm.outputs.cache-matched-key }}
+      run: |
+        if [[ -n $WARM ]]; then
+          echo "check-stage: main has $WARM, of the same packages and targets; skipping"
+          echo run=false >>"$GITHUB_OUTPUT"
+        else
+          echo run=true >>"$GITHUB_OUTPUT"
+        fi
     # Unchanged files keep the time they had when main's build was saved, so they don't recompile.
-    - shell: bash
+    - if: steps.go.outputs.run == 'true'
+      shell: bash
       run: scripts/ci-mtimes.py
     # The newest build warm.yml saved from main with this Xcode: of the same packages and
     # targets if there is one, else of the same packages, else any.
     - id: restore
+      if: steps.go.outputs.run == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.stage.outputs.path }}
@@ -72,7 +102,8 @@ runs:
     # would let an import pass that a clean build fails. Other packages: build it all again,
     # keeping only the package downloads. Other targets of ours: build our own code again; it
     # is all named Morse* or morse-* (targets, modules, bundles, the app).
-    - shell: bash
+    - if: steps.go.outputs.run == 'true'
+      shell: bash
       env:
         BUILT: ${{ steps.stage.outputs.built }}
         MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
@@ -91,10 +122,11 @@ runs:
         fi
     # SwiftPM's cached build description names the Metal compiler by a path that changes with
     # every runner; drop it so it's made again. What was built stays.
-    - if: inputs.stage == 'tests'
+    - if: steps.go.outputs.run == 'true' && inputs.stage == 'tests'
       shell: bash
       run: find Packages/MorseKit/.build -name '*.xcbuilddata' -prune -exec rm -rf {} + || true
-    - shell: bash
+    - if: steps.go.outputs.run == 'true'
+      shell: bash
       env:
         CHECK: ${{ steps.stage.outputs.check }}
       run: scripts/check.sh --verbose $CHECK
