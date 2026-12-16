@@ -10,7 +10,8 @@ public protocol LocalDecisionEngine: Sendable {
     /// Loads the weights ahead of the first question.
     func prewarm() async
     /// One row per question, in order: a probability per option, in the options' order,
-    /// summing to 1. Throws when the whole request failed.
+    /// summing to 1, or an empty row for a question it couldn't ask (too many options, too
+    /// long). Throws when the whole request failed.
     func probabilities(_ request: LocalDecisionRequest) async throws -> [[Double]]
 }
 
@@ -44,6 +45,6 @@ public struct LocalDecisionRequest: Sendable, Equatable {
 public enum LocalDecisionError: Error, Equatable, Sendable {
     /// The weights aren't downloaded, or didn't match their hashes and were deleted.
     case unavailable
-    /// The request can't be asked: too many options, an unreadable picture, too long.
+    /// The request can't be read: a picture that isn't one.
     case unsupported
 }

@@ -5,7 +5,8 @@ Voices go in PinnedModel+VoiceHashes.swift beside it, to keep each file short.
 
 Run after bumping FluidAudio or moving a model to a newer Hugging Face commit, on a Mac
 where Morse (or `just test-e2e`) has downloaded every model with the new FluidAudio, and
-Cohere Nano and Qwen3 into Morse's own model folder (download in Settings → Local):
+Cohere Nano, Qwen3 and the decision model into Morse's own model folder (download in Settings →
+Local):
 
     python3 -I scripts/pin-models.py                 # pin each repo's current commit
     python3 -I scripts/pin-models.py --keep          # keep the commits pinned now, re-check files
@@ -48,6 +49,8 @@ PINS = [
     ("cohereNano", "mlx-community/cohere-transcribe-2.0-nano-8bit", "", "cohere-transcribe-2.0-nano-8bit",
      MORSE_MODELS),
     ("qwen", "Qwen/Qwen3-1.7B-MLX-4bit", "", "Qwen3-1.7B-MLX-4bit", MORSE_MODELS),
+    # The assistant's decision model on this Mac: Perplexity's own release, the files it runs.
+    ("decider", "perplexity-ai/pplx-decider-flash-v1.3", "", "pplx-decider-flash-v1.3", MORSE_MODELS),
 ]
 HF = "https://huggingface.co"
 

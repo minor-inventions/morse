@@ -102,6 +102,41 @@ struct LocalDeciderTests {
         await #expect(throws: DecisionFailure.malformed) { try await short.decide(questions, in: context) }
     }
 
+    @Test("A question the engine couldn't ask (an empty row), or a row that overflows, is that question's alone")
+    func unaskedRow() async throws {
+        let engine = FakeDecisionEngine { _ in [[], [1e308, 1e308], [0, 0, 0, 0, 1]] }
+        let answers = try await LocalDecider(engine: engine).decide(questions, in: context)
+        #expect(answers[0].value == .unanswered(.malformed))
+        #expect(answers[1].value == .unanswered(.malformed))
+        #expect(answers[2].value == .score(4, probabilities: [0, 0, 0, 0, 1], confidence: 1))
+        #expect(answers[2].fits(questions[2]))
+    }
+
+    @Test("A batch that can't be asked, or a state that isn't JSON, never reaches the engine")
+    func neverAsked() async {
+        let engine = FakeDecisionEngine { request in request.questions.map { _ in [0.5, 0.5] } }
+        let decider = LocalDecider(engine: engine)
+        await #expect(throws: DecisionFailure.malformed) { try await decider.decide([], in: context) }
+        await #expect(throws: DecisionFailure.malformed) {
+            try await decider.decide([questions[0], questions[0]], in: context)
+        }
+        await #expect(throws: DecisionFailure.malformed) {
+            try await decider.decide([.choice("one", "Which?", options: ["Only"])], in: context)
+        }
+        var odd = context
+        odd.state = .object(["x": .number(.nan)])
+        await #expect(throws: DecisionFailure.malformed) { try await decider.decide([questions[0]], in: odd) }
+        #expect(engine.asked.withLock { $0.isEmpty })
+    }
+
+    @Test("Cancelled mid-question, the caller's deadline decides: it reads as a timeout behind the rules")
+    func cancelled() async {
+        let engine = FakeDecisionEngine { _ in throw CancellationError() }
+        await #expect(throws: CancellationError.self) {
+            try await LocalDecider(engine: engine).decide([questions[0]], in: context)
+        }
+    }
+
     @Test("Behind the rules, the local model never sees a risk they flagged")
     func rulesFirst() async {
         let engine = FakeDecisionEngine { request in request.questions.map { _ in [1, 0, 0, 0, 0] } }
@@ -120,6 +155,38 @@ struct LocalDeciderTests {
         let ready = FakeDecisionEngine { _ in [] }
         #expect(DecisionModel.local.decider(keys: keys, local: ready)?.name == "local:pplx-decider-flash-v1.3")
         #expect(DecisionModel.local.provider == nil)
+    }
+}
+
+struct DownloadedDeciderTests {
+    @Test("Precisions read as the runner writes them; anything else is refused")
+    func precision() {
+        #expect(DownloadedDecider.Precision("bf16") == .original)
+        #expect(DownloadedDecider.Precision("fp16-q4")?.description == "fp16-q4")
+        #expect(DownloadedDecider.Precision("bf16-q8")?.description == "bf16-q8")
+        for bad in ["fp32", "bf16-q8-q4", "q4", "", "fp16-q3"] { #expect(DownloadedDecider.Precision(bad) == nil) }
+    }
+
+    @Test("Perplexity's own release, at one commit: nine files, each with a size and SHA-256")
+    func pinned() {
+        let pinned = PinnedModel.decider
+        #expect(pinned.repo == "perplexity-ai/pplx-decider-flash-v1.3")
+        #expect(pinned.revision.count == 40 && pinned.revision.allSatisfy(\.isHexDigit))
+        #expect(pinned.files.count == 9 && pinned.files["readout.safetensors"] != nil)
+        #expect(pinned.files.values.allSatisfy { $0.size > 0 && $0.sha256.count == 64 })
+        #expect(PinnedModel.revisions[pinned.repo] == nil)
+        #expect(LocalAsset.decider.bytes == pinned.files.values.reduce(0) { $0 + $1.size })
+    }
+
+    @Test("Not downloaded, it says so and loads nothing")
+    func missing() async {
+        let folder = TestFolder()
+        let decider = DownloadedDecider(store: folder.url)
+        #expect(!decider.isInstalled)
+        await #expect(throws: LocalDecisionError.unavailable) {
+            try await decider.probabilities(
+                .init(state: "", questions: [.init(instructions: "", options: ["a", "b"])]))
+        }
     }
 }
 
@@ -156,6 +223,13 @@ struct DeciderPromptTests {
         #expect(
             prompt.question(.init(instructions: "", options: ["No / false", "Yes / true"]))
                 == "Question:\nChoose the best matching option.\nOptions:\nA: No / false\nB: Yes / true")
+    }
+
+    @Test("Each picture gets its own vision tokens before the state; none without pictures")
+    func pictures() {
+        let two = prompt.context(state: "x", images: 2)
+        #expect(two.components(separatedBy: "<|vision_start|><|image_pad|><|vision_end|>").count == 3)
+        #expect(prompt.context(state: "x", images: 0).hasSuffix("<|im_start|>user\nState:\nx"))
     }
 
     @Test("Screen text can't write a chat-template token either")

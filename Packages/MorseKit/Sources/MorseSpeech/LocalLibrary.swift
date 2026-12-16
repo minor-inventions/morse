@@ -63,9 +63,7 @@ public enum LocalAsset: Hashable, Sendable {
         return !pins.isEmpty && pins.allSatisfy { $0.isPresent(in: $1) }
     }
 
-    func fetch(
-        text: DownloadedText, decider: DownloadedDecider, progress: @escaping @Sendable (Double) -> Void
-    ) async throws {
+    func fetch(text: DownloadedText, progress: @escaping @Sendable (Double) -> Void) async throws {
         switch self {
         case .speech(let model):
             if model == .cohereNano {
@@ -77,7 +75,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.apple): throw CleanupError.localUnavailable
         case .voice(.kokoro): try await KokoroVoice.download()
         case .voice(.phonon): _ = try await PhononVoice.download()
-        case .decider: try await decider.download(progress: progress)
+        case .decider: try await DownloadedDecider.download(progress: progress)
         }
         guard installed else { throw CleanupError.localUnavailable }
     }
@@ -141,8 +139,8 @@ public final class LocalLibrary {
     typealias Loader = @Sendable (LocalAsset, @escaping @Sendable (Double) -> Void) async throws -> Void
     private let fetch: Loader
 
-    public convenience init(text: DownloadedText, decider: DownloadedDecider) {
-        self.init { asset, progress in try await asset.fetch(text: text, decider: decider, progress: progress) }
+    public convenience init(text: DownloadedText) {
+        self.init { asset, progress in try await asset.fetch(text: text, progress: progress) }
     }
 
     init(fetch: @escaping Loader) { self.fetch = fetch }

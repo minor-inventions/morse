@@ -234,7 +234,7 @@ the voices' in `PinnedModel+VoiceHashes.swift`: Kokoro and Phonon).
 The optional Qwen3 1.7B download uses the same checks. Morse verifies the four files
 from `Qwen/Qwen3-1.7B-MLX-4bit` before loading them from disk. So does the optional decision
 model (about 9.1 GB, only on request): nine files of Perplexity's own release,
-`perplexity-ai/pplx-decider-flash-v1.3` at a pinned commit (`DownloadedDecider.swift`), whose
+`perplexity-ai/pplx-decider-flash-v1.3` at a pinned commit (`PinnedModel+Hashes.swift`), whose
 shard hashes also match the release's own manifest. It reads the screen's picture and text on
 the Mac and sends nothing anywhere. Apple Intelligence
 uses the system model. Neither local text engine sends text to a remote server.

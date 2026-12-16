@@ -78,7 +78,9 @@ public struct LocalDecider: Decider {
             case .score: question.levels.count
             }
         let total = row.reduce(0, +)
-        guard row.count == expected, row.allSatisfy({ $0.isFinite && $0 >= 0 }), total > 0 else { return nil }
+        guard row.count == expected, row.allSatisfy({ $0.isFinite && $0 >= 0 }), total.isFinite, total > 0 else {
+            return nil
+        }
         let p = row.map { $0 / total }
         let best = p.indices.max { p[$0] < p[$1] }!
         switch question.kind {
@@ -93,7 +95,7 @@ public struct LocalDecider: Decider {
                 confidence: confidence)
         case .score:
             // How tightly the weight sits around the top level, against an even spread.
-            let score = p.indices.reduce(0) { $0 + Double($1) * p[$1] }
+            let score = min(Double(p.count - 1), p.indices.reduce(0) { $0 + Double($1) * p[$1] })
             let distance = p.indices.reduce(0) { $0 + p[$1] * Double(abs($1 - best)) }
             let middle = Double(p.count - 1) / 2
             let baseline = p.indices.reduce(0) { $0 + abs(Double($1) - middle) } / Double(p.count)

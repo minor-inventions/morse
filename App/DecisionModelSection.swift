@@ -35,6 +35,11 @@ struct DecisionModelSection: View {
         }
     }
 
+    private var download: String {
+        model.library.failure == .decider
+            ? model.detail(for: .decider) : "It’s a \(LocalAsset.decider.size) download."
+    }
+
     private var note: String {
         switch choice {
         case .off:
@@ -43,7 +48,7 @@ struct DecisionModelSection: View {
             "Not used yet. When Morse acts and its own rules can’t tell whether a step is risky or worked, the question, the window’s picture and the step will go to OpenAI. A risk the rules flag always asks you."
         case .local:
             "Not used yet. When Morse acts and its own rules can’t tell whether a step is risky or worked, Perplexity’s open Decider Flash will answer on this Mac, and nothing will leave it. A risk the rules flag always asks you."
-                + (model.ready(.decider) ? "" : " It’s a \(LocalAsset.decider.size) download.")
+                + (model.ready(.decider) ? "" : " " + download)
         }
     }
 }

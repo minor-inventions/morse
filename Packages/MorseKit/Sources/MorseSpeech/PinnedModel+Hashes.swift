@@ -203,4 +203,21 @@ extension PinnedModel {
             "tokenizer.json": .init(11422654, "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"),
             "tokenizer_config.json": .init(8311, "5fdfe1416aaa323832d52c5bd8624a6e9bba3e9acc6ca8104f017abc775e2368"),
         ])
+
+    static let decider = PinnedModel(
+        repo: "perplexity-ai/pplx-decider-flash-v1.3", revision: "3df8d577c17facbdc995536bfb65785f1582a1e6",
+        folder: "pplx-decider-flash-v1.3",
+        files: [
+            "config.json": .init(2898, "1bdb718faa99e32673f1622ea2f536affe20867bcb4703888aac9a030ec59e22"),
+            "decision_config.json": .init(4687, "f2068e686bf676fa14374d91c5979ca56b93f2c9bdaa990d6090681edfc6eb69"),
+            "joint_config.json": .init(273, "f7836e2e3fdaebaee8705e2ca25f5bb75bb146043ad530c84a6779a4af90801b"),
+            "model-00001-of-00002.safetensors": .init(
+                4972946624, "0048d1ddf2c5754fc05540fccdbc4ac50407e5cf14a35326be01cac0756b4de6"),
+            "model-00002-of-00002.safetensors": .init(
+                4105669472, "40e0c0ccb3248a59db0724ffd1ad1c81fc935d9f474e6fd52e9df32af4690608"),
+            "processor_config.json": .init(1219, "b4b905eee2d1cf96dcbdac1c68b35113c8151958a4c1f76667242b01168572cd"),
+            "readout.safetensors": .init(1305712, "46358a2e2639f1956561687ba261dd9b37506f878e90eb5eabc15f114532bec3"),
+            "tokenizer.json": .init(19989339, "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f"),
+            "tokenizer_config.json": .init(1164, "7488550a894dcf741616126e322ea31d66cf9457b59ec5825f4c7efdced421f8"),
+        ])
 }
