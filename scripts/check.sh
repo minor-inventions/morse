@@ -110,6 +110,7 @@ if wants static; then
     run guards ok "" scripts/guards.sh
     run package-resolved ok "" scripts/resolved-guard.sh
     run guardrails ok "" scripts/test-guardrails.sh
+    run checks-scope ok "" scripts/test-checks-scope.sh
     run beta ok "" scripts/test-beta.sh
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).

@@ -1,33 +1,29 @@
 name: Checks
-# `just check --unsigned` on every pull request and every push to main, on GitHub's free
-# Xcode 27 image, split into three jobs that run at once, minus what is already checked
-# (the `changes` job). These are the checks: nothing runs them before a push. No secrets.
-# A run from an outside contributor waits for a maintainer to approve it.
+# `just check --unsigned` on every pull request and in the merge queue, on GitHub's free
+# Xcode 27 image, split into three jobs that run at once. These are the checks: nothing runs
+# them before a push. A pull request gets quick feedback (docs alone skip the tests and the
+# build); the merge queue runs all of them on exactly the commit that lands on main, so a push
+# to main runs no checks. No secrets. A run from an outside contributor waits for a maintainer
+# to approve it.
 on:
   pull_request:
-  push:
-    branches: [main]
+  merge_group:
 
 permissions:
   contents: read
 
-# A newer push to the same pull request (or to main) cancels the run it replaces.
+# A newer push to the same pull request cancels the run it replaces. Each queue entry has
+# its own ref.
 concurrency:
   group: checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # What is left to check: scripts/checks-scope.sh. A skipped job counts as passed, so the run
-  # on main still means its whole tree passed: betas ship from it and stable releases require it.
+  # What this run checks: scripts/checks-scope.sh. A skipped job counts as passed.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read # the pull-request runs that already checked this tree
-      pull-requests: read # which pull request a push to main merged
     outputs:
-      static: ${{ steps.scope.outputs.static }}
       code: ${{ steps.scope.outputs.code }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -36,26 +32,14 @@ jobs:
           persist-credentials: false
       - id: scope
         env:
-          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           why="$RUNNER_TEMP/why"
           scripts/checks-scope.sh "$EVENT" "$BASE" >>"$GITHUB_OUTPUT" 2>"$why" || { cat "$why" >&2; exit 1; }
           tee -a "$GITHUB_STEP_SUMMARY" <"$why" >&2
-      # The tree this run checks, in the artifact's name: the push to main looks it up by name.
-      # A re-run replaces it.
-      - if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: checked-tree-${{ steps.scope.outputs.tree }}
-          path: ${{ runner.temp }}/why
-          retention-days: 30
-          overwrite: true
 
   static:
-    needs: changes
-    if: needs.changes.outputs.static == 'true'
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -78,7 +62,8 @@ jobs:
           persist-credentials: false
       - run: scripts/ci-setup.sh
       # Dependencies compile once per Xcode and package pins; our own code rebuilds as it changes.
-      # New pins start from the last build with this Xcode (a reused push to main saves none).
+      # Every run restores main's cache, which Checks no longer save (they don't run on main): a
+      # new Xcode or new pins build their dependencies afresh until main saves a cache again.
       - id: xcode
         run: echo "version=$(xcodebuild -version | shasum | cut -c1-12)" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -103,7 +88,8 @@ jobs:
           persist-credentials: false
       - run: scripts/ci-setup.sh xcodegen just
       # Dependencies compile once per Xcode and package pins; our own code rebuilds as it changes.
-      # New pins start from the last build with this Xcode (a reused push to main saves none).
+      # Every run restores main's cache, which Checks no longer save (they don't run on main): a
+      # new Xcode or new pins build their dependencies afresh until main saves a cache again.
       - id: xcode
         run: echo "version=$(xcodebuild -version | shasum | cut -c1-12)" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
