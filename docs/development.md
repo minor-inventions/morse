@@ -75,20 +75,21 @@ milliseconds, never text.
 
 - `App/`: the thin Mac app (menu bar, pill, Settings, hotkey). `App/AppModel/` is the
   app's state, one file per concern: keys, dictation, paste, history, setup, problems,
-  the pill. `App/Control/` owns the glass bar, pointer companion and microphone.
+  the pill. `App/Do/` wires ⌃⇧Space to the agent: push-to-talk, its capsule and countdown,
+  Settings → Assistant → Computer use. `App/Control/` owns the glass bar, pointer companion
+  and microphone.
 - `Packages/MorseKit/Sources/MorseControl/` resolves commands, checks each step and
   uses Cua for input and macOS Accessibility to verify the target and result.
   `Tools/control-fixtures/` supplies isolated test windows.
-- `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent being rebuilt: the line
+- `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent behind ⌃⇧Space: the line
   command grammar and its streaming parser, the planner's turn, the run, the dry run, the
   live executor (Background mode through Cua Driver, Drive mode with real input, `open`) and
-  the safety gate before it (ADR 0087). `just do --dry-run --text "…"` runs it from a
-  terminal, `--live`/`--drive` carry it out; it isn't in the app yet.
+  the safety gate before it (ADR 0087). `AgentSession` is one request in the app. `just do --dry-run --text "…"`
+  runs it from a terminal, `--live`/`--drive` carry it out.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
-  from Accessibility first, then the decision model (its setting is hidden until the agent uses it). `just decide-eval`
-  scores it on `evals/decisions/`. `just do`'s safety gate asks it whether a step is risky;
-  nothing in the app calls it yet.
+  from Accessibility first, then the decision model the user picks. `just decide-eval` scores it on `evals/decisions/`.
+  The agent's safety gate asks it whether a step is risky.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which
