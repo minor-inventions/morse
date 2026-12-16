@@ -198,9 +198,9 @@ extension AppModel {
         guard takes.canPrepareQuestion, speculation == nil, conversation == nil, let pipeline = pipeline() else {
             return
         }
-        let routing = Routing(start: start)
-        guard case .ask(let question) = pipeline.route(heard, place: place, edges: spokenEdges, routing: routing),
-            !question.isEmpty, !passwordShowing(), let model = try? assistant.makeAssistant()
+        let said = pipeline.heard(heard, place: place, edges: spokenEdges)
+        guard let question = Routing(start: start).claim(said), !question.isEmpty, !passwordShowing(),
+            let model = try? assistant.makeAssistant()
         else { return }
         if screen == nil { startLooking() }
         let looking = askPointer.focused(screen)

@@ -33,7 +33,9 @@ public struct PauseDictation: Sendable {
 
     /// Create after the originating key gesture is known. Only an actual dictation
     /// key tap sets tapped: nothing else that starts or switches a take is a tap.
-    public init?(
+    /// `package`: the app goes through MorseShell's overloads, which first check the take
+    /// started on the dictation key.
+    package init?(
         take: Int, tapped: Bool, secret: Bool, pipeline: Pipeline, context: Context,
         longPrompts: Bool = false, stopPhrase: Bool = false
     ) {
@@ -115,7 +117,7 @@ public struct PauseDictation: Sendable {
     }
 
     /// Recheck against a fresh recorder prefix just before ending a still hands-free tap.
-    public func shouldStop(
+    package func shouldStop(
         _ samples: [Float], take: Int, secret: Bool, pipeline: Pipeline
     ) -> Bool {
         guard !Task.isCancelled, samples.count <= Self.limit, take == self.take, !secret,
@@ -127,7 +129,7 @@ public struct PauseDictation: Sendable {
     /// After Recorder.stop flushes, pass this speech engine and audio to the usual
     /// Pipeline.run. Its silence checks run first, then it supplies the final word list.
     /// Set endedByVoice only if shouldStop actually ended the take, never on a manual stop.
-    public func finalAudio(
+    package func finalAudio(
         _ recorded: [Float], take: Int, secret: Bool,
         speech: any SpeechToText, context: Context, endedByVoice: Bool = false, trace: Trace = Trace()
     ) -> (samples: [Float], speech: any SpeechToText) {

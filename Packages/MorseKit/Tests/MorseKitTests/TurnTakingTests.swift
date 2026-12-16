@@ -325,13 +325,9 @@ private struct Untouchable: SpeechToText {
         let edges = SpokenEdges(phrase: ["hey", "jarvis"])
         let routing = Routing(start: .wake)
         let heard = "Hey Jarvis, ask what's this error?"
-        let early = pipeline.route(heard, place: .prose, edges: edges, routing: routing)
+        let early = try #require(routing.claim(pipeline.heard(heard, place: .prose, edges: edges)))
         let result = try await pipeline.run(
             testTone, context: Context(), mode: .dictate, edges: edges, handoff: routing, transcript: heard)
-        guard case .ask(let question) = early else {
-            Issue.record("not a question")
-            return
-        }
-        #expect(result.outcome == .handedOff(question))
+        #expect(result.outcome == .handedOff(early))
     }
 }

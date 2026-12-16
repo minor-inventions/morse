@@ -30,8 +30,8 @@ import Testing
         #expect(settings.cleanup.model == "cleans")
     }
 
-    @Test("Cleanup and the assistant use the one downloaded model, loaded once")
-    func oneLocalModel() throws {
+    @Test("Cleanup and the assistant share the one downloaded model's engine")
+    func oneLocalEngine() throws {
         let engine = SharedEngine()
         let settings = ProviderSettings(defaults: test.defaults, keys: test.keys, localText: engine)
         #expect(settings.selectLocalCleanup(.qwen))

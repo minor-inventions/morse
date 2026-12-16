@@ -110,6 +110,7 @@ if wants static; then
     run adrs adr_summary "" scripts/adr-check.sh
     run guards ok "" scripts/guards.sh
     run boundaries ok "" scripts/boundaries.py
+    run boundaries-tests ok "" python3 scripts/test-boundaries.py
     run package-resolved ok "" scripts/resolved-guard.sh
     run guardrails ok "" scripts/test-guardrails.sh
     run beta ok "" scripts/test-beta.sh

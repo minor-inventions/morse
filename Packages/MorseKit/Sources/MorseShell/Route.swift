@@ -61,14 +61,3 @@ public struct Routing: Handoff, Equatable {
         return question
     }
 }
-
-extension Pipeline {
-    /// Dictation or a question, from a transcript as `run` would see it (`heard`), then
-    /// `Route`; without `routing`, always dictation. A question asked early, in the pause, is
-    /// the one `run` would hand off from the same transcript.
-    public func route(_ said: String, place: Place, edges: SpokenEdges?, routing: Routing?) -> Route {
-        let heard = self.heard(said, place: place, edges: edges)
-        guard let routing else { return .dictate(heard) }
-        return Route.decide(start: routing.start, heard: heard)
-    }
-}

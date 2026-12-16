@@ -37,7 +37,10 @@ let tools = [
 // that removes it. The check fails on one that no longer exists, so the list only shrinks.
 let grandfathered: [String] = []
 
-let app = services + features.keys.sorted().flatMap { features[$0]! } + shell
+let layered = services + features.sorted { $0.key < $1.key }.flatMap(\.value) + shell
+// What the app links: every layered target but those it doesn't use yet. MorseDo runs only
+// from morse-do, as dry runs.
+let app = layered.filter { $0 != "MorseDo" }
 
 let package = Package(
     name: "MorseKit",
@@ -124,7 +127,7 @@ let package = Package(
         .executableTarget(name: "morse-turns", dependencies: ["MorseCore"]),
         .testTarget(
             name: "MorseKitTests",
-            dependencies: app.map { .target(name: $0) } + ["MorseEval"],
+            dependencies: layered.map { .target(name: $0) } + ["MorseEval"],
             // Recorded clips for the echo canceller (research/own-voice/fixture.py).
             resources: [.copy("Resources/Echo")]),
     ]
