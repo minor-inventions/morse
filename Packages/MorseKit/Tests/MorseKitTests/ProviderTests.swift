@@ -137,7 +137,7 @@ extension ProviderTests {
         settings.seesPictures = true
         settings.cloud = .claudeCode
         #expect(settings.connection == .claudeCode && settings.destination == "Claude Code")
-        #expect(settings.spokenQuestionsOnly && !settings.allowsActionTools)
+        #expect(settings.spokenQuestionsOnly)
         #expect(settings.connection?.keyAccount == nil && settings.warmupURL == nil)
         #expect(!settings.isOn && settings.selection == nil)
         #expect(throws: AssistantError.self) { try settings.makeAssistant() }
@@ -178,7 +178,7 @@ extension ProviderTests {
         #expect(
             restored.connection?.keyAccount == "anthropic" && restored.cloudModel == "claude-test"
                 && restored.seesPictures)
-        #expect(!restored.spokenQuestionsOnly && restored.allowsActionTools)
+        #expect(!restored.spokenQuestionsOnly)
         #expect(try restored.makeAssistant() is AnthropicAssistant)
         restored.cloud = .claudeCode
         #expect(!restored.isOn)
@@ -199,7 +199,7 @@ extension ProviderTests {
         #expect(connection == .antigravity && connection.name == "Antigravity")
         #expect(settings.spokenQuestionsOnly)
         #expect(!settings.isOn && settings.selection == nil)
-        #expect(settings.connection?.keyAccount == nil && settings.warmupURL == nil && !settings.allowsActionTools)
+        #expect(settings.connection?.keyAccount == nil && settings.warmupURL == nil)
         #expect(throws: AssistantError.self) { try settings.makeAssistant() }
         settings.cloudModel = "gemini-test"
         #expect(settings.isOn)

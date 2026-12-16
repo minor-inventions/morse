@@ -81,15 +81,11 @@ public struct TurnFacts: Sendable, Equatable {
     public var screen: Bool
     /// The canvas's page area.
     public var page: CGSize
-    /// The brain may act: its adapter calls tools, and it passed the must-not-act evals or the
-    /// hidden switch is on (`ActionGate`). Off, no Do capability is offered and no tool is sent.
-    public var actions: Bool
 
-    public init(cloud: Bool, screen: Bool = false, page: CGSize = AssistantPrompt.page, actions: Bool = false) {
+    public init(cloud: Bool, screen: Bool = false, page: CGSize = AssistantPrompt.page) {
         self.cloud = cloud
         self.screen = screen
         self.page = page
-        self.actions = actions
     }
 }
 
@@ -101,14 +97,11 @@ public struct Capabilities: Sendable, Equatable {
     public let registered: [any Capability]
     /// The brain is a cloud provider.
     public var cloud: Bool
-    /// The brain may act (`TurnFacts.actions`).
-    public var actions: Bool
 
     /// None: a question with only the core prompt (tests and benches that need nothing else).
-    public init(_ registered: [any Capability] = [], cloud: Bool = false, actions: Bool = false) {
+    public init(_ registered: [any Capability] = [], cloud: Bool = false) {
         self.registered = registered
         self.cloud = cloud
-        self.actions = actions
     }
 
     /// The tools this turn sends, in registry order.
@@ -127,6 +120,6 @@ public struct Capabilities: Sendable, Equatable {
     }
 
     public static func == (lhs: Capabilities, rhs: Capabilities) -> Bool {
-        lhs.cloud == rhs.cloud && lhs.actions == rhs.actions && lhs.registered.map(\.id) == rhs.registered.map(\.id)
+        lhs.cloud == rhs.cloud && lhs.registered.map(\.id) == rhs.registered.map(\.id)
     }
 }

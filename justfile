@@ -210,14 +210,6 @@ marks-film folder *args:
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
-# The assistant's "must not act" evals: requests where the brain must not
-# act, through Morse's real prompt, tools and adapter; a brain may act only with none.
-# `--local http://127.0.0.1:8080/v1 --model <id>` for a server on this Mac. `--anthropic
-# <model>` or `--openai <model> --price <in> <out>` reads the key from the environment,
-# shows the cost and asks y/n first. Records calls only: nothing runs on the Mac.
-must-not-act *args:
-    cd Packages/MorseKit && swift run {{spm}} morse-must-not-act --set "{{justfile_directory()}}/evals/assistant/must-not-act.json" {{args}}
-
 # Research tool: the eval clips through Parakeet, other local models and Deepgram's
 # streaming API: end of audio → final text (p50/p90), accuracy, peak memory. Deepgram needs
 # a key in the Keychain; `py:` models need the venv in Tools/speech-bench/python

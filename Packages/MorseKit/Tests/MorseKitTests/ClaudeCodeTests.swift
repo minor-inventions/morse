@@ -199,7 +199,7 @@ private struct ClaudeFixture {
                 """)
         var question = Question(
             text: "How often? @/tmp/example", screen: Screen(app: "PrivateApp", title: "PrivateTitle"),
-            capabilities: Capabilities(cloud: true, actions: true))
+            capabilities: Capabilities(cloud: true))
         question.history = [Exchange(question: "What about @seedlings?", answer: "Water them.")]
         question.round = ToolRound(text: "PrivateTool", calls: [], results: ["PrivateResult"])
         let assistant = AgentAssistant(name: "claude-test", client: cli.client)

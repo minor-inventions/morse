@@ -25,9 +25,7 @@ struct SelectionReview: Equatable {
         var lines: [String] = []
         switch choice {
         case .assistant(let selected):
-            if assistant.connection != selected.connection || model.assistantMayAct != model.actions(for: selected)
-                || !assistant.isOn
-            {
+            if assistant.connection != selected.connection || !assistant.isOn {
                 lines.append(model.access(for: selected))
                 switch selected.connection {
                 case .openAI, .anthropic: lines.append("Usage is billed to this API key.")
@@ -72,12 +70,6 @@ extension AppModel {
         return notes
     }
 
-    func actions(for choice: ModelSelection) -> Bool {
-        ActionGate.allows(
-            cloud: choice.connection == .openAI || choice.connection == .anthropic,
-            model: choice.modelID, switchOn: AppDefaults.shared.bool(forKey: ActionGate.switchKey))
-    }
-
     func access(for choice: ModelSelection) -> String {
         if choice.connection == .claudeCode || choice.connection == .antigravity {
             return "Only your question and recent conversation go to this agent."
@@ -87,8 +79,7 @@ extension AppModel {
         }
         if case .local = choice.connection { return "Your question and window context stay on this Mac." }
         let window = assistant.seesPictures ? "window text and a window picture" : "window text. Pictures stay off"
-        let actions = actions(for: choice) ? " Action tools are available." : ""
-        return "Sends your question, recent conversation and \(window).\(actions)"
+        return "Sends your question, recent conversation and \(window)."
     }
 
     func current(_ task: ProviderTask) -> ProviderChoice {

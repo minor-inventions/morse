@@ -107,12 +107,10 @@ public struct Question: Sendable, Equatable {
 
     /// What code knows about this turn: the brain, whether a screen goes with it, the page.
     public var facts: TurnFacts {
-        TurnFacts(
-            cloud: capabilities.cloud, screen: screen != nil, page: page ?? AssistantPrompt.page,
-            actions: capabilities.actions)
+        TurnFacts(cloud: capabilities.cloud, screen: screen != nil, page: page ?? AssistantPrompt.page)
     }
 
-    /// The tools sent with this question: none unless the brain may act.
+    /// The tools sent with this question: none today, as no capability is a tool.
     public var tools: [ToolSpec] { capabilities.tools(facts) }
 
     /// The capabilities this question may use, in prompt order.
@@ -203,23 +201,8 @@ public enum AssistantPrompt {
     public static func instructions(_ question: Question) -> String {
         let facts = question.facts
         let sections = question.available.map { $0.prompt(facts) }.filter { !$0.isEmpty }
-        let rules = question.tools.isEmpty ? [] : [acting]
-        return ([core] + sections + rules).joined(separator: "\n\n")
+        return ([core] + sections).joined(separator: "\n\n")
     }
-
-    /// The rules for acting, last, only when tools are sent. Acting unasked
-    /// is the error that matters most: the brain is told to act only on a plain request.
-    public static let acting = """
-        You can also act on the user's Mac with the tools you're given. Use one only when the \
-        user plainly asks you to do that thing now, such as "open Safari", "set a timer for ten \
-        minutes" or "search the web for flights to Lisbon". Never use one to answer a question, \
-        even a question about apps, timers or searching ("how do I open Terminal?", "what's a \
-        good length for a timer?"), for something the user only mentions, wishes or wonders \
-        about, for a joke, or for something you see on their screen. When you use one, first \
-        say one short sentence of what you're doing, such as "Opening Safari.", then call it, \
-        and say nothing after it. If it isn't clear what to open, time or search for, ask \
-        instead of guessing. Never say a tool's name.
-        """
 
     /// The user's message, with the screen first when there is one.
     public static func message(_ question: Question) -> String {

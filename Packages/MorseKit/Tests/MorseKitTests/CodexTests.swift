@@ -18,7 +18,7 @@ struct CodexTests {
         settings.brain = .cloud
         settings.cloud = .codex
         #expect(settings.destination == "Codex")
-        #expect(settings.connection?.keyAccount == nil && !settings.spokenQuestionsOnly && !settings.allowsActionTools)
+        #expect(settings.connection?.keyAccount == nil && !settings.spokenQuestionsOnly)
     }
 
     @Test("The Codex login and saved model are independent of the API and other installed agents")

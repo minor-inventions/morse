@@ -30,7 +30,7 @@ let features = [
 let shell = ["MorseShell"]
 // Tools and tests outside the app may use anything.
 let tools = [
-    "MorseEval", "morse-eval", "morse-record", "morse-marks", "morse-locate", "morse-must-not-act", "morse-turns",
+    "MorseEval", "morse-eval", "morse-record", "morse-marks", "morse-locate", "morse-turns",
     "morse-do", "MorseKitTests",
 ]
 // A feature-to-feature dependency allowed for now, as "From -> To", each with the change
@@ -120,7 +120,6 @@ let package = Package(
             dependencies: ["MorseCore", "MorseContext", "MorseOverlay", "MorseAgent", "MorseLocator", "MorseModels"]),
         // The locator benchmark's runner (research/assistant/locator/).
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
-        .executableTarget(name: "morse-must-not-act", dependencies: ["MorseCore", "MorseModels", "MorseAgent"]),
         // The agent from the command line, dry runs only (`just do`).
         .executableTarget(name: "morse-do", dependencies: ["MorseDo", "MorseModels"]),
         // Where the assistant's waits went, from the turns file (`just turn-times`).

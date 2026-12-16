@@ -61,7 +61,7 @@ struct LiveAssistantTimingTests {
     static func question(_ index: Int, picture: Data) -> Question {
         Question(
             text: questions[index % questions.count], screen: screen(picture, variant: index),
-            capabilities: Capabilities.standard(cloud: true, actions: true), page: AssistantPrompt.page)
+            capabilities: Capabilities.standard(cloud: true), page: AssistantPrompt.page)
     }
 
     @Test func openAI() async throws {
@@ -95,8 +95,7 @@ struct LiveAssistantTimingTests {
             reasoningEffort: CleanupProvider.openAI.model(model)?.reasoningEffort)
         let runs = env["MORSE_TIMING_N"].flatMap(Int.init) ?? 20
         let picture = try Self.picture()
-        let noCanvas = Capabilities(
-            ShowCapabilities.all.filter { $0.id != "canvas" } + DoCapabilities.all, cloud: true, actions: true)
+        let noCanvas = Capabilities(ShowCapabilities.all.filter { $0.id != "canvas" }, cloud: true)
         let variants: [(String, Bool, Bool)] = [
             ("(a) today", true, true), ("(b) no picture", false, true), ("(c) no canvas brief", true, false),
             ("(d) neither", false, false),

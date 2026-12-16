@@ -155,9 +155,7 @@ extension AppModel {
         }
         // What the brain may use: the canvas only for cloud brains, and
         // its block-everything rule is compiled while the brain thinks.
-        let canAct = !guidance.pinned && assistantMayAct
-        let capabilities =
-            spokenOnly ? Capabilities() : .standard(cloud: assistant.brain == .cloud, actions: canAct)
+        let capabilities = spokenOnly ? Capabilities() : .standard(cloud: assistant.brain == .cloud)
         let canvas = capabilities.offers("canvas", TurnFacts(cloud: capabilities.cloud))
         if canvas { Task { await OverlayPage.prepare() } }
         let released = released
@@ -168,7 +166,6 @@ extension AppModel {
         let voice = macVoice
         let provider = assistant.destination
         let revision = assistant.selectionRevision
-        let mac = macActions
         let pointing = AppDefaults.shared.bool(forKey: Self.debugSnapshotsKey) ? PointingLog() : nil
         let timeline = turn
         turn = nil
@@ -223,8 +220,7 @@ extension AppModel {
                 log: pointing,
                 timeline: timeline,
                 carried: AssistantTurn.Carried(
-                    board: self?.conversation?.board, page: self?.conversation?.page == true, keep: true),
-                actions: Actions.for(asked, on: mac))
+                    board: self?.conversation?.board, page: self?.conversation?.page == true, keep: true))
             // Counts only.
             if !asked.history.isEmpty {
                 log.info(
@@ -243,7 +239,7 @@ extension AppModel {
             }
             // Timings, counts and the error's kind: never the question or the answer.
             log.info(
-                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), canvas \(answer.canvas, privacy: .public) (\(answer.pageCharacters, privacy: .public) characters), actions \(answer.actions, privacy: .public) (\(answer.refusedActions, privacy: .public) not run), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
+                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), canvas \(answer.canvas, privacy: .public) (\(answer.pageCharacters, privacy: .public) characters), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
             // Stage names and milliseconds only. Notice, so macOS keeps it, and in
             // the turns file for `just turn-times`.

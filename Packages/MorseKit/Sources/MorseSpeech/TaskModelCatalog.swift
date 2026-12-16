@@ -55,7 +55,6 @@ extension ProviderItem {
         case .onDevice: true
         case .api(.openAI), .api(.anthropic), .chatGPT: task == .cleanup || task == .assistant
         case .api: task == .cleanup
-        case .exa: false
         case .local, .codex, .claudeCode, .antigravity: task == .assistant
         }
     }

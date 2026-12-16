@@ -63,7 +63,6 @@ import Testing
         #expect(answer.text == "Start here." && answer.heard == "Start here.")
         #expect(voice.said.withLock { $0 } == ["Start here."])
         #expect(answer.cues == (enabled ? [.guide, .handoff] : []))
-        #expect(answer.actions == 0)
     }
 
     @Test("New ink, a missing picture or disappearing text is not proof the user did anything")

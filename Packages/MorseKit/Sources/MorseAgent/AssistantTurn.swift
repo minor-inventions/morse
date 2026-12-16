@@ -48,18 +48,13 @@ public struct AssistantTurn: Sendable {
     /// What the conversation's last answer left up: its board, which this answer's
     /// pieces add to, and whether its page is up for this answer's `[[step n]]`.
     public let carried: Carried
-    /// Runs the tools the brain calls; nil runs none. Only passed for questions
-    /// that offer Do capabilities (`Actions.for`).
-    public let actions: Actions?
 
     public init(
         assistant: any Assistant, voice: any TextToSpeech, output: any AudioOutput, provider: String,
         drawing: (any Drawing)? = nil, board: (any Board)? = nil, page: (any Page)? = nil, locator: Locator = .standard,
         log: PointingLog? = nil,
-        timeline: TurnTimeline? = nil, firstClause: Bool = true, carried: Carried = Carried(),
-        actions: Actions? = nil
+        timeline: TurnTimeline? = nil, firstClause: Bool = true, carried: Carried = Carried()
     ) {
-        self.actions = actions
         self.carried = carried
         self.timeline = timeline
         self.firstClause = firstClause
@@ -135,6 +130,17 @@ public struct AssistantTurn: Sendable {
 
     /// At most one diagram. Marks are independent of it.
     enum Drawn { case nothing, board, canvas }
+
+    /// A sentence to speak, and its marks being found.
+    struct Said: Sendable {
+        var sentence: MarkedSentences.Sentence
+        /// Where its marks go, once found; nil with no marks or nothing to draw on.
+        var marks: Task<[Placement.Result], Never>?
+        /// What it adds to the board.
+        var step: Visual.Step?
+        /// The part of the page it lights up.
+        var light: Int?
+    }
 
     /// The model's answer, cut into sentences for `speak`. Each sentence's marks start
     /// being found the moment the sentence is whole, alongside its voice.
@@ -224,41 +230,26 @@ public struct AssistantTurn: Sendable {
             write()
         }
         defer { answer.withLock { $0.droppedMarks += cutter.dropped } }
-        // Tool calls arrive whole at the end of a reply and run after its text is out. A search's
-        // results go back to the brain for one more reply, which answers from them.
-        var asked = question
         do {
             timeline?.mark(.requestSent)
-            while true {
-                var calls: [ToolCall] = []
-                var wrote = ""
-                for try await event in assistant.events(asked) {
-                    guard case .text(let piece) = event else {
-                        if case .toolCall(let call) = event { calls.append(call) }
-                        continue
-                    }
-                    raw.add(piece)
-                    wrote += piece
-                    let first = answer.withLock { answer in
-                        guard answer.firstText == nil, !piece.isEmpty else { return false }
-                        answer.firstText = start.duration(to: .now)
-                        return true
-                    }
-                    if first {
-                        timeline?.mark(
-                            .firstToken,
-                            at: (assistant as? EarlyAnswer)?.firstTextArrival(for: asked) ?? TurnTimeline.now)
-                        events(.firstText)
-                    }
-                    send(cutter.add(piece))
+            // No tools are offered, so the brain sends only text.
+            for try await event in assistant.events(question) {
+                guard case .text(let piece) = event else { continue }
+                raw.add(piece)
+                let first = answer.withLock { answer in
+                    guard answer.firstText == nil, !piece.isEmpty else { return false }
+                    answer.firstText = start.duration(to: .now)
+                    return true
                 }
-                send(cutter.finish())
-                let round = await act(calls, after: wrote, into: feed, answer: answer)
-                guard let round, asked.round == nil else { break }
-                answer.withLock { [dropped = cutter.dropped] in $0.droppedMarks += dropped }
-                cutter = MarkedSentences()
-                asked.round = round
+                if first {
+                    timeline?.mark(
+                        .firstToken,
+                        at: (assistant as? EarlyAnswer)?.firstTextArrival(for: question) ?? TurnTimeline.now)
+                    events(.firstText)
+                }
+                send(cutter.add(piece))
             }
+            send(cutter.finish())
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             send(cutter.finish())

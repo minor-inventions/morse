@@ -17,10 +17,7 @@ struct ConnectionDetail: View {
 
     private var settings: ProviderSettings { model.providers }
     private var saved: Bool { settings.hasKey(item) }
-    private var uses: [String] {
-        if item == .exa && model.assistantMayAct && saved { return ["Web search"] }
-        return settings.usedFor(item)
-    }
+    private var uses: [String] { settings.usedFor(item) }
     private var attribution: String {
         uses.isEmpty ? "No assignments. Available for \(item.purpose)." : uses.joined(separator: ", ")
     }
@@ -115,8 +112,6 @@ struct ConnectionDetail: View {
                 }
             }
             if !settings.cleanup.needsKey(for: provider) { Text("A key is optional for this server.").settingsNote() }
-        } else if item == .exa {
-            Text("Only search words go to Exa. Without a key, search opens in your browser.").settingsNote()
         }
         if !editingAddress {
             SecureField("API key", text: $key, prompt: Text(saved ? "Paste a replacement key" : "Paste your key"))

@@ -167,9 +167,6 @@ public final class AssistantSettings {
         updateSelection()
     }
 
-    /// Only the original API adapters implement action tools. ActionGate still has the final say.
-    public var allowsActionTools: Bool { brain == .cloud && cloud.apiConnection != nil }
-
     /// Antigravity and Claude Code get only finished questions and spoken follow-ups.
     public var spokenQuestionsOnly: Bool {
         brain == .onDevice || (brain == .cloud && (cloud == .antigravity || cloud == .claudeCode))
@@ -206,12 +203,6 @@ public final class AssistantSettings {
     public var cloudModel: String {
         get { modelSlot.flatMap { cloudModels[$0] } ?? cloud.suggestedModel }
         set { if let modelSlot { cloudModels[modelSlot] = newValue } }
-    }
-
-    /// Web search through Exa with the saved key, or nil without one: then a search opens the
-    /// browser instead.
-    public func makeWebSearch(http: any HTTP = URLSession.cleanup) -> ExaSearch? {
-        keys.key(for: ExaSearch.account).map { ExaSearch(key: $0, http: http) }
     }
 
     /// A connection can list its models before the user chooses one.

@@ -204,7 +204,6 @@ struct AddProvider: View {
 
     private func eligible(_ item: ProviderItem) -> Bool {
         if case .chatGPT(.some) = item { return false }
-        if item == .exa { return task == nil && (model.assistantMayAct || model.providers.hasKey(.exa)) }
         if let task, !item.supports(task) { return false }
         return item != .onDevice
     }
@@ -246,8 +245,7 @@ extension ProviderItem {
     }
 
     var purpose: String {
-        if self == .exa { return "Web search" }
-        return ProviderTask.allCases.filter(supports).map(\.rawValue).joined(separator: ", ")
+        ProviderTask.allCases.filter(supports).map(\.rawValue).joined(separator: ", ")
     }
 }
 

@@ -93,7 +93,7 @@ extension AppModel {
         if screen == nil { startLooking() }
         let looking = askPointer.focused(screen)
         let id = take
-        let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud, actions: assistantMayAct)
+        let capabilities = Capabilities.standard(cloud: assistant.brain == .cloud)
         let early = Task { () -> (answer: EarlyAnswer, look: ScreenReader.Observation?)? in
             let look = await looking?.value
             let seen = look?.screen

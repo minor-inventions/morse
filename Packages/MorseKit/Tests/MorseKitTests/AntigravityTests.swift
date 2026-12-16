@@ -113,7 +113,7 @@ import Testing
             """)
         let screen = Screen(app: "PrivateApp", title: "PrivateTitle", picture: Data("PrivatePicture".utf8))
         var question = Question(
-            text: "How often?", screen: screen, capabilities: Capabilities(cloud: true, actions: true))
+            text: "How often?", screen: screen, capabilities: Capabilities(cloud: true))
         question.history = [Exchange(question: "What do seedlings need?", answer: "Water.")]
         question.round = ToolRound(text: "PrivateTool", calls: [], results: ["PrivateResult"])
         let assistant = AgentAssistant(name: "b", client: agent.client)
