@@ -73,12 +73,14 @@ Turning it off resumes stable checks. Sparkle never downgrades an installed buil
    just stable 0.4.0-beta.264 notes.md
    ```
 
-   It starts the **Morse stable** workflow and prints its URL. The run downloads that beta,
-   checks its update signature, notarization and Gatekeeper, and checks the app inside
-   (bundle, version, build, Developer ID, team). Then it writes a stable feed for the same
+   It starts the **Morse stable** workflow and prints its URL (a notes file it can't read
+   stops it first). The run downloads that beta, checks the update signatures of its feed
+   and DMG, notarization and Gatekeeper, and checks the app inside (bundle, version, build,
+   update feed and key, oldest macOS, Developer ID, team). Then it writes a stable feed for the same
    DMG, signs it with the update key, publishes both as the latest release on
    `minor-inventions/morse-releases`, and tags the beta's commit `v0.4.0` here. Rerunning
-   a run that already published changes nothing.
+   a run that already published changes nothing; it stops if that version is out as
+   anything but these files.
 5. Raise `MARKETING_VERSION` in `project.yml` in a PR (`0.4.1` for fixes, `0.5.0` for a new
    feature) so the next betas build toward it.
 

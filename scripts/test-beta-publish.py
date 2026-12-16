@@ -1,5 +1,6 @@
 """Use an in-memory GitHub substitute. No credentials or network."""
 import base64
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -152,13 +153,18 @@ class Stable(unittest.TestCase):
         with self.assertRaises(ValueError):
             beta.validate_stable(self.folder, "0.4.0", "221.1")
 
-    def run_promote(self, published=None, stable="61"):
+    def run_promote(self, published=None, stable="61", release=None, error=b"release not found"):
+        out = self.folder / "appcast.xml"
+        release = release or dict(isDraft=False, isPrerelease=False, assets=[dict(name="Morse.dmg", size=3),
+                                                                          dict(name="appcast.xml", size=9)])
         def github(*args, payload=None):
             self.calls.append(args)
-            if args[:3] == ("release", "download", "v0.4.0"):
+            if args[:3] == ("release", "view", "v0.4.0"):
                 if published is None:
-                    raise subprocess.CalledProcessError(1, "gh")
-                return feed(published, "")
+                    raise subprocess.CalledProcessError(1, "gh", b"", error)
+                return json.dumps(release).encode()
+            if args[:3] == ("release", "download", "v0.4.0"):
+                return out.read_bytes() if published == "same" else published
             if args[:2] == ("release", "download"):
                 return feed(stable, "")
             if args[:2] == ("release", "create"):
@@ -175,13 +181,28 @@ class Stable(unittest.TestCase):
         self.assertEqual(self.calls[-1][:3], ("release", "create", "v0.4.0"))
 
     def test_rerun_after_publishing_changes_nothing(self):
-        self.run_promote(published="221.1")
+        # A later run writes another date into its feed; the release is still the same.
+        self.run_promote(published=beta.stable_feed(BETA, "0.4.0", "Other notes"))
         self.assertFalse(any("create" in call for call in self.calls))
 
     def test_older_or_conflicting_releases_fail_closed(self):
-        for published, stable in [("220.1", "61"), (None, "221.1"), (None, "230.1")]:
+        other_build = BETA.replace(b"221.1", b"220.1")
+        other_signature = BETA.replace(b'edSignature="c2ln"', b'edSignature="b3RoZXI="')
+        for published, stable in [(beta.stable_feed(other_build, "0.4.0", ""), "61"),
+                                  (beta.stable_feed(other_signature, "0.4.0", ""), "61"),
+                                  (feed("221.1"), "61"), (None, "221.1"), (None, "230.1")]:
             with self.assertRaises(ValueError):
                 self.run_promote(published, stable)
+        # Same feed, but the release is missing its DMG, has another one, or isn't final.
+        for release in [dict(isDraft=False, isPrerelease=False, assets=[]),
+                        dict(isDraft=False, isPrerelease=False, assets=[dict(name="Morse.dmg", size=4)]),
+                        dict(isDraft=False, isPrerelease=True, assets=[dict(name="Morse.dmg", size=3)]),
+                        dict(isDraft=True, isPrerelease=False, assets=[dict(name="Morse.dmg", size=3)])]:
+            with self.assertRaises(ValueError):
+                self.run_promote("same", release=release)
+        # A failed read is not an absent release.
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_promote(error=b"HTTP 401: Bad credentials")
         with patch.dict(self.env, {"GITHUB_EVENT_NAME": "push"}), self.assertRaises(ValueError):
             self.run_promote()
         self.assertFalse(any("create" in call for call in self.calls))
