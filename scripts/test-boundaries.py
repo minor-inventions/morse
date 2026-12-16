@@ -27,11 +27,11 @@ let grandfathered: [String] = [GRANDFATHERED]
 TARGETS = {
     "Svc": '.target(name: "Svc")',
     "FeatA": '.target(name: "FeatA", dependencies: ["Svc", "FeatA2"])',
-    "FeatA2": '.target(name: "FeatA2", dependencies: [.product(name: "Lib", package: "lib")])',
+    "FeatA2": '.target(name: "FeatA2", dependencies: [.target(name: "Svc")])',
     "FeatB": '.target(name: "FeatB", dependencies: ["Svc"])',
     "Shell": '.target(name: "Shell", dependencies: ["FeatA", "FeatB"])',
     "Tool": '.executableTarget(name: "Tool", dependencies: [.target(name: "FeatB"), "FeatA"])',
-    "Tests": '.testTarget(name: "Tests", dependencies: names.map { .target(name: $0) })',
+    "Tests": '.testTarget(name: "Tests", dependencies: ["Svc", "Shell"].map { .target(name: $0) })',
 }
 
 
@@ -43,16 +43,16 @@ class BoundariesTests(unittest.TestCase):
             package = Path(folder)
             declared = {name: text for name, text in {**TARGETS, **(targets or {})}.items() if name not in drop}
             manifest = (
-                "import PackageDescription\n"
+                "// swift-tools-version: 6.0\nimport PackageDescription\n"
                 + LAYERS.replace("GRANDFATHERED", grandfathered)
                 + 'let package = Package(\n    name: "P",\n    targets: [\n        '
                 + ",\n        ".join(declared.values())
                 + ",\n    ]\n)\n"
             )
             (package / "Package.swift").write_text(manifest)
-            for name in declared:
+            for name in [*declared, "Extra"]:
                 folder = package / ("Tests" if name == "Tests" else "Sources") / name
-                folder.mkdir(parents=True)
+                folder.mkdir(parents=True, exist_ok=True)
                 (folder / "x.swift").write_text("import Foundation\n")
             for path, text in (sources or {}).items():
                 (package / path).write_text(text)
@@ -69,11 +69,11 @@ class BoundariesTests(unittest.TestCase):
         self.assertEqual(boundaries.check(boundaries.PACKAGE), [])
 
     def test_feature_importing_another_feature_fails(self):
-        self.fails(self.check({"Sources/FeatA/x.swift": "import FeatB\n"}), "FeatA (feature:one)", "FeatB", "x.swift:1")
+        self.fails(self.check({"Sources/FeatA/x.swift": "import FeatB\n"}), "FeatA (feature:one)", "FeatB", "Sources/FeatA/x.swift")
 
     def test_import_after_a_semicolon_or_comment_or_in_backticks_fails(self):
         for text in ["import Foundation; import FeatB\n", "/* note */ import FeatB\n", "import `FeatB`\n",
-                     "@testable import FeatB\n", "#if canImport(FeatB)\nimport FeatB\n#endif\n"]:
+                     "@testable import FeatB\n", "#if true\nimport FeatB\n#endif\n"]:
             with self.subTest(text=text):
                 self.fails(self.check({"Sources/FeatA/x.swift": text}), "depends on FeatB")
 
@@ -92,11 +92,11 @@ class BoundariesTests(unittest.TestCase):
         }
         self.fails(self.check(targets=targets), "Svc (service) depends on FeatA")
 
-    def test_dependencies_that_arent_a_plain_list_fail(self):
-        for value in ['["Svc"] + ["FeatB"]', '["Svc"] + extra', "names", '["Svc", other]']:
+    def test_computed_dependencies_are_checked_as_swiftpm_reads_them(self):
+        for value in ['["Svc"] + ["FeatB"]', '["Svc", .target(name: "FeatB")]', '["Svc", .byName(name: "FeatB")]']:
             with self.subTest(value=value):
                 targets = {"FeatA": f'.target(name: "FeatA", dependencies: {value})'}
-                self.fails(self.check(targets=targets), "FeatA's dependencies aren't a plain list")
+                self.fails(self.check(targets=targets), "FeatA (feature:one) depends on FeatB", "Package.swift")
 
     def test_commented_out_dependency_passes(self):
         targets = {"FeatA": '.target(name: "FeatA", dependencies: ["Svc", /* "FeatB" */ // "FeatB"\n])'}
@@ -120,20 +120,24 @@ class BoundariesTests(unittest.TestCase):
         for entry in ["Svc -> FeatA", "FeatB -> Shell", "FeatA -> FeatA2", "FeatA FeatB"]:
             with self.subTest(entry=entry):
                 failures = self.check({"Sources/Svc/x.swift": "import FeatA\n"}, grandfathered=f'"{entry}"')
-                self.fails(failures, "Package.swift", entry)
+                self.fails(failures, f'"{entry}" can\'t be grandfathered')
+
+    def test_layer_lists_hold_only_plain_strings(self):
+        failures = self.check(grandfathered='"FeatA -> FeatB"] + more + [')
+        self.fails(failures, "`let grandfathered` in Package.swift holds more than plain strings")
 
     def test_every_target_in_exactly_one_layer(self):
-        self.fails(self.check(targets={"Extra": '.target(name: "Extra")'}), "Extra is in no layer")
+        self.fails(self.check(targets={"Extra": '.target(name: "Extra", path: "Sources/Extra")'}), "Extra is in no layer")
         self.fails(self.check(drop=["Tool"]), "Tool is in a layer but isn't a target")
         self.assertEqual(self.check(targets={"Svc": '.target(name: "Svc", path: "Sources/Svc")'}), [])
 
-    def test_a_target_declared_twice_fails(self):
+    def test_a_manifest_swiftpm_rejects_fails(self):
         targets = {"Dup": '.target(name: "FeatB", dependencies: ["FeatA"])'}
-        self.fails(self.check(targets=targets), "FeatB is declared twice")
+        self.fails(self.check(targets=targets), "swift package dump-package")
 
-    def test_missing_sources_fail(self):
-        targets = {"Svc": '.target(name: "Svc", path: "Sources/Elsewhere")'}
-        self.fails(self.check(targets=targets), "Svc's sources aren't at Sources/Elsewhere")
+    def test_a_custom_path_is_scanned(self):
+        os_path = {"Svc": '.target(name: "Svc", path: "Sources/Svc")'}
+        self.fails(self.check({"Sources/Svc/x.swift": "import FeatA\n"}, targets=os_path), "Svc (service) depends on FeatA")
 
 
 if __name__ == "__main__":
