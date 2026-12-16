@@ -46,36 +46,22 @@ public struct DoOptions: Equatable, Sendable {
 
     public init(task: String) { self.task = task }
 
-    /// Flags as written after the program's name: `--flag value` or `--flag=value`.
+    /// Flags as written after the program's name, each value after its flag.
     public init(arguments: [String]) throws(OptionError) {
         var values: [String: String] = [:]
         var seen: Set<String> = []
         var rest = arguments[...]
-        while let argument = rest.popFirst() {
-            let split = argument.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            let flag = String(split[0])
-            guard flag.hasPrefix("--"), Self.switches.contains(flag) || Self.valued.contains(flag) else {
+        while let flag = rest.popFirst() {
+            guard Self.switches.contains(flag) || Self.valued.contains(flag) else {
                 throw OptionError(
                     flag.hasPrefix("-")
-                        ? "There's no \(flag) option." : "Unexpected \"\(argument)\": put the task in --text.")
+                        ? "There's no \(flag) option." : "Unexpected \"\(flag)\": put the task in --text.")
             }
             guard seen.insert(flag).inserted else { throw OptionError("\(flag) is given twice.") }
-            if Self.switches.contains(flag) {
-                guard split.count == 1 else { throw OptionError("\(flag) takes no value.") }
-                continue
-            }
-            let value: String
-            if split.count > 1 {
-                value = String(split[1])
-            } else if let next = rest.first, !Self.valued.contains(next), !Self.switches.contains(next) {
-                value = next
-                rest = rest.dropFirst()
-            } else {
-                throw OptionError("\(flag) needs a value.")
-            }
-            guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw OptionError("\(flag) needs a value.")
-            }
+            guard Self.valued.contains(flag) else { continue }
+            guard let value = rest.popFirst(), !value.hasPrefix("--"),
+                !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else { throw OptionError("\(flag) needs a value.") }
             values[flag] = value
         }
 

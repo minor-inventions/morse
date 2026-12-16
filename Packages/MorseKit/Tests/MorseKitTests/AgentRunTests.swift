@@ -246,6 +246,44 @@ final class Events: Sendable {
         let mode = try FileManager.default.attributesOfItem(atPath: log.url.path)[.posixPermissions] as? Int
         #expect(mode == 0o600)
     }
+
+    @Test("Working in an app that isn't in front, the planner learns where keys and typing go")
+    func background() {
+        var observation = AgentFixtures.observation
+        observation.front = "Terminal"
+        let text = PlannerPrompt.turn(task: "go", observation: observation, steps: [])
+        #expect(
+            text.contains(
+                "Working in: Safari, which is not in front (Terminal is): keys, shortcuts and typing without #N go to "
+                    + "Terminal. Use #N for Safari's controls; some may be hidden behind Terminal."))
+    }
+
+    @Test("Past its size the log keeps its newer half, and an old file is made owner-only again")
+    func logLimits() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-do-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("steps.jsonl")
+        let old = StepTiming(
+            run: UUID(), date: Date(timeIntervalSince1970: 0), provider: "P", model: "m", live: false, turn: 1,
+            step: .observe, at: 1)
+        let line = String(decoding: try StepLog.encoder.encode(old), as: UTF8.self) + "\n"
+        let lines = StepLog.largest / line.utf8.count + 2
+        try String(repeating: line, count: lines).write(to: url, atomically: false, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+
+        let log = StepLog(url: url)
+        var new = old
+        new.at = 2
+        try log.add(new)
+        let size = try #require(try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int)
+        #expect(size <= StepLog.largest / 2 + line.utf8.count)
+        let kept = log.load()
+        #expect(kept.count == size / line.utf8.count && kept.last == new)
+        #expect(kept.dropLast().allSatisfy { $0 == old })
+        let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
+        #expect(mode == 0o600)
+    }
 }
 
 @Suite struct DryRunTests {
@@ -284,4 +322,26 @@ final class Events: Sendable {
             try await DryRunExecutor().perform(.click(PixelPoint(1, 1), button: .left, count: 1), on: blind)
         }
     }
+
+    @Test("The dry run refuses a key it has no code for rather than pressing another")
+    func unknownKey() async {
+        await #expect(throws: StepRefusal("there's no key named hyper")) {
+            try await DryRunExecutor().perform(.press(KeyChord([], "hyper")), on: AgentFixtures.observation)
+        }
+    }
 }
+
+#if canImport(AppKit)
+    @Suite struct MacObserverTests {
+        @Test("The privacy check fails closed: with no app in front, secure input alone stops the look")
+        func privacy() {
+            #expect(MacObserver.isPrivate(nil, secret: { _ in true }, passwordField: { _ in false }))
+            #expect(!MacObserver.isPrivate(nil, secret: { _ in false }, passwordField: { _ in false }))
+            let safari = FrontApp(name: "Safari", bundleID: "com.apple.Safari", pid: 7)
+            #expect(MacObserver.isPrivate(safari, secret: { _ in false }, passwordField: { $0 == 7 }))
+            #expect(!MacObserver.isPrivate(safari, secret: { _ in false }, passwordField: { _ in false }))
+            let manager = FrontApp(name: "Passwords", bundleID: "com.apple.Passwords", pid: 8)
+            #expect(MacObserver.isPrivate(manager, secret: { _ in false }, passwordField: { _ in false }))
+        }
+    }
+#endif

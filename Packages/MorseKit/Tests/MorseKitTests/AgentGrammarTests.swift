@@ -91,6 +91,29 @@ import Testing
         #expect(try parse("click 100 200").verb == "click")
         #expect(try parse(#"open "https://example.com/private""#).verb == "open")
     }
+
+    @Test("A click takes one button and one count; counts and #N are plain digits")
+    func strictNumbers() throws {
+        let click = "click takes one button (left, right, middle) and one count (x1 to x3)"
+        #expect(reason("click 1 1 left right") == click)
+        #expect(reason("click 1 1 x2 x3") == click)
+        #expect(reason("click 1 1 x+2") == click)
+        #expect(reason("focus #+1") != nil)
+        #expect(reason("type #１ \"a\"") != nil)
+        #expect(try AgentCommand.parse("click 1 1 x2 right") == .click(PixelPoint(1, 1), button: .right, count: 2))
+    }
+
+    @Test("+ is the = key, alone or held with modifiers")
+    func plus() throws {
+        #expect(try AgentCommand.parse("press +") == .press(KeyChord([], "=")))
+        #expect(try AgentCommand.parse("press cmd++") == .press(KeyChord([.command], "=")))
+    }
+
+    @Test("An address or app name is one line")
+    func oneLine() {
+        #expect(reason("open \"https://mail.google.com\nrm -rf\"") == "open takes one line")
+        #expect(reason("open \"Notes\u{7}\"") == "open takes one line")
+    }
 }
 
 @Suite struct CommandStreamTests {
