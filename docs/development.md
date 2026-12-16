@@ -31,6 +31,11 @@ work, and `just check` runs everything CI runs on this Mac, at background priori
 stays usable (`just check static` for the quick part, `--unsigned` without a signing
 identity).
 
+CI compiles only what a change touched: each push to main saves a build of the tests and the
+app (`.github/workflows/warm.yml`), and a pull request's checks start from the newest one,
+with every file's time set by its git history so unchanged code isn't rebuilt
+(`.github/actions/warm-start`, `scripts/ci-mtimes.py`).
+
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
 launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
 your own build, set `DEVELOPMENT_TEAM` in `project.yml` to your team and use a matching
