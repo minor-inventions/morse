@@ -596,6 +596,15 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   same prompt-injection case as the screen: the worst is a wrong answer or a wrong action
   from the three harmless ones. Logs keep a result count only. With no key, the query opens
   in the user's browser instead.
+- *Decision model*. With actions on and Settings → Assistant → Decision model set to OpenAI,
+  a check the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, the
+  question, any JSON state the caller adds and the window's picture to
+  `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and the
+  assistant share). Same no-redirect, no-cookie connection, made only in `MorseModels`
+  (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
+  answer, so the combinator (`MorseDecide/Decisions.swift`) never sends a question the rules
+  answered: a risk the rules flag can't be cleared, and a refusal, a timeout (3 s) or a reply
+  that doesn't fit leaves the check unanswered, which asks the user.
 - *The canvas*. With a cloud brain, the answer may carry an HTML page that Morse
   shows in a panel. A hostile page (from a hijacked provider, or prompt injection from the
   screen) could try to load something to leak what's on it, run script, or look like a
@@ -628,7 +637,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent. A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake handles what's said after it as if the phrase were said: pasted, or sent to the chosen brain as a question |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in in local builds and plan cleanup use the selected connection. Installed agents make their own connections. Optional cloud speech sends sentences to Fish Audio. With actions enabled, web search can send a query to Exa. |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in in local builds and plan cleanup use the selected connection. Installed agents make their own connections. Optional cloud speech sends sentences to Fish Audio. With actions enabled, web search can send a query to Exa, and a picked decision model gets the step, its question and the window's picture. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

@@ -216,6 +216,13 @@ eval *args:
 must-not-act *args:
     cd Packages/MorseKit && swift run {{spm}} morse-must-not-act --set "{{justfile_directory()}}/evals/assistant/must-not-act.json" {{args}}
 
+# The decision model's judgment set (evals/decisions/set.json): right answers per question and
+# time per call (p50, p95) for the rules alone, and with OPENAI_API_KEY in the environment also
+# OpenAI Decisions and rules+OpenAI, billed per input token. `--backend rules|openai|combined`,
+# `--repeat N`, `--all` prints every answer, `--json <file>`.
+decide-eval *args:
+    cd Packages/MorseKit && swift run {{spm}} --quiet morse-decide --set "{{justfile_directory()}}/evals/decisions/set.json" {{args}}
+
 # Research tool: the eval clips through Parakeet, other local models and Deepgram's
 # streaming API: end of audio → final text (p50/p90), accuracy, peak memory. Deepgram needs
 # a key in the Keychain; `py:` models need the venv in Tools/speech-bench/python

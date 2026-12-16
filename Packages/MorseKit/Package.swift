@@ -10,7 +10,7 @@ let package = Package(
             targets: [
                 "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert",
                 "MorseKeys", "MorseModels", "MorseCodeWords", "MorsePipeline", "MorseWake", "MorseVoice",
-                "MorseAgent", "MorseOverlay", "MorseLocator",
+                "MorseAgent", "MorseOverlay", "MorseLocator", "MorseDecide",
             ]),
         // For tools outside the app, like Tools/speech-bench. The app doesn't link it.
         .library(name: "MorseEval", targets: ["MorseEval"]),
@@ -64,6 +64,9 @@ let package = Package(
         .target(name: "MorseOverlay", dependencies: ["MorseCore", "MorseLocator"]),
         // Finds what a mark names on screen: Accessibility, then text read off the picture.
         .target(name: "MorseLocator", dependencies: ["MorseCore"]),
+        // The assistant's quick typed questions (is this risky, did that step work): rules
+        // first, a decision model only for what they're unsure of.
+        .target(name: "MorseDecide", dependencies: ["MorseCore", "MorseModels"]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(
             name: "morse-eval",
@@ -81,12 +84,14 @@ let package = Package(
         .executableTarget(name: "morse-must-not-act", dependencies: ["MorseCore", "MorseModels", "MorseAgent"]),
         // Where the assistant's waits went, from the turns file (`just turn-times`).
         .executableTarget(name: "morse-turns", dependencies: ["MorseCore"]),
+        // The decision judgment set's runner (`just decide-eval`).
+        .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels"]),
         .testTarget(
             name: "MorseKitTests",
             dependencies: [
                 "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert",
                 "MorseKeys", "MorseModels", "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake", "MorseVoice",
-                "MorseAgent", "MorseOverlay", "MorseLocator",
+                "MorseAgent", "MorseOverlay", "MorseLocator", "MorseDecide",
             ],
             // Recorded clips for the echo canceller (research/own-voice/fixture.py).
             resources: [.copy("Resources/Echo")]),

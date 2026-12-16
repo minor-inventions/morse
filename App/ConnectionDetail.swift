@@ -1,3 +1,4 @@
+import MorseDecide
 import MorseModels
 import MorseSpeech
 import SwiftUI
@@ -19,7 +20,8 @@ struct ConnectionDetail: View {
     private var saved: Bool { settings.hasKey(item) }
     private var uses: [String] {
         if item == .exa && model.assistantMayAct && saved { return ["Web search"] }
-        return settings.usedFor(item)
+        let decisions = DecisionModel.saved(in: AppDefaults.shared).provider.map(ProviderItem.api)
+        return settings.usedFor(item) + (model.assistantMayAct && decisions == item ? ["Decision model"] : [])
     }
     private var attribution: String {
         uses.isEmpty ? "No assignments. Available for \(item.purpose)." : uses.joined(separator: ", ")
