@@ -73,3 +73,12 @@ public actor KokoroVoice: TextToSpeech {
         return SpokenAudio(samples: result.samples, sampleRate: Double(result.sampleRate))
     }
 }
+
+/// The voices that run on this Mac, by the user's pick (Settings → Assistant → Voice).
+public enum LocalVoices {
+    public static func load(_ voice: LocalVoice) async throws -> any TextToSpeech {
+        switch voice {
+        case .kokoro: try await KokoroVoice.load()
+        }
+    }
+}

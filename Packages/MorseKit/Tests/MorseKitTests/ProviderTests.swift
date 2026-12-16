@@ -73,7 +73,6 @@ import Testing
         #expect((first as? OpenAICompatibleAssistant)?.key == "writer-key")
         #expect((second as? AnthropicAssistant)?.model == "critic")
         #expect(settings.selection == review)
-        #expect(settings.voice == .mac)
     }
 }
 
@@ -86,7 +85,7 @@ extension ProviderTests {
         let revision = settings.selectionRevision
         var changed: [Bool] = []
         settings.onSelectionChange = { changed.append($0) }
-        settings.localVoice = .phonon
+        settings.localVoice = .kokoro
         settings.cloud = .anthropic
         #expect(settings.selectionRevision == revision)
         settings.brain = .cloud
@@ -134,7 +133,7 @@ extension ProviderTests {
         settings.brain = .cloud
         try test.providers.saveKey("paid-key", for: .api(.anthropic))
         settings.cloudModel = "api-model"
-        settings.localVoice = .phonon
+        settings.localVoice = .kokoro
         settings.seesPictures = true
         settings.cloud = .claudeCode
         #expect(settings.connection == .claudeCode && settings.destination == "Claude Code")
@@ -147,7 +146,7 @@ extension ProviderTests {
         #expect(test.providers.select(ModelSelection(connection: .claudeCode, modelID: "claude-test")))
         #expect(settings.isOn && test.providers.catalogs[.claudeCode] == claude)
         #expect(try settings.makeAssistant() is AgentAssistant<ClaudeCode>)
-        #expect(settings.voice == .mac && settings.localVoice == .phonon)
+        #expect(settings.localVoice == .kokoro)
         #expect(test.defaults.string(forKey: "assistantBrain").flatMap(AssistantSettings.Brain.init(rawValue:)) == nil)
 
         let reopened = test.reopen()
@@ -192,7 +191,7 @@ extension ProviderTests {
         settings.cloud = .openAI
         try test.providers.saveKey("paid-key", for: .api(.openAI))
         settings.cloudModel = "paid"
-        settings.localVoice = .phonon
+        settings.localVoice = .kokoro
         settings.seesPictures = true
         let agent = AssistantSettings.Cloud.antigravity
         settings.cloud = agent
@@ -205,7 +204,7 @@ extension ProviderTests {
         settings.cloudModel = "gemini-test"
         #expect(settings.isOn)
         #expect(try settings.makeAssistant() is AgentAssistant<Antigravity>)
-        #expect(settings.voice == .mac && settings.localVoice == .phonon)
+        #expect(settings.localVoice == .kokoro)
         #expect(test.defaults.string(forKey: "assistantBrain").flatMap(AssistantSettings.Brain.init(rawValue:)) == nil)
         let reopened = test.reopen()
         let restored = reopened.assistant

@@ -58,12 +58,7 @@ struct SelectionReview: Equatable {
             lines.append(
                 "Only text that needs cleanup goes to OpenAI. Audio stays on this Mac. Cleanup uses this ChatGPT plan or credits and stays out of your conversations."
             )
-        case .localCleanup, .speech: break
-        case .fish:
-            if assistant.voice != .fishAudio {
-                lines.append("Answer text goes to Fish Audio using your saved key. Your voice and screen stay here.")
-            }
-        case .off, .voice: break
+        case .localCleanup, .speech, .off, .voice: break
         }
         message = lines.joined(separator: "\n\n")
     }
@@ -112,15 +107,10 @@ extension AppModel {
         case .cleanup(let provider, let id, let address):
             return providers.selectCleanup(provider, model: id, address: address)
         case .voice(let voice):
-            assistant.voice = .mac
             if assistant.localVoice != voice {
                 assistant.localVoice = voice
                 if assistant.isOn { useAssistant() }
             }
-        case .fish(let id):
-            guard providers.hasKey(.fish) else { return false }
-            assistant.fishVoice = id
-            assistant.voice = .fishAudio
         case .off(.assistant): assistant.pause()
         case .off(.cleanup): cleanup.enabled = false
         case .off(.voice), .off(.speech): return false

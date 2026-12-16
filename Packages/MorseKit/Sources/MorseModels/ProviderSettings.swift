@@ -3,7 +3,7 @@ import Observation
 
 /// A settings row. The two shared APIs have exactly one credential each.
 public enum ProviderItem: Hashable, Sendable {
-    case api(CleanupProvider), claudeCode, codex, antigravity, chatGPT(UUID?), local, onDevice, fish, exa
+    case api(CleanupProvider), claudeCode, codex, antigravity, chatGPT(UUID?), local, onDevice, exa
 
     public var name: String {
         switch self {
@@ -16,7 +16,6 @@ public enum ProviderItem: Hashable, Sendable {
         case .chatGPT: return "ChatGPT"
         case .local: return "Local server"
         case .onDevice: return "Local"
-        case .fish: return "Fish Audio"
         case .exa: return "Exa"
         }
     }
@@ -100,7 +99,7 @@ public final class ProviderSettings {
     public var all: [ProviderItem] {
         let plans: [ProviderItem] = assistant.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
         return [.claudeCode, .codex, .antigravity] + plans + CleanupProvider.all.map(ProviderItem.api)
-            + [.local, .fish, .exa]
+            + [.local, .exa]
     }
 
     public func profile(_ item: ProviderItem) -> ChatGPTAccount? {
@@ -128,7 +127,6 @@ public final class ProviderSettings {
     func account(_ item: ProviderItem) -> String? {
         switch item {
         case .api(let provider): return cleanup.account(for: provider)
-        case .fish: return FishAudioVoice.account
         case .exa: return ExaSearch.account
         default: return nil
         }
@@ -147,7 +145,6 @@ public final class ProviderSettings {
         if cleanup.enabled && cleanup.source == item {
             tasks.append("Cleanup")
         }
-        if item == .fish && assistant.voice == .fishAudio { tasks.append("Voice") }
         return tasks
     }
 

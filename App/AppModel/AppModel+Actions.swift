@@ -84,7 +84,7 @@ extension AppModel {
     /// mid-answer, when the chime alone plays. Quitting drops it.
     func startTimer(seconds: Int, label: String?) {
         let line = label.map { "Your \($0) timer is done." } ?? "Your \(TimerCapability.spoken(seconds)) timer is done."
-        let voice = voice
+        let voice = macVoice
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard let self else { return }

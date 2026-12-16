@@ -88,13 +88,11 @@ import Testing
         let settings = fixture.providers
         try settings.saveKey("one", for: .api(.openAI))
         try settings.saveKey("two", for: .api(.gemini))
-        try settings.saveKey("three", for: .fish)
-        #expect(settings.items(for: .voice) == [.onDevice, .fish])
+        #expect(settings.items(for: .voice) == [.onDevice])
         #expect(settings.items(for: .cleanup).contains(.api(.gemini)))
         #expect(!settings.items(for: .assistant).contains(.api(.gemini)))
         #expect(settings.recommended(from: .api(.openAI)).map(\.task) == [.cleanup, .assistant])
         #expect(settings.recommended(from: .api(.gemini)).map(\.task) == [.cleanup])
-        #expect(settings.recommended(from: .fish).map(\.task) == [.voice])
     }
 
     @Test("An unavailable assistant does not hide other choices using the same provider")

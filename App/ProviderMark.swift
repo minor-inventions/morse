@@ -10,7 +10,6 @@ extension ProviderItem {
         case .antigravity: "antigravity"
         case .claudeCode: "claude"
         case .chatGPT, .codex: "chatgpt"
-        case .fish: "fish"
         case .exa: "exa"
         }
     }

@@ -99,12 +99,6 @@ struct PinnedModelTests {
             pinnings.append(
                 (pinned, "FluidInference/kokoro-82m-coreml", String(folder.path.split(separator: "Models/").last!)))
         }
-        // Phonon: one pack in the Pocket TTS repo.
-        pinnings.append(
-            (
-                .phonon, "FluidInference/pocket-tts-coreml",
-                String(PhononVoice.folder.path.split(separator: "Models/").last!)
-            ))
         // The echo canceller for conversations on speakers: LocalVQE's 16 ms build.
         pinnings.append(
             (

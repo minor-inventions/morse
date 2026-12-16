@@ -165,7 +165,7 @@ extension AppModel {
         let bundleID = frontBundleID
         let front = frontApp
         let log = log
-        let voice = voice
+        let voice = macVoice
         let provider = assistant.destination
         let revision = assistant.selectionRevision
         let mac = macActions
@@ -259,13 +259,9 @@ extension AppModel {
                     }
                 }
             }
-            // The cloud voice failed and this Mac's took over: said out loud, and kept in the status line.
-            let fallback = (turn.voice as? FallbackVoice).flatMap { voice in
-                voice.failure.map { FallbackVoice.hint($0, provider: voice.primary.name) }
-            }
             self?.answered(
                 question, answer: answer, app: app, bundleID: bundleID, speaker: speaker,
-                turn: answerTurn, voiceHint: fallback, look: seen == nil ? nil : look, checking: checking)
+                turn: answerTurn, look: seen == nil ? nil : look, checking: checking)
             // Interrupting the spoken error stops the speaker, but the account still needs attention.
             if let error = answer.error { self?.providers.answerFailed(error, for: revision) }
             if let pointing, seen != nil {
@@ -280,7 +276,7 @@ extension AppModel {
     /// The answer is over, or was stopped: back to idle, and into history.
     private func answered(
         _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
-        turn: Conversation.Turn, voiceHint: String? = nil, look: ScreenReader.Observation? = nil, checking: Bool = false
+        turn: Conversation.Turn, look: ScreenReader.Observation? = nil, checking: Bool = false
     ) {
         if checking, !acceptsCheck(speaker, turn) { return }
         conversation?.add(question, answer, at: ProcessInfo.processInfo.systemUptime, from: turn)
@@ -289,7 +285,7 @@ extension AppModel {
             if phase == .looking || phase == .answering {
                 phase = .idle
                 status =
-                    answer.error.map { $0.spoken(provider: assistant.destination) } ?? voiceHint ?? "Ready. \(howTo)"
+                    answer.error.map { $0.spoken(provider: assistant.destination) } ?? "Ready. \(howTo)"
                 keyMonitor.catchEscape(false)
                 // Played to the end: listen for more. A pass or an error ends it.
                 if answer.passed {
@@ -333,15 +329,7 @@ extension AppModel {
     /// The picked voice on this Mac once it's ready, Apple's voice until then.
     var macVoice: any TextToSpeech { localVoice?.voice ?? appleVoice }
 
-    /// The voice for one answer: the cloud voice the user picked, with this Mac's behind it
-    /// for when it fails, or this Mac's when none is picked or its key is gone.
-    /// Reads the cloud voice's key from the Keychain, so it's made only when a question is asked.
-    var voice: any TextToSpeech {
-        guard let cloud = assistant.makeCloudVoice() else { return macVoice }
-        return FallbackVoice(cloud, else: macVoice)
-    }
-
-    /// Loads the picked voice on this Mac (Kokoro or Phonon) in the background, downloading it
+    /// Loads the voice on this Mac (Kokoro) in the background, downloading it
     /// the first time from its pinned commit. The first sentence after loading is slow, so one
     /// is said silently. Called again when the pick changes; the old voice speaks until then.
     func loadVoice() {

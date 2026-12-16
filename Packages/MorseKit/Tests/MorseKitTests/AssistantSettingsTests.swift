@@ -54,12 +54,11 @@ import Testing
         #expect(!fresh.assistant.isOn)
     }
 
-    @Test("The voice on this Mac is Kokoro until the user picks Phonon, and the pick survives a restart")
+    @Test("The voice on this Mac is Kokoro, and a saved voice that's gone (Phonon) reads back as Kokoro")
     func localVoice() {
-        let first = settings
-        #expect(first.localVoice == .kokoro)
-        first.localVoice = .phonon
-        #expect(test.reopen().assistant.localVoice == .phonon)
+        #expect(settings.localVoice == .kokoro)
+        test.defaults.set("phonon", forKey: "assistantLocalVoice")
+        #expect(test.reopen().assistant.localVoice == .kokoro)
         test.defaults.set("gone", forKey: "assistantLocalVoice")
         #expect(test.reopen().assistant.localVoice == .kokoro)
     }

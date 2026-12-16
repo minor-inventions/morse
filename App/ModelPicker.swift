@@ -125,9 +125,7 @@ struct ModelPicker: View {
             }
         } else if item != .onDevice {
             HStack(spacing: Look.Space.x12) {
-                if item == .fish {
-                    Button("Choose voice…") { navigation.push(.editor(task, item)) }.settingsLink()
-                } else if item == .local {
+                if item == .local {
                     Button("Server and model…") { navigation.push(.editor(task, item)) }.settingsLink()
                 } else if case .api(let provider) = item, settings.canUse(provider),
                     task == .assistant || provider.api == .openAIChat

@@ -15,7 +15,6 @@ public enum ProviderChoice: Equatable, Sendable {
     case planCleanup(UUID, String)
     case localCleanup(LocalTextModel)
     case voice(LocalVoice)
-    case fish(String)
     case off(ProviderTask)
 
     public var task: ProviderTask {
@@ -23,7 +22,7 @@ public enum ProviderChoice: Equatable, Sendable {
         case .speech: .speech
         case .assistant: .assistant
         case .cleanup, .planCleanup, .localCleanup: .cleanup
-        case .voice, .fish: .voice
+        case .voice: .voice
         case .off(let task): task
         }
     }
@@ -34,7 +33,6 @@ public enum ProviderChoice: Equatable, Sendable {
         case .cleanup(let provider, _, _): .api(provider)
         case .planCleanup(let id, _): .chatGPT(id)
         case .speech, .voice, .localCleanup: .onDevice
-        case .fish: .fish
         case .off: nil
         }
     }
@@ -43,7 +41,7 @@ public enum ProviderChoice: Equatable, Sendable {
         switch self {
         case .speech(let model): model.id
         case .assistant(let choice): choice.modelID
-        case .cleanup(_, let id, _), .fish(let id), .planCleanup(_, let id): id
+        case .cleanup(_, let id, _), .planCleanup(_, let id): id
         case .localCleanup(let model): model.rawValue
         case .voice(let voice): voice.name
         case .off: ""
@@ -57,7 +55,6 @@ extension ProviderItem {
         case .onDevice: true
         case .api(.openAI), .api(.anthropic), .chatGPT: task == .cleanup || task == .assistant
         case .api: task == .cleanup
-        case .fish: task == .voice
         case .exa: false
         case .local, .codex, .claudeCode, .antigravity: task == .assistant
         }
@@ -91,8 +88,7 @@ extension ProviderSettings {
     /// An unavailable Assistant model must not replace working models in other rows.
     public func problem(for task: ProviderTask) -> String? {
         switch task {
-        case .speech: return nil
-        case .voice: return assistant.voice == .fishAudio ? problem(.fish) : nil
+        case .speech, .voice: return nil
         case .assistant: return assistant.selectedItem.flatMap { problem($0) }
         case .cleanup:
             guard cleanup.enabled, let item = cleanup.source else { return nil }
@@ -121,7 +117,7 @@ extension ProviderSettings {
                     return .localCleanup(local)
                 }
             }
-        case .voice: return assistant.voice == .mac ? .voice(assistant.localVoice) : .fish(assistant.fishVoice)
+        case .voice: return .voice(assistant.localVoice)
         }
         return .off(task)
     }
@@ -143,7 +139,6 @@ extension ProviderSettings {
     }
 
     public func label(_ choice: ProviderChoice) -> String {
-        if case .fish("") = choice { return "Default voice" }
         if case .speech(let model) = choice { return model.name }
         if choice.item == .onDevice, let model = LocalTextModel(rawValue: choice.id) { return model.name }
         if let item = choice.item, let source = connection(item),
@@ -184,8 +179,7 @@ extension ProviderSettings {
                 ids.insert(saved, at: 0)
             }
             return ids.map { .cleanup(provider, $0, cleanup.address(for: provider)) }
-        case .voice: return item == .fish && hasKey(.fish) ? [.fish(assistant.fishVoice)] : []
-        case .speech: return []
+        case .voice, .speech: return []
         }
     }
 
@@ -229,7 +223,6 @@ extension ProviderSettings {
         case .localCleanup(let model): return canSelectLocalCleanup(model)
         case .cleanup(let provider, let id, let address):
             return cleanupID(provider, model: id, address: address) != nil
-        case .fish: return hasKey(.fish)
         case .voice, .speech: return true
         case .off(let task): return task == .cleanup || task == .assistant
         }

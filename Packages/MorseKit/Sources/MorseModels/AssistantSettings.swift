@@ -22,10 +22,6 @@ public final class AssistantSettings {
         case onDevice
     }
 
-    public enum Voice: String, Sendable {
-        case mac, fishAudio
-    }
-
     /// The cloud providers with an assistant adapter.
     public enum Cloud: String, CaseIterable, Sendable {
         case openAI, anthropic, chatGPT, antigravity, claudeCode, codex
@@ -85,14 +81,8 @@ public final class AssistantSettings {
     /// "Let the assistant see a picture of the window": off by default, and Screen
     /// Recording is asked for only when it's turned on.
     public var seesPictures: Bool { didSet { defaults.set(seesPictures, forKey: Keys.pictures) } }
-    /// Who speaks the answers: this Mac (Kokoro) by default, or a cloud voice with the
-    /// user's key.
-    public var voice: Voice { didSet { defaults.set(voice.rawValue, forKey: Keys.voice) } }
-    /// Which voice speaks on this Mac: Kokoro by default, or Phonon. Also the
-    /// voice behind a cloud one when it fails.
+    /// Which voice speaks the answers, on this Mac: Kokoro.
     public var localVoice: LocalVoice { didSet { defaults.set(localVoice.rawValue, forKey: Keys.localVoice) } }
-    /// The Fish Audio voice's ID; blank is `FishAudioVoice.defaultVoice`.
-    public var fishVoice: String { didSet { defaults.set(fishVoice, forKey: Keys.fishVoice) } }
     /// Bumped when a key is saved, so views asking `hasKey` update.
     var keysChanged = 0
 
@@ -106,8 +96,6 @@ public final class AssistantSettings {
         static let address = "assistantLocalAddress"
         static let localModel = "assistantLocalModel"
         static let pictures = "assistantPictures"
-        static let voice = "assistantVoice"
-        static let fishVoice = "assistantFishVoice"
         static let localVoice = "assistantLocalVoice"
     }
 
@@ -157,8 +145,6 @@ public final class AssistantSettings {
         localAddress = defaults.string(forKey: Keys.address) ?? Self.localAddress
         localModel = defaults.string(forKey: Keys.localModel) ?? Self.localModel
         seesPictures = defaults.bool(forKey: Keys.pictures)
-        voice = defaults.string(forKey: Keys.voice).flatMap(Voice.init(rawValue:)) ?? .mac
-        fishVoice = defaults.string(forKey: Keys.fishVoice) ?? ""
         localVoice = defaults.string(forKey: Keys.localVoice).flatMap(LocalVoice.init(rawValue:)) ?? .kokoro
         updateSelection()
     }
@@ -222,29 +208,10 @@ public final class AssistantSettings {
         set { if let modelSlot { cloudModels[modelSlot] = newValue } }
     }
 
-    /// The cloud voice picked, with its key read from the Keychain, or nil to speak on this
-    /// Mac: when none is picked, or its key is missing.
-    public func makeCloudVoice(base: URL = FishAudioVoice.address, http: any HTTP = URLSession.cleanup)
-        -> (any TextToSpeech)?
-    {
-        switch voice {
-        case .mac: return nil
-        case .fishAudio:
-            guard let key = keys.key(for: FishAudioVoice.account) else { return nil }
-            return FishAudioVoice(key: key, voiceID: fishVoice, base: base, http: http)
-        }
-    }
-
     /// Web search through Exa with the saved key, or nil without one: then a search opens the
     /// browser instead.
     public func makeWebSearch(http: any HTTP = URLSession.cleanup) -> ExaSearch? {
         keys.key(for: ExaSearch.account).map { ExaSearch(key: $0, http: http) }
-    }
-
-    /// The voices in the user's own Fish Audio account, read with their key. Empty without one.
-    public func myFishVoices() async throws -> [FishAudioVoices.Voice] {
-        guard let key = keys.key(for: FishAudioVoice.account) else { return [] }
-        return try await FishAudioVoices.mine(key: key)
     }
 
     /// A connection can list its models before the user chooses one.

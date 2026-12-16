@@ -52,7 +52,7 @@ extension AppDefaults {
     /// Synthetic presence only. Even if a preview asks for a credential it gets nothing.
     private struct SnapshotKeys: KeyStore {
         func contains(_ account: String) -> Bool {
-            ["openai-compatible:api.openai.com", "fish-audio"].contains(account)
+            ["openai-compatible:api.openai.com"].contains(account)
         }
         func key(for account: String) -> String? { nil }
         func setKey(_ key: String?, for account: String) throws { throw CleanupError.noKey }

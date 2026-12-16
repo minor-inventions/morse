@@ -222,7 +222,7 @@ final class AppModel {
     /// Where a strong cloud brain's page is shown, and the one being written.
     let pageOverlay = OverlayPage()
     var page: PageStage?
-    /// The voice on this Mac the user picked (Kokoro or Phonon) once it's
+    /// The voice on this Mac the user picked (Kokoro) once it's
     /// loaded, and which one it is; Apple's voice until then.
     var localVoice: (voice: any TextToSpeech, pick: LocalVoice)?
     var loadingVoice: Task<Void, Never>?

@@ -115,10 +115,6 @@ struct ConnectionDetail: View {
                 }
             }
             if !settings.cleanup.needsKey(for: provider) { Text("A key is optional for this server.").settingsNote() }
-        } else if item == .fish {
-            Text(
-                "Fish Audio receives answer text to speak. Choose a voice in Settings → Voice. If the service fails, this Mac speaks."
-            ).settingsNote()
         } else if item == .exa {
             Text("Only search words go to Exa. Without a key, search opens in your browser.").settingsNote()
         }

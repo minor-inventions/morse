@@ -47,7 +47,7 @@ import Testing
     @Test("Starting Assistant discloses its first voice download only when it will actually happen")
     func firstVoice() {
         let assistant = ProviderChoice.assistant(.init(connection: .openAI, modelID: "test"))
-        let choices = [assistant, ProviderChoice.voice(.phonon)]
+        let choices = [assistant, ProviderChoice.voice(.kokoro)]
         func review(skipping: Set<ProviderTask>, installed: Bool = false) -> ModelPlan {
             ModelPlan(choices, excluding: skipping, voiceOnStart: .kokoro, ready: { _ in installed })
         }
@@ -56,7 +56,7 @@ import Testing
         #expect(review(skipping: [.assistant]).automaticVoice == nil)
         let replacing = review(skipping: [])
         #expect(replacing.automaticVoice == nil)
-        #expect(replacing.downloads == [.voice(.phonon)])
+        #expect(replacing.downloads == [.voice(.kokoro)])
     }
 
     @Test("The review needs each download once and unchecked tasks never block or change another choice")
@@ -81,7 +81,7 @@ import Testing
         let fixture = ProviderFixture()
         let settings = fixture.providers
         try settings.saveKey("test", for: .api(.openAI))
-        let choices = settings.recommended(from: .api(.openAI)) + [.voice(.phonon)]
+        let choices = settings.recommended(from: .api(.openAI)) + [.voice(.kokoro)]
         let plan = ModelPlan(choices, excluding: [.cleanup], ready: { _ in true })
         #expect(plan.validated(using: settings)?.map(\.task) == [.voice, .assistant])
         try settings.saveKey(nil, for: .api(.openAI))
@@ -114,7 +114,7 @@ import Testing
 
     @Test("Interrupted or failed downloads offer retry and never appear ready")
     func cancelled() async throws {
-        let asset = LocalAsset.voice(.phonon)
+        let asset = LocalAsset.voice(.kokoro)
         let library = LocalLibrary { _, _ in
             try Task.checkCancellation()
             throw URLError(.notConnectedToInternet)
