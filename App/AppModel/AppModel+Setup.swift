@@ -32,12 +32,18 @@ extension AppModel {
     }
 
     /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`).
+    /// Not in snapshot or live-test runs, which must leave the Mac as they found it.
     private func removeLeftovers() {
-        guard !AppDefaults.snapshotting, !AppDefaults.shared.bool(forKey: Leftovers.doneKey) else { return }
-        let (log, defaults, keys) = (log, AppDefaults.shared, AppDefaults.providerKeys)
-        Task.detached(priority: .utility) {
-            let removed = Leftovers.remove(defaults: defaults, keys: keys)
-            if removed > 0 { log.notice("launch: removed \(removed, privacy: .public) leftovers of cut features") }
+        let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
+        guard !testing, !removingLeftovers, Leftovers.due(AppDefaults.shared) else { return }
+        removingLeftovers = true
+        let keys = AppDefaults.providerKeys
+        Task {
+            let outcome = await Task.detached(priority: .utility) { Leftovers.remove(keys: keys) }.value
+            Leftovers.record(outcome, in: AppDefaults.shared)
+            if outcome.removed > 0 {
+                log.notice("launch: removed \(outcome.removed, privacy: .public) leftovers of cut features")
+            }
         }
     }
 

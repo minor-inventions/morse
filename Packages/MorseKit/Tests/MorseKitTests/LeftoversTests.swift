@@ -7,52 +7,89 @@ import Testing
 /// The one-time removal of what the cut assistant extras left on the Mac.
 @Suite struct LeftoversTests {
     private let folder = TestFolder()
-    private let defaults = UserDefaults(suiteName: "morse-leftovers-\(UUID())")!
+    private var models: URL { folder.url.appendingPathComponent("Models", isDirectory: true) }
 
-    private func make(_ path: String) throws {
-        let url = folder.url.appendingPathComponent(path, isDirectory: true)
+    private func make(_ path: String, file: String = "model.bin") throws {
+        let url = models.appendingPathComponent(path, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        try Data("x".utf8).write(to: url.appendingPathComponent("model.bin"))
+        try Data("x".utf8).write(to: url.appendingPathComponent(file))
     }
 
     private func exists(_ path: String) -> Bool {
-        FileManager.default.fileExists(atPath: folder.url.appendingPathComponent(path).path)
+        FileManager.default.fileExists(atPath: models.appendingPathComponent(path).path)
     }
 
-    @Test("Removes the Fish Audio and Exa keys and the Phonon and LocalVQE models, and nothing else, once")
-    func removesOnce() throws {
+    /// Fresh preferences, removed when the test ends.
+    private func withDefaults(_ body: (UserDefaults) throws -> Void) rethrows {
+        let name = "morse-leftovers-\(UUID())"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        try body(defaults)
+    }
+
+    @Test("Removes the Fish Audio and Exa keys and the Phonon and LocalVQE models, and nothing else")
+    func removesOnlyLeftovers() throws {
         let keys = ProviderTestKeys()
         for account in ["fish-audio", "exa", "openai"] { try keys.setKey("k", for: account) }
-        for path in ["pocket-tts/phonon/phonon-31m-en", "localvqe", "kokoro", "pocket-tts/other"] { try make(path) }
+        try make("pocket-tts/phonon/phonon-31m-en")
+        try make("localvqe/localvqe-v1.2-1.3M-16ms.mlmodelc")
+        try make("localvqe", file: "config.json")
+        for path in ["kokoro", "pocket-tts/other"] { try make(path) }
 
-        #expect(Leftovers.remove(defaults: defaults, keys: keys, models: folder.url) == 4)
+        #expect(Leftovers.remove(keys: keys, models: models) == .init(removed: 4, complete: true))
         #expect(keys.accounts == ["openai"])
         #expect(!exists("pocket-tts/phonon") && !exists("localvqe"))
         #expect(exists("kokoro") && exists("pocket-tts/other"))
-        #expect(defaults.bool(forKey: Leftovers.doneKey))
-
-        // Done: a later launch touches nothing, even if something reappears.
-        try keys.setKey("k", for: "exa")
-        #expect(Leftovers.remove(defaults: defaults, keys: keys, models: folder.url) == 0)
-        #expect(keys.accounts == ["exa", "openai"])
     }
 
-    @Test("Empty parents go, but never the models folder itself; nothing to remove is still done")
-    func emptyParents() throws {
+    @Test("Another app's LocalVQE build keeps the shared folder and its config; emptied folders go, never Models")
+    func sharedFolder() throws {
+        try make("localvqe/localvqe-v1.2-1.3M-16ms.mlmodelc")
+        try make("localvqe/localvqe-v1.3-4M-32ms.mlmodelc")
+        try make("localvqe", file: "config.json")
         try make("pocket-tts/phonon/phonon-31m-en")
-        #expect(Leftovers.remove(defaults: defaults, keys: ProviderTestKeys(), models: folder.url) == 1)
+        #expect(Leftovers.remove(keys: ProviderTestKeys(), models: models).complete)
+        #expect(!exists("localvqe/localvqe-v1.2-1.3M-16ms.mlmodelc"))
+        #expect(exists("localvqe/localvqe-v1.3-4M-32ms.mlmodelc") && exists("localvqe/config.json"))
         #expect(!exists("pocket-tts") && exists(""))
-
-        let fresh = UserDefaults(suiteName: "morse-leftovers-\(UUID())")!
-        #expect(Leftovers.remove(defaults: fresh, keys: ProviderTestKeys(), models: folder.url) == 0)
-        #expect(fresh.bool(forKey: Leftovers.doneKey))
     }
 
-    @Test("A removal that fails is tried again at the next launch")
-    func retries() throws {
-        let keys = FailingKeys()
-        #expect(Leftovers.remove(defaults: defaults, keys: keys, models: folder.url) == 0)
-        #expect(!defaults.bool(forKey: Leftovers.doneKey))
+    @Test("A folder reached through a symbolic link is left alone")
+    func symbolicLink() throws {
+        let elsewhere = folder.url.appendingPathComponent("Elsewhere", isDirectory: true)
+        let pack = elsewhere.appendingPathComponent("phonon/phonon-31m-en", isDirectory: true)
+        try FileManager.default.createDirectory(at: pack, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: models, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: models.appendingPathComponent("pocket-tts"), withDestinationURL: elsewhere)
+        #expect(Leftovers.remove(keys: ProviderTestKeys(), models: models) == .init(removed: 0, complete: true))
+        #expect(FileManager.default.fileExists(atPath: pack.path))
+    }
+
+    @Test("Done once it works; a failure is tried at later launches, at most three")
+    func onceAndRetries() {
+        withDefaults { defaults in
+            #expect(Leftovers.due(defaults))
+            Leftovers.record(Leftovers.remove(keys: FailingKeys(), models: models), in: defaults)
+            #expect(Leftovers.due(defaults))
+            Leftovers.record(Leftovers.remove(keys: ProviderTestKeys(), models: models), in: defaults)
+            #expect(!Leftovers.due(defaults))
+        }
+        withDefaults { defaults in
+            for _ in 0..<Leftovers.maxAttempts {
+                Leftovers.record(Leftovers.remove(keys: FailingKeys(), models: models), in: defaults)
+            }
+            #expect(!Leftovers.due(defaults))
+            #expect(!defaults.bool(forKey: Leftovers.doneKey))
+        }
+    }
+
+    @Test("A key whose removal fails leaves the run incomplete, and the folders still go")
+    func partialFailure() throws {
+        try make("pocket-tts/phonon/phonon-31m-en")
+        let outcome = Leftovers.remove(keys: FailingKeys(), models: models)
+        #expect(!outcome.complete && outcome.removed == 1)
+        #expect(!exists("pocket-tts"))
     }
 }
 
