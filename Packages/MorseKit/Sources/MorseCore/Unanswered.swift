@@ -63,7 +63,7 @@ public struct AfterPhrase: Equatable, Sendable {
     }
 }
 
-/// When the wake word's mic has gone dead (docs/adr/0018-wake-word.md): no chunk for
+/// When the wake word's mic has gone dead: no chunk for
 /// `deadAfter`, or only exact zeros for that long. A real mic always has some noise.
 public enum MicHealth: String, Sendable {
     case noAudio = "no audio"

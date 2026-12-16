@@ -4,8 +4,7 @@ import Testing
 @testable import MorseCore
 @testable import MorsePipeline
 
-/// docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md: how a request starts
-/// is the whole rule. Never what's focused, never the shape of the sentence.
+/// How a request starts is the whole rule. Never what's focused, never the shape of the sentence.
 @Suite struct RouteTests {
     /// Dictated questions Morse's users say all day into Claude Code and chat apps.
     static let questions = [

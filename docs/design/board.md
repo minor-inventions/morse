@@ -2,8 +2,8 @@
 
 When a picture explains better than words, the assistant draws one on a board of its own
 while it talks: boxes and arrows for how something works, a timeline, a table that compares
-options, or a few bars. Decision record 36 says why and the rules; this is how it looks and
-moves. Code: `Packages/MorseKit/Sources/MorseOverlay/` (`Visual.swift` reads the brain's tags,
+options, or a few bars. This is how it looks and moves. Code:
+`Packages/MorseKit/Sources/MorseOverlay/` (`Visual.swift` reads the brain's tags,
 `BoardLayout.swift` places pieces, `BoardPainter.swift` and `BoardPieces.swift` draw,
 `BoardStyle.swift` holds the look and the timings, `Board.swift` decides when,
 `OverlayBoard.swift` is the panel on screen). Film: `just marks-film <folder>` (the
@@ -27,11 +27,11 @@ Morse takes them out before anything is spoken, as it does marks.
 At most eight boxes or bars, six events or rows, four columns: as many as fit without any
 text dropping under 11 pt. Anything that doesn't fit the board it's on is dropped and counted
 (a row on a flow, an arrow to a box never drawn, a second board). An answer can mark
-the original window while drawing one board or canvas beside it (proposed ADR 0055).
+the original window while drawing one board or canvas beside it.
 
 ## The look
 
-Decision record 41 (it extends 36). A canvas on glass, the same for the board and the canvas
+A canvas on glass, the same for the board and the canvas
 page, light or dark with the Mac and switching live when it changes.
 
 - **The panel** is Liquid Glass (`NSGlassEffectView`; the popover material before macOS 26)
@@ -54,7 +54,7 @@ page, light or dark with the Mac and switching live when it changes.
   the newest piece (or the lit step), moving there on the drawer curve.
 - **Colours** (`CanvasTheme.swift`), solid so they keep their contrast on the frame over
   any wallpaper. Text, labels and the frame are Morse's paper and ink, the same as `Look` in
-  the app (ADR 0061, 0062):
+  the app:
 
 | | Light | Dark |
 |---|---|---|
@@ -65,7 +65,7 @@ page, light or dark with the Mac and switching live when it changes.
 | Filled shapes (`--surface`) | text at 6% | text at 7% |
 | Frame | `#FBFAF8`, 97% | `#1F1E1C`, 97% |
 
-Canvas pages also get six hues for meaning (ADR 0042), one per part or system with a legend.
+Canvas pages also get six hues for meaning, one per part or system with a legend.
 Each is solid and passes 4.5:1 on the frame over pure white and pure black, and is at least
 20° of hue from the others and from the ink (`CanvasLookTests`):
 
@@ -98,7 +98,7 @@ for five events from the start, so they don't drift as they fill.
 
 ## Motion
 
-Marks' rules (decision records 28 and 31): strong ease-out, under 300 ms, nothing from zero
+Marks' rules (docs/design/marks.md): strong ease-out, under 300 ms, nothing from zero
 size, out the way it came and quicker.
 
 | What | How | Time |
@@ -136,13 +136,13 @@ drawn by the app's own painter at 30 fps. The line under the window is for revie
 
 ## The canvas
 
-With a cloud brain, the canvas replaces the board (ADR 0039): a page the brain designs in HTML
+With a cloud brain, the canvas replaces the board: a page the brain designs in HTML
 and SVG whenever a picture helps. Local brains keep the board. Same place, same glass, frame
 and ink. The brain is told the page area the panel reports (`BoardStyle.canvasPage`, 664 pt
 wide and up to 420 tall) with each question; shorter pages are fine, as the panel is only as
 tall as the page needs. Pages color only with the panel's theme variables (`--fg`, `--muted`, `--accent`,
 `--line`, `--surface` and the six hues) and leave their background transparent. A physical thing
-is drawn as itself, cut open or from the side, with leader lines to its labels (ADR 0042). The brain starts with
+is drawn as itself, cut open or from the side, with leader lines to its labels. The brain starts with
 `[[canvas "Title"]]`, says one or two sentences that answer in brief, writes the page in a
 code block, then walks through it with `[[step 1]]`, `[[step 2]]` before the sentences that
 talk about each part. The brief it gets (`CanvasCapability.brief`) gives the contract, what's
@@ -158,7 +158,7 @@ four strokes and a fridge; a worked calculation; a comparison).
 | 3 s after the voice, or Esc | As the board |
 
 Reduce Motion: fades only, and the page's own CSS animations, transitions and SMIL are taken
-out, so it shows as written. The sandbox is in ADR 0036 and 0039 and the threat model,
+out, so it shows as written. The sandbox is in the threat model,
 section 11. The film's `canvas-compare-databases` and `canvas-heat-pump` scenes run the real
 web view offscreen; WebKit pauses CSS motion in a page it can't see, so the film draws the
 panel's fade and growth itself and the page's own parts appear without theirs.

@@ -3,8 +3,8 @@
 From [livekit/livekit-wakeword](https://github.com/livekit/livekit-wakeword) v2.1.4
 (commit 4254d1cd), `client/swift/Sources/LiveKitWakeWord`, Apache-2.0. Its `LICENSE` and
 `NOTICE` ship in the app next to the model (`Resources/WakeWord/`).
-Kept here rather than used as a package so ONNX Runtime can run on one thread
-(docs/adr/0020-wake-word-in-the-app.md). Changes:
+Kept here rather than used as a package so ONNX Runtime can run on one thread.
+Changes:
 
 - `ORTRuntime.sessionOptions()`: CPU provider only, one intra-op thread, no spinning. Upstream
   takes the defaults and offers no way to change them.

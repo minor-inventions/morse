@@ -3,8 +3,8 @@ import Foundation
 
 /// A model downloaded from one fixed Hugging Face commit, never from `main`, and
 /// the size and SHA-256 of every file in it, shipped with Morse. A model whose files
-/// don't match is never loaded (docs/adr/0014-pinned-model-downloads.md;
-/// docs/security/threat-model.md, section 5).
+/// don't match is never loaded (docs/security/threat-model.md,
+/// section 5).
 ///
 /// The hashes come from Morse, not from the server the files come from, so someone who
 /// changes the files on Hugging Face (or on the way) can't change the hashes with them.
@@ -31,7 +31,7 @@ public struct PinnedModel: Sendable, Equatable {
 
     /// Every model FluidAudio downloads: the Parakeet choices (Ultra shares Multilingual's
     /// files), the word checker, the assistant's voices (Kokoro, its pronunciation files,
-    /// and Phonon), and the echo canceller for conversations on speakers (ADR 0044).
+    /// and Phonon), and the echo canceller for conversations on speakers.
     public static let all: [PinnedModel] = [
         .clean, .verbatim, .multilingual, .wordChecker, .kokoro, .kokoroPronunciation, .phonon, .echoCanceller,
     ]

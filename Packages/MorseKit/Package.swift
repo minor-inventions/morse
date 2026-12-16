@@ -17,9 +17,9 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
-        // The wake word's model runs on ONNX Runtime (docs/adr/0020-wake-word-in-the-app.md).
+        // The wake word's model runs on ONNX Runtime.
         .package(url: "https://github.com/tryAGI/onnxruntime-swift-package-manager", exact: "1.24.2"),
-        // Cohere Transcribe 2 Nano runs on MLX (docs/adr/0030-cohere-nano-runs-on-mlx-in-morsespeech-as-a-spee.md). Exact
+        // Cohere Transcribe 2 Nano runs on MLX. Exact
         // versions: a model runtime only moves in a PR that measures it again.
         .package(url: "https://github.com/Neywa-Labs/mlx-audio-swift.git", exact: "0.2.2"),
         .package(url: "https://github.com/ml-explore/mlx-swift.git", exact: "0.33.1"),
@@ -55,15 +55,14 @@ let package = Package(
             ],
             exclude: ["LiveKit/README.md"],
             resources: [.copy("Resources/WakeWord"), .copy("Resources/TurnEnd")]),
-        // The assistant's voice and glue (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md).
+        // The assistant's voice and glue.
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
         .target(
             name: "MorseAgent",
             dependencies: ["MorseCore", "MorseModels", "MorseVoice", "MorseOverlay", "MorseLocator"]),
-        // Marks on the screen while Morse answers (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
+        // Marks on the screen while Morse answers.
         .target(name: "MorseOverlay", dependencies: ["MorseCore", "MorseLocator"]),
-        // Finds what a mark names on screen: Accessibility, then text read off the picture
-        // (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md).
+        // Finds what a mark names on screen: Accessibility, then text read off the picture.
         .target(name: "MorseLocator", dependencies: ["MorseCore"]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(
@@ -89,7 +88,7 @@ let package = Package(
                 "MorseKeys", "MorseModels", "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake", "MorseVoice",
                 "MorseAgent", "MorseOverlay", "MorseLocator",
             ],
-            // Recorded clips for the echo canceller (research/own-voice/fixture.py, ADR 0044).
+            // Recorded clips for the echo canceller (research/own-voice/fixture.py).
             resources: [.copy("Resources/Echo")]),
     ]
 )

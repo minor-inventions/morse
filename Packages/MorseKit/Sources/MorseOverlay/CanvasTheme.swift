@@ -1,8 +1,8 @@
 import AppKit
 
-/// The colors of the board and the canvas, one set for light mode and one for dark (ADR 0036,
-/// docs/design/board.md). Text, muted text and the card are Morse's paper and ink, the same
-/// values as `Look` in the app (ADR 0061, 0062): change them together. The panel itself is glass; what's written sits on the frame, a
+/// The colors of the board and the canvas, one set for light mode and one for dark
+/// (docs/design/board.md). Text, muted text and the card are Morse's paper and ink, the same
+/// values as `Look` in the app: change them together. The panel itself is glass; what's written sits on the frame, a
 /// near-solid card, so its contrast doesn't depend on the wallpaper. The canvas page gets the
 /// same colors as CSS variables (`--fg`, `--muted`, `--accent`, `--line`, `--surface`, `--bg`,
 /// and the six hues `--red` … `--purple`), which pages the brain writes are told to use.
@@ -21,7 +21,7 @@ public struct CanvasTheme: Sendable, Equatable {
     public var card: RGBA
     /// The canvas's dots, on the glass.
     public var dot: RGBA
-    /// Six hues for meaning on canvas pages (ADR 0042), in `hueNames` order: one per system or
+    /// Six hues for meaning on canvas pages, in `hueNames` order: one per system or
     /// kind of thing, the same everywhere on a page. Solid and 4.5:1 on the frame, so they can
     /// carry text; pages tint fills with them through `color-mix`.
     public var hues: [RGBA]

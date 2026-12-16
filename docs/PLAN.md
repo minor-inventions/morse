@@ -9,105 +9,102 @@ marked **needs Savi** wait for a yes.*
 The rest of this file is the plan as written on 2026-11-23. This section says where it
 stands; update it in the PR that changes it.
 
-- **Swift and MIT:** decided (ADR 0001, 0002), so the two **needs Savi** marks below are
+- **Swift and MIT:** decided, so the two **needs Savi** marks below are
   settled.
 - **Mac interface.** Dictation, Assistant, Dictionary and Settings share a glass window.
   Dictation and Assistant each have a shortcut editor and an on/off switch.
-  Morse bundles Allo for its interface and dictations (ADRs 0074 and 0078).
+  Morse bundles Allo for its interface and dictations.
 - **Week 1, the Swift rebuild:** shipped (#2). GitHub Actions ships a beta after each merge that changes
-  the app (ADR 0082) and runs `just check --unsigned` on every pull request, as three
-  parallel jobs on its free `xcode-27` runner (ADR 0059, 0073, 0080).
+  the app and runs `just check --unsigned` on every pull request, as three
+  parallel jobs on its free `xcode-27` runner.
 - **Week 2, talk to AI tools:** shipped. Morse knows the front app and sorts it into terminal,
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
-  the terminal in front (#24), when a shell prompt there sits in a git repository (ADR
-  0019), from the Claude app's Code sessions (ADR 0022), or from the file or workspace a code
-  editor's front window shows (ADR 0045). Word list and fixes (#20, #21, #22),
+  the terminal in front (#24), when a shell prompt there sits in a git repository, from the Claude app's Code sessions, or from the file or workspace a code
+  editor's front window shows. Word list and fixes (#20, #21, #22),
   optional cleanup with a provider picker (#20, #52, #55), speech model picker (#15), evals
   (#14). Code words heard right but written as English ("app model dot swift") get written
-  the way they're spelled in code places, using the code names near the cursor too (ADR 0017).
+  the way they're spelled in code places, using the code names near the cursor too.
   Code words the model misheard ("app modal dot switch") are matched to a real name in the
-  project or on screen when one is close (ADR 0019, #92), also when a fast "dot swift"
-  blurs into "docs work" (ADR 0022). A second speech model, Cohere Nano on MLX, can be picked
-  in Settings for fast speech and code words; Parakeet stays the default (ADR 0030).
+  project or on screen when one is close (#92), also when a fast "dot swift"
+  blurs into "docs work". A second speech model, Cohere Nano on MLX, can be picked
+  in Settings for fast speech and code words; Parakeet stays the default.
 - **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
   whether ten testers have it. The assistant release hold stays in place. See
   `SCOPE.md` for the limited development exception.
-- **Week 4, launch:** started. The repo went public on 2026-12-15 (ADR 0073); the demo video and posts are still to do.
+- **Week 4, launch:** started. The repo went public on 2026-12-15; the demo video and posts are still to do.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
-  pressed by character so Dvorak works, and `just check` flags new network calls without an ADR.
+  pressed by character so Dvorak works, and `just check` flags new network calls the guide's privacy list doesn't name.
   The local dictation trial checks the starting process before paste, recovers partial
   text after missing audio and checks code tokens as well as numbers and negations
   during cleanup. History has app filters and a local brief preview. Assistant shows
   past questions and answers. Dictionary holds custom spellings and spoken fixes.
   [Pause transcription, a spoken stop and overlapping takes](development.md#local-dictation-trials)
   are off by default.
-- **Wake word:** decided (ADR 0018) and built in the app behind a test switch, off by
-  default (ADR 0020, `MorseWake`), on LiveKit's stock "hey Jarvis" model until "hey Morse" is
+- **Wake word:** decided and built in the app behind a test switch, off by
+  default (`MorseWake`), on LiveKit's stock "hey Jarvis" model until "hey Morse" is
   trained with Savi's LiveKit account. Ships to testers only after his voice test passes.
 - **Stage 2, show me, v1 (speak):** built, off until a brain is picked in Settings →
-  Assistant (ADR 0023–0027). ⌥⇧Space (changeable) or the wake phrase asks about the front
-  window (the wake phrase only asks, ADR 0037); the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
-  Kokoro or Phonon on this Mac (Apple's voice until it downloads, ADR 0034), or by Fish Audio with the user's own key (ADR
-  0033, Kokoro takes over if it fails). Not yet: lowering other apps' sound while Morse talks
-  on speakers (it happens only under Apple's canceller, ADR 0044).
-- **Assistant model selection** (proposed ADR 0052) keeps a connection and model ID
+  Assistant. ⌥⇧Space (changeable) or the wake phrase asks about the front
+  window (the wake phrase only asks); the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
+  Kokoro or Phonon on this Mac (Apple's voice until it downloads), or by Fish Audio with the user's own key (Kokoro
+  takes over if it fails). Not yet: lowering other apps' sound while Morse talks
+  on speakers (it happens only under Apple's canceller).
+- **Assistant model selection** keeps a connection and model ID
   together. In the main window, Settings lists models by task and previews a provider’s
   recommended defaults. Local offers Apple Intelligence for cleanup and downloadable
   Qwen3 for cleanup and spoken questions. Locally built copies can use a ChatGPT plan for
-  cleanup and answers during the private beta (ADRs 0074 and 0077). Ask also works
+  cleanup and answers during the private beta. Ask also works
   with installed Antigravity and Claude Code agents for spoken questions and answers
-  without the screen or actions (proposed ADRs 0053 and 0054). Codex streams screen-aware answers through the
-  installed CLI’s ChatGPT login (proposed ADR 0058). The assistant release hold still applies.
+  without the screen or actions. Codex streams screen-aware answers through the
+  installed CLI’s ChatGPT login. The assistant release hold still applies.
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
-  as its sentence starts and normally gone 3 s after speaking ends (ADR 0028, `MorseOverlay`).
+  as its sentence starts and normally gone 3 s after speaking ends (`MorseOverlay`).
   The model names what it means ("the Export button") and Morse finds it itself, in the
   Accessibility list and then in text read off the window's picture, drawing nothing when
-  unsure (ADR 0032, `MorseLocator`; numbers in `docs/research/assistant-locator.md`).
+  unsure (`MorseLocator`; numbers in `docs/research/assistant-locator.md`).
 - **Stage 2, guided explanations and coding review:** implemented for review. Morse
   uses the user's selection, circle or pointer, can keep a source mark beside a
   diagram and lets the user revisit its steps. A walkthrough checks one requested
   step at a time. The user can separately review a Claude Code or Codex brief, save notes,
   approve a one-file edit, undo it and compare local test runs. `just checkout-demo`
-  exercises the regression case offline (proposed ADRs 0055–0057).
+  exercises the regression case offline.
 - **Stage 2, conversations:** built. Questions one after another share the last six
   exchanges in memory; with the wake word on, the mic listens 8 s after each answer for a
   follow-up, and a closer, a new app or the window passing ends it; the key or the wake word
-  over an answer stops it and listens; the board and page stay up while it lasts (ADR 0040,
-  `Conversation`, `FollowUp`, `Closers`), with Apple's echo canceller for the length of a
+  over an answer stops it and listens; the board and page stay up while it lasts
+  (`Conversation`, `FollowUp`, `Closers`), with Apple's echo canceller for the length of a
   conversation and voice barge-in (`Duplex`, `BargeIn`): with headphones, and on speakers
   while the canceller runs, dipping first (Savi, 2026-12-09).
 - **Stage 2, show me, v3 (draw):** built. Beyond marks, Morse draws a picture of its own in a
-  glass panel sized to fit, light or dark with the system (ADR 0036, 0041): a board for a
+  glass panel sized to fit, light or dark with the system: a board for a
   brain on this Mac, and for a cloud brain a canvas page it writes in HTML and SVG, by
-  default whenever a picture helps (ADR 0039), drawing the thing itself in a semantic palette
-  (ADR 0042, decision 1; generated illustrations wait).
+  default whenever a picture helps, drawing the thing itself in a semantic palette
+  (decision 1; generated illustrations wait).
 - **Capability registry:** built. What the brain can do is one module each behind
   `Capability` (`MorseAgent/Capabilities/`): marks, the board and the canvas show by tags in
-  the answer, and actions are tool calls (ADR 0038).
+  the answer, and actions are tool calls.
 - **First actions in Ask:** built, off. A cloud brain can open an app, set a timer or search the
   web (Exa with the user's own key, else the browser), only once it passes the must-not-act
-  evals (`just must-not-act`, ADR 0043). No model has passed yet, so it's behind a hidden
+  evals (`just must-not-act`). No model has passed yet, so it's behind a hidden
   switch (`assistantActions`).
 - **Stage 3, Control Mac** is implemented for review. Tap ⌃⇧Space to type or hold
   it to speak. Routine steps start immediately. The pointer companion follows
   the task until Control closes. Morse checks the result before continuing and
   asks about uncertain steps. Local commands work without an account. Control
   needs Cua Driver for input and Accessibility to check targets. Window pictures,
-  model suggestions and sharing a picture each need a user choice (proposed
-  ADRs 0069 and 0071).
+  model suggestions and sharing a picture each need a user choice (ADR 0086 covers the
+  helper).
   Dictation and Ask have no access to this session.
 - **Echo cancelling on speakers:** built. In a conversation on speakers, LocalVQE (a 5.3 MB
   model run on this Mac, downloaded the first time) takes Morse's own voice out of the mic
-  in place of Apple's canceller; headphones keep Apple's (ADR 0044, `CancelledMic`).
+  in place of Apple's canceller; headphones keep Apple's (`CancelledMic`).
 - **Assistant speed:** a woken question goes to a cloud brain in the pause where Smart Turn
   heard it finished, about 0.3 s before the turn ends, and is dropped if the user talks on.
-  On by default since 2026-12-10 (ADR 0035, decision 6; `assistantEarlyQuestions` turns it
-  off). Each answer's step timings, never words, are kept on the Mac while history is, for
-  `just turn-times` (ADR 0046).
-- **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
-  0009, step 2), and research on speech providers and local models.
+  On by default since 2026-12-10 (`assistantEarlyQuestions` turns it off). Each answer's step timings, never words, are kept on the Mac while history is, for
+  `just turn-times`.
+- **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models
   are Swift data for now: `SpeechModel` and `CleanupProvider.all`), per-package `AGENTS.md`
   files (there's one `MorseKit` package with a target per area), `skills/`, issue forms, and
@@ -245,10 +242,10 @@ You talk, agents build, you judge. The loop for any feature:
 release (you hold the keys). You start these by name (`/grill-me`, `/release` …): agents
 don't load them on their own. An instruction ablation on 2026-12-15 found agents doing
 tickets never opened the other project skills, and a short root `AGENTS.md` did as well as
-the 26 KB one (ADR 0081).
+the 26 KB one.
 
 Guardrails: a Claude Code hook blocks force-push and other destructive git commands,
-GitHub refuses pushes to `main`, and GitHub runs `just check` on every pull request (ADR 0080).
+GitHub refuses pushes to `main`, and GitHub runs `just check` on every pull request.
 
 ## License: MIT (needs Savi)
 

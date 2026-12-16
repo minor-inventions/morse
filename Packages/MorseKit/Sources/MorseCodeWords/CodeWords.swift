@@ -10,7 +10,6 @@ import MorseCore
 /// English doesn't produce: a file extension after "dot", a code noun
 /// ("function", "protocol") after a run of words, a said "dot", "dash" or
 /// "slash" between words. When unsure it leaves the words as said.
-/// docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md.
 public enum CodeWords {
     /// The stage's rules, in the order they run. Ids start with `code-` so
     /// eval fire counts show them apart from the rules stage's.

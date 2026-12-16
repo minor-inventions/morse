@@ -2,8 +2,8 @@ import AppKit
 import QuartzCore
 
 /// The board on screen: one glass panel over the middle of the display the user is working
-/// on, shown only while there's a board, and only as tall as what's on it (ADR 0036,
-/// docs/design/board.md). Like the marks' overlay, it never takes a click, a key or focus, and
+/// on, shown only while there's a board, and only as tall as what's on it
+/// (docs/design/board.md). Like the marks' overlay, it never takes a click, a key or focus, and
 /// sits on every Space. Drawn by `BoardPainter`, redrawn every frame only while something
 /// moves; it follows the system's light or dark appearance as it changes.
 @MainActor

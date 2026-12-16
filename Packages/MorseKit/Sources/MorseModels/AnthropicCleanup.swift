@@ -23,7 +23,7 @@ public struct AnthropicCleanup: Cleanup {
             "max_tokens": 4096,
             "system": CleanupPrompt.system,
             "messages": [["role": "user", "content": CleanupPrompt.message(text)]],
-            // Streamed, so Morse knows when the model starts writing (docs/adr/0009-fast-cleanup.md).
+            // Streamed, so Morse knows when the model starts writing.
             "stream": true,
         ]
         if let effort = model.effort { body["output_config"] = ["effort": effort] }

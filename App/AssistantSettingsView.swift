@@ -5,8 +5,7 @@ import MorseWake
 import SwiftUI
 
 /// Settings → Assistant: where answers come from, and whether it may see a picture of the
-/// window (docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md,
-/// docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md). Off until picked.
+/// window. Off until picked.
 struct AssistantSettingsView: View {
     let model: AppModel
     @Bindable var settings: AssistantSettings
@@ -29,7 +28,7 @@ struct AssistantSettingsView: View {
         }
     }
 
-    /// Names the assistant's key as set in Settings → Shortcuts (ADR 0037).
+    /// Names the assistant's key as set in Settings → Shortcuts.
     private var howToAsk: String {
         guard settings.isOn else { return "The assistant shortcut and wake word are off." }
         let key = model.heardAskKeys.holdKey?.label ?? model.heardAskKeys.tapKey?.label

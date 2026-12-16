@@ -4,11 +4,11 @@ import MorseAgent
 import MorseModels
 import MorseVoice
 
-/// What the assistant's first actions do on this Mac (ADR 0043): open an app, start a timer,
+/// What the assistant's first actions do on this Mac: open an app, start a timer,
 /// open a web search in the browser. All through `NSWorkspace` and Morse's own sound and voice:
 /// no Accessibility, no prompt, nothing typed into another app.
 extension AppModel {
-    /// Whether this brain may act (ADR 0038 call 2): `ActionGate`, with the hidden switch.
+    /// Whether this brain may act: `ActionGate`, with the hidden switch.
     var assistantMayAct: Bool {
         ActionGate.allows(
             cloud: assistant.allowsActionTools, model: assistant.cloudModel,

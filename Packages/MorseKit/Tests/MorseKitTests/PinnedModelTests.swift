@@ -3,8 +3,7 @@ import Testing
 
 @testable import MorseSpeech
 
-/// Speech models come from a fixed commit and are checked against hashes Morse ships
-/// (docs/adr/0014-pinned-model-downloads.md).
+/// Speech models come from a fixed commit and are checked against hashes Morse ships.
 @Suite("Pinned speech models")
 struct PinnedModelTests {
     private let scratch = TestFolder()
@@ -100,13 +99,13 @@ struct PinnedModelTests {
             pinnings.append(
                 (pinned, "FluidInference/kokoro-82m-coreml", String(folder.path.split(separator: "Models/").last!)))
         }
-        // Phonon: one pack in the Pocket TTS repo (ADR 0034).
+        // Phonon: one pack in the Pocket TTS repo.
         pinnings.append(
             (
                 .phonon, "FluidInference/pocket-tts-coreml",
                 String(PhononVoice.folder.path.split(separator: "Models/").last!)
             ))
-        // The echo canceller for conversations on speakers (ADR 0044): LocalVQE's 16 ms build.
+        // The echo canceller for conversations on speakers: LocalVQE's 16 ms build.
         pinnings.append(
             (
                 .echoCanceller, "FluidInference/localvqe-coreml",

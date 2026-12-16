@@ -1,7 +1,7 @@
 import AppKit
 import MorseCore
 
-/// The board at any moment, drawn with Core Graphics (ADR 0036, docs/design/board.md). The
+/// The board at any moment, drawn with Core Graphics (docs/design/board.md). The
 /// live panel calls this every frame while something moves and the film calls it for each
 /// frame it saves, so what's filmed is what's shown.
 ///

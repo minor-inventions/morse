@@ -37,8 +37,8 @@ public actor ProjectWords {
 /// Looks up the project words for the app in front, when it's a terminal: the
 /// names in the project Claude Code is working on there, or else in the git
 /// repository a shell in it sits in. In the Claude app, the projects its Code tab's
-/// sessions work in (ADR 0022). In a code editor, the repository of the file its
-/// front window shows, or of the workspace it names (ADR 0045, `EditorProject.swift`).
+/// sessions work in. In a code editor, the repository of the file its
+/// front window shows, or of the workspace it names (`EditorProject.swift`).
 public struct ProjectLookup: Sendable {
     let finder: ClaudeCodeFinder
     let words: ProjectWords

@@ -4,7 +4,7 @@ import MorseCore
 /// The Claude desktop app's Code tab runs each session as a `claude` process under the app,
 /// working in the session's folder: the project, or a worktree of it. Which window shows
 /// which session can't be told from processes, so the sessions are ranked by how recently
-/// each one did work, and the top repositories' names are used (ADR 0022).
+/// each one did work, and the top repositories' names are used.
 extension ClaudeCodeFinder {
     static let claudeApps: Set<String> = ["com.anthropic.claudefordesktop"]
 

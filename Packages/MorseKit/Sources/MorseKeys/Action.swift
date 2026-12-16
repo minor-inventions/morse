@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a key starts: dictation, or a question for the assistant. Each has its own keys and
-/// its own `Trigger` (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md).
+/// its own `Trigger`.
 public enum Action: String, CaseIterable, Codable, Sendable {
     case dictate
     case ask

@@ -64,7 +64,7 @@ extension AppModel {
     }
 
     /// Which kind of take just started, for VoiceOver: said only while it's running, so
-    /// nothing is heard otherwise (ADR 0037).
+    /// nothing is heard otherwise.
     func announceStart() {
         let what = start.asks ? "Asking" : "Dictating"
         NSAccessibility.post(
@@ -73,7 +73,7 @@ extension AppModel {
     }
 
     /// One soft tone when the wake word is heard: there was no key to feel, and the user may
-    /// not be looking at the pill. Keys and the end of a question make no sound (ADR 0035, 0037).
+    /// not be looking at the pill. Keys and the end of a question make no sound.
     func playWakeTone() {
         guard let tone = NSSound(named: "Tink")?.copy() as? NSSound else { return }
         tone.volume = 0.3

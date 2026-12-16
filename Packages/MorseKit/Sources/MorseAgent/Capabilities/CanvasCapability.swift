@@ -2,7 +2,7 @@ import CoreGraphics
 import MorseModels
 import MorseOverlay
 
-/// A page the brain writes in HTML and SVG for the canvas (ADR 0036, 0039, 0041, 0042):
+/// A page the brain writes in HTML and SVG for the canvas:
 /// `[[canvas "Title"]]`, a sentence or two, the page in one code block (`PageSplitter`), then
 /// `[[step n]]` lighting up its parts. For cloud brains only. Played by `Page` (`PageStage`).
 public struct CanvasCapability: ShowCapability {

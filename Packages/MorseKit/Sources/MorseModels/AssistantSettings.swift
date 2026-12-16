@@ -3,9 +3,8 @@ import MorseCore
 import Observation
 
 /// What the user picked for the assistant in Settings: off, a cloud model, or a server on
-/// this Mac, and whether it may see a picture of the window
-/// (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md,
-/// docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md). Off out of the box.
+/// this Mac, and whether it may see a picture of the window. Off
+/// out of the box.
 /// Preferences hold choices and opaque account IDs. Keys and ChatGPT credentials live in Keychain.
 @MainActor
 @Observable
@@ -97,9 +96,9 @@ public final class AssistantSettings {
     /// Recording is asked for only when it's turned on.
     public var seesPictures: Bool { didSet { defaults.set(seesPictures, forKey: Keys.pictures) } }
     /// Who speaks the answers: this Mac (Kokoro) by default, or a cloud voice with the
-    /// user's key (docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md).
+    /// user's key.
     public var voice: Voice { didSet { defaults.set(voice.rawValue, forKey: Keys.voice) } }
-    /// Which voice speaks on this Mac: Kokoro by default, or Phonon (ADR 0034). Also the
+    /// Which voice speaks on this Mac: Kokoro by default, or Phonon. Also the
     /// voice behind a cloud one when it fails.
     public var localVoice: LocalVoice { didSet { defaults.set(localVoice.rawValue, forKey: Keys.localVoice) } }
     /// The Fish Audio voice's ID; blank is `FishAudioVoice.defaultVoice`.
@@ -192,7 +191,7 @@ public final class AssistantSettings {
     /// Only the original API adapters implement action tools. ActionGate still has the final say.
     public var allowsActionTools: Bool { brain == .cloud && cloud.apiConnection != nil }
 
-    /// Antigravity and Claude Code get only finished questions and spoken follow-ups (ADRs 0053 and 0054).
+    /// Antigravity and Claude Code get only finished questions and spoken follow-ups.
     public var spokenQuestionsOnly: Bool {
         brain == .onDevice || (brain == .cloud && (cloud == .antigravity || cloud == .claudeCode))
     }
@@ -244,7 +243,7 @@ public final class AssistantSettings {
     }
 
     /// Web search through Exa with the saved key, or nil without one: then a search opens the
-    /// browser instead (ADR 0043).
+    /// browser instead.
     public func makeWebSearch(http: any HTTP = URLSession.cleanup) -> ExaSearch? {
         keys.key(for: ExaSearch.account).map { ExaSearch(key: $0, http: http) }
     }

@@ -43,7 +43,7 @@ struct LiveVoiceTests {
     }
 }
 
-/// Fish Audio over the internet (ADR 0033): a first piece's text in → its first audio out,
+/// Fish Audio over the internet: a first piece's text in → its first audio out,
 /// with the key saved in Settings (or FISH_AUDIO_KEY). A sentence of about 40 bytes a run,
 /// 11 runs: well under a cent. `MORSE_LIVE_VOICE=1 just test --filter FishFirstAudio`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_LIVE_VOICE"] == "1"))

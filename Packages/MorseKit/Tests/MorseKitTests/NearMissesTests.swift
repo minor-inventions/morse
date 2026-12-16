@@ -181,7 +181,7 @@ private let morseMatcher = NearMisses(names: morseNames)
 
     @Test(
         "Matching against a whole project's names is quick",
-        .needsRealMac("a speed budget; held to real Macs like every other (ADR 0076)"))
+        .needsRealMac("a speed budget; held to real Macs like every other"))
     func speed() {
         let matcher = morseMatcher
         let sentence = "open app modal dot switch and check the parapet speech actor, then run the tests again"

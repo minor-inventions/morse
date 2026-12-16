@@ -9,12 +9,12 @@ behind each section, with every link, are in
 [`research/assistant/notes/`](https://github.com/minor-inventions/morse/tree/e83d904/research/assistant/notes); the scripts that produced
 the numbers are in [`research/assistant/`](../../research/assistant/README.md).
 
-Proposed decisions: [ADR 0023](../adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md)
-(the stages), [0024](../adr/0024-the-way-a-request-starts-decides-dictation-or-as.md)
-(dictation or assistant), [0025](../adr/0025-morse-looks-at-the-screen-only-when-asked-access.md)
-(seeing the screen), [0026](../adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md)
-(the model, and what leaves the Mac), [0027](../adr/0027-morse-speaks-answers-through-a-replaceable-voice.md)
-(speaking), [0028](../adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md)
+Proposed decisions: [ADR 0023](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md)
+(the stages), [0024](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0024-the-way-a-request-starts-decides-dictation-or-as.md)
+(dictation or assistant), [0025](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md)
+(seeing the screen), [0026](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md)
+(the model, and what leaves the Mac), [0027](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md)
+(speaking), [0028](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md)
 (drawing). Every call Savi has to make is listed in [§11](#11-decisions-for-savi).
 
 ## Summary

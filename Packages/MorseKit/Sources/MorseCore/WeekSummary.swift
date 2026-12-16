@@ -1,7 +1,7 @@
 import Foundation
 
-/// Home's last 7 days, counted from the local history Morse already keeps
-/// (docs/adr/0013-local-history.md): nothing new is stored. Dictations only; questions
+/// Home's last 7 days, counted from the local history Morse already keeps:
+/// nothing new is stored. Dictations only; questions
 /// to the assistant don't count.
 public struct WeekSummary: Equatable, Sendable {
     public struct App: Equatable, Sendable {

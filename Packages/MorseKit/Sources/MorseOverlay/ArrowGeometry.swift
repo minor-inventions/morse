@@ -1,7 +1,7 @@
 import CoreGraphics
 
-/// Where a pointer, an arrow and its words, or a label go round a target
-/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md): from clear space, at the
+/// Where a pointer, an arrow and its words, or a label go round a target:
+/// from clear space, at the
 /// middle of an edge or a corner, never over the target and, where there's any choice,
 /// never over the things beside it, like its own label. Pure, so every rule is a test.
 /// Works in any one coordinate space; the overlay uses each display's own.

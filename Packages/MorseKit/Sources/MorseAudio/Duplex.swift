@@ -3,10 +3,9 @@ import MorseCore
 import os
 
 /// One audio engine that plays Morse's voice and records the mic together, with Apple's voice
-/// processing on (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md, decision
-/// 7). Voice processing cancels only what its own engine plays, so the voice has to go out
-/// through here (`Speaker(through:)`) for the mic to hear the user without Morse. It also
-/// lowers other apps' audio while it runs (ADR 0027's ducking).
+/// processing on. Voice processing cancels only what its own engine plays, so the voice has
+/// to go out through here (`Speaker(through:)`) for the mic to hear the user without Morse.
+/// It also lowers other apps' audio while it runs (ducking).
 ///
 /// On for the length of a conversation only, as the wake word listener's mic
 /// (`WakeListener.use(_:)`), never for the all-day listener: it changes what the mic sounds

@@ -2,8 +2,7 @@ import MorseCore
 
 /// Dictation or a question for the assistant, decided only by how the request started:
 /// never by what's focused or how the sentence sounds
-/// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md, which replaced
-/// ADR 0024's focus rule and "type …").
+/// (this replaced an earlier focus rule and "type …").
 ///
 /// Pure: no window, key or clock, so every rule is a test.
 public enum Route: Sendable, Equatable {

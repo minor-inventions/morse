@@ -17,9 +17,9 @@ settings:
     # by themselves (scripts/beta_publish.py beta-version); raise it for a new minor.
     MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "1"
-    # Auto-update (docs/adr/0010-update-checks.md). The feed is empty in everyday builds,
+    # Auto-update. The feed is empty in everyday builds,
     # so they never check; scripts/release.sh sets it. The public key is Sparkle's EdDSA key:
-    # public by design. See ADR 0048 for the private key.
+    # public by design. The private key: docs/RELEASING.md and ADR 0084.
     MORSE_UPDATE_FEED: ""
     MORSE_BETA_UPDATE_FEED: ""
     MORSE_UPDATE_PUBLIC_KEY: "Ue6Ewa4UVUKFe2NcYiMWSqiEPwxnf2bXk1uHdY+yBVk="
@@ -42,7 +42,7 @@ targets:
       - path: App/Fonts
         type: folder
         buildPhase: resources
-      # Icon Composer's format is a folder Xcode reads as one file (decision record 11).
+      # Icon Composer's format is a folder Xcode reads as one file.
       - path: App/AppIcon.icon
         type: file
         buildPhase: resources
@@ -68,7 +68,7 @@ targets:
         # Plain http only to servers on this Mac (Ollama at http://localhost:11434). Everything else stays https.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-        # Sparkle (docs/adr/0010-update-checks.md): once a day, nothing about the Mac or
+        # Sparkle: once a day, nothing about the Mac or
         # the user sent, the feed and the download both checked against the EdDSA key.
         SUFeedURL: $(MORSE_UPDATE_FEED)
         MorseBetaUpdateFeed: $(MORSE_BETA_UPDATE_FEED)

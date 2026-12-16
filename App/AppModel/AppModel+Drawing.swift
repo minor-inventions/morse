@@ -6,7 +6,7 @@ import MorseOverlay
 
 extension AppModel {
     /// Draws this answer's marks over the window Morse looked at, while it stays in front,
-    /// where it was, and clear of passwords (ADR 0028).
+    /// where it was, and clear of passwords.
     func markStage(for look: ScreenReader.Observation) -> MarkStage? {
         let window = look.window
         guard window.isCurrent else { return nil }
@@ -31,15 +31,15 @@ extension AppModel {
         return stage
     }
 
-    /// A new picture for this answer, over the middle of the display the front window is on
-    /// (ADR 0036). It shows the brain's words, never the screen, so unlike marks it doesn't
+    /// A new picture for this answer, over the middle of the display the front window is on.
+    /// It shows the brain's words, never the screen, so unlike marks it doesn't
     /// need the window to stay put.
     func boardStage(over window: CGRect?, of front: FrontApp?) -> BoardStage {
         boardOverlay.window = window ?? front?.pid.flatMap { ScreenReader.windowFrame(pid: $0) }
         return BoardStage(canvas: boardOverlay)
     }
 
-    /// The canvas for this answer, in the same place as the board (ADR 0036).
+    /// The canvas for this answer, in the same place as the board.
     func pageStage(over window: CGRect?, of front: FrontApp?) -> PageStage {
         pageOverlay.window = window ?? front?.pid.flatMap { ScreenReader.windowFrame(pid: $0) }
         return PageStage(canvas: pageOverlay)

@@ -1,4 +1,4 @@
-# Used only in the beta job on GitHub's hosted runner (ADR 0073): a temporary keychain and key files in
+# Used only in the beta job on GitHub's hosted runner: a temporary keychain and key files in
 # release.sh's temp folder, both deleted when it exits. Keep the Sparkle key out of Keychain.
 prepare_beta_keys() {
     umask 077

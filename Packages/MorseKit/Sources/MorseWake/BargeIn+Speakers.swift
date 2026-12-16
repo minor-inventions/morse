@@ -1,6 +1,6 @@
 import MorseCore
 
-/// Dip first on speakers (ADR 0040, Savi 2026-12-09): with Apple's canceller running, speech
+/// Dip first on speakers (Savi 2026-12-09): with Apple's canceller running, speech
 /// over an answer dips Morse, as with headphones, but the canceller leaves some of Morse's
 /// voice in the mic. So the gate starts above that leftover echo, and words that are Morse's
 /// own sentences heard back don't stop it. A false dip costs a 1.5 s dip, never the answer.
@@ -23,7 +23,7 @@ extension BargeIn {
     public static let echoWindow = 1.0
 
     /// On speakers behind the on-Mac echo canceller
-    /// (docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md, decision 4): the
+    /// (decision 4): the
     /// room's rule only, from the first slice. The model leaves Morse's echo 50 dB down, so
     /// there's no leftover to measure at the answer's start; and it lowers the user's voice
     /// while Morse talks, so their usual level (`FollowUp`'s margin) would set the bar too high.

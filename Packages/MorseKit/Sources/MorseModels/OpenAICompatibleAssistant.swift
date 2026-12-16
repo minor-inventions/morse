@@ -1,9 +1,8 @@
 import Foundation
 
 /// The assistant through the Chat Completions API: OpenAI, or a server on this Mac that
-/// speaks it (LM Studio, Ollama, `mlx_vlm.server`, llama.cpp), per
-/// docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md. The screen goes as
-/// text, and as one image when pictures are on.
+/// speaks it (LM Studio, Ollama, `mlx_vlm.server`, llama.cpp). The screen goes
+/// as text, and as one image when pictures are on.
 public struct OpenAICompatibleAssistant: Assistant {
     public let baseURL: URL
     public let model: String
@@ -40,7 +39,7 @@ public struct OpenAICompatibleAssistant: Assistant {
             whole: Self.whole)
     }
 
-    /// With the tools the question offers (ADR 0043).
+    /// With the tools the question offers.
     public func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error> {
         http.streamEvents(
             endpoint, headers: headers, body: body(question), timeout: Self.timeout, event: Self.event,
@@ -66,7 +65,7 @@ public struct OpenAICompatibleAssistant: Assistant {
         }
         var body: [String: Any] = [
             "model": model,
-            // The same prefix every turn, which servers reuse on their own (ADR 0040).
+            // The same prefix every turn, which servers reuse on their own.
             "messages": [["role": "system", "content": AssistantPrompt.prompt(question)]]
                 + AssistantPrompt.history(question) + [["role": "user", "content": content]]
                 + AssistantPrompt.toolMessages(question),

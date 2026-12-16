@@ -2,9 +2,9 @@ import Foundation
 import Synchronization
 
 /// One assistant turn, stage by stage, from the wake word (or the key) to the first sound
-/// of the answer: one log line of stage names and milliseconds, never any text
-/// (docs/adr/0006-latency-trace.md; the stages are ADR 0035's). The number people feel is
-/// `lastSpeech` → `firstAudio`: how long the user waits after they stop talking.
+/// of the answer: one log line of stage names and milliseconds, never any text.
+/// The number people feel is `lastSpeech` → `firstAudio`: how long the user waits after
+/// they stop talking.
 ///
 /// Times are seconds on the system's uptime clock (`ProcessInfo.systemUptime`, the same
 /// clock as host time), so audio timestamps and `DictationEnd`'s times fit in directly.
@@ -35,7 +35,7 @@ public final class TurnTimeline: Sendable {
 
     /// What ended the user's turn: where the wait's first part comes from.
     public enum Ending: String, Codable, CaseIterable, Sendable {
-        /// Smart Turn heard a finished question, and the words agreed: 0.6 s (ADR 0035).
+        /// Smart Turn heard a finished question, and the words agreed: 0.6 s.
         case heardFinished = "Smart Turn"
         /// Nothing heard as finished: the 2 s pause.
         case pause = "2 s pause"
@@ -71,7 +71,7 @@ public final class TurnTimeline: Sendable {
         }
     }
 
-    /// The answer came from a question sent before the end (ADR 0035's speculative start).
+    /// The answer came from a question sent before the end (the early start).
     public func sentEarly() { notes.withLock { $0.early = true } }
 
     /// A question sent early was cancelled: the user talked on.

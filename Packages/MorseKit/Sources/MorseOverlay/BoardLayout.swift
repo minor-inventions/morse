@@ -1,7 +1,7 @@
 import AppKit
 
 /// Where each piece of the board goes, worked out as sentences arrive and never changed
-/// after: a new piece only widens the view (ADR 0036). In board points, top-left origin.
+/// after: a new piece only widens the view. In board points, top-left origin.
 ///
 /// - Flow: boxes in layers left to right, a box one layer after the box its arrow comes
 ///   from, four layers to a row, then wrapping to a row below. Boxes sharing a layer stack

@@ -132,7 +132,7 @@ struct StreamEvent {
     /// The model said it has finished, and nothing about how is a problem.
     /// A stream that stops without this was cut off: its text is never used.
     var ended = false
-    /// Pieces of tool calls (ADR 0043).
+    /// Pieces of tool calls.
     var tools: [ToolPiece] = []
 }
 

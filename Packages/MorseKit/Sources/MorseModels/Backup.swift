@@ -27,7 +27,7 @@ public struct CleanupRun: Sendable, Equatable {
 extension Cleanup {
     /// Cleans `text` up, sending the same request a second time if the first
     /// hasn't started writing within `backupAfter`; whichever reply finishes
-    /// first is used and the other is cancelled (docs/adr/0009-fast-cleanup.md).
+    /// first is used and the other is cancelled.
     /// Providers mostly start writing in about half a second, but now and
     /// then a request sits in their queue for two or three; a second request
     /// rarely sits as long. Nil `backupAfter` sends one request only.

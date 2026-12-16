@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shared parts built only from `Look`'s tokens (ADR 0061).
+/// Shared parts built only from `Look`'s tokens.
 struct PageTitle: View {
     let title: String
 
@@ -15,7 +15,7 @@ struct PageTitle: View {
     }
 }
 
-/// A single inset sidebar above the material shared by every page (ADR 0074).
+/// A single inset sidebar above the material shared by every page.
 struct SidebarLayout<Sidebar: View, Page: View>: View {
     let selection: MainView.Page
     let copied: Bool

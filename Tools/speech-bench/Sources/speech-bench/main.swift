@@ -68,7 +68,7 @@ struct Measurement: Codable {
     var raw: Split?
     var rules: Split?
     var full: Split?
-    /// `full` with names around, as the scoreboard's "names around" column (ADR 0019):
+    /// `full` with names around, as the scoreboard's "names around" column:
     /// this repo's names for synthetic and prose, a web project's screen for holdout. Only
     /// with `--names`.
     var names: Split?

@@ -1,8 +1,8 @@
 import Foundation
 
 /// What you said, newest first, for Home and the menu bar popover. Kept for a week or
-/// 500 dictations, whichever is fewer, in `HistoryFile` on this Mac when history is on
-/// (docs/adr/0013-local-history.md). Never logged.
+/// 500 dictations, whichever is fewer, in `HistoryFile` on this Mac when history is on.
+/// Never logged.
 public struct RecentDictations: Sendable, Equatable {
     public struct Entry: Identifiable, Sendable, Equatable, Codable {
         public let id: Int
@@ -12,8 +12,8 @@ public struct RecentDictations: Sendable, Equatable {
         /// That app's bundle ID, when macOS gave one: for its icon.
         public let bundleID: String?
         public let date: Date
-        /// For a question to the assistant: what it answered, and `text` is the question
-        /// (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md). Nil for a
+        /// For a question to the assistant: what it answered, and `text` is the question.
+        /// Nil for a
         /// dictation. Never what was on screen. Absent in files written before the assistant.
         public let answer: String?
 

@@ -9,7 +9,7 @@ public protocol AudioOutput: Sendable {
     /// queued, not once it's played.
     func play(_ audio: SpokenAudio) async throws
     /// The same, and `started` is called when this audio begins to play: at once when
-    /// nothing is playing, else when what's ahead of it ends. Marks are drawn then (ADR 0028).
+    /// nothing is playing, else when what's ahead of it ends. Marks are drawn then.
     func play(_ audio: SpokenAudio, started: @escaping @Sendable () -> Void) async throws
     /// Waits until everything queued has played, or `stop` was called.
     func drain() async
@@ -26,7 +26,7 @@ extension AudioOutput {
 }
 
 /// An engine Morse's voice can play through instead of its own: `Duplex`, which records the
-/// mic in the same engine so its echo canceller hears what's played (ADR 0040). Given the
+/// mic in the same engine so its echo canceller hears what's played. Given the
 /// voice's sample rate, returns the running engine, its player and the player's format.
 public typealias VoiceRoute =
     @Sendable (Double) throws -> (
@@ -72,7 +72,7 @@ public final class Speaker: AudioOutput {
         self.ready = ready
     }
 
-    /// Someone may be talking over the answer (ADR 0040): a third of the volume, or back.
+    /// Someone may be talking over the answer: a third of the volume, or back.
     public func duck(_ on: Bool) {
         player.volume = on ? 1.0 / 3 : 1
     }

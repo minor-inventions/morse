@@ -1,7 +1,7 @@
 import Foundation
 
 /// Whether a dictation needs the cleanup model, decided on this Mac in
-/// microseconds (docs/adr/0009-fast-cleanup.md, step 2). Parakeet already
+/// microseconds (step 2). Parakeet already
 /// writes punctuation and capitals, so a dictation with no fillers, repeats or
 /// self-corrections is pasted as it is: no round trip, nothing sent.
 ///

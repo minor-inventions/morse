@@ -4,7 +4,7 @@ import MorseCore
 import MorseOverlay
 import QuartzCore
 
-// The board (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md), filmed the
+// The board, filmed the
 // same way as marks: scripted answers through the real parser, sentence cutter, builder and
 // stage, and the app's own painter posed frame by frame.
 

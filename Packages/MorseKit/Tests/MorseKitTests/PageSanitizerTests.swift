@@ -10,7 +10,7 @@ import WebKit
 /// The canvas's shell in its real, locked-down web view, offscreen, for the sanitizer tests.
 @MainActor
 final class ShellPage: NSObject, WKNavigationDelegate {
-    let web: WKWebView  // guard-ok: test of the sandbox, ADR 0036
+    let web: WKWebView  // guard-ok: test of the canvas sandbox
     private var loaded: CheckedContinuation<Void, Never>?
 
     init?(panel: CGSize = BoardStyle.morse.size) {
@@ -34,7 +34,7 @@ final class ShellPage: NSObject, WKNavigationDelegate {
         return page
     }
 
-    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {  // guard-ok: test, ADR 0036
+    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {  // guard-ok: sandbox test
         MainActor.assumeIsolated {
             loaded?.resume()
             loaded = nil
@@ -54,7 +54,7 @@ final class ShellPage: NSObject, WKNavigationDelegate {
     }
 }
 
-/// What the canvas keeps from a brain's page, and what it takes out (ADR 0039). Every newly
+/// What the canvas keeps from a brain's page, and what it takes out. Every newly
 /// allowed thing is here, and each known way round it.
 @Suite(.serialized) @MainActor struct PageSanitizerTests {
     // MARK: Newly allowed

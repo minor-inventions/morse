@@ -7,8 +7,8 @@ import MorseOverlay
 import Synchronization
 import UniformTypeIdentifiers
 
-/// Every mark's trip in one turn, for the debug snapshot
-/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md): what Morse saw, what the brain
+/// Every mark's trip in one turn, for the debug snapshot:
+/// what Morse saw, what the brain
 /// named, what each resolver matched and where marks went. Only made when the hidden
 /// switch is on; written only to this Mac, never logged or sent.
 public final class PointingLog: Sendable {

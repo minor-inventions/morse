@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// The window's picture, made smaller for the brain. A vision model's first word waits on
 /// every picture token: GPT-6 Luna started 450 ms later with a 1,568-pixel picture than
 /// without one (docs/research/assistant-latency.md). The full-size picture stays on the Mac
-/// for the locator, which reads text off it (ADR 0032).
+/// for the locator, which reads text off it.
 public enum PictureSize {
     /// The longest side the brain gets, in pixels.
     public static let forBrain = 768

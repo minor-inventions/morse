@@ -1,7 +1,7 @@
 import Foundation
 
-/// A new picture Morse draws on a board of its own while it talks
-/// (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md). The brain fills in a
+/// A new picture Morse draws on a board of its own while it talks.
+/// The brain fills in a
 /// small catalog with inline tags in the answer it already streams, one piece just before the
 /// sentence that explains it: `[[board flow "How a fridge stays cold"]] [[node c "Compressor"]]
 /// A pump called the compressor…`. Morse lays the picture out and draws it.
@@ -139,7 +139,7 @@ public enum Visual {
         public var title: String
         public var unit: String?
         public var pieces: [Piece]
-        /// A new board in a follow-up: it replaces the one that's up (ADR 0040).
+        /// A new board in a follow-up: it replaces the one that's up.
         public var fresh: Bool
 
         public init(kind: Kind, title: String, unit: String? = nil, pieces: [Piece], fresh: Bool = false) {
@@ -168,7 +168,7 @@ public enum Visual {
     /// the rest, counted: a second board, pieces before the board or of the wrong kind, an
     /// edge to a box never drawn, a row before the columns, more than `most(kind)`.
     ///
-    /// In a conversation (ADR 0040) the next answer goes on with the last one's builder
+    /// In a conversation the next answer goes on with the last one's builder
     /// (`carried()`): pieces add to the board that's up, with the same ids, and a new
     /// `[[board]]` replaces it once.
     public struct Builder: Sendable, Equatable {

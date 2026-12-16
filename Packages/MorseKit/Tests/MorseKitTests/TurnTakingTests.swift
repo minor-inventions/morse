@@ -10,7 +10,7 @@ import Testing
 @testable import MorseWake
 
 // A woken question ends when Smart Turn hears it finished, and the answer starts while
-// the user talks (docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md).
+// the user talks.
 
 @Suite struct JudgedEndingTests {
     /// Feeds 100 ms slices from `from` to `to`; returns the first action and its time.

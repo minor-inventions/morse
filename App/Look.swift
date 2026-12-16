@@ -10,7 +10,7 @@ import SwiftUI
 #endif
 
 /// Morse's design tokens: native glass, warm paper and ink inside
-/// the window (ADRs 0007, 0011, 0061 and 0074). Views take every color, font, space and corner from here;
+/// the window. Views take every color, font, space and corner from here;
 /// `scripts/guards.sh` counts the literals that don't (`scripts/design-literals.txt`).
 enum Look {
     typealias Motion = MotionDuration
@@ -75,7 +75,7 @@ enum Look {
     /// The window's surface, under the sidebar and the page alike.
     static var surface: some View { paper }
 
-    // MARK: Type. Allo follows the corresponding macOS text style (ADR 0078).
+    // MARK: Type. Allo follows the corresponding macOS text style.
 
     struct TypeStyle: Sendable {
         enum Face: Sendable {
@@ -211,7 +211,7 @@ enum Look {
         /// Snapshots set this to draw Increase Contrast values: macOS won't hand an app its
         /// high-contrast appearances unless the setting is on.
         nonisolated(unsafe) static var snapshotContrast = false
-        /// The windows' snapshot looks: light, dark, and both with Increase Contrast (ADR 0062).
+        /// The windows' snapshot looks: light, dark, and both with Increase Contrast.
         static let snapshotLooks = [
             ("", false, false), ("-dark", false, true), ("-contrast", true, false), ("-contrast-dark", true, true),
         ]

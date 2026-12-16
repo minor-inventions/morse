@@ -1,6 +1,6 @@
 """Validate a signed beta and publish it, and publish a tested beta again as the stable
-release (ADR 0083). A beta publishes from a run on main that was requested or started by
-passing checks (ADR 0082); a stable release only from a requested one.
+release. A beta publishes from a run on main that was requested or started by
+passing checks; a stable release only from a requested one.
 
 `newest` prints the beta number testers are offered now (for scripts/beta-ship.sh), and
 `beta-version` the version the next beta of HEAD gets."""
@@ -61,7 +61,7 @@ def require_requested_run():
 
 
 def beta_run():
-    """A request, or a push to main of this repository whose checks passed (ADR 0082)."""
+    """A request, or a push to main of this repository whose checks passed."""
     event = os.getenv("GITHUB_EVENT_NAME")
     if not (os.getenv("GITHUB_REF") == "refs/heads/main"
             and os.getenv("GITHUB_REPOSITORY") == "minor-inventions/morse"):
@@ -104,7 +104,7 @@ def parse_version(text):
 
 def next_version(marketing, tags):
     """MARKETING_VERSION from project.yml, unless a stable release of it or later is out:
-    then the patch after the newest, so betas never need a manual bump (ADR 0083)."""
+    then the patch after the newest, so betas never need a manual bump."""
     released = [parse_version(t[1:]) for t in tags if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", t)]
     wanted = parse_version(marketing)
     if not released or max(released) < wanted:

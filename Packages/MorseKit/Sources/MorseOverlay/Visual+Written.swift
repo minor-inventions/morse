@@ -1,7 +1,7 @@
 import Foundation
 
 extension Visual.Tag {
-    /// The tag as the brain would write it, for the conversation's history (ADR 0040): the
+    /// The tag as the brain would write it, for the conversation's history: the
     /// brain sees what it drew last time, with its ids, so a follow-up can add to it.
     public var written: String {
         func quote(_ text: String) -> String { "\"" + text.replacingOccurrences(of: "\"", with: "'") + "\"" }

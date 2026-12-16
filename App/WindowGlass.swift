@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Let WindowServer supply the blurred desktop. Keep a continuous layer of Morse's
-/// paper under long passages, with a stronger tint in dark mode (ADR 0074).
+/// paper under long passages, with a stronger tint in dark mode.
 struct WindowGlass: View {
     @Environment(\.solidAssistantControls) private var solid
     @Environment(\.colorScheme) private var scheme

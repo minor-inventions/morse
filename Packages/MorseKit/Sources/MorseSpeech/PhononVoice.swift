@@ -3,11 +3,11 @@ import Foundation
 import MorseCore
 
 /// Gradium's Phonon 31m on this Mac, through FluidAudio's Core ML build: the second voice
-/// on this Mac, beside Kokoro (docs/adr/0034-users-pick-speech-providers-with-their-own-keys.md).
+/// on this Mac, beside Kokoro.
 /// It speaks in 80 ms pieces as it makes them, so an answer starts almost at once.
 ///
 /// Its files download once, from the Hugging Face commit Morse pins, and are checked
-/// against Morse's own hashes before they're loaded (docs/adr/0014-pinned-model-downloads.md).
+/// against Morse's own hashes before they're loaded.
 public actor PhononVoice: TextToSpeech {
     public nonisolated let name = "Phonon"
     public static let sampleRate = Double(PocketTtsConstants.audioSampleRate)

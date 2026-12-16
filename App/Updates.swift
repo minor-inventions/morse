@@ -6,7 +6,7 @@ import Sparkle
 ///
 /// Only release builds have an update feed (`SUFeedURL`); everyday builds
 /// (`just run`, `just install`) leave it empty, so they never check and show no update
-/// item. What a check sends, and how often: docs/adr/0010-update-checks.md.
+/// item. What a check sends, and how often: the privacy list in docs/guide.md.
 @MainActor
 final class Updates: NSObject, SPUUpdaterDelegate {
     private let feed: UpdateFeed

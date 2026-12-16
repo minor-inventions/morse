@@ -5,7 +5,7 @@ import Testing
 @testable import MorseContext
 @testable import MorseCore
 
-/// docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md
+/// Morse looks at the screen only when asked.
 @Suite struct ScreenTests {
     private func element(_ label: String, role: String = "StaticText") -> Screen.Element {
         Screen.Element(id: 0, role: role, label: label, frame: CGRect(x: 1, y: 2, width: 3, height: 4))
@@ -70,7 +70,7 @@ import Testing
         #expect(ScreenPrivacy.verdict(front: safari, secureInput: false, passwordField: false) == .look)
     }
 
-    @Test("Never with secure input held by the app in front (ADR 0016), or a password field focused")
+    @Test("Never with secure input held by the app in front, or a password field focused")
     func secrets() {
         #expect(ScreenPrivacy.verdict(front: safari, secureInput: true, passwordField: false) == .privateScreen)
         #expect(ScreenPrivacy.verdict(front: safari, secureInput: false, passwordField: true) == .privateScreen)

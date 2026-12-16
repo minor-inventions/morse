@@ -1,7 +1,7 @@
 import Foundation
 
-/// What a short turn in a conversation says about the conversation itself
-/// (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md): "thanks" or "that's
+/// What a short turn in a conversation says about the conversation itself:
+/// "thanks" or "that's
 /// all" ends it with no reply, and "mm-hmm" alone is the user listening, not a question.
 public enum Closers {
     public enum Kind: Sendable, Equatable {

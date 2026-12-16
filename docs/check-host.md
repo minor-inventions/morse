@@ -3,7 +3,7 @@
 `just run`, `just snapshots`, `just live-test` and `just install` build and drive the app.
 On the Mac you're working at, a build takes the whole machine for minutes. If you have a
 second Mac, they can run there instead: the **check host** (the name is older than this
-use; checks themselves run on GitHub, ADR 0080).
+use; checks themselves run on GitHub).
 
 The host is this Mac's own setting, never committed: `MORSE_CHECK_HOST` in the environment,
 else `~/.config/morse/check.env`, which `just check-host-setup` writes. With no host they run

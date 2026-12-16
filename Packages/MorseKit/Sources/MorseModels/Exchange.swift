@@ -1,7 +1,7 @@
 import Foundation
 
-/// One earlier question and answer of the same spoken conversation
-/// (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md): sent to the brain
+/// One earlier question and answer of the same spoken conversation:
+/// sent to the brain
 /// before the new question, held in memory only, never logged.
 public struct Exchange: Sendable, Equatable {
     /// What the user asked, with the screen when it was sent with this question as the newest.
@@ -16,7 +16,7 @@ public struct Exchange: Sendable, Equatable {
 }
 
 extension AssistantPrompt {
-    /// What the brain is told about a conversation (ADR 0040): earlier turns, speech that
+    /// What the brain is told about a conversation: earlier turns, speech that
     /// wasn't for it, and never saying the wake phrase, which would stop Morse's own answer.
     public static let conversation = """
         Earlier messages are the same spoken conversation: the user may follow up on what you \

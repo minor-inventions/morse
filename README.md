@@ -159,9 +159,9 @@ Morse goes online for these, and nothing else:
   assistant (your question and the window's text, plus a picture if you allow it), a cloud
   voice, web search, and sharing a task with an assistant from Control.
 
-The full list, with what each call sends, is in [the guide](docs/guide.md#privacy). Every
-network call has a decision record in [docs/adr](docs/adr/README.md), and
-`scripts/network-guard.sh` (part of `just check`) fails a change that adds a call without one. What Morse defends against is
+The full list, with what each call sends, is in [the guide](docs/guide.md#privacy), and
+`scripts/network-guard.sh` (part of `just check`) fails a change that adds a network call
+without changing that list. What Morse defends against is
 in [the threat model](docs/security/threat-model.md).
 
 ## Develop

@@ -5,7 +5,7 @@ import MorseCore
 /// on screen means "parakeet speech" is written that way. Only names that
 /// can't be ordinary words are taken: camel and Pascal case with two parts or
 /// more, snake case, file names and `Type.member`. Kept in memory for one
-/// dictation, never logged or stored (docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
+/// dictation, never logged or stored.
 public enum NearbyNames {
     /// Names taken from one text, the ones nearest its end (the cursor, in a terminal) first.
     static let mostNames = 200

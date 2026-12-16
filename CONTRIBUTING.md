@@ -31,9 +31,10 @@ address is under GitHub → Settings → Emails).
 Read [AGENTS.md](AGENTS.md) before changing code: it has the judgment calls no check makes, and three
 of them catch most first PRs:
 
-- **Decisions are binding.** Accepted records in [docs/adr/](docs/adr/README.md) say how
-  things work. A change that contradicts one, or adds a network call, a dependency, a
-  permission or a speech engine, needs a new record in the same PR.
+- **Promises are checked.** [docs/guide.md](docs/guide.md) lists everything that leaves the
+  Mac. A change that adds a network call updates that list in the same PR
+  (`scripts/network-guard.sh` checks). The few decisions that are hard to reverse are in
+  [docs/adr/](docs/adr/README.md).
 - **Docs change with the code.** If your PR makes the README, the guide or a doc wrong, fix
   it in the same PR.
 - **Speed is measured.** Don't make key release → paste slower without numbers in the PR.

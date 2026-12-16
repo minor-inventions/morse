@@ -2,8 +2,8 @@ import Foundation
 import MorseCore
 import Synchronization
 
-/// A cloud voice with this Mac's voice behind it, for one answer
-/// (docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md). When the cloud
+/// A cloud voice with this Mac's voice behind it, for one answer.
+/// When the cloud
 /// voice fails (a bad key, no network, too many requests, a cut-off stream), this Mac's
 /// voice says why in a few words and speaks the rest of the answer, starting with the
 /// sentence that failed. It doesn't try the cloud again until the next answer.

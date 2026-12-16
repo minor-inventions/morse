@@ -3,7 +3,7 @@ import Testing
 @testable import MorseCore
 @testable import MorseWake
 
-/// Talking over an answer with headphones on (ADR 0040): duck, judge, resume.
+/// Talking over an answer with headphones on: duck, judge, resume.
 @Suite struct BargeInTests {
     @Test("300 ms of speech ducks the voice, and 600 ms asks for the words")
     func ducksThenJudges() {
@@ -43,11 +43,11 @@ import Testing
     }
 }
 
-/// Dip first on speakers (ADR 0040, Savi 2026-12-09).
+/// Dip first on speakers (Savi 2026-12-09).
 @Suite struct SpeakerBargeInTests {
     let playing = ["The meeting moved to Thursday at three.", "Want me to add it to your calendar?"]
 
-    @Test("Behind the on-Mac canceller: the room's rule from the first slice, down to 0.004 (ADR 0044)")
+    @Test("Behind the on-Mac canceller: the room's rule from the first slice, down to 0.004")
     func afterModel() {
         #expect(BargeIn.afterModel(background: 0).speaking == 0.004)
         #expect(BargeIn.afterModel(background: 0.01).speaking == 0.02)

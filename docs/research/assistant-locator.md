@@ -3,7 +3,7 @@
 Measured 2026-12-08 on Savi's Mac mini (Apple M4 Pro, 24 GB, macOS 26.6). No microphone was
 opened and no screen was captured: the windows are mocks drawn offscreen with real AppKit
 controls, and the real screenshots come from a public benchmark. The decision this fed:
-[ADR 0032](../adr/0032-the-talker-talks-the-locator-locates-marks-name.md). The scripts and
+[ADR 0032](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md). The scripts and
 raw results: [`research/assistant/locator/`](../../research/assistant/locator/README.md).
 
 ## Why

@@ -3,7 +3,7 @@ import ApplicationServices
 import MorseCore
 
 /// Reads the front window through Accessibility, which Morse already holds for pasting:
-/// no new permission (docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md).
+/// no new permission.
 /// One look per assistant question, started when the question starts, held in memory for
 /// that one turn. Never a secure field's value, anywhere in the tree.
 public enum ScreenReader {
@@ -134,7 +134,7 @@ public enum ScreenReader {
         return seen.joined(separator: " — ")
     }
 
-    /// Where the front window of the app with `pid` is now, for marks to follow it (ADR 0028).
+    /// Where the front window of the app with `pid` is now, for marks to follow it.
     /// One Accessibility read; nil when there's no window or no Accessibility.
     public static func windowFrame(pid: Int32) -> CGRect? {
         focusedWindow(pid: pid).flatMap { frame(of: $0) }

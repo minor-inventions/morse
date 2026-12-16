@@ -3,13 +3,13 @@ import Foundation
 import MorseCore
 
 /// LocalVQE v1.2 (Apache-2.0, 1.3M parameters) on this Mac through FluidAudio's Core ML
-/// build: Morse's echo canceller in conversations on speakers
-/// (docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md). Fed the plain mic and
+/// build: Morse's echo canceller in conversations on speakers.
+/// Fed the plain mic and
 /// what Morse played, it hands back the mic without Morse, 16 ms at a time, on the CPU
 /// (about 5% of one core).
 ///
 /// Its 5.3 MB of files download once, from the Hugging Face commit Morse pins, and are
-/// checked against Morse's own hashes before they're loaded (docs/adr/0014-pinned-model-downloads.md).
+/// checked against Morse's own hashes before they're loaded.
 /// Until then conversations use Apple's canceller (`Duplex`).
 public final class LocalVqeCanceller: EchoCancelling {
     private let stream: LocalVqeStream

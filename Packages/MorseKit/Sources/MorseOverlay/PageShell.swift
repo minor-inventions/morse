@@ -1,6 +1,6 @@
 import Foundation
 
-/// The canvas's fixed page (ADR 0036, docs/design/board.md): the board's look in HTML. A dot
+/// The canvas's fixed page (docs/design/board.md): the board's look in HTML. A dot
 /// grid on the glass, the title with a dot of ink, and the frame the brain's page is written
 /// into, dashed while it loads, with Morse's cursor by the newest part. Its colors are CSS
 /// variables, light or dark with the system, which the brain's pages use too. Its CSP allows

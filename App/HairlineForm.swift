@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Settings forms on the page itself (ADR 0062): each section’s header in ink,
+/// Settings forms on the page itself: each section’s header in ink,
 /// its rows on the page with a hairline between them, its footer a note below. Pages still
 /// write `Form` and `Section`; the controls inside stay native, so Tab order, focus rings,
 /// VoiceOver labels and Increase Contrast come from them.

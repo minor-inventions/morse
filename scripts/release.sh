@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build a Morse beta: a Developer ID signed, notarized, stapled DMG and a signed Sparkle
-# appcast, in .build/release/<version>/. Uploads nothing. Betas build only on GitHub (ADR
-# 0059, 0073), and a stable release publishes a beta again unchanged (scripts/promote.sh,
-# ADR 0083). Steps: docs/RELEASING.md.
+# appcast, in .build/release/<version>/. Uploads nothing. Betas build only on GitHub,
+# and a stable release publishes a beta again unchanged (scripts/promote.sh). Steps:
+# docs/RELEASING.md.
 #
 #   scripts/release.sh 0.4.0-beta.N --beta-archive   GitHub only: build the unsigned archive
 #   scripts/release.sh 0.4.0-beta.N --beta-sign      GitHub only: sign, notarize and verify it

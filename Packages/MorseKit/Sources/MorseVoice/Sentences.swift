@@ -1,8 +1,7 @@
 import Foundation
 
 /// Cuts a streamed answer into sentences as it arrives, so the first one can be spoken
-/// while the model is still writing the rest
-/// (docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md).
+/// while the model is still writing the rest.
 ///
 /// A sentence ends at `.`, `!` or `?` followed by a space (closing quotes and brackets
 /// go with it), or at a line break. Not at a decimal point ("3.5"), an initial ("U.S."),
@@ -11,8 +10,7 @@ import Foundation
 ///
 /// With `firstClause`, the first piece of an answer may end sooner: at a comma, semicolon,
 /// colon or dash once it has `firstClauseWords` words, so the voice starts at the first
-/// natural break rather than waiting for the whole first sentence
-/// (docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md).
+/// natural break rather than waiting for the whole first sentence.
 public struct Sentences: Sendable {
     /// Past this many characters with no end in sight, cut at a comma or semicolon.
     public static let longest = 220

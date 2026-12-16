@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Decides whether a merge to main that passed its checks ships as a beta (ADR 0082).
+# Decides whether a merge to main that passed its checks ships as a beta.
 #
 #   scripts/beta-ship.sh <checked commit> <main> [<number of the newest published beta>]
 #

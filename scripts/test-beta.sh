@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 . scripts/release-version.sh
 version_fields 0.4.0-beta.220 220
 [[ "$short_version" == 0.4.0 && "$build" == 220.1 && "$beta_number" == 220 ]]
-# Every build is a beta: a stable release is one published again (ADR 0083).
+# Every build is a beta: a stable release is one published again.
 for v in 0.4.0 0.4.0-beta.0 0.4.0-beta.01 0.4.0-rc.1 0.4.0-beta.1/.. 0.4 0.4.0-beta.; do
     if version_fields "$v" 220; then echo "Accepted invalid version $v"; exit 1; fi
 done

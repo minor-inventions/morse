@@ -8,15 +8,13 @@ import MorseSpeech
 import MorseVoice
 import MorseWake
 
-/// Talking over Morse (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md,
-/// decisions 6 and 7): an echo canceller runs for the length of a conversation, so the wake
+/// Talking over Morse: an echo canceller runs for the length of a conversation, so the wake
 /// word is heard over Morse's voice; on speakers the wake word then needs 0.8, so Morse's own
 /// voice doesn't wake it. Talking over an answer lowers the voice, and words that aren't
 /// "mm-hmm" stop it and become the next question.
 ///
 /// On speakers the canceller is an on-Mac model (LocalVQE) on the plain mic once it's on this
-/// Mac, and Apple's voice processing until then, with headphones, or when the model fails
-/// (docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md).
+/// Mac, and Apple's voice processing until then, with headphones, or when the model fails.
 extension AppModel {
     /// Hidden switch, on unless turned off: `defaults write fyi.savi.morse
     /// assistantEchoCanceller -bool NO` keeps the plain mic during conversations, if Apple's
@@ -24,7 +22,7 @@ extension AppModel {
     static let echoCancellerKey = "assistantEchoCanceller"
 
     /// Hidden switch, on unless turned off: `defaults write fyi.savi.morse
-    /// assistantEchoModel -bool NO` uses Apple's canceller on speakers too, as before ADR 0044.
+    /// assistantEchoModel -bool NO` uses Apple's canceller on speakers too, as before the echo model.
     static let echoModelKey = "assistantEchoModel"
 
     /// The voice's way out for this answer: through the canceller's engine while it's on.
@@ -171,7 +169,7 @@ extension AppModel {
     }
 
     /// Morse is about to talk: on speakers with the canceller on, its own voice mustn't wake
-    /// it, and speech over it dips it first (ADR 0040). Without the canceller, speakers stay on
+    /// it, and speech over it dips it first. Without the canceller, speakers stay on
     /// the wake word and the key.
     func answerStarting(_ speaker: Speaker) {
         let headphones = OutputDevice.isHeadphones
@@ -208,7 +206,7 @@ extension AppModel {
     /// The mic's loudness while Morse talks (`BargeIn`). On speakers behind Apple's canceller,
     /// the first second of the answer is only listened to, for the echo it leaves; the gate
     /// starts above it. Behind the model there's no echo left to measure: the room's rule
-    /// from the start (ADR 0044).
+    /// from the start.
     private func watchBargeIn(_ speaker: Speaker, speakers: Bool, model: Bool = false) {
         guard let listener = wakeListener, listener.isListening else { return }
         let background = listener.background

@@ -70,7 +70,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             save(window, to: folder.appendingPathComponent("settings-shortcuts-two-keys.png"))
             model.keys = keys
 
-            // The assistant on, with Fish Audio as its voice (ADR 0033).
+            // The assistant on, with Fish Audio as its voice.
             MainWindow.settings.show(.assistant)
             let (brain, voice) = (model.assistant.brain, model.assistant.voice)
             model.assistant.brain = .local

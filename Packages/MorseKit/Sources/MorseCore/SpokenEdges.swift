@@ -2,7 +2,7 @@ import Foundation
 
 /// What a dictation started by the wake word cuts off its own text: what's left of the
 /// phrase at the start ("…Morse, open the file"), and "done" at the end when the
-/// dictation ended on it (docs/adr/0018-wake-word.md, decision 3).
+/// dictation ended on it (decision 3).
 ///
 /// The clip starts a little before the wake word was heard, so no word said straight
 /// after it is lost (`WakeListener.preRoll`); the tail of the phrase that comes with it

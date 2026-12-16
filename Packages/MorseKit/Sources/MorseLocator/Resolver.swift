@@ -34,8 +34,8 @@ public struct Scene: Sendable, Equatable {
     }
 }
 
-/// One way of finding what a reference means on screen
-/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md). Each returns its best guess
+/// One way of finding what a reference means on screen.
+/// Each returns its best guess
 /// with a confidence, even a low one, so the debug snapshot can show what it nearly
 /// matched; the `Locator` decides what's good enough.
 public protocol Resolver: Sendable {

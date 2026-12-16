@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Fails when a change adds a network call without a decision record.
+# Fails when a change adds a network call without updating the privacy list.
 #
-# A new kind of network call needs an ADR in docs/adr/ (docs/adr/README.md). This makes
-# that checkable. It looks at lines added in App/ and Packages/ since this branch
-# left origin/main (committed, staged, unstaged and new files) and flags URL
-# literals and network APIs. If any are found and nothing in docs/adr/ changed,
-# it fails and lists them.
+# Every call Morse makes, and what it sends, is listed in docs/guide.md, "## Privacy"
+# (ADR 0085). This makes that checkable. It looks at lines added in App/ and Packages/
+# since this branch left origin/main (committed, staged, unstaged and new files) and
+# flags URL literals and network APIs. If any are found and no line in that section
+# changed, it fails and lists them.
 #
 # Not flagged: comment lines (they can't call anything), Tests/ and fixture
 # folders, and any line ending in `// network-ok: <why>`, for a URL that is
@@ -56,7 +56,7 @@ while IFS= read -r line; do
             [[ -n "$file" ]] && ! skip_path "$file" && flag "$file" "${line#+}"
             ;;
     esac
-done < <(git diff --unified=0 --no-color "$base" -- App Packages)
+done < <(git diff --unified=0 --no-color --src-prefix=a/ --dst-prefix=b/ "$base" -- App Packages)
 
 # New files git doesn't track yet count as all added.
 while IFS= read -r new; do
@@ -66,20 +66,23 @@ done < <(git ls-files --others --exclude-standard -- App Packages)
 
 [[ -z "$findings" ]] && exit 0
 
-adr_changed=$(
-    {
-        git diff --name-only "$base" -- docs/adr
-        git ls-files --others --exclude-standard -- docs/adr
-    } | head -1
-)
-if [[ -n "$adr_changed" ]]; then
-    echo "network guard: new network code, with a change in docs/adr/ ($adr_changed). Make sure that ADR covers:"
+# The privacy list in docs/guide.md names every call Morse makes and what it sends (ADR 0085).
+# A change to it is any difference in its "## Privacy" section, heading to the next heading.
+privacy() { awk '/^## Privacy$/ { on = 1 } on && /^## / && !/^## Privacy$/ { on = 0; done = 1 } on && !done'; }
+privacy_changed() {
+    local before after
+    before=$(git show "$base:docs/guide.md" 2>/dev/null | privacy) || before=""
+    after=$(privacy <docs/guide.md 2>/dev/null) || after=""
+    [[ -n "$after" && "$before" != "$after" ]]
+}
+if privacy_changed; then
+    echo "network guard: new network code, with a change to the privacy list in docs/guide.md. Make sure it covers:"
     printf '%s' "$findings"
     exit 0
 fi
 
-echo "network guard: this change adds what looks like a network call, and no decision record."
-echo "A new kind of network call needs an ADR in docs/adr/ (docs/adr/README.md). Found:"
+echo "network guard: this change adds what looks like a network call, and the privacy list didn't change."
+echo "Say what it sends, to whom and when in docs/guide.md, \"## Privacy\" (ADR 0085). Found:"
 printf '%s' "$findings"
-echo "Add or update an ADR, or end a line that never fetches anything with '// network-ok: <why>'."
+echo "Or end a line that never fetches anything with '// network-ok: <why>'."
 exit 1
