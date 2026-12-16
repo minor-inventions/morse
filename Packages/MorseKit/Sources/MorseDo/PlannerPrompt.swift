@@ -22,7 +22,8 @@ public enum PlannerPrompt {
         open the search page's address with the query in it. Prefer keyboard shortcuts and \
         addresses to clicking through menus.
 
-        Write done only when the task will be complete once the lines before it have run. If \
+        Write done only when the task will be complete once the lines before it have run, and \
+        then right after the last of those lines, with no wait before it. If \
         you need to see what your commands did first, end your reply without done, after a \
         wait when the screen will change: you then get a new picture. If the task is unclear \
         or needs something you can't see, say what you need and write done.

@@ -85,6 +85,8 @@ public struct AgentRun: Sendable {
                 if try await state.handle(line, on: observation, tally: &tally) { return ending(line) }
             }
             state.record(.reply) { .replyEnded(turn: turn, at: $0) }
+            // After steps in earlier turns, an empty reply means there's nothing left to do.
+            if tally.lines == 0, turn > 1 { return .done(nil) }
             guard tally.commands > 0 else { throw AgentError.nothingPlanned }
         }
         return .outOfTurns

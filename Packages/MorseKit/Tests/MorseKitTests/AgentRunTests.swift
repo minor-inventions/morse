@@ -186,6 +186,22 @@ final class Events: Sendable {
         await #expect(throws: AgentError.nothingPlanned) { try await run.run { _ in } }
     }
 
+    @Test("An empty reply after earlier steps finishes the run")
+    func emptyLater() async throws {
+        let replies = Mutex(["open gmail.com\n", ""])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                if !reply.isEmpty { output.yield(reply) }
+                output.finish()
+            }
+        }
+        let run = AgentRun(
+            task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor(), turns: 3)
+        #expect(try await run.run { _ in } == .done(nil))
+        #expect(planner.asked.withLock { $0 }.count == 2)
+    }
+
     @Test("With a password in front nothing is asked")
     func privateScreen() async throws {
         let planner = ScriptedPlanner(pieces: ["done\n"])
