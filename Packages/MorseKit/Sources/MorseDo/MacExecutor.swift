@@ -23,6 +23,7 @@ public struct MacExecutor: CommandExecutor {
     }
 
     public var isLive: Bool { true }
+    public var reachesBehind: Bool { input.reachesBehind }
 
     public func prepare(_ observation: Observation) async {
         await input.prepare(pid: observation.pid)

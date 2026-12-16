@@ -5,6 +5,9 @@ import Foundation
 public protocol InputDriver: Sendable {
     /// "Background" or "Drive", for the person watching.
     var name: String { get }
+    /// Whether keys and typing reach the app with the `pid` they're given even when it isn't
+    /// in front (Background), rather than the app in front (Drive).
+    var reachesBehind: Bool { get }
     func move(to point: CGPoint) async throws
     func click(at point: CGPoint, button: MouseButton, count: Int) async throws
     func drag(from start: CGPoint, to end: CGPoint) async throws
@@ -21,6 +24,7 @@ public protocol InputDriver: Sendable {
 }
 
 extension InputDriver {
+    public var reachesBehind: Bool { false }
     public func prepare(pid: Int32?) async {}
     public func stop() async {}
 }

@@ -192,6 +192,7 @@ public struct GatedExecutor: CommandExecutor {
     }
 
     public var isLive: Bool { inner.isLive }
+    public var reachesBehind: Bool { inner.reachesBehind }
 
     public func prepare(_ observation: Observation) async {
         await inner.prepare(observation)

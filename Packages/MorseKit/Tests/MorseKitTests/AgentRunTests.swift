@@ -319,6 +319,27 @@ final class Events: Sendable {
                 "Working in: Safari, which is not in front (Terminal is): keys, shortcuts and typing without #N go to "
                     + "Terminal. Use #N for Safari's controls; some may be hidden behind Terminal."))
     }
+
+    @Test("In Background mode the planner learns its keys reach the app behind", .timeLimit(.minutes(1)))
+    func reachesBehind() async throws {
+        struct Behind: CommandExecutor {
+            var isLive: Bool { false }
+            var reachesBehind: Bool { true }
+            func perform(_ command: AgentCommand, on observation: Observation) async throws -> String { "" }
+        }
+        var observation = AgentFixtures.observation
+        observation.front = "Terminal"
+        let planner = ScriptedPlanner(pieces: ["done\n"])
+        _ = try await AgentRun(task: "go", planner: planner, observer: FixedObserver(observation), executor: Behind())
+            .run { _ in }
+        let text = try #require(planner.asked.withLock { $0.first }).text
+        #expect(
+            text.contains(
+                "Working in: Safari, behind Terminal. Morse acts on Safari in the background without bringing it "
+                    + "forward: keys, shortcuts, typing and #N all reach Safari. Pixels in the picture reach Safari "
+                    + "only where it's visible."))
+        #expect(!text.contains("go to Terminal"))
+    }
 }
 
 @Suite struct DryRunTests {

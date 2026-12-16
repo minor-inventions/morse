@@ -73,7 +73,10 @@ public enum PlannerPrompt {
         """
 
     /// This turn's text: the task, the picture's size, the controls and the steps so far.
-    public static func turn(task: String, observation: Observation, steps: [String]) -> String {
+    /// `reachesBehind`: keys and typing reach the app worked in even when another is in front.
+    public static func turn(
+        task: String, observation: Observation, steps: [String], reachesBehind: Bool = false
+    ) -> String {
         var lines = ["Task: \(task)", ""]
         if let geometry = observation.geometry {
             let size = "\(Int(geometry.pixels.width))×\(Int(geometry.pixels.height))"
@@ -82,7 +85,12 @@ public enum PlannerPrompt {
             lines.append("There is no picture this turn: use #N controls, keys and addresses, not pixels.")
         }
         let app = observation.app ?? "an unknown app"
-        if let front = observation.front {
+        if let front = observation.front, reachesBehind {
+            lines.append(
+                "Working in: \(app), behind \(front). Morse acts on \(app) in the background without "
+                    + "bringing it forward: keys, shortcuts, typing and #N all reach \(app). Pixels in the "
+                    + "picture reach \(app) only where it's visible.")
+        } else if let front = observation.front {
             lines.append(
                 "Working in: \(app), which is not in front (\(front) is): keys, shortcuts and typing "
                     + "without #N go to \(front). Use #N for \(app)'s controls; some may be hidden behind \(front).")

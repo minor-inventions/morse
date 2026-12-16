@@ -31,6 +31,7 @@ public actor CuaInput: InputDriver {
     }
 
     public nonisolated var name: String { "Background" }
+    public nonisolated var reachesBehind: Bool { true }
 
     public func move(to point: CGPoint) async throws {
         throw StepRefusal("Background mode can't hover: it never moves the pointer")

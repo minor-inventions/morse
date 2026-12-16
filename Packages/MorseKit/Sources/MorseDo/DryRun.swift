@@ -5,6 +5,8 @@ import MorseContext
 public protocol CommandExecutor: Sendable {
     /// Whether it posts input. The dry run doesn't.
     var isLive: Bool { get }
+    /// Whether keys and typing reach the app being worked in even when another is in front.
+    var reachesBehind: Bool { get }
     /// What the command did (or would do), for the person watching. Throws a `StepRefusal`
     /// for one that can't run against `observation`.
     func perform(_ command: AgentCommand, on observation: Observation) async throws -> String
@@ -13,6 +15,7 @@ public protocol CommandExecutor: Sendable {
 }
 
 extension CommandExecutor {
+    public var reachesBehind: Bool { false }
     public func prepare(_ observation: Observation) async {}
 }
 

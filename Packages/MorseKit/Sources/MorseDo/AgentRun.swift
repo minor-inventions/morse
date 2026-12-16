@@ -64,7 +64,8 @@ public struct AgentRun: Sendable {
             Task { await executor.prepare(observation) }
             let request = PlannerTurn(
                 instructions: PlannerPrompt.instructions,
-                text: PlannerPrompt.turn(task: task, observation: observation, steps: state.steps),
+                text: PlannerPrompt.turn(
+                    task: task, observation: observation, steps: state.steps, reachesBehind: executor.reachesBehind),
                 frame: observation.frame)
             state.record(.request) { .requested(turn: turn, at: $0) }
             var lines = CommandStream()
