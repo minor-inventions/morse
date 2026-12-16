@@ -25,8 +25,9 @@ just run
 
 The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
 and an unsigned app build, as three jobs at once; a pull request that changes docs alone
-skips the tests and the build, and every push to main runs them all. Nothing runs before a
-push. `just test` gives quick feedback while you
+skips the tests and the build. A push to main skips what a pull request's checks already
+passed on the same files (an up-to-date pull request merged as one commit), and runs the
+rest (`scripts/checks-scope.sh`). Nothing runs before a push. `just test` gives quick feedback while you
 work, and `just check` runs everything CI runs on this Mac, at background priority so it
 stays usable (`just check static` for the quick part, `--unsigned` without a signing
 identity).

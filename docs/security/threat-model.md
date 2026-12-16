@@ -426,12 +426,16 @@ manager.
 
 Only jobs on `main` get the secrets, and `main` takes changes only through pull requests,
 with no bypass. That makes a merge into `main` the way to reach the keys: a PR that changes
-a workflow using `beta-release` gets read for where the secrets go. The beta job builds
-first and receives the signing secrets in a later step on the same machine: GitHub's
-hosted `xcode-27` runner, a fresh machine for each job that GitHub throws away after it.
-A compromised build tool or dependency could still act once the secrets arrive,
-so the workflow uses pinned packages and checkout, no shared cache, a temporary keychain
-deleted by a trap, and a separate publish step. The stable job builds nothing: one step
+a workflow using `beta-release` gets read for where the secrets go. A beta builds in one job
+with no secrets, which may start from the packages' Release build that earlier betas on
+`main` cached (only runs on `main` can write that cache; the packages' downloaded binaries,
+Sparkle's signing tool among them, are never cached and are checked against their pinned
+checksums each time). A second job, on a fresh machine with no cache, gets the unsigned
+app as a digest-checked artifact of the same run and the signing secrets: no build tool
+runs where they are. Both are GitHub's hosted `xcode-27` runner, a fresh machine for each
+job that GitHub throws away after it. A compromised dependency could still put code in the
+app that gets signed, so the workflow uses pinned packages and checkout, a temporary
+keychain deleted by a trap, and a separate publish step. The stable job builds nothing: one step
 gets only the EdDSA key, to sign the feed, and the next gets only the releases token. The
 repository is public: anyone can open a pull request, and a workflow it adds runs only after
 a maintainer approves it for any outside contributor, without the secrets either way. Pull
