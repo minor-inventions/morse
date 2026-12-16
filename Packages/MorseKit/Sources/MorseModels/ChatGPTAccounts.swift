@@ -214,19 +214,11 @@ public actor ChatGPTAccounts {
             await changed(latest.profile(id))
             throw error
         }
-        // The old token is spent: if the record can't be read now, keep the new one anyway.
-        var latest = (try? record(id)) ?? current
-        // Signed out, signed in again or renewed elsewhere during the exchange.
-        guard latest.tokens != nil else {
-            if let unused = next.refresh { _ = await oauth.revoke(unused, clientID: current.clientID) }
-            await changed(latest.profile(id))
-            throw ChatGPTError.signIn
-        }
-        if latest.tokens?.refresh != refresh, let access = try access(from: latest) { return access }
-        latest.tokens = next
-        try save(latest, id: id)
+        var updated = current
+        updated.tokens = next
+        try save(updated, id: id)
         guard next.allowsPlan else {
-            await changed(latest.profile(id))
+            await changed(updated.profile(id))
             throw ChatGPTError.permission
         }
         return next.access
