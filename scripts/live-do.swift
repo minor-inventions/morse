@@ -93,18 +93,37 @@ for _ in 0..<60 where !ready {
 if !ready { print("Morse never logged \"ready to dictate\"; going on.") }
 sleep(ms: 2000)
 
-/// ⌃⇧Space down or up, posted like a keyboard's.
+/// ⌃⇧Space down or up, posted the way a keyboard sends it: the modifiers as keys of their own
+/// around Space, so nothing still reads as held once it's up.
 func doKey(down: Bool) {
     let source = CGEventSource(stateID: .hidSystemState)
-    let event = CGEvent(keyboardEventSource: source, virtualKey: 49, keyDown: down)
-    event?.flags = [.maskControl, .maskShift]
-    event?.post(tap: .cghidEventTap)
+    let held: CGEventFlags = [.maskControl, .maskShift]
+    func modifier(_ key: CGKeyCode, flags: CGEventFlags) {
+        let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)
+        event?.type = .flagsChanged
+        event?.flags = flags
+        event?.post(tap: .cghidEventTap)
+    }
+    let space = CGEvent(keyboardEventSource: source, virtualKey: 49, keyDown: down)
+    space?.flags = held
+    if down {
+        modifier(59, flags: .maskControl)  // left ⌃
+        modifier(56, flags: held)  // left ⇧
+        space?.post(tap: .cghidEventTap)
+    } else {
+        space?.post(tap: .cghidEventTap)
+        modifier(56, flags: .maskControl)
+        modifier(59, flags: [])
+    }
 }
 
+/// A key with no modifiers: Esc.
 func press(_ key: CGKeyCode) {
     let source = CGEventSource(stateID: .hidSystemState)
     for down in [true, false] {
-        CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)?.post(tap: .cghidEventTap)
+        let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
+        event?.flags = []
+        event?.post(tap: .cghidEventTap)
     }
 }
 
