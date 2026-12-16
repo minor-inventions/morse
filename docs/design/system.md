@@ -93,10 +93,9 @@ voice pill. Keep all other surfaces quiet, including other glass overlays.
 | At rest | Faint companion with a dot. Hover shows the shortcut. | Off |
 | You hold the key | Seven live bars to the left of the companion. Release to finish. | Off |
 | You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. | Off |
-| You ask a question | The wake phrase, Ask shortcut and dictation share the same meter. | Off |
+| You ask a question | The Ask shortcut and dictation share the same meter. | Off |
 | Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. | Off |
 | Morse speaks | Three bars inside a chat bubble follow the reply. Esc stops the answer. | On |
-| Morse listens for a follow-up | Dimmed companion and live bars while the microphone is open. | Off |
 | Text lands | Briefly brighten the mark inside the capsule. | Off |
 | Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. | Off |
 
@@ -104,8 +103,8 @@ voice pill. Keep all other surfaces quiet, including other glass overlays.
 
 The idle dot opens into seven bars to the left of the companion as the
 27 × 16 pt resting capsule grows to 72 × 30 pt. The middle bar is the dot
-itself. VoiceOver distinguishes asking and dictating. Only the wake phrase
-plays a tone. When Morse speaks, a small bubble sits just above and to the
+itself. VoiceOver distinguishes asking and dictating. Nothing plays a tone.
+When Morse speaks, a small bubble sits just above and to the
 left of the companion in a 54 × 30 pt capsule. Its tail points toward the
 companion’s cheek. Three cutouts follow the current sentence and settle
 into dots during pauses. The bubble stays visible when accessibility
@@ -123,8 +122,7 @@ unless it performs an action.
 - Start at the first playback event. Keep the rim steady through pauses between
   sentences in the same reply. Release it on completion, cancellation, failure or
   interruption. The next listening or waiting state must never inherit it.
-- Read dictation, question and playback levels 20 times a second. Dimmed follow-up
-  bars sample 10 times a second. Silence settles the bars. Volume changes only their height. Keep the glass still.
+- Read dictation, question and playback levels 20 times a second. Silence settles the bars. Volume changes only their height. Keep the glass still.
 - Use `Look.voiceGlow` on two concentric capsule strokes. The outer stroke is
   6 pt at 65% opacity with 4 pt blur. The inner is 2 pt at 80% with 2 pt blur.
   Keep the 8 pt shadow allowance. Check the ends and lower edge for clipping.

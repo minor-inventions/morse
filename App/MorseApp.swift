@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let control = model?.control else { return .terminateNow }
-        control.close(resumeWake: false)
+        control.close()
         guard let stopping = control.desktop.stopDriver() else { return .terminateNow }
         Task {
             await stopping.value

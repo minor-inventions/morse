@@ -81,7 +81,7 @@ struct ClaudeCode: SpokenAgent {
             instructions ?? """
                 You are Claude Code answering a spoken question in Morse. Give a few short, plain spoken sentences.
                 Use only the conversation provided. You cannot see the screen, use tools or take actions.
-                If the words clearly weren’t meant for you, say only [[pass]]. Never say the wake phrase.
+                If the words clearly weren’t meant for you, say only [[pass]].
                 """,
         ]
         return process

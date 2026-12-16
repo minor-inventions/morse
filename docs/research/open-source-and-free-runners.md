@@ -170,8 +170,9 @@ timed out on its first beta, and Savi doesn't want to pursue it. Option (a) cove
   swift-huggingface, swift-jinja, swift-numerics, swift-transformers (Apache-2.0);
   mlx-swift, mlx-audio-swift, onnxruntime-swift-package-manager, KeyboardShortcuts, yyjson
   (MIT); zstd (BSD); Sparkle and EventSource (MIT-style). All compatible with MIT.
-- Bundled models: LiveKit "hey Jarvis" wake word (Apache-2.0, `LICENSE` and `NOTICE` next
-  to it) and Smart Turn v3.2 (BSD-2-Clause, Daily). Both ship their licence files.
+- Bundled models: LiveKit's stock wake model (Apache-2.0, `LICENSE` and `NOTICE` next
+  to it; removed with the wake word on 2026-12-16) and Smart Turn v3.2 (BSD-2-Clause, Daily),
+  which ships its licence file.
 - Downloaded at run time, not in the repo: Parakeet (CC-BY-4.0, attribution needed in the
   app's credits), Cohere Transcribe 2 Nano (Apache-2.0 per `cohere-transcribe.md`), Kokoro
   and Phonon voices (Apache-2.0), LocalVQE (Apache-2.0). Cua Driver is fetched by

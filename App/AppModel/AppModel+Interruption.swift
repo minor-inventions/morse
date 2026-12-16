@@ -37,7 +37,7 @@ extension AppModel {
         }
         await waitForClipboard()
         let notice = await local.recoverInterrupted(
-            samples, prepared: prepared, edges: job.edges,
+            samples, prepared: prepared,
             mayCopy: {
                 self.isCurrent(job) && !job.privacy.refresh()
             },

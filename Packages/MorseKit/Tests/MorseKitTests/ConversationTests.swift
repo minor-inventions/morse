@@ -6,8 +6,8 @@ import Testing
 @testable import MorseCore
 @testable import MorseModels
 @testable import MorseOverlay
+@testable import MorseTurnTaking
 @testable import MorseVoice
-@testable import MorseWake
 
 /// Plays the first `plays` sentences at once; the next one never starts, until stopped.
 private final class StallingOutput: AudioOutput {
@@ -233,23 +233,10 @@ private final class StallingOutput: AudioOutput {
         #expect(alone.count == 2)
     }
 
-    @Test("The brain is told never to say the wake phrase, and how to pass")
+    @Test("The brain is told how to pass, after the question's own instructions")
     func prompt() {
-        #expect(AssistantPrompt.conversation.contains("wake phrase"))
-        #expect(!AssistantPrompt.conversation.lowercased().contains("jarvis"))
+        #expect(AssistantPrompt.conversation.contains("[[pass]]"))
         #expect(AssistantPrompt.prompt(Question(text: "q")).hasSuffix(AssistantPrompt.conversation))
-    }
-}
-
-@Suite struct SelfWakeTests {
-    @Test("A wake while Morse's own sentence says the phrase's last word is its own")
-    func own() {
-        let phrase = ["hey", "jarvis"]
-        #expect(SelfWake.isOwn(playing: ["Say hey Jarvis to start."], phrase: phrase))
-        #expect(SelfWake.isOwn(playing: ["Jarvis is the name.", "It's short."], phrase: phrase))
-        #expect(!SelfWake.isOwn(playing: ["Jarvis is the name.", "It's short.", "Really."], phrase: phrase))
-        #expect(!SelfWake.isOwn(playing: ["Hey Travis."], phrase: phrase))
-        #expect(!SelfWake.isOwn(playing: [], phrase: phrase))
     }
 }
 

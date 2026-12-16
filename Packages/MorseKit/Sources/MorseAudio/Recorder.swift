@@ -43,8 +43,8 @@ public final class Recorder: @unchecked Sendable {
         /// Host time just after the last audio delivered.
         var heardUntil: UInt64 = 0
         var hasGap = false
-        /// Chunks handed over inside the source's `start`, before the format is known:
-        /// the wake word's listener replays the moments before the phrase there.
+        /// Chunks handed over inside the source's `start`, before the format is known: a
+        /// source that replays held audio delivers it there.
         var early = Early()
 
         mutating func receive(_ chunk: AVAudioPCMBuffer, end: UInt64) {
@@ -135,10 +135,13 @@ public final class Recorder: @unchecked Sendable {
         return take.withLock { $0.samples.count <= limit ? $0.samples : nil }
     }
 
-    /// Three seconds without frames, as for the wake listener. Quiet frames
+    /// How long without frames a recording counts as stalled.
+    static let stalledAfter = 3.0
+
+    /// `stalledAfter` without frames. Quiet frames
     /// still advance the clock, even when every sample is exactly zero.
     public var isStalled: Bool {
-        take.withLock { $0.missingSeconds(at: mach_absolute_time()) >= MicHealth.deadAfter }
+        take.withLock { $0.missingSeconds(at: mach_absolute_time()) >= Self.stalledAfter }
     }
 
     /// For callers that only need the samples, including discarding a cancelled take.
@@ -216,8 +219,7 @@ public final class Microphone: AudioSource, @unchecked Sendable {
     }
 }
 
-/// Converts chunks in any format to 16 kHz mono as they arrive. Also used by the wake
-/// word's listener (MorseWake), which hears the mic the same way.
+/// Converts chunks in any format to 16 kHz mono as they arrive.
 public final class Resampler: @unchecked Sendable {
     // @unchecked: AVAudioConverter isn't Sendable. Recorder only uses it under
     // its take's lock, so one thread at a time.

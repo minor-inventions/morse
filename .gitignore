@@ -30,14 +30,6 @@ Packages/*/.swiftpm/
 # speech-bench Python venv (models download under .build/)
 .venv/
 
-# Wake-word research data (LibriSpeech, generated clips, models)
-research/wake-word/.data/
-# Training "hey Morse": its Python env, the TTS clips and sources it caches, and its output
-# (the model is copied into Packages/MorseKit/Sources/MorseWake/Resources by hand).
-research/wake-word/livekit/.venv/
-research/wake-word/livekit/work/
-research/wake-word/livekit/out/
-research/wake-word/stage/.build/
 __pycache__/
 
 # turn-bench clip cache (research/turn-taking)

@@ -11,8 +11,8 @@ import MorseModels
 import MorseOverlay
 import MorsePipeline
 import MorseSpeech
+import MorseTurnTaking
 import MorseVoice
-import MorseWake
 import Observation
 
 /// Hold the dictation key and talk, or tap it to talk hands-free:
@@ -193,34 +193,18 @@ final class AppModel {
     let projectLookup = ProjectLookup()
     /// The recording's context and matcher, prepared while the user talks.
     var preparedContext: Task<PreparedContext, Never>?
-    /// The same context's words for listening over an answer.
-    var answerContext: Task<Context, Never>?
     /// What kind of place was in front, known at once: if the project's words
     /// aren't ready in time, rules still run in a terminal.
     var place = Place.prose
     /// How long key release → paste may wait for the project's words.
     static let longestContextWait: Duration = .milliseconds(100)
 
-    /// Settings → Shortcuts → Assistant: say the wake word to ask. Off by default, and
-    /// listening only while a model is picked. Listening keeps the mic open, so it
-    /// only starts once the mic is allowed.
-    var wakeWord: Bool {
-        didSet {
-            guard wakeWord != oldValue else { return }
-            AppDefaults.shared.set(wakeWord, forKey: Self.wakeKey)
-            useWakeWord(asking: true)
-        }
-    }
-    /// The setting shows only with the test switch on (`AppModel+Wake.swift`).
-    let wakeTesting = AppDefaults.shared.bool(forKey: AppModel.wakeTestingKey)
-    /// Listens for the wake word while the setting is on: owns the mic then.
-    var wakeListener: WakeListener?
     /// How this request started, which decides dictation or a question.
     var start = Route.Start.dictationKey
     /// When the last request's recording ended: where "end of question → first audio" starts.
     var released = ContinuousClock.now
     /// The look at the front window for this question, started at key-down for
-    /// the assistant key, after routing for the wake word.
+    /// the assistant key.
     let askPointer = AskPointer()
     var screen: Task<ScreenReader.Observation?, Never>?
     /// The active answer or local notice. Its speaker identifies callbacks from this playback.
@@ -243,15 +227,11 @@ final class AppModel {
     var loadingVoice: Task<Void, Never>?
     let appleVoice = AppleVoice()
 
-    /// The wake that's about to start a dictation, and the one that started this one
-    /// (nil when the key did).
-    var pendingWake: Wake?
-    var woke: Wake?
-    /// When a dictation the wake word started is over (`DictationEnd`), and the loop feeding it.
+    /// When a hands-free question is over (`DictationEnd`), and the loop feeding it.
     var dictationEnd: DictationEnd?
     var ending: Task<Void, Never>?
-    /// Hears whether a woken question is finished (Smart Turn); loaded with the
-    /// wake word. Nil: woken turns end on today's 2 s rule.
+    /// Hears whether a hands-free question is finished (Smart Turn); loaded with the
+    /// assistant. Nil: those turns end on the 2 s rule.
     var turnDetector: SmartTurn?
     /// The recording and pause being judged, with its transcript for a quiet finish.
     var ahead: AheadTranscript?
@@ -269,33 +249,9 @@ final class AppModel {
     /// The assistant's conversation:
     /// earlier questions and what was heard of their answers, in memory only, never logged.
     var conversation: Conversation?
-    /// The follow-up window after an answer: speech in it is the next question.
+    /// The follow-up window after an answer: the assistant's key in it continues the
+    /// conversation.
     var followUp: Task<Void, Never>?
-    /// The window is open with the mic listening: the pill shows it.
-    var waitingForMore = false
-    /// Host time the follow-up's speech began, for `wakeSource()` to record from.
-    var pendingFollowUp: UInt64?
-    /// The last two sentences Morse started saying, for `SelfWake`. Never logged.
-    var playing: [String] = []
-    /// The echo canceller for the length of a conversation, as the wake listener's mic and
-    /// the voice's way out: Apple's or the on-Mac model.
-    var canceller: (any ConversationAudio)?
-    /// Where this conversation's speakers find the canceller once it's chosen.
-    var cancellerSlot: CancellerSlot?
-    /// The on-Mac echo canceller, loading or loaded, once per run.
-    var loadingEchoModel: Task<LocalVqeCanceller?, Never>?
-    /// The model failed mid-conversation once: Apple's canceller until Morse restarts.
-    var echoModelFailed = false
-    /// Watches the canceller's mic for silence (`watchCanceller`).
-    var cancellerWatch: Task<Void, Never>?
-    /// The canceller's mic went silent once: not used again until Morse restarts.
-    var cancellerSilent = false
-    /// What barge-in did in this conversation, logged when it ends.
-    var bargeInCount = BargeInCount()
-    /// Done once the canceller has started or failed to; answers wait for it before they play.
-    var cancellerReady: Task<Bool, Never>?
-    /// Listening for the user talking over an answer, with headphones on.
-    var bargeIn: Task<Void, Never>?
 
     init() {
         let text = DownloadedText()
@@ -305,7 +261,6 @@ final class AppModel {
         keys = dictation
         askKeys = Self.loadAskKeys(dictation: dictation)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
-        wakeWord = AppDefaults.shared.bool(forKey: Self.wakeKey)
         dictateTrigger = Trigger(.oneKey(lone: false))
         askTrigger = Trigger(.oneKey(lone: false))
         if keepHistory { recent = history.load() }
@@ -349,7 +304,6 @@ final class AppModel {
             phase = .idle
             status = "Ready. \(howTo)"
             checkKeyAccess()
-            useWakeWord(asking: false)
             useAssistant()
         } else {
             fail(speechModels.failedCheck ? .modelDidntMatch : .modelFailed, detail: speechModels.failure)

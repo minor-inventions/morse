@@ -242,7 +242,7 @@ public final class ProviderSettings {
             } else {
                 issues[item] = .other(message)
             }
-            // An installed agent losing access releases Ask and the wake word.
+            // An installed agent losing access releases Ask.
             assistant.cloudModel = ""
         }
     }

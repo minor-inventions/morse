@@ -1,10 +1,12 @@
 # Wake word: saying "hey Morse" instead of pressing the key
 
+Morse dropped the wake word on 2026-12-16: it uses push-to-talk. This page is kept as history.
+
 Research and measurements: 2026-12-08, on Savi's Mac mini (Apple M4 Pro, 24 GB, macOS 26.6).
 Prerecorded audio only: the microphone was never opened. Vendor pages and repos were read
 the same day; anything not confirmed on an official page is marked **(unverified)**.
-Proposed decision: [ADR 0018](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0018-wake-word.md). Scripts to rerun all of it:
-[`research/wake-word/`](../../research/wake-word/README.md).
+Proposed decision: [ADR 0018](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0018-wake-word.md). The scripts that measured it,
+`research/wake-word/`, went with the wake word; git history has them.
 
 ## Summary
 
@@ -21,7 +23,7 @@ Proposed decision: [ADR 0018](https://github.com/minor-inventions/morse/blob/e83
   audiobooks, or 15% at 0.7 an hour with a stricter setting. It fires within 0.1 s of the
   end of the phrase. Adding Parakeet as a second check gets false wakes to zero in 5.4 hours,
   but the misses go up to 34%.
-- **A properly trained model** (each project's own recipe, tested on "Hey Jarvis" in the same
+- **A properly trained model** (each project's own recipe, tested on its stock phrase in the same
   voices and noise): openWakeWord's misses 9% with no false wakes and no near-miss accepts.
   LiveKit's misses 33%, oddly worst with no noise (61%), also with no false wakes. LiveKit's
   own benchmark says the reverse (89% caught against openWakeWord's 46%). Neither was tested
@@ -100,9 +102,9 @@ Voice Control → Commands.
   transcription time (it only knows once that's done); the small models take a few
   milliseconds per 80–100 ms step (3–9% of a core), so theirs is left as the audio delay. A few are slightly negative: the detector
   fired on the end of "Morse" a little before the trimmed end of the clip's speech.
-- **Control rows**: openWakeWord and LiveKit both ship a fully trained "hey Jarvis" model,
-  made with each project's own recipe. The same 13 voices and four conditions saying "Hey
-  Jarvis" (156 clips) show what a properly trained model of each family does on this test.
+- **Control rows**: openWakeWord and LiveKit both ship a fully trained stock wake model for
+  the same phrase, made with each project's own recipe. The same 13 voices and four conditions
+  saying that phrase (156 clips) show what a properly trained model of each family does on this test.
 - **CPU, energy, wakeups** (`bench.py live`, `wake-parakeet live`): audio handed over in
   80–256 ms chunks at real-time speed, as a microphone delivers it, for 5 minutes of a quiet
   room and 5 minutes of continuous speech. CPU time and energy are the kernel's own counts
@@ -166,13 +168,13 @@ Morris" and "hey Maurice" (81%), "hey Moe's" (73%), "hey moss" (69%), "hey Mars"
 
 ### Controls: properly trained models on the same test
 
-Both projects ship a "hey Jarvis" model made with their own full recipe. Same 13 voices,
-speeds and noise, saying "Hey Jarvis" (156 clips). Their near-miss column is the Morse near-misses, i.e. unrelated speech:
+Both projects ship a stock wake model for the same phrase, made with their own full recipe.
+Same 13 voices, speeds and noise, saying that phrase (156 clips). Their near-miss column is the Morse near-misses, i.e. unrelated speech:
 
 | Model | Missed | Missed: clean / pink 20 dB / pink 5 dB / babble 10 dB | Near-misses accepted | False wakes per hour | Phrase end → detection, p50 / p90 |
 |---|---|---|---|---|---|
-| openWakeWord "hey Jarvis" (CC BY-NC-SA) | 9.0% | 0% / 0% / 21% / 15% | 0% | 0 | 45 / 185 ms |
-| LiveKit "hey Jarvis" (Apache-2.0) | 33.3% | 62% / 28% / 23% / 21% | 0.2% | 0 | 110 / 370 ms |
+| openWakeWord's stock model (CC BY-NC-SA) | 9.0% | 0% / 0% / 21% / 15% | 0% | 0 | 45 / 185 ms |
+| LiveKit's stock model (Apache-2.0) | 33.3% | 62% / 28% / 23% / 21% | 0.2% | 0 | 110 / 370 ms |
 
 LiveKit missing more with *no* noise than in babble is odd. Adding a −60 dBFS noise floor to
 the clean clips didn't change it (15 of 39 caught either way). A guess, not checked: its
@@ -207,9 +209,9 @@ Mac otherwise idle. Energy is the kernel's estimate of the CPU energy each proce
 
 | Detector | Quiet room: CPU / energy | Someone talking: CPU / energy | Wakeups a second | Memory added | Model on disk |
 |---|---|---|---|---|---|
-| LiveKit WakeWord ("hey Jarvis" model) | 3.9% / 8 mW | 3.8% / 8 mW | 13 | +54 MB | 7.4 MB |
+| LiveKit WakeWord (its stock model) | 3.9% / 8 mW | 3.8% / 8 mW | 13 | +54 MB | 7.4 MB |
 | sherpa-onnx, tuned | 3.3% / 15 mW | 3.2% / 14 mW | 10 | +45 MB | 5 MB |
-| openWakeWord ("hey Jarvis" model) | 8.0% / 34 mW | 8.6% / 34 mW | 13 | +185 MB | 2.4 MB + 1 MB |
+| openWakeWord (its stock model) | 8.0% / 34 mW | 8.6% / 34 mW | 13 | +185 MB | 2.4 MB + 1 MB |
 | Parakeet listening (Silero VAD, then Parakeet on speech) | 0.7% / 0.7 mW | 12.4% / 57 mW, **plus Neural Engine and GPU, not counted** | 4 / 12 | 457 MB peak (Swift; Parakeet loaded) | 1 MB VAD; Parakeet already there |
 | Measuring script alone, no detector | 0.04% / 0.1 mW | 0.04% / 0.1 mW | 10 | 128 MB (Python, NumPy, audio) | — |
 | Morse today, idle (scoreboard, 0.3.5) | 0.21% / 0.1 mW | — | 0 | 55 MB | — |
@@ -315,10 +317,10 @@ nothing follows it.
 ## The stage in the app
 
 Built after ADR 0018 was accepted: `MorseWake` (ADR 0020), measured with
-`research/wake-word/stage` on prerecorded audio only, with LiveKit's "hey Jarvis" standing in
+`research/wake-word/stage` on prerecorded audio only, with LiveKit's stock wake model standing in
 until "hey Morse" is trained.
 
-**Words said straight after the phrase.** `say` spoke "Hey Jarvis, <sentence>" in the 13 test
+**Words said straight after the phrase.** `say` spoke "<the stock phrase>, <sentence>" in the 13 test
 voices, 10 sentences, with no gap and with a 300 ms gap (260 clips; the detector woke on 122
 of them, in line with the 33–47% it misses on `say` voices). The detector fired 0.16 s after
 the phrase ended at p50, 0.49 s at p90, counting the 100 ms the mic hands audio over in. The
@@ -336,7 +338,7 @@ clip then starts some time before the wake, and goes through Parakeet and `Spoke
 
 Starting at the wake loses the first word a third of the time. A short reach back keeps it
 but leaves a piece of the phrase that Parakeet writes as a stray word ("this", "harvest");
-reaching back far enough for the whole phrase lets Parakeet write "Hey Jarvis" and the stage
+reaching back far enough for the whole phrase lets Parakeet write the whole phrase and the stage
 cut it. The four first-word misses at 1.5 s were Parakeet mishearing the sentence ("Admiral
 conducted the list"), not lost audio.
 

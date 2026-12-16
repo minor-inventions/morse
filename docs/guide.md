@@ -49,7 +49,7 @@ current build until a newer stable release is available.
 The switch beside **Dictation** or **Assistant** controls just that feature.
 Turn it off to free its shortcuts for other apps. Morse keeps the keys, model
 choices and history. Turning Dictation off also hides the idle recording pill.
-Turning Assistant off ends the conversation and stops wake-word listening.
+Turning Assistant off ends the conversation.
 
 Click the keys below either title and press the shortcut you want. Press Esc
 to keep the old shortcut. Use ⌃, ⌥ or ⌘ with a key, or press a modifier on
@@ -65,7 +65,7 @@ the account, choose the model again in Settings.
 
 The first time you turn Assistant on, choose a model. If the saved model is
 still available, you can turn Assistant back on with the same switch. Morse
-asks you to review a required voice download or wake-word listening first.
+asks you to review a required voice download first.
 Click the model name beside the Assistant title to change models. In a narrow
 window, use the gear button.
 
@@ -251,9 +251,8 @@ requires hooks or tool servers, Morse keeps the question on your Mac.
 
 ## Ask about the screen
 
-**Ask about the screen.** With a provider that supports the screen, press ⌥⇧Space and ask, or
-say the wake phrase ("Hey Jarvis, what's on my screen?"). The wake phrase only ever asks, and
-listens only while Assistant is on. ⌥Space starts dictation. Change either shortcut
+**Ask about the screen.** With a provider that supports the screen, press ⌥⇧Space and ask.
+⌥Space starts dictation. Change either shortcut
 in its tab or **Settings → Shortcuts**. Morse reads the text of the window in front, sends it with your
 question, and speaks the answer as it streams in. While it talks, it can point at what it's
 talking about: a ring, an arrow, a highlight or a short note drawn over the real window, each
@@ -261,7 +260,7 @@ appearing as the sentence about it starts. Marks usually fade 3 seconds after Mo
 names what it's pointing at ("the Export button", "Permission denied") and Morse finds it
 itself, in what Accessibility lists and in text it reads off the picture on your Mac; if
 it can't be sure, it draws nothing. The marks never take a click or a key, and they're
-never drawn near a password field. ⌥⇧Space or the wake word stops
+never drawn near a password field. ⌥⇧Space stops
 it and listens for your next question. Esc ends the conversation.
 
 **Point while you ask.** Select a line of text or hold ⌥⇧Space and trace a circle with
@@ -290,23 +289,10 @@ to share the new window. Esc ends the guide. It also ends after five minutes idl
 20 exchanges. Keeping a step open doesn't extend microphone listening.
 
 Questions asked one after another are a conversation: Morse remembers the last six questions
-and what you heard of its answers, in memory only, until the conversation ends. With the wake
-word on, the mic stays open for 8 seconds after each answer so you can follow up without
-repeating the phrase. The speech bubble gives way to seven dimmed listening bars.
-Say "thanks", "that's all" or "never mind" to end the conversation without a reply.
-Switching to another app or waiting also ends it. With the
-wake word off, press ⌥⇧Space within those 8 seconds to follow up. A board or page stays up
-while the conversation lasts, and a follow-up can add to it. During a conversation Morse
-takes its own voice out of what the mic hears, so the wake phrase is heard over it. With
-headphones that's Apple's echo canceller (the same mic, no new permission; it also lowers
-other apps' sound while Morse talks). On speakers it's LocalVQE, a 5.3 MB model run on your
-Mac, downloaded the first time a conversation runs on speakers (Apple's canceller stands in
-until then), and other apps' sound stays as it is.
-You can also just talk
-over an answer: Morse lowers its voice, and if what you said is more than "mm-hmm" it stops
-and takes it as your next question ("stop" or "never mind" stop it and wait). If it was
-nothing, its voice comes back up after a moment. On speakers this works only while the echo
-canceller runs, and Morse ignores its own words heard back.
+and what you heard of its answers, in memory only, until the conversation ends. Press
+⌥⇧Space within 8 seconds of an answer to follow up. Say "thanks", "that's all" or "never
+mind" to end the conversation without a reply. Switching to another app or waiting also
+ends it. A board or page stays up while the conversation lasts, and a follow-up can add to it.
 The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
 until it's ready. Under Settings → Voice you can pick Phonon instead (about 170 MB, also on your
 Mac), which starts speaking sooner. Or add a Fish Audio key in **Settings → Add provider…** and choose Fish Audio under Voice. Each
@@ -320,13 +306,12 @@ by default and asks for Screen Recording only when you turn it on. With a passwo
 password manager in front, Morse reads and sends nothing. Choose **Assistant** in the sidebar
 to see past questions and answers, even when the assistant is off. Copy uses the answer when available. Right-click for **Copy question**.
 The gear opens Assistant settings. What was on screen is never kept.
-A woken question doesn't wait out the 2-second pause dictation uses: a small model on your Mac
+A question asked hands-free (⌥⇧Space tapped) doesn't wait out the 2-second pause dictation uses: a small model on your Mac
 (Pipecat's Smart Turn, 8.7 MB, in the app) listens to how you finished, and if it heard a
 finished question, Morse answers after half a second of quiet. A question that trails off
 ("and um…") still gets the full 2 seconds. Antigravity, Codex and Claude Code wait for
 the finished question. Antigravity and Claude Code skip the screen. Codex receives
-the front window’s text and, if enabled, a picture. For other providers, once Morse
-hears "ask", it reads the screen and
+the front window’s text and, if enabled, a picture. For other providers, once you press ⌥⇧Space, Morse reads the screen and
 opens the connection to your cloud brain while you're still talking, and it starts speaking
 at the answer's first comma. The question itself goes to the brain in the pause where it was
 heard finished, about 0.3 s before the turn ends; if you keep talking, that request is
@@ -346,8 +331,8 @@ or type into another app.
 Hold **⌃⇧Space** to speak a command or tap it to type. You can also choose
 **Control Mac…** in the menu bar and click the microphone. Click the coral
 square to finish speaking and use your command. Recording ends after
-30 seconds. Change the shortcut in **Settings → Shortcuts**. Dictation, Ask and
-the wake word can't start Control.
+30 seconds. Change the shortcut in **Settings → Shortcuts**. Dictation and Ask
+can't start Control.
 
 Try **“Turn on Line Numbers then turn on Wrap Lines”** in an editor with
 those settings. Morse starts routine steps immediately. He checks each
@@ -460,15 +445,7 @@ Morse transcribes audio on your Mac. You choose whether to send text to
 cleanup, the assistant, a cloud voice or web search. Morse listens while you hold the key,
 tap to record or use the Control microphone, and your
 voice is never kept. The dictation key always dictates: what you say with it is pasted, never
-sent to the assistant, even when it sounds like a question. Only the assistant's key or the
-wake word asks. The wake word is the exception. It's still in testing: its setting
-shows only after `defaults write fyi.savi.morse wakeWordTesting -bool YES` and a relaunch,
-it's off until you turn it on, and it listens only while a brain is picked. While it's on,
-the mic stays open and macOS shows its orange dot the whole time, and until you say the
-phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes.
-A woken question starts from 1.5
-seconds back so the phrase is caught whole; the phrase and anything before it are cut from
-the question, unless the phrase was misheard.
+sent to the assistant, even when it sounds like a question. Only the assistant's key asks.
 
 Dictation and Assistant share one local history of up to 500 entries from the last 7 days.
 Open **History options** (•••, beside the page title) on either page to turn off saving and keep only this
@@ -487,9 +464,8 @@ Universal Clipboard. After a private paste Morse restores the previous clipboard
 on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
 
 It goes online for these, and nothing else:
-- Downloading models: the speech models, Qwen3, the voices (Kokoro, Phonon) and the echo canceller
-  for speakers (LocalVQE), each from a fixed version on Hugging Face, checked against hashes
-  built into Morse.
+- Downloading models: the speech models, Qwen3 and the voices (Kokoro, Phonon), each from a
+  fixed version on Hugging Face, checked against hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - In [Control](#control-mac), **Share & plan** lets the selected assistant see your
   task, app name, offered controls and previous steps. Sharing a window picture
@@ -502,12 +478,12 @@ It goes online for these, and nothing else:
 - With OpenAI, ChatGPT or Anthropic, your question or requested walkthrough check
   and the window's text, including the selected target, plus the picture if you
   allowed it, go to that provider. Follow-ups include earlier questions
-  and answers as text, never earlier screens. A woken question can go out in a pause before
+  and answers as text, never earlier screens. A hands-free question can go out in a pause before
   you've finished, so the answer starts sooner; if you keep talking, Morse drops it and sends
   the whole question. Installed agents never get these early guesses. To turn it off:
   `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO`.
 - With an OpenAI or Anthropic API key, once Morse knows a question is coming (the assistant
-  key, or the wake phrase heard), one empty request to that provider's address opens the
+  key), one empty request to that provider's address opens the
   connection early. It carries no key, question, screen or cookie, and goes even if you
   then don't ask.
 - `just do`, a developer command for the computer-use agent that's not in the app yet, sends

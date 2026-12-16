@@ -479,7 +479,7 @@ direct pushes, force-pushes and deletion.
 ## 11. The assistant
 
 **What it does.** Off until the user picks a brain. When they ask (⌥⇧Space or the key
-they set, or the wake phrase, which only ever asks), Morse reads the front window's Accessibility text (up to 300 elements and
+they set), Morse reads the front window's Accessibility text (up to 300 elements and
 12,000 characters, `MorseContext/ScreenReader.swift`), adds one screenshot only if the user
 turned that on (`ScreenPicture.swift`), sends both with the question to the brain they
 picked, and speaks the streamed answer. Spoken Ask through Antigravity and Claude Code
@@ -592,14 +592,13 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   reply quoting the key can't reach a log or the screen (`FishAudioVoiceTests`). If Fish
   fails, this Mac's voice finishes the answer; a hostile Fish could only speak wrong audio.
 - *Starting early*. Once Morse knows a question is coming (the assistant key
-  down, or "ask" heard in a transcript made on this Mac while the user is still talking),
-  it reads the screen then rather than after the end, with the same secure-input and password checks, and
+  down, or the assistant's key pressed to switch a take to a question), it reads the screen then rather than after the end, with the same secure-input and password checks, and
   checks them again before anything is sent. For an OpenAI or Anthropic API key it also
   sends one `HEAD` to the provider's root (`MorseModels/Warmup.swift`) to open the
   connection over HTTPS without a key, question, screen or cookie. ChatGPT plan and
   local connections skip this step. Installed agents skip both warmup and the early
   question during a pause. The API provider learns only that a
-  question may follow. A woken dictation's audio is also transcribed in its pauses, on this
+  question may follow. A hands-free question's audio is also transcribed in its pauses, on this
   Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there. The audio and
   the scores never leave the Mac, and nothing but scores and times is logged; when both say
   the question is over, its text can go to the chosen brain in that pause (the guide's
@@ -644,7 +643,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
-| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent. A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake handles what's said after it as if the phrase were said: pasted, or sent to the chosen brain as a question |
+| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | — |
 | Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. Installed agents make their own connections. Optional cloud speech sends sentences to Fish Audio. With actions enabled, web search can send a query to Exa. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update

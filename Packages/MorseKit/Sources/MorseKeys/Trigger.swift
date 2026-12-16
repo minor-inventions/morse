@@ -36,10 +36,8 @@ public struct Trigger: Sendable {
         case tick
         /// The pill was clicked: the same as a tap, whichever keys are set.
         case click
-        /// The wake word was heard: listen hands-free, as after a tap.
-        case wake
-        /// Hands-free listening that the wake word started is over: a long pause, or
-        /// "done" and a pause (MorseWake's `DictationEnd`).
+        /// Hands-free listening is over: a long pause, or Smart Turn heard a finished question
+        /// (MorseTurnTaking's `DictationEnd`).
         case ended
     }
 
@@ -163,10 +161,6 @@ public struct Trigger: Sendable {
         case (.handsFree, .click), (.handsFree, .ended):
             state = .idle
             commands.append(.finish)
-
-        case (.idle, .wake):
-            state = .handsFree(lastSound: time)
-            commands.append(.listen)
 
         case (.handsFree, .sound(loud: true)):
             state = .handsFree(lastSound: time)
