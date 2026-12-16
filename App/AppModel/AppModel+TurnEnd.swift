@@ -7,6 +7,7 @@ import MorseCore
 import MorseModels
 import MorseOverlay
 import MorsePipeline
+import MorseShell
 import MorseTurnTaking
 
 /// The end of a hands-free question (the assistant's key tapped): it ends once Smart Turn
@@ -85,9 +86,9 @@ extension AppModel {
         guard takes.canPrepareQuestion, speculation == nil, conversation == nil, let pipeline = pipeline() else {
             return
         }
-        let routing = Routing(start: start)
-        guard case .ask(let question) = pipeline.route(heard, place: place, routing: routing),
-            !question.isEmpty, !passwordShowing(), let model = try? assistant.makeAssistant()
+        let said = pipeline.heard(heard, place: place)
+        guard let question = Routing(start: start).claim(said), !question.isEmpty, !passwordShowing(),
+            let model = try? assistant.makeAssistant()
         else { return }
         if screen == nil { startLooking() }
         let looking = askPointer.focused(screen)

@@ -3,6 +3,7 @@ import Foundation
 import MorseModels
 import Testing
 
+@testable import MorseContext
 @testable import MorseControl
 @testable import MorseCore
 

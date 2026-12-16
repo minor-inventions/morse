@@ -8,6 +8,7 @@ import MorseLocator
 import MorseModels
 import MorseOverlay
 import MorsePipeline
+import MorseShell
 import MorseSpeech
 import MorseTurnTaking
 import MorseVoice

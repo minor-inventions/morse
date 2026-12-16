@@ -4,7 +4,8 @@
 # own job, in parallel (.github/workflows/checks.yml).
 #
 #   static  formatting, no audio in git, the network guard, the ADRs, the guards,
-#           Package.resolved, the git hook's and the beta release script's tests
+#           MorseKit's layers, Package.resolved, the git hook's and the beta release
+#           script's tests
 #   tests   MorseKit's unit tests
 #   build   the app, signed with the Apple Development identity (`--unsigned`: not signed),
 #           and its bundled fonts each with their licence
@@ -111,6 +112,8 @@ if wants static; then
     run network-guard ok "" scripts/network-guard.sh
     run adrs adr_summary "" scripts/adr-check.sh
     run guards ok "" scripts/guards.sh
+    run boundaries ok "" scripts/boundaries.py
+    run boundaries-tests ok "" python3 scripts/test-boundaries.py
     run package-resolved ok "" scripts/resolved-guard.sh
     run guardrails ok "" scripts/test-guardrails.sh
     run checks-scope ok "" scripts/test-checks-scope.sh

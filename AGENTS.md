@@ -15,6 +15,9 @@ including "no". Explain results to Savi in plain language with proof (screenshot
   once its checks pass; the queue checks it again together with what's ahead of it, then merges.
 - `App/` is the thin macOS app. Logic lives in `Packages/MorseKit/Sources/<Target>/`, each target
   testable alone with Swift Testing. Keep logic out of `App/`.
+- Each target is a shared service or part of one feature (dictation, the assistant), listed at the
+  top of `Packages/MorseKit/Package.swift`. Features share only services, never each other;
+  `MorseShell` routes each take to one. `scripts/boundaries.py` checks it.
 - Code is the source of truth. `docs/adr/` keeps only decisions that are hard to reverse,
   surprising and a real trade-off; `scripts/adr-check.sh` names the ones covering your files.
   `docs/README.md` maps every doc.

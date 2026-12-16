@@ -7,6 +7,7 @@
 //   morse-locate --numbered <cases.json> <folder> [--base <folder>]   Set-of-Mark copies of each picture
 import CoreGraphics
 import Foundation
+import MorseContext
 import MorseCore
 import MorseLocator
 

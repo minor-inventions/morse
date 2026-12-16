@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import MorseContext
 import Testing
 
 @testable import MorseCore

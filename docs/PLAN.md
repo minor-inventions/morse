@@ -202,17 +202,10 @@ SCOPE.md                  what's in and out; .out-of-scope/ holds rejected ideas
 justfile                  just check · just test · just run · just beta
 project.yml               XcodeGen: generates the Xcode project, so nobody edits .pbxproj
 App/                      the thin Mac app: menu bar, windows, permissions, settings
-Packages/                 Swift packages, each with its own tests and AGENTS.md
-  MorseCore               shared types, settings, events
-  MorseAudio              mic, voice activity detection
-  MorseSpeech             speech engines, model downloads and local MLX inference
-  MorseContext            front app, selection, focused field, screenshots
-  MorseInsert             paste and typing
-  MorseModels             model registry, LLM providers, Keychain
-  MorseAgent              loop, tools, skills, memory, MCP client
-  MorseVoice              text-to-speech providers
-  MorseOverlay            pointing cursor, panels, canvas
-  MorseServer             Morse as an MCP server
+Packages/MorseKit/        the logic, one Swift target per part: shared services (models,
+                          speech, voice, audio, keys, the screen, drawing), features
+                          (dictation, the assistant) that never use each other, and the
+                          shell that routes between them, listed at the top of Package.swift
 registry/models.json      the model catalog
 skills/                   skills that ship with Morse (SKILL.md format)
 evals/                    audio, prompts and latency targets

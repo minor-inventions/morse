@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import MorseContext
 import MorseCore
 
 /// Resolve "this" against the same window as the question. The user can supply a target

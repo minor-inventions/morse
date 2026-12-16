@@ -1,5 +1,6 @@
 import MorseCore
 import MorseModels
+import MorseShell
 import MorseSpeech
 import Testing
 
@@ -252,8 +253,8 @@ private let pause = [Float](repeating: 0.001, count: 9600)
             samples, take: changed == "take" ? 2 : 1, start: start, secret: changed == "secret",
             speech: engine, context: place)
         let result = try await Pipeline(speech: final.speech).run(
-            final.samples, context: place, mode: .dictate, routing: Routing(start: start))
-        #expect(result.outcome == (changed == "ask" ? .ask("Whole take.") : .paste("Whole take.")))
+            final.samples, context: place, mode: .dictate, handoff: Routing(start: start))
+        #expect(result.outcome == (changed == "ask" ? .handedOff("Whole take.") : .paste("Whole take.")))
     }
 
     @Test("A final syllable shorter than a quarter second needs the preceding words, even with silence after it")
