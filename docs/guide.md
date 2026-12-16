@@ -390,8 +390,8 @@ It goes online for these, and nothing else:
   commit something (a click, drag or press, keys or typing outside a text field, a typed
   return) that Morse's own rules can't judge first sends OpenAI Decisions the step, the name,
   role and window title of what it acts on, and the same picture; a step the rules already
-  flag counts down without asking. Without the key, such a step counts down unless it clicks
-  or presses a control whose name the rules can read. Nothing
+  flag counts down without asking. Without the key, such a step counts down unless it clicks,
+  presses or drops onto a control whose name the rules can read. Nothing
   about a password manager's or Morse's own windows is sent. It keeps only step timings on
   your Mac.
 - The decision model, once its setting is back (it's hidden until the agent uses it; None by default):
