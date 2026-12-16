@@ -173,33 +173,21 @@ extension ChatGPTSignInTests {
 #endif
 
 extension ChatGPTSignInTests {
-    @Test("Local Debug and Release builds can sign in. A distributed build cannot use a saved plan.")
-    func distribution() async throws {
-        let local = AssistantSettings.Cloud.available(updateFeed: "")
-        let distributed = AssistantSettings.Cloud.available(updateFeed: "https://example.org/feed.xml")
-        #expect(local.contains(.chatGPT))
-        #expect(AssistantSettings.Cloud.available(updateFeed: nil) == local)
-        #expect(distributed == local.filter { $0 != .chatGPT })
-
-        let keys = ProviderTestKeys()
+    /// Builds with an update feed once hid the plan. Nothing reads the feed for this now.
+    @Test("Every build offers plan sign-in, and a saved plan still works after a restart")
+    @MainActor func everyBuild() async throws {
+        let test = ProviderFixture()
         let fixture = try ChatGPTFixture()
-        let original = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0) }, available: local)
-        let profile = try await original.complete(fixture.attempt, callback: fixture.callback, returning: nil)
-        let accounts = ChatGPTAccounts(
-            keys: keys,
-            http: ProviderTestHTTP { _ in
-                Issue.record("A distributed build contacted the provider")
-                throw URLError(.badURL)
-            }, available: distributed)
-        await #expect(throws: ChatGPTError.unavailable) {
-            try await accounts.signIn(hostID: UUID(), returning: nil) { _ in
-                Issue.record("Sign-in opened the browser")
-                return false
-            }
-        }
-        await #expect(throws: ChatGPTError.unavailable) {
-            try await accounts.accessToken(for: profile.id)
-        }
-        #expect(try await original.accessToken(for: profile.id) == "access")
+        let providers = test.reopen(http: ProviderTestHTTP { try fixture.respond($0) })
+        #expect(providers.all.contains(.chatGPT(nil)))
+        #expect(providers.visibleProviders.contains(.chatGPT(nil)))
+        let profile = try await fixture.select(in: providers)
+        providers.cleanup.use(.chatGPT(profile.id), model: "active")
+
+        let restored = test.reopen(http: ProviderTestHTTP { try fixture.respond($0) })
+        #expect(restored.assistant.selection == ModelSelection(connection: .chatGPT(profile.id), modelID: "active"))
+        #expect(restored.cleanup.enabled && restored.cleanup.source == .chatGPT(profile.id))
+        #expect(restored.cleanup.forDictation is ChatGPTCleanup)
+        #expect(try await restored.assistant.providers.chatGPT.accessToken(for: profile.id) == "access")
     }
 }
