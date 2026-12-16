@@ -4,7 +4,7 @@ set -uo pipefail
 script="$(cd "$(dirname "$0")" && pwd)/checks-scope.sh"
 repo=$(mktemp -d)
 trap 'rm -rf "$repo"' EXIT
-git() { command git -C "$repo" -c user.name=t -c user.email=t@example.invalid "$@"; }
+git() { command git -C "$repo" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }
 change() { # path, then commit it
     mkdir -p "$repo/$(dirname "$1")" && echo "$RANDOM" >> "$repo/$1"
     git add -A && git commit -q -m "$1"
