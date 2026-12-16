@@ -80,10 +80,15 @@ import Testing
             ("Call me at six, wait, make it, uh, seven.", "Call me at seven.", true),
             ("Pay Bob 50, wait, it's it's 40.", "Pay 40.", false),
             ("Email the team, I mean email the client.", "Email the client.", true),
-            // "I mean Priya, she owns that page" corrects Sarah; it doesn't start again at "she".
-            ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Priya, she owns that page.", true),
-            ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Sarah, she owns that page.", false),
-            ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Priya.", false),
+            // "she" after "I mean Priya," reads as starting again, so the reply falls back to what was said.
+            ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Priya, she owns that page.", false),
+            ("Delete the logs. I mean scratch that, we need them.", "Delete the logs. We need them.", false),
+            ("He got mad. I meant well, he misunderstood.", "He got well, he misunderstood.", false),
+            ("Cancel the deploy. I mean uh, we are ready.", "We are ready.", false),
+            // "Never mind" is a whole-clause take-back too; saying the same words again changes nothing.
+            ("Don't delete the logs. Never mind, delete the logs.", "Don't delete the logs.", false),
+            ("Pay Ann and Bob 50 dollars. Never mind, 40.", "Pay Ann 40.", false),
+            ("Delete the logs. Scratch that, delete the logs.", "Delete the logs.", false),
         ])
     func content(_ said: String, _ proposed: String, _ safe: Bool) {
         #expect(CleanupGate.keepsLocalContent(from: said, to: proposed) == safe)

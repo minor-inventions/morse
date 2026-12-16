@@ -117,25 +117,24 @@ meaning guard rejected nothing for any model, and the prose set never reached a 
 
 ## With the fixed check
 
-The local check (`CleanupGate.keepsLocalContent`) was then fixed and narrowed. Apart from
-the first change, each one only makes it stricter than before:
+The local check (`CleanupGate.keepsLocalContent`) was then tightened. It accepts no reply the
+old check rejected; each change only rejects more:
 
-- "Sarah. I mean Priya, she owns that page" is no longer read as a sentence begun again at
-  "she", so a reply that applies the "I mean" can paste. A bare "I mean, we're ready" is
-  still read as starting again.
 - A reply that drops only words the correction says again is never a change.
 - A "don't" is kept out when it would reverse the replacement: kept from a clause taken back
   with "scratch that" or "never mind", kept before a correction that says the same words
   again ("send it, no, send it later"), or left just before the replacement ("don't merge
   it, no, revert it"). It counts from the sentence's start, so "Don't, uh," is caught too.
 - "Scratch that" or "never mind" drops the whole clause; anything less is a substitution,
-  which may drop no more words than the correction says before its first pause ("I mean
-  Priya, she…" is one word).
+  which may drop no more words than the correction says before its first pause.
 
 Review of earlier versions found replies they wrongly accepted ("Pay Ann and Bob 50
-dollars. Scratch that, pay them 40." → "Pay Ann 40."), so the check doesn't fold a restated
-opening into what was kept: for "Book the flight for Monday. Scratch that. Book it for
-Tuesday." it pastes "Book it for Tuesday." but not "Book the flight for Tuesday.".
+dollars. Scratch that, pay them 40." → "Pay Ann 40.", "Delete the logs. I mean scratch
+that, we need them." → "Delete the logs. We need them."), so two loosenings were dropped:
+folding a restated opening into what was kept ("Book it for Tuesday." pastes for
+`scratch-that`, "Book the flight for Tuesday." doesn't), and reading "Sarah. I mean
+Priya, she owns that page" as a correction rather than a sentence begun again at "she"
+(the right `i-mean` reply still falls back to what was said).
 
 All five re-run 2026-12-16 the same way, with that earlier version of the check (5b1f03e).
 It still pasted "Book the flight for Tuesday." for `scratch-that`, which the final check

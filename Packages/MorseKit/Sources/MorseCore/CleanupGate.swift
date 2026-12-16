@@ -315,11 +315,8 @@ private struct At {
         guard word.before == .comma, Self.subjects.contains(word.text) else { return false }
         let clause = previousClause
         guard (1...4).contains(clause.count) else { return false }
-        let first = At(words: words, index: clause.lowerBound)
-        // "Sarah. I mean Priya, she owns it" corrects Sarah; it doesn't start again at "she".
-        // A bare "I mean, we're ready" still might.
-        let corrects = clause.count > 2 && (first.starts("i mean") || first.starts("i meant"))
-        return first.word.before == .stop && Self.subjects.contains(first.word.text) && !corrects
+        let first = words[clause.lowerBound]
+        return first.before == .stop && Self.subjects.contains(first.text)
     }
 
     /// The first word of a sentence ("Sorry I'm late", "Actually, the second").
