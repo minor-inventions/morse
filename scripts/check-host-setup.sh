@@ -191,6 +191,6 @@ else
 fi
 
 mkdir -p "$config_dir"
-printf '# This Mac runs `just check` on this host when it answers (just check-host-setup).\nMORSE_CHECK_HOST=%s\n' "$host" >"$config"
-echo "Saved: just check and git push now check on $host when it answers ($config)."
+printf '# This Mac runs the app on this host when it answers (just check-host-setup).\nMORSE_CHECK_HOST=%s\n' "$host" >"$config"
+echo "Saved: just run, install, snapshots and live-test now use $host when it answers ($config)."
 echo "The first check there downloads packages and builds from scratch; later ones are incremental."

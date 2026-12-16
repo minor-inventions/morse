@@ -22,9 +22,12 @@ SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 
 
 def gh(*args, payload=None):
-    return subprocess.check_output(
-        ["gh", *args], input=json.dumps(payload).encode() if payload else None
-    )
+    run = subprocess.run(["gh", *args], input=json.dumps(payload).encode() if payload else None,
+                         capture_output=True)
+    if run.returncode:
+        sys.stderr.buffer.write(run.stderr)
+        raise subprocess.CalledProcessError(run.returncode, run.args, run.stdout, run.stderr)
+    return run.stdout
 
 
 def build_number(xml):
@@ -216,18 +219,34 @@ def validate_stable(folder, version, build):
     return xml
 
 
+def download(item):
+    """What a rerun must find again: the build, version, download and its signature."""
+    item = ET.fromstring(item).find("./channel/item")
+    enclosure = item.find("enclosure")
+    return (item.findtext(SPARKLE + "version"), item.findtext(SPARKLE + "shortVersionString"),
+            item.find(SPARKLE + "channel") is None, enclosure.get("url"),
+            enclosure.get("length"), enclosure.get(SPARKLE + "edSignature"))
+
+
 def promote(folder, version, build, notes, github=gh):
     """Publish the checked stable files as the latest release. A rerun after this
-    succeeded finds the same build already out and leaves it alone."""
+    succeeded finds the same release complete and leaves it alone; anything else
+    already at that version stops it."""
     require_requested_run()
     xml = validate_stable(folder, version, build)
     try:
+        release = json.loads(github("release", "view", f"v{version}", "--repo", REPO,
+                                    "--json", "isDraft,isPrerelease,assets"))
+    except subprocess.CalledProcessError as error:
+        if b"release not found" not in (error.stderr or b""):
+            raise
+        release = None
+    if release is not None:
+        assets = {asset["name"]: asset["size"] for asset in release["assets"]}
         published = github("release", "download", f"v{version}", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
-    except subprocess.CalledProcessError:
-        published = None
-    if published is not None:
-        if build_number(published) != build_number(xml):
-            raise ValueError(f"Morse {version} is already out with another build")
+        if (release["isDraft"] or release["isPrerelease"] or download(published) != download(xml)
+                or assets.get("Morse.dmg") != (folder / "Morse.dmg").stat().st_size):
+            raise ValueError(f"Morse {version} is already out, but not as these files")
         print(f"Morse {version} was already published")
         return
     stable = github("release", "download", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
@@ -250,7 +269,8 @@ if __name__ == "__main__":
         (publish if mode == "publish" else validate)(Path(".build/release") / name, name, f"{count}.1")
     elif mode == "check-beta":  # check-beta <folder> <beta>: the downloaded beta's files
         folder, name = args
-        validate(Path(folder), name, beta_fields(name)[1])
+        item = ET.fromstring(validate(Path(folder), name, beta_fields(name)[1])).find("./channel/item")
+        print(item.find("enclosure").get(SPARKLE + "edSignature"), item.findtext(SPARKLE + "minimumSystemVersion") or "")
     elif mode == "stable-feed":  # stable-feed <beta appcast> <beta> <notes file>: prints it, unsigned
         feed, name, notes = args
         sys.stdout.buffer.write(stable_feed(Path(feed).read_bytes(), beta_fields(name)[0], Path(notes).read_text()))
