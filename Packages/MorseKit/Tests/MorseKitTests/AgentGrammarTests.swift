@@ -51,6 +51,8 @@ import Testing
         #expect(try parse(#"open "Safari""#) == .open(.app("Safari")))
         #expect(try parse(#"open "Google Chrome""#) == .open(.app("Google Chrome")))
         #expect(try parse(#"open "Mail.app""#) == .open(.app("Mail.app")))
+        #expect(try parse(#"open "report.pdf""#) == .open(.app("report.pdf")))
+        #expect(try parse(#"open "Package.swift""#) == .open(.app("Package.swift")))
         #expect(try parse(#"open "https://mail.google.com""#) == .open(.web(URL(string: "https://mail.google.com")!)))
         #expect(try parse("open gmail.com") == .open(.web(URL(string: "https://gmail.com")!)))
         #expect(try parse(#"open "github.com/trending""#) == .open(.web(URL(string: "https://github.com/trending")!)))
@@ -169,12 +171,14 @@ import Testing
         #expect(geometry.point(PixelPoint(0, 0)) == CGPoint(x: 1512, y: 0))
         let middle = try #require(geometry.point(PixelPoint(640, 413.5)))
         #expect(abs(middle.x - (1512 + 864)) < 0.001 && abs(middle.y - 558.5) < 0.001)
-        #expect(geometry.point(PixelPoint(1280, 827)) == CGPoint(x: 1512 + 1728, y: 1117))
+        let corner = try #require(geometry.point(PixelPoint(1279, 826)))
+        #expect(corner.x < 1512 + 1728 && corner.y < 1117)
     }
 
     @Test("A point outside the picture maps to nothing")
     func outside() {
-        #expect(geometry.point(PixelPoint(1281, 10)) == nil)
+        #expect(geometry.point(PixelPoint(1280, 10)) == nil)
+        #expect(geometry.point(PixelPoint(10, 827)) == nil)
         #expect(geometry.point(PixelPoint(10, 900)) == nil)
         #expect(FrameGeometry(pixels: .zero, display: .zero).point(PixelPoint(0, 0)) == nil)
     }

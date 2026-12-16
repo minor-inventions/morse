@@ -253,7 +253,7 @@ final class Events: Sendable {
         #expect(
             try await effect("click 1 1 right x2") == "would move the pointer to (1.1, 1.1) pt and click right twice")
         #expect(
-            try await effect("drag 0 0 1280 800") == "would press left at (0, 0) pt, drag to (1440, 900) pt and release"
+            try await effect("drag 0 0 1200 720") == "would press left at (0, 0) pt, drag to (1350, 810) pt and release"
         )
         #expect(try await effect("scroll 640 400 0 5") == "would scroll 5 lines down and 0 right at (720, 450) pt")
         #expect(try await effect("press cmd+shift+t") == "would press key code 17 (t) with command+shift held")

@@ -119,8 +119,8 @@ public actor ChatGPTAccounts {
     /// Each caller owns cancellation of its request. Signing out stops every caller
     /// using that account, without touching other accounts or the shared renewal.
     /// `renew: false` (a process other than the app, which may not write the Keychain item)
-    /// uses the current token only and never rotates it: a rotation it couldn't save would
-    /// sign the app out.
+    /// uses the current token only and never rotates it (a rotation it couldn't save would
+    /// sign the app out), nor marks the account blocked.
     func withAccess<Value: Sendable>(
         to id: UUID, renew: Bool = true, _ operation: @escaping @Sendable (String) async throws -> Value
     ) async throws -> Value {
@@ -132,7 +132,8 @@ public actor ChatGPTAccounts {
             try Task.checkCancellation()
             do {
                 return try await operation(token)
-            } catch let error as ChatGPTError where error == .usageLimit || error == .permission {
+            } catch let error as ChatGPTError where renew && (error == .usageLimit || error == .permission) {
+                // Only the app marks its account blocked: it owns the Keychain item.
                 try await block(id, job: job, reason: error == .usageLimit ? .limit : .denied)
                 throw error
             }

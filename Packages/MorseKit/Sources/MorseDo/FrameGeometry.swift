@@ -13,10 +13,11 @@ public struct FrameGeometry: Sendable, Equatable {
         self.display = display
     }
 
-    /// The screen point under `pixel`, or nil when it's outside the picture.
+    /// The screen point under `pixel`, or nil when it's outside the picture. The far edges are
+    /// outside: they'd land on the next display.
     public func point(_ pixel: PixelPoint) -> CGPoint? {
-        guard pixels.width > 0, pixels.height > 0, pixel.x >= 0, pixel.y >= 0, pixel.x <= pixels.width,
-            pixel.y <= pixels.height
+        guard pixels.width > 0, pixels.height > 0, pixel.x >= 0, pixel.y >= 0, pixel.x < pixels.width,
+            pixel.y < pixels.height
         else { return nil }
         return CGPoint(
             x: display.minX + pixel.x * display.width / pixels.width,

@@ -136,8 +136,22 @@ struct AnthropicPlanner: Planner {
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
         http.streamText(
             AnthropicCleanup.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"],
-            body: body(turn), timeout: Planners.timeout, event: AnthropicAssistant.event,
-            whole: AnthropicAssistant.whole)
+            body: body(turn), timeout: Planners.timeout, event: Self.event, whole: Self.whole)
+    }
+
+    /// The assistant's reading of each event, except that a reply stopped by the token
+    /// limit is cut off: its last line may be half written, and would still read as a command.
+    @Sendable static func event(_ json: [String: Any]) throws -> StreamEvent? {
+        let delta = json["delta"] as? [String: Any]
+        if json["type"] as? String == "message_delta", delta?["stop_reason"] as? String == "max_tokens" {
+            throw AssistantError.cutOff
+        }
+        return try AnthropicAssistant.event(json)
+    }
+
+    @Sendable static func whole(_ reply: [String: Any]) throws -> String {
+        if reply["stop_reason"] as? String == "max_tokens" { throw AssistantError.cutOff }
+        return try AnthropicAssistant.whole(reply)
     }
 
     func body(_ turn: PlannerTurn) -> [String: Any] {

@@ -94,13 +94,20 @@ extension OpenTarget {
         return .app(text)
     }
 
-    /// `gmail.com`, `github.com/trending`: letters for the last label, no spaces. `Mail.app`
-    /// is an app.
+    /// `gmail.com`, `github.com/trending`: letters for the last label, no spaces. A name
+    /// ending like a file on a Mac (`Mail.app`, `report.pdf`) is a name, not a website.
     static func isDomain(_ text: String) -> Bool {
-        guard !text.hasSuffix(".app") else { return false }
-        let pattern = #"^([a-z0-9-]+\.)+[a-z]{2,}(:[0-9]+)?(/[^\s]*)?$"#
-        return text.range(of: pattern, options: .regularExpression) != nil
+        let pattern = #"^([a-z0-9-]+\.)+([a-z]{2,})(:[0-9]+)?(/[^\s]*)?$"#
+        guard text.range(of: pattern, options: .regularExpression) != nil else { return false }
+        let host = text.split(separator: "/", maxSplits: 1)[0].split(separator: ":")[0]
+        return !fileEndings.contains(String(host.split(separator: ".").last ?? ""))
     }
+
+    static let fileEndings: Set<String> = [
+        "app", "pdf", "txt", "md", "rtf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key",
+        "html", "htm", "json", "csv", "swift", "py", "js", "ts", "png", "jpg", "jpeg", "gif", "heic", "mov", "mp4",
+        "mp3", "zip", "dmg", "pkg",
+    ]
 }
 
 /// A word, or text in double quotes with `\"`, `\\`, `\n` and `\t` read as escapes.

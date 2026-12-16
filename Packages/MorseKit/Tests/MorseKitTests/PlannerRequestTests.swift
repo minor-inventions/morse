@@ -128,6 +128,50 @@ import Testing
         #expect((json["thinking"] as? [String: String]) == ["type": "disabled"])
     }
 
+    @Test("Anthropic: a reply stopped by the token limit is cut off, so its last line never runs")
+    func tokenLimit() async throws {
+        let http = ProviderTestHTTP { _ in
+            (
+                200,
+                """
+                data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"click 512 38"}}
+                data: {"type":"message_delta","delta":{"stop_reason":"max_tokens"}}
+                data: {"type":"message_stop"}
+                """
+            )
+        }
+        await #expect(throws: AssistantError.cutOff) {
+            _ = try await collect(Planners.anthropic(model: "claude-haiku-5-5", key: "ak", http: http))
+        }
+        let whole = ProviderTestHTTP { _ in
+            (200, #"{"stop_reason":"max_tokens","content":[{"type":"text","text":"click 512 38"}]}"#)
+        }
+        await #expect(throws: AssistantError.cutOff) {
+            _ = try await collect(Planners.anthropic(model: "claude-haiku-5-5", key: "ak", http: whole))
+        }
+    }
+
+    @Test("Outside the app, a usage limit never marks the app's account blocked")
+    func noBlock() async throws {
+        let fixture = try ChatGPTFixture()
+        let http = ProviderTestHTTP { request in
+            if request.url?.host == "auth.openai.com" { return try fixture.respond(request) }
+            return (429, #"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#)
+        }
+        let providers = ModelProviders(keys: ProviderTestKeys(), http: http)
+        let account = try await providers.chatGPT.complete(fixture.attempt, callback: fixture.callback, returning: nil)
+        let planner = providers.planner(chatGPT: account.id, model: "plan-model", renew: false)
+        await #expect(throws: AssistantError.notSetUp(ChatGPTError.usageLimit.localizedDescription)) {
+            _ = try await collect(planner)
+        }
+        #expect(ChatGPTAccounts.savedProfile(account.id, keys: providers.keys)?.status == .ready)
+        let app = providers.planner(chatGPT: account.id, model: "plan-model")
+        await #expect(throws: AssistantError.notSetUp(ChatGPTError.usageLimit.localizedDescription)) {
+            _ = try await collect(app)
+        }
+        #expect(ChatGPTAccounts.savedProfile(account.id, keys: providers.keys)?.status == .limited)
+    }
+
     @Test("The ChatGPT plan: the same Responses shape with the plan's token, and no reasoning setting")
     func plan() async throws {
         let fixture = try ChatGPTFixture()
