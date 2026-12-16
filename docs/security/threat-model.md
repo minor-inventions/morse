@@ -459,8 +459,9 @@ already out and passes its signature, notarization and Gatekeeper checks.
   manager backup covers it.
 
 **Defenses today.** Secrets never go in chat or the repo (`RELEASING.md`), and agents never
-read, print or set them. The release scripts refuse to sign or publish outside a requested
-run on `main` (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
+read, print or set them. The release scripts refuse to sign or publish outside a run on
+`main` that someone requested or that passing checks on a push to `main` started, and a
+stable release only from a requested one (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
 direct pushes, force-pushes and deletion.
 
 **Still open.**

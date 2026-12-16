@@ -26,6 +26,8 @@ git add App && git commit -qm wide
 wide=$(git rev-parse HEAD)  # more changed files than a pipe holds
 git switch -qc elsewhere "$c4"
 off=$(commit App/c.swift)
+git switch -qc nested "$c4"
+notes=$(commit App/Notes/README.md)
 git switch -q main
 
 expect() {
@@ -44,7 +46,8 @@ expect false "$off" main            # not on main
 expect true  "$c5" main 4           # a merged pull request changed the app
 expect false "$c4" main 4           # the merge after it ships instead
 for _ in 1 2 3; do expect true "$wide" wide 4; done
+expect false "$notes" nested 4      # Markdown anywhere doesn't count
 if "$ship" "$c4" "$c4" abc >/dev/null 2>&1; then echo "beta-ship accepted a bad beta number"; exit 1; fi
 if "$ship" "$c4" "$c4" 9 >/dev/null 2>&1; then echo "beta-ship shipped below a newer published beta"; exit 1; fi
 : "$c1" "$s1"
-echo "beta-ship: 14 cases pass"
+echo "beta-ship: 15 cases pass"

@@ -19,7 +19,7 @@ permissions:
 # cancelled check, or a paused switch get a group of their own, so they never bump a waiting beta.
 concurrency:
   group: >-
-    ${{ (github.event_name == 'workflow_dispatch' ||
+    ${{ ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
          (github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.conclusion == 'success' &&
           github.event.workflow_run.head_repository.full_name == 'minor-inventions/morse' &&

@@ -83,10 +83,6 @@ done
 if [ -n "$(git status --porcelain)" ]; then
     problems+=("The working tree has uncommitted changes. Release from a clean checkout so the build matches a commit.")
 fi
-# A stable release of this version is out, so its betas can never be promoted.
-if git rev-parse -q --verify "refs/tags/v$short_version" >/dev/null; then
-    problems+=("Morse $short_version is already out. Raise MARKETING_VERSION in project.yml first.")
-fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/morse-release.XXXXXX")
 key_args=()

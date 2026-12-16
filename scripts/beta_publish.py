@@ -78,25 +78,34 @@ def beta_run():
             and (run.get("head_repository") or {}).get("full_name") == "minor-inventions/morse")
 
 
-def newest(github=gh):
-    """The beta number in the feed testers read, or None before the first beta."""
+def beta_feed(github):
+    """The feed testers read and its blob SHA, or (None, None) before the first beta.
+    A failed read must never look like an empty feed."""
     tree = json.loads(github("api", f"repos/{REPO}/git/trees/main?recursive=1"))
     if tree.get("truncated"):
         raise ValueError("Incomplete release tree")
     current = next((entry for entry in tree["tree"] if entry["path"] == FEED), None)
     if not current:
-        return None
-    return build_number(github("api", f"repos/{REPO}/git/blobs/{current['sha']}",
-                               "-H", "Accept: application/vnd.github.raw+json"))[0]
+        return None, None
+    return current["sha"], github("api", f"repos/{REPO}/git/blobs/{current['sha']}",
+                                  "-H", "Accept: application/vnd.github.raw+json")
+
+
+def newest(github=gh):
+    """The beta number in the feed testers read, or None before the first beta."""
+    _, xml = beta_feed(github)
+    return build_number(xml)[0] if xml else None
+
+
+def parse_version(text):
+    return tuple(map(int, text.split(".")))
 
 
 def next_version(marketing, tags):
     """MARKETING_VERSION from project.yml, unless a stable release of it or later is out:
     then the patch after the newest, so betas never need a manual bump (ADR 0083)."""
-    def parse(text):
-        return tuple(map(int, text.split(".")))
-    released = [parse(t[1:]) for t in tags if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", t)]
-    wanted = parse(marketing)
+    released = [parse_version(t[1:]) for t in tags if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", t)]
+    wanted = parse_version(marketing)
     if not released or max(released) < wanted:
         return marketing
     major, minor, patch = max(released)
@@ -119,25 +128,24 @@ def publish(folder, version, build, github=gh):
     stable = github("release", "download", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
     if build_number(stable) >= build_number(xml):
         raise ValueError("Stable already supersedes this beta")
+    # A stable release of this version can come out while the beta builds: then the
+    # beta could never be promoted. The next run takes the next version.
+    released = ET.fromstring(stable).findtext(f"./channel/item/{SPARKLE}shortVersionString") or ""
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", released):
+        raise ValueError("Unexpected stable version")
+    if parse_version(released) >= parse_version(beta_fields(version)[0]):
+        raise ValueError(f"Morse {released} is already out, so this beta can't become it")
     github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}",
            "--prerelease", "--latest=false", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
     advance_feed(github, xml, version, sha)
 
 
 def previous_sha(github, xml):
-    # A failed read must never look like an empty feed. Use its blob SHA for an
-    # atomic update, including when two merges finish out of order.
-    tree = json.loads(github("api", f"repos/{REPO}/git/trees/main?recursive=1"))
-    if tree.get("truncated"):
-        raise ValueError("Incomplete release tree")
-    current = next((entry for entry in tree["tree"] if entry["path"] == FEED), None)
-    if current:
-        previous = github("api", f"repos/{REPO}/git/blobs/{current['sha']}",
-                          "-H", "Accept: application/vnd.github.raw+json")
-        if build_number(previous) >= build_number(xml):
-            raise ValueError("Beta feed is already at this build or newer")
-        return current["sha"]
-    return None
+    # The feed's blob SHA makes the update atomic, even when two merges finish out of order.
+    sha, previous = beta_feed(github)
+    if previous and build_number(previous) >= build_number(xml):
+        raise ValueError("Beta feed is already at this build or newer")
+    return sha
 
 
 def advance_feed(github, xml, version, sha):

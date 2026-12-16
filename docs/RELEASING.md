@@ -40,7 +40,7 @@ request could add a workflow that asks for one. `scripts/guards.sh` fails any th
 `main`, the **Morse beta** workflow starts. A quick Linux job (`scripts/beta-ship.sh`)
 skips it when a later commit on `main` also changes the app (that commit's checks ship it; if
 they fail, nothing ships until the next green merge or `just beta`), or when only docs,
-research, skills, evals, `Tools/` or top-level Markdown changed since the beta in
+research, skills, evals, `Tools/` or Markdown changed since the beta in
 `beta/appcast.xml`. Otherwise the run signs, submits the app and disk image to Apple for
 notarization, checks the stapled tickets, Gatekeeper, the update key, the feed signature and
 the download signature, and then publishes. One builds at a time, and a newer one replaces
@@ -178,7 +178,8 @@ redirect.
   in [actions/runner-images](https://github.com/actions/runner-images).
 - **A beta fails building but `just check` passes on your Mac**: the image's Xcode is older
   than yours and the code uses something newer. Check the Xcode the run printed.
-- **"Morse 0.4.0 is already out"** from `just release-dry-run`: pick the next version.
+- **A beta fails with "Morse 0.4.0 is already out"**: a stable release of that version came
+  out while it built. The next merge or `just beta` takes the next version by itself.
 - **xcodebuild says a package isn't in Package.resolved**: the build uses exactly the
   committed pins and never updates a dependency by itself. Bump dependencies in their own PR
   (`just resolve`).

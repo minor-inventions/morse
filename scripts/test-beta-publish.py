@@ -11,11 +11,11 @@ from unittest.mock import patch
 import beta_publish as beta
 
 
-def feed(build, channel="beta"):
+def feed(build, channel="beta", short="0.4.0-beta.221"):
     return f"""<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
     <channel><item><sparkle:version>{build}</sparkle:version>
     <sparkle:channel>{channel}</sparkle:channel>
-    <sparkle:shortVersionString>0.4.0-beta.221</sparkle:shortVersionString>
+    <sparkle:shortVersionString>{short}</sparkle:shortVersionString>
     <enclosure url="https://github.com/minor-inventions/morse-releases/releases/download/v0.4.0-beta.221/Morse.dmg"
     length="3" sparkle:edSignature="test"/></item></channel></rss>""".encode()
 
@@ -31,13 +31,13 @@ class Publication(unittest.TestCase):
                         GITHUB_REPOSITORY="minor-inventions/morse")
         self.calls = []
 
-    def run_beta(self, previous=None, stable="61", fail_upload=False, concurrent=None):
+    def run_beta(self, previous=None, stable="61", fail_upload=False, concurrent=None, released="0.3.6"):
         changed = False
         def github(*args, payload=None):
             nonlocal changed
             self.calls.append(args)
             if args[0:2] == ("release", "download"):
-                return feed(stable, "")
+                return feed(stable, "", released)
             if args[0:2] == ("release", "create"):
                 self.assertIn("--prerelease", args)
                 self.assertIn("--latest=false", args)
@@ -134,6 +134,15 @@ class Publication(unittest.TestCase):
             with self.assertRaises(error):
                 self.run_beta(previous="219.1", concurrent=current)
             self.assertEqual(sum("PUT" in args for args in self.calls), 1)
+
+    def test_a_stable_release_of_this_version_stops_its_beta(self):
+        # Stable 0.4.0 came out from an older beta while this one built.
+        for released in ["0.4.0", "0.4.1", "1.0.0", "0.4.0-beta.1"]:
+            with self.assertRaises(ValueError):
+                self.run_beta(released=released)
+        self.assertFalse(any("create" in call or "PUT" in call for call in self.calls))
+        self.run_beta(released="0.3.9")
+        self.assertEqual(self.calls[-2][:2], ("release", "create"))
 
     def test_failed_upload_leaves_feed_alone(self):
         with self.assertRaises(RuntimeError):
