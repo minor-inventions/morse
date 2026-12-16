@@ -10,6 +10,10 @@ including "no". Explain results to Savi in plain language with proof (screenshot
 
 - The `justfile` documents every recipe. `just test` runs MorseKit's tests (`--filter`);
   `just check` runs what CI runs.
+- Don't run `just check` on the Macs. GitHub runs it on every pull request and in the merge
+  queue, and that's the gate. While working, run only what proves your change
+  (`just test --filter`, `just build`, `just snapshots`). CI builds unsigned, so a change to
+  signing, entitlements or permissions also gets one signed `just run` or `just install`.
 - To ship: push a branch and open a pull request; its body follows
   `.github/pull_request_template.md`. `gh pr merge --auto --squash` adds it to the merge queue
   once its checks pass; the queue checks it again together with what's ahead of it, then merges.
