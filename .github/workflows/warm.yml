@@ -3,27 +3,25 @@ name: Warm caches
 # code compiled from scratch over the last warm build's third-party one, and save the result,
 # so the checks on a pull request or in the merge queue start from main as it is and compile
 # only what changed (.github/actions/check-stage). Not a check: nothing waits for it, and it
-# never gates a merge or a beta. A newer push replaces a run still going; re-run the newest
-# to warm again.
+# never gates a merge or a beta. One runs at a time; a burst of pushes warms the last.
 on:
   push:
-    branches: [main]
+    branches: [main, t3/faster-ci-2] # TRY: drop t3/faster-ci-2 before merge
     # The paths scripts/checks-scope.sh counts as docs.
     paths-ignore: ['docs/**', '**/*.md', '.agents/**', '.out-of-scope/**']
 
 permissions:
   contents: read
-  actions: write # drops older warm builds, so they don't push the beta's cache out
 
 concurrency:
-  group: warm
-  cancel-in-progress: true
+  group: warm-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   warm:
     name: warm ${{ matrix.stage }}
     strategy:
-      fail-fast: false # a failing test still leaves a build worth saving
+      fail-fast: false # one stage's build is worth saving without the other's
       matrix:
         stage: [tests, build]
     # Never a self-hosted runner (scripts/guards.sh).
@@ -40,21 +38,29 @@ jobs:
         with:
           stage: ${{ matrix.stage }}
           rebuild-ours: "true"
-      # Even after a failing test: what compiled is still a good start.
-      - id: save
-        if: ${{ !cancelled() }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.stage.outputs.path }}
           key: ${{ steps.stage.outputs.key }}
-      # Ten gigabytes hold every cache of the repository; keep only this stage's newest.
-      - if: ${{ !cancelled() && steps.save.outcome == 'success' }}
-        env:
+
+  # Ten gigabytes hold every cache of the repository: keep only the newest warm build of each
+  # stage for each Xcode, so older ones don't push the beta's cache out. On Linux, apart from
+  # the jobs that build third-party code, as the only job that may delete caches.
+  prune:
+    needs: warm
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
           GH_TOKEN: ${{ github.token }}
-          STAGE: ${{ matrix.stage }}
-          KEY: ${{ steps.stage.outputs.key }}
         run: |
           set -euo pipefail
-          gh cache list --repo "$GITHUB_REPOSITORY" --ref refs/heads/main --key "$STAGE-" --limit 100 \
-            --json id,key --jq ".[] | select(.key != env.KEY) | .id" |
-            while read -r id; do gh cache delete --repo "$GITHUB_REPOSITORY" "$id"; done
+          for stage in tests build; do
+            gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$stage-" --limit 100 \
+              --json id,key,createdAt \
+              --jq 'group_by(.key | split("-")[1]) | map(sort_by(.createdAt) | reverse | .[1:][]) | .[] | "\(.id) \(.key)"' |
+              while read -r id key; do echo "dropping $key"; gh cache delete --repo "$GITHUB_REPOSITORY" "$id"; done
+          done

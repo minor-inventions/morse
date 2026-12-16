@@ -28,15 +28,16 @@ runs:
       shell: bash
       env:
         STAGE: ${{ inputs.stage }}
-        PINS: ${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
+        # What decides the targets and packages a build holds.
+        MANIFESTS: ${{ hashFiles('Packages/MorseKit/Package.swift', 'Packages/MorseKit/Package.resolved', 'project.yml') }}
       run: |
         case $STAGE in
           tests)
-            tools=() check=(tests) ours=Packages/MorseKit/.build
-            # Written as before, so existing caches still match.
+            # The build folder keeps SwiftPM's package downloads next to what it built.
+            tools=() check=(tests) built=Packages/MorseKit/.build
             path=(Packages/MorseKit/.build '~/Library/Caches/org.swift.swiftpm/manifests') ;;
           build)
-            tools=(xcodegen just) check=(--unsigned build) ours=.build/xcode-check-unsigned/Build
+            tools=(xcodegen just) check=(--unsigned build) built=.build/xcode-check-unsigned
             path=(.build/xcode-check-unsigned .build/xcode/SourcePackages) ;;
           *) echo "check-stage: unknown stage $STAGE" >&2; exit 2 ;;
         esac
@@ -44,35 +45,45 @@ runs:
         # The Xcode it picked; later steps get it through GITHUB_ENV.
         xcode=$(DEVELOPER_DIR=$(xcode-select -p) xcodebuild -version | shasum | cut -c1-12)
         {
-          echo "key=$STAGE-$xcode-$PINS-$GITHUB_SHA"
-          echo "pins=$STAGE-$xcode-$PINS-"
+          echo "key=$STAGE-$xcode-$MANIFESTS-$GITHUB_SHA"
+          echo "same=$STAGE-$xcode-$MANIFESTS-"
           echo "any=$STAGE-$xcode-"
           echo "check=${check[*]}"
-          echo "ours=$ours"
+          echo "built=$built"
           echo "path<<EOF"; printf '%s\n' "${path[@]}"; echo EOF
         } >>"$GITHUB_OUTPUT"
     # Unchanged files keep the time they had when main's build was saved, so they don't recompile.
     - shell: bash
       run: scripts/ci-mtimes.py
-    # One build per Xcode and package pins, the newest first: the build of main warm.yml saved
-    # last (or, after new pins, any with this Xcode).
-    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    # The newest build warm.yml saved from main with this Xcode, of the same manifests if there
+    # is one.
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.stage.outputs.path }}
         key: ${{ steps.stage.outputs.key }}
         restore-keys: |
-          ${{ steps.stage.outputs.pins }}
+          ${{ steps.stage.outputs.same }}
           ${{ steps.stage.outputs.any }}
-    # Everything of ours is named Morse* or morse-* (targets, modules, bundles, the app);
-    # package downloads are kept.
-    - if: inputs.rebuild-ours == 'true'
-      shell: bash
+    # A build of other manifests can hold modules of targets or packages this commit doesn't
+    # have, which would let an import pass that a clean build fails: build it all again,
+    # keeping only the package downloads. Our own code is named Morse* or morse-* (targets,
+    # modules, bundles, the app).
+    - shell: bash
       env:
-        OURS: ${{ steps.stage.outputs.ours }}
+        BUILT: ${{ steps.stage.outputs.built }}
+        MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
+        SAME: ${{ steps.stage.outputs.same }}
+        OURS_TOO: ${{ inputs.rebuild-ours }}
       run: |
-        [[ -d $OURS ]] || exit 0
-        find "$OURS" -mindepth 1 \( -name checkouts -o -name repositories -o -name artifacts \) -prune \
-          -o -iname 'morse*' -prune -exec rm -rf {} +
+        [[ -d $BUILT ]] || exit 0
+        downloads=(-name checkouts -o -name repositories -o -name artifacts -o -name workspace-state.json)
+        if [[ $MATCHED != "$SAME"* ]]; then
+          echo "check-stage: restored $MATCHED, of other manifests; building everything again"
+          find "$BUILT" -mindepth 1 -maxdepth 1 ! \( "${downloads[@]}" \) -exec rm -rf {} +
+        elif [[ $OURS_TOO == true ]]; then
+          find "$BUILT" -mindepth 1 \( "${downloads[@]}" \) -prune -o -iname 'morse*' -prune -exec rm -rf {} +
+        fi
     # SwiftPM's cached build description names the Metal compiler by a path that changes with
     # every runner; drop it so it's made again. What was built stays.
     - if: inputs.stage == 'tests'

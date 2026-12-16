@@ -37,7 +37,9 @@ CI compiles only what a change touched: a push to main that changes code saves a
 tests and the app, with our own code compiled from scratch (`.github/workflows/warm.yml`, not
 a check), and the checks, on a pull request or in the merge queue, start from the newest one,
 with every file's time set by its git history so unchanged code isn't rebuilt
-(`.github/actions/check-stage`, `scripts/ci-mtimes.py`).
+(`.github/actions/check-stage`, `scripts/ci-mtimes.py`). A change to `Package.swift`,
+`Package.resolved` or `project.yml` builds everything again, keeping only the package
+downloads.
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
 launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
