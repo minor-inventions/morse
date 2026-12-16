@@ -71,15 +71,16 @@ jobs:
           scripts/beta-ship.sh "$CHECKED" FETCH_HEAD "$last" >> "$GITHUB_OUTPUT" 2> "$why" || { cat "$why" >&2; exit 1; }
           tee -a "$GITHUB_STEP_SUMMARY" < "$why" >&2
 
-  beta:
+  # Builds the unsigned app with no secrets in reach, so it may start from a cache.
+  archive:
     needs: decide
     if: needs.decide.outputs.ship == 'true'
     # GitHub's standard Xcode 27 image: free for public repositories, a fresh machine for
     # every job. Never a self-hosted runner (scripts/guards.sh).
     runs-on: xcode-27
-    # A beta took 19 minutes here; the rest is headroom for a slow notarization.
-    timeout-minutes: 60
-    environment: beta-release
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.setup.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -87,17 +88,79 @@ jobs:
           persist-credentials: false
 
       - name: Pick the newest Xcode 27.x and install the build tools
+        id: setup
         # Xcode policy: the newest release 27.x on the image, at least 27.1.
         run: |
           scripts/ci-setup.sh xcodegen
-          echo "VERSION=$(python3 scripts/beta_publish.py beta-version)" >> "$GITHUB_ENV"
+          echo "version=$(python3 scripts/beta_publish.py beta-version)" >> "$GITHUB_OUTPUT"
+          echo "xcode=$(xcodebuild -version | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
           mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 
+      # The packages' Release build, for this exact Xcode and these package pins: a change to
+      # either builds everything once. Our own code and the app are never cached (the last
+      # step prunes them before the cache saves), so they always build from this checkout.
+      # Only betas on main save or read it, and the job that signs never does.
+      - name: Restore the packages' Release build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/xcode-dist
+          key: beta-${{ steps.setup.outputs.xcode }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
+
       - name: Check beta routing and build unsigned
+        env:
+          VERSION: ${{ steps.setup.outputs.version }}
         run: |
           scripts/test-beta.sh
           scripts/release.sh "$VERSION" --beta-archive
+          # tar keeps the bundles' symlinks, which an artifact upload would follow.
+          tar -cf "$RUNNER_TEMP/unsigned.tar" -C .build/xcode-dist Morse.xcarchive
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-beta
+          path: ${{ runner.temp }}/unsigned.tar
+          retention-days: 3
+          compression-level: 1
+          overwrite: true
+
+      # What the cache keeps: third-party packages only. Everything of ours is named Morse*
+      # (the app, MorseKit's modules and bundles), so a feature or resource we remove can't
+      # linger in a later beta. The scheme's own folder, also named Morse, holds them all.
+      - name: Keep only the packages' build for the cache
+        run: |
+          rm -rf .build/xcode-dist/Morse.xcarchive .build/xcode-dist/Logs
+          find .build/xcode-dist/Build -mindepth 1 -name 'Morse*' -not -path '*/ArchiveIntermediates/Morse' \
+            -prune -exec rm -rf {} +
+          du -sh .build/xcode-dist
+
+  # Signs what the archive job built, on a fresh machine with no cache and no build tools.
+  # Sparkle's signing tool comes from Sparkle itself, checked against its pinned checksum
+  # (scripts/beta-signing.sh), not from the build machine.
+  beta:
+    needs: archive
+    runs-on: xcode-27
+    # Signing and two notarizations took 3 minutes; the rest is headroom for a slow Apple.
+    timeout-minutes: 60
+    environment: beta-release
+    env:
+      VERSION: ${{ needs.archive.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-beta
+          path: ${{ runner.temp }}/unsigned
+
+      - name: Pick the newest Xcode 27.x and unpack the unsigned app
+        run: |
+          scripts/ci-setup.sh
+          mkdir -p .build/xcode-dist
+          tar -xf "$RUNNER_TEMP/unsigned/unsigned.tar" -C .build/xcode-dist
 
       - name: Sign, notarize and verify the app, DMG and feed
         env:
