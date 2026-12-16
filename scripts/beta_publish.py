@@ -1,9 +1,10 @@
 """Validate a signed beta and publish it, and publish a tested beta again as the stable
-release. A beta publishes from a run on main that was requested or started by
-passing checks; a stable release only from a requested one.
+release. A beta publishes from a run on main that was requested, or from a push to main
+whose commit passed the checks in the merge queue; a stable release only from a requested one.
 
-`newest` prints the beta number testers are offered now (for scripts/beta-ship.sh), and
-`beta-version` the version the next beta of HEAD gets."""
+`newest` prints the beta number testers are offered now (for scripts/beta-ship.sh),
+`beta-version` the version the next beta of HEAD gets, and `queue-checked <commit>` whether the
+merge queue's checks passed on that commit (exit status)."""
 import base64
 from datetime import datetime, timezone
 import html
@@ -22,9 +23,10 @@ FEED = "beta/appcast.xml"
 SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 
 
-def gh(*args, payload=None):
+def gh(*args, payload=None, token=None):
+    env = dict(os.environ, GH_TOKEN=token) if token else None
     run = subprocess.run(["gh", *args], input=json.dumps(payload).encode() if payload else None,
-                         capture_output=True)
+                         capture_output=True, env=env)
     if run.returncode:
         sys.stderr.buffer.write(run.stderr)
         raise subprocess.CalledProcessError(run.returncode, run.args, run.stdout, run.stderr)
@@ -60,23 +62,27 @@ def require_requested_run():
         raise ValueError("Publishing requires a requested run on main")
 
 
-def beta_run():
-    """A request, or a push to main of this repository whose checks passed."""
+def queue_checked(commit, github=gh):
+    """Whether the checks passed in the merge queue on exactly this commit, which is the one
+    the queue then puts on main. The job's own token reads this repository's runs
+    (CHECKS_TOKEN), whatever token publishes."""
+    if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
+        return False
+    count = github("api", f"repos/minor-inventions/morse/actions/workflows/checks.yml/runs"
+                   f"?head_sha={commit}&event=merge_group&status=success", "--jq", ".total_count",
+                   token=os.getenv("CHECKS_TOKEN"))
+    return int(count.strip() or b"0") > 0
+
+
+def beta_run(github=gh):
+    """A request, or a push to main of this repository whose commit passed the merge queue."""
     event = os.getenv("GITHUB_EVENT_NAME")
     if not (os.getenv("GITHUB_REF") == "refs/heads/main"
             and os.getenv("GITHUB_REPOSITORY") == "minor-inventions/morse"):
         return False
     if event == "workflow_dispatch":
         return True
-    if event != "workflow_run":
-        return False
-    try:
-        run = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["workflow_run"]
-    except (KeyError, OSError, ValueError, TypeError):
-        return False
-    return (run.get("event") == "push" and run.get("conclusion") == "success"
-            and run.get("head_branch") == "main"
-            and (run.get("head_repository") or {}).get("full_name") == "minor-inventions/morse")
+    return event == "push" and queue_checked(os.getenv("GITHUB_SHA"), github)
 
 
 def beta_feed(github):
@@ -136,7 +142,7 @@ def beta_version(root=Path("."), stable=None):
 
 
 def publish(folder, version, build, github=gh):
-    if not beta_run():
+    if not beta_run(github):
         raise ValueError("Publishing requires a beta run on main")
     xml = validate(folder, version, build)
     sha = previous_sha(github, xml)
@@ -287,6 +293,9 @@ if __name__ == "__main__":
     if mode in ("newest", "beta-version"):
         print((newest() or "") if mode == "newest" else beta_version())
         sys.exit()
+    if mode == "queue-checked":
+        commit, = args
+        sys.exit(0 if queue_checked(commit) else 1)
     if mode in ("verify", "publish"):
         name, = args
         count = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], text=True).strip()

@@ -53,8 +53,10 @@ while read -r sha; do
 done < <(git rev-list --first-parent HEAD)
 [[ -n "$commit" ]] || fail "No commit on main has count $count"
 echo "  $commit"
-# A beta someone asked for doesn't wait for the checks; a stable release does.
-passed=$(gh api "repos/minor-inventions/morse/actions/workflows/checks.yml/runs?head_sha=$commit&event=push&status=success" --jq .total_count)
+# A beta someone asked for doesn't wait for the checks; a stable release does: in the merge
+# queue, or, for a commit from before it, on its push to main.
+passed=$(gh api "repos/minor-inventions/morse/actions/workflows/checks.yml/runs?head_sha=$commit&status=success" \
+    --jq '[.workflow_runs[] | select(.event == "merge_group" or .event == "push")] | length')
 [[ "$passed" =~ ^[1-9] ]] || fail "The checks never passed on $commit, the commit Morse $beta was built from. Release a beta whose commit passed them."
 if git rev-parse -q --verify "refs/tags/v$version" >/dev/null &&
     [[ "$(git rev-parse "v$version^{commit}")" != "$commit" ]]; then

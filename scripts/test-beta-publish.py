@@ -30,11 +30,15 @@ class Publication(unittest.TestCase):
         self.env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
                         GITHUB_REPOSITORY="minor-inventions/morse")
         self.calls = []
+        self.queue_runs = b"1"
 
     def run_beta(self, previous=None, stable="61", fail_upload=False, concurrent=None, released="0.3.6"):
         changed = False
-        def github(*args, payload=None):
+        def github(*args, payload=None, token=None):
             nonlocal changed
+            if "/actions/workflows/checks.yml/runs" in args[1]:
+                self.queue_query = (args[1], token)
+                return self.queue_runs
             self.calls.append(args)
             if args[0:2] == ("release", "download"):
                 return feed(stable, "", released)
@@ -66,29 +70,29 @@ class Publication(unittest.TestCase):
             self.assertEqual(self.calls[-2][:2], ("release", "create"))
             self.assertIn("PUT", self.calls[-1])
 
-    def checked_run(self, **changes):
-        run = dict(event="push", conclusion="success", head_branch="main",
-                   head_repository=dict(full_name="minor-inventions/morse"))
-        run.update(changes)
-        path = self.folder / "event.json"
-        path.write_text(json.dumps(dict(workflow_run=run)))
-        return {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_EVENT_PATH": str(path)}
+    def merged(self, commit="a" * 40):
+        return {"GITHUB_EVENT_NAME": "push", "GITHUB_SHA": commit, "CHECKS_TOKEN": "job-token"}
 
-    def test_a_request_or_checked_merge_publishes(self):
-        for env in [{"GITHUB_EVENT_NAME": "workflow_dispatch"}, self.checked_run()]:
+    def test_a_request_or_a_merge_the_queue_checked_publishes(self):
+        for env in [{"GITHUB_EVENT_NAME": "workflow_dispatch"}, self.merged()]:
             self.calls.clear()
             with patch.dict(self.env, env):
                 self.run_beta()
             self.assertEqual(self.calls[-2][:2], ("release", "create"))
+        url, token = self.queue_query
+        self.assertIn(f"head_sha={'a' * 40}&event=merge_group&status=success", url)
+        self.assertEqual(token, "job-token")
 
-    def test_only_passing_pushes_to_main_publish_after_checks(self):
-        for change in [dict(event="pull_request"), dict(conclusion="failure"), dict(conclusion="cancelled"),
-                       dict(head_branch="feature"), dict(head_repository=dict(full_name="fork/morse")),
-                       dict(head_repository=None)]:
-            with patch.dict(self.env, self.checked_run(**change)), self.assertRaises(ValueError):
-                self.run_beta()
-        with patch.dict(self.env, {"GITHUB_EVENT_NAME": "workflow_run"}), self.assertRaises(ValueError):
+    def test_only_merges_that_passed_the_queue_publish(self):
+        self.queue_runs = b"0"
+        with patch.dict(self.env, self.merged()), self.assertRaises(ValueError):
             self.run_beta()
+        self.queue_runs = b"1"
+        for env in [self.merged("not-a-commit"), self.merged(""), {"GITHUB_EVENT_NAME": "workflow_run"},
+                    dict(self.merged(), GITHUB_REF="refs/heads/feature"),
+                    dict(self.merged(), GITHUB_REPOSITORY="fork/morse")]:
+            with patch.dict(self.env, env), self.assertRaises(ValueError):
+                self.run_beta()
         self.assertFalse(self.calls)
 
     def test_newest_reads_the_feed_testers_see(self):
@@ -106,7 +110,8 @@ class Publication(unittest.TestCase):
                 ("0.5.0", ["v0.4.2"], "0.5.0"), ("0.4.0", ["v0.10.0", "v0.9.1"], "0.10.1")]:
             self.assertEqual(beta.next_version(marketing, tags), expected)
 
-    def test_pushes_and_wrong_refs_cannot_publish(self):
+    def test_other_events_and_wrong_refs_cannot_publish(self):
+        self.queue_runs = b"0"
         for key, value in [("GITHUB_EVENT_NAME", "push"), ("GITHUB_EVENT_NAME", "pull_request_target"),
                            ("GITHUB_EVENT_NAME", "pull_request"),
                            ("GITHUB_REF", "refs/heads/other"), ("GITHUB_REPOSITORY", "other/morse")]:
@@ -227,7 +232,7 @@ class Stable(unittest.TestCase):
         out = self.folder / "appcast.xml"
         release = release or dict(isDraft=False, isPrerelease=False, assets=[dict(name="Morse.dmg", size=3),
                                                                           dict(name="appcast.xml", size=9)])
-        def github(*args, payload=None):
+        def github(*args, payload=None, token=None):
             self.calls.append(args)
             if args[:3] == ("release", "view", "v0.4.0"):
                 if published is None:

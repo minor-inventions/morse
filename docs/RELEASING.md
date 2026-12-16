@@ -3,7 +3,7 @@
 Every release builds, signs and publishes on GitHub. No Mac, keychain or password is
 involved, and an agent can run both steps:
 
-- Every merge to `main` that changes the app ships a beta once its checks pass: GitHub's
+- Every merge to `main` that changes the app ships a beta (the merge queue checked it first): GitHub's
   hosted Mac builds it, signs it with Developer ID, notarizes it and publishes it. `just beta`
   ships one of `main` now.
 - `just stable 0.4.0-beta.N` publishes that exact beta DMG, unchanged, as the stable release.
@@ -40,11 +40,12 @@ image catches up. A new major Xcode means a new image label in the workflows.
 No workflow may use a self-hosted runner: the repository is public, and a fork's pull
 request could add a workflow that asks for one. `scripts/guards.sh` fails any that does.
 
-**Betas follow merges**. When the **Checks** workflow passes on a push to
-`main`, the **Morse beta** workflow starts. A quick Linux job (`scripts/beta-ship.sh`)
-skips it when a later commit on `main` also changes the app (that commit's checks ship it; if
-they fail, nothing ships until the next green merge, or `just beta`, which doesn't wait for
-checks; a stable release takes only a beta whose commit passed them), or when only docs,
+**Betas follow merges**. Every pull request merges through the merge queue, which runs the
+**Checks** on exactly the commit that lands on `main`. That push starts the **Morse beta**
+workflow. A quick Linux job ships nothing unless the queue's checks passed on that commit
+(`scripts/beta_publish.py queue-checked`), and it skips (`scripts/beta-ship.sh`) when a later
+commit on `main` also changes the app (that commit's beta ships it; `just beta` doesn't wait
+for checks, and a stable release takes only a beta whose commit passed them), or when only docs,
 research, skills, evals, `Tools/` or Markdown changed since the beta in
 `beta/appcast.xml`. Otherwise the run signs, submits the app and disk image to Apple for
 notarization, checks the stapled tickets, Gatekeeper, the update key, the feed signature and

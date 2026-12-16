@@ -23,7 +23,7 @@ check-host-setup host:
 
 # Build and publish a beta of main now, whatever changed: starts the Morse
 # beta workflow on GitHub's free Xcode 27 runner and prints its run's URL. About 20 minutes.
-# Merges that change the app ship a beta by themselves once their checks pass.
+# Merges that change the app ship a beta by themselves (the merge queue checked them).
 beta:
     @scripts/dispatch.sh beta.yml
 
