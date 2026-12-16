@@ -12,71 +12,11 @@ public protocol Assistant: Sendable {
     /// The answer, piece by piece as the model writes it. Ends when the model is done;
     /// throws `AssistantError`. Cancelling the task that reads it stops the request.
     func answer(_ question: Question) -> AsyncThrowingStream<String, any Error>
-    /// The answer as events: its text, and any tools it called. A brain whose adapter has
-    /// no tools only ever sends text.
-    func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error>
-}
-
-/// One round of tools inside an answer: what the brain wrote and called, and each call's
-/// result, in the same order, for the brain to read. Held in memory for the answer only.
-public struct ToolRound: Sendable, Equatable {
-    /// The brain's text before its calls, as it wrote it.
-    public var text: String
-    public var calls: [ToolCall]
-    /// What each call came to: results to answer from, or a short note ("Done.").
-    public var results: [String]
-
-    public init(text: String, calls: [ToolCall], results: [String]) {
-        self.text = text
-        self.calls = calls
-        self.results = results
-    }
-}
-
-/// What a brain sends while it answers.
-public enum AssistantEvent: Sendable, Equatable {
-    /// More of the spoken answer, tags and all.
-    case text(String)
-    /// A tool the brain called, whole: sent once its arguments are complete.
-    case toolCall(ToolCall)
-}
-
-/// A call the brain made to a tool: what to run and its arguments as the brain wrote them
-/// (JSON). Code checks them before anything runs. Never logged: arguments hold what was asked.
-public struct ToolCall: Sendable, Equatable {
-    /// The provider's id for the call, so a repeat can be recognized.
-    public var id: String
-    public var name: String
-    public var arguments: String
-
-    public init(id: String, name: String, arguments: String) {
-        self.id = id
-        self.name = name
-        self.arguments = arguments
-    }
-}
-
-extension Assistant {
-    /// Text only, for brains with no tools.
-    public func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error> {
-        let text = answer(question)
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    for try await piece in text { continuation.yield(.text(piece)) }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
 }
 
 /// One question for the assistant.
 public struct Question: Sendable, Equatable {
-    /// Only MorseControl sets this, on an empty, text-only question with no tools.
+    /// Only MorseControl sets this, on an empty, text-only question.
     package var controlInstructions: String?
 
     /// The conversation so far, oldest first; empty for a first question.
@@ -91,9 +31,6 @@ public struct Question: Sendable, Equatable {
     /// What this turn may offer the brain: the registered capabilities and the
     /// kind of brain. Which of them are available follows from `facts`.
     public var capabilities: Capabilities
-    /// The brain's tool calls earlier in this same answer and what came of them, sent back so
-    /// it can go on (a search's results). Nil for the first request of an answer.
-    public var round: ToolRound?
 
     public init(text: String, screen: Screen? = nil, capabilities: Capabilities = Capabilities()) {
         self.text = text
@@ -101,17 +38,11 @@ public struct Question: Sendable, Equatable {
         self.capabilities = capabilities
     }
 
-    /// What code knows about this turn: the brain, and whether a screen goes with it.
-    public var facts: TurnFacts { TurnFacts(cloud: capabilities.cloud, screen: screen != nil) }
-
-    /// The tools sent with this question: none today, as no capability is a tool.
-    public var tools: [ToolSpec] { capabilities.tools(facts) }
+    /// What code knows about this turn: whether a screen goes with it.
+    public var facts: TurnFacts { TurnFacts(screen: screen != nil) }
 
     /// The capabilities this question may use, in prompt order.
     public var available: [any Capability] { capabilities.available(facts) }
-
-    /// Whether the brain may use `id` for this question.
-    public func offers(_ id: String) -> Bool { capabilities.offers(id, facts) }
 }
 
 /// Why there's no answer. The pill or the voice says which, never what was asked.

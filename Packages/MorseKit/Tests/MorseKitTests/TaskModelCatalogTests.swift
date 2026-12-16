@@ -23,6 +23,16 @@ import Testing
         #expect(settings.items(for: .voice) == [.onDevice])
     }
 
+    @Test("Other providers… offers only what can be added for the task: nothing for speech or the voice")
+    func addable() {
+        let settings = ProviderFixture().providers
+        #expect(settings.addable(for: .speech).isEmpty)
+        #expect(settings.addable(for: .voice).isEmpty)
+        #expect(settings.addable(for: .cleanup).contains(.api(.openAI)))
+        #expect(settings.addable(for: .assistant).contains(.local))
+        #expect(!settings.addable(for: nil).contains(.onDevice))
+    }
+
     @Test("Plan defaults use the account’s available models, are scoped to text tasks and never commit a change")
     func planDefaults() async throws {
         let fixture = ProviderFixture()

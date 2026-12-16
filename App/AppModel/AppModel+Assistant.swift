@@ -56,7 +56,7 @@ extension AppModel {
         guard !assistant.spokenQuestionsOnly, let front = frontApp, !passwordShowing(fresh: false) else {
             return screen = nil
         }
-        scrollWatch.watch()
+        lookWatch = scrollWatch.watch()
         let pictures = assistant.seesPictures
         let selection = phase == .listening && start.asks
         let numbered = AppDefaults.shared.bool(forKey: Self.numberedPicturesKey)
@@ -111,13 +111,16 @@ extension AppModel {
         let spokenOnly = assistant.spokenQuestionsOnly
         // Keep the read cancellable until the matching speaker takes delivery.
         let looking = spokenOnly ? nil : screen
+        // The answer owns the look's scroll watch now: it ends with the marks.
+        let watch = lookWatch
+        lookWatch = nil
         phase = .looking
         keyMonitor.catchEscape(true)
         let answerTurn = joinConversation()
         let speaker = Speaker()
         marks?.clear()
         // What the brain may use: marks, unless it gets only spoken questions.
-        let capabilities = spokenOnly ? Capabilities() : .standard(cloud: assistant.brain == .cloud)
+        let capabilities = spokenOnly ? Capabilities() : .standard
         let released = released
         let app = frontName
         let bundleID = frontBundleID
@@ -134,6 +137,7 @@ extension AppModel {
             // Only for the turn that's still current: one stopped while looking draws nothing.
             guard !Task.isCancelled, self?.speaker === speaker, self?.conversation?.id == answerTurn.conversationID
             else {
+                self?.scrollWatch.stop(watch)
                 var stopped = AssistantTurn.Answer()
                 stopped.stopped = true
                 self?.answered(
@@ -145,10 +149,12 @@ extension AppModel {
             // A stopped answer carries its question into the next exchange.
             // If the screen became private while we waited, end the conversation instead.
             if self?.passwordShowing() == true || (seen?.sentPicture != nil && self?.assistant.seesPictures != true) {
+                self?.scrollWatch.stop(watch)
                 self?.stopAnswer(ending: true)
                 return
             }
-            let stage = look.flatMap { self?.markStage(for: $0) }
+            let stage = look.flatMap { self?.markStage(for: $0, watch: watch) }
+            if stage == nil { self?.scrollWatch.stop(watch) }
             self?.marks = stage
             let asked =
                 self?.conversation?.question(question, screen: seen, capabilities: capabilities)
@@ -246,7 +252,8 @@ extension AppModel {
         let log = log
         loadingVoice = Task { [weak self] in
             do {
-                let voice = try await LocalVoices.load(pick)
+                // Kokoro is the only voice on this Mac (`LocalVoice`).
+                let voice = try await KokoroVoice.load()
                 _ = try? await voice.speak("Morse is ready to answer your questions.")
                 self?.localVoice = (voice, pick)
             } catch {

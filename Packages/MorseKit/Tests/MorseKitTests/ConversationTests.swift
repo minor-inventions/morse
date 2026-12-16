@@ -110,6 +110,26 @@ private final class StallingOutput: AudioOutput {
         #expect(!conversation.question("And now?", screen: other, capabilities: Capabilities()).screenUnchanged)
     }
 
+    @Test("A chart can change while the window's text stays the same")
+    func changingChart() {
+        var conversation = Conversation(at: 0)
+        var chart = Screen(app: "Charts", picture: Data([1]))
+        let turn = conversation.beginTurn()
+        _ = conversation.question("Sales?", screen: chart, capabilities: Capabilities())
+        var answer = AssistantTurn.Answer()
+        answer.heard = "Ten units."
+        conversation.add("Sales?", answer, at: 1, from: turn)
+        chart.picture = Data([2])
+        let changed = conversation.question("And now?", screen: chart, capabilities: Capabilities())
+        #expect(AssistantPrompt.picture(changed) == Data([2]))
+        #expect(!changed.screenUnchanged)
+        let repeated = conversation.question("Sure?", screen: chart, capabilities: Capabilities())
+        #expect(repeated.screenUnchanged)
+        #expect(AssistantPrompt.picture(repeated) == nil)
+        chart.picture = nil
+        #expect(!conversation.question("Which chart?", screen: chart, capabilities: Capabilities()).screenUnchanged)
+    }
+
     @Test("Idle five minutes or twenty exchanges ends it")
     func ends() {
         var conversation = Conversation(at: 0)
@@ -125,7 +145,7 @@ private final class StallingOutput: AudioOutput {
 
 @Suite struct ConversationPromptTests {
     private let history = [
-        Exchange(question: "What's a fridge?", answer: "[[board flow \"Fridge\"]] [[node c \"Compressor\"]] It cools."),
+        Exchange(question: "What's a fridge?", answer: "A compressor squeezes the gas. It cools."),
         Exchange(question: "And the coils?", answer: "They let heat out."),
     ]
 

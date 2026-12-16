@@ -59,35 +59,25 @@ public enum ScreenReader {
         }
     }
 
-    public static func currentWindow(_ front: FrontApp?) -> Window? {
-        guard let pid = front?.pid, let element = focusedWindow(pid: pid) else { return nil }
-        return Window(pid: pid, element: element)
-    }
-
     public struct Observation: Sendable {
         public var screen: Screen
         public let window: Window
-        /// A selection can displace the last real label in the provider copy.
-        /// Step checks compare the unmodified Accessibility observations.
-        public let observedElements: [Screen.Element]
     }
 
     /// Walk the front window breadth-first up to the time, element and character limits.
     /// Run off the main thread. Without Accessibility or a matching window this returns nil.
-    /// Bind the screen to the actual AX handle we walked. Looking up the window
-    /// again when speech ends could silently bind a guide to a different document.
+    /// Bind the screen to the actual AX handle we walked: looking up the window again when
+    /// speech ends could silently draw marks on a different document.
     public static func observe(
-        _ front: FrontApp, deadline limit: Duration = Screen.Limits.walk, includeSelection: Bool = false,
-        matching expected: Window? = nil
+        _ front: FrontApp, deadline limit: Duration = Screen.Limits.walk, includeSelection: Bool = false
     ) -> Observation? {
-        // Morse's own review can contain source, diagnostics and unsent notes.
+        // Never Morse's own windows.
         guard let pid = front.pid, pid != getpid(), AXIsProcessTrusted() else { return nil }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.05)
         guard let window = element(app, kAXFocusedWindowAttribute) ?? element(app, kAXMainWindowAttribute) else {
             return nil
         }
-        if let expected, expected.pid != pid || !expected.matches(window) { return nil }
         let ends = ContinuousClock.now.advanced(by: limit)
         var screen = Screen(app: front.name, title: string(window, kAXTitleAttribute), window: frame(of: window))
         if includeSelection, ContinuousClock.now < ends { screen.selection = selection(in: app, window: window) }
@@ -117,8 +107,7 @@ public enum ScreenReader {
             if !secure { queue += children(of: element) }
         }
         let limited = screen.limited()
-        return Observation(
-            screen: limited, window: Window(pid: pid, element: window), observedElements: limited.elements)
+        return Observation(screen: limited, window: Window(pid: pid, element: window))
     }
 
     /// The label of a non-secure element, or nil for one that only holds others.

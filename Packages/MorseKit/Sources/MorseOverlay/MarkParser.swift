@@ -36,17 +36,10 @@ public struct MarkParser: Sendable {
     /// Marks read, valid or not: for the logs, as counts.
     public private(set) var dropped = 0
 
-    /// Reads a tag's inside into a mark, or nil when it isn't one. The assistant passes its
-    /// registered show capabilities' readers (`ShowCapabilities.read`).
-    private let read: @Sendable (String) -> Piece?
+    public init() {}
 
-    /// `read`: by default marks.
-    public init(read: @escaping @Sendable (String) -> Piece? = MarkParser.marks) {
-        self.read = read
-    }
-
-    /// A mark.
-    @Sendable public static func marks(_ inside: String) -> Piece? {
+    /// Reads a tag's inside into a mark, or nil when it isn't one.
+    public static func marks(_ inside: String) -> Piece? {
         Mark(parsing: inside).map(Piece.mark)
     }
 
@@ -94,7 +87,7 @@ public struct MarkParser: Sendable {
                 case .closing(let inside):
                     if character == "]" {
                         state = .text
-                        if let piece = read(inside) {
+                        if let piece = Self.marks(inside) {
                             flush()
                             pieces.append(piece)
                         } else {

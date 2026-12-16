@@ -203,6 +203,8 @@ final class AppModel {
     /// the assistant key.
     let askPointer = AskPointer()
     var screen: Task<ScreenReader.Observation?, Never>?
+    /// `screen`'s scroll watch, until an answer takes the look.
+    var lookWatch: ScrollWatch.Token?
     /// The active answer or local notice. Its speaker identifies callbacks from this playback.
     var activeAnswer: (speaker: Speaker, task: Task<Void, Never>)?
     var speaker: Speaker? { activeAnswer?.speaker }

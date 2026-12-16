@@ -2,8 +2,7 @@ import CoreGraphics
 import MorseCore
 
 /// The drawing stage of the assistant: what `AssistantTurn` tells as the answer is spoken.
-/// v2 points at the real screen (`MarkStage`); v3's whiteboard is another `Drawing`, or
-/// another `Canvas` behind this one.
+/// It points at the real screen (`MarkStage`).
 @MainActor
 public protocol Drawing: AnyObject, Sendable {
     /// A sentence started playing: these are its marks, already checked (`Placement`).
@@ -39,8 +38,9 @@ public final class MarkStage: Drawing {
     /// False once the screen mustn't be drawn on: a password field or password manager
     /// came to the front.
     private let allowed: @MainActor () -> Bool
-    /// Only a mark that passed every check may move an explanation out of its way.
-    public var onTarget: (@MainActor (CGRect) -> Void)?
+    /// Called once, when no mark of this answer can show any more: they left after speaking,
+    /// were stopped, or were taken away for good (`invalidate`).
+    public var onDone: (@MainActor () -> Void)?
     private let linger: Duration
     private let sleeper: any Sleeper
     private var leaving: Task<Void, Never>?
@@ -49,8 +49,8 @@ public final class MarkStage: Drawing {
     private let check: Duration
     /// Speaking has ended: a mark still on its way is drawn, then leaves on time too.
     private var spoken = false
-    private var holding = false
     private var invalidated = false
+    private var isDone = false
     private var original: Placed?
     private var shownAt: CGRect?
     /// What's on screen now, for tests.
@@ -73,7 +73,7 @@ public final class MarkStage: Drawing {
     public func show(_ marks: [Placement.Result]) {
         guard !invalidated, !marks.isEmpty else { return }
         leaving?.cancel()
-        guard allowed() else { return clear() }
+        guard allowed() else { return takeDown() }
         if marks.contains(.clear), !shown.isEmpty {
             shown = []
             canvas.fade()
@@ -88,7 +88,7 @@ public final class MarkStage: Drawing {
             watch()
             break
         }
-        if !replaced, !shown.isEmpty { clear() }
+        if !replaced, !shown.isEmpty { takeDown() }
         // Speaking already ended: whatever is up still leaves on time.
         if spoken { finish() }
     }
@@ -103,7 +103,7 @@ public final class MarkStage: Drawing {
             while !Task.isCancelled {
                 try? await sleeper.sleep(for: every)
                 guard !Task.isCancelled, let self, !self.shown.isEmpty else { break }
-                guard self.allowed() else { return self.clear() }
+                guard self.allowed() else { return self.takeDown() }
                 self.followWindow()
             }
             if !Task.isCancelled { self?.watching = nil }
@@ -113,7 +113,7 @@ public final class MarkStage: Drawing {
     private func followWindow() {
         guard let original, window != nil else { return }
         let now = windowNow()
-        if shownAt != now, !draw(original, at: now) { clear() }
+        if shownAt != now, !draw(original, at: now) { takeDown() }
     }
 
     /// Always compare against the capture, even when resizing a point at a time.
@@ -126,15 +126,8 @@ public final class MarkStage: Drawing {
         placed.rect = next
         shownAt = now
         shown = [placed]
-        onTarget?(next)
         canvas.draw(shown)
         return true
-    }
-
-    /// Give the user time to act on a guide. Privacy checks keep running.
-    public func hold() {
-        holding = true
-        leaving?.cancel()
     }
 
     /// Scrolling changes coordinates inside the window without moving the window.
@@ -147,7 +140,7 @@ public final class MarkStage: Drawing {
     public func finish() {
         spoken = true
         leaving?.cancel()
-        guard !holding, !shown.isEmpty else { return }
+        guard !shown.isEmpty else { return done() }
         let linger = linger
         let sleeper = sleeper
         leaving = Task { [weak self] in
@@ -155,10 +148,28 @@ public final class MarkStage: Drawing {
             guard !Task.isCancelled, let self else { return }
             self.shown = []
             self.canvas.fade()
+            self.done()
         }
     }
 
     public func clear() {
+        erase()
+        done()
+    }
+
+    /// A mark that mustn't stay goes; after speaking ended, nothing more will come.
+    private func takeDown() {
+        erase()
+        if spoken { done() }
+    }
+
+    private func done() {
+        guard !isDone else { return }
+        isDone = true
+        onDone?()
+    }
+
+    private func erase() {
         leaving?.cancel()
         leaving = nil
         watching?.cancel()

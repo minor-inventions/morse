@@ -1,5 +1,5 @@
 /// Morse's motion durations in seconds (reviewed with `review-animations`). The
-/// pill, companion, marks and board take their timings from these. Window navigation and anything a
+/// pill, companion and marks take their timings from these. Window navigation and anything a
 /// key starts don't animate at all.
 public enum MotionDuration {
     /// The old face in a crossfade: always quicker than the new one's entry.
@@ -12,7 +12,7 @@ public enum MotionDuration {
     public static let enter = 0.2
     /// A shape changing in place, or a stroke drawing on.
     public static let move = 0.25
-    /// The pill landing after a paste, the board growing to fit.
+    /// The pill landing after a paste.
     public static let settle = 0.3
     /// Reduce Motion: a fade in, and out.
     public static let reducedIn = 0.15

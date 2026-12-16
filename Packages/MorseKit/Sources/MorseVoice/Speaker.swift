@@ -25,27 +25,13 @@ extension AudioOutput {
     }
 }
 
-/// An engine Morse's voice can play through instead of its own. Given the voice's sample
-/// rate, returns the running engine, its player and the player's format.
-public typealias VoiceRoute =
-    @Sendable (Double) throws -> (
-        engine: AVAudioEngine, player: AVAudioPlayerNode, format: AVAudioFormat
-    )
-
-/// Plays sentences one after another through an `AVAudioEngine`, the voice's only route
-/// out. Opens no microphone: its own engine's input is never touched. Built for one answer
-/// and thrown away after it. Given a `VoiceRoute`, it plays through that engine instead, and
-/// stopping stops only its own sound.
+/// Plays sentences one after another through its own `AVAudioEngine`, the voice's only route
+/// out. Opens no microphone: the engine's input is never touched. Built for one answer and
+/// thrown away after it.
 @MainActor
 public final class Speaker: AudioOutput {
-    private var engine = AVAudioEngine()
-    private var player = AVAudioPlayerNode()
-    /// Playing through `route`'s engine, which isn't ours to stop.
-    private var shared = false
-    private let route: VoiceRoute?
-    /// Done once `route`'s engine has started or failed to: the first sentence waits for it,
-    /// so the whole answer goes out one way.
-    private let ready: Task<Bool, Never>?
+    private let engine = AVAudioEngine()
+    private let player = AVAudioPlayerNode()
     private var format: AVAudioFormat?
     /// Sentences queued and not yet played.
     private var queued = 0
@@ -59,21 +45,14 @@ public final class Speaker: AudioOutput {
         guard let current, !muted else { return 0 }
         let time = current.start.duration(to: .now).components
         let seconds = Double(time.seconds) + Double(time.attoseconds) / 1e18
-        return current.audio.playbackLoudness(at: seconds) * player.volume
+        return current.audio.playbackLoudness(at: seconds)
     }
     private var stopped = false
     /// `muted`: plays at zero volume, for timing the whole path without a sound.
     private let muted: Bool
 
-    public nonisolated init(muted: Bool = false, through route: VoiceRoute? = nil, ready: Task<Bool, Never>? = nil) {
+    public nonisolated init(muted: Bool = false) {
         self.muted = muted
-        self.route = route
-        self.ready = ready
-    }
-
-    /// Someone may be talking over the answer: a third of the volume, or back.
-    public func duck(_ on: Bool) {
-        player.volume = on ? 1.0 / 3 : 1
     }
 
     public func play(_ audio: SpokenAudio) async throws {
@@ -82,8 +61,6 @@ public final class Speaker: AudioOutput {
 
     public func play(_ audio: SpokenAudio, started: @escaping @Sendable () -> Void) async throws {
         guard !stopped, !audio.samples.isEmpty else { return }
-        if format == nil, let ready { _ = await ready.value }
-        guard !stopped else { return }
         let format = try start(at: audio.sampleRate)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(audio.samples.count))
         else { return }
@@ -107,14 +84,13 @@ public final class Speaker: AudioOutput {
     /// Waits for everything queued to play, then lets the audio device go.
     public func drain() async {
         if queued > 0, !stopped { await withCheckedContinuation { waiting.append($0) } }
-        if queued == 0, !shared { engine.stop() }
+        if queued == 0 { engine.stop() }
     }
 
     public func stop() async {
         stopped = true
         player.stop()
-        player.volume = 1
-        if !shared { engine.stop() }
+        engine.stop()
         queued = 0
         current = nil
         starts = []
@@ -125,13 +101,6 @@ public final class Speaker: AudioOutput {
     /// main mixer, which converts to the output device's format.
     private func start(at sampleRate: Double) throws -> AVAudioFormat {
         if let format, format.sampleRate == sampleRate, engine.isRunning { return format }
-        if let route, format == nil || shared, let route = try? route(sampleRate) {
-            // The shared engine is already running; only the player is ours. Until it is,
-            // this answer plays through its own engine.
-            (engine, player, format, shared) = (route.engine, route.player, route.format, true)
-            player.volume = muted ? 0 : 1
-            return route.format
-        }
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
             throw CocoaError(.featureUnsupported)
         }

@@ -143,7 +143,7 @@ extension AppModel {
         released = .now
         if start.asks {
             // A late circle or a move during the final pause changes the question.
-            screen = askPointer.focused(screen, final: true)
+            screen = askPointer.focused(screen)
         }
         let job = ReleasedTake(self)
         let trace = job.trace
@@ -159,8 +159,12 @@ extension AppModel {
                 recording = Recording(
                     take: job, samples: Audio.trimmingQuietEnd(heard), interrupted: true, levels: nil)
             } else {
+                // A question keeps a soft last word that dictation's trim would cut.
                 let samples =
-                    trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard, keepingThrough: 0) } : heard
+                    trimQuiet
+                    ? trace.measure("trim") {
+                        dictating ? Audio.trimmingQuietEnd(heard) : Audio.trimmingQuietQuestionEnd(heard)
+                    } : heard
                 recording = Recording(
                     take: job, samples: samples, interrupted: false, levels: TakeLevels(heard))
             }

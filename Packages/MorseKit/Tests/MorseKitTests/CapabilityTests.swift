@@ -9,8 +9,8 @@ import Testing
 @testable import MorseOverlay
 
 /// The capability registry:
-/// each module's prompt, tag names and reader agree, and the prompt is built in a fixed order
-/// from what's available.
+/// each module's prompt, tag names and the parser agree, and the prompt is built in a fixed
+/// order from what's available.
 @Suite struct CapabilityTests {
     /// A tag of each name that its module reads.
     static let samples: [String: String] = [
@@ -21,7 +21,7 @@ import Testing
 
     @Test("Each module's prompt teaches exactly the tags it reads")
     func promptMatchesGrammar() {
-        let facts = TurnFacts(cloud: true)
+        let facts = TurnFacts()
         for capability in ShowCapabilities.all {
             let prompt = capability.prompt(facts)
             let taught = Set(prompt.matches(of: /\[\[([a-z]+)/).map { String($0.1) })
@@ -36,25 +36,15 @@ import Testing
         #expect(Set(names) == Set(Self.samples.keys))
         for capability in ShowCapabilities.all {
             for (name, sample) in Self.samples {
-                let read = capability.read(sample) != nil
+                let read = MarkParser.marks(sample) != nil
                 #expect(read == capability.names.contains(name), "\(capability.id) reading \(name)")
             }
         }
     }
 
-    @Test("The registry reads every tag as the parser's own reader did")
-    func sameReader() {
-        for sample in Self.samples.values + ["nonsense here", "circle", #"board pie "x""#, "step 0", "pass"] {
-            #expect(ShowCapabilities.read(sample) == MarkParser.marks(sample), "\(sample)")
-        }
-    }
-
-    @Test("A brain on this Mac and a cloud brain both get marks")
+    @Test("Every brain gets marks")
     func availability() {
-        let local = Question(text: "q", capabilities: .standard(cloud: false))
-        let cloud = Question(text: "q", capabilities: .standard(cloud: true))
-        #expect(local.available.map(\.id) == ["marks"])
-        #expect(cloud.available.map(\.id) == ["marks"])
+        #expect(Question(text: "q", capabilities: .standard).available.map(\.id) == ["marks"])
         #expect(Question(text: "q").available.isEmpty)
         #expect(AssistantPrompt.instructions(Question(text: "q")) == AssistantPrompt.core)
     }
@@ -62,19 +52,15 @@ import Testing
     @Test("The prompt starts with the core and the always-on sections, the same with or without a screen")
     func stablePrefix() {
         let screen = Screen(app: "Safari", title: "Pricing", elements: [])
-        for cloud in [false, true] {
-            let bare = AssistantPrompt.instructions(Question(text: "q", capabilities: .standard(cloud: cloud)))
-            let seen = AssistantPrompt.instructions(
-                Question(text: "q", screen: screen, capabilities: .standard(cloud: cloud)))
-            #expect(bare == seen)
-            #expect(bare.hasPrefix(AssistantPrompt.core + "\n\n" + MarksCapability.section))
-        }
+        let bare = AssistantPrompt.instructions(Question(text: "q", capabilities: .standard))
+        let seen = AssistantPrompt.instructions(Question(text: "q", screen: screen, capabilities: .standard))
+        #expect(bare == seen)
+        #expect(bare.hasPrefix(AssistantPrompt.core + "\n\n" + MarksCapability.section))
     }
 
-    @Test("Two registries are the same when they hold the same modules for the same brain")
+    @Test("Two registries are the same when they hold the same modules")
     func equality() {
-        #expect(Capabilities.standard(cloud: true) == .standard(cloud: true))
-        #expect(Capabilities.standard(cloud: true) != .standard(cloud: false))
-        #expect(Capabilities.standard(cloud: true) != Capabilities(cloud: true))
+        #expect(Capabilities.standard == .standard)
+        #expect(Capabilities.standard != Capabilities())
     }
 }

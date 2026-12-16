@@ -7,6 +7,29 @@ import Testing
 @Suite struct ProviderSettingsTests {
     private let test = ProviderFixture()
 
+    @Test("Saving a key on the suggested port configures only that preset and leaves cleanup off")
+    func setupOneServer() throws {
+        let fixture = ProviderFixture()
+        try fixture.providers.saveKey("fixture", for: .api(.ollama))
+        let next = fixture.reopen()
+        #expect(next.configured == [.api(.ollama)])
+        #expect(!next.cleanup.enabled)
+    }
+
+    @Test("A loopback port or an optional key on one server does not configure a second server")
+    func optionalServers() throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        let address = settings.cleanup.address(for: .ollama)
+        try #require(settings.selectCleanup(.ollama, model: "local", address: address))
+        #expect(settings.configured == [.api(.ollama)])
+        #expect(settings.usedFor(.api(.lmStudio)).isEmpty)
+        try settings.saveKey("test", for: .api(.ollama))
+        #expect(settings.configured == [.api(.ollama)])
+        #expect(settings.usedFor(.api(.lmStudio)).isEmpty)
+        #expect(fixture.reopen().configured == [.api(.ollama)])
+    }
+
     @Test("Adding and browsing leave the conversation alone. A switch publishes one complete destination.")
     func independentChoices() throws {
         let settings = test.reopen(

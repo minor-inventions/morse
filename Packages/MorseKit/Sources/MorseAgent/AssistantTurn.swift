@@ -146,9 +146,7 @@ public struct AssistantTurn: Sendable {
         }
         defer { answer.withLock { $0.droppedMarks += cutter.dropped } }
         do {
-            // No tools are offered, so the brain sends only text.
-            for try await event in assistant.events(question) {
-                guard case .text(let piece) = event else { continue }
+            for try await piece in assistant.answer(question) {
                 raw.add(piece)
                 let first = answer.withLock { answer in
                     guard answer.firstText == nil, !piece.isEmpty else { return false }

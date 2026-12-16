@@ -142,7 +142,7 @@ chat bubble follow the reply. The rim lights up blue unless you use
 **Reduce transparency** or **Increase contrast**.
 In hands-free mode, hover to reveal **Finish**.
 Click the pill or tap your shortcut again to finish.
-Press Esc to end the conversation.
+While Morse is answering, Esc stops the answer and ends its conversation.
 
 ## Providers and cleanup
 
@@ -210,7 +210,7 @@ names what it's pointing at ("the Export button", "Permission denied") and Morse
 itself, in what Accessibility lists and in text it reads off the picture on your Mac; if
 it can't be sure, it draws nothing. The marks never take a click or a key, and they're
 never drawn near a password field. ⌥⇧Space stops
-it and listens for your next question. Esc ends the conversation.
+it and listens for your next question. Esc stops an answer and ends its conversation.
 
 **Point while you ask.** Select a line of text or hold ⌥⇧Space and trace a circle with
 the mouse while you ask “Why is this total $52?” You can also rest the pointer on a
@@ -323,8 +323,6 @@ checkbox starts off for each request. **Run & plan** approves a step and
 requests another observation after it succeeds. **Next & plan** confirms a
 result the app couldn't verify. A new picture for a follow-up requires one
 of these choices. Your provider's charges and retention rules can apply.
-
-Control design and privacy
 
 ## Privacy
 

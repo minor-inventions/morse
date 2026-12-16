@@ -72,7 +72,7 @@ the user has looked.
 - One mark per sentence. A new one replaces the last (the old one leaves as the new one
   enters).
 - Marks normally leave 3 s after Morse stops speaking. Scrolling or clicking clears stale
-  ink. Esc ends the conversation.
+  ink. Esc stops an active answer and ends its conversation.
 - An intentional loop during an Ask takes priority over selected text, then
   the resting pointer.
 - Before each one, Morse reads the window's frame again: moved, the mark moves with it;

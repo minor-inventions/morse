@@ -65,8 +65,8 @@ is private to Savi.
   `Look.hitTarget` (22), `.help(…)` and an accessibility label.
 - **Motion**: enter 200 ms, exit 150, a crossfade's old face 100, shape changes 250 on the
   drawer curve, settle 300; nothing in the window animates on navigation. The values live
-  in `MorseCore/MotionDuration.swift`. The pill, `MarkMotion`, `BoardMotion` and the
-  Control companion use them. App views reach them through `Look.Motion`.
+  in `MorseCore/MotionDuration.swift`. The pill, `MarkMotion` and the Control
+  companion use them. App views reach them through `Look.Motion`.
 
 ## Feedback and overlays
 

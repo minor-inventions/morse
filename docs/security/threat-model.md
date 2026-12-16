@@ -112,7 +112,7 @@ Text going into a password field (or said under secure input) is the exception: 
 stays, and the clipboard from before goes back
 (`Packages/MorseKit/Sources/MorseInsert/ClipboardRestore.swift`).
 
-History’s Copy and Copy Brief, and recovery after a microphone interruption, use the
+History’s Copy, and recovery after a microphone interruption, use the
 same transient, Mac-only clipboard. An interrupted dictation replaces the previous
 clipboard only if Morse recovers ordinary text. It never goes to automatic paste,
 cleanup or history. A new recording can't start until the previous one has pasted

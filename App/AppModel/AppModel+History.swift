@@ -27,9 +27,7 @@ extension AppModel {
             } else {
                 try history.clear()
             }
-            // The assistant's turn timings, which earlier versions kept beside history.
-            try? FileManager.default.removeItem(
-                at: URL.applicationSupportDirectory.appendingPathComponent("Morse/turns.jsonl"))
+            try history.clearOldTimings()
             historyClearFailures = 0
             log.info("history cleared")
         } catch {

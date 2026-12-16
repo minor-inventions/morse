@@ -7,6 +7,7 @@ import MorseVoice
 /// sentence of the first word written after it: the model puts each mark just before the
 /// words it goes with. Marks after the last word join the sentence still being written,
 /// or, if it was already sent to the voice, come out as an empty sentence, drawn after it.
+/// Code blocks are taken out before anything else (`CodeFences`).
 public struct MarkedSentences: Sendable {
     public struct Sentence: Sendable, Equatable {
         /// What the voice says. Empty only for marks left at the very end.
@@ -19,8 +20,8 @@ public struct MarkedSentences: Sendable {
         }
     }
 
-    /// Knows the tags of every registered show capability.
-    private var parser = MarkParser(read: ShowCapabilities.read)
+    private var fences = CodeFences()
+    private var parser = MarkParser()
     private var cutter: Sentences
     /// Marks read, waiting for the next word.
     private var waiting: [Mark] = []
@@ -37,12 +38,13 @@ public struct MarkedSentences: Sendable {
 
     /// More of the answer. Returns the sentences it finished.
     public mutating func add(_ chunk: String) -> [Sentence] {
-        take(parser.add(chunk))
+        take(parser.add(fences.add(chunk)))
     }
 
     /// The answer is over: what's left.
     public mutating func finish() -> [Sentence] {
-        var done = take(parser.finish())
+        var done = take(parser.add(fences.finish()))
+        done += take(parser.finish())
         current += waiting
         waiting = []
         if let rest = cutter.finish() {

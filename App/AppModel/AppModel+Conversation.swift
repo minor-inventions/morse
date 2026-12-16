@@ -46,9 +46,11 @@ extension AppModel {
         followUp = nil
     }
 
-    /// Over: forgotten.
+    /// Over: forgotten, and its marks go (which ends their scroll watch).
     func endConversation(_ why: Conversation.End) {
         closeWindow()
+        marks?.clear()
+        marks = nil
         guard let open = conversation else { return }
         conversation = nil
         // A reason and a count only.

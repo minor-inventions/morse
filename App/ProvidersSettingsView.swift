@@ -191,7 +191,7 @@ struct AddProvider: View {
     private var navigation: SettingsNavigation { MainWindow.settings }
 
     var body: some View {
-        let items = model.providers.all.filter(eligible)
+        let items = model.providers.addable(for: task)
         let accounts = items.filter { !$0.isServer }
         let servers = items.filter(\.isServer)
         if !accounts.isEmpty { section("Accounts", accounts) }
@@ -199,12 +199,6 @@ struct AddProvider: View {
             section("Optional servers", servers)
             Text("Local models work without a separate server.").settingsNote()
         }
-    }
-
-    private func eligible(_ item: ProviderItem) -> Bool {
-        if case .chatGPT(.some) = item { return false }
-        if let task, !item.supports(task) { return false }
-        return item != .onDevice
     }
 
     private func section(_ title: String, _ items: [ProviderItem]) -> some View {

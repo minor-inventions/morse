@@ -29,7 +29,7 @@ struct AssistantModelField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x16) {
             Label {
-                Text(task == .voice ? "Voice" : task.rawValue + " model").font(Look.groupLabel)
+                Text(task.rawValue + " model").font(Look.groupLabel)
             } icon: {
                 ProviderMark(item: item)
             }

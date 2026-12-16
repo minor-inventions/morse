@@ -9,17 +9,6 @@ import Testing
 @testable import MorseModels
 @testable import MorseOverlay
 
-private struct ScriptedEvents: Assistant {
-    let name = "Fake"
-    let stream: AsyncThrowingStream<AssistantEvent, any Error>
-
-    func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error> { stream }
-    func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
-        Issue.record("Expected the turn to read events")
-        return AsyncThrowingStream { $0.finish() }
-    }
-}
-
 /// Writes one sentence and the start of the next, then waits (up to 10 s) for the first one
 /// to be played before writing the rest.
 private final class HeldBackAssistant: Assistant {

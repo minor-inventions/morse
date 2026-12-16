@@ -61,6 +61,16 @@ extension ProviderItem {
 }
 
 extension ProviderSettings {
+    /// What **Other providers…** offers for `task` (every task when nil): accounts and
+    /// servers that can be added, never Local or an account already signed in.
+    public func addable(for task: ProviderTask?) -> [ProviderItem] {
+        all.filter { item in
+            if case .chatGPT(.some) = item { return false }
+            if let task, !item.supports(task) { return false }
+            return item != .onDevice
+        }
+    }
+
     /// Local is permanent. ChatGPT has a single entry point until there's an account.
     /// Editable server presets only appear here after setup.
     public var visibleProviders: [ProviderItem] {

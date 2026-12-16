@@ -65,7 +65,8 @@ public final class ProviderSettings {
     public let cleanup: CleanupSettings
     public var credentialRevision: Int { assistant.keysChanged + assistant.profileRevision }
     public internal(set) var catalogs: [ProviderConnection: [ProviderModel]] = [:]
-    var issues: [ProviderItem: ProviderIssue] = [:]
+    /// A problem to show beside a provider: "Model unavailable", "Server unavailable".
+    var issues: [ProviderItem: String] = [:]
     let defaults: UserDefaults
     private var rejected: Set<String> = []
     var requests: [ProviderItem: UUID] = [:]
@@ -134,13 +135,13 @@ public final class ProviderSettings {
         if let key = account(item), rejected.contains(key) { return "Key rejected" }
         if case .chatGPT(let id?) = item {
             switch profile(.chatGPT(id))?.status {
-            case nil, .signedOut, .denied: return ProviderIssue.signIn.message
+            case nil, .signedOut, .denied: return "Sign in again"
             case .limited: return "Plan limit reached"
             case .needsPermission: return "Enable plan access"
             case .ready: break
             }
         }
-        if checkingAssistant, let issue = issues[item] { return issue.message }
+        if checkingAssistant, let issue = issues[item] { return issue }
         if case .api(let provider) = item, provider.editableAddress, cleanup.enabled,
             cleanup.provider == provider, cleanup.server == nil
         {
@@ -195,10 +196,10 @@ public final class ProviderSettings {
             if let selected = assistant.selection, selected.connection.requiresCatalog {
                 catalogs[selected.connection]?.removeAll { $0.id == selected.modelID }
             }
-            issues[item] = .other("Model unavailable")
+            issues[item] = "Model unavailable"
         }
         if item == .local && (error == .unreachable || error == .offline) {
-            issues[item] = .other("Server unavailable")
+            issues[item] = "Server unavailable"
         }
     }
 
@@ -281,7 +282,7 @@ public final class ProviderSettings {
                 && assistant.connection == source && !assistant.cloudModel.isEmpty
                 && !list.contains { $0.id == assistant.cloudModel }
             if removed { assistant.cloudModel = "" }
-            issues[item] = removed ? .other("Model unavailable") : nil
+            issues[item] = removed ? "Model unavailable" : nil
             checkCleanupCatalog(source, list: list)
         } catch {
             guard !Task.isCancelled, requests[item] == token, !(error is CancellationError) else {
@@ -290,7 +291,7 @@ public final class ProviderSettings {
             guard connection(item) == source else { throw error }
             switch error {
             case AssistantError.badKey: rejectKey(item)
-            default: issues[item] = .other(item == .local ? "Server unavailable" : "Can’t check right now")
+            default: issues[item] = item == .local ? "Server unavailable" : "Can’t check right now"
             }
             throw error
         }
@@ -303,5 +304,21 @@ public final class ProviderSettings {
         issues[source.item] = nil
         if let slot = source.slot { cleanup.credentialChanged(slot) }
         if profile.status == .signedOut, cleanup.source == source.item { cleanup.enabled = false }
+    }
+}
+
+extension ProviderSettings {
+    public var configured: [ProviderItem] {
+        all.filter { item in
+            if item == .local { return assistant.hasLocalChoice }
+            if item == .onDevice || item == .chatGPT(nil) { return false }
+            if case .chatGPT = item { return true }
+            if case .api(let provider) = item, provider.editableAddress {
+                // Keys are scoped to a host. An optional localhost key doesn't
+                // mean every suggested port on that host is configured.
+                return cleanup.hasServer(provider)
+            }
+            return hasKey(item) || !usedFor(item).isEmpty
+        }
     }
 }

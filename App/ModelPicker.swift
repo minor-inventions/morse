@@ -35,7 +35,8 @@ struct ModelPicker: View {
                 }
             }
         }
-        if task != .speech {
+        // Only where something can be added: today, cleanup and the assistant.
+        if !settings.addable(for: task).isEmpty {
             Button("Other providers…") { navigation.push(.add(task)) }.settingsLink()
         }
         if task == .assistant {

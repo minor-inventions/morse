@@ -12,22 +12,13 @@ import Testing
     static let folder = morseRepository.appendingPathComponent("evals/assistant")
     static let recording = ProcessInfo.processInfo.environment["MORSE_RECORD_GOLDEN"] == "1"
 
-    /// What every kind of turn is told today, by name.
-    static func prompts() -> [(String, String)] {
-        [
-            ("local", AssistantPrompt.prompt(Question(text: "", capabilities: .standard(cloud: false)))),
-            ("cloud", AssistantPrompt.prompt(Question(text: "", capabilities: .standard(cloud: true)))),
-        ]
-    }
-
-    @Test("Each kind of turn is told the same bytes as recorded")
-    func samePrompts() throws {
-        for (name, prompt) in Self.prompts() {
-            let file = Self.folder.appendingPathComponent("prompt-\(name).txt")
-            if Self.recording { try prompt.write(to: file, atomically: true, encoding: .utf8) }
-            let before = try String(contentsOf: file, encoding: .utf8)
-            #expect(prompt == before, "prompt-\(name).txt")
-        }
+    @Test("Every turn is told the same bytes as recorded")
+    func samePrompt() throws {
+        let prompt = AssistantPrompt.prompt(Question(text: "", capabilities: .standard))
+        let file = Self.folder.appendingPathComponent("prompt.txt")
+        if Self.recording { try prompt.write(to: file, atomically: true, encoding: .utf8) }
+        let before = try String(contentsOf: file, encoding: .utf8)
+        #expect(prompt == before, "prompt.txt")
     }
 
     struct Reply: Decodable {

@@ -15,10 +15,10 @@ extension AppModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard let self, !Task.isCancelled, phase == .listening, var end = dictationEnd else { return }
-                let action = end.heard(
+                let over = end.heard(
                     loudness: recorder.loudness(lastSeconds: 0.1), at: ProcessInfo.processInfo.systemUptime)
                 dictationEnd = end
-                if action == .finish { return endOnPause() }
+                if over { return endOnPause() }
             }
         }
     }

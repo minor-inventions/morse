@@ -127,7 +127,8 @@ extension AppModel {
 extension AppModel {
     /// Escape, silence and failed takes must release the detached read and its result.
     func discardLook() {
-        if screen != nil { scrollWatch.stop() }
+        scrollWatch.stop(lookWatch)
+        lookWatch = nil
         screen?.cancel()
         screen = nil
     }

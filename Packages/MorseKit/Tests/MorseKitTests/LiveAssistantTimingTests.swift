@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 @testable import MorseModels
 
 /// Does the brain's prompt cache, and what does it save on the first word? Morse's real
-/// request (the prompt and tools the registry builds, a screen's text and a mock window's
+/// request (the prompt the registry builds, a screen's text and a mock window's
 /// picture, made-up questions) sent through the adapters' own bodies, against the real
 /// provider with the key saved in Settings or OPENAI_API_KEY / ANTHROPIC_API_KEY.
 /// Interleaved: as built, then the same with a unique line at the very start of the system
@@ -61,7 +61,7 @@ struct LiveAssistantTimingTests {
     static func question(_ index: Int, picture: Data) -> Question {
         Question(
             text: questions[index % questions.count], screen: screen(picture, variant: index),
-            capabilities: Capabilities.standard(cloud: true))
+            capabilities: Capabilities.standard)
     }
 
     @Test func openAI() async throws {

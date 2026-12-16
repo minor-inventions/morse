@@ -49,6 +49,21 @@ import Testing
         #expect(test.reopen().assistant.localVoice == .kokoro)
     }
 
+    @Test(
+        "A saved CLI brain or the Fish Audio voice, both gone, reopens off, even with an OpenAI key",
+        arguments: ["codex", "claudeCode", "antigravity", "paused.codex"])
+    func legacyBrain(_ saved: String) throws {
+        try test.providers.saveKey("sk-openai", for: .api(.openAI))
+        test.defaults.set(saved, forKey: "assistantBrain")
+        test.defaults.set(saved.replacingOccurrences(of: "paused.", with: ""), forKey: "assistantCloud")
+        test.defaults.set("fishAudio", forKey: "assistantVoice")
+        let reopened = test.reopen().assistant
+        #expect(reopened.brain == .off && !reopened.isOn)
+        #expect(reopened.pausedSelection == nil)
+        #expect(reopened.cloud == .openAI)
+        #expect(reopened.localVoice == .kokoro)
+    }
+
     @Test("OpenAI uses the key cleanup already saved for OpenAI: one key, one Keychain item")
     func sharesCleanupKey() throws {
         test.providers.cleanup.provider = .openAI

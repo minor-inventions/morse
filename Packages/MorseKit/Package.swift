@@ -8,7 +8,7 @@ import PackageDescription
 // Shared services know nothing about any feature: they use only other shared services.
 let services = [
     // Basics every layer uses: logs, traces, clocks, audio sizes. Some feature parts still
-    // live here until they move out: dictation's words and text rules, the assistant's timing.
+    // live here until they move out: dictation's words and text rules.
     "MorseCore",
     "MorseAudio",  // The mic, recording and playing audio.
     "MorseSpeech",  // Speech engines and downloaded local models: one copy, shared.
