@@ -88,8 +88,8 @@ public struct PauseDictation: Sendable {
         guard let first = right.first, !right.allSatisfy(\.isWhitespace) else { return nil }
         if left.isEmpty { return right }
         guard left.last == ".", first.isUppercase else { return nil }
-        let before = left.split(whereSeparator: \.isWhitespace).map { SpokenEdges.bare(String($0)) }
-        let after = right.split(whereSeparator: \.isWhitespace).map { SpokenEdges.bare(String($0)) }
+        let before = left.split(whereSeparator: \.isWhitespace).map { SpokenWord.bare(String($0)) }
+        let after = right.split(whereSeparator: \.isWhitespace).map { SpokenWord.bare(String($0)) }
         for length in 1...min(before.count, after.count) {
             if before.suffix(length).elementsEqual(after.prefix(length)) { return nil }
         }

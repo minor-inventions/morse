@@ -172,7 +172,6 @@ private let pause = [Float](repeating: 0.001, count: 9600)
         }
         #expect(trial() == nil)
         #expect(trial(tapped: false, stop: true) == nil)
-        #expect(trial(.wake, long: true, stop: true) == nil)
         #expect(trial(.assistantKey, long: true, stop: true) == nil)
         #expect(trial(secret: true, long: true, stop: true) == nil)
         #expect(trial(speech: FixedSpeech(text: "Never early"), long: true, stop: true) == nil)

@@ -5,7 +5,7 @@ import Testing
 @testable import MorseAudio
 @testable import MorseCore
 @testable import MorseSpeech
-@testable import MorseWake
+@testable import MorseTurnTaking
 
 /// Morse cancels its own echo with an on-Mac model in conversations on speakers.
 /// Recorded clips only:

@@ -41,15 +41,12 @@ stands; update it in the PR that changes it.
   past questions and answers. Dictionary holds custom spellings and spoken fixes.
   [Pause transcription, a spoken stop and overlapping takes](development.md#local-dictation-trials)
   are off by default.
-- **Wake word:** decided and built in the app behind a test switch, off by
-  default (`MorseWake`), on LiveKit's stock "hey Jarvis" model until "hey Morse" is
-  trained with Savi's LiveKit account. Ships to testers only after his voice test passes.
+- **Wake word:** dropped on 2026-12-16; Morse is push-to-talk (`.out-of-scope/wake-word.md`).
 - **Stage 2, show me, v1 (speak):** built, off until a brain is picked in Settings →
-  Assistant. ⌥⇧Space (changeable) or the wake phrase asks about the front
-  window (the wake phrase only asks); the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
+  Assistant. ⌥⇧Space (changeable) asks about the front
+  window; the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
   Kokoro or Phonon on this Mac (Apple's voice until it downloads), or by Fish Audio with the user's own key (Kokoro
-  takes over if it fails). Not yet: lowering other apps' sound while Morse talks
-  on speakers (it happens only under Apple's canceller).
+  takes over if it fails). Not yet: lowering other apps' sound while Morse talks.
 - **Assistant model selection** keeps a connection and model ID
   together. In the main window, Settings lists models by task and previews a provider’s
   recommended defaults. Local offers Apple Intelligence for cleanup and downloadable
@@ -71,12 +68,12 @@ stands; update it in the PR that changes it.
   approve a one-file edit, undo it and compare local test runs. `just checkout-demo`
   exercises the regression case offline.
 - **Stage 2, conversations:** built. Questions one after another share the last six
-  exchanges in memory; with the wake word on, the mic listens 8 s after each answer for a
-  follow-up, and a closer, a new app or the window passing ends it; the key or the wake word
-  over an answer stops it and listens; the board and page stay up while it lasts
-  (`Conversation`, `FollowUp`, `Closers`), with Apple's echo canceller for the length of a
-  conversation and voice barge-in (`Duplex`, `BargeIn`): with headphones, and on speakers
-  while the canceller runs, dipping first (Savi, 2026-12-09).
+  exchanges in memory; the assistant's key within 8 s of an answer continues the
+  conversation, and a closer, a new app or the window passing ends it; the key over an
+  answer stops it and listens; the board and page stay up while it lasts (`Conversation`,
+  `FollowUp`, `Closers`). Voice follow-ups, voice barge-in and the echo canceller ran only on
+  the wake word's open mic, so the app no longer uses them; their parts (`BargeIn`,
+  `FollowUp`'s voice rules, `Duplex`, `LocalVqeCanceller`) are still in MorseKit, unwired.
 - **Stage 2, show me, v3 (draw):** built. Beyond marks, Morse draws a picture of its own in a
   glass panel sized to fit, light or dark with the system: a board for a
   brain on this Mac, and for a cloud brain a canvas page it writes in HTML and SVG, by
@@ -97,10 +94,10 @@ stands; update it in the PR that changes it.
   model suggestions and sharing a picture each need a user choice (ADR 0086 covers the
   helper).
   Dictation and Ask have no access to this session.
-- **Echo cancelling on speakers:** built. In a conversation on speakers, LocalVQE (a 5.3 MB
-  model run on this Mac, downloaded the first time) takes Morse's own voice out of the mic
-  in place of Apple's canceller; headphones keep Apple's (`CancelledMic`).
-- **Assistant speed:** a woken question goes to a cloud brain in the pause where Smart Turn
+- **Echo cancelling on speakers:** built in MorseKit (LocalVQE, a 5.3 MB model run on this
+  Mac, in place of Apple's canceller; `CancelledMic`), but unused since the wake word went:
+  it ran only on the wake word's open mic.
+- **Assistant speed:** a hands-free question goes to a cloud brain in the pause where Smart Turn
   heard it finished, about 0.3 s before the turn ends, and is dropped if the user talks on.
   On by default since 2026-12-10 (`assistantEarlyQuestions` turns it off). Each answer's step timings, never words, are kept on the Mac while history is, for
   `just turn-times`.

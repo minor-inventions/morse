@@ -81,7 +81,7 @@ import Testing
         standard.supply("first", for: 1)
         #expect(standard.next() == "first")
         #expect(standard.begin(.dictationKey) == nil)
-        for start: Route.Start in [.assistantKey, .wake] {
+        for start: Route.Start in [.assistantKey] {
             var takes = TakeQueue<String>(overlap: true)
             _ = takes.begin(.dictationKey)
             takes.release(1, as: .dictationKey)

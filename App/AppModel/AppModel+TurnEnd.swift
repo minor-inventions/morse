@@ -8,129 +8,19 @@ import MorseModels
 import MorseOverlay
 import MorsePipeline
 import MorseShell
-import MorseWake
+import MorseTurnTaking
 
-/// The wake word: the
-/// assistant's, and only while a model is picked.
-/// Say it and a question
-/// starts as if the assistant's key were tapped; it ends once Smart Turn hears it finished,
-/// on a 2 s pause, or on the key, the pill or Esc as hands-free always has.
+/// The end of a hands-free question (the assistant's key tapped): it ends once Smart Turn
+/// hears it finished, on a 2 s pause, or on the key, the pill or Esc.
 extension AppModel {
-    /// Preferences key for the setting.
-    static let wakeKey = "wakeWord"
-    /// Preferences key for the test switch that shows the setting, until Savi's voice test
-    /// passes (fewer than 1 in 10 missed, fewer than one false wake a day):
-    /// `defaults write fyi.savi.morse wakeWordTesting -bool YES`, then relaunch.
-    static let wakeTestingKey = "wakeWordTesting"
-
-    /// Starts or stops listening to match the setting. `asking`: the user just turned it
-    /// on, so macOS may ask for the mic. Never asked at launch.
-    func useWakeWord(asking: Bool) {
-        guard !control.visible else { return stopWakeWord() }
-        let wanted =
-            wakeWord && wakeTesting && assistant.isOn && !AppDefaults.snapshotting && speechModels.engine != nil
-        guard wanted else { return stopWakeWord() }
-        // A key dictation has its own mic: start after it, not alongside (`dictationEnded`).
-        guard wakeListener != nil || phase != .listening else { return }
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized:
-            break
-        case .notDetermined where asking:
-            Task { [weak self] in
-                guard await AVCaptureDevice.requestAccess(for: .audio) else { return }
-                self?.useWakeWord(asking: false)
-            }
-            return
-        default:
-            return
-        }
-        if turnDetector == nil {
-            // Best effort: without it, woken turns end on the 2 s rule.
-            turnDetector = try? SmartTurn()
-        }
-        if wakeListener == nil {
-            do {
-                let model = WakeModel.bundled
-                wakeListener = WakeListener(
-                    detector: try LiveKitDetector(model), threshold: model.threshold,
-                    onWake: { [weak self] wake in Task { @MainActor in self?.heard(wake) } })
-            } catch {
-                log.error("wake word model didn't load: \(error.localizedDescription, privacy: .public)")
-                return
-            }
-        }
-        let listener = wakeListener
-        audio.async { [weak self] in
-            do {
-                try listener?.start()
-            } catch {
-                let message = error.localizedDescription
-                Task { @MainActor in self?.fail(.micWontStart, detail: message) }
-            }
-        }
-    }
-
-    func stopWakeWord() {
-        guard let listener = wakeListener else { return }
-        wakeListener = nil
-        audio.async { listener.stop() }
-    }
-
-    /// The phrase was heard: start a question the way a tap of the assistant's key does. Said
-    /// over an answer, it stops the answer and listens for the next question.
-    func heard(_ wake: Wake) {
-        guard assistant.isOn, wakeListener != nil, !control.visible else { return }
-        // Morse's own voice saying the phrase: not the user.
-        if phase == .answering, SelfWake.isOwn(playing: playing, phrase: WakeModel.bundled.phrase) {
-            log.info("wake word: ignored, Morse was saying it")
-            wakeListener?.resume()
-            return
-        }
-        // Over an answer: stop it and listen for the next question of the conversation.
-        if phase == .looking || phase == .answering { stopAnswer() }
-        guard phase == .idle || phase == .problem, !dictateTrigger.isListening, !askTrigger.isListening else {
-            wakeListener?.resume()
-            return
-        }
-        pendingWake = wake
-        playWakeTone()
-        handle(.wake)
-        if phase != .listening {
-            pendingWake = nil
-            wakeListener?.resume()
-        }
-    }
-
-    /// For `listen(front:)`: where the recording comes from when the wake word's listener has
-    /// the mic. After a wake, a moment before it, so words said straight after the phrase
-    /// are kept; after the key, from now. Nil when the listener isn't on.
-    func wakeSource() -> (any AudioSource)? {
-        woke = pendingWake
-        pendingWake = nil
-        guard let listener = wakeListener, listener.isListening else { return nil }
-        if let followUp = followUpSource(listener) { return followUp }
-        guard let woke else { return listener.handOff(from: mach_absolute_time()) }
-        let back = UInt64(AVAudioTime.hostTime(forSeconds: WakeListener.preRoll))
-        watchEnding(background: woke.background)
-        return listener.handOff(from: woke.at > back ? woke.at - back : 0)
-    }
-
-    /// What this take cuts off its own text: the wake phrase.
-    var spokenEdges: SpokenEdges? {
-        guard woke != nil else { return nil }
-        return SpokenEdges(phrase: WakeModel.bundled.phrase)
-    }
-
-    /// Every 100 ms while a question listens hands-free (woken, or the assistant's key
-    /// tapped): how loud the last slice was, for `DictationEnd`, which asks Smart Turn at each
-    /// pause. `background`: the room's level before the wake phrase; 0 after a key.
-    func watchEnding(background: Float) {
+    /// Every 100 ms while a question listens hands-free (the assistant's key tapped): how
+    /// loud the last slice was, for `DictationEnd`, which asks Smart Turn at each pause.
+    func watchEnding() {
         ending?.cancel()
         ahead = nil
         // Only with an assistant to ask: the model's quick end is for questions.
         dictationEnd = DictationEnd(
-            started: ProcessInfo.processInfo.systemUptime, background: background,
-            judging: assistant.isOn && turnDetector != nil)
+            started: ProcessInfo.processInfo.systemUptime, judging: assistant.isOn && turnDetector != nil)
         let recorder = recorder
         ending = Task { [weak self] in
             while !Task.isCancelled {
@@ -144,9 +34,7 @@ extension AppModel {
                 switch action {
                 case .finish: return endOnPause()
                 case .judge(let pause, let seconds): judge(pause: pause, seconds: seconds)
-                // "Done" ended dictation, and every woken take now asks; the
-                // screen read and warm-up already started at the wake.
-                case .check, .peek, nil: break
+                case nil: break
                 }
             }
         }
@@ -173,7 +61,7 @@ extension AppModel {
             else { return }
             let question = heard != nil && start.asks
             // Smart Turn hears the sound; the words can still say it isn't over ("… and um").
-            let open = heard.map { OpenEnd.open(spokenEdges?.apply(to: $0) ?? $0) } ?? true
+            let open = heard.map { OpenEnd.open($0) } ?? true
             // Scores and times only.
             log.debug(
                 "turn end: \(finished, format: .fixed(precision: 2), privacy: .public) after \(Int((TurnTimeline.now - started) * 1000), privacy: .public) ms, question \(question, privacy: .public), open \(open, privacy: .public)"
@@ -198,7 +86,7 @@ extension AppModel {
         guard takes.canPrepareQuestion, speculation == nil, conversation == nil, let pipeline = pipeline() else {
             return
         }
-        let said = pipeline.heard(heard, place: place, edges: spokenEdges)
+        let said = pipeline.heard(heard, place: place)
         guard let question = Routing(start: start).claim(said), !question.isEmpty, !passwordShowing(),
             let model = try? assistant.makeAssistant()
         else { return }
@@ -258,12 +146,11 @@ extension AppModel {
         handle(.ended)
     }
 
-    /// The dictation's recording is over, however it ended. Call after its `recorder.stop`
-    /// is queued on `audio`, so a listener turned on meanwhile opens the mic after it closes.
+    /// The dictation's recording is over, however it ended: stop watching for its end, and
+    /// let go of a switched take's original key if its feature was turned off meanwhile.
     func dictationEnded() {
         stopWatchingEnding()
         if taking == .ask, !start.asks, !assistant.isOn { useAskKeys() }
         if taking == .dictate, start.asks, !dictationEnabled { useDictationKeys() }
-        if wakeListener == nil { useWakeWord(asking: false) }
     }
 }

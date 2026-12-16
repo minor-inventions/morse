@@ -4,9 +4,7 @@ import MorseCore
 import MorseModels
 import MorseOverlay
 
-/// One spoken conversation with the assistant,
-/// from the wake or the
-/// key to its end: each question and what the user heard of its answer, the board and page
+/// One spoken conversation with the assistant, from the key to its end: each question and what the user heard of its answer, the board and page
 /// left up, and how loud the user was. In memory only: never written to disk or logged (logs
 /// get counts). Local history keeps working on its own.
 public struct Conversation: Identifiable, Sendable {

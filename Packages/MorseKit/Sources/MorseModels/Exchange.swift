@@ -16,16 +16,15 @@ public struct Exchange: Sendable, Equatable {
 }
 
 extension AssistantPrompt {
-    /// What the brain is told about a conversation: earlier turns, speech that
-    /// wasn't for it, and never saying the wake phrase, which would stop Morse's own answer.
+    /// What the brain is told about a conversation: earlier turns, and speech that wasn't
+    /// for it.
     public static let conversation = """
         Earlier messages are the same spoken conversation: the user may follow up on what you \
         said or drew, and an answer marked (interrupted) was cut off where the user stopped \
         hearing it. When a board from an earlier answer is still up, add to it with the same \
         ids, or open a new board to replace it. If the user's words plainly aren't meant for \
         you, such as talking to someone else or reading aloud, reply with only [[pass]] and \
-        Morse will stay quiet. Never say the name the user wakes you with, or a greeting to \
-        it: call it the wake phrase.
+        Morse will stay quiet.
         """
 
     /// The system prompt for this question: `instructions`, then the conversation's rules.

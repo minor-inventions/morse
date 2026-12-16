@@ -29,7 +29,7 @@ public enum Action: String, CaseIterable, Codable, Sendable {
 }
 
 /// The shortcuts registered with macOS. Disabling a feature releases its keys
-/// without overwriting either saved layout. A wake or pill click also needs permission.
+/// without overwriting either saved layout. A pill click also needs permission.
 public struct ListeningKeys: Sendable {
     public let dictation: KeyBindings
     public let ask: KeyBindings

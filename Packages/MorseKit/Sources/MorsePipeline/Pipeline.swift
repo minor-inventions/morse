@@ -185,7 +185,7 @@ public struct Pipeline: Sendable {
     }
 
     /// What the speech model hears in `samples` with `context`'s words: `run`'s transcribing
-    /// step alone. A woken take can be transcribed this way in the pause, while Morse
+    /// step alone. A hands-free take can be transcribed this way in the pause, while Morse
     /// decides whether the user is done, and `run` takes the result as `transcript`.
     /// The pause is only 0.2 s old then, so 0.3 s of silence is added: Parakeet's last word
     /// and its punctuation want some quiet after them. With it, the eval sets' sentences had
@@ -197,11 +197,10 @@ public struct Pipeline: Sendable {
 
     /// What `run` does with a transcript before any handoff or text stage: the engine's own
     /// way of writing made Morse's ("2 minutes" → "two minutes", so every later stage sees
-    /// what Parakeet would have written), then the spoken edges cut. A handoff decided early,
-    /// in the pause, from this text is the one `run` would make from the same transcript.
-    public func heard(_ said: String, place: Place, edges: SpokenEdges?) -> String {
-        let styled = speech.style.rules.isEmpty ? said : speech.style.apply(said, in: place).text
-        return edges?.apply(to: styled) ?? styled
+    /// what Parakeet would have written). A handoff decided early, in the pause, from this
+    /// text is the one `run` would make from the same transcript.
+    public func heard(_ said: String, place: Place) -> String {
+        speech.style.rules.isEmpty ? said : speech.style.apply(said, in: place).text
     }
 
     /// Seconds of silence after a transcript made in a pause.
@@ -209,25 +208,24 @@ public struct Pipeline: Sendable {
 
     /// Runs without preparation. The matcher is built on demand when the text stage needs it.
     public func run(
-        _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil, edges: SpokenEdges? = nil,
+        _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil,
         handoff: (any Handoff)? = nil, transcript: String? = nil,
         cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         try await run(
-            samples, prepared: PreparedContext(context), mode: mode, trace: trace, edges: edges,
+            samples, prepared: PreparedContext(context), mode: mode, trace: trace,
             handoff: handoff, transcript: transcript, cleaningStarted: cleaningStarted)
     }
 
     /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
     /// gets a span for each stage.
     /// `cleaningStarted` is called once, as the text goes to the cleanup model.
-    /// `edges`: what a wake-word dictation cuts off its own text, before any other stage.
     /// `handoff`: whether the take may be used for something else; a claimed take comes back as
     /// `.handedOff`, straight after transcribing, and goes through no text stage and no cleanup.
     /// `transcript`: what `transcribe(_:context:)` already heard in these samples (all their
     /// speech, less some quiet at the end), used in place of transcribing them again.
     public func run(
-        _ samples: [Float], prepared: PreparedContext, mode: Mode, trace: Trace? = nil, edges: SpokenEdges? = nil,
+        _ samples: [Float], prepared: PreparedContext, mode: Mode, trace: Trace? = nil,
         handoff: (any Handoff)? = nil, transcript: String? = nil,
         cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
@@ -257,7 +255,7 @@ public struct Pipeline: Sendable {
         } else {
             said = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
         }
-        let heard = self.heard(said, place: context.place, edges: edges)
+        let heard = self.heard(said, place: context.place)
         if let claimed = handoff?.claim(heard) {
             let outcome: Outcome = claimed.isEmpty ? .skip(.noWords) : .handedOff(claimed)
             return Dictation(outcome: outcome, took: started.duration(to: .now))

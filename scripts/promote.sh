@@ -68,35 +68,15 @@ read -r dmg_sig min_macos < <(python3 scripts/beta_publish.py check-beta "$work/
 [[ -n "$min_macos" ]] || fail "The beta's feed doesn't match Morse $beta"
 dmg="$work/beta/Morse.dmg"
 
-# Only Sparkle's tools, at the pinned version: a package that depends on nothing else, so
-# this needs no Xcode project and none of the app's other packages. SwiftPM checks the
-# download against Sparkle's published checksum; the revision must match our pin.
 step "Fetching Sparkle's tools"
-pin() {
-    python3 -I -c 'import json,sys; print(next(p["state"][sys.argv[2]] for p in json.load(open(sys.argv[1]))["pins"] if p["identity"] == "sparkle"))' "$@"
-}
-sparkle_version=$(pin Packages/MorseKit/Package.resolved version)
-# Not named "sparkle": SwiftPM names the root package after its folder, and it would clash.
-mkdir "$work/sparkle-tools"
-cat > "$work/sparkle-tools/Package.swift" <<EOF
-// swift-tools-version:5.9
-import PackageDescription
-let package = Package(name: "SparkleTools", dependencies: [
-    .package(url: "https://github.com/sparkle-project/Sparkle", exact: "$sparkle_version"),
-])
-EOF
-swift package --package-path "$work/sparkle-tools" resolve >/dev/null
-[[ "$(pin "$work/sparkle-tools/Package.resolved" revision)" == "$(pin Packages/MorseKit/Package.resolved revision)" ]] ||
-    fail "Sparkle $sparkle_version isn't the revision Package.resolved pins"
-sparkle_bin="$work/sparkle-tools/.build/artifacts/sparkle/Sparkle/bin"
-[[ -x "$sparkle_bin/sign_update" ]] || fail "Sparkle's tools are missing from $sparkle_bin"
+. scripts/beta-signing.sh
+fetch_sparkle_tools
 
 step "Checking the update key"
 public_key=$(sed -n 's/^ *MORSE_UPDATE_PUBLIC_KEY: *"\(.*\)"$/\1/p' project.yml)
 (umask 077; printf '%s' "$key" > "$work/sparkle.key")
 unset key
 key_args=(--ed-key-file "$work/sparkle.key")
-. scripts/beta-signing.sh
 check_beta_key
 
 step "Checking the DMG"

@@ -18,31 +18,14 @@ public enum Route: Sendable, Equatable {
         case dictationKey
         /// The assistant key (⌥⇧Space by default): always the assistant.
         case assistantKey
-        /// The wake word: always the assistant.
-        case wake
 
         /// Whether it starts a question.
         public var asks: Bool { self != .dictationKey }
     }
 
-    /// A habit word before a question ("Hey Jarvis, ask …"): dropped, never needed.
-    public static let askWord = "ask"
-
-    /// `heard`: the transcript with the wake phrase already cut (`SpokenEdges`).
+    /// `heard`: the transcript.
     public static func decide(start: Start, heard: String) -> Route {
-        guard start.asks else { return .dictate(heard) }
-        return .ask(dropping(askWord, from: heard) ?? heard)
-    }
-
-    /// `text` without `word` as its first word (any case, with its comma), and the next
-    /// word capitalized; nil when `text` doesn't start with it.
-    static func dropping(_ word: String, from text: String) -> String? {
-        var words = text.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard let first = words.first, SpokenEdges.bare(first) == word else { return nil }
-        words.removeFirst()
-        var rest = words.joined(separator: " ")
-        if let initial = rest.first, initial.isLowercase { rest = initial.uppercased() + rest.dropFirst() }
-        return rest
+        start.asks ? .ask(heard) : .dictate(heard)
     }
 }
 

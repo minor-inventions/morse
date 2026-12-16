@@ -18,9 +18,8 @@ The assistant release hold stays in place.
 
 Ask about the screen, get a spoken answer. Off until a brain is picked in Settings. In
 phases, all built: v1 speaks, v2 points, v3 draws a board or, for cloud brains, a canvas
-page. Questions one after another are a conversation, with
-follow-ups and talking over an answer. The wake word only asks, and stays behind
-a test switch until Savi's voice test passes. The first actions
+page. Questions one after another are a conversation: the assistant's key continues it.
+Morse dropped the wake word on 2026-12-16: it uses push-to-talk. The first actions
 (open an app, set a timer, search the web) are built but off behind a hidden switch until a
 brain passes the must-not-act evals.
 

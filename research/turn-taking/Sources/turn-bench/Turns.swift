@@ -3,13 +3,12 @@ import MorseAgent
 import MorseCore
 import MorseModels
 import MorsePipeline
-import MorseShell
 import MorseSpeech
+import MorseTurnTaking
 import MorseVoice
-import MorseWake
 
 // `turn-bench turns`: a whole turn, stage by stage, before and after each change. Real:
-// the wake word, `DictationEnd`, Smart Turn, Parakeet, `Route`, the sentence cutter,
+// `DictationEnd`, Smart Turn, Parakeet, the sentence cutter,
 // Kokoro and the speaker (muted). Stand-ins, from measured numbers: the brain (first
 // token after `TURN_TTFT` ms on a warm connection, then `TURN_CPS` characters a second),
 // the cold connection's extra (`turn-bench connect`), and the look at the screen
@@ -49,7 +48,7 @@ enum Change: Int, CaseIterable, CustomStringConvertible {
         case .today: "Today"
         case .model: "+ end-of-turn model"
         case .ahead: "+ transcript made in the pause"
-        case .early: "+ look and warm up once \"ask\" is heard"
+        case .early: "+ look and warm up at the key"
         case .clause: "+ speak the first clause"
         case .speculative: "+ send at the judged pause (speculative)"
         }
@@ -70,36 +69,32 @@ func turns(voices: [String]) async throws {
     print(
         "stand-ins: first token \(Int(ttft * 1000)) ms warm, cold connection +\(Int(coldExtra * 1000)) ms, \(Int(charsPerSecond)) characters/s, screen \(Int(screenRead * 1000)) ms; ending \(ending)"
     )
-    let detector = try LiveKitDetector(.bundled)
     let speech = try await ParakeetSpeech.load(.standard)
     let judge = Judge(try SmartTurn(), speech: speech)
     guard KokoroVoice.isDownloaded else { fatalError("Kokoro isn't on this Mac; turn-bench never downloads it") }
     let kokoro = try await KokoroVoice.load()
     _ = try await kokoro.speak("Warming up.")
-    let edges = SpokenEdges(phrase: WakeModel.bundled.phrase)
     let clips = try finishedClips(voices: voices)
     var spoken: [String: Double] = [:]
     var table: [Change: [Stages]] = [:]
     var lastSpeechToEnd: [Change: [Double]] = [:]
-    var misrouted = 0
     var voiceTimes: [Double] = []
     var speakerTimes: [Double] = []
     var ids: [String] = []
     for (n, clip) in clips.enumerated() {
-        guard let wake = try detector.wakes(in: clip.samples, threshold: 0.5, step: rate / 10).first else { continue }
-        let recordingStart = max(0, wake - Int(1.5 * Double(rate)))
+        let recordingStart = keyTap
         let answer = answers[n % answers.count]
         func cut(_ from: Int, _ to: Int) -> [Float] { Array(clip.samples[from..<min(to, clip.samples.count)]) }
         // Real transcription times, once per clip.
-        let today = try await listen(clip.samples, wake: wake, key: "t\(n)", ending: .today, judge: nil)
-        let quick = try await listen(clip.samples, wake: wake, key: "q\(n)", ending: ending, judge: judge)
+        let today = try await listen(clip.samples, start: keyTap, key: "t\(n)", ending: .today, judge: nil)
+        let quick = try await listen(clip.samples, start: keyTap, key: "q\(n)", ending: ending, judge: judge)
         func transcribe(_ samples: [Float]) async throws -> (String, Double) {
             let started = ContinuousClock.now
             let text = try await speech.transcribe(samples)
             return (text, Double(started.duration(to: .now).milliseconds) / 1000)
         }
         let atEnd = { (end: Double) in Audio.trimmingQuietEnd(cut(recordingStart, Int(end * Double(rate)))) }
-        let (todayText, todayTook) = try await transcribe(atEnd(today.end))
+        let (_, todayTook) = try await transcribe(atEnd(today.end))
         let (_, quickTook) = try await transcribe(atEnd(quick.end))
         var aheadReady: Double?
         if let judged = quick.pauseJudged {
@@ -107,16 +102,6 @@ func turns(voices: [String]) async throws {
                 cut(recordingStart, Int(judged * Double(rate)))
                     + [Float](repeating: 0, count: Int(Pipeline.pausePadding * Double(rate))))
             aheadReady = judged + took
-        }
-        var peekReady: Double?
-        if let peek = quick.peek {
-            let (text, took) = try await transcribe(cut(recordingStart, Int(peek * Double(rate))))
-            if case .ask = Route.decide(start: .wake, heard: edges.apply(to: text)) {
-                peekReady = peek + took
-            }
-        }
-        if case .dictate = Route.decide(start: .wake, heard: edges.apply(to: todayText)) {
-            misrouted += 1
         }
         for change in Change.allCases {
             let heard = change == .today ? today : quick
@@ -129,7 +114,7 @@ func turns(voices: [String]) async throws {
             }
             s.routed = s.transcribed
             let early = change.rawValue >= Change.early.rawValue
-            let lookStart = early ? min(peekReady ?? s.routed, aheadReady ?? s.routed) : s.routed
+            let lookStart = early ? heard.start : s.routed
             s.screen = lookStart + screenRead
             s.sent = max(s.routed, s.screen)
             if change == .speculative, let judged = heard.judgedFinished, let aheadReady {
@@ -182,7 +167,7 @@ func turns(voices: [String]) async throws {
     print(
         "Kokoro, first piece: median \(Int(median(voiceTimes) * 1000)) ms; speaker opened: median \(Int(median(speakerTimes) * 1000)) ms"
     )
-    print("clips: \(clips.count); today's transcript routed to dictation instead of a question: \(misrouted)")
+    print("clips: \(clips.count)")
     print(turnsHeader)
     var rows: [[String: Any]] = []
     var previous: Double?

@@ -25,8 +25,10 @@ just run
 
 The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
 and an unsigned app build, as three jobs at once; a pull request that changes docs alone
-skips the tests and the build, and every push to main runs them all. Nothing runs before a
-push. `just test` gives quick feedback while you
+skips the tests and the build. A push to main skips what the pull request it merged already
+passed on the same files (an up-to-date pull request merged as one commit), and the tests and
+build when it changes only docs on top of a commit whose checks passed; anything else runs
+again (`scripts/checks-scope.sh`). Nothing runs before a push. `just test` gives quick feedback while you
 work, and `just check` runs everything CI runs on this Mac, at background priority so it
 stays usable (`just check static` for the quick part, `--unsigned` without a signing
 identity).
@@ -113,6 +115,9 @@ speech model once. `--set evals/holdout.json` uses prompts no word list was writ
 and `--set evals/prose.json` checks that everyday sentences come through unchanged.
 `--no-code-words` skips the code-words stage, and `--nearby <file>` uses a file's code names
 as if they were on screen.
+`--local-cleanup apple` or `--local-cleanup qwen` scores a local cleanup model without using
+your settings (Qwen3 downloads if missing); `qwen3.5-2b`, `gemma4-e4b` or `gemma4-e2b`
+downloads a candidate the app doesn't offer (`docs/research/cleanup-models.md`).
 `just record-evals` records your own voice in one sitting of about 15 minutes: the 30
 dictation prompts (`just eval --mine`), 40 questions for the assistant (for tuning when it
 decides you've finished, `research/turn-taking`) and 10 messy dictations

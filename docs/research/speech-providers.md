@@ -297,5 +297,5 @@ just speech-bench --providers parakeet,nova-3,whisper-turbo,py:qwen3-asr
 | Stage | What it needs | Fits |
 |---|---|---|
 | **Dictation (now)** | Final text fast after release, code words right, nothing sent by default | Parakeet stays the default. Options a user could pick, none chosen here: Deepgram Nova-3 with keyterms (cloud, ~55 ms slower, similar accuracy, works on a slow Mac); Qwen3-ASR or Whisper turbo as a slower "accurate" mode (Whisper already has a Swift path; Qwen doesn't); Moonshine streaming if live text while talking is wanted |
-| **Assistant ("Jarvis")** | Know when you've stopped talking without a key; a voice that answers; barge-in | Deepgram Flux's end of turn, or a local voice-activity check; Aura-2 or a local voice behind `TextToSpeech`. Deepgram's Voice Agent API is a reference design for this, not a part to adopt |
+| **Assistant** | Know when you've stopped talking without a key; a voice that answers; barge-in | Deepgram Flux's end of turn, or a local voice-activity check; Aura-2 or a local voice behind `TextToSpeech`. Deepgram's Voice Agent API is a reference design for this, not a part to adopt |
 | **iPhone, phone calls, more than one person** | Audio moving between devices and people | LiveKit: Swift client SDK, SIP, turn detector, a server and an agent worker. Its own ADR when that stage starts |

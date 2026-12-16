@@ -98,7 +98,7 @@ extension ProviderTests {
         #expect(changed == [false, false, true])
     }
 
-    @Test("Only the selected account losing its model releases the shortcut and wake word")
+    @Test("Only the selected account losing its model releases the shortcut")
     @MainActor func emptyCatalog() async throws {
         let login = try ChatGPTFixture()
         let providers = test.reopen(http: ProviderTestHTTP { try login.respond($0) })

@@ -16,7 +16,7 @@ let services = [
     "MorseModels",  // Model providers, keys and ChatGPT sign-in; each feature keeps its own model choice.
     "MorseKeys",  // Hotkeys.
     "MorseContext",  // What's on screen and in front: Accessibility, the screen picture, privacy.
-    "MorseWake",  // Listening: the wake word, the end of a turn, talking over the voice.
+    "MorseTurnTaking",  // The end of a spoken turn, and talking over the voice.
     "MorseOverlay",  // Drawing over the screen.
     "MorseLocator",  // Finding what a mark names on screen.
 ]
@@ -52,7 +52,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
-        // The wake word's model runs on ONNX Runtime.
+        // Smart Turn (the end of a spoken turn) runs on ONNX Runtime.
         .package(url: "https://github.com/tryAGI/onnxruntime-swift-package-manager", exact: "1.24.2"),
         // Cohere Transcribe 2 Nano runs on MLX. Exact
         // versions: a model runtime only moves in a PR that measures it again.
@@ -85,13 +85,13 @@ let package = Package(
             dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseCodeWords"]),
         // Routes each take to dictation or the assistant, by how it started.
         .target(name: "MorseShell", dependencies: ["MorseCore", "MorseContext", "MorseSpeech", "MorsePipeline"]),
+        // The end of a spoken turn, and talking over the voice.
         .target(
-            name: "MorseWake",
+            name: "MorseTurnTaking",
             dependencies: [
-                "MorseCore", "MorseAudio", .product(name: "onnxruntime", package: "onnxruntime-swift-package-manager"),
+                "MorseCore", .product(name: "onnxruntime", package: "onnxruntime-swift-package-manager"),
             ],
-            exclude: ["LiveKit/README.md"],
-            resources: [.copy("Resources/WakeWord"), .copy("Resources/TurnEnd")]),
+            resources: [.copy("Resources/TurnEnd")]),
         // The assistant's voice and glue.
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
         .target(

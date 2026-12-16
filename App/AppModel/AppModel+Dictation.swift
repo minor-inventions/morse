@@ -6,7 +6,7 @@ import MorseContext
 import MorseCore
 import MorsePipeline
 import MorseShell
-import MorseWake
+import MorseTurnTaking
 
 /// One dictation: open the mic, look up what's in front, close the mic, transcribe.
 extension AppModel {
@@ -16,7 +16,7 @@ extension AppModel {
             status = "Still getting ready. Try again in a moment."
             return trigger.reset()
         }
-        let route: Route.Start = taking == .dictate ? .dictationKey : pendingWake != nil ? .wake : .assistantKey
+        let route: Route.Start = taking == .dictate ? .dictationKey : .assistantKey
         guard phase == .idle || phase == .problem || phase == .working,
             let take = takes.begin(route)
         else { return trigger.reset() }
@@ -39,12 +39,11 @@ extension AppModel {
             Task { await cleanup.prewarmLocal() }
         }
         let recorder = recorder
-        // The wake word's listener has the mic while it's on: record from it, not a second time.
-        var source = wakeSource()
-        // An assistant turn's timing line: from the wake, or the key going down.
+        var source: (any AudioSource)?
+        // An assistant turn's timing line, from the key going down.
         turn = assistant.isOn && start.asks ? TurnTimeline() : nil
         preparedToAnswer = false
-        turn?.mark(.wake, at: woke.map { AVAudioTime.seconds(forHostTime: $0.at) } ?? TurnTimeline.now)
+        turn?.mark(.keyDown)
         announceStart()
         #if DEBUG || LIVE_TEST
             if let feed = liveTestFeed {
@@ -82,7 +81,6 @@ extension AppModel {
     }
 
     func prepareWords(_ front: FrontApp?) {
-        answerContext = nil
         if start.asks && assistant.spokenQuestionsOnly {
             preparedContext = nil
             return
@@ -185,25 +183,24 @@ extension AppModel {
         let ahead = ahead
         let dictating = !start.asks
         let pause = dictationEnd?.pause
-        let phraseEnd = woke == nil ? 0 : Int(WakeListener.preRoll * Double(Audio.sampleRate))
         audio.async { [weak self] in
             let (heard, interrupted) = recorder.stopRecording(trace: trace)
             let recording: Recording
             if dictating, stalled || interrupted {
                 recording = Recording(
                     take: job, samples: Audio.trimmingQuietEnd(heard), interrupted: true,
-                    trial: nil, transcript: nil, after: nil)
+                    trial: nil, transcript: nil, levels: nil)
             } else if let trial {
                 // The trial rechecks the whole flushed recording before trimming.
                 recording = Recording(
                     take: job, samples: heard, interrupted: false,
-                    trial: trial, transcript: nil, after: AfterPhrase(heard, start: phraseEnd))
+                    trial: trial, transcript: nil, levels: TakeLevels(heard))
             } else {
                 let final = AheadTranscript.finalAudio(
                     heard, ahead: ahead, take: take, pause: pause, trimQuiet: trimQuiet, trace: trace)
                 recording = Recording(
                     take: job, samples: final.samples, interrupted: false,
-                    trial: nil, transcript: final.transcript, after: AfterPhrase(heard, start: phraseEnd))
+                    trial: nil, transcript: final.transcript, levels: TakeLevels(heard))
             }
             let hop = ContinuousClock.now
             DispatchQueue.main.async {
@@ -259,7 +256,7 @@ extension AppModel {
             let pipeline = pipeline(speech: final?.speech ?? speech, job: job)
             let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)
             let result = try await pipeline.run(
-                samples, prepared: prepared, mode: mode, trace: trace, edges: job.edges,
+                samples, prepared: prepared, mode: mode, trace: trace,
                 handoff: Routing(start: job.start),
                 transcript: transcript,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted(job) } })
@@ -285,12 +282,9 @@ extension AppModel {
                 }
                 // An older dictation's notice must not appear on a later turn.
                 takes.pendingProblem = nil
-                // Barge-in still uses the lookup's words, even if they arrived after the deadline.
-                if let lookup { answerContext = Task { await lookup.value.context } }
                 turn?.mark(.transcribed)
                 turn?.mark(.routed)
                 ask(question)
-                noteUserLevel(samples)
             case .paste(let text):
                 await waitForClipboard()
                 paste(
@@ -308,12 +302,12 @@ extension AppModel {
     }
 
     /// A take that ended with nothing pasted and nothing asked: why, and how loud the
-    /// recording was after the phrase. A reason and levels only.
+    /// recording was. A reason and levels only.
     func logUnanswered(_ recording: Recording, silence: Bool) {
-        let after = recording.after
-        let why = Unanswered.reason(silence: silence, after: after, nothingSaid: recording.take.nothingSaid)
+        let why = Unanswered.reason(
+            silence: silence, levels: recording.levels, nothingSaid: recording.take.nothingSaid)
         let kind = recording.take.start.asks ? "question" : "dictation"
-        let levels = after?.summary ?? "no levels"
+        let levels = recording.levels?.summary ?? "no levels"
         log.info(
             "\(kind, privacy: .public): nothing came of it (\(why.rawValue, privacy: .public)); \(levels, privacy: .public)"
         )

@@ -2,7 +2,7 @@ import MorseCore
 import MorsePipeline
 import MorseShell
 import MorseSpeech
-import MorseWake
+import MorseTurnTaking
 import Testing
 
 @Suite struct AheadHandoffTests {

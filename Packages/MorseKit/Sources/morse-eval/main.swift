@@ -11,7 +11,7 @@ import MorseSpeech
 // how many prompts got every code word right, word accuracy, and speed.
 //
 //   morse-eval --set evals/synthetic.json [--model <id>] [--all] [--place <place>] [--words <file>] [--project <folder>]
-//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup | --local-cleanup apple|qwen]
+//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup | --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
 // --model     the speech model, by its id in Settings: parakeet-clean (default),
@@ -35,7 +35,9 @@ import MorseSpeech
 // --json      also write the summary as JSON, for `just scoreboard`.
 // --cleanup   score the selected model and the meaning guard. Cloud usage can cost money.
 //             MORSE_CLEANUP_KEY overrides API keys only. Plans use their own credentials.
-// --local-cleanup apple|qwen   use an installed model without reading Morse's settings.
+// --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b   use a local model without reading
+//             Morse's settings. Qwen3 and the candidates (docs/research/cleanup-models.md)
+//             download at their pinned commits on first use.
 
 struct Failure: Error, CustomStringConvertible {
     let description: String
@@ -57,6 +59,7 @@ func main() async throws {
     var model = SpeechModel.standard
     var cleaning = false
     var localCleanup: LocalTextModel?
+    var candidate: TextWeights?
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPath = arguments.popFirst().map { evaluationURL($0).path }
@@ -109,10 +112,15 @@ func main() async throws {
             jsonPath = evaluationURL(path).path
         case "--cleanup": cleaning = true
         case "--local-cleanup":
-            switch arguments.popFirst() {
-            case "apple": localCleanup = .apple
-            case "qwen": localCleanup = .qwen
-            default: throw Failure(description: "--local-cleanup needs apple or qwen.")
+            let weights = [TextWeights.qwen3] + TextWeights.candidates
+            let id = arguments.popFirst()
+            if id == "apple" {
+                localCleanup = .apple
+            } else if let picked = weights.first(where: { $0.id == id }) {
+                candidate = picked
+            } else {
+                let ids = (["apple"] + weights.map(\.id)).joined(separator: ", ")
+                throw Failure(description: "--local-cleanup needs one of: \(ids).")
             }
             cleaning = true
         case "--model":
@@ -161,7 +169,7 @@ func main() async throws {
     let loadStarted = ContinuousClock.now
     let speech = try await SpeechEngines.load(model, boosting: boosting)
     let loadMilliseconds = loadStarted.duration(to: .now).milliseconds
-    let cleanup = cleaning ? try await evaluationCleanup(local: localCleanup) : nil
+    let cleanup = cleaning ? try await evaluationCleanup(local: localCleanup, candidate: candidate) : nil
     let pipeline = Pipeline(
         speech: speech, starter: starter, words: words, cleanup: cleanup?.engine,
         codeWords: codeWords ? CodeWords.standard : .none, nearMisses: nearMisses && codeWords)
@@ -215,9 +223,11 @@ func main() async throws {
         }
 
         if cleanup != nil {
-            let result = try await clean(samples, heard: heard, prompt: prompt, pipeline: pipeline, prepared: prepared)
+            let (result, pasted) = try await clean(
+                samples, heard: heard, prompt: prompt, pipeline: pipeline, prepared: prepared)
             cleaned.append(result)
             if showAll { print("    cleanup \(prompt.id): \(result.outcome.rawValue)") }
+            if showAll, result.outcome == .cleaned { print("    pasted:   \(pasted)") }
         }
 
         if showAll || !result.missing.isEmpty {
@@ -260,8 +270,18 @@ func main() async throws {
 }
 
 @MainActor
-func evaluationCleanup(local: LocalTextModel?) async throws -> (engine: any Cleanup, name: String) {
+func evaluationCleanup(local: LocalTextModel?, candidate: TextWeights?) async throws -> (
+    engine: any Cleanup, name: String
+) {
     let store = ProcessInfo.processInfo.environment["MORSE_TEXT_STORE"].map { URL(fileURLWithPath: $0) }
+    if let candidate {
+        let text = DownloadedText(store: store ?? CohereSpeech.store, weights: candidate)
+        if !text.isInstalled {
+            print(String(format: "Downloading %@ (%.1f GB) at its pinned commit…", candidate.name, candidate.gigabytes))
+            try await text.download { _ in }
+        }
+        return (await ModelProviders.preparedCandidateCleanup(name: candidate.name, engine: text), candidate.name)
+    }
     // Plan renewals must reach the real Keychain. API-key overrides cannot fund a plan request.
     let providers = ModelProviders(localText: DownloadedText(store: store ?? CohereSpeech.store))
     if let local {
@@ -293,7 +313,7 @@ struct EnvironmentKey: KeyStore {
 /// The same clip again, cleaned up as in the app, scored against the prompt's expected text.
 func clean(_ samples: [Float], heard: String, prompt: Prompt, pipeline: Pipeline, prepared: PreparedContext)
     async throws
-    -> CleanupResult
+    -> (result: CleanupResult, pasted: String)
 {
     let dictation = try await pipeline.run(samples, prepared: prepared, mode: .clean)
     var pasted = heard
@@ -309,9 +329,10 @@ func clean(_ samples: [Float], heard: String, prompt: Prompt, pipeline: Pipeline
     case .failed(.unusable): outcome = .unusable
     case .failed: outcome = .failed
     }
-    return CleanupResult(
+    let result = CleanupResult(
         id: prompt.id, outcome: outcome, before: Score.wordErrors(heard: heard, expected: prompt.expected),
         after: Score.wordErrors(heard: pasted, expected: prompt.expected), milliseconds: milliseconds)
+    return (result, pasted)
 }
 
 /// What the cleanup gate decided for one labelled prompt, on what the speech model heard.
