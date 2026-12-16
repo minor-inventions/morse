@@ -38,15 +38,18 @@ fi
 repo=${GITHUB_REPOSITORY:?}
 sha=$(git rev-parse HEAD)
 
-# The pull request this push merged into main, its runs at the head it merged, and of those
-# the one that checked this exact tree and passed static, tests and build.
+# The pull request this push merged into main, its runs at the head it merged (from its branch
+# in this repository), and of those the one that checked this exact tree and passed static,
+# tests and build. A run's own list of pull requests is empty once they merge, so the branch
+# and commit name the pull request instead.
 merged=$(gh api "repos/$repo/commits/$sha/pulls" \
-    --jq '.[] | select(.merged_at and .base.ref == "main") | "\(.number) \(.head.sha)"')
-while read -r number head; do
-    [[ -n $number ]] || continue
+    --jq '.[] | select(.merged_at and .base.ref == "main" and .head.repo.full_name == "'"$repo"'") |
+          "\(.head.sha) \(.head.ref)"')
+while read -r head branch; do
+    [[ -n $head ]] || continue
     runs=$(gh api "repos/$repo/actions/workflows/checks.yml/runs?head_sha=$head&event=pull_request&status=success" \
         --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\" and
-                                        any(.pull_requests[]; .number == $number and .base.ref == \"main\")) | .id")
+                                        .head_branch == \"$branch\") | .id")
     for id in $runs; do
         recorded=$(gh api "repos/$repo/actions/runs/$id/artifacts?name=checked-tree-$tree" \
             --jq '[.artifacts[] | select(.expired | not)] | length')
