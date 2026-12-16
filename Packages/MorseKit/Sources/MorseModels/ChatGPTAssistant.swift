@@ -49,10 +49,13 @@ struct ChatGPTAssistant: Assistant {
 extension HTTP {
     /// Share the stream parser. The calling task supplies its own instructions and input.
     /// `reject` turns an error status (nil inside the stream) and its body into the error to
-    /// throw: the plan's, unless the request went with an API key.
+    /// throw: the plan's, unless the request went with an API key. `separateParts` starts
+    /// each output part (a model's preamble, then its answer) on a new line, where the
+    /// service would join them with nothing between.
     func planResponse(
         _ request: URLRequest,
         reject: (_ status: Int?, _ body: Data) throws -> Never = { try ChatGPTError.reject(status: $0, body: $1) },
+        separateParts: Bool = false,
         text: (String) -> Void
     ) async throws {
         let (lines, response) = try await self.lines(request)
@@ -62,6 +65,7 @@ extension HTTP {
             try Task.checkCancellation()
             try reject(response.statusCode, body)
         }
+        var part: [Int]?
         for try await line in lines {
             try Task.checkCancellation()
             guard line.hasPrefix("data:") else { continue }
@@ -72,6 +76,9 @@ extension HTTP {
             switch type {
             case "response.output_text.delta":
                 guard let delta = event["delta"] as? String else { throw AssistantError.cutOff }
+                let here = [event["output_index"] as? Int ?? 0, event["content_index"] as? Int ?? 0]
+                if separateParts, let part, part != here { text("\n") }
+                part = here
                 if !delta.isEmpty { text(delta) }
             case "response.completed":
                 return

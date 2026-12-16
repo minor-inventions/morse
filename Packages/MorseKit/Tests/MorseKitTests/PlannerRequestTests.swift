@@ -58,6 +58,23 @@ import Testing
             ])
     }
 
+    @Test("Each output part starts on its own line, so a preamble never runs into a command")
+    func parts() async throws {
+        let http = ProviderTestHTTP { _ in
+            (
+                200,
+                """
+                data: {"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":"Opening Gmail."}
+                data: {"type":"response.output_text.delta","output_index":1,"content_index":0,"delta":"open gmail.com"}
+                data: {"type":"response.output_text.delta","output_index":1,"content_index":0,"delta":"\\ndone"}
+                data: {"type":"response.completed"}
+                """
+            )
+        }
+        let planner = Planners.openAI(model: "gpt-6-luna", key: "k", http: http)
+        #expect(try await collect(planner) == "Opening Gmail.\nopen gmail.com\ndone")
+    }
+
     @Test("A model it doesn't list gets no reasoning setting, and a turn without a frame sends only text")
     func unlisted() async throws {
         let seen = Mutex<[URLRequest]>([])

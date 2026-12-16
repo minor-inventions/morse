@@ -75,11 +75,13 @@ struct ResponsesPlanner: Planner {
                     switch access {
                     case .key(let key):
                         let request = try request(turn, token: key, reasoning: true)
-                        try await http.planResponse(request, reject: Self.rejectKeyed) { output.yield($0) }
+                        try await http.planResponse(request, reject: Self.rejectKeyed, separateParts: true) {
+                            output.yield($0)
+                        }
                     case .plan(let id, let accounts, let renew):
                         try await accounts.withAccess(to: id, renew: renew) { token in
                             let request = try request(turn, token: token, reasoning: false)
-                            try await http.planResponse(request) { output.yield($0) }
+                            try await http.planResponse(request, separateParts: true) { output.yield($0) }
                         }
                     }
                     output.finish()
