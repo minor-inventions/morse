@@ -196,10 +196,6 @@ struct AddProvider: View {
         let accounts = items.filter { !$0.isServer }
         let servers = items.filter(\.isServer)
         if !accounts.isEmpty { section("Accounts", accounts) }
-        if !AssistantSettings.Cloud.available.contains(.chatGPT), task == nil || task == .assistant || task == .cleanup
-        {
-            Text("ChatGPT plan sign-in is unavailable in this build. OpenAI API uses a separate key.").settingsNote()
-        }
         if !servers.isEmpty {
             section("Optional servers", servers)
             Text("Local models work without a separate server.").settingsNote()

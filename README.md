@@ -99,7 +99,7 @@ talk fast. Parakeet Ultra is there on trial.
 
 **Cleanup, if you want it.** Off by default. In **Settings → Cleanup**, choose Apple
 Intelligence where available, download Qwen3 (about 926 MB), or connect a provider.
-In local builds you can [use your ChatGPT plan](docs/guide.md#providers-and-cleanup)
+You can also [use your ChatGPT plan](docs/guide.md#providers-and-cleanup)
 without an API key. If the reply is slow or changes a number, a "without" or a
 file name, Morse pastes what you said instead.
 
