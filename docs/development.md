@@ -113,7 +113,7 @@ that the cursor stayed in the same field.
   uses Cua for input and macOS Accessibility to verify the target and result.
   `Tools/control-fixtures/` supplies isolated test windows.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
-  [AGENTS.md](../AGENTS.md) says what each one does.
+  `Packages/MorseKit/Package.swift` lists them and what depends on what.
 - `evals/`: test sets for `just eval`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the
   checks (`check.sh` and the guards it runs).

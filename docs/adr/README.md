@@ -22,8 +22,7 @@ Write one when a change does any of these:
 - **Asks for a new permission or entitlement**: Microphone, Accessibility, Screen Recording,
   Input Monitoring, sandbox or hardened-runtime exceptions.
 - **Picks or replaces an engine**: a speech engine, a cleanup provider kind, a voice. (A new
-  provider under ADR 0008's rules or a vendor under ADR 0012 is a row in that ADR, through
-  the `add-cleanup-provider` and `add-speech-engine` skills.)
+  provider under ADR 0008's rules or a vendor under ADR 0012 is a row in that ADR.)
 - **Moves a module boundary**: a new MorseKit target, what may import what, a protocol
   engines plug into.
 - **Changes how releases or updates work**: signing, notarization, the update feed, what a
@@ -226,4 +225,5 @@ it by hand; `just check` fails if it's out of date.
 | [0078](0078-use-allo-throughout-morse.md) | Use Allo throughout Morse | Accepted; replaces 0061; extends 0074; "Savi chose Allo throughout Morse after comparing native Mac captures with SF Pro and with Allo on headings alone. All token, shared component, motion and guard rules from ADR 0061 remain binding." | 2026-12-15 | ui, brand, dependencies |
 | [0079](0079-without-savi-s-signing-identity-the-pre-push-hoo.md) | Without Savi's signing identity the pre-push hook runs the unsigned check | Superseded by 0080; extends 0073 | 2026-12-15 | release, process |
 | [0080](0080-pull-requests-are-checked-on-ci-only-in-parallel.md) | Pull requests are checked on CI only, in parallel jobs | Accepted; replaces 0079; extends 0073 | 2026-12-15 | process, release |
+| [0081](0081-agents-get-a-short-root-file-rules-live-in-check.md) | Agents get a short root file, rules live in checks, and skills are commands | Accepted | 2026-12-15 | process |
 <!-- adr-index:end -->

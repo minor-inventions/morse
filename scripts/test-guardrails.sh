@@ -28,6 +28,9 @@ expect 2 "clean -f" "git clean -fdx"
 expect 2 "branch -D" "git branch -D feature"
 expect 2 "rm -rf of the repo root" "rm -rf ."
 expect 2 "rm -rf of the repo root by path" "rm -rf $repo"
+expect 2 "unlock a keychain" "security unlock-keychain morse-release.keychain-db"
+expect 2 "read a keychain password" "security find-generic-password -s x -w"
+expect 0 "list keychains" "security list-keychains"
 
 ((fails)) && exit 1
 echo "guardrails: $cases cases pass"

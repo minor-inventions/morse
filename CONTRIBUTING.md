@@ -28,7 +28,7 @@ Commit with your GitHub `noreply` address so your personal email stays out of th
 history: `git config user.email "ID+USERNAME@users.noreply.github.com"` in your clone (your
 address is under GitHub → Settings → Emails).
 
-Read [AGENTS.md](AGENTS.md) before changing code. It has the layout and the rules, and three
+Read [AGENTS.md](AGENTS.md) before changing code: it has the judgment calls no check makes, and three
 of them catch most first PRs:
 
 - **Decisions are binding.** Accepted records in [docs/adr/](docs/adr/README.md) say how

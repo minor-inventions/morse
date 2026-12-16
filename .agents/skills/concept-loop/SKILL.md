@@ -1,6 +1,7 @@
 ---
 name: concept-loop
 description: Design a Morse surface whose shape is still open (what it is and how you use it) by drawing several complete interaction models, comparing them against the jobs, and letting Savi pick, then cut the pick into milestones, a spec issue and tickets. Use when Savi says "design this", "what should X look like", "redesign", or when a feature touches the menu bar mark, popover, listening indicator, Settings, onboarding or errors and nobody has agreed how it works.
+disable-model-invocation: true
 argument-hint: "[surface or feature, or a .context/concept-loop/ folder to resume]"
 ---
 
@@ -8,14 +9,13 @@ argument-hint: "[surface or feature, or a .context/concept-loop/ folder to resum
 
 For UI work where the open question is *how it works*, and then *how it looks*. If the
 interaction is already agreed and only the look is open, start at phase 7 (Look). If only
-the details are open, skip this and build it with `tdd`, then
-check it with `emil-design-eng` and `review-animations`. If whether to build it at all is
-open, that's `grill-me` first.
+the details are open, skip this and build it. If whether to build it at all is open,
+that's `/grill-me` first.
 
 The loop sits in front of our normal flow and hands off to it:
 
 ```
-concept-loop  →  to-spec  →  to-tickets  →  tdd  →  code-review  →  pr
+concept-loop  →  to-spec  →  to-tickets  →  build each ticket  →  pull request
 (jobs … pick … look … milestones)   (issue)       (slices)
 ```
 
@@ -66,7 +66,7 @@ Write `ground.md` in the working folder, three parts:
   entry: what to take, what to avoid. An entry with nothing to avoid wasn't looked at hard.
   Close with how Morse should feel different: local, open, made for talking to AI tools.
 - **The real app.** Build it (`just build`) and capture every surface in scope with the
-  debug snapshot driver (see `run-morse`; `MORSE_SNAPSHOTS=<dir>`). List each element with
+  debug snapshot driver (`just snapshots <dir>`, options in `App/Snapshots.swift`). List each element with
   its real values: window and popover sizes, fonts, the copy word for word, every state the
   code can reach (`AppModel.Phase`, `status` strings, errors). Look at the PNGs; reading the
   SwiftUI isn't looking.
@@ -80,7 +80,7 @@ No stop. Done when every surface in scope has a capture, and every fact has a so
 ## 3. Reference frame
 
 Draw ONE frame of the app as it is today, at real size, with the rules in
-[references/morse-ui.md](references/morse-ui.md): SF Pro, system colors, the real copy.
+[references/morse-ui.md](references/morse-ui.md): Allo (ADR 0078), system colors, the real copy.
 Put it beside the screenshot on the board. Every option later is a copy of this frame, so
 options only differ where they mean to.
 
@@ -163,8 +163,8 @@ with `to-spec`, adding to its usual sections:
 - **Copy rules**: limits, what truncates and where.
 - **Keyboard and VoiceOver**: focus order, shortcuts, each control's accessible name, what
   is announced on a state change.
-- **Motion**: every animation with its trigger, property, curve and duration, checked with
-  `review-animations`. Anything that happens many times a day doesn't animate.
+- **Motion**: every animation with its trigger, property, curve and duration, checked against
+  `docs/design/pill-motion.md` and `docs/design/system.md`. Anything that happens many times a day doesn't animate.
 - **What it asks of engineering**: new views, new targets, new settings keys and what
   happens to existing ones, new network calls (each needs an ADR).
 

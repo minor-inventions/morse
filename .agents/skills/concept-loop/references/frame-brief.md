@@ -7,7 +7,7 @@ and fill every section; an empty section is a value each drawer makes up differe
 # <Surface>: frame brief, round <n>
 
 Every frame is <what: a 1440×900 Mac desktop at 1x with the menu bar / a 320 pt popover /
-a 720×440 Settings window>, <light|dark>, drawn by copying the reference frame
+the 1100×720 Morse window>, <light|dark>, drawn by copying the reference frame
 `<file>` and changing only what the model's spec lists.
 
 ## The scenario (never change)

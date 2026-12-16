@@ -236,15 +236,16 @@ You talk, agents build, you judge. The loop for any feature:
 3. **to-spec** writes it up as a GitHub issue with a clear "done when".
 4. **to-tickets** splits it into slices small enough for one agent session each, labeled
    `ready-for-agent`.
-5. Agents build each slice in its own worktree with **tdd**, then **code-review** checks it
-   against the spec and our standards.
-6. **pr** opens it with screenshots or a screen recording and a one-line risk call, written
-   for you, not for engineers. You approve; it merges.
-7. **retro** after a session turns repeated mistakes into checks, so they can't happen again.
+5. Agents build each slice in its own worktree and open a pull request from the template
+   (`.github/pull_request_template.md`): what changes for you, proof, docs, risk. GitHub
+   checks it; you approve; it merges.
+6. A mistake that repeats becomes a check in `just check`, not a new instruction.
 
-Also: **diagnosing-bugs** (reproduce first, then fix), **run-morse** (build, launch, screenshot),
-**release** (sign, notarize, publish; you hold the keys), **handoff** (pass work between
-sessions). Most of these come from mattpocock/skills (MIT) and get adapted to Morse.
+**concept-loop** designs a surface whose shape is still open, **release** and **qa** cut a
+release (you hold the keys). You start these by name (`/grill-me`, `/release` …): agents
+don't load them on their own. An instruction ablation on 2026-12-15 found agents doing
+tickets never opened the other project skills, and a short root `AGENTS.md` did as well as
+the 26 KB one (ADR 0081).
 
 Guardrails: a Claude Code hook blocks force-push and other destructive git commands,
 GitHub refuses pushes to `main`, and GitHub runs `just check` on every pull request (ADR 0080).

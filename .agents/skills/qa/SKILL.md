@@ -1,6 +1,7 @@
 ---
 name: qa
 description: Release QA for Morse - re-run the app compatibility matrix (docs/qa/compat-matrix.md) against the build about to ship, the automated rows with just live-test --app and the hand tests with Savi, and report what changed. Use before a release (the release skill points here), after a change to pasting, places, the key or password handling, or when someone says "QA", "test across apps" or "compat check".
+disable-model-invocation: true
 ---
 
 # QA
@@ -50,7 +51,7 @@ which you skipped.
 - Update the matrix in the same PR as anything that changed it: a new mark, new
   milliseconds, a fixed bug's ❌ gone. Date the first paragraph.
 - A new failure: an issue with steps and the `just live-test` line that shows it
-  (`diagnosing-bugs` for the fix), and a ❌ with its number.
+  (diagnose it before fixing), and a ❌ with its number.
 - For a release: one line per app group (browsers, Apple apps, terminals, editors, chat
   apps) in the release report: pass, or the issue numbers holding it back. A new ❌ in
   paste or password handling stops the release until Savi decides.

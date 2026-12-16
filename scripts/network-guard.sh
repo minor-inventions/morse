@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails when a change adds a network call without a decision record.
 #
-# AGENTS.md: "A new kind of network call needs an ADR in docs/adr/." This makes
+# A new kind of network call needs an ADR in docs/adr/ (docs/adr/README.md). This makes
 # that checkable. It looks at lines added in App/ and Packages/ since this branch
 # left origin/main (committed, staged, unstaged and new files) and flags URL
 # literals and network APIs. If any are found and nothing in docs/adr/ changed,
@@ -79,7 +79,7 @@ if [[ -n "$adr_changed" ]]; then
 fi
 
 echo "network guard: this change adds what looks like a network call, and no decision record."
-echo "AGENTS.md: a new kind of network call needs an ADR in docs/adr/. Found:"
+echo "A new kind of network call needs an ADR in docs/adr/ (docs/adr/README.md). Found:"
 printf '%s' "$findings"
 echo "Add or update an ADR, or end a line that never fetches anything with '// network-ok: <why>'."
 exit 1

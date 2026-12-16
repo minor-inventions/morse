@@ -1,6 +1,7 @@
 ---
 name: grill-me
 description: Interview Savi until a feature idea has no ambiguity left, before anything gets written down or built. Use when he describes a feature, a change or an idea ("I want Morse to..."), or says "grill me".
+disable-model-invocation: true
 ---
 
 # Grill me

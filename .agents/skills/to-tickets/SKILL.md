@@ -1,6 +1,7 @@
 ---
 name: to-tickets
 description: Split a spec issue on minor-inventions/morse into vertical-slice tickets, each sized for one agent session, labeled ready-for-agent or needs-savi, with "Blocked by #N" links. Use after to-spec, or when Savi says "break this down", "make tickets", or "plan the work".
+disable-model-invocation: true
 ---
 
 # To tickets

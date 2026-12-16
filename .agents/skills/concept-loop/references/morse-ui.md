@@ -11,11 +11,11 @@ a choice. Change a rule only with Savi, in this file.
   with one job, the companion. The values are in the round's `tokens.md`
   (`references/taste.md`). No gradients, no glows, no cards with drop shadows, no custom
   toggles.
-- **Type**: SF Pro for everything functional, in macOS text styles: body 13 pt, callout
+- **Type**: Allo throughout, bundled (ADR 0078), in macOS text style sizes: body 13 pt, callout
   12 pt, footnote/caption 10–11 pt, headline 13 pt semibold, title3 15 pt. Nothing under
   10 pt. A display face only where the token plan names it.
-- **Sizes today**: popover 320 pt wide, 5 pt padding, rows like a menu (9 pt sides). Settings 720×440 by default, at least
-  560×340, sidebar plus grouped `Form`.
+- **Sizes today**: popover 320 pt wide, 5 pt padding, rows like a menu (9 pt sides). One Morse window for Dictation,
+  Assistant, models and Settings (ADR 0074), 1100×720 by default, sidebar plus content.
 - **The mark**: the upright companion (ADR 0072). Beside the face, show a dot at rest,
   sound bars while listening, three dots while working and `!` on a problem. Template
   images in `App/Assets.xcassets`, 22 × 16 pt, drawn by `scripts/brand.swift`. In the menu bar
@@ -39,7 +39,7 @@ a choice. Change a rule only with Savi, in this file.
   what goes over the network and to whom.
 - Ask for a permission at the moment it's needed, with one line on why.
 
-## Motion (Emil Kowalski's rules; see `emil-design-eng`, `animate`, `review-animations`)
+## Motion (Emil Kowalski's rules)
 
 - Ask first whether it should move at all. Things that happen many times a day (the mark,
   opening the popover, the listening indicator appearing) don't animate, or animate so

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse hook (matcher: Bash). Blocks commands that destroy work: force-pushes and
-# remote branch deletes, `git reset --hard`, `git clean -f`, `git branch -D`, and `rm -rf`
-# of the repository. GitHub's ruleset already refuses any push to main, so that isn't
+# remote branch deletes, `git reset --hard`, `git clean -f`, `git branch -D`, `rm -rf` of the
+# repository, and unlocking, exporting or reading a keychain password. GitHub's ruleset already refuses any push to main, so that isn't
 # repeated here. Exit 2 with a reason on stderr blocks the call; exit 0 lets it through.
 
 input=$(cat)
@@ -34,6 +34,10 @@ while IFS= read -r part; do
   [[ $g =~ (^|[[:space:]])git[[:space:]]+reset([[:space:]].*)?[[:space:]]--hard([[:space:]]|$) ]] && block "git reset --hard discards work"
   [[ $g =~ (^|[[:space:]])git[[:space:]]+clean([[:space:]].*)?[[:space:]](-[a-zA-Z]*f[a-zA-Z]*|--force)([[:space:]]|$) ]] && block "git clean -f deletes untracked files"
   [[ $g =~ (^|[[:space:]])git[[:space:]]+branch([[:space:]].*)?[[:space:]](-D|-[a-zA-Z]*D[a-zA-Z]*|--delete[[:space:]].*--force|--force[[:space:]].*--delete)([[:space:]]|$) ]] && block "git branch -D force-deletes a branch"
+
+  # The release keychain is Savi's alone (docs/RELEASING.md).
+  [[ $part =~ (^|[[:space:]])security[[:space:]]+(unlock-keychain|export|dump-keychain)([[:space:]]|$) ]] && block "only Savi unlocks or exports a keychain"
+  [[ $part =~ (^|[[:space:]])security[[:space:]]+find-[a-z]+-password([[:space:]].*)?[[:space:]]-w([[:space:]]|$) ]] && block "only Savi reads a password from a keychain"
 
   # rm -rf (any flag order) aimed at the repo root.
   if [[ $part =~ (^|[[:space:]])rm[[:space:]] ]] && [[ $part =~ [[:space:]]-[a-zA-Z]*[rR] || $part =~ --recursive ]]; then

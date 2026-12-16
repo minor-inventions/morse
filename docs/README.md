@@ -10,7 +10,7 @@ that adds a doc.
 | [README.md](../README.md) | What Morse is, how to install it, what it does, privacy in short, how to build it | First |
 | [guide.md](guide.md) | For users: every feature and setting, the assistant, Control, coding review, and the full privacy list | When you want to know how something works |
 | [development.md](development.md) | Building from source, every `just` recipe, how a dictation moves through the code, where things live | Before your first build |
-| [AGENTS.md](../AGENTS.md) | Commands, code layout and the rules for working on Morse. `CLAUDE.md` links to it | Before changing any code |
+| [AGENTS.md](../AGENTS.md) | The judgment calls no check makes, and where things are. `CLAUDE.md` links to it. The checked rules are in `scripts/guards.sh` and the other checks `scripts/check.sh` runs | Before changing any code |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How outside contributors can help | Before opening an issue or PR |
 | [SCOPE.md](../SCOPE.md) | What's being built now, next, and not at all | Before proposing a feature |
 | [.out-of-scope/](../.out-of-scope/README.md) | Ideas we've said no to, one file each, with why | Before proposing a feature |
@@ -49,7 +49,7 @@ that adds a doc.
 
 | Doc | What it's for | Read it when |
 |---|---|---|
-| [.agents/skills/README.md](../.agents/skills/README.md) | The dev workflow skills (grill-me, to-spec, tdd, pr, …) | Before starting a feature, bug or design |
+| [.agents/skills/](../.agents/skills/) | Commands Savi starts by name: `/grill-me`, `/to-spec`, `/to-tickets`, `/concept-loop`, `/release`, `/qa` | Before a feature, a design or a release |
 | [evals/](../evals/) | Test sets for `just eval`: what `say` speaks and the expected text | Before changing the pipeline or a word list |
 
 ## Decisions (ADRs)

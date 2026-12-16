@@ -6,8 +6,8 @@
 #   dirty   files git sees as changed or new (never remove those)
 #   loose   commits no branch, tag or remote holds (removing the worktree orphans them)
 #   age     days since anything in it changed
-# and a verdict per worktree. Nothing here deletes; the reclaim-disk skill does that, one
-# path at a time, after the user says yes.
+# and a verdict per worktree. Nothing here deletes: remove a path yourself, one at a time,
+# after the user says yes.
 #
 # Usage: scripts/reclaim-scan.sh [--fast]   (--fast skips sizes)
 set -uo pipefail
