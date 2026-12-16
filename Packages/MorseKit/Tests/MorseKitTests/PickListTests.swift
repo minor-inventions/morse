@@ -54,6 +54,15 @@ struct PickListTests {
         #expect(list.visible.map(\.id) == ["a"])
     }
 
+    @Test("Clearing the search goes back to the current choice")
+    func clearingReturnsToCurrent() {
+        var list = PickList(rows: Self.apps, current: "Mail")
+        list.query = "cl"
+        #expect(list.highlighted == "Claude")
+        list.query = ""
+        #expect(list.highlighted == "Mail")
+    }
+
     @Test("Arrow keys move and stop at the ends")
     func arrows() {
         var list = PickList(rows: Self.apps, current: "Claude")

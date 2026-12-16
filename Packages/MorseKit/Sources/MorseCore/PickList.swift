@@ -39,9 +39,13 @@ public struct PickList: Sendable, Equatable {
     public let current: String?
     public private(set) var highlighted: String?
 
-    /// What's typed in the search field. Setting it highlights the first match.
+    /// What's typed in the search field. Setting it highlights the first match; clearing it
+    /// goes back to the current choice.
     public var query = "" {
-        didSet { highlighted = visible.first?.id }
+        didSet {
+            let shown = visible
+            highlighted = (query.isEmpty ? shown.first { $0.id == current } : nil)?.id ?? shown.first?.id
+        }
     }
 
     public init(rows: [Row], current: String?) {

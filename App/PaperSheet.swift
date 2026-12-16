@@ -43,6 +43,9 @@ struct PaperAnchorReader: NSViewRepresentable {
 
     let model: PaperSheetModel
     private let panel: Panel
+    /// The float shadow, in a window of its own behind the sheet that clicks pass through, so
+    /// the sheet's window is exactly the sheet.
+    private let shadow: NSPanel
     private weak var parent: NSWindow?
     private let anchor: NSRect
     private let edge: HorizontalEdge
@@ -59,6 +62,19 @@ struct PaperAnchorReader: NSViewRepresentable {
         override var canBecomeMain: Bool { false }
     }
 
+    /// A row takes the click that brings the sheet forward, as a menu item would.
+    private final class Host<Content: View>: NSHostingView<Content> {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+
+    private static func borderless(_ panel: NSPanel) {
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.isReleasedWhenClosed = false
+        panel.animationBehavior = .none
+    }
+
     /// Nil when the anchor isn't in a window.
     init?(
         list: PickList, anchor: PaperAnchor, edge: HorizontalEdge, title: String, faces: @escaping PaperFaces,
@@ -73,12 +89,15 @@ struct PaperAnchorReader: NSViewRepresentable {
         self.closed = closed
         panel = Panel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.isReleasedWhenClosed = false
-        panel.animationBehavior = .none
+        Self.borderless(panel)
+        // The sheet takes the keyboard only for its search field; rows work without it.
+        panel.becomesKeyOnlyIfNeeded = true
         panel.setAccessibilityLabel(title)
+        shadow = NSPanel(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        Self.borderless(shadow)
+        shadow.ignoresMouseEvents = true
+        shadow.contentView = NSHostingView(rootView: PaperShadow())
         let width = min(max(rect.width, PaperSheetView.minWidth), PaperSheetView.maxWidth)
         let view = PaperSheetView(model: model, title: title, faces: faces, search: search, width: width) {
             [weak self] in
@@ -86,7 +105,7 @@ struct PaperAnchorReader: NSViewRepresentable {
         } resized: { [weak self] size in
             self?.place(size)
         }
-        let host = NSHostingView(rootView: view)
+        let host = Host(rootView: view)
         host.sizingOptions = []
         panel.contentView = host
         place(host.fittingSize)
@@ -95,7 +114,9 @@ struct PaperAnchorReader: NSViewRepresentable {
     func show() {
         Self.shown?.close()
         Self.shown = self
+        parent?.addChildWindow(shadow, ordered: .above)
         parent?.addChildWindow(panel, ordered: .above)
+        shadow.orderFront(nil)
         // Only a sheet with a search field takes the keyboard; the rest leave the window key.
         if model.list.showsSearch { panel.makeKeyAndOrderFront(nil) } else { panel.orderFront(nil) }
         watch()
@@ -108,9 +129,12 @@ struct PaperAnchorReader: NSViewRepresentable {
         monitors = []
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        let wasKey = panel.isKeyWindow
         parent?.removeChildWindow(panel)
+        parent?.removeChildWindow(shadow)
         panel.orderOut(nil)
-        parent?.makeKey()
+        shadow.orderOut(nil)
+        if wasKey { parent?.makeKey() }
         closed()
     }
 
@@ -119,21 +143,25 @@ struct PaperAnchorReader: NSViewRepresentable {
         picked(pick)
     }
 
-    /// Sizes the window to the sheet plus its shadow's room. Which side of the trigger it opens
-    /// on is fixed when it first opens, so narrowing a search never makes it jump.
-    private func place(_ size: CGSize) {
-        guard size.width > 0, size.height > 0 else { return }
+    /// Sizes the window to the sheet, and the shadow's window to the sheet plus room for it.
+    /// Which side of the trigger it opens on is fixed when it first opens, so narrowing a
+    /// search never makes it jump.
+    private func place(_ sheet: CGSize) {
+        guard sheet.width > 0, sheet.height > 0 else { return }
         let room = Look.Float.room
-        let screen = (parent?.screen ?? NSScreen.main)?.visibleFrame ?? .infinite
+        let center = NSPoint(x: anchor.midX, y: anchor.midY)
+        let display = NSScreen.screens.first { $0.frame.contains(center) } ?? parent?.screen ?? NSScreen.main
+        let screen = display?.visibleFrame ?? .infinite
         let gap = Look.Space.x4
-        let sheet = CGSize(width: size.width - 2 * room, height: size.height - 2 * room)
         if above == nil {
             above = anchor.minY - gap - sheet.height < screen.minY && anchor.maxY + gap + sheet.height <= screen.maxY
         }
         var x = edge == .leading ? anchor.minX : anchor.maxX - sheet.width
         x = min(max(x, screen.minX), screen.maxX - sheet.width)
         let y = above == true ? anchor.maxY + gap : anchor.minY - gap - sheet.height
-        panel.setFrame(NSRect(x: x - room, y: y - room, width: size.width, height: size.height), display: true)
+        let frame = NSRect(x: x, y: y, width: sheet.width, height: sheet.height)
+        panel.setFrame(frame, display: true)
+        shadow.setFrame(frame.insetBy(dx: -room, dy: -room), display: true)
     }
 
     private func watch() {
@@ -147,7 +175,7 @@ struct PaperAnchorReader: NSViewRepresentable {
                 [weak self] event in
                 guard let self, event.window !== panel else { return event }
                 // A click on the trigger only closes: its button would open the sheet again.
-                let onTrigger = event.window === parent && anchor.contains(NSEvent.mouseLocation)
+                let onTrigger = anchor.contains(NSEvent.mouseLocation)
                 close()
                 return onTrigger ? nil : event
             } as Any)
@@ -172,6 +200,8 @@ struct PaperAnchorReader: NSViewRepresentable {
     private func key(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .control, .option])
         guard flags.isEmpty else { return false }
+        // Return and the arrows belong to the input method while it's composing text.
+        if (panel.firstResponder as? NSTextView)?.hasMarkedText() == true { return false }
         switch event.keyCode {
         case 126, 125:  // up, down
             model.list.move(by: event.keyCode == 126 ? -1 : 1)
@@ -182,6 +212,9 @@ struct PaperAnchorReader: NSViewRepresentable {
             if model.list.query.isEmpty { close() } else { model.list.query = "" }
         case 48:  // Tab has nowhere to go
             break
+        case 49 where !model.list.showsSearch && Date.now.timeIntervalSince(typedAt) >= 1:
+            // Space picks, as in a menu, unless it's part of a name being typed.
+            if let pick = model.list.picked { choose(pick) }
         default:
             guard !model.list.showsSearch, let characters = event.charactersIgnoringModifiers,
                 characters.allSatisfy({ $0.isLetter || $0.isNumber || $0 == " " })

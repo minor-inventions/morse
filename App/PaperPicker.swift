@@ -30,6 +30,7 @@ struct PaperPicker<Label: View>: View {
     @ViewBuilder let label: (Bool) -> Label
     @State private var sheet: PaperSheet?
     @State private var own = PaperAnchor()
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: toggle) { label(sheet != nil) }
@@ -38,6 +39,7 @@ struct PaperPicker<Label: View>: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityHint("Opens a list")
             .onDisappear { sheet?.close() }
+            .onChange(of: isEnabled) { if !isEnabled { sheet?.close() } }
             #if DEBUG
                 .onReceive(NotificationCenter.default.publisher(for: PaperSheetView.snapshotOpen)) { note in
                     guard note.object as? String == title else { return }
@@ -75,6 +77,21 @@ struct PaperTrigger<Content: View>: View {
     }
 }
 
+/// The sheet's float, drawn in its own click-through window behind the sheet.
+struct PaperShadow: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Look.Radius.md)
+            .fill(Look.sheet)
+            .shadow(
+                color: contrast == .increased ? .clear : Look.Float.color, radius: Look.Float.radius,
+                y: Look.Float.y
+            )
+            .padding(Look.Float.room)
+    }
+}
+
 /// What a paper sheet shows: an optional search, the rows, and a hairline before the actions.
 struct PaperSheetView: View {
     static let minWidth: CGFloat = 200
@@ -92,7 +109,6 @@ struct PaperSheetView: View {
     let resized: (CGSize) -> Void
     @FocusState private var searching: Bool
     @AccessibilityFocusState private var spoken: String?
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.pixelLength) private var pixel
 
     var body: some View {
@@ -105,10 +121,6 @@ struct PaperSheetView: View {
         .background(Look.sheet, in: shape)
         .overlay { shape.strokeBorder(Look.rule, lineWidth: pixel).allowsHitTesting(false) }
         .clipShape(shape)
-        .shadow(
-            color: contrast == .increased ? .clear : Look.Float.color, radius: Look.Float.radius, y: Look.Float.y
-        )
-        .padding(Look.Float.room)
         .fixedSize()
         .onGeometryChange(for: CGSize.self) {
             $0.size
