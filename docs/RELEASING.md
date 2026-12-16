@@ -42,8 +42,8 @@ request could add a workflow that asks for one. `scripts/guards.sh` fails any th
 
 **Betas follow merges**. Every pull request merges through the merge queue, which runs the
 **Checks** on exactly the commit that lands on `main`. That push starts the **Morse beta**
-workflow. A quick Linux job ships nothing unless the queue's checks passed on that commit
-(`scripts/beta_publish.py checked`), and it skips (`scripts/beta-ship.sh`) when a later
+workflow. A quick Linux job fails, shipping nothing, if the queue's checks didn't pass on
+that commit (`scripts/beta_publish.py checked`), and it skips (`scripts/beta-ship.sh`) when a later
 commit on `main` also changes the app (that commit's beta ships it; `just beta` doesn't wait
 for checks, and a stable release takes only a beta whose commit passed them), or when only docs,
 research, skills, evals, `Tools/` or Markdown changed since the beta in

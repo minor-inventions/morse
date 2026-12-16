@@ -72,7 +72,8 @@ def checked(commit, github=gh, token=None, wait=time.sleep):
     for _ in range(18):
         conclusions = json.loads(github(
             "api", f"repos/minor-inventions/morse/actions/workflows/checks.yml/runs?head_sha={commit}",
-            "--jq", '[.workflow_runs[] | select(.event == "merge_group" or .event == "push") | .conclusion]',
+            "--jq", '[.workflow_runs[] | select(.event == "merge_group" and (.head_branch | startswith("gh-readonly-queue/main/"))'
+            ' or .event == "push" and .head_branch == "main") | .conclusion]',
             token=token))
         if "success" in conclusions:
             return True

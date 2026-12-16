@@ -16,8 +16,8 @@ permissions:
 
 # One beta at a time; a newer one replaces one still waiting, so a burst of merges ships the
 # last. A paused switch, or anything not on main of this repository, gets a group of its own,
-# so it never bumps a waiting beta. A push the queue didn't check (an admin's direct push)
-# still joins the line and ships nothing; `just beta` ships what it bumped.
+# so it never bumps a waiting beta. A push the queue didn't check still joins the line, and
+# fails without shipping; `just beta` ships what it bumped.
 concurrency:
   group: >-
     ${{ (github.ref == 'refs/heads/main' && github.repository == 'minor-inventions/morse' &&
@@ -56,13 +56,13 @@ jobs:
             echo "Asked for: building main." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          # 3: the checks didn't pass on it. Anything else, such as GitHub not answering, fails.
+          # Every merge goes through the queue, so a commit it didn't check is a broken pipeline
+          # (the queue turned off, or a bypass): fail, so someone looks.
           status=0
           python3 scripts/beta_publish.py checked "$CHECKED" || status=$?
           if (( status == 3 )); then
-            echo "ship=false" >> "$GITHUB_OUTPUT"
-            echo "beta: ${CHECKED:0:8} didn't pass the checks in the merge queue" | tee -a "$GITHUB_STEP_SUMMARY" >&2
-            exit 0
+            echo "::error::${CHECKED:0:8} reached main without passing the checks in the merge queue, so it ships no beta"
+            exit 1
           fi
           (( status == 0 )) || exit "$status"
           git fetch --no-tags origin main

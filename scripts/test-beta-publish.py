@@ -83,7 +83,8 @@ class Publication(unittest.TestCase):
             self.assertEqual(self.calls[-2][:2], ("release", "create"))
         args, token = self.queue_query
         self.assertTrue(args[1].endswith(f"head_sha={'a' * 40}"))
-        self.assertIn('select(.event == "merge_group" or .event == "push")', args[-1])
+        self.assertIn('.event == "merge_group" and (.head_branch | startswith("gh-readonly-queue/main/"))', args[-1])
+        self.assertIn('.event == "push" and .head_branch == "main"', args[-1])
         self.assertEqual(token, "job-token")
 
     def test_checked_waits_for_a_run_still_finishing(self):

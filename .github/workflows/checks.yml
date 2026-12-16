@@ -62,7 +62,8 @@ jobs:
           persist-credentials: false
       - run: scripts/ci-setup.sh
       # Dependencies compile once per Xcode and package pins; our own code rebuilds as it changes.
-      # New pins start from the last build with this Xcode.
+      # Every run restores main's cache, which Checks no longer save (they don't run on main): a
+      # new Xcode or new pins build their dependencies afresh until main saves a cache again.
       - id: xcode
         run: echo "version=$(xcodebuild -version | shasum | cut -c1-12)" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -87,7 +88,8 @@ jobs:
           persist-credentials: false
       - run: scripts/ci-setup.sh xcodegen just
       # Dependencies compile once per Xcode and package pins; our own code rebuilds as it changes.
-      # New pins start from the last build with this Xcode.
+      # Every run restores main's cache, which Checks no longer save (they don't run on main): a
+      # new Xcode or new pins build their dependencies afresh until main saves a cache again.
       - id: xcode
         run: echo "version=$(xcodebuild -version | shasum | cut -c1-12)" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
