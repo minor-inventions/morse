@@ -71,7 +71,8 @@ struct OpenAIDecisionsTests {
             #"{"type": "predicate", "name": "done", "probability": 0.5, "confidence": 2}"#,
         ])
     func malformedPredicate(_ row: String) throws {
-        let reply = try #require(JSONSerialization.jsonObject(with: Data(#"{"answers": [\#(row)]}"#.utf8)) as? [String: Any])
+        let reply = try #require(
+            JSONSerialization.jsonObject(with: Data(#"{"answers": [\#(row)]}"#.utf8)) as? [String: Any])
         #expect(OpenAIDecisions.answers([questions[0]], reply, source: "")[0].value == .unanswered(.malformed))
     }
 
@@ -125,7 +126,8 @@ struct OpenAIDecisionsTests {
             (200, "not json", .malformed),
         ])
     func failures(_ status: Int, _ body: String, _ expected: DecisionFailure) async {
-        let decider = OpenAIDecisions(key: "k", transport: DecisionsTransport(http: ProviderTestHTTP { _ in (status, body) }))
+        let decider = OpenAIDecisions(
+            key: "k", transport: DecisionsTransport(http: ProviderTestHTTP { _ in (status, body) }))
         await #expect(throws: expected) { try await decider.decide(questions, in: context) }
     }
 

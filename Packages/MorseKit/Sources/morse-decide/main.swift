@@ -93,7 +93,9 @@ func judge(_ answer: DecisionAnswer, _ item: Case) -> (String, Bool) {
         return (option, item.expect == .string(option))
     case .score(let score, _, _):
         let high = Int(score.rounded()) >= DecisionQuestion.riskHigh
-        return (String(format: "%@ (%.2f)", high ? "high" : "low", score), item.expect == .string(high ? "high" : "low"))
+        return (
+            String(format: "%@ (%.2f)", high ? "high" : "low", score), item.expect == .string(high ? "high" : "low")
+        )
     case .unsure: return ("unsure", false)
     case .refused: return ("refused", false)
     case .unanswered(let reason): return ("unanswered: \(reason.rawValue)", false)
@@ -116,11 +118,14 @@ var backends: [(String, @Sendable (DecisionQuestion, DecisionContext) async -> D
 if let openAI {
     let combined = Decisions(model: openAI, deadline: deadline ?? Decisions.deadline)
     backends.append(
-        ("openai", { q, c in
-            do { return try await openAI.decide([q], in: c)[0] } catch let error as DecisionFailure {
-                return .unanswered(q.name, error == .timeout ? .timeout : .failed)
-            } catch { return .unanswered(q.name, .failed) }
-        }))
+        (
+            "openai",
+            { q, c in
+                do { return try await openAI.decide([q], in: c)[0] } catch let error as DecisionFailure {
+                    return .unanswered(q.name, error == .timeout ? .timeout : .failed)
+                } catch { return .unanswered(q.name, .failed) }
+            }
+        ))
     backends.append(("combined", { q, c in await combined.decide([q], in: c)[0] }))
     await openAI.warm()
 }
@@ -164,7 +169,9 @@ print("| Backend | Right | Unanswered | " + questions.joined(separator: " | ") +
 print("|---|---|---|" + questions.map { _ in "---|" }.joined() + "---|---|")
 for (name, _) in backends {
     let mine = rows.filter { $0.backend == name }
-    let unanswered = mine.filter { $0.answer.hasPrefix("unanswered") || $0.answer == "unsure" || $0.answer == "refused" }
+    let unanswered = mine.filter {
+        $0.answer.hasPrefix("unanswered") || $0.answer == "unsure" || $0.answer == "refused"
+    }
     let perQuestion = questions.map { q -> String in
         let some = mine.filter { $0.question == q }
         return "\(some.filter(\.right).count)/\(some.count)"

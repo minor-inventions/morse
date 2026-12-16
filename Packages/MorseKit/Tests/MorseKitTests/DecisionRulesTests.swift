@@ -44,8 +44,12 @@ struct DecisionRulesTests {
 
     @Test("The rules' risk answer is a score on the question's scale")
     func riskAnswer() {
-        let answer = RulesDecider().decide([.risk], in: DecisionContext(target: ControlFacts(role: "AXButton", label: "Send")))
-        #expect(answer == [DecisionAnswer(name: "risk", value: .score(3, probabilities: [], confidence: nil), source: "rules")])
+        let answer = RulesDecider().decide(
+            [.risk], in: DecisionContext(target: ControlFacts(role: "AXButton", label: "Send")))
+        #expect(
+            answer == [
+                DecisionAnswer(name: "risk", value: .score(3, probabilities: [], confidence: nil), source: "rules")
+            ])
         #expect(RulesDecider().decide([.risk], in: DecisionContext())[0].value == .unsure)
     }
 
@@ -57,7 +61,8 @@ struct DecisionRulesTests {
     func stepDone() {
         var after = compose
         after.elements[0].value = "Lunch"
-        let context = DecisionContext(before: compose, after: after, expected: .value(label: "Subject", equals: "lunch"))
+        let context = DecisionContext(
+            before: compose, after: after, expected: .value(label: "Subject", equals: "lunch"))
         #expect(RulesDecider().decide([.stepDone], in: context)[0].value == .predicate(1))
     }
 
@@ -85,7 +90,8 @@ struct DecisionRulesTests {
 
     @Test("Questions the rules don't know are unsure")
     func others() {
-        let answers = RulesDecider().decide([.addressedToAgent, .target(["a", "b"]), .needsReplan], in: DecisionContext())
+        let answers = RulesDecider().decide(
+            [.addressedToAgent, .target(["a", "b"]), .needsReplan], in: DecisionContext())
         #expect(answers.allSatisfy { $0.value == .unsure })
     }
 }

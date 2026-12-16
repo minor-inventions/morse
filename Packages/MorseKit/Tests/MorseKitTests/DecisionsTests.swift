@@ -49,7 +49,8 @@ struct DecisionsTests {
     let batch: [DecisionQuestion] = [.addressedToAgent, .target(["Send", "Discard"]), .stepDone, .risk, .needsReplan]
 
     func send(_ label: String = "Send") -> DecisionContext {
-        DecisionContext(text: "Click \(label)", target: ControlFacts(role: "AXButton", label: label, window: "Re: Lunch"))
+        DecisionContext(
+            text: "Click \(label)", target: ControlFacts(role: "AXButton", label: label, window: "Re: Lunch"))
     }
 
     @Test(
@@ -66,7 +67,8 @@ struct DecisionsTests {
 
     @Test("A risk the rules are unsure of goes to the model, which may raise it")
     func modelRaisesRisk() async {
-        let model = ScriptedModel(.answer { $0.kind == .score ? .score(3.6, probabilities: [], confidence: 0.9) : .predicate(1) })
+        let model = ScriptedModel(
+            .answer { $0.kind == .score ? .score(3.6, probabilities: [], confidence: 0.9) : .predicate(1) })
         let context = DecisionContext(target: ControlFacts(role: "AXButton", label: "Continue", window: "Untitled"))
         let answers = await Decisions(model: model).decide([.risk], in: context)
         #expect(answers[0].level == 4)
@@ -102,10 +104,11 @@ struct DecisionsTests {
         try await clock.waitForTimers(2)
         clock.advance(by: .seconds(2))
         let answers = await pending.value
-        #expect(answers.map(\.value) == [
-            .unanswered(.timeout), .unanswered(.timeout), .unanswered(.timeout),
-            .score(3, probabilities: [], confidence: nil), .unanswered(.timeout),
-        ])
+        #expect(
+            answers.map(\.value) == [
+                .unanswered(.timeout), .unanswered(.timeout), .unanswered(.timeout),
+                .score(3, probabilities: [], confidence: nil), .unanswered(.timeout),
+            ])
     }
 
     @Test(

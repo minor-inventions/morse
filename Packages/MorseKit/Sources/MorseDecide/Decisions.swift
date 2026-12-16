@@ -57,7 +57,9 @@ public struct Decisions: Sendable {
 
     /// A model's reply, only if it's a real answer of the question's kind. `.unsure` from a
     /// model means nothing, and an answer with no name match is missing.
-    static func checked(_ reply: DecisionAnswer?, for question: DecisionQuestion, from source: String) -> DecisionAnswer {
+    static func checked(
+        _ reply: DecisionAnswer?, for question: DecisionQuestion, from source: String
+    ) -> DecisionAnswer {
         guard let reply else { return .unanswered(question.name, .malformed, source: source) }
         switch (reply.value, question.kind) {
         case (.predicate, .predicate), (.choice, .choice), (.score, .score), (.refused, _), (.unanswered, _):
