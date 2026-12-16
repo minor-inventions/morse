@@ -200,7 +200,7 @@ extension AppModel {
         log.debug("key: take switched to \(action.rawValue, privacy: .public)")
         if asks {
             if turn == nil { turn = TurnTimeline() }
-            // A private switch still counts when preparation has to wait.
+            // A private switch still counts if nothing is recording to prepare for (kept as a backstop).
             if !takes.canPrepareQuestion { privacy.refresh() }
             prepareQuestionIfNeeded()
         } else {
