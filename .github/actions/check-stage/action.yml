@@ -34,10 +34,11 @@ runs:
         case $STAGE in
           tests)
             # The build folder keeps SwiftPM's package downloads next to what it built.
-            tools=() check=(tests) built=Packages/MorseKit/.build
+            tools=() check=(tests) built=Packages/MorseKit/.build clones=Packages/MorseKit/.build/repositories
             path=(Packages/MorseKit/.build '~/Library/Caches/org.swift.swiftpm/manifests') ;;
           build)
             tools=(xcodegen just) check=(--unsigned build) built=.build/xcode-check-unsigned
+            clones=.build/xcode/SourcePackages/repositories
             path=(.build/xcode-check-unsigned .build/xcode/SourcePackages) ;;
           *) echo "check-stage: unknown stage $STAGE" >&2; exit 2 ;;
         esac
@@ -52,6 +53,7 @@ runs:
           echo "any=$STAGE-$xcode-"
           echo "check=${check[*]}"
           echo "built=$built"
+          echo "clones=$clones"
           echo "path<<EOF"; printf '%s\n' "${path[@]}"; echo EOF
         } >>"$GITHUB_OUTPUT"
     # Unchanged files keep the time they had when main's build was saved, so they don't recompile.
@@ -79,9 +81,13 @@ runs:
         SAME: ${{ steps.stage.outputs.same }}
         PINS: ${{ steps.stage.outputs.pins }}
         OURS_TOO: ${{ inputs.rebuild-ours }}
+        CLONES: ${{ steps.stage.outputs.clones }}
       run: |
+        # SwiftPM's clone of each package's history, ~0.8 GB: a package checked out at its pin
+        # builds without it, so the cache doesn't carry it. A change of packages clones again.
+        rm -rf "$CLONES"
         [[ -d $BUILT ]] || exit 0
-        downloads=(-name checkouts -o -name repositories -o -name artifacts -o -name workspace-state.json)
+        downloads=(-name checkouts -o -name artifacts -o -name workspace-state.json)
         if [[ $MATCHED != "$PINS"* ]]; then
           echo "check-stage: restored $MATCHED, of other packages; building everything again"
           find "$BUILT" -mindepth 1 -maxdepth 1 ! \( "${downloads[@]}" \) -exec rm -rf {} +
