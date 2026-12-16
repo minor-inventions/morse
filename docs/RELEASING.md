@@ -39,7 +39,8 @@ request could add a workflow that asks for one. `scripts/guards.sh` fails any th
 **Betas follow merges** (ADR 0082). When the **Checks** workflow passes on a push to
 `main`, the **Morse beta** workflow starts. A quick Linux job (`scripts/beta-ship.sh`)
 skips it when a later commit on `main` also changes the app (that commit's checks ship it; if
-they fail, nothing ships until the next green merge or `just beta`), or when only docs,
+they fail, nothing ships until the next green merge, or `just beta`, which doesn't wait for
+checks; a stable release takes only a beta whose commit passed them), or when only docs,
 research, skills, evals, `Tools/` or Markdown changed since the beta in
 `beta/appcast.xml`. Otherwise the run signs, submits the app and disk image to Apple for
 notarization, checks the stapled tickets, Gatekeeper, the update key, the feed signature and
@@ -53,14 +54,14 @@ Actions → Variables); set it to `disabled` to pause them. Asking still works. 
 builds also publishes: there is no run that signs without publishing.
 
 The workflow names each prerelease `<version>-beta.N`, where N is the full commit count.
-The version is `MARKETING_VERSION` in `project.yml` until that version is out as stable;
-after that, betas take the next patch by themselves (`scripts/beta_publish.py
+The version is `MARKETING_VERSION` in `project.yml` until that version is out as stable
+(a `v` tag here or the stable feed says so); after that, betas take the next patch by themselves (`scripts/beta_publish.py
 beta-version`). Raise `MARKETING_VERSION` to start a new minor. The public DMG and signed appcast go to
 a prerelease on `minor-inventions/morse-releases`. Once uploaded, the signed appcast
 replaces `beta/appcast.xml` on that repository's main branch. A stale job refuses to
-overwrite a newer feed. If the feed write fails after upload, check the existing prerelease
-and restore its original signed appcast only if newer. Never replace a published DMG with a
-rebuild.
+overwrite a newer feed. If the feed write fails after upload, the run deletes the prerelease
+it just made (testers never saw it), so running it again publishes cleanly. Never replace a
+DMG testers were offered with a rebuild.
 
 **Trying the first beta.** Install the first prerelease DMG manually or wait for a
 stable build containing the setting. Turn on **Get beta updates** in **Settings → Updates**.

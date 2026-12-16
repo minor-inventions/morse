@@ -135,6 +135,26 @@ class Publication(unittest.TestCase):
                 self.run_beta(previous="219.1", concurrent=current)
             self.assertEqual(sum("PUT" in args for args in self.calls), 1)
 
+    def test_a_failed_feed_update_takes_the_new_release_down(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_beta(previous="219.1", concurrent="219.1")
+        self.assertEqual(self.calls[-1][:3], ("release", "delete", "v0.4.0-beta.221"))
+        self.calls.clear()
+        self.run_beta()
+        self.assertFalse(any("delete" in call for call in self.calls))
+
+    def test_next_beta_moves_past_the_stable_feed_without_its_tag(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            (root / "project.yml").write_text('    MARKETING_VERSION: "0.4.0"\n')
+            git = lambda *args: subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+            git("init", "-q")
+            git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "x")
+            self.assertEqual(beta.beta_version(root, feed("61", "", "0.3.6")), "0.4.0-beta.1")
+            self.assertEqual(beta.beta_version(root, feed("264.1", "", "0.4.0")), "0.4.1-beta.1")
+            with self.assertRaises(ValueError):
+                beta.beta_version(root, feed("264.1", "", "0.4.0-beta.264"))
+
     def test_a_stable_release_of_this_version_stops_its_beta(self):
         # Stable 0.4.0 came out from an older beta while this one built.
         for released in ["0.4.0", "0.4.1", "1.0.0", "0.4.0-beta.1"]:

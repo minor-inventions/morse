@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import urllib.request
 from xml.sax.saxutils import escape, quoteattr
 import xml.etree.ElementTree as ET
 
@@ -112,12 +113,26 @@ def next_version(marketing, tags):
     return f"{major}.{minor}.{patch + 1}"
 
 
-def beta_version(root=Path(".")):
+def released_version(stable):
+    """The version of a stable feed, like 0.4.0."""
+    version = ET.fromstring(stable).findtext(f"./channel/item/{SPARKLE}shortVersionString") or ""
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("Unexpected stable version")
+    return version
+
+
+def beta_version(root=Path("."), stable=None):
+    """The next beta of HEAD. Past both this repository's tags and the stable feed, so a
+    stable release whose tag step failed still moves betas on."""
     text = (root / "project.yml").read_text()
     marketing, = re.findall(r'^ *MARKETING_VERSION: *"([0-9]+\.[0-9]+\.[0-9]+)"$', text, re.M)
     git = lambda *args: subprocess.check_output(["git", "-C", str(root), *args], text=True)
     count = git("rev-list", "--count", "HEAD").strip()
-    return f"{next_version(marketing, git('tag', '-l', 'v*').split())}-beta.{count}"
+    if stable is None:
+        stable = urllib.request.urlopen(f"https://github.com/{REPO}/releases/latest/download/appcast.xml",
+                                        timeout=60).read()
+    tags = git("tag", "-l", "v*").split() + [f"v{released_version(stable)}"]
+    return f"{next_version(marketing, tags)}-beta.{count}"
 
 
 def publish(folder, version, build, github=gh):
@@ -130,14 +145,17 @@ def publish(folder, version, build, github=gh):
         raise ValueError("Stable already supersedes this beta")
     # A stable release of this version can come out while the beta builds: then the
     # beta could never be promoted. The next run takes the next version.
-    released = ET.fromstring(stable).findtext(f"./channel/item/{SPARKLE}shortVersionString") or ""
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", released):
-        raise ValueError("Unexpected stable version")
+    released = released_version(stable)
     if parse_version(released) >= parse_version(beta_fields(version)[0]):
         raise ValueError(f"Morse {released} is already out, so this beta can't become it")
     github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}",
            "--prerelease", "--latest=false", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
-    advance_feed(github, xml, version, sha)
+    try:
+        advance_feed(github, xml, version, sha)
+    except Exception:
+        # Testers never saw it. Take it down so a rerun can publish this version again.
+        github("release", "delete", f"v{version}", "--repo", REPO, "--cleanup-tag", "--yes")
+        raise
 
 
 def previous_sha(github, xml):
