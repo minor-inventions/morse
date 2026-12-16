@@ -1,15 +1,15 @@
 import Foundation
 import MorseCore
 import MorseSpeech
-import MorseWake
+import MorseTurnTaking
 
-// A woken dictation's listening, replayed on a clip: the app's own `DictationEnd`, fed a
+// A hands-free question's listening, replayed on a clip: the app's own `DictationEnd`, fed a
 // 100 ms slice at a time on the clip's clock, as `AppModel.watchEnding` feeds it. The
 // end-of-turn model's answer arrives after the time it really took to run.
 
 /// How the turn decides it's over.
 struct Ending: Hashable, CustomStringConvertible {
-    /// Nil: today's rule (a 2 s pause, or "done").
+    /// Nil: today's rule (a 2 s pause).
     var threshold: Float?
     var finishedPause = DictationEnd.quickPause
     /// Also require the transcript made in the pause not to stop on "and", "um", "to" (`OpenEnd`).
@@ -34,10 +34,9 @@ let turnModelName =
 
 struct Listened {
     /// Seconds into the clip.
-    var wake: Double
+    var start: Double
     var lastSpeech: Double
     var end: Double
-    var peek: Double?
     /// Start of the pause the end came in, for transcribing ahead: when it was 0.2 s old.
     var pauseJudged: Double?
     /// How many times the model was asked.
@@ -96,8 +95,7 @@ final class Judge {
     }
 }
 
-/// The room's level before the phrase, as `WakeListener` measures it: the quieter quarter
-/// of the last 4 s of 100 ms chunks.
+/// The room's level before `end`: the quieter quarter of the last 4 s of 100 ms chunks.
 func background(_ samples: [Float], before end: Int) -> Float {
     let step = rate / 10
     let start = max(0, end - 40 * step)
@@ -108,18 +106,21 @@ func background(_ samples: [Float], before end: Int) -> Float {
     return sorted.isEmpty ? 0 : sorted[sorted.count / 4]
 }
 
-/// Listens to `samples` from `wake` (a sample index) the way the app does, until the end.
-func listen(_ samples: [Float], wake: Int, key: String, ending: Ending, judge: Judge?) async throws -> Listened {
+/// Listens to `samples` from `start` (a sample index: the assistant's key tapped) the way the
+/// app does, until the end. Unlike the app after a key, it measures the room before `start`,
+/// so each ending's quietest-slice floor (`Ending.floor`) takes effect; the app keeps
+/// `Audio.quiet` then.
+func listen(_ samples: [Float], start: Int, key: String, ending: Ending, judge: Judge?) async throws -> Listened {
     let step = rate / 10
-    let started = Double(wake) / Double(rate)
-    let recordingStart = max(0, wake - Int(1.5 * Double(rate)))
+    let started = Double(start) / Double(rate)
+    let recordingStart = start
     var end = DictationEnd(
-        started: started, background: background(samples, before: wake), judging: ending.threshold != nil,
+        started: started, background: background(samples, before: start), judging: ending.threshold != nil,
         finishedPause: ending.finishedPause, floor: ending.floor)
-    var result = Listened(wake: started, lastSpeech: started, end: Double(samples.count) / Double(rate))
+    var result = Listened(start: started, lastSpeech: started, end: Double(samples.count) / Double(rate))
     var pending: (pause: Int, complete: Bool, at: Double)?
     var finishedAt: Double?
-    var index = wake + step
+    var index = start + step
     while index <= samples.count {
         let time = Double(index) / Double(rate)
         if let answer = pending, answer.at <= time {
@@ -146,8 +147,6 @@ func listen(_ samples: [Float], wake: Int, key: String, ending: Ending, judge: J
             result.lastSpeech = end.lastSpeech ?? started
             result.ending = end.ending
             return result
-        case .peek:
-            result.peek = result.peek ?? time
         case .judge(let pause, let seconds):
             guard let judge, let threshold = ending.threshold else { break }
             let from = max(recordingStart, index - Int(seconds * Double(rate)))
@@ -164,7 +163,7 @@ func listen(_ samples: [Float], wake: Int, key: String, ending: Ending, judge: J
             }
             result.pauseJudged = time
             pending = (pause, p >= threshold, time + took)
-        case .check, nil:
+        case nil:
             break
         }
         index += step

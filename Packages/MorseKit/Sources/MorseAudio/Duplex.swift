@@ -7,9 +7,8 @@ import os
 /// to go out through here (`Speaker(through:)`) for the mic to hear the user without Morse.
 /// It also lowers other apps' audio while it runs (ducking).
 ///
-/// On for the length of a conversation only, as the wake word listener's mic
-/// (`WakeListener.use(_:)`), never for the all-day listener: it changes what the mic sounds
-/// like and may take a moment to start. It needs the mic permission the wake word already has.
+/// On for the length of a conversation only: it changes what the mic sounds like and may
+/// take a moment to start.
 public final class Duplex: AudioSource, @unchecked Sendable {
     // @unchecked: the engine and its nodes are touched only under `lock`; the tap's block
     // only calls `deliver`, which is set before the engine starts.
@@ -27,7 +26,7 @@ public final class Duplex: AudioSource, @unchecked Sendable {
     /// Whether the engine is up with voice processing on.
     public var isRunning: Bool { lock.withLock { playback.isRunning } }
 
-    /// The mic side, for the wake word's listener: starts the engine with voice processing on
+    /// The mic side: starts the engine with voice processing on
     /// and hands over what the mic hears, Morse's own voice taken out.
     public func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
         try lock.withLock {

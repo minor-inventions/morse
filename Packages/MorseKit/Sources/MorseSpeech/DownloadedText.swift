@@ -9,15 +9,17 @@ import Tokenizers
 /// or token lookups during inference. When idle the Mac gets its memory back.
 public actor DownloadedText: LocalTextEngine {
     private nonisolated let folder: URL
+    private nonisolated let weights: TextWeights
     private var loading: (id: UUID, task: Task<ModelContainer, any Error>)?
     private var unload: Task<Void, Never>?
     private var active = 0
 
-    public init(store: URL = CohereSpeech.store) {
-        folder = store.appending(path: PinnedModel.qwen.folder, directoryHint: .isDirectory)
+    public init(store: URL = CohereSpeech.store, weights: TextWeights = .qwen3) {
+        self.weights = weights
+        folder = store.appending(path: weights.pinned.folder, directoryHint: .isDirectory)
     }
 
-    public nonisolated var isInstalled: Bool { PinnedModel.qwen.isPresent(in: folder) }
+    public nonisolated var isInstalled: Bool { weights.pinned.isPresent(in: folder) }
 
     public func prewarm() async {
         guard isInstalled, !Task.isCancelled else { return }
@@ -28,7 +30,7 @@ public actor DownloadedText: LocalTextEngine {
     }
 
     public nonisolated func download(progress: @escaping @Sendable (Double) -> Void) async throws {
-        try await CohereSpeech.prepare(PinnedModel.qwen, in: folder, model: LocalTextModel.qwen.name) { download in
+        try await CohereSpeech.prepare(weights.pinned, in: folder, model: weights.name) { download in
             try await download.run(into: folder, progress: progress)
         }
     }
@@ -42,12 +44,13 @@ public actor DownloadedText: LocalTextEngine {
     func load() -> Task<ModelContainer, any Error> {
         if let loading { return loading.task }
         let id = UUID()
-        let task = Task.detached { [weak self, folder] in
+        let task = Task.detached { [weak self, folder, weights] in
             do {
-                guard PinnedModel.qwen.isPresent(in: folder) else { throw CleanupError.localUnavailable }
-                try PinnedModel.qwen.verify(folder, model: LocalTextModel.qwen.name)
+                guard weights.pinned.isPresent(in: folder) else { throw CleanupError.localUnavailable }
+                try weights.pinned.verify(folder, model: weights.name)
                 MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
-                return try await LLMModelFactory.shared.loadContainer(from: folder, using: LocalTokenizerLoader())
+                return try await LLMModelFactory.shared.loadContainer(
+                    from: folder, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
             } catch {
                 await self?.failed(id)
                 throw CleanupError.localUnavailable
@@ -109,14 +112,17 @@ public actor DownloadedText: LocalTextEngine {
 /// MLX's local-directory factory takes a tokenizer loader. Reuse the tokenizer library
 /// already pinned for speech, with no repository name or remote loading API.
 private struct LocalTokenizerLoader: TokenizerLoader {
+    let closesThinking: Bool
+
     func load(from directory: URL) async throws -> any MLXLMCommon.Tokenizer {
         let tokenizer = try await AutoTokenizer.from(modelFolder: directory)
-        return LocalTokenizer(base: tokenizer)
+        return LocalTokenizer(base: tokenizer, closesThinking: closesThinking)
     }
 }
 
 private struct LocalTokenizer: MLXLMCommon.Tokenizer {
     let base: any Tokenizers.Tokenizer
+    let closesThinking: Bool
     var bosToken: String? { base.bosToken }
     var eosToken: String? { base.eosToken }
     var unknownToken: String? { base.unknownToken }
@@ -135,6 +141,7 @@ private struct LocalTokenizer: MLXLMCommon.Tokenizer {
         // The pinned MLX tokenizer predates Qwen3’s enable_thinking switch. Supply
         // the same empty reasoning prefix as Qwen’s non-thinking chat template.
         let prompt = try base.applyChatTemplate(messages: messages, tools: tools, additionalContext: additionalContext)
+        guard closesThinking else { return prompt }
         return prompt + base.encode(text: "<think>\n\n</think>\n\n", addSpecialTokens: false)
     }
 }

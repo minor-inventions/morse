@@ -61,12 +61,6 @@
                     .wait(0.5), .show(.listening), .wait(0.15), .show(.handsFree), .wait(1.8), .show(.working),
                     .wait(0.4), .show(.cleaning("Claude")), .wait(1.0), .land, .show(.idle), .wait(1.2),
                 ], slow: true),
-            Scene(
-                name: "wake-word",
-                steps: [
-                    .wait(0.5), .show(.handsFree), .wait(2.0), .show(.working), .wait(0.5), .land, .show(.idle),
-                    .wait(1.2),
-                ]),
             Scene(name: "esc-cancel", steps: [.wait(0.5), .show(.listening), .wait(1.2), .show(.idle), .wait(0.8)]),
             Scene(
                 name: "nothing-heard",

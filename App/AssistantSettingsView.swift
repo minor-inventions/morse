@@ -1,7 +1,6 @@
 import MorseContext
 import MorseCore
 import MorseModels
-import MorseWake
 import SwiftUI
 
 /// Settings → Assistant: where answers come from, and whether it may see a picture of the
@@ -33,10 +32,9 @@ struct AssistantSettingsView: View {
 
     /// Names the assistant's key as set in Settings → Shortcuts.
     private var howToAsk: String {
-        guard settings.isOn else { return "The assistant shortcut and wake word are off." }
+        guard settings.isOn else { return "The assistant shortcut is off." }
         let key = model.heardAskKeys.holdKey?.label ?? model.heardAskKeys.tapKey?.label
-        let wake = model.wakeTesting ? ", or say “\(WakeModel.bundled.shown)” when listening is on in Shortcuts" : ""
-        let start = key.map { "Ask with \($0)\(wake)." } ?? "Set a shortcut on the Assistant page\(wake)."
+        let start = key.map { "Ask with \($0)." } ?? "Set a shortcut on the Assistant page."
         let hint =
             settings.spokenQuestionsOnly
             ? "" : " Point or circle with the mouse as you ask, or say “Walk me through this.”"

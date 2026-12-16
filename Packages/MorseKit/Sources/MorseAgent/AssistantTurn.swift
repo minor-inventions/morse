@@ -80,7 +80,7 @@ public struct AssistantTurn: Sendable {
         case firstText
         /// The first sentence started playing.
         case speaking
-        /// A sentence started playing: its words, for the self-wake guard. Never logged.
+        /// A sentence started playing: its words. Never logged.
         case sentence(String)
     }
 

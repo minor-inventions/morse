@@ -1,6 +1,6 @@
 /// When the assistant may look at the screen and send a question at all.
 ///
-/// Pure, so each rule is a test. The app reads the facts at key-down or wake, as it does
+/// Pure, so each rule is a test. The app reads the facts at key-down, as it does
 /// for dictation.
 public enum ScreenPrivacy {
     public enum Verdict: Sendable, Equatable {

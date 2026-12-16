@@ -6,7 +6,7 @@ import Foundation
 /// One `HEAD` to the host's root through the same session the question will use, so the
 /// question rides the connection it left open. It carries no key, no question, no screen
 /// and no cookie; the reply is thrown away. Sent only to the cloud provider the user picked,
-/// only once Morse knows a question is coming (the assistant key, or "ask" heard).
+/// only once Morse knows a question is coming (the assistant key).
 public enum Warmup {
     /// How long the warm-up may take before it's dropped; the question goes out regardless.
     static let timeout: TimeInterval = 5
