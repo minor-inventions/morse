@@ -114,3 +114,47 @@ Qwen3.5 2B changed no words in any reply they pasted, only capitals and punctuat
 word accuracy did not move. The local check threw out four replies that matched the
 expected text exactly (`scratch-that` from Apple and both Gemmas, and E4B's `i-mean`). The
 meaning guard rejected nothing for any model, and the prose set never reached a model.
+
+## With the fixed check
+
+The local check now gives every correction marker its chance, not only the last, and lets a
+correction's opening stand for the start of the clause it corrects: "book it for Tuesday"
+for "book the flight for Monday", with one "it" or "them" for one to four words, never a
+negation, and only if the reply changes something. A "scratch that" or "never mind" can no
+longer keep a negation from the clause it takes back.
+
+All five re-run 2026-12-16 the same way, with the check as merged (`CleanupGate.swift` at
+this commit). The Mac was busier: the load average was between 8 and 55 across the timed
+passes, highest for Apple's (55 before, 25 after) and Qwen3.5's (46, 28); Gemma's were
+8–13. Peak memory is in GB of 10⁹ bytes.
+
+| Model | Download | Sent | Pasted | Meaning guard | Unusable | Accuracy before → after | Cleanup median / p95 | `prose.json` | Peak memory |
+|---|---|---|---|---|---|---|---|---|---|
+| Apple Intelligence | built in | 14 of 40 | 6 | 0 | 8 | 65.4% → 76.1% | 728 / 806 ms | 0 of 15 sent, unchanged | 0.49 GB (model not counted) |
+| Qwen3 1.7B (Morse) | 0.93 GB | 14 of 40 | 14 | 0 | 0 | 65.4% → 65.4% | 507 / 1,363 ms | 0 of 15 sent, unchanged | 1.64 GB |
+| Qwen3.5 2B | 1.74 GB | 14 of 40 | 11 | 0 | 3 | 65.4% → 65.4% | 555 / 590 ms | 0 of 15 sent, unchanged | 2.03 GB |
+| Gemma 4 E4B | 5.18 GB | 14 of 40 | 12 | 0 | 2 | 65.4% → 81.8% | 1,499 / 1,690 ms | 0 of 15 sent, unchanged | 5.30 GB |
+| Gemma 4 E2B | 3.58 GB | 14 of 40 | 11 | 0 | 3 | 65.4% → 79.9% | 814 / 3,400 ms | 0 of 15 sent, unchanged | 3.77 GB |
+
+| Prompt (as heard) | Apple | Qwen3 | Qwen3.5 | Gemma 4 E4B | Gemma 4 E2B |
+|---|---|---|---|---|---|
+| tuesday-no | ✗ dropped only "No" (rejected) | ✗ | ✗ | ✓ | ✓ |
+| scratch-that | ✓ | ✗ | ✗ | ✓ | ✓ |
+| false-start | ✓ | ✗ | ✗ | ✓ | ✓ |
+| i-mean | ✗ "send it to Priya." (rejected) | ✗ | ✗ | ✓ | ✗ "Send it to Sarah. Priya owns that page." (rejected) |
+| actually-correction | ✓ | ✗ | ✗ | ✓ | ✓ |
+| sorry-correction | ✗ "open the red folder open the blue folder" (rejected) | ✗ | ✗ | ✓ | ✓ |
+| or-rather | ✗ dropped only "rather" (rejected) | ✗ | ✗ | ✗ | ✗ dropped only "rather" (rejected) |
+| wait | ✓ | ✗ | ✗ | ✓ | ✓ |
+| never-mind | ✗ "can you check the logs I found it" (rejected) | ✗ | ✗ kept "Can you check the logs?" (rejected) | ✗ | ✗ |
+
+What changed: the four right replies the old check threw out now paste (`scratch-that` from
+Apple and both Gemmas, E4B's `i-mean`), so every right self-correction on this set pastes. That moves
+Apple from 72.3% to 76.1%, E4B to 81.8% and E2B to 79.9%. Qwen3 and Qwen3.5 paste exactly
+what they did before. Nothing wrong was newly accepted: every reply the new check pastes is
+either the expected text or what was said with only capitals and punctuation changed, and
+an untimed pass with a temporary print (not committed) showed every rejected reply was
+wrong in the same way as under the old check. `long-clean` and `ramble` are still thrown
+out where a model rewrote them, including E4B's right "churn". Gemma 4 E2B's p95 swung
+between passes (2,526 ms in the first, 3,400 ms in the second, 856 ms under the old check)
+while its median stayed near 800 ms, so read its p95 as load, not the check.
