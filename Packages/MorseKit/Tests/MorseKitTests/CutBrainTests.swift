@@ -18,7 +18,7 @@ import Testing
         return []
     }
 
-    @Test("A signed-in ChatGPT plan takes over with the recommended model, and the move sticks")
+    @Test("Codex moves to a signed-in ChatGPT plan with the recommended model, and the move sticks")
     func movesToChatGPT() async throws {
         let fixture = try ChatGPTFixture()
         let http = ProviderTestHTTP { try fixture.respond($0) }
@@ -38,13 +38,13 @@ import Testing
         #expect(next.assistant.selection == moved && next.assistant.cutBrain == nil)
     }
 
-    @Test("Without ChatGPT it stays off and says why until something else is picked")
+    @Test("Codex without ChatGPT stays off and says why until something else is picked")
     func staysOff() async throws {
-        save("claudeCode")
+        save("codex")
         let settings = test.reopen()
         #expect(await settings.moveCutBrain(fetch: unexpected))
-        #expect(settings.assistant.cutBrain == "Claude Code" && !settings.assistant.isOn)
-        #expect(test.reopen().assistant.cutBrain == "Claude Code")
+        #expect(settings.assistant.cutBrain == "Codex" && !settings.assistant.isOn)
+        #expect(test.reopen().assistant.cutBrain == "Codex")
         try settings.saveKey("fixture", for: .api(.openAI))
         #expect(settings.select(ModelSelection(connection: .openAI, modelID: CleanupModel.gptLuna.id)))
         #expect(settings.assistant.cutBrain == nil && test.reopen().assistant.cutBrain == nil)
@@ -58,10 +58,27 @@ import Testing
         let account = try await first.assistant.providers.chatGPT.complete(
             fixture.attempt, callback: fixture.callback, returning: nil)
         #expect(first.assistant.chatGPTIDs == [account.id])
-        save("antigravity")
+        save("codex")
         let settings = test.reopen(http: http)
         #expect(!(await settings.moveCutBrain { _ in throw AssistantError.offline }))
-        #expect(settings.assistant.cutBrain == "Antigravity" && !settings.assistant.isOn)
+        #expect(settings.assistant.cutBrain == "Codex" && !settings.assistant.isOn)
+    }
+
+    @Test(
+        "Claude Code and Antigravity never move to another company's plan: they stay off with the line",
+        arguments: [("claudeCode", "Claude Code"), ("antigravity", "Antigravity")])
+    func otherCompaniesStayOff(saved: String, name: String) async throws {
+        let fixture = try ChatGPTFixture()
+        let http = ProviderTestHTTP { try fixture.respond($0) }
+        let first = test.reopen(http: http)
+        let account = try await first.assistant.providers.chatGPT.complete(
+            fixture.attempt, callback: fixture.callback, returning: nil)
+        #expect(first.assistant.chatGPTIDs == [account.id])
+        save(saved)
+        let settings = test.reopen(http: http)
+        #expect(await settings.moveCutBrain(fetch: unexpected))
+        #expect(settings.assistant.cutBrain == name && !settings.assistant.isOn)
+        #expect(test.reopen().assistant.cutBrain == name)
     }
 
     @Test("One the user had turned off stays off, with the line, even with a plan signed in")

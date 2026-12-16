@@ -32,7 +32,7 @@ extension AppModel {
     }
 
     /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`),
-    /// and an assistant saved as one of the cut brains moves to ChatGPT (`moveCutBrain`).
+    /// and an assistant saved as Codex moves to a signed-in ChatGPT plan (`moveCutBrain`).
     /// Not in snapshot or live-test runs, which must leave the Mac as they found it.
     private func removeLeftovers() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
