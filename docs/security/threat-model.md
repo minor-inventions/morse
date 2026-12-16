@@ -522,6 +522,9 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   A copy that finds a newer saved token uses it instead of
   renewing again or signing out. One that waits more than 20 s reports ChatGPT unreachable
   and tries again next time, rather than renewing beside the other copy.
+  The developer command `just do` (`morse-do`) reads the same item only once macOS asks
+  you to allow it. It never renews the token or marks the account blocked: a token near
+  expiry sends you back to the app, so it can't rotate a token the app then can't read.
   Preferences hold opaque IDs and choices. Browser URLs, tokens and account labels
   stay out of logs. The authentication service receives a stable random host ID.
 - *Cleanup on a plan.* The selected ChatGPT account receives only the current

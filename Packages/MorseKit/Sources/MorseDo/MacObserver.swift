@@ -1,0 +1,86 @@
+import AppKit
+import MorseContext
+
+/// Looks at this Mac before each turn: checks for a password in front, then reads the target
+/// app's controls (Accessibility) and captures the display its window is on (Screen
+/// Recording). Without a permission it says so and goes on without that part.
+public struct MacObserver: Observer {
+    /// The app to work in, by name or bundle ID; nil for the app in front.
+    public let target: String?
+
+    public init(target: String? = nil) {
+        self.target = target
+    }
+
+    public func observe() async throws -> Observation {
+        // Nothing is read or captured while a password is being typed or a password manager
+        // is in front: the whole display would show it. Checked again right before and after
+        // the capture, since focus can move while the controls are read.
+        let (_, app) = try await privacyCheck()
+        if let target, app == nil { throw AgentError.noApp(target) }
+        var gaps: [String] = []
+        var controls: [AppControl] = []
+        var middle: CGPoint?
+        if ScreenPrivacy.isMorse(app?.bundleID) {
+            // Its windows hold what the user said; the capture leaves them out too.
+            gaps.append("Morse's own windows are never read")
+        } else if let pid = app?.pid, AXIsProcessTrusted() {
+            controls = AppControls.read(pid: pid)
+            middle = ScreenReader.windowFrame(pid: pid).map { CGPoint(x: $0.midX, y: $0.midY) }
+        } else if app == nil {
+            gaps.append("no app in front")
+        } else {
+            gaps.append("no Accessibility, so no controls")
+        }
+        _ = try await privacyCheck()
+        let frame = await ScreenFrame.capture(showing: middle)
+        let (front, _) = try await privacyCheck()
+        if frame == nil { gaps.append(ScreenPicture.isAllowed ? "the screen capture failed" : "no Screen Recording") }
+        return Observation(
+            app: app?.name, front: Self.elsewhere(app: app, front: front),
+            picture: frame.map {
+                Observation.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
+            },
+            controls: controls, gaps: gaps)
+    }
+
+    /// Where keys and typing go when it isn't `app`, the controls' owner, as last seen: the
+    /// front app's name, or "an unknown app" when none could be read. Nil only when `app`
+    /// is confirmed in front, or there is no `app` to compare.
+    static func elsewhere(app: FrontApp?, front: FrontApp?) -> String? {
+        guard let app else { return nil }
+        if let pid = app.pid, pid == front?.pid { return nil }
+        return front?.name ?? "an unknown app"
+    }
+
+    /// The app in front and the target, now; throws when either shows a password.
+    private func privacyCheck() async throws -> (front: FrontApp?, app: FrontApp?) {
+        let (front, app) = await MainActor.run { (FrontApp.current(), Self.app(target)) }
+        // The target is checked apart only when it isn't the app in front.
+        let apart = app != nil && (app?.pid == nil || app?.pid != front?.pid)
+        if Self.isPrivate(front) || (apart && Self.isPrivate(app)) { throw AgentError.privateScreen }
+        return (front, app)
+    }
+
+    /// Fails closed: with no app in front, secure input being on is enough
+    /// (`SecureInput.isSecret`).
+    static func isPrivate(
+        _ app: FrontApp?, secret: (FrontApp?) -> Bool = SecureInput.isSecret(front:),
+        passwordField: (Int32) -> Bool = FocusedField.isPassword(in:)
+    ) -> Bool {
+        let field = app?.pid.map(passwordField) ?? false
+        return ScreenPrivacy.verdict(front: app, secureInput: secret(app), passwordField: field) == .privateScreen
+    }
+
+    /// The running app named `target` (its name or bundle ID), or the app in front.
+    @MainActor static func app(_ target: String?) -> FrontApp? {
+        guard let target else { return FrontApp.current() }
+        let running = NSWorkspace.shared.runningApplications.first { app in
+            app.bundleIdentifier?.caseInsensitiveCompare(target) == .orderedSame
+                || app.localizedName?.caseInsensitiveCompare(target) == .orderedSame
+        }
+        return running.map {
+            FrontApp(name: $0.localizedName ?? target, bundleID: $0.bundleIdentifier, pid: $0.processIdentifier)
+        }
+    }
+}

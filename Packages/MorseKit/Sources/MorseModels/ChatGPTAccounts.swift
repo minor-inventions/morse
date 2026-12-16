@@ -130,18 +130,22 @@ public actor ChatGPTAccounts {
 
     /// Each caller owns cancellation of its request. Signing out stops every caller
     /// using that account, without touching other accounts or the shared renewal.
+    /// `renew: false` (a process other than the app, which may not write the Keychain item)
+    /// uses the current token only and never rotates it (a rotation it couldn't save would
+    /// sign the app out), nor marks the account blocked.
     func withAccess<Value: Sendable>(
-        to id: UUID, _ operation: @escaping @Sendable (String) async throws -> Value
+        to id: UUID, renew: Bool = true, _ operation: @escaping @Sendable (String) async throws -> Value
     ) async throws -> Value {
         try Task.checkCancellation()
         guard !signingOut.contains(id) else { throw ChatGPTError.signIn }
         let job = UUID()
         let request = Task {
-            let token = try await accessToken(for: id)
+            let token = try await accessToken(for: id, renew: renew)
             try Task.checkCancellation()
             do {
                 return try await operation(token)
-            } catch let error as ChatGPTError where error == .usageLimit || error == .permission {
+            } catch let error as ChatGPTError where renew && (error == .usageLimit || error == .permission) {
+                // Only the app marks its account blocked: it owns the Keychain item.
                 try await block(id, job: job, reason: error == .usageLimit ? .limit : .denied)
                 throw error
             }
@@ -165,7 +169,7 @@ public actor ChatGPTAccounts {
 
     /// All jobs using one account wait for the same rotation. Cancelling one job
     /// must not cancel the exchange and lose the replacement refresh token.
-    func accessToken(for id: UUID) async throws -> String {
+    func accessToken(for id: UUID, renew: Bool = true) async throws -> String {
         try Task.checkCancellation()
         guard !signingOut.contains(id) else { throw ChatGPTError.signIn }
         let pending: Task<String, any Error>
@@ -184,9 +188,10 @@ public actor ChatGPTAccounts {
             if expiresIn > 60 || (expiresIn > 0 && (tokens.earliestRefresh ?? .distantPast) > .now) {
                 return tokens.access
             }
+            guard renew else { throw ChatGPTError.renewInApp }
             pending = Task {
                 defer { refreshes[id] = nil }
-                return try await locked(id) { try await renew(id, seen: refresh) }
+                return try await locked(id) { try await self.renew(id, seen: refresh) }
             }
             refreshes[id] = pending
         }
