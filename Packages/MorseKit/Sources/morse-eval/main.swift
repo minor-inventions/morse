@@ -11,7 +11,7 @@ import MorseSpeech
 // how many prompts got every code word right, word accuracy, and speed.
 //
 //   morse-eval --set evals/synthetic.json [--model <id>] [--all] [--place <place>] [--words <file>] [--project <folder>]
-//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup | --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b]
+//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup | --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
 // --model     the speech model, by its id in Settings: parakeet-clean (default),
@@ -35,7 +35,7 @@ import MorseSpeech
 // --json      also write the summary as JSON, for `just scoreboard`.
 // --cleanup   score the selected model and the meaning guard. Cloud usage can cost money.
 //             MORSE_CLEANUP_KEY overrides API keys only. Plans use their own credentials.
-// --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b   use a local model without reading
+// --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b   use a local model without reading
 //             Morse's settings. Qwen3 and the candidates (docs/research/cleanup-models.md)
 //             download at their pinned commits on first use.
 

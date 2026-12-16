@@ -21,8 +21,10 @@ public struct TextWeights: Sendable, Equatable {
         id: "qwen3.5-2b", name: "Qwen3.5 2B", pinned: .qwen35, closesThinking: false)
     public static let gemma4 = TextWeights(
         id: "gemma4-e4b", name: "Gemma 4 E4B", pinned: .gemma4, closesThinking: false)
+    public static let gemma4Small = TextWeights(
+        id: "gemma4-e2b", name: "Gemma 4 E2B", pinned: .gemma4Small, closesThinking: false)
 
-    public static let candidates: [TextWeights] = [.qwen35, .gemma4]
+    public static let candidates: [TextWeights] = [.qwen35, .gemma4, .gemma4Small]
 }
 
 extension PinnedModel {
@@ -50,6 +52,20 @@ extension PinnedModel {
             "generation_config.json": .init(208, "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"),
             "model.safetensors": .init(
                 5_146_800_534, "932b8271fc3fe65adcc78b96c10c6268bbfb13e8f67d1358727c0d6ee97e1eff"),
+            "tokenizer.json": .init(32_169_626, "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"),
+            "tokenizer_config.json": .init(2740, "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"),
+        ])
+
+    /// The same chat template and tokenizer as E4B.
+    static let gemma4Small = PinnedModel(
+        repo: "mlx-community/gemma-4-e2b-it-4bit", revision: "238767527555cb75a05732a84dff5d6ba0dd6809",
+        folder: "gemma-4-e2b-it-4bit",
+        files: [
+            "chat_template.jinja": .init(17336, "2f1b4d75d067bae3fe44e676721c7f077d243bc007156cb9c2f8b5836613d082"),
+            "config.json": .init(6395, "6397cb6eca41b911d1dcab74e17941351057bd759284052a2331918ff6f9246c"),
+            "generation_config.json": .init(208, "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"),
+            "model.safetensors": .init(
+                3_550_670_554, "038e39a37a7667373d2c3991375446b10c96ae1d717a68674870343db376b76e"),
             "tokenizer.json": .init(32_169_626, "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"),
             "tokenizer_config.json": .init(2740, "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"),
         ])
