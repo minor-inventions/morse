@@ -7,6 +7,7 @@ import MorseCore
 import MorseModels
 import MorseOverlay
 import MorsePipeline
+import MorseShell
 import MorseWake
 
 /// The wake word: the

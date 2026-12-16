@@ -1,6 +1,7 @@
 import Foundation
 import MorseCore
 import MorseModels
+import MorseVoice
 import Observation
 
 /// A download and an assignment are different operations. Two tasks (or speech modes)

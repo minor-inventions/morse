@@ -84,7 +84,11 @@ to try it. They add no saved preferences.
   uses Cua for input and macOS Accessibility to verify the target and result.
   `Tools/control-fixtures/` supplies isolated test windows.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
-  `Packages/MorseKit/Package.swift` lists them and what depends on what.
+  `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
+  services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which
+  know nothing about any feature; features (dictation, the assistant), which use services
+  and never each other; and `MorseShell`, which sends each take to dictation or the
+  assistant by how it started. `scripts/boundaries.py` checks the layers in `just check`.
 - `evals/`: test sets for `just eval`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the
   checks (`check.sh` and the guards it runs).

@@ -3,6 +3,7 @@ import Testing
 
 @testable import MorseCore
 @testable import MorsePipeline
+@testable import MorseShell
 
 /// How a request starts is the whole rule. Never what's focused, never the shape of the sentence.
 @Suite struct RouteTests {
@@ -51,20 +52,20 @@ import Testing
         let edges = wake ? SpokenEdges(phrase: ["hey", "jarvis"]) : nil
         let routing = Routing(start: start)
         return try await pipeline.run(
-            testTone, context: Context(place: .prose), mode: .dictate, edges: edges, routing: routing
+            testTone, context: Context(place: .prose), mode: .dictate, edges: edges, handoff: routing
         ).outcome
     }
 
     @Test("A woken question comes out of the pipeline as a question, even with no \"ask\"")
     func pipelineAsksWithoutAsk() async throws {
         let outcome = try await run("Hey Jarvis, what's on my screen?", start: .wake, wake: true)
-        #expect(outcome == .ask("What's on my screen?"))
+        #expect(outcome == .handedOff("What's on my screen?"))
     }
 
     @Test("A woken \"ask\" question comes out of the pipeline as a question, never as text to paste")
     func pipelineAsks() async throws {
         let outcome = try await run("Hey Jarvis, ask what's on my screen?", start: .wake, wake: true)
-        #expect(outcome == .ask("What's on my screen?"))
+        #expect(outcome == .handedOff("What's on my screen?"))
     }
 
     @Test("The dictation key's question comes out as text to paste, never as a question")

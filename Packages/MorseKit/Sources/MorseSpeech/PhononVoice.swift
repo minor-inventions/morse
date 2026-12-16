@@ -1,6 +1,7 @@
 @preconcurrency import FluidAudio
 import Foundation
 import MorseCore
+import MorseVoice
 
 /// Gradium's Phonon 31m on this Mac, through FluidAudio's Core ML build: the second voice
 /// on this Mac, beside Kokoro.

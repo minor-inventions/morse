@@ -1,4 +1,5 @@
 import Foundation
+import MorseContext
 import Synchronization
 import Testing
 

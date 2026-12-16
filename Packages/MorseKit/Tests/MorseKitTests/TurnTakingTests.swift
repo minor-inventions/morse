@@ -5,6 +5,7 @@ import Testing
 @testable import MorseCore
 @testable import MorseModels
 @testable import MorsePipeline
+@testable import MorseShell
 @testable import MorseSpeech
 @testable import MorseVoice
 @testable import MorseWake
@@ -273,9 +274,9 @@ private struct Untouchable: SpeechToText {
     func usesTranscript() async throws {
         let result = try await Pipeline(speech: Untouchable()).run(
             testTone, context: Context(), mode: .dictate, edges: SpokenEdges(phrase: ["hey", "jarvis"]),
-            routing: Routing(start: .wake),
+            handoff: Routing(start: .wake),
             transcript: "Hey Jarvis, ask how do LLMs work")
-        #expect(result.outcome == .ask("How do LLMs work"))
+        #expect(result.outcome == .handedOff("How do LLMs work"))
     }
 }
 
@@ -326,11 +327,11 @@ private struct Untouchable: SpeechToText {
         let heard = "Hey Jarvis, ask what's this error?"
         let early = pipeline.route(heard, place: .prose, edges: edges, routing: routing)
         let result = try await pipeline.run(
-            testTone, context: Context(), mode: .dictate, edges: edges, routing: routing, transcript: heard)
+            testTone, context: Context(), mode: .dictate, edges: edges, handoff: routing, transcript: heard)
         guard case .ask(let question) = early else {
             Issue.record("not a question")
             return
         }
-        #expect(result.outcome == .ask(question))
+        #expect(result.outcome == .handedOff(question))
     }
 }

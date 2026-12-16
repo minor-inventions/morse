@@ -3,6 +3,7 @@
 import Foundation
 import MorseCore
 import MorseSpeech
+import MorseVoice
 
 // Each command reads a JSON list that bench.py wrote and writes files or JSON beside it.
 // Audio is 16 kHz mono float WAV both ways. Nothing is recorded, nothing leaves the Mac.

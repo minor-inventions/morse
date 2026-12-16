@@ -8,7 +8,8 @@ extension ParakeetSpeech: LocalPauseSpeech {}
 extension CohereSpeech: LocalPauseSpeech {}
 
 /// One active ordinary dictation. The recording task owns its copy and publishes a
-/// snapshot after each completed observation. Drop both on cancel or a switch to Ask.
+/// snapshot after each completed observation. Drop both on cancel, or when the take stops
+/// being a dictation (the app's `MorseShell` overloads take care of that by how it started).
 public struct PauseDictation: Sendable {
     /// Pass this limit to Recorder.prefix. Longer takes use the ordinary full decode.
     public static let maxSeconds = 90.0
@@ -31,12 +32,12 @@ public struct PauseDictation: Sendable {
     private var failed = false
 
     /// Create after the originating key gesture is known. Only an actual dictation
-    /// key tap sets tapped. A click, wake or a switch from Ask is never a tap.
+    /// key tap sets tapped: nothing else that starts or switches a take is a tap.
     public init?(
-        take: Int, start: Route.Start, tapped: Bool, secret: Bool, pipeline: Pipeline, context: Context,
+        take: Int, tapped: Bool, secret: Bool, pipeline: Pipeline, context: Context,
         longPrompts: Bool = false, stopPhrase: Bool = false
     ) {
-        guard longPrompts || (tapped && stopPhrase), start == .dictationKey, !secret,
+        guard longPrompts || (tapped && stopPhrase), !secret,
             let speech = pipeline.speech as? any LocalPauseSpeech
         else { return nil }
         self.take = take
@@ -115,9 +116,9 @@ public struct PauseDictation: Sendable {
 
     /// Recheck against a fresh recorder prefix just before ending a still hands-free tap.
     public func shouldStop(
-        _ samples: [Float], take: Int, start: Route.Start, secret: Bool, pipeline: Pipeline
+        _ samples: [Float], take: Int, secret: Bool, pipeline: Pipeline
     ) -> Bool {
-        guard !Task.isCancelled, samples.count <= Self.limit, take == self.take, start == .dictationKey, !secret,
+        guard !Task.isCancelled, samples.count <= Self.limit, take == self.take, !secret,
             pipeline.speech as AnyObject === speech, stop?.result(in: samples) != nil
         else { return false }
         return pipeline.words(for: context) == words
@@ -127,10 +128,10 @@ public struct PauseDictation: Sendable {
     /// Pipeline.run. Its silence checks run first, then it supplies the final word list.
     /// Set endedByVoice only if shouldStop actually ended the take, never on a manual stop.
     public func finalAudio(
-        _ recorded: [Float], take: Int, start: Route.Start, secret: Bool,
+        _ recorded: [Float], take: Int, secret: Bool,
         speech: any SpeechToText, context: Context, endedByVoice: Bool = false, trace: Trace = Trace()
     ) -> (samples: [Float], speech: any SpeechToText) {
-        guard take == self.take, start == .dictationKey else { return (recorded, speech) }
+        guard take == self.take else { return (recorded, speech) }
         let samples =
             tapped
             ? trace.measure("trim") {

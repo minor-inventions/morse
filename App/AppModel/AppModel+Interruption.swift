@@ -2,6 +2,7 @@ import MorseContext
 import MorseCore
 import MorseInsert
 import MorsePipeline
+import MorseShell
 import MorseSpeech
 
 extension AppModel {

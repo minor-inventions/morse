@@ -3,6 +3,7 @@ import MorseAgent
 import MorseCore
 import MorseModels
 import MorsePipeline
+import MorseShell
 import MorseSpeech
 import MorseVoice
 import MorseWake

@@ -1,4 +1,5 @@
 import Foundation
+import MorseContext
 import MorseCore
 
 /// The assistant's model: a question and what Morse saw in, the answer's text out as it's

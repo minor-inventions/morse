@@ -186,7 +186,7 @@ assistant-timing test="":
     cd Packages/MorseKit && MORSE_LIVE_ASSISTANT=1 swift test {{spm}} --filter "{{ if test == "pictures" { "LivePictureSizeTests" } else if test == "" { "LiveAssistantTimingTests" } else { "LiveAssistantTimingTests/" + test } }}"
 
 # What CI runs on every pull request: formatting, no audio in git, the network guard, the
-# ADRs, the guards, tests, a signed app build and no compiler warnings. Name stages to run
+# ADRs, the guards, MorseKit's layers, tests, a signed app build and no compiler warnings. Name stages to run
 # only those (`static`, `tests`, `build`). `--unsigned` skips signing; `--verbose` prints
 # everything. At background priority, so the Mac stays usable.
 check *args:

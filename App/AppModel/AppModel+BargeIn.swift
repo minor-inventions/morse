@@ -4,6 +4,7 @@ import MorseAudio
 import MorseContext
 import MorseCore
 import MorsePipeline
+import MorseShell
 import MorseSpeech
 import MorseVoice
 import MorseWake

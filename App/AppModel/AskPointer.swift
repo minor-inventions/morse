@@ -4,6 +4,7 @@ import MorseCore
 import MorseLocator
 import MorseOverlay
 import MorsePipeline
+import MorseShell
 
 /// Sample only during one screen-aware question. Moving the mouse never takes a click
 /// away from the user's app. A completed loop gets immediate feedback in Morse's ink.

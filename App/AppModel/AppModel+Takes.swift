@@ -3,6 +3,7 @@ import MorseContext
 import MorseCore
 import MorseModels
 import MorsePipeline
+import MorseShell
 
 extension TakePrivacy {
     @discardableResult

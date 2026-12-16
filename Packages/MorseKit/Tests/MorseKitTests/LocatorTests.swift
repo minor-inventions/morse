@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
+import MorseContext
 import Testing
 
 @testable import MorseAgent

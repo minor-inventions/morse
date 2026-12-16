@@ -10,6 +10,7 @@ import MorseKeys
 import MorseModels
 import MorseOverlay
 import MorsePipeline
+import MorseShell
 import MorseSpeech
 import MorseVoice
 import MorseWake
