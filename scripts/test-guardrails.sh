@@ -41,7 +41,7 @@ expect 0 "a commit message that mentions it" "git commit -m 'Block security unlo
 cwd=$repo/wt
 expect 2 "rm -rf of the main checkout from a worktree" "rm -rf $repo"
 expect 0 "rm -rf of a build folder in a worktree" "rm -rf .build"
-HOME=$repo expect 2 "rm -rf of the main checkout by ~" 'rm -rf ~'
+HOME=$(dirname "$repo") expect 2 "rm -rf of the main checkout by ~/" "rm -rf ~/$(basename "$repo")"
 HOME=$repo expect 2 "rm -rf of the main checkout by HOME" 'rm -rf "$HOME/"'
 expect 2 "rm -rf of a folder holding the checkout" "rm -rf $(dirname "$repo")"
 expect 2 "rm -rf of the parent by .." 'rm -rf ../..'
