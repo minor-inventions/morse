@@ -48,7 +48,8 @@ extension AppModel {
         guard let fix = currentProblem?.fix?.action else { return }
         switch fix {
         case Problem.Fix.accessibility:
-            openAccessibility()
+            // It may have said something else instead: leave that showing.
+            guard openAccessibility() else { return }
         case .systemSettings:
             if let url = fix.url { NSWorkspace.shared.open(url) }
         case .morseSettings(let section):

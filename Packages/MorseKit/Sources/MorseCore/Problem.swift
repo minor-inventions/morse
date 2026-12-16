@@ -9,6 +9,9 @@ public enum Problem: Equatable, Sendable {
     case pasteAppUnknown
     case privatePasteStopped
     case privatePasteNotAllowed
+    /// Morse is running from where it was downloaded (macOS runs it from a random folder),
+    /// so a permission given to it won't last.
+    case notInApplications
     /// The dictation key is a lone modifier (named) and Morse doesn't have Accessibility,
     /// so macOS doesn't pass the key on: holding it does nothing.
     case keyNeedsAccessibility(String)
@@ -57,6 +60,7 @@ public enum Problem: Equatable, Sendable {
         case .pasteAppUnknown: "Copied. Couldn't verify the app."
         case .privatePasteStopped: "Couldn't verify the original app. Nothing copied or pasted."
         case .privatePasteNotAllowed: "Nothing copied or pasted. Morse needs Accessibility."
+        case .notInApplications: "Move Morse to Applications, then open it from there."
         case .keyNeedsAccessibility(let key): "Allow Accessibility so \(key) reaches Morse."
         case .noSound: "No sound from the microphone."
         case .askedForMic: "Allow the microphone, then try again."
@@ -79,7 +83,8 @@ public enum Problem: Equatable, Sendable {
         case .modelFailed, .modelDidntMatch: ("Settings…", .morseSettings("speech"))
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
         case .assistant: ("Settings…", .morseSettings("assistant"))
-        case .askedForMic, .micWontStart, .micInterrupted, .transcribeFailed, .pasteAppChanged, .pasteAppUnknown,
+        case .notInApplications, .askedForMic, .micWontStart, .micInterrupted, .transcribeFailed, .pasteAppChanged,
+            .pasteAppUnknown,
             .privatePasteStopped:
             nil
         }

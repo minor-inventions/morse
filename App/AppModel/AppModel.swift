@@ -60,6 +60,8 @@ final class AppModel {
     /// Opens the main window where it was left. Set the same way; opening Morse again
     /// from Finder, Spotlight or the Dock calls it (`AppDelegate`).
     @ObservationIgnored var openMain: () -> Void = {}
+    /// The leftovers of cut features are being removed in this run (`removeLeftovers`).
+    @ObservationIgnored var removingLeftovers = false
     /// Clears the marks when the user scrolls or clicks: the window under them moved.
     @ObservationIgnored let scrollWatch = ScrollWatch()
     var status = "Getting ready…"

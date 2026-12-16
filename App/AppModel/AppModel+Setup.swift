@@ -2,6 +2,7 @@ import AVFoundation
 import AppKit
 import MorseCore
 import MorseInsert
+import MorseSpeech
 
 /// Setup and permissions: the setup screen, the microphone and Accessibility, and the
 /// first-run hint.
@@ -20,6 +21,7 @@ extension AppModel {
     /// At launch: someone who has never dictated, and never seen setup, gets it once.
     func startSetupAtLaunch() -> Bool {
         logGrants()
+        removeLeftovers()
         guard !AppDefaults.snapshotting else { return false }
         let shown = AppDefaults.shared.bool(forKey: Self.setupShownKey)
         guard Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) else { return false }
@@ -27,6 +29,28 @@ extension AppModel {
         setupOpen = true
         log.notice("first launch: showing setup")
         return true
+    }
+
+    /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`),
+    /// and an assistant saved as Codex moves to a signed-in ChatGPT plan (`moveCutBrain`).
+    /// Not in snapshot or live-test runs, which must leave the Mac as they found it.
+    private func removeLeftovers() {
+        let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
+        guard !testing, !removingLeftovers, Leftovers.due(AppDefaults.shared) else { return }
+        removingLeftovers = true
+        let keys = AppDefaults.providerKeys
+        Task {
+            var outcome = await Task.detached(priority: .utility) { Leftovers.remove(keys: keys) }.value
+            let cut = assistant.cutBrain
+            if !(await providers.moveCutBrain()) { outcome.complete = false }
+            Leftovers.record(outcome, in: AppDefaults.shared)
+            if outcome.removed > 0 {
+                log.notice("launch: removed \(outcome.removed, privacy: .public) leftovers of cut features")
+            }
+            if let cut, assistant.cutBrain == nil, assistant.cloud == .chatGPT {
+                log.notice("launch: moved the assistant from \(cut, privacy: .public) to ChatGPT")
+            }
+        }
     }
 
     /// What macOS has granted this build, for `just logs`, at launch: a build signed
@@ -51,15 +75,25 @@ extension AppModel {
         _ = await AVCaptureDevice.requestAccess(for: .audio)
     }
 
-    /// Setup's Open System Settings, and the pill's Allow…. The first time, macOS's own
-    /// dialog: Morse is only in the Accessibility list once it has been shown, so this is
-    /// what puts a switch there to turn on. After that, the page.
-    func openAccessibility() {
-        if !AppDefaults.shared.bool(forKey: Self.askedForAccessibilityKey) {
-            AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
-            if !Inserter.isAllowed(prompt: true) { return }
+    /// Setup's Open Accessibility, and the pill's Allow…. Not allowed yet: forget Morse's own
+    /// row first, since one switched on for a Morse signed differently (a development build)
+    /// keeps saying no however often it's switched. Then macOS's own dialog, which adds a row
+    /// for this build and opens the page. False when it said something else instead.
+    @discardableResult
+    func openAccessibility() -> Bool {
+        AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
+        if Inserter.isAllowed(prompt: false) {
+            NSWorkspace.shared.open(Problem.Fix.accessibility.url!)
+            return true
         }
-        NSWorkspace.shared.open(Problem.Fix.accessibility.url!)
+        if PrivacyEntry.isTranslocated(Bundle.main.bundlePath) {
+            fail(.notInApplications)
+            return false
+        }
+        let forgot = PrivacyEntry.forget(.accessibility, bundleID: Bundle.main.bundleIdentifier)
+        log.notice("accessibility: asking again, old row forgotten: \(forgot, privacy: .public)")
+        _ = Inserter.isAllowed(prompt: true)
+        return true
     }
 
     /// The microphone page, when it was turned off.

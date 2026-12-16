@@ -17,7 +17,8 @@ the Developer ID team `7V37E9XS66` built in, and none of them can simply change:
   still reach it through GitHub's redirect, so never create a repository with that name.
 - The feed and the DMG must verify against the shipped key. A lost or leaked private key
   can't be swapped: only an update signed with the old key can move copies to a new one.
-- macOS ties Microphone and Accessibility grants to the bundle id and team, so a release
-  signed any other way makes every user grant them again.
+- macOS ties Microphone and Accessibility grants to the bundle id, the team and the kind
+  of certificate (Developer ID), so a release signed any other way makes every user grant
+  them again.
 
 Developer builds have no feed address and never check.

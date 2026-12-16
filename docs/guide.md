@@ -87,6 +87,13 @@ or current app as private for the rest of the take. If the target changes or
 becomes unknown while the take is private, Morse discards the text even if
 you switch back.
 
+If Accessibility is switched on for Morse but it still says it needs it, that switch was
+given to a different copy of Morse (one built on this Mac, or an older download): macOS
+remembers which copy each switch is for. Click Allow…: Morse clears its own old entry and
+asks again, and macOS adds Morse to the list once more for you to switch on. Screen
+Recording works the same way when you turn pictures on. Run Morse from Applications, not
+from the downloaded disk image: there it can't keep a permission, and Allow… says so.
+
 ## Your words
 
 **Your words.** Morse knows about 200 common developer words. In terminals, code editors
@@ -163,6 +170,14 @@ replacement or rewrites the sentence, Morse keeps the original dictation.
 account, an API key or a server. Ollama and LM Studio are optional server presets.
 Keys stay in Keychain. Open a provider to see which tasks would be affected by
 replacing or removing a key. Morse never changes the paying account on its own.
+The first launch after the update that removed Fish Audio, Exa, Phonon and the echo
+canceller deletes, once, the Fish Audio and Exa keys Morse saved in Keychain and the Phonon
+and LocalVQE models it downloaded (under `~/Library/Application Support/FluidAudio/Models`).
+It touches nothing else; if a removal fails, it tries again at the next two launches.
+An assistant set to Codex, which used OpenAI, moves at that launch to the ChatGPT plan you
+signed in to in Morse, with the recommended model. One set to Claude Code or Antigravity
+stays off, as does Codex without a ChatGPT plan or with Assistant turned off, and
+**Settings → Assistant** says that it is no longer supported, so you choose what's next.
 
 With Assistant on and at least two assistants configured, click the Morse menu bar
 icon and use **Assistant** below recent dictations to switch. The row is disabled
@@ -319,7 +334,8 @@ It goes online for these, and nothing else:
   password field is focused, secure typing is on or a password manager is in front.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
-  account’s model list. Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
+  account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
+  next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
 - With OpenAI, ChatGPT or Anthropic, your question
