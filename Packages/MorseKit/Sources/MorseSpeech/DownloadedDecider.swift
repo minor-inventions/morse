@@ -62,9 +62,18 @@ public actor DownloadedDecider: LocalDecisionEngine {
     private var loading: (id: UUID, task: Task<LoadedDecider, any Error>)?
     private var unload: Task<Void, Never>?
     private var active = 0
+    /// The pass running now, or the last one: passes run one at a time, in order.
+    private var pass: Task<[[Double]], any Error>?
 
-    /// `maxPixels` caps each picture below the checkpoint's own cap (1.6 MP), for measuring.
-    public init(store: URL = CohereSpeech.store, precision: Precision = .original, maxPixels: Int? = nil) {
+    /// Each picture's cap, in pixels: a 1280×800 window goes in at about 800×500. The checkpoint
+    /// allows 1.6 MP, but at full size a check took 4.3 s on an M1 Pro, past the decision model's
+    /// 3 s; at this cap, 1.8 s, with the same answers on `evals/decisions`.
+    public static let pictureCap = 409_600
+
+    /// `maxPixels` caps each picture, at most at the checkpoint's own cap (1.6 MP).
+    public init(
+        store: URL = CohereSpeech.store, precision: Precision = .original, maxPixels: Int? = pictureCap
+    ) {
         folder = store.appending(path: PinnedModel.decider.folder, directoryHint: .isDirectory)
         self.precision = precision
         self.maxPixels = maxPixels
@@ -104,7 +113,20 @@ public actor DownloadedDecider: LocalDecisionEngine {
         defer { releaseWhenIdle() }
         let decider = try await loaded()
         try Task.checkCancellation()
-        return try decider.probabilities(request)
+        // The GPU work can't stop halfway, so the caller doesn't wait for it: past its deadline
+        // it returns at once, and the pass stops before its next question.
+        let previous = pass
+        let task = Task.detached {
+            _ = await previous?.result
+            try Task.checkCancellation()
+            return try decider.probabilities(request)
+        }
+        pass = task
+        return try await withTaskCancellationHandler {
+            try await waitForSharedModelWork(task)
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     private func loaded() async throws -> LoadedDecider {
@@ -199,22 +221,17 @@ final class LoadedDecider: @unchecked Sendable {
         // norms, the convolution and the patch embedding from PyTorch's layout.
         var weights: [String: MLXArray] = [:]
         for shard in PinnedModel.decider.files.keys.sorted() where shard.hasPrefix("model-") {
-            for (key, value) in try loadArrays(url: folder.appending(path: shard)) { weights["model." + key] = value }
+            for (key, value) in try loadArrays(url: folder.appending(path: shard)) {
+                // Converted before they're read, so memory never holds both copies.
+                weights["model." + key] = value.dtype == .bfloat16 ? value.asType(precision.float) : value
+            }
         }
         weights = try model.sanitize(weights: weights)
         guard let readout = try loadArrays(url: folder.appending(path: "readout.safetensors"))["weight"],
             readout.ndim == 2, readout.dim(1) == configuration.textConfiguration.hiddenSize
         else { throw LocalDecisionError.unavailable }
-        weights["language_model.lm_head.weight"] = readout
+        weights["language_model.lm_head.weight"] = readout.asType(precision.float)
         try model.update(parameters: ModuleParameters.unflattened(weights), verify: [.noUnusedKeys, .allModelKeysSet])
-
-        if precision.float != .bfloat16 {
-            let converted = model.parameters().flattened().map { key, value in
-                (key, value.dtype == .bfloat16 ? value.asType(precision.float) : value)
-            }
-            try model.update(
-                parameters: ModuleParameters.unflattened(Dictionary(uniqueKeysWithValues: converted)), verify: [])
-        }
         if let bits = precision.bits {
             quantize(
                 model: model, groupSize: 64, bits: bits,

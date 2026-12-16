@@ -16,6 +16,7 @@ import MorseSpeech
 //   --precision fp16-q4              how the local model holds its weights: bf16 (as
 //                                    released), fp16, either with -q8 or -q4
 //   --pixels N                       cap each picture at N pixels for the local model
+//                                    (the app's cap by default; at most 1638400)
 //   --repeat N                       the set N times, for steadier latency
 //   --all                            every case's answer
 //   --json <file>                    every answer, as JSON
@@ -145,7 +146,8 @@ if args.contains("--local") || value("--backend", in: args)?.hasSuffix("local") 
         }
         precision = picked
     }
-    let local = DownloadedDecider(precision: precision, maxPixels: value("--pixels", in: args).flatMap(Int.init))
+    let pixels = value("--pixels", in: args).flatMap(Int.init) ?? DownloadedDecider.pictureCap
+    let local = DownloadedDecider(precision: precision, maxPixels: pixels)
     if !local.isInstalled {
         FileHandle.standardError.write(Data("Downloading \(LocalDecider.model)…\n".utf8))
         do { try await local.download { _ in } } catch { fail("Couldn't download \(LocalDecider.model): \(error)") }
