@@ -465,9 +465,9 @@ already out and passes its signature, notarization and Gatekeeper checks.
 
 **Defenses today.** Secrets never go in chat or the repo (`RELEASING.md`), and agents never
 read, print or set them. The release scripts refuse to sign or publish outside a run on
-`main` that someone requested or that a push to `main` started whose commit passed the merge
-queue's checks, and a
-stable release only from a requested one (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
+`main` that someone requested or that a push to `main` started; a pushed beta publishes only
+if the merge queue's checks passed on its commit, and a stable release only from a requested
+run, of a beta whose commit passed them (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
 direct pushes, force-pushes and deletion.
 
 **Still open.**

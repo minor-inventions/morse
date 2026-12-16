@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 from xml.sax.saxutils import escape, quoteattr
 import xml.etree.ElementTree as ET
@@ -62,17 +63,23 @@ def require_requested_run():
         raise ValueError("Publishing requires a requested run on main")
 
 
-def checked(commit, github=gh, token=None):
+def checked(commit, github=gh, token=None, wait=time.sleep):
     """Whether the checks passed on exactly this commit: in the merge queue, which then puts
-    that commit on main, or, for a commit from before the queue, on its push to main.
-    A failed read raises; it never looks like "not checked"."""
+    that commit on main, or, for a commit from before the queue, on its push to main. Waits
+    for a run that is still finishing. A failed read raises; it never looks like "not checked"."""
     if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
         return False
-    passed = github("api", f"repos/minor-inventions/morse/actions/workflows/checks.yml/runs"
-                    f"?head_sha={commit}&status=success", "--jq",
-                    '[.workflow_runs[] | select(.event == "merge_group" or .event == "push")] | length',
-                    token=token)
-    return int(passed) > 0
+    for _ in range(18):
+        conclusions = json.loads(github(
+            "api", f"repos/minor-inventions/morse/actions/workflows/checks.yml/runs?head_sha={commit}",
+            "--jq", '[.workflow_runs[] | select(.event == "merge_group" or .event == "push") | .conclusion]',
+            token=token))
+        if "success" in conclusions:
+            return True
+        if None not in conclusions:
+            return False
+        wait(10)
+    raise TimeoutError(f"The checks on {commit} are still running after 3 minutes")
 
 
 def beta_run(github=gh):

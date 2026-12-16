@@ -30,7 +30,7 @@ class Publication(unittest.TestCase):
         self.env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
                         GITHUB_REPOSITORY="minor-inventions/morse")
         self.calls = []
-        self.queue_runs = b"1"
+        self.queue_runs = b'["success"]'
 
     def run_beta(self, previous=None, stable="61", fail_upload=False, concurrent=None, released="0.3.6"):
         changed = False
@@ -82,12 +82,25 @@ class Publication(unittest.TestCase):
                 self.run_beta()
             self.assertEqual(self.calls[-2][:2], ("release", "create"))
         args, token = self.queue_query
-        self.assertIn(f"head_sha={'a' * 40}&status=success", args[1])
+        self.assertTrue(args[1].endswith(f"head_sha={'a' * 40}"))
         self.assertIn('select(.event == "merge_group" or .event == "push")', args[-1])
         self.assertEqual(token, "job-token")
 
+    def test_checked_waits_for_a_run_still_finishing(self):
+        def github(*answers):
+            answers = iter(answers)
+            return lambda *args, token=None: next(answers)
+        waits = []
+        for answers, passed in [([b'["success"]'], True), ([b'[]'], False), ([b'["failure", "cancelled"]'], False),
+                                ([b'[null]', b'[null, "failure"]', b'["success", "failure"]'], True),
+                                ([b'[null]', b'["failure"]'], False)]:
+            self.assertEqual(beta.checked("a" * 40, github(*answers), wait=waits.append), passed)
+        self.assertEqual(waits, [10] * 3)
+        with self.assertRaises(TimeoutError):
+            beta.checked("a" * 40, lambda *args, token=None: b"[null]", wait=waits.append)
+
     def test_only_merges_the_checks_passed_on_publish(self):
-        for runs, error in [(b"0\n", ValueError), (None, subprocess.CalledProcessError)]:
+        for runs, error in [(b'["failure"]\n', ValueError), (None, subprocess.CalledProcessError)]:
             self.queue_runs = runs
             with patch.dict(self.env, self.merged()), self.assertRaises(error):
                 self.run_beta()
@@ -103,7 +116,7 @@ class Publication(unittest.TestCase):
     def test_checked_tells_not_passed_from_github_not_answering(self):
         gh = self.folder / "gh"
         script = Path(__file__).with_name("beta_publish.py")
-        for answer, code in [("echo 1", 0), ("echo 0", 3), ("exit 1", 1)]:
+        for answer, code in [("echo '[\"success\"]'", 0), ("echo '[]'", 3), ("exit 1", 1)]:
             gh.write_text(f"#!/bin/sh\n{answer}\n")
             gh.chmod(0o755)
             run = subprocess.run(["python3", script, "checked", "a" * 40], capture_output=True,
