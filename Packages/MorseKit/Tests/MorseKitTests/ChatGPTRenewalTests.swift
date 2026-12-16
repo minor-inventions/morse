@@ -63,6 +63,37 @@ enum ChatGPTWrite: Sendable, CaseIterable { case signOut, limit, signInAgain }
         #expect(events.withLock { $0 } == ["first", "first done", "second"])
     }
 
+    @Test("Another process (renew: false) never waits on the lock another copy holds: it answers at once")
+    func noWaitWithoutRenewal() async throws {
+        let keys = ProviderTestKeys()
+        let fixture = try ChatGPTFixture()
+        let signIn = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0, lifetime: 1) })
+        let profile = try await signIn.complete(fixture.attempt, callback: fixture.callback, returning: nil)
+        let held = Mutex(false)
+        let (released, release) = AsyncStream<Void>.makeStream()
+        let holder = Task {
+            try await ChatGPTRenewalLock(folder: folder.url).around(profile.id) {
+                held.withLock { $0 = true }
+                for await _ in released { break }
+            }
+        }
+        // timing-ok: polls until the other copy holds the lock.
+        while !held.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
+        let tool = ChatGPTAccounts(
+            keys: keys, http: ProviderTestHTTP { try fixture.respond($0) },
+            renewal: ChatGPTRenewalLock(folder: folder.url))
+        // The token is about to expire: a renewing caller would wait for the lock; this one is
+        // told to ask in the app instead, before reaching it.
+        await #expect(throws: ChatGPTError.renewInApp) { _ = try await tool.accessToken(for: profile.id, renew: false) }
+        await #expect(throws: ChatGPTError.renewInApp) {
+            _ = try await tool.withAccess(to: profile.id, renew: false) { $0 }
+        }
+        #expect(held.withLock { $0 })
+        release.yield()
+        release.finish()
+        try await holder.value
+    }
+
     @Test("Two copies that both see an expired token renew it once, and both stay signed in")
     func together() async throws {
         let keys = ProviderTestKeys()

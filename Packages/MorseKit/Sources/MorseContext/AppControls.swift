@@ -47,6 +47,20 @@ public enum AppControls {
     /// The focused window's controls, up to `limit` or until `deadline` passes. Empty without
     /// Accessibility, for Morse itself, or with no window.
     public static func read(pid: Int32, limit: Int = 120, deadline: Duration = .milliseconds(400)) -> [AppControl] {
+        read(pid: pid, limit: limit, deadline: deadline, keeping: nil)
+    }
+
+    /// The same, keeping each control's Accessibility handle in `handles` for acting on it
+    /// by number later in the turn.
+    public static func read(
+        pid: Int32, into handles: Handles, limit: Int = 120, deadline: Duration = .milliseconds(400)
+    )
+        -> [AppControl]
+    {
+        read(pid: pid, limit: limit, deadline: deadline, keeping: handles)
+    }
+
+    private static func read(pid: Int32, limit: Int, deadline: Duration, keeping handles: Handles?) -> [AppControl] {
         guard pid != getpid(), let window = ScreenReader.focusedWindow(pid: pid) else { return [] }
         let ends = ContinuousClock.now.advanced(by: deadline)
         var controls: [AppControl] = []
@@ -60,6 +74,7 @@ public enum AppControls {
             guard let (role, secure) = ScreenReader.kind(of: element) else { continue }
             if secure {
                 if let frame = ScreenReader.frame(of: element), frame.width > 0, frame.height > 0 {
+                    handles?.keep(element, as: controls.count + 1, pid: pid)
                     controls.append(
                         AppControl(
                             number: controls.count + 1, role: "secure text field", label: nil, value: nil,
@@ -70,6 +85,7 @@ public enum AppControls {
             // Subroles only refine roles in this list, so anything else is never read: most of a
             // window is groups and text.
             if roles[role] != nil, let control = control(element, role: role, number: controls.count + 1) {
+                handles?.keep(element, as: control.number, pid: pid)
                 controls.append(control)
             }
             queue += ScreenReader.children(of: element)
@@ -100,5 +116,33 @@ public enum AppControls {
     static func clipped(_ text: String) -> String {
         let line = text.replacingOccurrences(of: "\n", with: " ")
         return line.count <= longest ? line : String(line.prefix(longest - 1)) + "…"
+    }
+}
+
+extension AppControls {
+    /// The Accessibility handles of one read's controls, by number: what acting on `#N` uses,
+    /// so it reaches the element the planner was told about, not whatever has that number now.
+    /// Held for one turn, in memory only.
+    public final class Handles: @unchecked Sendable {
+        // @unchecked: every access holds `lock`; AXUIElement handles may be used from any thread.
+        private let lock = NSLock()
+        private var elements: [Int: AXUIElement] = [:]
+        private var owner: Int32?
+
+        /// The app whose controls these are.
+        public var pid: Int32? { lock.withLock { owner } }
+
+        public init() {}
+
+        func keep(_ element: AXUIElement, as number: Int, pid: Int32) {
+            lock.withLock {
+                elements[number] = element
+                owner = pid
+            }
+        }
+
+        package func element(_ number: Int) -> AXUIElement? {
+            lock.withLock { elements[number] }
+        }
     }
 }

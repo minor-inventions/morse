@@ -6,6 +6,10 @@ import MorseContext
 public struct Observation: Sendable {
     /// The app the agent works in, by name.
     public var app: String?
+    /// Its process, where Background mode sends keys and typing.
+    public var pid: Int32?
+    /// The title of its window, for the safety gate.
+    public var window: String?
     /// The app in front, when it isn't `app`: keys and typing go to it, not to `app`.
     public var front: String?
     /// The display's picture, or nil when Morse may not capture it.
@@ -13,6 +17,8 @@ public struct Observation: Sendable {
     public var controls: [AppControl]
     /// Why something is missing, for the person running it: "no Screen Recording".
     public var gaps: [String]
+    /// The controls' Accessibility handles, for acting on `#N`. Nil in tests and dry runs.
+    public var handles: AppControls.Handles?
 
     /// A JPEG of the display and how its pixels map to the screen: one, so they never disagree.
     public struct Picture: Sendable, Equatable {
@@ -26,10 +32,13 @@ public struct Observation: Sendable {
     }
 
     public init(
-        app: String?, front: String? = nil, picture: Picture? = nil, controls: [AppControl] = [],
-        gaps: [String] = []
+        app: String?, pid: Int32? = nil, window: String? = nil, front: String? = nil, picture: Picture? = nil,
+        controls: [AppControl] = [], gaps: [String] = [], handles: AppControls.Handles? = nil
     ) {
         self.app = app
+        self.pid = pid
+        self.window = window
+        self.handles = handles
         self.front = front
         self.picture = picture
         self.controls = controls
@@ -58,6 +67,8 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     case runaway
     /// The app it was asked to work in isn't running.
     case noApp(String)
+    /// The user stopped it: a countdown, Esc, or their own input.
+    case stopped
 
     public var description: String {
         switch self {
@@ -67,6 +78,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .nothingPlanned: "The planner wrote no command Morse could run."
         case .runaway: "The planner's reply ran past what one turn may hold, so Morse stopped it."
         case .noApp(let name): "No running app is named \(name), so Morse didn't look or send anything."
+        case .stopped: "Stopped."
         }
     }
 }

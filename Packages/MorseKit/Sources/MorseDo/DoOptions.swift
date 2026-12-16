@@ -3,11 +3,25 @@ import Foundation
 /// What `morse-do` was asked to do, read strictly: anything it doesn't know, a flag given
 /// twice or a flag without its value is an error, never a quiet default.
 public struct DoOptions: Equatable, Sendable {
-    public var dryRun = false
+    /// How commands run: described only, or carried out.
+    public enum Mode: String, Equatable, Sendable {
+        /// `--dry-run`: nothing is clicked or typed.
+        case dryRun
+        /// `--live`: Background mode, through Cua Driver (`--cua <path>`).
+        case background
+        /// `--drive`: Drive mode, the real pointer and keyboard.
+        case drive
+    }
+
+    public var mode: Mode = .dryRun
+    public var dryRun: Bool { mode == .dryRun }
+    /// Cua Driver, for `--live`.
+    public var cua: String?
     public var task: String
     /// Nil: pick by which key is set.
     public var provider: ProviderChoice?
     public var app: String?
+    /// Planning turns: 1 for a dry run (there's nothing new to see), 10 live.
     public var turns = 1
     /// Nil with `noLog` false: the default file.
     public var log: String?
@@ -44,8 +58,9 @@ public struct DoOptions: Equatable, Sendable {
     }
 
     public static let mostTurns = 20
-    static let switches: Set<String> = ["--dry-run", "--no-log"]
-    static let valued: Set<String> = ["--text", "--provider", "--app", "--turns", "--log"]
+    static let switches: Set<String> = ["--dry-run", "--live", "--drive", "--no-log"]
+    static let valued: Set<String> = ["--text", "--provider", "--app", "--turns", "--log", "--cua"]
+    public static let liveTurns = 10
 
     public init(task: String) { self.task = task }
 
@@ -72,7 +87,6 @@ public struct DoOptions: Equatable, Sendable {
             throw OptionError("Say what to do: --text \"open gmail\".")
         }
         self.init(task: task)
-        dryRun = seen.contains("--dry-run")
         noLog = seen.contains("--no-log")
         if let written = values["--provider"] { provider = try ProviderChoice(reading: written) }
         app = values["--app"]
@@ -89,5 +103,21 @@ public struct DoOptions: Equatable, Sendable {
             }
             self.turns = turns
         }
+        let modes = ["--dry-run": Mode.dryRun, "--live": .background, "--drive": .drive].filter {
+            seen.contains($0.key)
+        }
+        guard modes.count == 1, let chosen = modes.first?.value else {
+            throw OptionError("Pick one of --dry-run (nothing happens), --live (Background) or --drive (Drive).")
+        }
+        mode = chosen
+        if let written = values["--cua"] {
+            guard mode == .background else { throw OptionError("--cua goes with --live.") }
+            let path = NSString(string: written).expandingTildeInPath
+            guard path.hasPrefix("/") else { throw OptionError("--cua takes a full path to cua-driver.") }
+            cua = path
+        } else if mode == .background {
+            throw OptionError("--live needs Cua Driver: --cua <full path>, as `just prepare-cua` leaves it.")
+        }
+        if mode != .dryRun, values["--turns"] == nil { turns = Self.liveTurns }
     }
 }

@@ -1,0 +1,213 @@
+import CoreGraphics
+import Foundation
+import MorseContext
+import Synchronization
+import Testing
+
+@testable import MorseDo
+
+/// Input that's written down instead of posted.
+private final class RecordedInput: InputDriver, Sendable {
+    let calls = Mutex<[String]>([])
+    var name: String { "test" }
+
+    private func note(_ call: String) { calls.withLock { $0.append(call) } }
+
+    func move(to point: CGPoint) async throws { note("move \(point.x),\(point.y)") }
+    func click(at point: CGPoint, button: MouseButton, count: Int) async throws {
+        note("click \(point.x),\(point.y) \(button.rawValue) \(count)")
+    }
+    func drag(from start: CGPoint, to end: CGPoint) async throws {
+        note("drag \(start.x),\(start.y) \(end.x),\(end.y)")
+    }
+    func scroll(at point: CGPoint, dx: Int, dy: Int) async throws { note("scroll \(point.x),\(point.y) \(dx) \(dy)") }
+    func type(_ text: String, pid: Int32?) async throws { note("type \(text) to \(pid ?? -1)") }
+    func press(_ chord: KeyChord, pid: Int32?) async throws { note("press \(chord.written) to \(pid ?? -1)") }
+}
+
+private final class RecordedControls: ControlActing, Sendable {
+    let calls = Mutex<[String]>([])
+    let presses: Bool
+    let sets: Bool
+
+    init(presses: Bool = true, sets: Bool = true) {
+        self.presses = presses
+        self.sets = sets
+    }
+
+    func press(_ number: Int, in observation: Observation) async throws -> Bool {
+        calls.withLock { $0.append("press #\(number)") }
+        return presses
+    }
+
+    func focus(_ number: Int, in observation: Observation) async throws {
+        calls.withLock { $0.append("focus #\(number)") }
+    }
+
+    func set(_ number: Int, to text: String, in observation: Observation) async throws -> Bool {
+        calls.withLock { $0.append("set #\(number) \(text)") }
+        return sets
+    }
+}
+
+private final class FakeWorkspace: Workspace, Sendable {
+    let opened = Mutex<[String]>([])
+    let apps: [String: URL]
+
+    init(apps: [String: URL] = [:]) { self.apps = apps }
+
+    func open(_ url: URL) async throws { opened.withLock { $0.append(url.absoluteString) } }
+    func application(named name: String) async -> URL? { apps[name.lowercased()] }
+    func launch(_ app: URL) async throws { opened.withLock { $0.append(app.path) } }
+}
+
+private let geometry = FrameGeometry(
+    pixels: CGSize(width: 1000, height: 500), display: CGRect(x: 0, y: 0, width: 2000, height: 1000))
+private let field = AppControl(
+    number: 2, role: "text field", label: "To", value: nil, frame: CGRect(x: 100, y: 40, width: 200, height: 20))
+private let filled = AppControl(
+    number: 5, role: "text field", label: "Subject", value: "Hi", frame: CGRect(x: 100, y: 80, width: 200, height: 20))
+private let password = AppControl(
+    number: 6, role: "secure text field", label: nil, value: nil, frame: CGRect(x: 100, y: 120, width: 200, height: 20),
+    secure: true)
+private let link = AppControl(
+    number: 7, role: "link", label: "Inbox", value: nil, frame: CGRect(x: 10, y: 200, width: 40, height: 10))
+
+private func observation() -> Observation {
+    Observation(
+        app: "Mail", pid: 42, picture: Observation.Picture(jpeg: Data(), geometry: geometry),
+        controls: [field, filled, password, link])
+}
+
+@Suite struct AgentExecutorTests {
+    private func executor(
+        _ input: RecordedInput, controls: RecordedControls = RecordedControls(),
+        workspace: FakeWorkspace = FakeWorkspace()
+    ) -> MacExecutor {
+        MacExecutor(input: input, opener: Opener(workspace: workspace), controls: controls, say: { _ in })
+    }
+
+    @Test("Pointer commands land on the screen point under the planner's pixel; keys go to the app worked in")
+    func pointer() async throws {
+        let input = RecordedInput()
+        let run = executor(input)
+        _ = try await run.perform(.click(PixelPoint(100, 50), button: .right, count: 1), on: observation())
+        _ = try await run.perform(.double(PixelPoint(10, 10)), on: observation())
+        _ = try await run.perform(.drag(from: PixelPoint(0, 0), to: PixelPoint(500, 250)), on: observation())
+        _ = try await run.perform(.scroll(at: PixelPoint(500, 250), dx: 0, dy: 4), on: observation())
+        _ = try await run.perform(.type("hi"), on: observation())
+        _ = try await run.perform(.press(KeyChord([.command], "l")), on: observation())
+        #expect(
+            input.calls.withLock { $0 } == [
+                "click 200.0,100.0 right 1", "click 20.0,20.0 left 2", "drag 0.0,0.0 1000.0,500.0",
+                "scroll 1000.0,500.0 0 4", "type hi to 42", "press cmd+l to 42",
+            ])
+        await #expect(throws: StepRefusal("that point is outside the picture")) {
+            _ = try await run.perform(.click(PixelPoint(1000, 10), button: .left, count: 1), on: observation())
+        }
+    }
+
+    @Test("#N goes through Accessibility; a control that won't take a press is clicked in its middle")
+    func controls() async throws {
+        let input = RecordedInput()
+        let pressing = RecordedControls()
+        _ = try await executor(input, controls: pressing).perform(.pressControl(7), on: observation())
+        #expect(pressing.calls.withLock { $0 } == ["press #7"] && input.calls.withLock { $0 }.isEmpty)
+        let stubborn = RecordedControls(presses: false)
+        _ = try await executor(input, controls: stubborn).perform(.pressControl(7), on: observation())
+        #expect(input.calls.withLock { $0 } == ["click 30.0,205.0 left 1"])
+        await #expect(throws: StepRefusal("there's no control #9")) {
+            _ = try await executor(input).perform(.pressControl(9), on: observation())
+        }
+    }
+
+    @Test("Typing into a field: an empty one gets real keys, a full one is set whole, a password field never")
+    func typeInto() async throws {
+        let input = RecordedInput()
+        let controls = RecordedControls()
+        _ = try await executor(input, controls: controls).perform(.typeInto(2, "sam@example.com"), on: observation())
+        _ = try await executor(input, controls: controls).perform(.typeInto(5, "Lunch"), on: observation())
+        #expect(controls.calls.withLock { $0 } == ["focus #2", "set #5 Lunch"])
+        #expect(input.calls.withLock { $0 } == ["type sam@example.com to 42"])
+
+        let refusing = RecordedControls(sets: false)
+        let keys = RecordedInput()
+        _ = try await executor(keys, controls: refusing).perform(.typeInto(5, "Lunch"), on: observation())
+        #expect(refusing.calls.withLock { $0 } == ["set #5 Lunch", "focus #5"])
+        #expect(keys.calls.withLock { $0 } == ["press cmd+a to 42", "type Lunch to 42"])
+
+        await #expect(throws: StepRefusal("#6 is a password field: the user types those")) {
+            _ = try await executor(input, controls: controls).perform(.typeInto(6, "hunter2"), on: observation())
+        }
+    }
+
+    @Test("open reaches web pages, mail drafts and installed apps, and refuses a path without touching it (W2-F3)")
+    func open() async throws {
+        let safari = URL(fileURLWithPath: "/Applications/Safari.app")
+        let workspace = FakeWorkspace(apps: ["safari": safari])
+        let opener = Opener(workspace: workspace)
+        #expect(try await opener.open(.web(URL(string: "https://mail.google.com")!)).contains("mail.google.com"))
+        _ = try await opener.open(.mail(URL(string: "mailto:sam@example.com?subject=Hi")!))
+        #expect(try await opener.open(.app("Safari.app")) == "opened Safari")
+        for path in ["~/Downloads/x.command", "/bin/sh", "./run", "Downloads/notes", "file:report"] {
+            await #expect(throws: StepRefusal.self, "\(path)") { _ = try await opener.open(.app(path)) }
+        }
+        await #expect(throws: StepRefusal("there's no app named Gmail; for a website, open its address")) {
+            _ = try await opener.open(.app("Gmail"))
+        }
+        #expect(
+            workspace.opened.withLock { $0 } == [
+                "https://mail.google.com", "mailto:sam@example.com?subject=Hi", "/Applications/Safari.app",
+            ])
+    }
+
+    @Test("Text is typed in chunks a key event can carry, with returns and tabs as keys")
+    func pieces() {
+        #expect(DriveInput.pieces("on my way\n") == [.text("on my way"), .key("return")])
+        #expect(DriveInput.pieces("a\tb") == [.text("a"), .key("tab"), .text("b")])
+        let long = String(repeating: "x", count: 45)
+        #expect(DriveInput.pieces(long).map { if case .text(let t) = $0 { t.count } else { 0 } } == [20, 20, 5])
+        #expect(DriveInput.pieces(long, longest: 2000) == [.text(long)])
+        #expect(DriveInput.pieces("").isEmpty)
+    }
+
+    @Test("Background mode clicks in the window under the point, converted into the driver's picture of it")
+    func background() {
+        let frame = CuaFrame(
+            bounds: CGRect(x: 100, y: 50, width: 800, height: 600), pixels: CGSize(width: 1568, height: 1176))
+        #expect(frame.pixel(CGPoint(x: 100, y: 50)) == CGPoint(x: 0, y: 0))
+        #expect(frame.pixel(CGPoint(x: 500, y: 350)) == CGPoint(x: 784, y: 588))
+        #expect(frame.pixel(CGPoint(x: 900, y: 50)) == nil)
+        #expect(CuaFrame(bounds: frame.bounds, pixels: nil).pixel(CGPoint(x: 500, y: 350)) == nil)
+
+        func window(_ pid: Int32, _ id: Int, _ rect: CGRect, layer: Int = 0) -> [String: Any] {
+            [
+                "kCGWindowLayer": layer, "kCGWindowOwnerPID": NSNumber(value: pid), "kCGWindowNumber": id,
+                "kCGWindowBounds": rect.dictionaryRepresentation as NSDictionary,
+            ]
+        }
+        let list = [
+            window(1, 10, CGRect(x: 0, y: 0, width: 2000, height: 30), layer: 25),  // the menu bar
+            window(99, 11, CGRect(x: 0, y: 0, width: 400, height: 400)),  // Morse's own
+            window(7, 12, CGRect(x: 0, y: 0, width: 1000, height: 800)),
+            window(8, 13, CGRect(x: 0, y: 0, width: 2000, height: 1000)),
+        ]
+        #expect(MacWindows.window(at: CGPoint(x: 10, y: 10), in: list, ours: 99)?.id == 12)
+        #expect(MacWindows.window(at: CGPoint(x: 1500, y: 900), in: list, ours: 99)?.id == 13)
+        #expect(MacWindows.window(at: CGPoint(x: 2500, y: 10), in: list, ours: 99) == nil)
+
+        #expect(CuaInput.keys(KeyChord([.shift, .command], "t")) == ["cmd", "shift", "t"])
+        #expect(CuaInput.keys(KeyChord([], "return")) == ["return"])
+        let arguments = CuaWindowRef(pid: 7, id: 12, bounds: .zero).arguments(["x": 1])
+        #expect(arguments["delivery_mode"] as? String == "background" && arguments["window_id"] as? Int == 12)
+        #expect(arguments["post_action_wait"] as? String == "none" && arguments["pid"] as? Int32 == 7)
+    }
+
+    @Test("A driver refusal names its reason code only, never the text it was given")
+    func refusalCode() {
+        #expect(CuaWire.code(["code": "screenshot_context_missing"]) == "screenshot_context_missing")
+        #expect(CuaWire.code(["error": ["code": "window_not_key"] as [String: Any]]) == "window_not_key")
+        #expect(CuaWire.code(["code": "typed \"my secret\" into the field"]) == "error")
+        #expect(CuaWire.code([:]) == "error")
+    }
+}

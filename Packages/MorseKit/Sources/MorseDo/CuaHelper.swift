@@ -1,0 +1,125 @@
+import CryptoKit
+import Foundation
+import MorseModels
+import Security
+
+/// Cua Driver, the helper Morse ships for Background mode (ADR 0086): only the exact pinned
+/// upstream build, or the one the release signed with Morse's team and sealed into the app.
+public struct CuaHelper: Sendable {
+    public let executable: URL
+
+    public init(executable: URL) {
+        self.executable = executable
+    }
+
+    /// Inside Morse.app.
+    public static let bundled = Self(executable: Bundle.main.bundleURL.appending(path: "Contents/Helpers/cua-driver"))
+    static let version = "0.76.1"
+    static let pinned = "686d33f68150143b64b41e360bf0651a38d242540a7f9d51740743600aa34832"
+
+    public var present: Bool { FileManager.default.isExecutableFile(atPath: executable.path) }
+
+    /// Started in a private, empty folder, without the user's environment.
+    func launch(_ workspace: URL) throws -> Process {
+        guard verified else { throw StepRefusal("Background mode needs Morse's Cua Driver helper") }
+        let process = Process()
+        process.executableURL = executable
+        process.currentDirectoryURL = workspace
+        process.environment = [
+            "HOME": workspace.path, "TMPDIR": workspace.path, "CUA_DRIVER_RS_HOME": workspace.path,
+            "PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8", "DO_NOT_TRACK": "1",
+            "CUA_DRIVER_RS_UPDATE_CHECK": "false",
+        ]
+        process.arguments = ["mcp", "--direct", "--cursor-reduced-motion", "on"]
+        return process
+    }
+
+    public var verified: Bool {
+        guard present,
+            let file = try? executable.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
+            file.isRegularFile == true, file.isSymbolicLink == false,
+            let size = file.fileSize, (50_000_000...60_000_000).contains(size),
+            let binary = try? Data(contentsOf: executable, options: .mappedIfSafe)
+        else { return false }
+        let digest = SHA256.hash(data: binary).map { String(format: "%02x", $0) }.joined()
+        if digest == Self.pinned { return true }
+        guard Self.bundled.executable == executable,
+            let sealed = Bundle.main.object(forInfoDictionaryKey: "MorseCuaDriverSHA256") as? String,
+            sealed == digest
+        else { return false }
+        let rule = """
+            anchor apple generic and certificate leaf[subject.OU] = "7V37E9XS66"
+            and identifier "fyi.savi.morse.cua-driver"
+            """
+        var requirement: SecRequirement?
+        var code: SecStaticCode?
+        guard SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess,
+            let requirement,
+            SecStaticCodeCreateWithPath(executable as CFURL, [], &code) == errSecSuccess, let code
+        else { return false }
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures).union(.noNetworkAccess)
+        return SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess
+    }
+}
+
+/// The driver's JSON-RPC over stdio, one request at a time.
+final class CuaWire {
+    typealias Object = [String: Any]
+    let pipe: AgentProcess
+    private var sequence = 0
+
+    init(pipe: AgentProcess) { self.pipe = pipe }
+
+    func initialize() throws {
+        let response = try request(
+            "initialize",
+            [
+                "protocolVersion": "2025-06-18", "capabilities": [:] as Object,
+                "clientInfo": ["name": "morse", "version": "1"],
+            ])
+        guard let server = response["serverInfo"] as? Object, server["name"] as? String == "cua-driver",
+            server["version"] as? String == CuaHelper.version
+        else { throw StepRefusal("Cua Driver isn't the version Morse checked") }
+        try pipe.send(["jsonrpc": "2.0", "method": "notifications/initialized"])
+    }
+
+    /// The tool's structured result. A refusal names the driver's reason code only.
+    func call(_ name: String, _ arguments: Object, image: Bool = false) throws -> Object {
+        let result = try request("tools/call", ["name": name, "arguments": arguments], image: image)
+        let data = result["structuredContent"] as? Object ?? [:]
+        guard result["isError"] as? Bool != true else { throw CuaRefusal(code: Self.code(data)) }
+        return data
+    }
+
+    static func code(_ data: Object) -> String {
+        for key in ["code", "error_code", "reason"] {
+            if let code = data[key] as? String, code.count <= 64, code.allSatisfy({ $0.isLetter || $0 == "_" }) {
+                return code
+            }
+        }
+        if let error = data["error"] as? Object { return code(error) }
+        return "error"
+    }
+
+    private func request(_ method: String, _ params: Object, image: Bool = false) throws -> Object {
+        sequence += 1
+        try pipe.send(["jsonrpc": "2.0", "method": method, "id": sequence, "params": params])
+        for _ in 0..<32 {
+            guard
+                let message = try JSONSerialization.jsonObject(
+                    with: pipe.line(limit: (image ? 14 : 2) * 1024 * 1024)) as? Object
+            else { throw StepRefusal("Cua Driver answered with something unreadable") }
+            if message["id"] == nil { continue }
+            guard message["id"] as? Int == sequence, let result = message["result"] as? Object else {
+                throw StepRefusal("Cua Driver answered out of turn")
+            }
+            return result
+        }
+        throw StepRefusal("Cua Driver didn't answer")
+    }
+}
+
+/// The driver refused a call, before posting anything.
+struct CuaRefusal: Error, Equatable {
+    let code: String
+}

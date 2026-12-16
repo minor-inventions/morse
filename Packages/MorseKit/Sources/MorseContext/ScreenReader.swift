@@ -140,6 +140,11 @@ public enum ScreenReader {
         focusedWindow(pid: pid).flatMap { frame(of: $0) }
     }
 
+    /// The title of the front window of the app with `pid`, or nil.
+    public static func windowTitle(pid: Int32) -> String? {
+        focusedWindow(pid: pid).flatMap { string($0, kAXTitleAttribute) }
+    }
+
     /// Opaque identity only, to bind a user-requested check to the same focused window.
     package static func focusedWindow(pid: Int32) -> AXUIElement? {
         guard AXIsProcessTrusted() else { return nil }

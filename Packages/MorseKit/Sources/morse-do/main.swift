@@ -3,12 +3,16 @@ import MorseDo
 import MorseModels
 
 // `just do`: the computer-use agent on this Mac, from the command line. It looks at the
-// screen, asks the planner, and prints each command as it streams in with the input it
-// would cause. Only dry runs exist: nothing is clicked or typed.
+// screen, asks the planner, and prints each command as it streams in: with the input it
+// would cause (`--dry-run`), or carried out (`--live`, Background mode through Cua Driver;
+// `--drive`, the real pointer and keyboard). Live, a step that could send, delete or pay
+// waits on a 3 s countdown first: Ctrl-C stops it.
 //
 //   morse-do --dry-run --text "open gmail"                   OpenAI, key: OPENAI_API_KEY
 //   morse-do --dry-run --text "…" --provider anthropic       key: ANTHROPIC_API_KEY
 //   morse-do --dry-run --text "…" --provider chatgpt:<model> Morse's ChatGPT sign-in
+//   morse-do --live --cua <path to cua-driver> --text "…"
+//   morse-do --drive --text "…"
 //
 // `--provider openai|anthropic[:model]` (default: openai:gpt-6-luna, or anthropic with only
 // its key set), `--app <name or bundle ID>` to work in a running app that isn't in front,
@@ -24,9 +28,6 @@ do {
     options = try DoOptions(arguments: Array(CommandLine.arguments.dropFirst()))
 } catch {
     fail("\(error)")
-}
-guard options.dryRun else {
-    fail("Only dry runs exist for now: add --dry-run. Nothing is clicked or typed.")
 }
 let task = options.task
 
@@ -61,13 +62,22 @@ let task = options.task
 
 let chosen = planner(options.provider)
 let log = options.noLog ? nil : options.log.map { StepLog(url: URL(fileURLWithPath: $0)) } ?? StepLog.standard
+let live = liveExecutor(options, decisionKey: key("OPENAI_API_KEY"))
+let executor = live?.executor ?? DryRunExecutor()
 let run = AgentRun(
-    task: task, planner: chosen, observer: MacObserver(target: options.app), executor: DryRunExecutor(),
+    task: task, planner: chosen, observer: MacObserver(target: options.app), executor: executor,
     turns: options.turns, log: log)
 
-show("morse-do · dry run (nothing is clicked or typed) · \(chosen.provider) \(chosen.model)")
+let how =
+    switch options.mode {
+    case .dryRun: "dry run (nothing is clicked or typed)"
+    case .background: "live, Background mode"
+    case .drive: "live, Drive mode (it takes the pointer and keyboard)"
+    }
+show("morse-do · \(how) · \(chosen.provider) \(chosen.model)")
 show("task: \(task)")
 let marks = await execute(run)
+await live?.input.stop()
 
 var summary = ["observe " + marks.observe.map { "\($0) ms" }.joined(separator: ", ")]
 if let request = marks.request, let first = marks.firstText {

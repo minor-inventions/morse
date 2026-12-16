@@ -89,7 +89,7 @@ public struct KeyChord: Sendable, Equatable {
 
 /// What `open` names.
 public enum OpenTarget: Sendable, Equatable {
-    /// An app (or folder) by name: "Safari", "Downloads".
+    /// An app by name: "Safari". Never a file or a folder: the live `open` refuses paths.
     case app(String)
     /// A web page: written in full, or a bare domain given `https://`.
     case web(URL)

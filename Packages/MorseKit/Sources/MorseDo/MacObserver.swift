@@ -21,12 +21,15 @@ public struct MacObserver: Observer {
         var gaps: [String] = []
         var controls: [AppControl] = []
         var middle: CGPoint?
+        var window: String?
+        let handles = AppControls.Handles()
         if ScreenPrivacy.isMorse(app?.bundleID) {
             // Its windows hold what the user said; the capture leaves them out too.
             gaps.append("Morse's own windows are never read")
         } else if let pid = app?.pid, AXIsProcessTrusted() {
-            controls = AppControls.read(pid: pid)
+            controls = AppControls.read(pid: pid, into: handles)
             middle = ScreenReader.windowFrame(pid: pid).map { CGPoint(x: $0.midX, y: $0.midY) }
+            window = ScreenReader.windowTitle(pid: pid)
         } else if app == nil {
             gaps.append("no app in front")
         } else {
@@ -37,11 +40,11 @@ public struct MacObserver: Observer {
         let (front, _) = try await privacyCheck()
         if frame == nil { gaps.append(ScreenPicture.isAllowed ? "the screen capture failed" : "no Screen Recording") }
         return Observation(
-            app: app?.name, front: Self.elsewhere(app: app, front: front),
+            app: app?.name, pid: app?.pid, window: window, front: Self.elsewhere(app: app, front: front),
             picture: frame.map {
                 Observation.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
             },
-            controls: controls, gaps: gaps)
+            controls: controls, gaps: gaps, handles: controls.isEmpty ? nil : handles)
     }
 
     /// Where keys and typing go when it isn't `app`, the controls' owner, as last seen: the
