@@ -73,14 +73,15 @@ struct DeciderLifecycleTests {
     func deadline() async throws {
         let fake = FakeWeights()
         fake.closed = true
+        defer { fake.closed = false }
         let decider = fake.decider()
         let caller = Task { try await decider.probabilities(lifecycleRequest) }
         #expect(await eventually { fake.counts.withLock { $0.running } == 1 })
 
-        let cancelled = ContinuousClock.now
+        // The caller is back while its pass is still held open.
         caller.cancel()
         await #expect(throws: CancellationError.self) { try await caller.value }
-        #expect(ContinuousClock.now - cancelled < .milliseconds(500))
+        #expect(fake.counts.withLock { $0.running } == 1)
 
         // Well past the idle time, the pass still runs, so nothing is released.
         // timing-ok: the pass is held open, so a slow clock only checks less, never fails.
@@ -106,6 +107,7 @@ struct DeciderLifecycleTests {
     func queuedCancelled() async throws {
         let fake = FakeWeights()
         fake.closed = true
+        defer { fake.closed = false }
         let decider = fake.decider(idle: .seconds(60))
         let first = Task { try await decider.probabilities(lifecycleRequest) }
         #expect(await eventually { fake.counts.withLock { $0.running } == 1 })

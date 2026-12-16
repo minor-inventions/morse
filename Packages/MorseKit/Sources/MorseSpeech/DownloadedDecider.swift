@@ -126,6 +126,9 @@ public actor DownloadedDecider: LocalDecisionEngine {
 
     public func prewarm() async {
         guard isInstalled, !Task.isCancelled else { return }
+        // Restarts the idle time, so weights already loaded stay for the request it warms for.
+        began()
+        defer { ended() }
         _ = try? await waitForSharedModelWork(load())
     }
 
@@ -205,7 +208,8 @@ public actor DownloadedDecider: LocalDecisionEngine {
     }
 
     private func releaseWeights() {
-        guard running == 0 else { return }
+        // A timer cancelled while it waited for the actor leaves the weights to the newer one.
+        guard running == 0, !Task.isCancelled else { return }
         loading = nil
         pass = nil
         weights.release()

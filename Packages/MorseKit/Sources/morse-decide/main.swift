@@ -154,6 +154,20 @@ func backends(_ model: any Decider) -> (alone: Ask, combined: Ask) {
     )
 }
 
+// The local model's options, checked before anything goes online.
+var precision = DownloadedDecider.Precision.original
+if let text = value("--precision", in: args) {
+    guard let parsed = DownloadedDecider.Precision(text) else {
+        fail("--precision: bf16 or fp16, either with -q8 or -q4.")
+    }
+    precision = parsed
+}
+var pixels = DownloadedDecider.pictureCap
+if let text = value("--pixels", in: args) {
+    guard let parsed = Int(text), parsed > 0 else { fail("--pixels: a positive number of pixels.") }
+    pixels = parsed
+}
+
 var asks: [String: Ask] = ["rules": { q, c in RulesDecider().decide([q], in: c)[0] }]
 let openAI = openAIKey.map { OpenAIDecisions(key: $0) }
 if let openAI, picked.contains("openai") || picked.contains("combined") {
@@ -165,18 +179,6 @@ if let openAI, picked.contains("openai") || picked.contains("combined") {
 }
 var engine: DownloadedDecider?
 if picked.contains("local") || picked.contains("rules+local") {
-    var precision = DownloadedDecider.Precision.original
-    if let text = value("--precision", in: args) {
-        guard let parsed = DownloadedDecider.Precision(text) else {
-            fail("--precision: bf16 or fp16, either with -q8 or -q4.")
-        }
-        precision = parsed
-    }
-    var pixels = DownloadedDecider.pictureCap
-    if let text = value("--pixels", in: args) {
-        guard let parsed = Int(text), parsed > 0 else { fail("--pixels: a positive number of pixels.") }
-        pixels = parsed
-    }
     let local = DownloadedDecider(precision: precision, maxPixels: pixels)
     if !local.isInstalled {
         FileHandle.standardError.write(Data("Downloading \(LocalDecider.model)…\n".utf8))
