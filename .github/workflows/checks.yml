@@ -17,12 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # What is left to check (scripts/checks-scope.sh). A pull request skips tests and build when it
-  # only touches Markdown, docs/, skills or .out-of-scope/, and records the tree it checked. A
-  # push to main skips everything a green pull-request run already passed on the same tree
-  # (an up-to-date pull request merged as one commit), and tests and build when only docs
-  # changed since a commit whose checks passed. A skipped job counts as passed, so the run on
-  # main still means its whole tree passed: betas ship from it and stable releases require it.
+  # What is left to check: scripts/checks-scope.sh. A skipped job counts as passed, so the run
+  # on main still means its whole tree passed: betas ship from it and stable releases require it.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -46,15 +42,15 @@ jobs:
           why="$RUNNER_TEMP/why"
           scripts/checks-scope.sh "$EVENT" "$BASE" >>"$GITHUB_OUTPUT" 2>"$why" || { cat "$why" >&2; exit 1; }
           tee -a "$GITHUB_STEP_SUMMARY" <"$why" >&2
-          git rev-parse 'HEAD^{tree}' >"$RUNNER_TEMP/tree"
-          echo "tree=$(cat "$RUNNER_TEMP/tree")" >>"$GITHUB_OUTPUT"
       # The tree this run checks, in the artifact's name: the push to main looks it up by name.
+      # A re-run replaces it.
       - if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: checked-tree-${{ steps.scope.outputs.tree }}
-          path: ${{ runner.temp }}/tree
+          path: ${{ runner.temp }}/why
           retention-days: 30
+          overwrite: true
 
   static:
     needs: changes

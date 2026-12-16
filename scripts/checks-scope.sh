@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
-# What a Checks run has left to check. Prints `static=` and `code=` (true or false) for
-# $GITHUB_OUTPUT, and why on stderr. Used by .github/workflows/checks.yml; a skipped job
-# counts as passed.
+# What a Checks run has left to check. Prints `static=` and `code=` (true or false) and the
+# `tree=` it checks, for $GITHUB_OUTPUT, and why on stderr. Used by
+# .github/workflows/checks.yml; a skipped job counts as passed.
 #
 #   scripts/checks-scope.sh pull_request <base commit>
 #   scripts/checks-scope.sh push                          (needs gh and GH_TOKEN)
 #
 # A pull request always runs static; tests and build skip when only docs changed since its
 # base. Every pull request's run records the tree it checked (the `checked-tree-<tree>`
-# artifact), so a push to main skips all three when a green pull-request run from this
-# repository passed static, tests and build on this exact tree: what an up-to-date pull request
-# merges as one commit. Otherwise tests and build skip when only docs changed since the
-# commit before, and the checks passed on that one. Anything else runs everything.
+# artifact). A push to main skips all three when the pull request it merged passed static,
+# tests and build on this exact tree, in a run of this repository's own checks: what an
+# up-to-date pull request merges as one commit. Otherwise tests and build skip when only docs
+# changed since the commit before, and the checks passed on that one. Anything else runs
+# everything.
 set -euo pipefail
 
 event=$1 base=${2:-}
 # Paths that never reach the app or its tests.
 docs=(. ':(exclude)docs' ':(exclude).agents' ':(exclude).out-of-scope' ':(exclude,glob)**/*.md')
 
-scope() { printf 'static=%s\ncode=%s\n' "$1" "$2"; echo "checks: $3" >&2; exit 0; }
+tree=$(git rev-parse "HEAD^{tree}")
+scope() { printf 'static=%s\ncode=%s\ntree=%s\n' "$1" "$2" "$tree"; echo "checks: $3" >&2; exit 0; }
 
 # Whether the commit exists and nothing but docs changed in the range.
 docs_only() { # commit, range
@@ -34,20 +36,24 @@ fi
 [[ $event == push ]] || { echo "checks-scope: unknown event $event" >&2; exit 2; }
 
 repo=${GITHUB_REPOSITORY:?}
-tree=$(git rev-parse "HEAD^{tree}")
+sha=$(git rev-parse HEAD)
 
-# A pull request's green run on this exact tree, from a branch of this repository.
-runs=$(gh api "repos/$repo/actions/artifacts?name=checked-tree-$tree&per_page=100" \
-    --jq '.artifacts[] | select(.expired | not) | .workflow_run.id' | sort -u)
-for id in $runs; do
-    run=$(gh api "repos/$repo/actions/runs/$id" --jq \
-        "select(.path == \".github/workflows/checks.yml\" and .event == \"pull_request\" and
-                .conclusion == \"success\" and .head_repository.full_name == \"$repo\") | .html_url")
-    [[ -n $run ]] || continue
-    passed=$(gh api "repos/$repo/actions/runs/$id/jobs?filter=latest" --jq \
-        '[.jobs[] | select((.name == "static" or .name == "tests" or .name == "build") and
-                           .conclusion == "success")] | length')
-    ((passed == 3)) && scope false false "this tree ($tree) already passed static, tests and build in $run"
+# The pull request this push merged, its runs at the head it merged, and of those the one
+# that checked this exact tree and passed static, tests and build.
+heads=$(gh api "repos/$repo/commits/$sha/pulls" --jq '.[] | select(.merged_at) | .head.sha')
+for head in $heads; do
+    runs=$(gh api "repos/$repo/actions/workflows/checks.yml/runs?head_sha=$head&event=pull_request&status=success" \
+        --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | .id")
+    for id in $runs; do
+        recorded=$(gh api "repos/$repo/actions/runs/$id/artifacts?name=checked-tree-$tree" \
+            --jq '[.artifacts[] | select(.expired | not)] | length')
+        ((recorded > 0)) || continue
+        passed=$(gh api "repos/$repo/actions/runs/$id/jobs?filter=latest" --jq \
+            '[.jobs[] | select((.name == "static" or .name == "tests" or .name == "build") and
+                               .conclusion == "success")] | length')
+        ((passed == 3)) && scope false false \
+            "this tree ($tree) already passed static, tests and build in https://github.com/$repo/actions/runs/$id"
+    done
 done
 
 parent=$(git rev-parse -q --verify HEAD^ || true)

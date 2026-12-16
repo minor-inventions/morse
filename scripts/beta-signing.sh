@@ -1,5 +1,33 @@
-# Used only in the beta job on GitHub's hosted runner: a temporary keychain and key files in
-# release.sh's temp folder, both deleted when it exits. Keep the Sparkle key out of Keychain.
+# Used only in the jobs that sign on GitHub's hosted runner (scripts/release.sh --beta-sign,
+# scripts/promote.sh): a temporary keychain and key files in the caller's temp folder, both
+# deleted when it exits. Keep the Sparkle key out of Keychain.
+
+# Only Sparkle's tools, at the pinned version, into $work: a package that depends on nothing
+# else, so this needs no Xcode project, none of the app's other packages and no build. SwiftPM
+# checks the download against Sparkle's published checksum; the revision must match our pin.
+# Sets sparkle_bin.
+fetch_sparkle_tools() {
+    local sparkle_version
+    pin() {
+        python3 -I -c 'import json,sys; print(next(p["state"][sys.argv[2]] for p in json.load(open(sys.argv[1]))["pins"] if p["identity"] == "sparkle"))' "$@"
+    }
+    sparkle_version=$(pin Packages/MorseKit/Package.resolved version)
+    # Not named "sparkle": SwiftPM names the root package after its folder, and it would clash.
+    mkdir "$work/sparkle-tools"
+    cat > "$work/sparkle-tools/Package.swift" <<EOF
+// swift-tools-version:5.9
+import PackageDescription
+let package = Package(name: "SparkleTools", dependencies: [
+    .package(url: "https://github.com/sparkle-project/Sparkle", exact: "$sparkle_version"),
+])
+EOF
+    swift package --package-path "$work/sparkle-tools" resolve >/dev/null
+    [[ "$(pin "$work/sparkle-tools/Package.resolved" revision)" == "$(pin Packages/MorseKit/Package.resolved revision)" ]] ||
+        fail "Sparkle $sparkle_version isn't the revision Package.resolved pins"
+    sparkle_bin="$work/sparkle-tools/.build/artifacts/sparkle/Sparkle/bin"
+    [[ -x "$sparkle_bin/sign_update" ]] || fail "Sparkle's tools are missing from $sparkle_bin"
+}
+
 prepare_beta_keys() {
     umask 077
     : "${DEVELOPER_ID_P12_BASE64:?}" "${DEVELOPER_ID_P12_PASSWORD:?}" "${SPARKLE_EDDSA_PRIVATE_KEY:?}"

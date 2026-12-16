@@ -77,7 +77,10 @@ public_key=$(sed -n 's/^ *MORSE_UPDATE_PUBLIC_KEY: *"\(.*\)"$/\1/p' project.yml)
 # ── Preflight: find every missing piece before spending ten minutes building ──────────
 step "Checking what a release needs"
 problems=()
-for tool in xcodegen xcodebuild xcrun hdiutil ditto codesign plutil openssl; do
+# Signing builds nothing: it runs on its own machine, with no build tools.
+tools=(xcrun hdiutil ditto codesign plutil openssl swift)
+[[ "$phase" == sign ]] || tools+=(xcodegen xcodebuild)
+for tool in "${tools[@]}"; do
     command -v "$tool" >/dev/null || problems+=("$tool is not installed")
 done
 if [ -n "$(git status --porcelain)" ]; then
@@ -91,8 +94,10 @@ archive="$derived/Morse.xcarchive"
 case "$phase" in
     archive) identity=unsigned ;;
     sign)
-        [[ -d "$archive" && -x "$sparkle_bin/sign_update" ]] || fail "Missing beta archive or Sparkle"
+        [[ -d "$archive" ]] || fail "Missing beta archive"
         . scripts/beta-signing.sh
+        # Not the build machine's copy: the tool that gets the update key comes from Sparkle.
+        fetch_sparkle_tools
         ci_keychain="$work/beta.keychain-db"
         prepare_beta_keys
         check_beta_key

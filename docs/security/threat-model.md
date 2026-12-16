@@ -412,8 +412,10 @@ manifest.
   when asked to (`verbose`), which Morse never does. Likelihood low, impact high, as for
   FluidAudio; the same mitigation (exact pins, a PR that measures again to move them).
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
-- **Build checks.** GitHub runs the checks on every pull request. The beta job rebuilds from
-  the `main` commit it was asked for but does not independently verify what ran before the push.
+- **Build checks.** GitHub runs the checks on every pull request. On `main`, a push skips what
+  the pull request it merged already passed on the identical tree, in this repository's own
+  checks (`scripts/checks-scope.sh`). The beta rebuilds from the `main` commit it was asked for
+  but does not independently verify what ran before the push.
 
 ## 10. The release keys
 
@@ -428,11 +430,11 @@ Only jobs on `main` get the secrets, and `main` takes changes only through pull 
 with no bypass. That makes a merge into `main` the way to reach the keys: a PR that changes
 a workflow using `beta-release` gets read for where the secrets go. A beta builds in one job
 with no secrets, which may start from the packages' Release build that earlier betas on
-`main` cached (only runs on `main` can write that cache; the packages' downloaded binaries,
-Sparkle's signing tool among them, are never cached and are checked against their pinned
-checksums each time). A second job, on a fresh machine with no cache, gets the unsigned
-app as a digest-checked artifact of the same run and the signing secrets: no build tool
-runs where they are. Both are GitHub's hosted `xcode-27` runner, a fresh machine for each
+`main` cached (only runs on `main` can write that cache; the packages' downloaded binaries
+are never cached and are checked against their pinned checksums each time). A second job,
+on a fresh machine with no cache, gets the unsigned app as a digest-checked artifact of the
+same run, and the signing secrets. It builds nothing, and takes Sparkle's signing tool from
+Sparkle at the pinned version, checked against its checksum, not from the build machine. Both are GitHub's hosted `xcode-27` runner, a fresh machine for each
 job that GitHub throws away after it. A compromised dependency could still put code in the
 app that gets signed, so the workflow uses pinned packages and checkout, a temporary
 keychain deleted by a trap, and a separate publish step. The stable job builds nothing: one step
