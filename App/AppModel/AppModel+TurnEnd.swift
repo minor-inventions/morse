@@ -145,8 +145,8 @@ extension AppModel {
         handle(.ended)
     }
 
-    /// The dictation's recording is over, however it ended. Call after its `recorder.stop`
-    /// is queued on `audio`, so a listener turned on meanwhile opens the mic after it closes.
+    /// The dictation's recording is over, however it ended: stop watching for its end, and
+    /// put back the keys a switched take borrowed.
     func dictationEnded() {
         stopWatchingEnding()
         if taking == .ask, !start.asks, !assistant.isOn { useAskKeys() }

@@ -73,7 +73,7 @@ stands; update it in the PR that changes it.
   answer stops it and listens; the board and page stay up while it lasts (`Conversation`,
   `FollowUp`, `Closers`). Voice follow-ups, voice barge-in and the echo canceller ran only on
   the wake word's open mic, so the app no longer uses them; their parts (`BargeIn`,
-  `FollowUp`, `Duplex`, `LocalVqeCanceller`) are still in MorseKit, unwired.
+  `FollowUp`'s voice rules, `Duplex`, `LocalVqeCanceller`) are still in MorseKit, unwired.
 - **Stage 2, show me, v3 (draw):** built. Beyond marks, Morse draws a picture of its own in a
   glass panel sized to fit, light or dark with the system: a board for a
   brain on this Mac, and for a cloud brain a canvas page it writes in HTML and SVG, by
