@@ -14,7 +14,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
     /// the dictation key to show hands-free listening, then cancels it (the mic is
     /// on for a few seconds; the audio is thrown away). The section, keys and model
     /// are put back after. It all happens in a copy of the preferences (`AppDefaults`),
-    /// so a run stopped halfway leaves the user's own untouched.
+    /// so a run stopped halfway leaves the user's own untouched. `MORSE_SNAPSHOT_WINDOWS=1`
+    /// instead writes `window-trace.txt` (`WindowTrace`): every Settings route, and the
+    /// popover's frame as its content grows and shrinks.
     struct SnapshotDriver: ViewModifier {
         let model: AppModel
         @Environment(\.openWindow) private var openWindow
@@ -297,10 +299,10 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             model.showForSnapshot(recent: said)
             model.snapshotPopoverRow = (index: 0, copied: false, fixing: true)
             model.snapshotPick = (from: 1, to: 2, typed: "Morse")
-            guard let button = statusButton else { return log.error("no status item") }
+            guard let button = MenuBarPopover.statusButton else { return log.error("no status item") }
             button.performClick(nil)
             try? await Task.sleep(for: .seconds(1))
-            guard let popover = popoverWindow else { return log.error("no popover") }
+            guard let popover = MenuBarPopover.window else { return log.error("no popover") }
             save(popover, to: folder.appendingPathComponent("popover-fix-typing.png"))
             let returnKey = NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
@@ -317,13 +319,13 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         }
 
         private func shootPopover(_ url: URL) async {
-            guard let button = statusButton else { return log.error("no status item") }
+            guard let button = MenuBarPopover.statusButton else { return log.error("no status item") }
             // A click can miss while another window of ours is closing: try again.
-            for _ in 0..<3 where popoverWindow == nil {
+            for _ in 0..<3 where MenuBarPopover.window == nil {
                 button.performClick(nil)
                 try? await Task.sleep(for: .seconds(1))
             }
-            if let popover = popoverWindow {
+            if let popover = MenuBarPopover.window {
                 // What a snapshot sets up lands after the popover was measured.
                 if let content = popover.contentView { popover.setContentSize(content.fittingSize) }
                 try? await Task.sleep(for: .milliseconds(200))
@@ -343,42 +345,16 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             return (top?[kCGWindowNumber as String] as? Int) == window.windowNumber
         }
 
-        /// The menu bar popover: a panel of SwiftUI's own subclass, not the pill's plain one.
-        private var popoverWindow: NSWindow? {
-            NSApp.windows.first { $0.isVisible && $0 is NSPanel && type(of: $0) != NSPanel.self }
-        }
-
-        private var statusButton: NSStatusBarButton? {
-            func find(_ view: NSView?) -> NSStatusBarButton? {
-                guard let view else { return nil }
-                if let button = view as? NSStatusBarButton { return button }
-                return view.subviews.lazy.compactMap(find).first
-            }
-            return NSApp.windows.lazy.compactMap { find($0.contentView) }.first
-        }
-
-        /// `CGWindowListCreateImage` is marked unavailable from macOS 15, but
-        /// still works for an app's own windows without Screen Recording
-        /// permission, which ScreenCaptureKit would need. Debug builds only.
         private func save(_ window: NSWindow, to url: URL) {
-            typealias CreateImage =
-                @convention(c) (CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption) -> Unmanaged<CGImage>?
-            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
-                return log.error("no CGWindowListCreateImage")
-            }
-            let create = unsafeBitCast(symbol, to: CreateImage.self)
             guard window.windowNumber > 0 else { return log.error("window has no number to capture") }
-            guard
-                let image = create(
-                    .null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.bestResolution]
-                )?.takeRetainedValue()
-            else { return log.error("window capture failed") }
-            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+            if !Screen.capture(window: CGWindowID(window.windowNumber), to: url) { log.error("window capture failed") }
         }
     }
 
     extension View {
-        func snapshots(_ m: AppModel) -> some View { modifier(SnapshotDriver(model: m)).modifier(WindowTrace()) }
+        func snapshots(_ m: AppModel) -> some View {
+            modifier(SnapshotDriver(model: m)).modifier(WindowTrace(model: m))
+        }
     }
 #else
     extension View {
