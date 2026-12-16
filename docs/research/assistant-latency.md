@@ -1,5 +1,9 @@
 # Where the assistant's wait goes
 
+> On 2026-12-16 Morse removed Smart Turn, early questions, the Fish Audio voice, actions,
+> `just turn-times` and `research/turn-taking`. A hands-free question now ends on the 2 s
+> pause. This page records what was measured before that.
+
 Measured 2026-12-10 on Savi's Mac (M4 Pro), against his setup: OpenAI GPT-6 Luna as the
 brain with pictures and actions on, Fish Audio as the voice. The wait is the time from the
 user's last word to the answer's first sound. The target from the plan: median under 1.2 s,

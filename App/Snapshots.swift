@@ -71,27 +71,15 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             save(window, to: folder.appendingPathComponent("settings-shortcuts-two-keys.png"))
             model.keys = keys
 
-            // The assistant on, with Fish Audio as its voice.
+            // The assistant on, through a ChatGPT plan.
             MainWindow.settings.show(.assistant)
-            let (brain, voice) = (model.assistant.brain, model.assistant.voice)
-            model.assistant.brain = .local
-            model.assistant.voice = .fishAudio
-            try? await Task.sleep(for: .milliseconds(600))
-            save(window, to: folder.appendingPathComponent("settings-assistant-fish.png"))
-            let cloud = model.assistant.cloud
+            let (brain, cloud) = (model.assistant.brain, model.assistant.cloud)
             model.assistant.brain = .cloud
-            let decisions = [(AssistantSettings.Cloud.chatGPT, "chatgpt", "off"), (.openAI, "decisions", "openAI")]
-            for (pick, name, decider) in decisions + [(.openAI, "decisions-local", "local")] {
-                AppDefaults.shared.set(pick == .openAI, forKey: "assistantActions")
-                AppDefaults.shared.set(decider, forKey: "decisionModel")
-                model.assistant.cloud = pick
-                try? await Task.sleep(for: .milliseconds(600))
-                if pick == .openAI { await window.snapshotScrollToBottom() }
-                save(window, to: folder.appendingPathComponent("settings-assistant-\(name).png"))
-            }
-            for key in ["assistantActions", "decisionModel"] { AppDefaults.shared.removeObject(forKey: key) }
+            model.assistant.cloud = .chatGPT
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("settings-assistant-chatgpt.png"))
             model.assistant.cloud = cloud
-            (model.assistant.brain, model.assistant.voice) = (brain, voice)
+            model.assistant.brain = brain
 
             let main = window
             for (name, contrast, dark) in Look.snapshotLooks {
@@ -112,7 +100,6 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 ("cleaning", .cleaning("Groq")), ("locked", .locked("Ghostty")),
                 ("downloading", .download(.downloading(0.42))), ("preparing", .download(.preparing)),
                 ("hint", .hint("⌥Space")), ("looking", .looking), ("answering", .answering),
-                ("follow-up", .followUp),
                 ("problem-paste", .problem(.pasteNotAllowed)),
                 ("problem-key", .problem(.keyNeedsAccessibility("Left ⌥"))), ("problem-mic", .problem(.noSound)),
                 ("problem-ask-mic", .problem(.askedForMic)), ("problem-mic-off", .problem(.micNotAllowed)),

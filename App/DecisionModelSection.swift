@@ -3,6 +3,7 @@ import MorseModels
 import MorseSpeech
 import SwiftUI
 
+/// Hidden until the computer-use agent uses it (W4 brings it back in Settings → Assistant).
 /// Settings → Assistant: which model answers Morse's quick checks while it acts (is this
 /// click risky, did that step work) when its own rules can't tell. OpenAI uses the OpenAI API
 /// key saved under Providers, the same one cleanup and the assistant use; On this Mac runs

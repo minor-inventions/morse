@@ -12,7 +12,7 @@
 set -euo pipefail
 
 event=$1 base=${2:-}
-# Paths that never reach the app or its tests.
+# Paths that never reach the app or its tests (warm.yml's paths-ignore lists the same).
 docs=(. ':(exclude)docs' ':(exclude).agents' ':(exclude).out-of-scope' ':(exclude,glob)**/*.md')
 
 scope() { echo "code=$1"; echo "checks: $2" >&2; exit 0; }

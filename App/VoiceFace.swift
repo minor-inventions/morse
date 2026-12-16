@@ -69,7 +69,7 @@ struct VoiceFace: View {
         }
         .foregroundStyle(Look.capsuleInk)
         .frame(width: size.width, height: size.height)
-        .opacity(resting && !bright ? 0.65 : pill == .followUp ? 0.4 : 1)
+        .opacity(resting && !bright ? 0.65 : 1)
         .accessibilityElement(children: pill == .handsFree ? .contain : .ignore)
         .accessibilityLabel(label)
         .accessibilityHint(playback ? "Press Escape to stop" : "")
@@ -114,7 +114,6 @@ struct VoiceFace: View {
     private var label: String {
         if resting { return "Morse" }
         if playback { return "Morse is speaking" }
-        if pill == .followUp { return "Morse is listening for a follow-up" }
         if askingForAccessibility {
             return pill == .handsFree
                 ? "Morse is listening for a question hands-free" : "Morse is listening for a question"

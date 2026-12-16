@@ -1,7 +1,7 @@
 import Foundation
 import MorseModels
 
-/// The decision model picked in Settings → Assistant. None by default: the rules answer
+/// The decision model the user picks (its Settings row is hidden until the agent uses it). None by default: the rules answer
 /// alone, and what they're unsure of goes to the user.
 public enum DecisionModel: String, CaseIterable, Sendable {
     case off

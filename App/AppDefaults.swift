@@ -35,9 +35,9 @@ enum AppDefaults {
         var fixture = UserDefaults.standard.persistentDomain(forName: mine) ?? [:]
         fixture = fixture.filter { !$0.key.hasPrefix("assistant") && !$0.key.hasPrefix("cleanup") }
         fixture["dictationDisabled"] = false
-        fixture["assistantBrain"] = "claudeCode"
-        fixture["assistantCloud"] = "claudeCode"
-        fixture["assistantModels"] = ["claudeCode": "Sonnet", "antigravity": "Gemini Flash"]
+        fixture["assistantBrain"] = "cloud"
+        fixture["assistantCloud"] = "openAI"
+        fixture["assistantModels"] = ["openAI": CleanupModel.gptTerra.id]
         fixture["cleanupEnabled"] = true
         fixture["cleanupProvider"] = "openai"
         fixture["cleanupModels"] = ["openai": CleanupModel.gptLuna.id]
@@ -52,7 +52,7 @@ extension AppDefaults {
     /// Synthetic presence only. Even if a preview asks for a credential it gets nothing.
     private struct SnapshotKeys: KeyStore {
         func contains(_ account: String) -> Bool {
-            ["openai-compatible:api.openai.com", "fish-audio"].contains(account)
+            ["openai-compatible:api.openai.com"].contains(account)
         }
         func key(for account: String) -> String? { nil }
         func setKey(_ key: String?, for account: String) throws { throw CleanupError.noKey }

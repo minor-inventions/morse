@@ -93,20 +93,31 @@ jobs:
         # Xcode policy: the newest release 27.x on the image, at least 27.1.
         run: |
           scripts/ci-setup.sh xcodegen
-          echo "version=$(python3 scripts/beta_publish.py beta-version)" >> "$GITHUB_OUTPUT"
-          echo "xcode=$(xcodebuild -version | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$(python3 scripts/beta_publish.py beta-version)"
+            echo "xcode=$(xcodebuild -version | shasum | cut -c1-12)"
+            # The packages and what's built of them: MorseKit's pins, which the app's packages
+            # resolve from too, the packages project.yml names and the ones its targets use. Not
+            # the rest of project.yml, which changes only how our own code builds.
+            echo "pins=$({
+              cat Packages/MorseKit/Package.resolved
+              sed -n '/^packages:/,/^[^ #]/p' project.yml
+              grep -E '^ +(- )?(package|product):' project.yml
+            } | shasum -a 256 | cut -c1-64)"
+          } >> "$GITHUB_OUTPUT"
           mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 
       # The packages' Release build, for this exact Xcode and these package pins: a change to
-      # either builds everything once. Our own code and the app are never cached (the last
-      # step prunes them before the cache saves), so they always build from this checkout.
+      # either builds everything once (other project.yml edits don't). Our own code and the app
+      # are never cached (the last step prunes them before the cache saves), so they always
+      # build from this checkout.
       # Only betas on main save or read it, and the job that signs never does.
       - name: Restore the packages' Release build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build/xcode-dist
-          key: beta-${{ steps.setup.outputs.xcode }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
+          key: beta-${{ steps.setup.outputs.xcode }}-${{ steps.setup.outputs.pins }}
 
       - name: Check beta routing and build unsigned
         env:

@@ -15,34 +15,19 @@ final class FakeServer: Sendable {
             self.after = after
             data = Data(text.utf8)
         }
-
-        init(after: Duration, data: Data) {
-            self.after = after
-            self.data = data
-        }
-    }
-
-    /// How the body is sent. `chunked`: in HTTP chunks, as Fish Audio streams audio, so a
-    /// reply that stops early (`cutOff`: the connection is reset) is seen as cut off.
-    struct Body: Sendable {
-        var type = "text/event-stream"
-        var chunked = false
-        var cutOff = false
     }
 
     private let listener: NWListener
     private let status: Int
     private let pieces: [Piece]
-    private let body: Body
     private let received = Mutex<[(head: String, body: Data)]>([])
 
-    init(status: Int = 200, pieces: [Piece], body: Body = Body()) throws {
+    init(status: Int = 200, pieces: [Piece]) throws {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         listener = try NWListener(using: parameters)
         self.status = status
         self.pieces = pieces
-        self.body = body
     }
 
     /// Server-sent events, one `data:` line per piece, each `after` apart.
@@ -109,28 +94,13 @@ final class FakeServer: Sendable {
 
     private func reply(on connection: NWConnection) async {
         let reason = status == 200 ? "OK" : "Error"
-        let type = status == 200 ? body.type : "application/json"
-        let chunked = body.chunked ? "Transfer-Encoding: chunked\r\n" : ""
-        send(
-            "HTTP/1.1 \(status) \(reason)\r\nContent-Type: \(type)\r\n\(chunked)Connection: close\r\n\r\n",
-            on: connection)
+        let type = status == 200 ? "text/event-stream" : "application/json"
+        send("HTTP/1.1 \(status) \(reason)\r\nContent-Type: \(type)\r\nConnection: close\r\n\r\n", on: connection)
         for piece in pieces {
             // timing-ok: paces the fake server's reply
             if piece.after > .zero { try? await Task.sleep(for: piece.after) }
-            if body.chunked {
-                send(String(piece.data.count, radix: 16) + "\r\n", on: connection)
-                send(piece.data, on: connection)
-                send("\r\n", on: connection)
-            } else {
-                send(piece.data, on: connection)
-            }
+            send(piece.data, on: connection)
         }
-        if body.cutOff {
-            // Dropped, not closed: the connection is reset mid-reply.
-            try? await Task.sleep(for: .milliseconds(20))  // timing-ok: paces the fake server's reply
-            return connection.forceCancel()
-        }
-        if body.chunked { send("0\r\n\r\n", on: connection) }
         connection.send(content: nil, isComplete: true, completion: .contentProcessed { _ in connection.cancel() })
     }
 

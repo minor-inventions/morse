@@ -32,6 +32,13 @@ public struct HistoryFile: Sendable {
     public func clear() throws {
         try PrivateFile.remove(url)
     }
+
+    /// The assistant's turn timings that earlier versions kept beside history (`turns.jsonl`,
+    /// timings only), which clearing history takes too. Already gone is fine.
+    // ponytail: remove once no supported version wrote turns.jsonl: every one is newer than W20.
+    public func clearOldTimings() throws {
+        try PrivateFile.remove(url.deletingLastPathComponent().appendingPathComponent("turns.jsonl"))
+    }
 }
 
 /// Whether a dictation may be written to history.

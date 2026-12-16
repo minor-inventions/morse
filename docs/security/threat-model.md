@@ -4,9 +4,11 @@ Date: 2026-12-08. Reviewed at commit `6b1d767` plus the fixes in the same PR (#7
 Updated the same day: pinned model downloads (brief 3), and the clipboard (brief 2): a
 dictation now stays on the clipboard, and only a password's paste puts the old one back.
 Then the release keychain (brief 1): the signing keys move out of the login
-keychain into one that locks itself. Updated 2026-12-09 for the assistant, cloud voices
-and the canvas (section 11). Updated 2026-12-15: releases build, sign and publish only on
-GitHub, so the release keys left every Mac (section 10).
+keychain into one that locks itself. Updated 2026-12-09 for the assistant (section 11).
+Updated 2026-12-15: releases build, sign and publish only on GitHub, so the release keys
+left every Mac (section 10). Updated 2026-12-16: the canvas, walkthroughs, coding review,
+installed CLI agents, actions with Exa search, the Fish Audio and Phonon voices, Smart Turn
+and early questions were removed, and their risks with them (section 11).
 
 Morse hears the mic, can press keys in any app, writes to the clipboard, keeps a week of
 what you said on disk, holds API keys, downloads models and updates itself. This file says
@@ -110,7 +112,7 @@ Text going into a password field (or said under secure input) is the exception: 
 stays, and the clipboard from before goes back
 (`Packages/MorseKit/Sources/MorseInsert/ClipboardRestore.swift`).
 
-History’s Copy and Copy Brief, and recovery after a microphone interruption, use the
+History’s Copy, and recovery after a microphone interruption, use the
 same transient, Mac-only clipboard. An interrupted dictation replaces the previous
 clipboard only if Morse recovers ordinary text. It never goes to automatic paste,
 cleanup or history. A new recording can't start until the previous one has pasted
@@ -230,7 +232,7 @@ repo's files through the Hugging Face API and checks each downloaded file agains
 SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
 FluidAudio). Morse also pins each repo to one commit and checks every file
 against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`, and
-the voices' in `PinnedModel+VoiceHashes.swift`: Kokoro and Phonon).
+the voice's in `PinnedModel+VoiceHashes.swift`: Kokoro).
 The optional Qwen3 1.7B download uses the same checks. Morse verifies the four files
 from `Qwen/Qwen3-1.7B-MLX-4bit` before loading them from disk. So does the optional decision
 model (about 9.1 GB, only on request): nine files of Perplexity's own release,
@@ -417,7 +419,8 @@ manifest.
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
 - **Build checks.** GitHub runs the checks on every pull request, and the merge queue runs all
   of them again on exactly the commit that lands on `main`. An automatic beta builds only a
-  commit whose queue checks passed, and checks that again before it publishes.
+  commit whose queue checks passed, and checks that again before it publishes. The checks
+  start from a build that only pushes to `main` save (`warm.yml`); betas never use it.
 
 ## 10. The release keys
 
@@ -486,28 +489,23 @@ direct pushes, force-pushes and deletion.
 they set), Morse reads the front window's Accessibility text (up to 300 elements and
 12,000 characters, `MorseContext/ScreenReader.swift`), adds one screenshot only if the user
 turned that on (`ScreenPicture.swift`), sends both with the question to the brain they
-picked, and speaks the streamed answer. Spoken Ask through Antigravity and Claude Code
-skips the window entirely. A walkthrough can check one step at the user's request.
+picked, and speaks the streamed answer.
 
 **Risks.**
 - *The screen goes to a cloud provider.* Whatever is in the front window (an email, a
   document, a chat) goes with the question. Mitigation: off by default; only on a question
-  or walkthrough check the user started, only the front window. A local brain keeps it on the Mac. The settings
+  the user started, only the front window. A local brain keeps it on the Mac. The settings
   footer says what's sent.
 - *Passwords on screen.* With secure input on or a password manager in front, Morse reads
   and sends nothing and says so (`ScreenPrivacy.swift`). Elsewhere, a password
   field is named in the element list but its value is never read.
 - *Prompt injection from the screen.* The system prompt treats window text as data.
-  A misleading answer can still offer to guide the user or propose a coding task.
-  Only the user's interaction with native controls can accept either offer. Model
-  drawings are click-through. A walkthrough disables tools.
-- *Wrong window or step.* A screen-aware Ask can include a selection or the target
+  A misleading answer can still say something wrong or point at the wrong thing; Ask has no
+  tools, so it can't act on it. Model drawings are click-through.
+- *Wrong window.* A screen-aware Ask can include a selection or the target
   of a point or circle. The pointer path stays in memory during that question.
   Morse skips pictures if a window cannot be matched uniquely by process and frame.
-  A requested check is bound to the original Accessibility window. Switching
-  windows pauses the guide. Continuing in the new window needs a click. A click
-  can trigger one armed check. Only the changed window can support a progress
-  claim, and a model can still misinterpret it. No continuous screen recording.
+  No continuous screen recording.
 - *Keys and redirects.* OpenAI and Anthropic API keys reuse cleanup's Keychain items.
   Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. A local
   brain must use a loopback address and gets no credentials. Loading models uses only
@@ -536,88 +534,20 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   and includes no conversation ID or previous response. Before the request, even
   after token renewal, Morse checks that the take is still eligible and the
   account, model and credential selection are unchanged. No API key fallback.
-- *Login checks.* Opening Settings can run the installed Codex and Claude Code
-  login status commands in a temporary directory. Morse retains only the result
-  in memory. The CLI controls access to its own credentials.
 - *Crossing accounts.* A question keeps its selection revision while it is transcribed.
-  Changing the destination cancels pending questions, drops speculative work and ends
-  the conversation. Morse never retries on another account or API key. Signed-out,
+  Changing the destination cancels pending questions and ends the conversation. Morse never retries on another account or API key. Signed-out,
   limited and unapproved plan connections cannot make requests. Sign-out cancels
   outstanding requests and clears local tokens before attempting remote revocation.
   If revocation fails, the account owner can disconnect Morse in ChatGPT settings.
-- *An installed agent*. Choosing Antigravity trusts the installed
-  CLI with the spoken conversation. The CLI controls its Google sign-in, network
-  traffic and history. Morse cannot detect a change of CLI account elsewhere.
-  A follow-up can send recent exchanges to the newly signed-in account. Disconnecting
-  clears Morse’s selection and leaves that account and its history alone. Morse
-  uses fixed installation paths, an empty temporary working directory and a separate
-  configuration. It passes no API keys, question text in arguments, audio or screen.
-  The agent has no tools. CLI permissions deny commands, files, URLs and MCP.
-  Morse rejects requests from the agent, including permission approvals. These
-  controls rely on a trustworthy CLI. They cannot contain a replaced executable.
-- *Claude Code* uses the same spoken conversation and temporary
-  workspace rules. The installed CLI uses its own home for authentication. Its
-  current account receives follow-ups and can incur charges. Morse launches the CLI
-  with a fixed environment, safe mode, no tools or MCP servers and session persistence
-  off. Managed hooks can still receive a question. Morse checks the effective
-  hook policy and tool server list and refuses to send if it cannot confirm
-  both are clear. The CLI can read files mentioned with
-  `@` even when tools are off. Morse disables attachments and replaces that character
-  in the question and prior turns. It checks the CLI’s account, requires the selected
-  model ID to match the CLI’s confirmation and disables automatic fallback before
-  writing a prompt. A listed model alone does not establish a login or access.
-  The same trust in the executable and its updates applies.
-- *Codex*. The installed CLI sends the finished question,
-  recent conversation and allowed window context to OpenAI through its current
-  ChatGPT login. Switching CLI accounts can share follow-ups with the new account.
-  Codex can include its global instructions. Morse rejects project instructions,
-  API-key logins and model substitutions. Before sending user input it checks
-  the CLI configuration, the ephemeral thread's read-only sandbox, the empty
-  environment list and the disabled tool servers. These checks rely on the
-  installed CLI reporting its settings accurately.
-- *Coding review*. A separate user action shares the visible
-  brief, notes and selected files through the chosen Claude Code or Codex account.
-  These can contain secrets or misleading instructions. File mentions are escaped,
-  tools stay disabled and replies specify exact replacements in one approved file.
-  Applying and undoing both check the current contents. Local notes are owner-only,
-  keyed by project folder plus a personal field, and survive clearing history.
-  The user can remove all of them from the review window.
-- *Project tests.* After confirmation Morse runs the displayed test command
-  with the user's permissions. Project code can modify files or contact services,
-  and its output can be inaccurate. Use trusted projects only. Diagnostic links
-  resolve only to files the user selected. Test output stays in memory unless
-  the user adds failures to the editable brief and sends it. The local voice
-  reads counts and numeric comparisons only.
-- *A cloud voice.* With Fish Audio picked as the voice (off by default; needs the user's
-  own key), each sentence of the answer goes to `api.fish.audio` as text, with the voice's
-  ID: never the question, the screen or audio. Same Keychain service, its own item
-  (`fish-audio`), the same no-redirect, no-cookie connection, made only in `MorseModels`
-  (`FishAudioVoice.swift`). Errors are `VoiceError` cases, never the server's message, so a
-  reply quoting the key can't reach a log or the screen (`FishAudioVoiceTests`). If Fish
-  fails, this Mac's voice finishes the answer; a hostile Fish could only speak wrong audio.
 - *Starting early*. Once Morse knows a question is coming (the assistant key
   down, or the assistant's key pressed to switch a take to a question), it reads the screen then rather than after the end, with the same secure-input and password checks, and
   checks them again before anything is sent. For an OpenAI or Anthropic API key it also
   sends one `HEAD` to the provider's root (`MorseModels/Warmup.swift`) to open the
   connection over HTTPS without a key, question, screen or cookie. ChatGPT plan and
-  local connections skip this step. Installed agents skip both warmup and the early
-  question during a pause. The API provider learns only that a
-  question may follow. A hands-free question's audio is also transcribed in its pauses, on this
-  Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there. The audio and
-  the scores never leave the Mac, and nothing but scores and times is logged; when both say
-  the question is over, its text can go to the chosen brain in that pause (the guide's
-  Privacy section lists it).
-- *Web search*. With actions on and the user's own Exa key saved (Settings →
-  Assistant → Web search, its own Keychain item, `exa`), a `search_web` call sends the
-  query the brain wrote to `api.exa.ai/search`: never the screen, the voice or the
-  conversation. Same no-redirect, no-cookie connection, made only in `MorseModels`
-  (`ExaSearch.swift`); errors are `AssistantError` cases, never Exa's text. The results go
-  back to the brain marked as content, not instructions, so a hostile page in them is the
-  same prompt-injection case as the screen: the worst is a wrong answer or a wrong action
-  from the three harmless ones. Logs keep a result count only. With no key, the query opens
-  in the user's browser instead.
+  local connections skip this step. The API provider learns only that a
+  question may follow. The question itself goes only once it has ended.
 - *Decision model*. Not called by the app yet (only `just decide-eval`); this is what it does
-  once the rebuilt agent uses it. With actions on and Settings → Assistant → Decision model set
+  once the rebuilt agent uses it and its setting (hidden for now) is back. With the decision model set
   to OpenAI, a check the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's
   text, the question and its choices, any JSON state the caller adds and the window's picture
   to `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
@@ -630,20 +560,6 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be
   cleared, and a refusal, a timeout (3 s), or a reply that doesn't fit the question (checked
   for every backend) leaves the check unanswered, which asks the user.
-- *The canvas*. With a cloud brain, the answer may carry an HTML page that Morse
-  shows in a panel. A hostile page (from a hijacked provider, or prompt injection from the
-  screen) could try to load something to leak what's on it, run script, or look like a
-  system dialog. Mitigation (`MorseOverlay/OverlayPage.swift`, `PageShell.swift`,
-  `PageSanitizer.swift`): a content rule blocks every request and the CSP allows no sources,
-  so nothing loads or leaves; page script is off, Morse's own runs in a separate world; the
-  sanitizer keeps an allowlist of elements that can't load or run anything (text, tables,
-  inline SVG with gradients, filters and SMIL, `foreignObject`, scoped `<style>`), and takes
-  out handlers, `javascript:` anywhere, links except `#id`, `url()` except `#id`, `@import`,
-  `@font-face`, `image-set()`, CSS escapes, SMIL aimed at links, handlers or styles, and
-  Morse's own ids and keyframes; style blocks are parsed by WebKit, checked rule by rule
-  and scoped to the page (`PageSanitizerTests` covers each); no storage is kept; the panel is click-through, takes no focus and sits on Morse's own dark panel
-  with the brain's title. A misleading picture may stay up during a conversation
-  or walkthrough. Esc closes it. Local brains do not get the canvas.
 - *Logs and history.* Logs keep timings and counts, never the question, the screen or the
   answer. History keeps the question and answer like a dictation, never the
   screen or the picture.
@@ -662,7 +578,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | — |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. Installed agents make their own connections. Optional cloud speech sends sentences to Fish Audio. With actions enabled, web search can send a query to Exa. Once the rebuilt agent calls it (nothing does yet), a picked decision model gets the step, its question and choices, any structured state and the window's picture for checks the rules can't settle. |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. Once the rebuilt agent calls it (nothing does yet), a picked decision model gets the step, its question and choices, any structured state and the window's picture for checks the rules can't settle. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

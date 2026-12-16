@@ -130,8 +130,8 @@ func main() async throws {
             }
             model = picked
         case "--mine":
-            // `--mine messy`: the messy dictations from the same sitting. (The questions are
-            // scored by research/turn-taking's `turn-bench mine`, not here.)
+            // `--mine messy`: the messy dictations from the same sitting. (The questions aren't
+            // scored here.)
             var mine = Recordings.standard
             if arguments.first == "messy" {
                 arguments.removeFirst()

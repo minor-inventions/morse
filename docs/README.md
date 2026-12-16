@@ -8,7 +8,7 @@ that adds a doc.
 | Doc | What it's for | Read it when |
 |---|---|---|
 | [README.md](../README.md) | What Morse is, how to install it, what it does, privacy in short, how to build it | First |
-| [guide.md](guide.md) | For users: every feature and setting, the assistant, Control, coding review, and the full privacy list | When you want to know how something works |
+| [guide.md](guide.md) | For users: every feature and setting, the assistant, Control, and the full privacy list | When you want to know how something works |
 | [development.md](development.md) | Building from source, where the `just` recipes are, how a dictation moves through the code, where things live | Before your first build |
 | [AGENTS.md](../AGENTS.md) | The judgment calls no check makes, and where things are. `CLAUDE.md` links to it. The checked rules are in `scripts/guards.sh` and the other checks `scripts/check.sh` runs | Before changing any code |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How outside contributors can help | Before opening an issue or PR |
@@ -30,7 +30,7 @@ that adds a doc.
 | [quality/scoreboard.md](quality/scoreboard.md) | Speed and accuracy, one row per release, and the budgets `just scoreboard` holds them to | Before a release, or to see if a change made Morse slower or less accurate |
 | [adr/README.md](adr/README.md) | The few decisions that are hard to reverse, why each was made, and when to write one | Before changing what one covers (`scripts/adr-check.sh` says), and before writing one |
 | [research/assistant.md](research/assistant.md) | Morse as a voice assistant that answers about the screen and draws on it: prior art, dictation vs question, seeing the screen, local and cloud models, voices, the overlay, privacy, measured numbers, the proposed stages and phases, and every decision for Savi | Before building any part of the assistant |
-| [research/assistant-latency.md](research/assistant-latency.md) | Where the assistant's wait goes on Savi's setup: the brain's first token measured, prompt caching checked on OpenAI and Anthropic, Fish Audio's first sound, the early start's saving and cost, and where the slow 10% comes from | Before working on the assistant's speed |
+| [research/assistant-latency.md](research/assistant-latency.md) | Historical (before the 2026-12-16 cuts): where the assistant's wait went on Savi's setup: the brain's first token measured, prompt caching checked on OpenAI and Anthropic, Fish Audio's first sound, the early start's saving and cost, and where the slow 10% comes from | Before working on the assistant's speed |
 | [research/cleanup-latency.md](research/cleanup-latency.md) | Where cleanup's time goes, measured against OpenAI | Before working on cleanup speed |
 | [research/cleanup-models.md](research/cleanup-models.md) | Which local model should clean up dictation: what other projects measured and other apps ship, and Qwen3 1.7B against Qwen3.5 2B, Gemma 4 E4B and E2B, and Apple's model on Morse's cleanup set | Before changing the local cleanup model |
 | [research/model-providers.md](research/model-providers.md) | Which speech, language and voice providers Morse could support, by API shape | Before adding a provider |
@@ -41,8 +41,7 @@ that adds a doc.
 | [research/wake-word.md](research/wake-word.md) | History (Morse dropped the wake word on 2026-12-16): saying "hey Morse" instead of pressing the key, six detector families measured on one Mac, the mic dot, energy, how dictation ends | Before any always-listening feature |
 | [research/open-source-and-free-runners.md](research/open-source-and-free-runners.md) | Making the repo public so betas and checks run on GitHub's free `xcode-27` runner: which Xcode each free image has and when 27.3 lands, what it costs, a history scan for secrets and personal details, the beta workflow's settings in public, and a step-by-step path | Before changing repo visibility, where betas build, or adding CI checks on PRs |
 | [design/pill-motion.md](design/pill-motion.md) | How the pill moves between states, the listening meter and speech bubble, Reduce Motion and how to film each transition | Before changing the pill or adding a state to it |
-| [design/marks.md](design/marks.md) | The assistant's marks: the look options and the pick, each mark's shape, the motion, timing and the film | Before changing how Morse points or draws, or starting the whiteboard |
-| [design/board.md](design/board.md) | The assistant's board and canvas: the tags the brain writes, the look, layouts, motion, when they show, and the films | Before changing how Morse draws a new picture |
+| [design/marks.md](design/marks.md) | The assistant's marks: the look options and the pick, each mark's shape, the motion, timing and the film | Before changing how Morse points or draws |
 | [design/system.md](design/system.md) | The design system: Look's tokens and shared parts, how to use them, the literal check, and the link to the full reference | Before building or changing any UI |
 | [brand/](brand/) | The companion in all four states as SVG and the wordmark as PNG, drawn by `just brand` | When you need the logo |
 

@@ -46,10 +46,12 @@ resolve: gen
 build: gen
     {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build
 
-# The unsigned check has its own build products and reuses the seeded package cache.
+# The unsigned check has its own build products and reuses the seeded package cache. Nothing
+# reads its index, so it writes none.
 _build-unsigned-check: gen
     {{debug_build}} -derivedDataPath .build/xcode-check-unsigned \
-        -clonedSourcePackagesDirPath {{derived}}/SourcePackages {{xcflags}} build CODE_SIGNING_ALLOWED=NO
+        -clonedSourcePackagesDirPath {{derived}}/SourcePackages {{xcflags}} build CODE_SIGNING_ALLOWED=NO \
+        COMPILER_INDEX_STORE_ENABLE=NO
 
 # Build, then (re)launch the app: on the check host when one answers (docs/check-host.md),
 # else here. `--here` always here. Waits if another worktree holds the app lock
@@ -192,10 +194,6 @@ assistant-timing test="":
 check *args:
     @taskpolicy -b scripts/check.sh {{args}}
 
-# Catch a new failure in a throwaway Swift project, then verify the fix. No provider calls.
-checkout-demo:
-    MORSE_CHECKOUT_DEMO=1 just test --filter CheckoutDemoTests
-
 # The assistant's marks over a mock window, filmed offscreen: one GIF and MP4 per scene
 # in <folder>. `--looks` writes the look options as PNGs instead. No permission needed.
 marks-film folder *args:
@@ -209,14 +207,6 @@ marks-film folder *args:
 # and scores it against Qwen3 (`qwen`) or Apple's (`apple`): docs/research/cleanup-models.md.
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
-
-# The assistant's "must not act" evals: requests where the brain must not
-# act, through Morse's real prompt, tools and adapter; a brain may act only with none.
-# `--local http://127.0.0.1:8080/v1 --model <id>` for a server on this Mac. `--anthropic
-# <model>` or `--openai <model> --price <in> <out>` reads the key from the environment,
-# shows the cost and asks y/n first. Records calls only: nothing runs on the Mac.
-must-not-act *args:
-    cd Packages/MorseKit && swift run {{spm}} morse-must-not-act --set "{{justfile_directory()}}/evals/assistant/must-not-act.json" {{args}}
 
 # The decision model's judgment set (evals/decisions/set.json): right answers per question and
 # time per call (p50, p95) for the rules alone, and with OPENAI_API_KEY in the environment also
@@ -244,8 +234,7 @@ scoreboard *args:
     scripts/scoreboard.sh {{args}}
 
 # Record your own voice in one sitting of about 15 minutes: the 30 dictation prompts (for
-# `just eval --mine`), 40 questions for the assistant (for research/turn-taking's
-# `turn-bench mine`) and 10 messy dictations (`just eval --mine messy`). Clips stay in
+# `just eval --mine`), 40 questions for the assistant and 10 messy dictations (`just eval --mine messy`). Clips stay in
 # ~/Library/Application Support/Morse/Recordings, never the repo. Resume any time;
 # `--redo <id>` records one again, `--part questions` does one part.
 record-evals *args:
@@ -260,12 +249,6 @@ record-evals *args:
 [positional-arguments]
 do *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet morse-do "$@"
-
-# Where the assistant's waits went: the last N questions (default 20) from this Mac's turns
-# file (~/Library/Application Support/Morse/turns.jsonl), each step's median and slowest 10%,
-# and how the turns ended. Timings only. `--all` for every turn kept.
-turn-times *args:
-    cd Packages/MorseKit && swift run {{spm}} --quiet morse-turns {{args}}
 
 # Fix formatting
 format:
