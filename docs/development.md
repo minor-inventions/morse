@@ -87,9 +87,12 @@ milliseconds, never text.
   terminal, `--live`/`--drive` carry it out; it isn't in the app yet.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
-  from Accessibility first, then the decision model (its setting is hidden until the agent uses it). `just decide-eval`
-  scores it on `evals/decisions/`. `just do`'s safety gate asks it whether a step is risky;
-  nothing in the app calls it yet.
+  from Accessibility first, then the decision model (its setting is hidden until the agent uses
+  it): OpenAI, or Perplexity's Decider Flash on the Mac, run by
+  `MorseSpeech/DownloadedDecider.swift`. `just decide-eval` scores it on `evals/decisions/`
+  (`--backend local,rules+local` for the model on the Mac alone, offline; `--local` adds it to
+  the others). `just do`'s safety gate asks OpenAI whether a step is risky; nothing in the app
+  calls it yet.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which

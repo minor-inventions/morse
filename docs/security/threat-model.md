@@ -234,7 +234,11 @@ FluidAudio). Morse also pins each repo to one commit and checks every file
 against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`, and
 the voice's in `PinnedModel+VoiceHashes.swift`: Kokoro).
 The optional Qwen3 1.7B download uses the same checks. Morse verifies the four files
-from `Qwen/Qwen3-1.7B-MLX-4bit` before loading them from disk. Apple Intelligence
+from `Qwen/Qwen3-1.7B-MLX-4bit` before loading them from disk. So does the optional decision
+model (about 9.1 GB, only on request): nine files of Perplexity's own release,
+`perplexity-ai/pplx-decider-flash-v1.3` at a pinned commit (`PinnedModel+Hashes.swift`), whose
+shard hashes also match the release's own manifest. It reads the screen's picture and text on
+the Mac and sends nothing anywhere. Apple Intelligence
 uses the system model. Neither local text engine sends text to a remote server.
 Downloaded weights can be shared. Model context is new for each request.
 
@@ -547,7 +551,10 @@ picked, and speaks the streamed answer.
   to OpenAI, a check the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's
   text, the question and its choices, any JSON state the caller adds and the window's picture
   to `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
-  the assistant share). Same no-redirect, no-cookie connection, made only in `MorseModels`
+  the assistant share). Set to On this Mac, the same goes to Perplexity's Decider Flash running
+  on the Mac (`MorseSpeech/DownloadedDecider.swift`), and nothing leaves it; screen text can't
+  write the model's readout marker, its separator or the tokenizer's special tokens, which are
+  escaped as Perplexity's encoder does (other template words, like `<think>`, pass as written). Same no-redirect, no-cookie connection, made only in `MorseModels`
   (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
   answer, so the combinator (`MorseDecide/Decisions.swift`) never sends a question the rules
   answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be
