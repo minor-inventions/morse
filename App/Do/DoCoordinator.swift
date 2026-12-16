@@ -1,4 +1,5 @@
 import AppKit
+import MorseContext
 import MorseDecide
 import MorseDo
 import MorseKeys
@@ -125,6 +126,11 @@ final class DoCoordinator {
         if !drive, !CuaHelper.bundled.verified {
             return session.couldNotStart("Background mode needs Morse's Cua Driver helper: turn on Drive mode instead.")
         }
+        guard AXIsProcessTrusted() else {
+            return session.couldNotStart("Morse needs Accessibility to act: allow it in System Settings.")
+        }
+        // Asked the first time a request runs; without it the planner works from controls alone.
+        if !ScreenPicture.isAllowed { ScreenPicture.askToAllow() }
         let input: any InputDriver = drive ? DriveInput() : (self.input as? CuaInput ?? CuaInput())
         self.input = input
         let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)

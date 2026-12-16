@@ -60,9 +60,9 @@ Setup asks for two permissions:
 | Accessibility | To press ⌘V for you, to notice a modifier key pressed alone, and to check the app in front before pasting. Without it, Morse copies the text and you paste it |
 
 Screen Recording is asked for only if you turn on sending a picture of the window to an
-assistant, or window pictures in Control.
+assistant, or when you first use Do it, which looks at the screen while a request runs.
 
-This README describes `main`, which runs ahead of the latest release. Control, below, isn't
+This README describes `main`, which runs ahead of the latest release. Do it, below, isn't
 in a release yet. Each release's notes on
 [morse-releases](https://github.com/minor-inventions/morse-releases/releases) say what it has.
 
@@ -135,14 +135,14 @@ to the text being pasted, 254 ms at p95, without cleanup. Every release gets a r
 
 The app is a thin SwiftUI layer over `Packages/MorseKit`, a set of Swift packages that each
 test without the app: audio, speech engines, context, code words, pasting, keys, the
-pipeline, the assistant and Control. Speech and language models sit behind protocols, so
+pipeline, the assistant and its computer-use agent. Speech and language models sit behind protocols, so
 adding an engine doesn't touch the app. [docs/development.md](docs/development.md#where-things-live)
 has the map.
 
 ## Privacy
 
 Speech is turned into text on your Mac. The mic is on only while you hold the key, from a
-tap until the next tap, or while Control's mic is open. Your voice is never kept
+tap until the next tap, or while you hold ⌃⇧Space. Your voice is never kept
 ([details](docs/guide.md#privacy)). History
 (up to 500 entries from the last 7 days) stays on the Mac, and you can turn it off or clear
 it. What you say never goes into logs.
@@ -155,7 +155,8 @@ Morse goes online for these, and nothing else:
 - Provider sign-in and fetching the models available to your account.
 - Features you turn on, sent only to the provider you picked: cleanup (the text), the
   assistant (your question and the window's text, plus a picture if you allow it), a cloud
-  voice, web search, and sharing a task with an assistant from Control.
+  voice, web search, and, while a Do it request runs, a picture of the screen, the app's
+  controls and the steps so far, to the model you chose for it.
 
 The full list, with what each call sends, is in [the guide](docs/guide.md#privacy), and
 `scripts/network-guard.sh` (part of `just check`) fails a change that adds a network call
@@ -219,7 +220,7 @@ Morse runs on other people's models and code:
   (Apache-2.0), run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).
 - The voice [Kokoro](https://huggingface.co/FluidInference/kokoro-82m-coreml) (Apache-2.0).
-- [Cua Driver](https://cua.ai/docs/cua-driver) for Control, shipped with its licence.
+- [Cua Driver](https://cua.ai/docs/cua-driver) for Do it, shipped with its licence.
 - [Sparkle](https://github.com/sparkle-project/Sparkle) for updates,
   and [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) for the key picker.
 
