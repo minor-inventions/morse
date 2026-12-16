@@ -231,7 +231,8 @@ final class Events: Sendable {
         let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: executor, turns: 2)
         #expect(try await run.run(events.add) == .done(nil))
         #expect(executor.ran.withLock { $0 } == ["open", "wait", "click", "done"])
-        #expect(events.all.contains("refused click 1 1: the screen changed after open, so Morse looks again first"))
+        #expect(
+            events.all.contains("refused click 1 1: held back: open changed the screen, so Morse looks again first"))
     }
 
     @Test("A done after a wait isn't believed: the reply stops there and the run looks again")
@@ -250,7 +251,7 @@ final class Events: Sendable {
         #expect(try await run.run(events.add) == .done("Opened Gmail"))
         #expect(
             events.all.contains(
-                "refused done \"Opened\": not finished yet: it came after a wait, so Morse looks again first"))
+                "refused done \"Opened\": held back: it came after a wait, so Morse looks again first"))
         #expect(!events.all.contains { $0.hasPrefix("ran say") })
         let second = try #require(planner.asked.withLock { $0 }.last?.text)
         #expect(second.contains("turn 1: done \"Opened\" (held back: it came after a wait;"))
