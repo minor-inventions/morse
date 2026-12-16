@@ -139,8 +139,9 @@ public final class AssistantSettings {
         brain = savedBrain
         cloud = savedCloud
         let paused = mode?.hasPrefix("paused.") == true
-        cutBrain = mode.flatMap { Self.cutBrains[paused ? String($0.dropFirst("paused.".count)) : $0] }
-        cutBrainPaused = paused && cutBrain != nil
+        let cut = mode.flatMap { AssistantSettings.cutBrains[paused ? String($0.dropFirst("paused.".count)) : $0] }
+        cutBrain = cut
+        cutBrainPaused = paused && cut != nil
         chatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
         if let id = defaults.string(forKey: Keys.chatGPTID).flatMap(UUID.init(uuidString:)),
             let account = ChatGPTAccounts.savedProfile(id, keys: keys), account.status != .signedOut
