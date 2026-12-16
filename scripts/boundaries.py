@@ -16,7 +16,9 @@ target must be in exactly one layer and every listed name must be a target.
 Swift reads the Swift: `swift package dump-package` gives the targets as SwiftPM sees them
 (it reads the manifest only: no resolving, no network, Package.resolved untouched), and
 `swiftc -emit-imported-modules` gives each target's imports, so comments, strings and
-`;` can't hide or fake one. An import in an `#if` branch that isn't active here isn't seen.
+`;` can't hide or fake one. Imports are read as SwiftPM builds them, debug and release
+(SWIFT_PACKAGE, with and without DEBUG); one only under `#if canImport(…)` or another
+condition isn't seen.
 scripts/test-boundaries.py tests this check.
 """
 
@@ -101,13 +103,18 @@ def layers(manifest: str) -> tuple[dict[str, str], set[tuple[str, str]]]:
 
 
 def imported(files: list[Path], cwd: Path) -> set[str]:
+    """What `files` import in a debug build and in a release build."""
     if not files:
         return set()
-    out = swift(
-        "swiftc", "-frontend", "-emit-imported-modules", "-swift-version", "6", *map(str, files), "-o", "/dev/stdout",
-        cwd=cwd,
-    )
-    return set(out.split())
+    found = set()
+    for flags in (["-D", "SWIFT_PACKAGE", "-D", "DEBUG"], ["-D", "SWIFT_PACKAGE"]):
+        found |= set(
+            swift(
+                "swiftc", "-frontend", "-emit-imported-modules", "-swift-version", "6", *flags, *map(str, files),
+                "-o", "/dev/stdout", cwd=cwd,
+            ).split()
+        )
+    return found
 
 
 def shown(path: Path, package: Path) -> str:

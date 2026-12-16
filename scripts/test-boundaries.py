@@ -73,7 +73,8 @@ class BoundariesTests(unittest.TestCase):
 
     def test_import_after_a_semicolon_or_comment_or_in_backticks_fails(self):
         for text in ["import Foundation; import FeatB\n", "/* note */ import FeatB\n", "import `FeatB`\n",
-                     "@testable import FeatB\n", "#if true\nimport FeatB\n#endif\n"]:
+                     "@testable import FeatB\n", "#if DEBUG\nimport FeatB\n#endif\n",
+                     "#if !DEBUG\nimport FeatB\n#endif\n", "#if SWIFT_PACKAGE\nimport FeatB\n#endif\n"]:
             with self.subTest(text=text):
                 self.fails(self.check({"Sources/FeatA/x.swift": text}), "depends on FeatB")
 
