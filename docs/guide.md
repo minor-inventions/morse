@@ -261,15 +261,17 @@ key. A local model can't plan these yet.
 **Before it sends, deletes or pays**, Morse counts down 3 seconds in the capsule. Press Esc to
 stop it. Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
-aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse never
-types a password, a card number or a one-time code: it asks you to.
+aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse refuses to
+type into a password field, and tells the planner never to type a password, a card number or a
+one-time code but to ask you.
 
 **Background or Drive.** By default Morse works in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step
 without moving your pointer or taking your keyboard. **Drive mode** (Settings → Assistant)
 moves your pointer and types as you would, for apps that ignore background input; touching
 the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
-Screen Recording, which Morse asks for the first time you use Do it. Building from source? Run `just prepare-cua` first, or use Drive mode.
+Screen Recording, which Morse asks for the first time you use Do it. Building from source? Run
+`just prepare-cua` first, or use Drive mode.
 
 **Decision model.** Settings → Assistant → **Decision model** (None or OpenAI, using the OpenAI
 API key saved under Providers) answers the checks Morse's rules can't settle while it acts. It

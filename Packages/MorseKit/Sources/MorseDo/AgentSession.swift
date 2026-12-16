@@ -39,6 +39,11 @@ public final class AgentSession {
         public var target: String
         /// Whole seconds left.
         public var remaining: Int
+
+        public init(target: String, remaining: Int) {
+            self.target = target
+            self.remaining = remaining
+        }
     }
 
     public private(set) var phase: Phase = .idle {
