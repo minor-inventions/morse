@@ -60,6 +60,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 }
             }
             Look.snapshotLook(contrast: false, dark: nil)
+            await shootUpdates(window, into: folder)
 
             MainWindow.settings.show(.shortcuts)
             model.keys = KeyBindings(one: .modifier(.rightOption))

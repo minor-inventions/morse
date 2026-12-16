@@ -1,0 +1,39 @@
+#if DEBUG
+    import AppKit
+    import MorseCore
+
+    extension SnapshotDriver {
+        /// Settings → Updates as a release shows it. Debug builds have no feed, so each
+        /// state is set on the app's `Updates` and put back after.
+        func shootUpdates(_ window: NSWindow, into folder: URL) async {
+            guard let updates = Updates.current else { return }
+            let feed = UpdateFeed(
+                url: "https://snapshot.invalid/stable.xml", betaURL: "https://snapshot.invalid/beta.xml",  // network-ok: never fetched, only makes the snapshot a release
+                publicKey: "snapshot")
+            func status(_ build: String, beta: Bool, left: String? = nil) -> UpdateStatus {
+                UpdateStatus(feed: feed, shortVersion: "0.4.0", build: build, beta: beta, leftBetaAt: left)
+            }
+            let checked = UpdateCheck.idle(last: Date.now.addingTimeInterval(-180))
+            let states: [(String, UpdateStatus, UpdateCheck, Bool?)] = [
+                ("beta", status("286.1", beta: true), checked, nil),
+                ("left-beta", status("286.1", beta: false, left: "286.1"), checked, nil),
+                ("left-beta-dark", status("286.1", beta: false, left: "286.1"), checked, true),
+                ("joining-beta", status("264.1", beta: true), .checking, nil),
+                ("failed", status("286.1", beta: true), .failed, nil),
+            ]
+            MainWindow.settings.show(.updates)
+            for (name, status, check, dark) in states {
+                Look.snapshotLook(contrast: false, dark: dark)
+                updates.snapshot = (status, check)
+                try? await Task.sleep(for: .milliseconds(600))
+                window.snapshotSave(to: folder.appendingPathComponent("settings-updates-\(name).png"))
+            }
+            Look.snapshotLook(contrast: false, dark: nil)
+            updates.snapshot = (status("286.1", beta: true), checked)
+            MainWindow.settings.show(.providers)
+            try? await Task.sleep(for: .milliseconds(600))
+            window.snapshotSave(to: folder.appendingPathComponent("settings-providers-updates-row.png"))
+            updates.snapshot = nil
+        }
+    }
+#endif
