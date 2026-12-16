@@ -37,12 +37,27 @@ extension MarkStageTests {
             #expect(done.value == 0)
             switch end {
             case 0: stage.finish()
-            case 1: stage.clear()
+            case 1: stage.end()
             default: stage.invalidate()
             }
             stage.clear()
             #expect(done.value == 1)
         }
+    }
+
+    @Test("A sentence whose marks can't be found clears them, but later marks are still watched")
+    func clearMidAnswer() {
+        let stage = stage(FakeCanvas())
+        let done = Count()
+        stage.onDone = { done.value += 1 }
+        stage.show([.draw(Self.a)])
+        stage.clear()
+        #expect(done.value == 0)
+        stage.show([.draw(Self.a)])
+        #expect(!stage.shown.isEmpty)
+        stage.invalidate()
+        #expect(stage.shown.isEmpty)
+        #expect(done.value == 1)
     }
 
     @Test("A gradual resize still invalidates a mark placed on the original window")

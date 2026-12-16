@@ -242,7 +242,7 @@ A question asked hands-free (⌥⇧Space tapped) ends after a 2-second pause, or
 your cloud brain while you're still talking, and it starts speaking at the answer's first
 comma. Ask answers and points; it doesn't open apps, search the web or type into another app.
 
-**Decision model.** With actions switched on, Settings → Assistant also has **Decision model**
+**Decision model.** Settings → Assistant also has **Decision model**
 (None or OpenAI). Nothing uses it yet: it's for the computer-use agent being rebuilt, which
 will ask itself quick checks as it acts: was that said to me, which thing did "this" mean, did
 the last step work, is the next one risky, has the plan gone stale. Morse's own rules answer

@@ -134,7 +134,7 @@ public final class MarkStage: Drawing {
     /// No later sentence based on this snapshot can safely restore those marks.
     public func invalidate() {
         invalidated = true
-        clear()
+        end()
     }
 
     public func finish() {
@@ -152,7 +152,13 @@ public final class MarkStage: Drawing {
         }
     }
 
+    /// This sentence's marks go; a later sentence may still show some, so the watch stays.
     public func clear() {
+        takeDown()
+    }
+
+    /// The answer is over or stopped: everything goes at once, and nothing more will come.
+    public func end() {
         erase()
         done()
     }

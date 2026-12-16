@@ -118,7 +118,7 @@ extension AppModel {
         keyMonitor.catchEscape(true)
         let answerTurn = joinConversation()
         let speaker = Speaker()
-        marks?.clear()
+        marks?.end()
         // What the brain may use: marks, unless it gets only spoken questions.
         let capabilities = spokenOnly ? Capabilities() : .standard
         let released = released
@@ -232,7 +232,7 @@ extension AppModel {
         let answer = activeAnswer
         activeAnswer = nil
         answer?.task.cancel()
-        marks?.clear()
+        marks?.end()
         if ending { endConversation(.escape) }
         if let speaker = answer?.speaker { Task { await speaker.stop() } }
         phase = .idle

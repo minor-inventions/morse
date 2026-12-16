@@ -49,7 +49,7 @@ extension AppModel {
     /// Over: forgotten, and its marks go (which ends their scroll watch).
     func endConversation(_ why: Conversation.End) {
         closeWindow()
-        marks?.clear()
+        marks?.end()
         marks = nil
         guard let open = conversation else { return }
         conversation = nil
