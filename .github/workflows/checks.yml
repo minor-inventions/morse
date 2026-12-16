@@ -72,11 +72,10 @@ jobs:
           stage: tests
       - if: github.head_ref == 't3/faster-ci-2' # MEASURE: drop before merge
         run: |
-          du -sh Packages/MorseKit/.build/* ~/Library/Caches/org.swift.swiftpm/* 2>/dev/null || true
-          du -sh Packages/MorseKit/.build/out/* Packages/MorseKit/.build/*/* 2>/dev/null | sort -h | tail -15 || true
           cd Packages/MorseKit
+          time swift package --force-resolved-versions --skip-update resolve
+          time swift package --force-resolved-versions resolve -v 2>&1 | grep -v '^\s*$' | tail -60
           time swift package --force-resolved-versions resolve
-          time swift package --force-resolved-versions describe --type json >/dev/null
       - run: scripts/check.sh --verbose tests
       - if: ${{ !cancelled() && github.head_ref == 't3/faster-ci-2' }} # MEASURE: drop before merge
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -102,8 +101,7 @@ jobs:
           tools: xcodegen just
       - if: github.head_ref == 't3/faster-ci-2' # MEASURE: drop before merge
         run: |
-          du -sh .build/xcode-check-unsigned/* .build/xcode/SourcePackages/* 2>/dev/null || true
-          du -sh .build/xcode-check-unsigned/*/* .build/xcode/SourcePackages/*/* 2>/dev/null | sort -h | tail -15 || true
+          true
       - run: scripts/check.sh --verbose --unsigned build
       - if: ${{ !cancelled() && github.head_ref == 't3/faster-ci-2' }} # MEASURE: drop before merge
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
