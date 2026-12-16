@@ -54,7 +54,7 @@ a key saved for one address is never sent to another.
 - `docs/adr/0008-text-to-cloud-language-model.md`: a row in the provider table (address,
   key, privacy flag or note), and the thinking setting in the paragraph under it. A new
   vendor that fits 0008 needs only this row, not a new ADR. This is also what lets
-  `just network-guard` pass: the new URL literal needs a change under `docs/adr/`.
+  `scripts/network-guard.sh` pass: the new URL literal needs a change under `docs/adr/`.
 - `README.md` and `docs/guide.md`: the sentences listing cleanup providers.
 - `docs/research/model-providers.md` if what you found about the vendor isn't there.
 

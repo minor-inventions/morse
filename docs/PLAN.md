@@ -14,9 +14,9 @@ stands; update it in the PR that changes it.
 - **Mac interface.** Dictation, Assistant, Dictionary and Settings share a glass window.
   Dictation and Assistant each have a shortcut editor and an on/off switch.
   Morse bundles Allo for its interface and dictations (ADRs 0074 and 0078).
-- **Week 1, the Swift rebuild:** shipped (#2). A pre-push hook runs `just check` locally
-  (`just setup`). GitHub Actions builds betas on request and runs `just check --unsigned` on
-  every pull request, on its free `xcode-27` runner (ADR 0059, 0068, 0073).
+- **Week 1, the Swift rebuild:** shipped (#2). GitHub Actions builds betas on request and
+  runs `just check --unsigned` on every pull request, as three parallel jobs on its free
+  `xcode-27` runner (ADR 0059, 0068, 0073, 0080).
 - **Week 2, talk to AI tools:** shipped. Morse knows the front app and sorts it into terminal,
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
   the terminal in front (#24), when a shell prompt there sits in a git repository (ADR
@@ -246,9 +246,8 @@ Also: **diagnosing-bugs** (reproduce first, then fix), **run-morse** (build, lau
 **release** (sign, notarize, publish; you hold the keys), **handoff** (pass work between
 sessions). Most of these come from mattpocock/skills (MIT) and get adapted to Morse.
 
-Guardrails: a Claude Code hook blocks force-push and other destructive git commands, and
-`just check` must pass before every push: a pre-push hook runs it (`just setup`; unsigned
-without Savi's signing identity, ADR 0079).
+Guardrails: a Claude Code hook blocks force-push and other destructive git commands,
+GitHub refuses pushes to `main`, and GitHub runs `just check` on every pull request (ADR 0080).
 
 ## License: MIT (needs Savi)
 

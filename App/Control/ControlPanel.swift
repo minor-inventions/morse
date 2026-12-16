@@ -2,17 +2,10 @@ import AppKit
 import MorseOverlay
 import SwiftUI
 
-@MainActor
-protocol ControlPresenting: AnyObject {
-    func show()
-    func update(target: CGRect?)
-    func hide()
-}
-
 /// A nonactivating panel can accept a typed command without making Morse
 /// the front application. The outline is another window that can't accept input.
 @MainActor
-final class ControlPanel: ControlPresenting {
+final class ControlPanel {
     private let window = CommandWindow(
         contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
         backing: .buffered, defer: false)

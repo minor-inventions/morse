@@ -61,7 +61,7 @@ over the connection.
 ## 4. Docs
 
 - `docs/adr/0012-speech-provider-layer.md`: a line for the vendor under decision 4 (cloud)
-  or the local-engine option it settles. Also what `just network-guard` needs to pass if it
+  or the local-engine option it settles. Also what `scripts/network-guard.sh` needs to pass if it
   adds a URL or network API. A cloud engine also changes the privacy promise: update the
   README's and `docs/guide.md`'s privacy sections and AGENTS.md's Privacy rule wording only if what leaves the
   Mac changed.

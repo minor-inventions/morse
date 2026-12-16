@@ -17,7 +17,7 @@ final class ControlCoordinator {
     let session: ControlSession
     @ObservationIgnored weak var model: AppModel?
     @ObservationIgnored private lazy var floating = ControlPanel(display)
-    @ObservationIgnored private var panel: (any ControlPresenting)?
+    @ObservationIgnored private var panel: ControlPanel?
     @ObservationIgnored private var activity: Task<Void, Never>?
     @ObservationIgnored private var hold: Task<Void, Never>?
     @ObservationIgnored private let monitor = ControlMonitor()
@@ -83,7 +83,7 @@ final class ControlCoordinator {
         monitor.start(self)
     }
 
-    func present(in panel: any ControlPresenting) {
+    func present(in panel: ControlPanel) {
         self.panel = panel
         visible = true
         if desktop.available {

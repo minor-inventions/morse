@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# `just guards`: the AGENTS.md rules that can be checked by reading the code. Part of
-# `just check`, which runs origin/main's copy of this script so a branch can't loosen
-# the rules it's checked by (scripts/from-main.sh). Run `scripts/guards.sh` to try
-# changes to it.
+# Rules that can be checked by reading the code. Part of `just check` (its static stage).
 #
 # 1. App/ imports no vendor SDK. Allowed: Apple's SDK, our own Morse* modules, and the
 #    named exceptions below. Apple's own engines (Speech, CoreML, FoundationModels) count
@@ -31,8 +28,11 @@
 #    Packages/MorseKit/Tests says why it can't fail that way, in a `// timing-ok: <why>` on
 #    its line or in a comment line just above (a capped poll, an absence check, a fake's
 #    pacing).
+# 8. No Swift file is over 400 lines. Big files are where parallel sessions collide
+#    (App/AppModel.swift was 821 lines and 25 of 44 PRs touched it). Split a file by
+#    concern, or move its logic into MorseKit, where it can be tested.
 #
-# Tests and Tools/ are skipped, except by rule 7. Comment lines don't count. A line that must break a rule
+# Tests and Tools/ are skipped, except by rules 7 and 8. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
 set -uo pipefail
 
@@ -111,7 +111,7 @@ while IFS= read -r f; do [[ $f == Packages/MorseKit/Sources/MorseModels/* ]] || 
 network='\bURLSession\b|\bURLRequest\b|\bNWConnection\b|\bNWListener\b|\bNWBrowser\b|\bNWPathMonitor\b|^[[:space:]]*import[[:space:]]+Network\b|\bNSURLConnection\b|\bCFSocket|\bCFStream(Create|Pair)|\bgetaddrinfo\(|\bWKWebView\b|\bURLSessionWebSocketTask\b|\bNSURLDownload\b'
 bad=$(code_matches "$network" ${others[@]+"${others[@]}"})
 [[ -n "$bad" ]] && fail "a network API outside MorseModels. AGENTS.md (Privacy): no network calls except model downloads and the providers the user chose, and those live in MorseModels." \
-    "do the request in MorseModels (through its HTTP protocol) and call that. A new kind of call also needs an ADR (just network-guard)." \
+    "do the request in MorseModels (through its HTTP protocol) and call that. A new kind of call also needs an ADR (scripts/network-guard.sh)." \
     "$bad"
 
 # 4. @unchecked Sendable without a reason
@@ -214,6 +214,17 @@ bad=$({ git ls-files -- 'Packages/MorseKit/Tests/*.swift'
     done)
 [[ -n "$bad" ]] && fail "a test sleeps without saying why the clock can't fail it (ADR 0076)." \
     "wait for a condition, or give the app timer a Sleeper and move a ManualClock by hand. If a sleep can't fail falsely (a capped poll, an absence check, a fake's pacing), say so: \`// timing-ok: <why>\` on its line or the line above." \
+    "$bad"
+
+# 8. Swift files over 400 lines
+bad=$({ git ls-files -- '*.swift'; git ls-files --others --exclude-standard -- '*.swift'; } | sort -u |
+    while IFS= read -r f; do
+        [[ -f $f ]] || continue
+        n=$(wc -l <"$f" | tr -d ' ')
+        ((n > 400)) && echo "$f: $n lines"
+    done)
+[[ -n "$bad" ]] && fail "a Swift file is over 400 lines." \
+    "split it by concern, or move the logic into MorseKit, where it can be tested." \
     "$bad"
 
 ((failures)) && exit 1

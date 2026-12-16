@@ -293,7 +293,7 @@ beta can be built with an older 27.x than your Mac runs. Nothing needs changing 
 image catches up. A new major Xcode means a new image label in both workflows.
 
 No workflow may use a self-hosted runner: the repository is public, and a fork's pull
-request could add a workflow that asks for one. `just guards` fails any that does.
+request could add a workflow that asks for one. `scripts/guards.sh` fails any that does.
 
 **Betas build only when asked** (ADR 0068). `just beta` starts the **Morse beta** workflow
 on `main` and prints the run's URL; Actions → Morse beta → **Run workflow** on `main` does

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on the check host, sent over SSH by scripts/check-dispatch.sh (it isn't run from
+# Runs on the check host, sent over SSH by scripts/on-host.sh (it isn't run from
 # the host's own copy of the repo):
 #   check-host-run.sh <dir under home> <id> <commit> <caller's Xcode> <caller's worktree> <command>
 #

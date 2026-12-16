@@ -92,9 +92,7 @@ package final class AgentProcess {
             child.standardError = FileHandle.nullDevice
         }
         let writer = input.fileHandleForWriting.fileDescriptor
-        #if os(macOS)
-            guard fcntl(writer, F_SETNOSIGPIPE, 1) == 0 else { throw AssistantError.unreachable }
-        #endif
+        guard fcntl(writer, F_SETNOSIGPIPE, 1) == 0 else { throw AssistantError.unreachable }
         guard fcntl(writer, F_SETFL, O_NONBLOCK) == 0 else { throw AssistantError.unreachable }
         try job.check()
         try child.run()

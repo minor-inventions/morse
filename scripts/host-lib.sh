@@ -1,4 +1,4 @@
-# Sourced by scripts/check-dispatch.sh and scripts/on-host.sh: running something on the
+# Sourced by scripts/on-host.sh: running something on the
 # check host, another Mac of yours over SSH (docs/check-host.md). Functions only.
 #
 #   host_find             sets $host from MORSE_CHECK_HOST or ~/.config/morse/check.env;

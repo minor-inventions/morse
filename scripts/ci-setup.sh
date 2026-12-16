@@ -6,7 +6,7 @@
 #    default is often an older minor version. The policy is "27.x, at least 27.1": the
 #    newest the image has, never a beta or RC, never below 27.1 (the first that built a
 #    signed beta). It prints the one it picked.
-# 2. Installs XcodeGen, plus any tools named (`just`), from Homebrew.
+# 2. Installs the tools named (`xcodegen`, `just`) from Homebrew.
 # 3. Downloads the Metal toolchain if that Xcode doesn't have it (MLX needs it).
 set -euo pipefail
 
@@ -39,7 +39,7 @@ echo "Xcode: $newest"
 xcodebuild -version
 
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-brew install xcodegen "$@"
+if (($#)); then brew install "$@"; fi
 
 if ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
     xcodebuild -downloadComponent MetalToolchain

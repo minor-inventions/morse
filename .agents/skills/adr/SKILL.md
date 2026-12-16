@@ -1,6 +1,6 @@
 ---
 name: adr
-description: Write or update an architecture decision record in docs/adr/ for Morse - whether one is needed, the number (scripts/adr-new.sh), the frontmatter, superseding an old one, and the generated index. Use when a change adds a network call, a dependency, a permission, an engine, a privacy or storage rule or any rule for how something works, when just network-guard asks for an ADR, when adr-check says to read one, or when someone says "write an ADR" or "record this decision". For a new cleanup provider or speech engine, use add-cleanup-provider or add-speech-engine instead; they cover the ADR line.
+description: Write or update an architecture decision record in docs/adr/ for Morse - whether one is needed, the number (scripts/adr-new.sh), the frontmatter, superseding an old one, and the generated index. Use when a change adds a network call, a dependency, a permission, an engine, a privacy or storage rule or any rule for how something works, when scripts/network-guard.sh asks for an ADR, when adr-check says to read one, or when someone says "write an ADR" or "record this decision". For a new cleanup provider or speech engine, use add-cleanup-provider or add-speech-engine instead; they cover the ADR line.
 ---
 
 # Write an ADR
