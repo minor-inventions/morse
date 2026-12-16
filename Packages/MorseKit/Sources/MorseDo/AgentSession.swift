@@ -1,7 +1,7 @@
 import Foundation
 import MorseCore
 import MorseModels
-import Sight
+import Observation
 
 /// One spoken request carried out on the Mac, as the app shows it: the run's steps, the
 /// countdown before a step that could send, delete or pay, and the ways to stop it (Esc

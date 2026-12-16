@@ -269,7 +269,7 @@ types a password, a card number or a one-time code: it asks you to.
 without moving your pointer or taking your keyboard. **Drive mode** (Settings → Assistant)
 moves your pointer and types as you would, for apps that ignore background input; touching
 the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
-Screen Recording. Building from source? Run `just prepare-cua` first, or use Drive mode.
+Screen Recording, which Morse asks for the first time you use Do it. Building from source? Run `just prepare-cua` first, or use Drive mode.
 
 **Decision model.** Settings → Assistant → **Decision model** (None or OpenAI, using the OpenAI
 API key saved under Providers) answers the checks Morse's rules can't settle while it acts. It
