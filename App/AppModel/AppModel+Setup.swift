@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import MorseContext
 import MorseCore
 import MorseInsert
 
@@ -9,12 +10,11 @@ extension AppModel {
     /// Preferences key: macOS's own Accessibility dialog has been shown for pasting.
     static let askedForAccessibilityKey = "askedForAccessibility"
 
-    /// The first paste without Accessibility shows macOS's dialog, once ever. After
-    /// that the pill's Allow… opens the page, without a dialog on every dictation.
+    /// The first paste without Accessibility opens the page with the drag panel, once ever.
+    /// After that the pill's Allow… does, without opening Settings on every dictation.
     func askForAccessibilityOnce() {
         guard !AppDefaults.shared.bool(forKey: Self.askedForAccessibilityKey) else { return }
-        AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
-        _ = Inserter.isAllowed(prompt: true)
+        openAccessibility()
     }
 
     /// At launch: someone who has never dictated, and never seen setup, gets it once.
@@ -51,30 +51,48 @@ extension AppModel {
         _ = await AVCaptureDevice.requestAccess(for: .audio)
     }
 
-    /// Setup's Open Accessibility, and the pill's Allow…. Not allowed yet: forget Morse's own
-    /// row first, since one switched on for a Morse signed differently (a development build)
-    /// keeps saying no however often it's switched. Then macOS's own dialog, which adds a row
-    /// for this build and opens the page. False when it said something else instead.
+    /// Setup's Open Accessibility, and the pill's Allow…: the page, with Morse's icon beside
+    /// it to drag into the list. False when it said something else instead.
     @discardableResult
     func openAccessibility() -> Bool {
         AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
         if Inserter.isAllowed(prompt: false) {
-            NSWorkspace.shared.open(Problem.Fix.accessibility.url!)
+            NSWorkspace.shared.open(PrivacyPage.accessibility.url)
             return true
         }
         if PrivacyEntry.isTranslocated(Bundle.main.bundlePath) {
             fail(.notInApplications)
             return false
         }
-        let forgot = PrivacyEntry.forget(.accessibility, bundleID: Bundle.main.bundleIdentifier)
-        log.notice("accessibility: asking again, old row forgotten: \(forgot, privacy: .public)")
-        _ = Inserter.isAllowed(prompt: true)
+        showPrivacyPage(.accessibility) { Inserter.isAllowed(prompt: false) }
         return true
     }
 
-    /// The microphone page, when it was turned off.
+    /// Screen Recording, for pictures and Control: the page and the drag panel. True if
+    /// it's already allowed.
+    @discardableResult
+    func openScreenRecording() -> Bool {
+        if ScreenPicture.isAllowed { return true }
+        showPrivacyPage(.screenRecording) { ScreenPicture.isAllowed }
+        return false
+    }
+
+    /// The microphone page, when it was turned off: no drag there, only the switch.
     func openMicSettings() {
-        NSWorkspace.shared.open(Problem.Fix.microphone.url!)
+        showPrivacyPage(.microphone) { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
+    }
+
+    /// Opens `page` with the panel beside System Settings, until `granted`. Morse's own old row
+    /// in that list goes first: one switched on for a Morse signed differently (a development
+    /// build) keeps saying no however often it's switched (`PrivacyEntry`).
+    private func showPrivacyPage(_ page: PrivacyPage, granted: @escaping @MainActor () -> Bool) {
+        var forgot = true
+        if let list = page.list {
+            forgot = PrivacyEntry.forget(list, bundleID: Bundle.main.bundleIdentifier)
+            log.notice("\(list.rawValue, privacy: .public): old row forgotten: \(forgot, privacy: .public)")
+        }
+        NSWorkspace.shared.open(page.url)
+        privacyHelper.show(page, line: page.line(forgotOld: forgot), granted: granted)
     }
 
     /// The key to hold, for the first-run hint ("Hold ⌥Space and talk"); nil once the

@@ -37,9 +37,7 @@ extension AppModel {
         // shows nothing if it's already allowed. Never asked at launch, nor for
         // the snapshot run's made-up keys.
         if listeningKeys.enabled(action), new.needsAccessibility, !old.needsAccessibility, !AppDefaults.snapshotting {
-            // Said, so the pill's Allow… opens the page rather than the dialog again.
-            AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
-            _ = Inserter.isAllowed(prompt: true)
+            if !Inserter.isAllowed(prompt: false) { openAccessibility() }
         }
         refreshKeyFeedback()
     }

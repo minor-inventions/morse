@@ -42,6 +42,11 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 await PillFilm(model: model, folder: folder.appendingPathComponent("film")).run()
                 if film == "only" { return log.notice("snapshots done") }
             }
+            // `MORSE_SNAPSHOT_PRIVACY=1`: only the panel beside System Settings, for real.
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_PRIVACY"] != nil {
+                model.openScreenRecording()
+                return await model.privacyHelper.snapshot(into: folder, save: save)
+            }
             await shootPopover(folder.appendingPathComponent("popover.png"))
 
             MainWindow.openSettings(with: openWindow)
@@ -360,7 +365,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         /// `CGWindowListCreateImage` is marked unavailable from macOS 15, but
         /// still works for an app's own windows without Screen Recording
         /// permission, which ScreenCaptureKit would need. Debug builds only.
-        private func save(_ window: NSWindow, to url: URL) {
+        func save(_ window: NSWindow, to url: URL) {
             typealias CreateImage =
                 @convention(c) (CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption) -> Unmanaged<CGImage>?
             guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
