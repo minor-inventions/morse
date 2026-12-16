@@ -19,15 +19,16 @@ import Testing
             "--dry-run", "--text", "open gmail", "--provider", "anthropic:claude-haiku-5-5", "--app", "Safari",
             "--turns", "3", "--log", "/tmp/steps.jsonl",
         ])
-        #expect(options.dryRun && !options.noLog)
+        #expect(options.mode == .dryRun && !options.noLog)
         #expect(options.task == "open gmail" && options.app == "Safari" && options.turns == 3)
         #expect(options.provider == DoOptions.ProviderChoice(kind: .anthropic, model: "claude-haiku-5-5"))
         #expect(options.log == "/tmp/steps.jsonl")
-        let home = try DoOptions(arguments: ["--text", "go", "--log", "~/steps.jsonl"]).log
+        let home = try DoOptions(arguments: ["--dry-run", "--text", "go", "--log", "~/steps.jsonl"]).log
         #expect(home == NSString(string: "~/steps.jsonl").expandingTildeInPath && home?.hasPrefix("/") == true)
-        let plain = try DoOptions(arguments: ["--text", "go", "--provider", "OpenAI", "--no-log"])
-        #expect(plain.provider == DoOptions.ProviderChoice(kind: .openai) && plain.noLog && !plain.dryRun)
-        #expect(try DoOptions(arguments: ["--text", "go"]).provider == nil)
+        let plain = try DoOptions(arguments: ["--drive", "--text", "go", "--provider", "OpenAI", "--no-log"])
+        #expect(plain.provider == DoOptions.ProviderChoice(kind: .openai) && plain.noLog)
+        #expect(plain.mode == .drive && plain.turns == DoOptions.liveTurns)
+        #expect(try DoOptions(arguments: ["--dry-run", "--text", "go"]).provider == nil)
     }
 
     @Test("A provider that isn't one of the three, or a colon with no model, is refused, never a default")
@@ -57,5 +58,21 @@ import Testing
         for turns in ["0", "21", "two", "-1"] {
             #expect(reason(["--text", "go", "--turns", turns]) == "--turns is a number from 1 to 20.", "\(turns)")
         }
+    }
+
+    @Test("One way to run: a dry run, Background with its Cua Driver, or Drive")
+    func modes() throws {
+        let live = try DoOptions(arguments: ["--live", "--cua", "/tmp/cua-driver", "--text", "go"])
+        #expect(live.mode == .background && live.cua == "/tmp/cua-driver" && live.turns == DoOptions.liveTurns)
+        #expect(try DoOptions(arguments: ["--dry-run", "--text", "go"]).turns == 1)
+        #expect(try DoOptions(arguments: ["--drive", "--text", "go", "--turns", "3"]).turns == 3)
+        let pick = "Pick one of --dry-run (nothing happens), --live (Background) or --drive (Drive)."
+        #expect(reason(["--text", "go"]) == pick)
+        #expect(reason(["--dry-run", "--drive", "--text", "go"]) == pick)
+        #expect(
+            reason(["--live", "--text", "go"])
+                == "--live needs Cua Driver: --cua <full path>, as `just prepare-cua` leaves it.")
+        #expect(reason(["--drive", "--cua", "/tmp/x", "--text", "go"]) == "--cua goes with --live.")
+        #expect(reason(["--live", "--cua", "cua-driver", "--text", "go"]) == "--cua takes a full path to cua-driver.")
     }
 }

@@ -2,17 +2,24 @@ import Foundation
 import MorseContext
 
 /// What the agent saw before one planning turn: the newest frame of the whole display and
-/// the target app's controls. In memory for the turn only; never logged.
-public struct Observation: Sendable {
+/// the target app's controls. In memory for the turn only; never logged. Not called
+/// `Observation`: that would hide the module `@Observable` expands to.
+public struct Sight: Sendable {
     /// The app the agent works in, by name.
     public var app: String?
-    /// The app in front, when it isn't `app`: keys and typing go to it, not to `app`.
+    /// Its process, where Background mode sends keys and typing.
+    public var pid: Int32?
+    /// The title of its window, for the safety gate.
+    public var window: String?
+    /// The app in front, when it isn't `app`.
     public var front: String?
     /// The display's picture, or nil when Morse may not capture it.
     public var picture: Picture?
     public var controls: [AppControl]
     /// Why something is missing, for the person running it: "no Screen Recording".
     public var gaps: [String]
+    /// The controls' Accessibility handles, for acting on `#N`. Nil without controls.
+    public var handles: AppControls.Handles?
 
     /// A JPEG of the display and how its pixels map to the screen: one, so they never disagree.
     public struct Picture: Sendable, Equatable {
@@ -26,10 +33,13 @@ public struct Observation: Sendable {
     }
 
     public init(
-        app: String?, front: String? = nil, picture: Picture? = nil, controls: [AppControl] = [],
-        gaps: [String] = []
+        app: String?, pid: Int32? = nil, window: String? = nil, front: String? = nil, picture: Picture? = nil,
+        controls: [AppControl] = [], gaps: [String] = [], handles: AppControls.Handles? = nil
     ) {
         self.app = app
+        self.pid = pid
+        self.window = window
+        self.handles = handles
         self.front = front
         self.picture = picture
         self.controls = controls
@@ -46,7 +56,13 @@ public struct Observation: Sendable {
 
 /// Looks at the screen before each planning turn.
 public protocol Observer: Sendable {
-    func observe() async throws -> Observation
+    func observe() async throws -> Sight
+    /// After an `open` ran: later looks are at the app it opened in, in front or not.
+    func follow(_ target: OpenTarget) async
+}
+
+extension Observer {
+    public func follow(_ target: OpenTarget) async {}
 }
 
 public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
@@ -58,6 +74,10 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     case runaway
     /// The app it was asked to work in isn't running.
     case noApp(String)
+    /// The user stopped it: a countdown, Esc, or their own input.
+    case stopped
+    /// Input was sent but Cua Driver never said it landed: sending it again could do it twice.
+    case inputUnconfirmed
 
     public var description: String {
         switch self {
@@ -67,6 +87,10 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .nothingPlanned: "The planner wrote no command Morse could run."
         case .runaway: "The planner's reply ran past what one turn may hold, so Morse stopped it."
         case .noApp(let name): "No running app is named \(name), so Morse didn't look or send anything."
+        case .stopped: "Stopped."
+        case .inputUnconfirmed:
+            "Cua Driver stopped answering after a step was sent, so Morse can't tell whether it happened, "
+                + "and stopped rather than send it again."
         }
     }
 }

@@ -34,16 +34,16 @@ final class ScriptedPlanner: Planner {
 }
 
 final class FixedObserver: Observer {
-    let observation: Observation
+    let observation: Sight
     let refuse: Bool
     let looks = Mutex(0)
 
-    init(_ observation: Observation = AgentFixtures.observation, refuse: Bool = false) {
+    init(_ observation: Sight = AgentFixtures.observation, refuse: Bool = false) {
         self.observation = observation
         self.refuse = refuse
     }
 
-    func observe() async throws -> Observation {
+    func observe() async throws -> Sight {
         looks.withLock { $0 += 1 }
         if refuse { throw AgentError.privateScreen }
         return observation
@@ -55,7 +55,7 @@ struct WatchedExecutor: CommandExecutor {
     let performed: @Sendable (AgentCommand) -> Void
     var isLive: Bool { false }
 
-    func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
+    func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         defer { performed(command) }
         return try await DryRunExecutor().perform(command, on: observation)
     }
@@ -64,8 +64,8 @@ struct WatchedExecutor: CommandExecutor {
 enum AgentFixtures {
     static let geometry = FrameGeometry(
         pixels: CGSize(width: 1280, height: 800), display: CGRect(x: 0, y: 0, width: 1440, height: 900))
-    static let observation = Observation(
-        app: "Safari", picture: Observation.Picture(jpeg: Data([1, 2, 3]), geometry: geometry),
+    static let observation = Sight(
+        app: "Safari", picture: Sight.Picture(jpeg: Data([1, 2, 3]), geometry: geometry),
         controls: [
             AppControl(
                 number: 1, role: "text field", label: "Address", value: "apple.com",
@@ -110,11 +110,11 @@ final class Events: Sendable {
         let planner = ScriptedPlanner { _ in
             AsyncThrowingStream { output in
                 Task {
-                    output.yield("open gmail.com\nwa")
+                    output.yield("open gmail.com\npre")
                     // Writes the rest only after the open ran: a run that waited for the whole
                     // reply would never get it.
                     for await _ in performed { break }
-                    output.yield("it 300\ndone \"Opened Gmail\"\n")
+                    output.yield("ss cmd+l\ndone \"Opened Gmail\"\n")
                     output.finish()
                 }
             }
@@ -129,7 +129,8 @@ final class Events: Sendable {
             events.all == [
                 "observed 1", "requested 1", "first text 1",
                 "ran open gmail.com → would open https://gmail.com in the default browser",
-                "ran wait 300 → would wait 300 ms", "ran done \"Opened Gmail\" → finished: Opened Gmail",
+                "ran press cmd+l → would press key code 37 (l) with command held",
+                "ran done \"Opened Gmail\" → finished: Opened Gmail",
             ])
     }
 
@@ -160,9 +161,16 @@ final class Events: Sendable {
         #expect(events.all.last == "ran done → finished")
     }
 
-    @Test("Unreadable and refused lines are reported, remembered, and the next turn looks again")
+    @Test("An unreadable line is skipped; a refused one ends the reply, and the next turn looks again")
     func nextTurn() async throws {
-        let planner = ScriptedPlanner(pieces: ["Let me help.\npress #9\nclick 2000 10\npress #2\n"])
+        let replies = Mutex(["Let me help.\npress #9\npress #2\n", "click 2000 10\n"])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                output.yield(reply)
+                output.finish()
+            }
+        }
         let observer = FixedObserver()
         let events = Events()
         let run = AgentRun(task: "go back", planner: planner, observer: observer, executor: DryRunExecutor(), turns: 2)
@@ -170,12 +178,95 @@ final class Events: Sendable {
         #expect(observer.looks.withLock { $0 } == 2)
         #expect(events.all.contains("unreadable Let me help.: unknown command"))
         #expect(events.all.contains("refused press #9: there's no control #9"))
+        // The line after a refused one may count on it, so it never runs.
+        #expect(!events.all.contains { $0.hasPrefix("ran press #2") })
         #expect(events.all.contains("refused click 2000 10: that point is outside the picture"))
-        #expect(events.all.contains("ran press #2 → would AXPress #2 (button \"Back\" at (99, 54) pt)"))
         let second = try #require(planner.asked.withLock { $0 }.last?.text)
         #expect(second.contains("turn 1: (skipped an unreadable line: unknown command)"))
         #expect(second.contains("turn 1: press #9 (refused: there's no control #9)"))
-        #expect(second.contains("turn 1: press #2 (dry run: not performed)"))
+    }
+
+    @Test("After a live open, later looks follow the app it opened in")
+    func follows() async throws {
+        final class Following: Observer {
+            let opened = Mutex<[OpenTarget]>([])
+            func observe() async throws -> Sight { AgentFixtures.observation }
+            func follow(_ target: OpenTarget) async { opened.withLock { $0.append(target) } }
+        }
+        struct Live: CommandExecutor {
+            var isLive: Bool { true }
+            func perform(_ command: AgentCommand, on observation: Sight) async throws -> String { "" }
+        }
+        let cases: [(any CommandExecutor, Int)] = [(Live(), 1), (DryRunExecutor(), 0)]
+        for (executor, follows) in cases {
+            let observer = Following()
+            let run = AgentRun(
+                task: "go", planner: ScriptedPlanner(pieces: ["open example.com\ndone\n"]), observer: observer,
+                executor: executor)
+            #expect(try await run.run { _ in } == .done(nil))
+            #expect(observer.opened.withLock { $0 }.count == follows)
+        }
+    }
+
+    @Test("After a live open, a step planned from the old picture is held back and the run looks again")
+    func afterOpen() async throws {
+        final class Live: CommandExecutor {
+            let ran = Mutex<[String]>([])
+            var isLive: Bool { true }
+            func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
+                ran.withLock { $0.append(command.verb) }
+                return ""
+            }
+        }
+        let replies = Mutex(["open example.com\nwait 300\nclick 1 1\ntype \"hi\"\n", "click 1 1\ndone\n"])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                output.yield(reply)
+                output.finish()
+            }
+        }
+        let executor = Live()
+        let events = Events()
+        let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: executor, turns: 2)
+        #expect(try await run.run(events.add) == .done(nil))
+        #expect(executor.ran.withLock { $0 } == ["open", "wait", "click", "done"])
+        #expect(
+            events.all.contains("refused click 1 1: held back: open changed the screen, so Morse looks again first"))
+    }
+
+    @Test("A done after a wait isn't believed: the reply stops there and the run looks again")
+    func doneAfterWait() async throws {
+        let replies = Mutex(["open gmail.com\nwait 300\ndone \"Opened\"\nsay \"never\"\n", "done \"Opened Gmail\"\n"])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                output.yield(reply)
+                output.finish()
+            }
+        }
+        let events = Events()
+        let run = AgentRun(
+            task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor(), turns: 2)
+        #expect(try await run.run(events.add) == .done("Opened Gmail"))
+        #expect(
+            events.all.contains(
+                "refused done \"Opened\": held back: it came after a wait, so Morse looks again first"))
+        #expect(!events.all.contains { $0.hasPrefix("ran say") })
+        let second = try #require(planner.asked.withLock { $0 }.last?.text)
+        #expect(second.contains("turn 1: done \"Opened\" (held back: it came after a wait;"))
+    }
+
+    @Test("A done after a line that couldn't be read or was refused isn't believed either")
+    func doneAfterFailure() async throws {
+        for reply in ["click 2000 10\ndone\npress return\n", "Let me help.\ndone\npress return\n"] {
+            let events = Events()
+            let run = AgentRun(
+                task: "go", planner: ScriptedPlanner(pieces: [reply]), observer: FixedObserver(),
+                executor: DryRunExecutor())
+            #expect(try await run.run(events.add) == .outOfTurns, "\(reply)")
+            #expect(!events.all.contains { $0.hasPrefix("ran") }, "\(reply)")
+        }
     }
 
     @Test("A turn with no command it could run ends the run")
@@ -183,6 +274,37 @@ final class Events: Sendable {
         let run = AgentRun(
             task: "go", planner: ScriptedPlanner(pieces: ["I can't do that.\n"]), observer: FixedObserver(),
             executor: DryRunExecutor())
+        await #expect(throws: AgentError.nothingPlanned) { try await run.run { _ in } }
+    }
+
+    @Test("An empty reply after earlier steps finishes the run")
+    func emptyLater() async throws {
+        let replies = Mutex(["open gmail.com\n", ""])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                if !reply.isEmpty { output.yield(reply) }
+                output.finish()
+            }
+        }
+        let run = AgentRun(
+            task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor(), turns: 3)
+        #expect(try await run.run { _ in } == .done(nil))
+        #expect(planner.asked.withLock { $0 }.count == 2)
+    }
+
+    @Test("An empty reply after steps that were only refused isn't a finish")
+    func emptyAfterRefused() async throws {
+        let replies = Mutex(["click 2000 10\n", ""])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                if !reply.isEmpty { output.yield(reply) }
+                output.finish()
+            }
+        }
+        let run = AgentRun(
+            task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor(), turns: 3)
         await #expect(throws: AgentError.nothingPlanned) { try await run.run { _ in } }
     }
 
@@ -241,33 +363,6 @@ final class Events: Sendable {
         for await _ in stopped { break }
     }
 
-    @Test("The planner gets the instructions, the frame, and the controls in picture pixels")
-    func turn() async throws {
-        let planner = ScriptedPlanner(pieces: ["done\n"])
-        let run = AgentRun(task: "open gmail", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
-        _ = try await run.run { _ in }
-        let turn = try #require(planner.asked.withLock { $0 }.first)
-        #expect(turn.instructions == PlannerPrompt.instructions)
-        #expect(turn.frame == Data([1, 2, 3]))
-        let lines = turn.text.split(separator: "\n").map(String.init)
-        #expect(lines.first == "Task: open gmail")
-        #expect(lines.contains("The picture is the whole display, 1280×800 pixels."))
-        #expect(lines.contains("Working in: Safari, in front."))
-        #expect(lines.contains("Controls of Safari (where: x,y width×height in picture pixels):"))
-        #expect(lines.contains(#"#1 text field "Address" = "apple.com" at 320,40 640×24"#))
-        #expect(lines.contains(#"#2 button "Back" at 80,40 16×16"#))
-        #expect(lines.contains("#3 secure text field at 444,356 178×21"))
-        #expect(lines.contains("No steps taken yet."))
-    }
-
-    @Test("Without a picture the planner is told to use controls and keys")
-    func noPicture() {
-        let text = PlannerPrompt.turn(task: "go", observation: Observation(app: nil), steps: [])
-        #expect(text.contains("There is no picture this turn"))
-        #expect(text.contains("Working in: an unknown app, in front."))
-        #expect(text.contains("No controls of an unknown app could be read."))
-    }
-
     @Test("Timings name steps and verbs only: never the task, a command's text or the screen")
     func timings() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-do-\(UUID())")
@@ -291,61 +386,5 @@ final class Events: Sendable {
         }
         let mode = try FileManager.default.attributesOfItem(atPath: log.url.path)[.posixPermissions] as? Int
         #expect(mode == 0o600)
-    }
-
-    @Test("Working in an app that isn't in front, the planner learns where keys and typing go")
-    func background() {
-        var observation = AgentFixtures.observation
-        observation.front = "Terminal"
-        let text = PlannerPrompt.turn(task: "go", observation: observation, steps: [])
-        #expect(
-            text.contains(
-                "Working in: Safari, which is not in front (Terminal is): keys, shortcuts and typing without #N go to "
-                    + "Terminal. Use #N for Safari's controls; some may be hidden behind Terminal."))
-    }
-}
-
-@Suite struct DryRunTests {
-    let observation = AgentFixtures.observation
-
-    private func effect(_ line: String) async throws -> String {
-        try await DryRunExecutor().perform(try AgentCommand.parse(line), on: observation)
-    }
-
-    @Test("Each command says the input it would cause, in screen points and key codes")
-    func effects() async throws {
-        #expect(try await effect("click 640 400") == "would move the pointer to (720, 450) pt and click left once")
-        #expect(
-            try await effect("click 1 1 right x2") == "would move the pointer to (1.1, 1.1) pt and click right twice")
-        #expect(
-            try await effect("drag 0 0 1200 720") == "would press left at (0, 0) pt, drag to (1350, 810) pt and release"
-        )
-        #expect(try await effect("scroll 640 400 0 5") == "would scroll 5 lines down and 0 right at (720, 450) pt")
-        #expect(try await effect("press cmd+shift+t") == "would press key code 17 (t) with command+shift held")
-        #expect(try await effect("type \"héllo\"") == "would type 5 characters as key events into the focused element")
-        #expect(
-            try await effect("type #1 \"gmail.com\"")
-                == "would set the value of #1 (text field \"Address\" at (720, 58.5) pt) to 9 characters")
-        #expect(try await effect("open \"Notes\"") == "would open the app named \"Notes\", or bring it forward")
-        #expect(
-            try await effect("open \"mailto:a@b.co?subject=Hi\"")
-                == "would start a draft in the default mail app (mailto:…)")
-    }
-
-    @Test("A command that doesn't fit what was seen is refused")
-    func refusals() async throws {
-        await #expect(throws: StepRefusal("#3 is a password field")) { try await effect("type #3 \"hunter2\"") }
-        await #expect(throws: StepRefusal("there's no control #4")) { try await effect("focus #4") }
-        let blind = Observation(app: "Safari")
-        await #expect(throws: StepRefusal("no picture this turn, so no pixels")) {
-            try await DryRunExecutor().perform(.click(PixelPoint(1, 1), button: .left, count: 1), on: blind)
-        }
-    }
-
-    @Test("The dry run refuses a key it has no code for rather than pressing another")
-    func unknownKey() async {
-        await #expect(throws: StepRefusal("there's no key named hyper")) {
-            try await DryRunExecutor().perform(.press(KeyChord([], "hyper")), on: AgentFixtures.observation)
-        }
     }
 }

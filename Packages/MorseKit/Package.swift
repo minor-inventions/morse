@@ -39,7 +39,7 @@ let grandfathered: [String] = []
 
 let layered = services + features.sorted { $0.key < $1.key }.flatMap(\.value) + shell
 // What the app links: every layered target but those it doesn't use yet. MorseDo runs only
-// from morse-do, as dry runs.
+// from morse-do until the app session uses it.
 let app = layered.filter { $0 != "MorseDo" }
 
 let package = Package(
@@ -96,9 +96,9 @@ let package = Package(
         .target(name: "MorseOverlay", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
         // Finds what a mark names on screen: Accessibility, then text read off the picture.
         .target(name: "MorseLocator", dependencies: ["MorseCore", "MorseContext"]),
-        // The computer-use agent: the command grammar, the planner's turn, the run, the
-        // dry run. Platform targets only (screen reading, providers), no other feature.
-        .target(name: "MorseDo", dependencies: ["MorseContext", "MorseModels"]),
+        // The computer-use agent: the command grammar, the planner's turn, the run, the dry
+        // run, the live executor and its safety gate. Shared services only, no other feature.
+        .target(name: "MorseDo", dependencies: ["MorseContext", "MorseCore", "MorseDecide", "MorseModels"]),
         // The assistant's quick typed questions (is this risky, did that step work): rules
         // first, a decision model only for what they're unsure of.
         .target(name: "MorseDecide", dependencies: ["MorseCore", "MorseModels"]),
@@ -116,8 +116,8 @@ let package = Package(
             dependencies: ["MorseCore", "MorseContext", "MorseOverlay", "MorseAgent", "MorseLocator"]),
         // The locator benchmark's runner (research/assistant/locator/).
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
-        // The agent from the command line, dry runs only (`just do`).
-        .executableTarget(name: "morse-do", dependencies: ["MorseDo", "MorseModels"]),
+        // The agent from the command line (`just do`).
+        .executableTarget(name: "morse-do", dependencies: ["MorseDecide", "MorseDo", "MorseModels"]),
         // The decision judgment set's runner (`just decide-eval`).
         .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels"]),
         .testTarget(name: "MorseKitTests", dependencies: layered.map { .target(name: $0) } + ["MorseEval"]),
