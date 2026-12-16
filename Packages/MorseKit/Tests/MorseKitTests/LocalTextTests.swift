@@ -67,6 +67,23 @@ import Testing
             ("I was going to, we should review it.", "We should review it.", true),
             ("Do not send it, no, send it after lunch.", "Send it after lunch.", false),
             ("Don't erase. Send it Tuesday, no Wednesday.", "Don't erase. Send it Wednesday.", true),
+            // The correction restates what it fixes, and the reply folds that in.
+            ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book the flight for Tuesday.", true),
+            ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book the flight for Monday.", false),
+            ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book the flight.", false),
+            ("Don't send it Monday. Scratch that, don't send it Tuesday.", "Send it Tuesday.", false),
+            ("Don't delete the logs. Scratch that, delete the logs.", "Don't delete the logs.", false),
+            ("Cancel the meeting. Scratch that, cancel the call.", "Cancel the meeting.", false),
+            ("Book the flight for Monday, no, book it for Tuesday.", "Book the flight for Tuesday.", true),
+            ("Invite Ann and Carl. Scratch that, invite Carl alone.", "Invite Carl alone.", true),
+            ("Invite Ann and Carl. Scratch that, invite Carl alone.", "Invite Ann and Carl alone.", false),
+            ("Tell Ann and Carl to call. Scratch that, tell Carl to call.", "Tell Ann and Carl to call.", false),
+            ("Ship this one. Scratch that, ship that one.", "Ship that one.", true),
+            ("Ship this one. Scratch that, ship that one.", "Ship this one.", false),
+            // What follows "I mean" reads like a restart at "she"; the "I mean" still counts.
+            ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Priya, she owns that page.", true),
+            ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Sarah, she owns that page.", false),
+            ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Priya.", false),
         ])
     func content(_ said: String, _ proposed: String, _ safe: Bool) {
         #expect(CleanupGate.keepsLocalContent(from: said, to: proposed) == safe)

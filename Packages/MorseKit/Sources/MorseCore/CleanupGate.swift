@@ -55,9 +55,36 @@ public enum CleanupGate {
         let proposed = content(Word.split(reply))
         guard !proposed.isEmpty else { return false }
         if content(words) == proposed { return true }
-        guard let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection }) else {
-            return false
+        // Every marker, last first: "Sarah. I mean Priya, she owns it" looks like a restart at "she".
+        return words.indices.reversed().contains { pivot in
+            At(words: words, index: pivot).isCorrection && keeps(words, correctedAt: pivot, as: proposed)
         }
+    }
+
+    /// Pronouns for words of the corrected clause ("book it": "book the flight"), not "that".
+    private static let standIns: Set<String> = ["it", "them"]
+
+    /// Whether `opening`, the start of a correction, says the start of the clause it
+    /// corrects again: the same words in order, with one pronoun for one to four of them.
+    private static func restates(_ opening: [String], _ said: ArraySlice<String>) -> Bool {
+        guard opening.filter(standIns.contains).count == 1 else { return false }
+        var rest = said
+        for (index, word) in opening.enumerated() {
+            if standIns.contains(word) {
+                let next = opening.indices.contains(index + 1) ? opening[index + 1] : nil
+                let run = next.map { next in rest.prefix(while: { $0 != next }) } ?? rest
+                guard (1...4).contains(run.count), MeaningGuard.negations(in: run.joined(separator: " ")) == 0
+                else { return false }
+                rest = rest.dropFirst(run.count)
+            } else {
+                guard rest.first == word else { return false }
+                rest = rest.dropFirst()
+            }
+        }
+        return rest.isEmpty
+    }
+
+    private static func keeps(_ words: [Word], correctedAt pivot: Int, as proposed: [String]) -> Bool {
         let marker = At(words: words, index: pivot)
         let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
         let skip = marker.isRestart ? 0 : (phrase?.split(separator: " ").count ?? 1)
@@ -65,13 +92,16 @@ public enum CleanupGate {
         let fixed = content(Array(words.prefix(marker.previousClause.lowerBound)))
         let before = content(Array(words.prefix(pivot)))
         let after = content(Array(words.dropFirst(pivot + skip)))
-        func keeps(_ replacement: ArraySlice<String>) -> Bool {
+        func keeps(_ replacement: ArraySlice<String>, opening: [String] = []) -> Bool {
             guard !replacement.isEmpty, proposed.suffix(replacement.count).elementsEqual(replacement) else {
                 return false
             }
             let retained = proposed.dropLast(replacement.count)
             guard retained.starts(with: fixed), before.starts(with: retained) else { return false }
             let dropped = before.dropFirst(retained.count)
+            // The reply spelled out what "book it" stood for, and changed something.
+            if !opening.isEmpty, !restates(opening, retained.dropFirst(fixed.count))
+                || dropped.elementsEqual(replacement) { return false }
             if marker.isRestart {
                 // A second subject is enough to try cleanup, never proof that
                 // a complete clause can go. Require a dangling “...ing to”.
@@ -79,7 +109,12 @@ public enum CleanupGate {
                     && marker.word(-2)?.hasSuffix("ing") == true
                     && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
             }
-            if phrase == "scratch that" || phrase == "never mind" { return !dropped.isEmpty }
+            if phrase == "scratch that" || phrase == "never mind" {
+                // The whole clause is taken back: a "don't" kept from it would turn the
+                // replacement around ("Don't delete it. Scratch that, delete it").
+                let kept = retained.dropFirst(fixed.count).joined(separator: " ")
+                return !dropped.isEmpty && MeaningGuard.negations(in: kept) == 0
+            }
             // A short substitution may replace “at 3” with “at 4”. It cannot
             // silently reverse an instruction by swallowing its negation.
             return (1...4).contains(dropped.count) && dropped.count <= replacement.count
@@ -88,7 +123,8 @@ public enum CleanupGate {
         if keeps(after[...]) { return true }
         if after.starts(with: ["make", "it"]) { return keeps(after.dropFirst(2)) }
         if after.first == "it's" { return keeps(after.dropFirst()) }
-        return false
+        guard !marker.isRestart, after.count > 1 else { return false }
+        return (1...min(3, after.count - 1)).contains { keeps(after.dropFirst($0), opening: Array(after.prefix($0))) }
     }
 
     private static func content(_ words: [Word]) -> [String] {
