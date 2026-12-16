@@ -13,8 +13,8 @@ settings:
     CODE_SIGN_IDENTITY: "Apple Development"
     ENABLE_HARDENED_RUNTIME: YES
     SWIFT_VERSION: "6.0"
-    # The version betas build toward. Raise it once that version is out: `just stable`
-    # releases each version once (ADR 0083).
+    # The version betas build toward. Once it's out as stable, betas move to the next patch
+    # by themselves (scripts/beta_publish.py beta-version); raise it for a new minor.
     MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "1"
     # Auto-update (docs/adr/0010-update-checks.md). The feed is empty in everyday builds,

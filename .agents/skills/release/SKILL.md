@@ -12,13 +12,12 @@ and every installed Morse picks it up within a day, so publish only the version 
 asked for.
 
 Argument: the beta to release, e.g. `/release 0.4.0-beta.264`. If none was given, propose the
-newest beta on the version in `project.yml`
+newest beta
 (`gh release list --repo minor-inventions/morse-releases -L 5`) and say which one.
 
 ## 1. Before publishing
 
-- The beta is on `MARKETING_VERSION` in `project.yml`, and no `v<version>` tag exists yet
-  (`git tag -l 'v*'`).
+- No `v<version>` tag exists yet for the beta's version (`git tag -l 'v*'`).
 - The `qa` skill's checklist has run on the beta's commit (`docs/qa/compat-matrix.md`): no
   new ❌ in paste or password handling.
 - If a Mac can take over its keyboard for six minutes, score it: `just scoreboard --live
@@ -58,5 +57,5 @@ Then check:
 
 ## 4. After
 
-Open a PR raising `MARKETING_VERSION` in `project.yml` so the next betas build toward it,
-and report the release URL and the scoreboard row.
+Report the release URL and the scoreboard row. The next betas take the next patch by
+themselves; raise `MARKETING_VERSION` in `project.yml` only when asked for a new minor.

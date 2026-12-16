@@ -441,16 +441,17 @@ request checks (`checks.yml`) get no secrets and a read-only token. No workflow 
 self-hosted runner, which a fork's workflow could otherwise reach; `scripts/guards.sh` fails
 any that asks for one.
 
-Betas and stable releases publish only when someone starts a run on `main` (ADR 0068,
-0083). Anyone with write access can, agents included, with no approval step. A beta
-publishes only what `main` already holds. A stable release republishes only a beta that is
+A beta builds after each push to `main` whose checks pass, and when someone starts a run on
+`main` (ADR 0082); a stable release only when someone starts one (ADR 0083). Anyone with
+write access can start either, agents included, with no approval step. A pull request's own
+checks, or a fork's, never start one. A beta publishes only what `main` already holds. A stable release republishes only a beta that is
 already out and passes its signature, notarization and Gatekeeper checks.
 
 **Threats.**
 - **An agent misled into releasing.** A prompt injection in something an agent reads (a web
-  page, an issue, a dependency's README) gets it to run `just beta` or `just stable`. It
-  can only ship what `main` holds, or an existing beta, to people who didn't ask for that
-  yet. Likelihood medium (many agents, much untrusted input), impact medium.
+  page, an issue, a dependency's README) gets it to run `just stable`, or to merge a
+  change that ships as a beta. It can only ship what `main` holds, or an existing beta, to
+  people who didn't ask for that yet. Likelihood medium (many agents, much untrusted input), impact medium.
 - **A merged workflow that sends the keys elsewhere.** Anyone who gets a change into `main`
   can write a job in `beta-release`. Nothing but reading the PR stops it, and no review is
   required. Impact high: the EdDSA key can't simply be replaced (ADR 0048).
@@ -458,8 +459,9 @@ already out and passes its signature, notarization and Gatekeeper checks.
   manager backup covers it.
 
 **Defenses today.** Secrets never go in chat or the repo (`RELEASING.md`), and agents never
-read, print or set them. The release scripts refuse to sign or publish outside a requested
-run on `main` (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
+read, print or set them. The release scripts refuse to sign or publish outside a run on
+`main` that someone requested or that passing checks on a push to `main` started, and a
+stable release only from a requested one (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
 direct pushes, force-pushes and deletion.
 
 **Still open.**

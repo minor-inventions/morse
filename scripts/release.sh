@@ -65,7 +65,7 @@ done
 if [[ "$phase" != dry-run ]]; then
     [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REPOSITORY:-}" == minor-inventions/morse &&
         "${GITHUB_REF:-}" == refs/heads/main && "${GITHUB_SHA:-}" == "$(git rev-parse HEAD)" &&
-        "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]] || fail "Requires a beta on GitHub main"
+        "${GITHUB_EVENT_NAME:-}" =~ ^(workflow_dispatch|workflow_run)$ ]] || fail "Requires a beta on GitHub main"
 fi
 [[ "$(git rev-parse --is-shallow-repository)" == false ]] || fail "Release builds need full git history"
 
@@ -82,10 +82,6 @@ for tool in xcodegen xcodebuild xcrun hdiutil ditto codesign plutil openssl; do
 done
 if [ -n "$(git status --porcelain)" ]; then
     problems+=("The working tree has uncommitted changes. Release from a clean checkout so the build matches a commit.")
-fi
-# A stable release of this version is out, so its betas can never be promoted.
-if git rev-parse -q --verify "refs/tags/v$short_version" >/dev/null; then
-    problems+=("Morse $short_version is already out. Raise MARKETING_VERSION in project.yml first.")
 fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/morse-release.XXXXXX")

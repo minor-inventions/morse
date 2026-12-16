@@ -21,8 +21,9 @@ default:
 check-host-setup host:
     scripts/check-host-setup.sh {{host}}
 
-# Build and publish a beta of main now (ADR 0068, 0073): starts the Morse beta workflow on
-# GitHub's free Xcode 27 runner and prints its run's URL. About 20 minutes.
+# Build and publish a beta of main now, whatever changed (ADR 0073, 0082): starts the Morse
+# beta workflow on GitHub's free Xcode 27 runner and prints its run's URL. About 20 minutes.
+# Merges that change the app ship a beta by themselves once their checks pass.
 beta:
     @scripts/dispatch.sh beta.yml
 

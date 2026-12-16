@@ -63,7 +63,7 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just logs` | Streams the app's logs |
 | `just turn-times` | Where your last 20 assistant waits went, step by step: waiting to be sure you'd finished, the brain's first words, the voice. Timings only, kept on your Mac |
 | `just format` | Fixes formatting |
-| `just beta`, `just stable <beta>` | Build and publish a beta on GitHub; publish a beta, unchanged, as the stable release |
+| `just beta`, `just stable <beta>` | Build and publish a beta of `main` on GitHub now (merges that change the app ship one by themselves); publish a beta, unchanged, as the stable release |
 | `just release-dry-run` | Rehearses a beta build on this Mac with your own identity and a throwaway key. Never ship it |
 
 Each recipe's options are in its comment in the `justfile`.
@@ -144,8 +144,9 @@ decides you've finished, `research/turn-taking`) and 10 messy dictations
 ## Releases
 
 Releases build, sign and publish only on GitHub, and nothing about them needs a particular
-Mac (ADR 0083). `just beta` starts the Morse beta workflow on GitHub's hosted `xcode-27`
-runner, free for public repositories. It builds `main` with the newest Xcode 27.x on that
+Mac (ADR 0083). Every merge to `main` that changes the app ships a beta once its checks
+pass, and `just beta` starts one now (ADR 0082). The Morse beta workflow runs on GitHub's
+hosted `xcode-27` runner, free for public repositories. It builds `main` with the newest Xcode 27.x on that
 image, then signs, notarizes and publishes it with the keys in the `beta-release`
 environment, which only `main` can use (ADR 0073). `just stable 0.4.0-beta.N` publishes
 that beta's DMG, unchanged, as the stable release. Downloads and the feed are published to

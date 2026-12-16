@@ -38,8 +38,8 @@ and the disk image's window. The app's version, feeds, key and signature were th
   can publish a stable release, but only of a beta that is already out and passes those
   checks.
 - Every build is a beta, numbered `N.1`; `.99` is gone. Betas take their version from
-  `MARKETING_VERSION` in `project.yml`, and refuse to build once that version has a stable
-  tag, so each version is released once.
+  `MARKETING_VERSION` in `project.yml` until that version has a stable tag, then the next
+  patch, so each version is released once and nobody has to bump it.
 - The local release path is gone. That covers the release keychain and its script,
   `just release`, the notary profile and the Finder-arranged disk image. Every DMG has the
   plain window betas already had. `just release-dry-run` still rehearses the build on any

@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0082]
 date: 2026-12-14
 deciders: [Savi, coordinator]
 area: [release, process]
@@ -7,7 +8,7 @@ supersedes: []
 extends: [0059, 0067]
 related: [0048]
 note: "The runner, its morsebeta user and scripts/beta-runner-setup.sh are gone: ADR 0073 builds betas on GitHub's hosted xcode-27 runner. The on-demand trigger and publishing rules below still hold."
-code: [.github/workflows/beta.yml, scripts/beta_publish.py, scripts/release.sh, justfile]
+code: []
 ---
 
 # 68. Betas build only when asked, on a runner set up by one script
