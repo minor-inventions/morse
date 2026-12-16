@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import MorseContext
 import MorseCore
 import UniformTypeIdentifiers
 import Vision

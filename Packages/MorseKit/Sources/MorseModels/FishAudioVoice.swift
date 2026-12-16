@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import MorseVoice
 
 /// Fish Audio's voices, with the user's own key: the assistant's answers spoken in the
 /// cloud. Only the

@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import MorseContext
 
 @testable import MorseCore
 

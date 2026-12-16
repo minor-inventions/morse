@@ -10,6 +10,7 @@
 //   morse-marks <folder> --live   the real glass panels on screen, photographed (LiveShots.swift)
 import AppKit
 import MorseAgent
+import MorseContext
 import MorseCore
 import MorseLocator
 import MorseOverlay

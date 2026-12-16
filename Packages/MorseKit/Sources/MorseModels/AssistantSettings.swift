@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import MorseVoice
 import Observation
 
 /// What the user picked for the assistant in Settings: off, a cloud model, or a server on

@@ -1,5 +1,6 @@
 import MorseCore
 import MorsePipeline
+import MorseShell
 import MorseSpeech
 import MorseTurnTaking
 import Testing
@@ -22,10 +23,10 @@ import Testing
         let handoff = AheadTranscript.finalAudio(
             final, ahead: ahead, take: 1, pause: 1, trimQuiet: true, trace: Trace())
         let result = try await pipeline.run(
-            handoff.samples, context: context, mode: .dictate, routing: Routing(start: .assistantKey),
+            handoff.samples, context: context, mode: .dictate, handoff: Routing(start: .assistantKey),
             transcript: await handoff.transcript?.value)
 
-        #expect(result.outcome == .ask(resumed ? "What changed today" : "What changed"))
+        #expect(result.outcome == .handedOff(resumed ? "What changed today" : "What changed"))
         #expect(await speech.decodes == (resumed ? 2 : 1))
         #expect(handoff.samples.count == (resumed ? final.count : 32_000))
     }
@@ -47,9 +48,9 @@ import Testing
         let handoff = AheadTranscript.finalAudio(
             final, ahead: ahead, take: 1, pause: pause, trimQuiet: true, trace: Trace())
         let result = try await pipeline.run(
-            handoff.samples, context: context, mode: .dictate, routing: Routing(start: .assistantKey),
+            handoff.samples, context: context, mode: .dictate, handoff: Routing(start: .assistantKey),
             transcript: await handoff.transcript?.value)
-        #expect(result.outcome == .ask("What changed today"))
+        #expect(result.outcome == .handedOff("What changed today"))
         #expect(await speech.decodes == 2)
         #expect(handoff.samples.count == 52_800)  // one second of room after "today"
 

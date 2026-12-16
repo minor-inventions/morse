@@ -5,6 +5,7 @@ import Testing
 @testable import MorseCore
 @testable import MorseModels
 @testable import MorsePipeline
+@testable import MorseShell
 @testable import MorseSpeech
 @testable import MorseTurnTaking
 @testable import MorseVoice
@@ -257,9 +258,9 @@ private struct Untouchable: SpeechToText {
     @Test("A transcript made in the pause is used as is: the clip isn't transcribed again")
     func usesTranscript() async throws {
         let result = try await Pipeline(speech: Untouchable()).run(
-            testTone, context: Context(), mode: .dictate, routing: Routing(start: .assistantKey),
+            testTone, context: Context(), mode: .dictate, handoff: Routing(start: .assistantKey),
             transcript: "How do LLMs work")
-        #expect(result.outcome == .ask("How do LLMs work"))
+        #expect(result.outcome == .handedOff("How do LLMs work"))
     }
 }
 
@@ -307,10 +308,10 @@ private struct Untouchable: SpeechToText {
         let pipeline = Pipeline(speech: Untouchable())
         let routing = Routing(start: .assistantKey)
         let heard = "Ask if the job is done?"
-        let early = pipeline.route(heard, place: .prose, routing: routing)
+        let early = routing.claim(pipeline.heard(heard, place: .prose))
         let result = try await pipeline.run(
-            testTone, context: Context(), mode: .dictate, routing: routing, transcript: heard)
-        #expect(early == .ask(heard))
-        #expect(result.outcome == .ask(heard))
+            testTone, context: Context(), mode: .dictate, handoff: routing, transcript: heard)
+        #expect(early == heard)
+        #expect(result.outcome == .handedOff(heard))
     }
 }

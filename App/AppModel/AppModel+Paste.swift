@@ -4,6 +4,7 @@ import MorseCore
 import MorseInsert
 import MorseModels
 import MorsePipeline
+import MorseShell
 
 /// The text lands: pasted (or copied), listed in Dictation, and maybe kept.
 extension AppModel {

@@ -5,6 +5,7 @@ import MorseCore
 import MorseModels
 import MorseOverlay
 import MorsePipeline
+import MorseShell
 import MorseTurnTaking
 import MorseVoice
 

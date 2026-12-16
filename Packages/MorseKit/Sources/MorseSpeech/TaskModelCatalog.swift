@@ -1,6 +1,7 @@
 import Foundation
 import MorseCore
 import MorseModels
+import MorseVoice
 
 public enum ProviderTask: String, CaseIterable, Sendable {
     case speech = "Speech to text", cleanup = "Cleanup", assistant = "Assistant", voice = "Voice"
