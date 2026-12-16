@@ -18,10 +18,15 @@ public actor CuaInput: InputDriver {
     private var workspace: URL?
     /// Windows the driver has read this session, by window ID, with the bounds it read them at.
     private var read: [Int: CuaFrame] = [:]
-    /// Cuts short a call in flight, from outside the actor, which that call holds.
-    private nonisolated let interrupt = Mutex<(@Sendable () -> Void)?>(nil)
-    /// Once stopped, never started again: a late `prepare` can't relaunch the driver.
-    private nonisolated let stopped = Mutex(false)
+    /// Read from outside the actor, which a call in flight holds. One lock, so a driver
+    /// started while `stop` runs is either cut short by it or never used.
+    private nonisolated let lifetime = Mutex(Lifetime())
+    struct Lifetime {
+        /// Once stopped, never started again: a late `prepare` can't relaunch the driver.
+        var stopped = false
+        /// Cuts short a call in flight.
+        var interrupt: (@Sendable () -> Void)?
+    }
     static let session = "morse"
     /// Seconds per input call.
     static let timeout: TimeInterval = 4
@@ -89,9 +94,9 @@ public actor CuaInput: InputDriver {
                 case .key(let name): try await press(KeyChord([], name), pid: pid)
                 case .text(let chunk): try call("type_text", Self.background(["pid": pid, "text": chunk]), posts: true)
                 }
-            } catch let refusal as StepRefusal where landed {
+            } catch let refusal as StepRefusal where landed && !refusal.reason.hasPrefix(Self.partly) {
                 // Some of it went in (maybe a return that sent): never typed again whole.
-                throw StepRefusal("Cua Driver did only part of it (\(refusal.reason)): look before doing it again")
+                throw StepRefusal("\(Self.partly) (\(refusal.reason)): look before doing it again")
             }
             landed = true
         }
@@ -110,8 +115,11 @@ public actor CuaInput: InputDriver {
     /// Ends the session for good: cuts short a call in flight (which holds the actor), then
     /// closes the driver and removes its folder.
     public nonisolated func stop() async {
-        stopped.withLock { $0 = true }
-        interrupt.withLock { $0?() }
+        let interrupt = lifetime.withLock {
+            $0.stopped = true
+            return $0.interrupt
+        }
+        interrupt?()
         await close()
     }
 
@@ -170,6 +178,7 @@ public actor CuaInput: InputDriver {
     }
 
     static let lostPicture = "screenshot_context_missing"
+    static let partly = "Cua Driver did only part of it"
 
     /// One call. A refusal (nothing posted) is a `StepRefusal`, but for a lost picture when
     /// `retrying`, which `perform` handles. Any other failure ends the session; after input
@@ -188,7 +197,7 @@ public actor CuaInput: InputDriver {
             if retrying, refusal.code == Self.lostPicture { throw refusal }
             // "type_text_incomplete": some of it was typed. The next look shows how much.
             if refusal.code.hasSuffix("_incomplete") {
-                throw StepRefusal("Cua Driver did only part of it (\(refusal.code)): look before doing it again")
+                throw StepRefusal("\(Self.partly) (\(refusal.code)): look before doing it again")
             }
             throw StepRefusal("Cua Driver refused it (\(refusal.code))")
         } catch let refusal as StepRefusal {
@@ -197,7 +206,7 @@ public actor CuaInput: InputDriver {
             throw CancellationError()
         } catch {
             close()
-            if stopped.withLock({ $0 }) { throw CancellationError() }
+            if lifetime.withLock({ $0.stopped }) { throw CancellationError() }
             if posts { throw AgentError.inputUnconfirmed }
             throw StepRefusal("Cua Driver stopped answering")
         }
@@ -209,24 +218,30 @@ public actor CuaInput: InputDriver {
             try wire.pipe.beginRequest(timeout: timeout)
             return wire
         }
-        guard !stopped.withLock({ $0 }) else { throw CancellationError() }
+        guard !lifetime.withLock({ $0.stopped }) else { throw CancellationError() }
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         workspace = folder
+        var new: CuaWire?
         do {
             let process = try helper.launch(folder)
-            let new = CuaWire(pipe: try AgentProcess(helper: process, timeout: Self.timeout))
-            interrupt.withLock { $0 = new.pipe.interrupt }
-            try new.initialize()
-            try new.pipe.beginRequest(timeout: timeout)
-            wire = new
-            return new
-        } catch let refusal as StepRefusal {
-            close()
-            throw refusal
+            let started = CuaWire(pipe: try AgentProcess(helper: process, timeout: Self.timeout))
+            new = started
+            let live = lifetime.withLock {
+                if !$0.stopped { $0.interrupt = started.pipe.interrupt }
+                return !$0.stopped
+            }
+            guard live else { throw CancellationError() }
+            try started.initialize()
+            try started.pipe.beginRequest(timeout: timeout)
+            wire = started
+            return started
         } catch {
+            new?.pipe.close()
             close()
+            if error is CancellationError || lifetime.withLock({ $0.stopped }) { throw CancellationError() }
+            if let refusal = error as? StepRefusal { throw refusal }
             throw StepRefusal("Cua Driver didn't start")
         }
     }

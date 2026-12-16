@@ -78,7 +78,7 @@ public enum PlannerPrompt {
     /// This turn's text: the task, the picture's size, the controls and the steps so far.
     /// `reachesBehind`: keys and typing reach the app worked in even when another is in front.
     public static func turn(
-        task: String, observation: Observation, steps: [String], reachesBehind: Bool = false
+        task: String, observation: Sight, steps: [String], reachesBehind: Bool = false
     ) -> String {
         var lines = ["Task: \(task)", ""]
         if let geometry = observation.geometry {
@@ -92,7 +92,8 @@ public enum PlannerPrompt {
             lines.append(
                 "Working in: \(app), behind \(front). Morse acts on \(app) in the background without "
                     + "bringing it forward: keys, shortcuts, typing and #N all reach \(app). Pixels in the "
-                    + "picture reach \(app) only where it's visible.")
+                    + "picture reach \(app) only where it's visible, and the picture may not show it at all: then work "
+                    + "from its #N controls, never ask for it to come forward.")
         } else if let front = observation.front {
             lines.append(
                 "Working in: \(app), which is not in front (\(front) is): keys, shortcuts and typing are refused "

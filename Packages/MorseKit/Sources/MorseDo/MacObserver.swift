@@ -31,7 +31,7 @@ public struct MacObserver: Observer {
         if let app { self.opened.app.withLock { $0 = app } }
     }
 
-    public func observe() async throws -> Observation {
+    public func observe() async throws -> Sight {
         // Nothing is read or captured while a password is being typed or a password manager
         // is in front: the whole display would show it. Checked again right before and after
         // the capture, since focus can move while the controls are read.
@@ -64,10 +64,10 @@ public struct MacObserver: Observer {
         let frame = await ScreenFrame.capture(showing: middle)
         let (front, _) = try await privacyCheck(target)
         if frame == nil { gaps.append(ScreenPicture.isAllowed ? "the screen capture failed" : "no Screen Recording") }
-        return Observation(
+        return Sight(
             app: app?.name, pid: app?.pid, window: window, front: Self.elsewhere(app: app, front: front),
             picture: frame.map {
-                Observation.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
+                Sight.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
             },
             controls: controls, gaps: gaps, handles: controls.isEmpty ? nil : handles)
     }

@@ -35,7 +35,7 @@ import Testing
     func refusals() async throws {
         await #expect(throws: StepRefusal("#3 is a password field")) { try await effect("type #3 \"hunter2\"") }
         await #expect(throws: StepRefusal("there's no control #4")) { try await effect("focus #4") }
-        let blind = Observation(app: "Safari")
+        let blind = Sight(app: "Safari")
         await #expect(throws: StepRefusal("no picture this turn, so no pixels")) {
             try await DryRunExecutor().perform(.click(PixelPoint(1, 1), button: .left, count: 1), on: blind)
         }

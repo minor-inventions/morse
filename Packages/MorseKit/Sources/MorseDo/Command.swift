@@ -25,7 +25,6 @@ public enum AgentCommand: Sendable, Equatable {
     /// The longest `wait` a line may ask for.
     public static let longestWait = 10_000
 
-    /// The command's first word, for timings: never its text or coordinates.
     /// Whether it acts on what's on screen: a point, a control or keys. Planned from one
     /// picture, it means nothing once the screen has changed.
     public var acts: Bool {
@@ -35,6 +34,7 @@ public enum AgentCommand: Sendable, Equatable {
         }
     }
 
+    /// The command's first word, for timings: never its text or coordinates.
     public var verb: String {
         switch self {
         case .move: "move"

@@ -39,10 +39,10 @@ private final class RiskModel: Decider, Sendable {
 private let geometry = FrameGeometry(
     pixels: CGSize(width: 1000, height: 500), display: CGRect(x: 0, y: 0, width: 2000, height: 1000))
 
-private func observation(_ controls: [AppControl] = []) -> Observation {
-    Observation(
+private func observation(_ controls: [AppControl] = []) -> Sight {
+    Sight(
         app: "Mail", pid: 42, window: "New Message",
-        picture: Observation.Picture(jpeg: Data([0xFF, 0xD8]), geometry: geometry), controls: controls)
+        picture: Sight.Picture(jpeg: Data([0xFF, 0xD8]), geometry: geometry), controls: controls)
 }
 
 private func gate(
@@ -154,6 +154,34 @@ private func gate(
         #expect(
             await gate(hit: plain).check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation()) == .go)
         #expect(await gate().check(.pressControl(4), on: observation([bold])) == .go)
+        // A typed return, and anything without a name to read, needs the model too.
+        let note = AppControl(
+            number: 5, role: "text field", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
+        #expect(await gate().check(.typeInto(5, "on my way\n"), on: observation([note])) == .confirm(rules("Message")))
+        let unnamed = ScreenReader.Hit(role: "AXButton", label: "", window: "Inbox", pid: 42)
+        #expect(
+            await gate(hit: unnamed).check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
+                == .confirm(rules("this click")))
+        let icon = AppControl(
+            number: 6, role: "button", label: nil, value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
+        #expect(await gate().check(.pressControl(6), on: observation([icon])) == .confirm(rules("#6")))
+    }
+
+    @Test("A tab and then a space, or a plain letter outside a text field, can press or fire a shortcut")
+    func shortcuts() async {
+        let note = AppControl(
+            number: 5, role: "text field", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
+        #expect(
+            await gate().check(.typeInto(5, "ok\t "), on: observation([note]))
+                == .confirm(Confirmation(target: "Message", source: "rules")))
+        let field = ScreenReader.Hit(role: "AXTextField", label: "To", window: "Compose", pid: 42)
+        #expect(await gate(focused: field).check(.type("ok\t "), on: observation()) != .go)
+        #expect(await gate(focused: field).check(.press(KeyChord([], "e")), on: observation()) == .go)
+        let list = ScreenReader.Hit(role: "AXTable", label: "Messages", window: "Inbox", pid: 42)
+        #expect(await gate(focused: list).check(.press(KeyChord([], "e")), on: observation()) != .go)
+        let model = RiskModel([1, 0, 0, 0, 0])
+        #expect(await gate(model, focused: list).check(.press(KeyChord([], "e")), on: observation()) == .go)
+        #expect(model.calls.withLock { $0 } == 1)
     }
 
     @Test("Typing outside a text field is keys: a space can press a focused button")
@@ -237,7 +265,7 @@ private final class CountingExecutor: CommandExecutor, Sendable {
     let ran = Mutex(0)
     var isLive: Bool { true }
 
-    func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
+    func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         ran.withLock { $0 += 1 }
         return "ran"
     }

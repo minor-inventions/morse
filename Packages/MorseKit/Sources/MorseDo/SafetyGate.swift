@@ -1,4 +1,4 @@
-import ApplicationServices
+import AppKit
 import CoreGraphics
 import Foundation
 import MorseContext
@@ -76,7 +76,7 @@ public struct SafetyGate: Sendable {
         self.targets = targets
     }
 
-    public func check(_ command: AgentCommand, on observation: Observation) async -> GateVerdict {
+    public func check(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
         guard let reach = await reach(command, on: observation) else { return .go }
         if reach.always { return .confirm(Confirmation(target: reach.name, source: "rules")) }
         let context = DecisionContext(
@@ -123,12 +123,12 @@ public struct SafetyGate: Sendable {
         var step: String
         /// Waits on the countdown without asking: what it reaches can't be read in time.
         var always = false
-        /// The rules can clear it alone: a control they read. Keys and unreadable points need
-        /// a model to go ahead without a countdown.
+        /// The rules can clear it alone: a control with a name they read. Keys, typing and
+        /// unnamed or unreadable targets need a model to go ahead without a countdown.
         var judged = true
     }
 
-    func reach(_ command: AgentCommand, on observation: Observation) async -> Reach? {
+    func reach(_ command: AgentCommand, on observation: Sight) async -> Reach? {
         switch command {
         case .click(let pixel, _, _), .double(let pixel):
             guard let point = observation.geometry?.point(pixel) else { return nil }
@@ -136,7 +136,7 @@ public struct SafetyGate: Sendable {
             let what = hit.map { Self.describe($0.role, $0.label) } ?? "a point on screen"
             return Reach(
                 facts: facts(hit, observation), name: Self.label(hit) ?? "this click", step: "\(command.verb) \(what)",
-                judged: hit != nil)
+                judged: Self.label(hit) != nil)
         case .drag(let from, let to):
             // Where it's dropped decides what a drag does: onto the Trash, into a folder.
             guard let start = observation.geometry?.point(from), let end = observation.geometry?.point(to) else {
@@ -148,24 +148,31 @@ public struct SafetyGate: Sendable {
             let onto = target.map { Self.describe($0.role, $0.label) } ?? "another point"
             return Reach(
                 facts: facts(target, observation), name: "drop onto " + (Self.label(target) ?? "this point"),
-                step: "drag \(what) onto \(onto)", judged: target != nil)
+                step: "drag \(what) onto \(onto)", judged: Self.label(target) != nil)
         case .pressControl(let number):
             guard let control = observation.control(number) else { return nil }
             return Self.control(control, number, observation, step: "press")
         case .typeInto(let number, let text):
-            guard text.contains(where: \.isNewline), let control = observation.control(number) else { return nil }
+            let tabs = Self.tabsAway(text)
+            guard text.contains(where: \.isNewline) || tabs, let control = observation.control(number) else {
+                return nil
+            }
             var reach = Self.control(control, number, observation, step: "type text ending in return into")
-            reach.always = Self.tabsAway(text)
+            reach.always = tabs
+            reach.judged = false
             return reach
         case .press(let chord):
-            guard Self.commits(chord) else { return nil }
-            return keys("press \(chord.written)", at: await focus(observation), observation)
+            // Outside a text field a plain letter is a shortcut: archive, delete, report.
+            let focus = await focus(observation)
+            let letter = chord.modifiers.isEmpty && chord.key.count == 1 && !Self.editable(focus)
+            guard Self.commits(chord) || letter else { return nil }
+            return keys("press \(chord.written)", at: focus, observation)
         case .type(let text):
             // Outside a text field, typed letters are keys: a space presses a button, a
             // letter fires a web page's shortcut.
             let focus = await focus(observation)
             let returns = text.contains(where: \.isNewline)
-            guard returns || !Self.editable(focus) else { return nil }
+            guard returns || Self.tabsAway(text) || !Self.editable(focus) else { return nil }
             var reach = keys(returns ? "type text ending in return" : "type keys", at: focus, observation)
             reach.always = Self.tabsAway(text)
             return reach
@@ -174,23 +181,27 @@ public struct SafetyGate: Sendable {
         }
     }
 
-    private func facts(_ hit: ScreenReader.Hit?, _ observation: Observation) -> ControlFacts {
-        ControlFacts(
-            role: hit?.role ?? "", label: hit?.label ?? "", window: hit?.window ?? observation.window ?? "",
-            app: observation.app ?? "")
+    /// What the rules and the model read about `hit`, named after the app whose window it's in.
+    private func facts(_ hit: ScreenReader.Hit?, _ observation: Sight) -> ControlFacts {
+        guard let hit else { return ControlFacts(role: "", label: "", window: "", app: observation.app ?? "") }
+        let own = hit.pid == observation.pid
+        let app = own ? observation.app : NSRunningApplication(processIdentifier: hit.pid)?.localizedName
+        let window = hit.window.isEmpty && own ? observation.window ?? "" : hit.window
+        return ControlFacts(role: hit.role, label: hit.label, window: window, app: app ?? "")
     }
 
-    private static func control(_ control: AppControl, _ number: Int, _ observation: Observation, step: String)
+    private static func control(_ control: AppControl, _ number: Int, _ observation: Sight, step: String)
         -> Reach
     {
         let role = control.secure ? kAXSecureTextFieldSubrole : AppControls.role(named: control.role)
         let facts = ControlFacts(
             role: role, label: control.label ?? "", window: observation.window ?? "", app: observation.app ?? "")
         return Reach(
-            facts: facts, name: control.label ?? "#\(number)", step: "\(step) " + describe(role, control.label ?? ""))
+            facts: facts, name: control.label ?? "#\(number)", step: "\(step) " + describe(role, control.label ?? ""),
+            judged: !(control.label ?? "").isEmpty)
     }
 
-    private func focus(_ observation: Observation) async -> ScreenReader.Hit? {
+    private func focus(_ observation: Sight) async -> ScreenReader.Hit? {
         guard let pid = observation.pid else { return nil }
         return await targets.focus(pid: pid)
     }
@@ -203,7 +214,7 @@ public struct SafetyGate: Sendable {
     }
 
     /// Keys sent where `focus` is: `step` is "press cmd+return" or "type text ending in return".
-    private func keys(_ step: String, at focus: ScreenReader.Hit?, _ observation: Observation) -> Reach {
+    private func keys(_ step: String, at focus: ScreenReader.Hit?, _ observation: Sight) -> Reach {
         let facts = ControlFacts(
             role: focus?.role ?? "", label: focus?.label ?? "", window: focus?.window ?? observation.window ?? "",
             app: observation.app ?? "")
@@ -213,11 +224,11 @@ public struct SafetyGate: Sendable {
         return Reach(facts: facts, name: name, step: step + inside, judged: false)
     }
 
-    /// A tab before a return moves focus first, so the return lands somewhere the gate can't
-    /// read ahead of time: on a Send button, say.
+    /// A tab before a return or a space moves focus first, so the key that presses lands
+    /// somewhere the gate can't read ahead of time: on a Send button, say.
     static func tabsAway(_ text: String) -> Bool {
         guard let tab = text.firstIndex(of: "\t") else { return false }
-        return text[tab...].contains(where: \.isNewline)
+        return text[tab...].contains { $0.isNewline || $0 == " " }
     }
 
     static func label(_ hit: ScreenReader.Hit?) -> String? {
@@ -267,11 +278,11 @@ public struct GatedExecutor: CommandExecutor {
     public var isLive: Bool { inner.isLive }
     public var reachesBehind: Bool { inner.reachesBehind }
 
-    public func prepare(_ observation: Observation) async {
+    public func prepare(_ observation: Sight) async {
         await inner.prepare(observation)
     }
 
-    public func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
+    public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         if case .confirm(let confirmation) = await gate.check(command, on: observation) {
             guard await confirm(confirmation) else { throw AgentError.stopped }
         }

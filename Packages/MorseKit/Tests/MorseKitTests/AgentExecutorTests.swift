@@ -34,16 +34,16 @@ private final class RecordedControls: ControlActing, Sendable {
         self.sets = sets
     }
 
-    func press(_ number: Int, in observation: Observation) async throws -> Bool {
+    func press(_ number: Int, in observation: Sight) async throws -> Bool {
         calls.withLock { $0.append("press #\(number)") }
         return presses
     }
 
-    func focus(_ number: Int, in observation: Observation) async throws {
+    func focus(_ number: Int, in observation: Sight) async throws {
         calls.withLock { $0.append("focus #\(number)") }
     }
 
-    func set(_ number: Int, to text: String, in observation: Observation) async throws -> Bool {
+    func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool {
         calls.withLock { $0.append("set #\(number) \(text)") }
         return sets
     }
@@ -93,9 +93,9 @@ private let password = AppControl(
 private let link = AppControl(
     number: 7, role: "link", label: "Inbox", value: nil, frame: CGRect(x: 10, y: 200, width: 40, height: 10))
 
-private func observation() -> Observation {
-    Observation(
-        app: "Mail", pid: 42, picture: Observation.Picture(jpeg: Data(), geometry: geometry),
+private func observation() -> Sight {
+    Sight(
+        app: "Mail", pid: 42, picture: Sight.Picture(jpeg: Data(), geometry: geometry),
         controls: [field, filled, password, link])
 }
 
@@ -151,6 +151,13 @@ private func observation() -> Observation {
         await #expect(throws: StepRefusal("that point is on a password manager or on Morse: the user does that")) {
             _ = try await executor(input, windows: panel)
                 .perform(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
+        }
+        // So does a menu on top of a control that won't take a press: its click would land there.
+        var menu = FakeWindows()
+        menu.above = [CuaWindowRef(pid: 8, id: 5, bounds: CGRect(x: 0, y: 150, width: 100, height: 100))]
+        await #expect(throws: StepRefusal("#7 doesn't take a press, and another window covers it")) {
+            _ = try await executor(input, controls: RecordedControls(presses: false), windows: menu)
+                .perform(.pressControl(7), on: observation())
         }
         #expect(input.calls.withLock { $0 }.isEmpty)
     }

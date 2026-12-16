@@ -28,7 +28,7 @@ import Testing
 
     @Test("Without a picture the planner is told to use controls and keys")
     func noPicture() {
-        let text = PlannerPrompt.turn(task: "go", observation: Observation(app: nil), steps: [])
+        let text = PlannerPrompt.turn(task: "go", observation: Sight(app: nil), steps: [])
         #expect(text.contains("There is no picture this turn"))
         #expect(text.contains("Working in: an unknown app, in front."))
         #expect(text.contains("No controls of an unknown app could be read."))
@@ -51,7 +51,7 @@ import Testing
         struct Behind: CommandExecutor {
             var isLive: Bool { false }
             var reachesBehind: Bool { true }
-            func perform(_ command: AgentCommand, on observation: Observation) async throws -> String { "" }
+            func perform(_ command: AgentCommand, on observation: Sight) async throws -> String { "" }
         }
         var observation = AgentFixtures.observation
         observation.front = "Terminal"
@@ -63,7 +63,8 @@ import Testing
             text.contains(
                 "Working in: Safari, behind Terminal. Morse acts on Safari in the background without bringing it "
                     + "forward: keys, shortcuts, typing and #N all reach Safari. Pixels in the picture reach Safari "
-                    + "only where it's visible."))
+                    + "only where it's visible, and the picture may not show it at all: then work from its #N "
+                    + "controls, never ask for it to come forward."))
         #expect(!text.contains("go to Terminal"))
     }
 }
