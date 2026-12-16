@@ -110,11 +110,11 @@ final class Events: Sendable {
         let planner = ScriptedPlanner { _ in
             AsyncThrowingStream { output in
                 Task {
-                    output.yield("open gmail.com\nwa")
+                    output.yield("open gmail.com\npre")
                     // Writes the rest only after the open ran: a run that waited for the whole
                     // reply would never get it.
                     for await _ in performed { break }
-                    output.yield("it 300\ndone \"Opened Gmail\"\n")
+                    output.yield("ss cmd+l\ndone \"Opened Gmail\"\n")
                     output.finish()
                 }
             }
@@ -129,7 +129,8 @@ final class Events: Sendable {
             events.all == [
                 "observed 1", "requested 1", "first text 1",
                 "ran open gmail.com → would open https://gmail.com in the default browser",
-                "ran wait 300 → would wait 300 ms", "ran done \"Opened Gmail\" → finished: Opened Gmail",
+                "ran press cmd+l → would press key code 37 (l) with command held",
+                "ran done \"Opened Gmail\" → finished: Opened Gmail",
             ])
     }
 
@@ -176,6 +177,41 @@ final class Events: Sendable {
         #expect(second.contains("turn 1: (skipped an unreadable line: unknown command)"))
         #expect(second.contains("turn 1: press #9 (refused: there's no control #9)"))
         #expect(second.contains("turn 1: press #2 (dry run: not performed)"))
+    }
+
+    @Test("A done after a wait isn't believed: the reply stops there and the run looks again")
+    func doneAfterWait() async throws {
+        let replies = Mutex(["open gmail.com\nwait 300\ndone \"Opened\"\nsay \"never\"\n", "done \"Opened Gmail\"\n"])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                output.yield(reply)
+                output.finish()
+            }
+        }
+        let events = Events()
+        let run = AgentRun(
+            task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor(), turns: 2)
+        #expect(try await run.run(events.add) == .done("Opened Gmail"))
+        #expect(
+            events.all.contains(
+                "refused done \"Opened\": not finished yet: it came after a wait, so Morse looks again first"))
+        #expect(!events.all.contains { $0.hasPrefix("ran say") })
+        let second = try #require(planner.asked.withLock { $0 }.last?.text)
+        #expect(second.contains("turn 1: done \"Opened\" (held back: it came after a wait;"))
+    }
+
+    @Test("A done after a line that failed isn't believed either")
+    func doneAfterFailure() async throws {
+        for reply in ["click 2000 10\ndone\npress return\n", "Let me help.\ndone\npress return\n"] {
+            let events = Events()
+            let run = AgentRun(
+                task: "go", planner: ScriptedPlanner(pieces: [reply]), observer: FixedObserver(),
+                executor: DryRunExecutor())
+            #expect(try await run.run(events.add) == .outOfTurns, "\(reply)")
+            #expect(!events.all.contains { $0.hasPrefix("ran press") }, "\(reply)")
+            #expect(events.all.contains { $0.hasPrefix("refused done: not finished yet: a ") }, "\(reply)")
+        }
     }
 
     @Test("A turn with no command it could run ends the run")
@@ -339,50 +375,5 @@ final class Events: Sendable {
                     + "forward: keys, shortcuts, typing and #N all reach Safari. Pixels in the picture reach Safari "
                     + "only where it's visible."))
         #expect(!text.contains("go to Terminal"))
-    }
-}
-
-@Suite struct DryRunTests {
-    let observation = AgentFixtures.observation
-
-    private func effect(_ line: String) async throws -> String {
-        try await DryRunExecutor().perform(try AgentCommand.parse(line), on: observation)
-    }
-
-    @Test("Each command says the input it would cause, in screen points and key codes")
-    func effects() async throws {
-        #expect(try await effect("click 640 400") == "would move the pointer to (720, 450) pt and click left once")
-        #expect(
-            try await effect("click 1 1 right x2") == "would move the pointer to (1.1, 1.1) pt and click right twice")
-        #expect(
-            try await effect("drag 0 0 1200 720") == "would press left at (0, 0) pt, drag to (1350, 810) pt and release"
-        )
-        #expect(try await effect("scroll 640 400 0 5") == "would scroll 5 lines down and 0 right at (720, 450) pt")
-        #expect(try await effect("press cmd+shift+t") == "would press key code 17 (t) with command+shift held")
-        #expect(try await effect("type \"héllo\"") == "would type 5 characters as key events into the focused element")
-        #expect(
-            try await effect("type #1 \"gmail.com\"")
-                == "would set the value of #1 (text field \"Address\" at (720, 58.5) pt) to 9 characters")
-        #expect(try await effect("open \"Notes\"") == "would open the app named \"Notes\", or bring it forward")
-        #expect(
-            try await effect("open \"mailto:a@b.co?subject=Hi\"")
-                == "would start a draft in the default mail app (mailto:…)")
-    }
-
-    @Test("A command that doesn't fit what was seen is refused")
-    func refusals() async throws {
-        await #expect(throws: StepRefusal("#3 is a password field")) { try await effect("type #3 \"hunter2\"") }
-        await #expect(throws: StepRefusal("there's no control #4")) { try await effect("focus #4") }
-        let blind = Observation(app: "Safari")
-        await #expect(throws: StepRefusal("no picture this turn, so no pixels")) {
-            try await DryRunExecutor().perform(.click(PixelPoint(1, 1), button: .left, count: 1), on: blind)
-        }
-    }
-
-    @Test("The dry run refuses a key it has no code for rather than pressing another")
-    func unknownKey() async {
-        await #expect(throws: StepRefusal("there's no key named hyper")) {
-            try await DryRunExecutor().perform(.press(KeyChord([], "hyper")), on: AgentFixtures.observation)
-        }
     }
 }

@@ -56,7 +56,7 @@ public enum PlannerPrompt {
         scroll X Y DX DY               scroll at a point, in lines; DY > 0 scrolls down
         type "text"                    type into whatever has focus
         press KEY[+KEY]                a key or shortcut: press return, press cmd+l, press shift+tab
-        press #N                       press control N
+        press #N (or click #N)         press control N
         type #N "text"                 put text into field N
         focus #N                       focus control N
         open "App"                     open an app, or bring it forward
