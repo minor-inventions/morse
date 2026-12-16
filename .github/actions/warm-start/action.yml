@@ -1,0 +1,60 @@
+name: Warm start
+description: >-
+  Readies a GitHub-hosted Mac for one stage of scripts/check.sh (tests or build) and restores
+  that stage's newest build from main, so only what changed since then compiles.
+inputs:
+  stage:
+    description: tests or build
+    required: true
+  tools:
+    description: Homebrew tools to install (scripts/ci-setup.sh)
+    default: ""
+outputs:
+  key:
+    description: The key this commit's build saves under (warm.yml)
+    value: ${{ steps.key.outputs.key }}
+  path:
+    description: What the cache holds
+    value: ${{ steps.key.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: scripts/ci-setup.sh $TOOLS
+    # Unchanged files keep the time they had when main's build was saved, so they don't recompile.
+    - shell: bash
+      run: scripts/ci-mtimes.py
+    # One build per Xcode and package pins, the newest first: a pull request restores the build
+    # of main warm.yml saved last (or, after new pins, any with this Xcode) and never saves.
+    - id: key
+      shell: bash
+      env:
+        STAGE: ${{ inputs.stage }}
+        PINS: ${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
+      run: |
+        xcode=$(xcodebuild -version | shasum | cut -c1-12)
+        echo "key=$STAGE-$xcode-$PINS-$GITHUB_SHA" >>"$GITHUB_OUTPUT"
+        echo "pins=$STAGE-$xcode-$PINS-" >>"$GITHUB_OUTPUT"
+        echo "any=$STAGE-$xcode-" >>"$GITHUB_OUTPUT"
+        case $STAGE in
+          tests) path='Packages/MorseKit/.build
+        ~/Library/Caches/org.swift.swiftpm/manifests' ;;
+          build) path='.build/xcode-check-unsigned
+        .build/xcode/SourcePackages' ;;
+          *) echo "warm-start: unknown stage $STAGE" >&2; exit 2 ;;
+        esac
+        { echo "path<<EOF"; echo "$path"; echo EOF; } >>"$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.key.outputs.path }}
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: |
+          ${{ steps.key.outputs.pins }}
+          ${{ steps.key.outputs.any }}
+    # SwiftPM's cached build description names the Metal compiler by a path that changes with
+    # every runner; drop it so it's made again. What was built stays.
+    - if: inputs.stage == 'tests'
+      shell: bash
+      run: find Packages/MorseKit/.build -name '*.xcbuilddata' -prune -exec rm -rf {} + || true

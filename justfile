@@ -46,10 +46,12 @@ resolve: gen
 build: gen
     {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build
 
-# The unsigned check has its own build products and reuses the seeded package cache.
+# The unsigned check has its own build products and reuses the seeded package cache. Nothing
+# reads its index, so it writes none.
 _build-unsigned-check: gen
     {{debug_build}} -derivedDataPath .build/xcode-check-unsigned \
-        -clonedSourcePackagesDirPath {{derived}}/SourcePackages {{xcflags}} build CODE_SIGNING_ALLOWED=NO
+        -clonedSourcePackagesDirPath {{derived}}/SourcePackages {{xcflags}} build CODE_SIGNING_ALLOWED=NO \
+        COMPILER_INDEX_STORE_ENABLE=NO
 
 # Build, then (re)launch the app: on the check host when one answers (docs/check-host.md),
 # else here. `--here` always here. Waits if another worktree holds the app lock

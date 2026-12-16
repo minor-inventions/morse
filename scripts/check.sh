@@ -115,8 +115,11 @@ fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
 if wants tests || wants build; then scripts/seed-packages.sh >/dev/null; fi
 if wants tests; then
+    # CI builds from a cache and never reads the index, so it writes none.
+    index=""
+    [[ ${GITHUB_ACTIONS:-} == true ]] && index=--disable-index-store
     run tests tests_summary '^✘|: error:|^error:|fatal error|Fatal error' \
-        bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions'
+        bash -c "cd Packages/MorseKit && swift test --force-resolved-versions $index"
 fi
 if wants build; then
     run build ok 'error:|warning:|BUILD FAILED' just "$build_recipe"
