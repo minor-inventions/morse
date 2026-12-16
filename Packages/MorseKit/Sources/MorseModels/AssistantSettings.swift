@@ -170,6 +170,11 @@ public final class AssistantSettings {
         saveChoice(cloud.rawValue, for: Keys.cloud)
     }
 
+    /// The ChatGPT account the assistant uses, as the app saved it: for `morse-do`.
+    nonisolated public static func savedChatGPTID(in defaults: UserDefaults) -> UUID? {
+        defaults.string(forKey: Keys.chatGPTID).flatMap(UUID.init(uuidString:))
+    }
+
     private func saveChoice(_ value: Any?, for key: String) {
         defaults.set(value, forKey: key)
         updateSelection()

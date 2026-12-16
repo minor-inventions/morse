@@ -487,6 +487,16 @@ It goes online for these, and nothing else:
   key), one empty request to that provider's address opens the
   connection early. It carries no key, question, screen or cookie, and goes even if you
   then don't ask.
+- `just do`, a developer command for the computer-use agent that's not in the app yet, sends
+  the task, a picture of the whole display (password managers and Morse's own windows left
+  out), the names of the app it works in and the app in front, the controls of the app it
+  works in (their names, values and places; a password field's place only, never its name or
+  contents) and the steps it planned so far to the planner you pick: OpenAI or Anthropic
+  with your API key, or your ChatGPT plan, once per planning turn, only while it runs. It
+  sends nothing when, before or after the picture, the app in front or the one it works in
+  has a password field focused, holds secure typing or is a password manager, or when secure
+  typing is on and Morse can't tell which app holds it. It clicks and types nothing, and
+  keeps only step timings on your Mac.
 - With Codex, the CLI checks your ChatGPT login and lists models. OpenAI gets the
   same question and window context as above. A separate coding request shares
   the brief, notes and selected files when you click Send. The CLI also includes

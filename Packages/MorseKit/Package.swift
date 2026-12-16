@@ -64,6 +64,9 @@ let package = Package(
         .target(name: "MorseOverlay", dependencies: ["MorseCore", "MorseLocator"]),
         // Finds what a mark names on screen: Accessibility, then text read off the picture.
         .target(name: "MorseLocator", dependencies: ["MorseCore"]),
+        // The computer-use agent: the command grammar, the planner's turn, the run, the
+        // dry run. Platform targets only (screen reading, providers), no other feature.
+        .target(name: "MorseDo", dependencies: ["MorseContext", "MorseModels"]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(
             name: "morse-eval",
@@ -79,6 +82,8 @@ let package = Package(
         // The locator benchmark's runner (research/assistant/locator/).
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseLocator"]),
         .executableTarget(name: "morse-must-not-act", dependencies: ["MorseCore", "MorseModels", "MorseAgent"]),
+        // The agent from the command line, dry runs only (`just do`).
+        .executableTarget(name: "morse-do", dependencies: ["MorseDo", "MorseModels"]),
         // Where the assistant's waits went, from the turns file (`just turn-times`).
         .executableTarget(name: "morse-turns", dependencies: ["MorseCore"]),
         .testTarget(
@@ -86,7 +91,7 @@ let package = Package(
             dependencies: [
                 "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert",
                 "MorseKeys", "MorseModels", "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseTurnTaking",
-                "MorseVoice", "MorseAgent", "MorseOverlay", "MorseLocator",
+                "MorseVoice", "MorseAgent", "MorseOverlay", "MorseLocator", "MorseDo",
             ],
             // Recorded clips for the echo canceller (research/own-voice/fixture.py).
             resources: [.copy("Resources/Echo")]),

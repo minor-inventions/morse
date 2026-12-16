@@ -1,0 +1,90 @@
+import Foundation
+import MorseDo
+import MorseModels
+
+// What morse-do prints. Kept out of main.swift: Swift treats functions there as part of the
+// top-level code, which the run's report callback can't capture.
+
+func fail(_ message: String, code: Int32 = 2) -> Never {
+    FileHandle.standardError.write(Data((printable(message) + "\n").utf8))
+    exit(code)
+}
+
+/// Unbuffered, so each line shows as it happens, even through a pipe.
+func show(_ line: String) {
+    FileHandle.standardOutput.write(Data((printable(line) + "\n").utf8))
+}
+
+/// Model and screen text as the terminal will show it: control characters (escape codes
+/// that could move the cursor or set the clipboard) become `?`.
+func printable(_ text: String) -> String {
+    String(
+        String.UnicodeScalarView(
+            text.unicodeScalars.map { $0.properties.generalCategory == .control ? "?" : $0 }))
+}
+
+func ms(_ value: Int) -> String {
+    "+\(value) ms".padding(toLength: 10, withPad: " ", startingAt: 0)
+}
+
+/// Moments worth a summary line, in milliseconds after the start.
+final class Marks: @unchecked Sendable {
+    // @unchecked: written only from the run's report callback, which is called in order on one task.
+    var observe: [Int] = []
+    var request: Int?
+    var firstText: Int?
+    var firstCommand: Int?
+    var last = 0
+}
+
+/// Runs the request, printing each event as it comes; the marks for the summary.
+func execute(_ run: AgentRun) async -> Marks {
+    let marks = Marks()
+    let indent = String(repeating: " ", count: 10)
+    do {
+        let ending = try await run.run { event in
+            switch event {
+            case .observed(let seen, let turn, _, let took):
+                marks.observe.append(took)
+                var parts = [seen.app ?? "no app"]
+                if let size = seen.geometry?.pixels { parts.append("\(Int(size.width))×\(Int(size.height)) frame") }
+                parts.append("\(seen.controls.count) controls")
+                show("turn \(turn) · looked in \(took) ms: \(parts.joined(separator: ", "))")
+                if !seen.gaps.isEmpty { show("  missing: \(seen.gaps.joined(separator: "; "))") }
+            case .requested(_, let at):
+                if marks.request == nil { marks.request = at }
+                show("  \(ms(at))asked the planner")
+            case .firstText(_, let at):
+                if marks.firstText == nil { marks.firstText = at }
+                show("  \(ms(at))first text")
+            case .ran(_, let line, let effect, let at):
+                if marks.firstCommand == nil { marks.firstCommand = at }
+                marks.last = at
+                show("  \(ms(at))\(line)")
+                show("  \(indent)→ \(effect)")
+            case .refused(_, let line, let refusal, let at):
+                marks.last = at
+                show("  \(ms(at))\(line)")
+                show("  \(indent)✗ refused: \(refusal.reason)")
+            case .unreadable(let line, let error, let at):
+                show("  \(ms(at))\(line)")
+                show("  \(indent)✗ not a command: \(error.reason)")
+            case .replyEnded(_, let at):
+                marks.last = at
+                show("  \(ms(at))reply ended")
+            }
+        }
+        switch ending {
+        case .done: show("done.")
+        case .outOfTurns:
+            show(
+                "stopped after \(run.turns) turn\(run.turns == 1 ? "" : "s") without done (a live run would look again)."
+            )
+        }
+    } catch let error as AssistantError {
+        fail("The planner failed: \(error.spoken(provider: run.planner.provider))", code: 1)
+    } catch {
+        fail("Stopped: \(error)", code: 1)
+    }
+    return marks
+}

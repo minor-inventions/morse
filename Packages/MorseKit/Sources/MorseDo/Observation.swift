@@ -1,0 +1,72 @@
+import Foundation
+import MorseContext
+
+/// What the agent saw before one planning turn: the newest frame of the whole display and
+/// the target app's controls. In memory for the turn only; never logged.
+public struct Observation: Sendable {
+    /// The app the agent works in, by name.
+    public var app: String?
+    /// The app in front, when it isn't `app`: keys and typing go to it, not to `app`.
+    public var front: String?
+    /// The display's picture, or nil when Morse may not capture it.
+    public var picture: Picture?
+    public var controls: [AppControl]
+    /// Why something is missing, for the person running it: "no Screen Recording".
+    public var gaps: [String]
+
+    /// A JPEG of the display and how its pixels map to the screen: one, so they never disagree.
+    public struct Picture: Sendable, Equatable {
+        public var jpeg: Data
+        public var geometry: FrameGeometry
+
+        public init(jpeg: Data, geometry: FrameGeometry) {
+            self.jpeg = jpeg
+            self.geometry = geometry
+        }
+    }
+
+    public init(
+        app: String?, front: String? = nil, picture: Picture? = nil, controls: [AppControl] = [],
+        gaps: [String] = []
+    ) {
+        self.app = app
+        self.front = front
+        self.picture = picture
+        self.controls = controls
+        self.gaps = gaps
+    }
+
+    public var frame: Data? { picture?.jpeg }
+    public var geometry: FrameGeometry? { picture?.geometry }
+
+    public func control(_ number: Int) -> AppControl? {
+        controls.first { $0.number == number }
+    }
+}
+
+/// Looks at the screen before each planning turn.
+public protocol Observer: Sendable {
+    func observe() async throws -> Observation
+}
+
+public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
+    /// A password field or password manager is in front: nothing is looked at or sent.
+    case privateScreen
+    /// The planner wrote nothing the agent could run.
+    case nothingPlanned
+    /// One reply ran past `AgentRun.mostLines` or `AgentRun.mostText`.
+    case runaway
+    /// The app it was asked to work in isn't running.
+    case noApp(String)
+
+    public var description: String {
+        switch self {
+        case .privateScreen:
+            "A password is in front, or secure typing is on (as with Terminal's Secure Keyboard Entry), "
+                + "so Morse didn't look at the screen or send anything."
+        case .nothingPlanned: "The planner wrote no command Morse could run."
+        case .runaway: "The planner's reply ran past what one turn may hold, so Morse stopped it."
+        case .noApp(let name): "No running app is named \(name), so Morse didn't look or send anything."
+        }
+    }
+}
