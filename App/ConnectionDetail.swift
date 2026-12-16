@@ -86,7 +86,6 @@ struct ConnectionDetail: View {
             switch change {
             case .replace, .remove: keyUses
             case .server: settings.usedFor(item)
-            case .disconnect: uses
             }
         let scope = affected.isEmpty ? "" : "Affects " + affected.joined(separator: ", ") + ". "
         switch change {
