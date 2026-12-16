@@ -1,7 +1,7 @@
 import Foundation
 import MorseCore
 import MorseModels
-import Observation
+import Sight
 
 /// One spoken request carried out on the Mac, as the app shows it: the run's steps, the
 /// countdown before a step that could send, delete or pay, and the ways to stop it (Esc
@@ -107,7 +107,7 @@ public final class AgentSession {
         let (events, sink) = AsyncStream<AgentRun.Event>.makeStream()
         work = Task { [weak self] in
             let reader = Task { @MainActor [weak self] in
-                var observation: Observation?
+                var observation: Sight?
                 for await event in events {
                     guard let self, current == id else { continue }
                     switch event {
@@ -236,7 +236,7 @@ public final class AgentSession {
 /// A step as the user reads it in the pill: never coordinates, and only as much of what's
 /// typed as fits.
 public enum StepWords {
-    public static func describe(_ command: AgentCommand, _ observation: Observation?) -> String {
+    public static func describe(_ command: AgentCommand, _ observation: Sight?) -> String {
         switch command {
         case .open(.web(let url)): "Opening \(url.host ?? "the page")"
         case .open(.mail): "Starting an email"

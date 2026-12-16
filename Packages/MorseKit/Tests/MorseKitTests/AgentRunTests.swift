@@ -34,16 +34,16 @@ final class ScriptedPlanner: Planner {
 }
 
 final class FixedObserver: Observer {
-    let observation: Observation
+    let observation: Sight
     let refuse: Bool
     let looks = Mutex(0)
 
-    init(_ observation: Observation = AgentFixtures.observation, refuse: Bool = false) {
+    init(_ observation: Sight = AgentFixtures.observation, refuse: Bool = false) {
         self.observation = observation
         self.refuse = refuse
     }
 
-    func observe() async throws -> Observation {
+    func observe() async throws -> Sight {
         looks.withLock { $0 += 1 }
         if refuse { throw AgentError.privateScreen }
         return observation
@@ -55,7 +55,7 @@ struct WatchedExecutor: CommandExecutor {
     let performed: @Sendable (AgentCommand) -> Void
     var isLive: Bool { false }
 
-    func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
+    func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         defer { performed(command) }
         return try await DryRunExecutor().perform(command, on: observation)
     }
@@ -64,8 +64,8 @@ struct WatchedExecutor: CommandExecutor {
 enum AgentFixtures {
     static let geometry = FrameGeometry(
         pixels: CGSize(width: 1280, height: 800), display: CGRect(x: 0, y: 0, width: 1440, height: 900))
-    static let observation = Observation(
-        app: "Safari", picture: Observation.Picture(jpeg: Data([1, 2, 3]), geometry: geometry),
+    static let observation = Sight(
+        app: "Safari", picture: Sight.Picture(jpeg: Data([1, 2, 3]), geometry: geometry),
         controls: [
             AppControl(
                 number: 1, role: "text field", label: "Address", value: "apple.com",
@@ -190,12 +190,12 @@ final class Events: Sendable {
     func follows() async throws {
         final class Following: Observer {
             let opened = Mutex<[OpenTarget]>([])
-            func observe() async throws -> Observation { AgentFixtures.observation }
+            func observe() async throws -> Sight { AgentFixtures.observation }
             func follow(_ target: OpenTarget) async { opened.withLock { $0.append(target) } }
         }
         struct Live: CommandExecutor {
             var isLive: Bool { true }
-            func perform(_ command: AgentCommand, on observation: Observation) async throws -> String { "" }
+            func perform(_ command: AgentCommand, on observation: Sight) async throws -> String { "" }
         }
         let cases: [(any CommandExecutor, Int)] = [(Live(), 1), (DryRunExecutor(), 0)]
         for (executor, follows) in cases {
@@ -213,7 +213,7 @@ final class Events: Sendable {
         final class Live: CommandExecutor {
             let ran = Mutex<[String]>([])
             var isLive: Bool { true }
-            func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
+            func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
                 ran.withLock { $0.append(command.verb) }
                 return ""
             }
@@ -291,6 +291,21 @@ final class Events: Sendable {
             task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor(), turns: 3)
         #expect(try await run.run { _ in } == .done(nil))
         #expect(planner.asked.withLock { $0 }.count == 2)
+    }
+
+    @Test("An empty reply after steps that were only refused isn't a finish")
+    func emptyAfterRefused() async throws {
+        let replies = Mutex(["click 2000 10\n", ""])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                if !reply.isEmpty { output.yield(reply) }
+                output.finish()
+            }
+        }
+        let run = AgentRun(
+            task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor(), turns: 3)
+        await #expect(throws: AgentError.nothingPlanned) { try await run.run { _ in } }
     }
 
     @Test("With a password in front nothing is asked")

@@ -38,11 +38,11 @@ public struct MacExecutor: CommandExecutor {
     public var isLive: Bool { true }
     public var reachesBehind: Bool { input.reachesBehind }
 
-    public func prepare(_ observation: Observation) async {
+    public func prepare(_ observation: Sight) async {
         await input.prepare(pid: observation.pid)
     }
 
-    public func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
+    public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         switch command {
         case .move(let pixel):
             let point = try place(pixel, observation)
@@ -79,7 +79,7 @@ public struct MacExecutor: CommandExecutor {
             // Some controls (many web links) don't take AXPress: click their middle instead,
             // when that's where the app's own window is, not one covering it.
             let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
-            guard let window = windows.window(at: middle), window.pid == observation.pid, !window.isPrivate else {
+            guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else {
                 throw StepRefusal("#\(number) doesn't take a press, and another window covers it")
             }
             try await input.click(at: middle, button: .left, count: 1)
@@ -126,19 +126,24 @@ public struct MacExecutor: CommandExecutor {
     /// The screen point under `pixel`, refused where there's no window to take it or on a
     /// window Morse never acts on. Drive's real input lands on whatever is on top there (a
     /// menu, the Dock); Background's goes to the ordinary window under it.
-    private func place(_ pixel: PixelPoint, _ observation: Observation) throws -> CGPoint {
+    private func place(_ pixel: PixelPoint, _ observation: Sight) throws -> CGPoint {
         let point = try Self.point(pixel, observation)
-        let window = input.reachesBehind ? windows.window(at: point) : windows.topmost(at: point)
-        guard let window else { throw StepRefusal("there's no window at that point") }
+        guard let window = window(at: point) else { throw StepRefusal("there's no window at that point") }
         if window.isPrivate {
             throw StepRefusal("that point is on a password manager or on Morse: the user does that")
         }
         return point
     }
 
+    /// The window that takes a click at `point`: in Drive mode the one on top; Background
+    /// clicks reach the app's own window behind others.
+    private func window(at point: CGPoint) -> CuaWindowRef? {
+        input.reachesBehind ? windows.window(at: point) : windows.topmost(at: point)
+    }
+
     /// The app keys go to, checked right before they're sent: never into a password field,
     /// and in Drive mode, where keys go to the app in front, only while that's the app worked in.
-    private func keys(_ observation: Observation) async throws -> Int32 {
+    private func keys(_ observation: Sight) async throws -> Int32 {
         guard let pid = observation.pid else { throw StepRefusal("no app to send keys to") }
         if !input.reachesBehind, await front() != pid {
             throw StepRefusal("in Drive mode keys go to the app in front, and \(observation.app ?? "this app") isn't")
@@ -149,13 +154,13 @@ public struct MacExecutor: CommandExecutor {
         return pid
     }
 
-    static func point(_ pixel: PixelPoint, _ observation: Observation) throws -> CGPoint {
+    static func point(_ pixel: PixelPoint, _ observation: Sight) throws -> CGPoint {
         guard let geometry = observation.geometry else { throw StepRefusal("no picture this turn, so no pixels") }
         guard let point = geometry.point(pixel) else { throw StepRefusal("that point is outside the picture") }
         return point
     }
 
-    static func control(_ number: Int, _ observation: Observation) throws -> AppControl {
+    static func control(_ number: Int, _ observation: Sight) throws -> AppControl {
         guard let control = observation.control(number) else { throw StepRefusal("there's no control #\(number)") }
         return control
     }
@@ -168,10 +173,10 @@ public struct MacExecutor: CommandExecutor {
 /// Acts on `#N` controls.
 public protocol ControlActing: Sendable {
     /// False when the control doesn't take a press; throws when it can't be found.
-    func press(_ number: Int, in observation: Observation) async throws -> Bool
-    func focus(_ number: Int, in observation: Observation) async throws
+    func press(_ number: Int, in observation: Sight) async throws -> Bool
+    func focus(_ number: Int, in observation: Sight) async throws
     /// False when the field doesn't take a value, or didn't keep it.
-    func set(_ number: Int, to text: String, in observation: Observation) async throws -> Bool
+    func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool
 }
 
 /// Through Accessibility, on the handle read with the controls: never a control found again
@@ -179,7 +184,7 @@ public protocol ControlActing: Sendable {
 public struct AccessibilityControls: ControlActing {
     public init() {}
 
-    public func press(_ number: Int, in observation: Observation) async throws -> Bool {
+    public func press(_ number: Int, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
         let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
         if result == .actionUnsupported { return false }
@@ -187,13 +192,13 @@ public struct AccessibilityControls: ControlActing {
         return true
     }
 
-    public func focus(_ number: Int, in observation: Observation) async throws {
+    public func focus(_ number: Int, in observation: Sight) async throws {
         let element = try handle(number, observation)
         guard AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success
         else { throw StepRefusal("#\(number) can't take focus") }
     }
 
-    public func set(_ number: Int, to text: String, in observation: Observation) async throws -> Bool {
+    public func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
         guard AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString) == .success
         else { return false }
@@ -201,7 +206,7 @@ public struct AccessibilityControls: ControlActing {
             == text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func handle(_ number: Int, _ observation: Observation) throws -> AXUIElement {
+    private func handle(_ number: Int, _ observation: Sight) throws -> AXUIElement {
         guard let control = observation.control(number), let handles = observation.handles,
             handles.pid == observation.pid, let element = handles.element(number)
         else {

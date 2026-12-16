@@ -34,7 +34,7 @@ public struct AgentRun: Sendable {
 
     /// What happened, as it happens. `at` and `took` are milliseconds, `at` after the run started.
     public enum Event: Sendable {
-        case observed(Observation, turn: Int, at: Int, took: Int)
+        case observed(Sight, turn: Int, at: Int, took: Int)
         case requested(turn: Int, at: Int)
         case firstText(turn: Int, at: Int)
         case ran(AgentCommand, line: String, effect: String, at: Int)
@@ -179,7 +179,7 @@ public struct AgentRun: Sendable {
         }
 
         /// Runs one line.
-        mutating func handle(_ line: PlannedLine, on observation: Observation, tally: inout Tally) async throws
+        mutating func handle(_ line: PlannedLine, on observation: Sight, tally: inout Tally) async throws
             -> Outcome
         {
             try Task.checkCancellation()

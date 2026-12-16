@@ -2,8 +2,9 @@ import Foundation
 import MorseContext
 
 /// What the agent saw before one planning turn: the newest frame of the whole display and
-/// the target app's controls. In memory for the turn only; never logged.
-public struct Observation: Sendable {
+/// the target app's controls. In memory for the turn only; never logged. Not called
+/// `Observation`: that would hide the module `@Observable` expands to.
+public struct Sight: Sendable {
     /// The app the agent works in, by name.
     public var app: String?
     /// Its process, where Background mode sends keys and typing.
@@ -55,7 +56,7 @@ public struct Observation: Sendable {
 
 /// Looks at the screen before each planning turn.
 public protocol Observer: Sendable {
-    func observe() async throws -> Observation
+    func observe() async throws -> Sight
     /// After an `open` ran: later looks are at the app it opened in, in front or not.
     func follow(_ target: OpenTarget) async
 }

@@ -19,14 +19,14 @@ import Testing
 
 private let send = AppControl(
     number: 3, role: "button", label: "Send", value: nil, frame: CGRect(x: 10, y: 10, width: 60, height: 20))
-private let seen = Observation(
-    app: "Mail", picture: Observation.Picture(jpeg: Data(), geometry: AgentFixtures.geometry), controls: [send])
+private let seen = Sight(
+    app: "Mail", picture: Sight.Picture(jpeg: Data(), geometry: AgentFixtures.geometry), controls: [send])
 
 private final class Ran: CommandExecutor, Sendable {
     let lines = Mutex<[String]>([])
     var isLive: Bool { true }
 
-    func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
+    func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         lines.withLock { $0.append(command.verb) }
         return "ran"
     }

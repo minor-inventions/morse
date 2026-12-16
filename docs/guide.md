@@ -274,9 +274,10 @@ Screen Recording. Building from source? Run `just prepare-cua` first, or use Dri
 **Decision model.** Settings → Assistant → **Decision model** (None or OpenAI, using the OpenAI
 API key saved under Providers) answers the checks Morse's rules can't settle while it acts. It
 can add a countdown, never take one away; when it refuses, takes over 3 seconds or answers
-badly, the step counts down. With None, a step the rules can't judge (a key like Return, a
-typed return, a point Accessibility can't read) counts down. `just decide-eval` scores the rules
-and the model on a labelled set (`evals/decisions/`).
+badly, the step counts down. With None, a step the rules can't judge (a key like Return or a
+letter outside a text field, a typed return, a point or control without a name Accessibility
+can read) counts down. `just decide-eval` scores the rules and the model on a labelled set
+(`evals/decisions/`).
 
 ## Privacy
 

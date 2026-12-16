@@ -20,8 +20,8 @@ per-step target check but the safety gate before every step that could commit: w
 under the point in the window that gets the click (or focused, for keys) goes to Morse's
 risk rules, then to the decision model the user chose, and a send, delete or payment waits
 on a countdown the user can stop; so does a step the model was asked about and didn't
-answer, and with no model, any step the rules can't clear (keys, a typed return, a point
-they can't read). Nothing lands on, or is read from, a password manager's or Morse's window. A lost
+answer, and with no model, any step the rules can't clear (keys, typing outside a text field,
+a typed return, a point or control without a name they can read). Nothing lands on, or is read from, a password manager's or Morse's window. A lost
 answer from the driver after input ends the run: the input may have landed, so it's never
 resent. Drive mode, opt-in, posts real input itself instead, and sends keys only while the
 app worked in is in front.
