@@ -17,61 +17,24 @@ import Testing
         return nil
     }
 
-    func pause(of action: DictationEnd.Action) -> Int? {
-        if case .check(let pause, _) = action { pause } else { nil }
-    }
-
-    @Test("Talk, then 2 s of quiet: it's over, 2 s after the last word, and a sentence isn't checked for \"done\"")
+    @Test("Talk, then 2 s of quiet: it's over, 2 s after the last word")
     func pauseEnds() throws {
         var end = DictationEnd(started: 0)
         #expect(feed(&end, loud: true, from: 0, to: 3) == nil)
-        // 2.7 s of speech in one breath: too long to be "done" alone, so no check.
         let (action, at) = try #require(feed(&end, loud: false, from: 3, to: 6))
         #expect(action == .finish)
         #expect(abs(at - 5.0) < 0.05)
     }
 
-    @Test(
-        "\"Done\" on its own after a gap, then a short pause, ends it without waiting the 2 s",
-        arguments: ["done", "Done.", "done!"])
-    func doneEnds(word: String) throws {
-        var end = DictationEnd(started: 0)
-        _ = feed(&end, loud: true, from: 0, to: 2)  // "Send it to Bob."
-        _ = feed(&end, loud: false, from: 2, to: 2.5)  // a breath
-        _ = feed(&end, loud: true, from: 2.5, to: 2.9)  // "done"
-        let (check, at) = try #require(feed(&end, loud: false, from: 2.9, to: 4))
-        let pause = try #require(pause(of: check)); guard case .check(_, let seconds) = check else { return }
-        #expect(abs(at - 3.6) < 0.05)
-        // Only "done" is transcribed: the burst since the breath, with a margin.
-        #expect(seconds > 1.0 && seconds < 1.4)
-        #expect(end.said(word, pause: pause) == .finish)
-    }
-
-    @Test("\"The build is done\" said in one breath doesn't end it early; the 2 s pause does")
-    func doneInASentence() throws {
-        var end = DictationEnd(started: 0)
-        _ = feed(&end, loud: true, from: 0, to: 0.9)  // a short sentence: "build's done"
-        let (check, _) = try #require(feed(&end, loud: false, from: 0.9, to: 2))
-        let pause = try #require(pause(of: check))
-        // The model hears the whole burst, not only "done": it doesn't end.
-        #expect(end.said("Build's done.", pause: pause) == nil)
-        let (action, at) = try #require(feed(&end, loud: false, from: 1.6, to: 4))
-        #expect(action == .finish)
-        #expect(abs(at - 2.9) < 0.05)
-    }
-
-    @Test("A thinking pause shorter than 2 s doesn't end it, and a late answer about it is ignored")
+    @Test("A thinking pause shorter than 2 s doesn't end it")
     func shortPauseContinues() throws {
         var end = DictationEnd(started: 0)
         _ = feed(&end, loud: true, from: 0, to: 1)
-        let (check, _) = try #require(feed(&end, loud: false, from: 1, to: 2.5))
-        #expect(pause(of: check) == 1)
-        #expect(feed(&end, loud: false, from: 1.8, to: 2.9) == nil)  // 1.9 s of quiet
+        #expect(feed(&end, loud: false, from: 1, to: 2.9) == nil)  // 1.9 s of quiet
         #expect(feed(&end, loud: true, from: 2.9, to: 4) == nil)  // talking again
-        // "done" said before the pause: the answer comes too late to count.
-        #expect(end.said("done", pause: 1) == nil)
-        let (next, _) = try #require(feed(&end, loud: false, from: 4, to: 5))
-        #expect(pause(of: next) == 2)
+        let (action, at) = try #require(feed(&end, loud: false, from: 4, to: 7))
+        #expect(action == .finish)
+        #expect(abs(at - 6) < 0.05)
     }
 
     @Test("Saying nothing after the start gives up after 4 s, not 2")

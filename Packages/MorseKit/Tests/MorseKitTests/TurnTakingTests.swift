@@ -17,8 +17,7 @@ import Testing
     func feed(_ end: inout DictationEnd, loud: Bool, from: Double, to: Double) -> (DictationEnd.Action, Double)? {
         for tenth in Int((from * 10).rounded()) + 1...Int((to * 10).rounded()) {
             let time = Double(tenth) / 10
-            // A peek is tested on its own.
-            if let action = end.heard(loudness: loud ? 0.1 : 0.001, at: time), action != .peek { return (action, time) }
+            if let action = end.heard(loudness: loud ? 0.1 : 0.001, at: time) { return (action, time) }
         }
         return nil
     }
@@ -51,8 +50,7 @@ import Testing
         var end = DictationEnd(started: 0, background: 0.001, judging: true)
         _ = feed(&end, loud: true, from: 0, to: 2)
         for tenth in 21...24 {
-            let action = end.heard(loudness: 0.006, at: Double(tenth) / 10)
-            #expect(action == nil || action == .peek)
+            #expect(end.heard(loudness: 0.006, at: Double(tenth) / 10) == nil)
         }
         let (judge, at) = try #require(feed(&end, loud: false, from: 2.4, to: 3))
         #expect(judgedPause(judge) != nil)
@@ -128,19 +126,6 @@ import Testing
         }
         #expect(!actions.contains { if case .judge = $0 { true } else { false } })
         #expect(actions.last == .finish)
-    }
-
-    @Test("After a second of talking it peeks once, so looking can start before the end; only when judging")
-    func peekOnce() {
-        var end = DictationEnd(started: 0, judging: true)
-        var peeks: [Double] = []
-        for tenth in 4...40 where end.heard(loudness: 0.1, at: Double(tenth) / 10) == .peek {
-            peeks.append(Double(tenth) / 10)
-        }
-        #expect(peeks.count == 1)
-        #expect(peeks.first.map { abs($0 - 1.4) < 0.05 } == true)  // a second after the first word, to the slice
-        var plain = DictationEnd(started: 0)
-        #expect((4...40).allSatisfy { plain.heard(loudness: 0.1, at: Double($0) / 10) == nil })
     }
 }
 

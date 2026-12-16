@@ -33,9 +33,7 @@ extension AppModel {
                 switch action {
                 case .finish: return endOnPause()
                 case .judge(let pause, let seconds): judge(pause: pause, seconds: seconds)
-                // "Done" doesn't end a question; the screen read and warm-up
-                // already started at the key.
-                case .check, .peek, nil: break
+                case nil: break
                 }
             }
         }

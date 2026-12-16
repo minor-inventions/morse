@@ -60,7 +60,7 @@ import Testing
 @Suite struct DictationEndingTests {
     func feed(_ end: inout DictationEnd, loud: Bool, from: Double, to: Double) -> DictationEnd.Action? {
         for tenth in Int((from * 10).rounded()) + 1...Int((to * 10).rounded()) {
-            if let action = end.heard(loudness: loud ? 0.1 : 0.001, at: Double(tenth) / 10), action != .peek {
+            if let action = end.heard(loudness: loud ? 0.1 : 0.001, at: Double(tenth) / 10) {
                 if case .judge = action { continue }
                 return action
             }

@@ -9,7 +9,7 @@ import MorseTurnTaking
 
 /// How the turn decides it's over.
 struct Ending: Hashable, CustomStringConvertible {
-    /// Nil: today's rule (a 2 s pause, or "done").
+    /// Nil: today's rule (a 2 s pause).
     var threshold: Float?
     var finishedPause = DictationEnd.quickPause
     /// Also require the transcript made in the pause not to stop on "and", "um", "to" (`OpenEnd`).
@@ -37,7 +37,6 @@ struct Listened {
     var start: Double
     var lastSpeech: Double
     var end: Double
-    var peek: Double?
     /// Start of the pause the end came in, for transcribing ahead: when it was 0.2 s old.
     var pauseJudged: Double?
     /// How many times the model was asked.
@@ -148,8 +147,6 @@ func listen(_ samples: [Float], start: Int, key: String, ending: Ending, judge: 
             result.lastSpeech = end.lastSpeech ?? started
             result.ending = end.ending
             return result
-        case .peek:
-            result.peek = result.peek ?? time
         case .judge(let pause, let seconds):
             guard let judge, let threshold = ending.threshold else { break }
             let from = max(recordingStart, index - Int(seconds * Double(rate)))
@@ -166,7 +163,7 @@ func listen(_ samples: [Float], start: Int, key: String, ending: Ending, judge: 
             }
             result.pauseJudged = time
             pending = (pause, p >= threshold, time + took)
-        case .check, nil:
+        case nil:
             break
         }
         index += step

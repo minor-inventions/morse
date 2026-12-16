@@ -48,7 +48,7 @@ enum Change: Int, CaseIterable, CustomStringConvertible {
         case .today: "Today"
         case .model: "+ end-of-turn model"
         case .ahead: "+ transcript made in the pause"
-        case .early: "+ look and warm up once \"ask\" is heard"
+        case .early: "+ look and warm up at the key"
         case .clause: "+ speak the first clause"
         case .speculative: "+ send at the judged pause (speculative)"
         }
@@ -103,11 +103,6 @@ func turns(voices: [String]) async throws {
                     + [Float](repeating: 0, count: Int(Pipeline.pausePadding * Double(rate))))
             aheadReady = judged + took
         }
-        var peekReady: Double?
-        if let peek = quick.peek {
-            let (_, took) = try await transcribe(cut(recordingStart, Int(peek * Double(rate))))
-            peekReady = peek + took
-        }
         for change in Change.allCases {
             let heard = change == .today ? today : quick
             var s = Stages()
@@ -119,7 +114,7 @@ func turns(voices: [String]) async throws {
             }
             s.routed = s.transcribed
             let early = change.rawValue >= Change.early.rawValue
-            let lookStart = early ? min(peekReady ?? s.routed, aheadReady ?? s.routed) : s.routed
+            let lookStart = early ? heard.start : s.routed
             s.screen = lookStart + screenRead
             s.sent = max(s.routed, s.screen)
             if change == .speculative, let judged = heard.judgedFinished, let aheadReady {
