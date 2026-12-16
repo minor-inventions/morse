@@ -17,9 +17,18 @@ default:
 
 # Once per clone: run `just check` before every push (.githooks/pre-push). Covers every
 # worktree of the clone, since they share one git config.
-setup:
+# `just setup --unsigned` on a clone without Savi's Apple Development identity: the hook
+# then runs `just check --unsigned` (ADR 0079). A plain `just setup` goes back to signed.
+setup *flags:
+    #!/usr/bin/env bash
+    set -euo pipefail
     git config core.hooksPath .githooks
-    @echo "pre-push hook on: every git push runs just check first (on your check host if you set one up: just check-host-setup)."
+    case "{{flags}}" in
+        "") git config --unset morse.unsignedPush || true; check="just check" ;;
+        --unsigned) git config morse.unsignedPush true; check="just check --unsigned" ;;
+        *) echo "setup: unknown option {{flags}} (options: --unsigned)" >&2; exit 2 ;;
+    esac
+    echo "pre-push hook on: every git push runs $check first (on your check host if you set one up: just check-host-setup)."
 
 # Once per Mac: run `just check` on another Mac of yours over SSH, so this one stays usable.
 # Checks the host has what a check needs and prints what to fix; `off` stops using one.
