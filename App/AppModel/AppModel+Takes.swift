@@ -15,8 +15,8 @@ extension TakePrivacy {
 }
 
 extension AppModel {
-    /// A take's own context, route, timing and privacy flags, kept on release: what
-    /// finishes a dictation reads these, never the model's, which a switch can change.
+    /// A take's context, route, timing and privacy flags as they were on release: what
+    /// finishes a dictation reads these, never the model's live ones.
     @MainActor
     final class ReleasedTake {
         let id: Int
@@ -83,8 +83,6 @@ extension AppModel {
                 await transcribe(recording)
             }
             takes.remove(job.id)
-            prepareQuestionIfNeeded()
-            processNext()
         }
     }
 

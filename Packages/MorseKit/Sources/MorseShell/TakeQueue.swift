@@ -1,5 +1,4 @@
 import MorseContext
-import MorseCore
 
 /// One privacy decision shared by the recording, any early question and the
 /// released job. Leaving a password field or switching routes can't undo it.

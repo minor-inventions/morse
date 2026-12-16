@@ -1,7 +1,6 @@
 import MorseContext
 import MorseCore
 import MorseInsert
-import MorsePipeline
 import MorseShell
 import Testing
 
@@ -67,7 +66,11 @@ import Testing
         #expect(takes.next() == nil)
         takes.supply("first", for: 1)
         takes.supply("duplicate", for: 1)
+        #expect(!takes.awaitingAudio(1))
         #expect(takes.next() == "first")
+        // Processing: a repeated callback can't hand it back.
+        #expect(!takes.awaitingAudio(1))
+        takes.supply("again", for: 1)
         #expect(takes.next() == nil)
         #expect(takes.begin() == nil)
         takes.remove(1)
@@ -83,5 +86,13 @@ import Testing
         #expect(takes.isEmpty)
         #expect(takes.begin() == 3)
         #expect(!takes.remove(2))
+
+        // The mic fails after the key came up: the take is dropped before its audio arrives.
+        takes.release(3)
+        #expect(takes.remove(3))
+        takes.supply("failed", for: 3)
+        #expect(takes.isEmpty)
+        #expect(takes.next() == nil)
+        #expect(takes.begin() == 4)
     }
 }
