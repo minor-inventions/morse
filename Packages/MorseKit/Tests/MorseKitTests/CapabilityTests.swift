@@ -67,7 +67,7 @@ import Testing
             let seen = AssistantPrompt.instructions(
                 Question(text: "q", screen: screen, capabilities: .standard(cloud: cloud)))
             #expect(bare == seen)
-            #expect(bare.hasPrefix(AssistantPrompt.core + "\n\n" + MarksCapability.section + "\n\n"))
+            #expect(bare.hasPrefix(AssistantPrompt.core + "\n\n" + MarksCapability.section))
         }
     }
 

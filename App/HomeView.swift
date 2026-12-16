@@ -118,7 +118,7 @@ struct HomeView: View {
         // Dictionary is a page of this window: coming back here reads the file again.
         .task { hasOwnWords = !AppDefaults.dictionary.words.load().entries.isEmpty }
         .task(id: model.assistant.pausedSelection) {
-            guard scope == .questions, !AppDefaults.snapshotting, let choice = model.assistant.pausedSelection else {
+            guard scope == .questions, !AppDefaults.snapshotting, model.assistant.pausedSelection != nil else {
                 return
             }
             await model.library.refresh()
