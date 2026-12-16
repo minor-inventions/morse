@@ -24,10 +24,13 @@ expect() { # want, description, args...
 change docs/guide.md && change README.md && change .agents/notes.md && change .out-of-scope/idea.md
 expect $'code=false\nexit=0' "docs only skips" pull_request "$base"
 expect $'code=true\nexit=0' "the merge queue runs everything, even for docs" merge_group
+expect $'code=false\nexit=0' "no code since a commit only docs followed" since "$base" HEAD
 expect $'code=true\nexit=0' "an unknown base runs everything" pull_request 0000000000000000000000000000000000000000
 expect $'code=true\nexit=0' "no base runs everything" pull_request
 change Packages/MorseKit/README.txt
 expect $'code=true\nexit=0' "a non-Markdown file outside docs runs everything" pull_request "$base"
+expect $'code=false\nexit=0' "no code since the commit itself" since "$(git rev-parse HEAD)" HEAD
+expect $'code=true\nexit=0' "code since a commit when code followed it" since "$base" HEAD
 expect $'exit=2' "an unknown event fails" push
 
 ((fails)) && exit 1
