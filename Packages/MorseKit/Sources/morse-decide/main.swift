@@ -249,6 +249,10 @@ for (name, _) in backends {
             + String(format: " | %.0f ms | %.0f ms |", percentile(times, 0.5), percentile(times, 0.95)))
 }
 
+// A pass past its deadline is still on the GPU, and exiting under it crashes MLX. Passes run in
+// order, so an empty request returns once they're done.
+if let engine { _ = try? await engine.probabilities(LocalDecisionRequest(state: "", questions: [])) }
+
 if let engine, let loadTime {
     let memory = await engine.memory
     print(
