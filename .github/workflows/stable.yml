@@ -1,0 +1,69 @@
+name: Morse stable
+# Only when someone asks: `just stable 0.4.0-beta.N`, or Actions → Morse stable → Run workflow
+# on main. Publishes that beta's exact DMG as the stable release and tags the commit it was
+# built from. Nothing is rebuilt (ADR 0083).
+on:
+  workflow_dispatch:
+    inputs:
+      beta:
+        description: The beta to release, like 0.4.0-beta.264
+        required: true
+        type: string
+      notes:
+        description: Release notes, one "- " line per change
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: morse-stable
+  cancel-in-progress: false
+
+jobs:
+  stable:
+    if: >-
+      github.repository == 'minor-inventions/morse' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch'
+    # Never a self-hosted runner (scripts/guards.sh).
+    runs-on: xcode-27
+    timeout-minutes: 20
+    environment: beta-release
+    permissions:
+      contents: write # the version tag on this repository
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the beta and sign the stable feed
+        id: check
+        env:
+          BETA: ${{ inputs.beta }}
+          NOTES: ${{ inputs.notes }}
+          GH_TOKEN: ${{ github.token }}
+          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+        run: |
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
+          scripts/promote.sh "$BETA" "$RUNNER_TEMP/notes.md"
+
+      - name: Publish it as the latest release
+        env:
+          BETA: ${{ inputs.beta }}
+          VERSION: ${{ steps.check.outputs.version }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: python3 scripts/beta_publish.py promote ".build/stable/$VERSION" "$BETA" "$RUNNER_TEMP/notes.md"
+
+      - name: Tag the commit it was built from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+          COMMIT: ${{ steps.check.outputs.commit }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "v$VERSION is already tagged"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$COMMIT" >/dev/null
+          fi

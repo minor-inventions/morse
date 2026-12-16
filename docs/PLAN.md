@@ -205,7 +205,7 @@ Every thinking part is a slot behind one small interface, picked by the user per
 AGENTS.md                 the one instruction file for agents (CLAUDE.md links to it)
 VISION.md  README.md  LICENSE  CONTRIBUTING.md  SECURITY.md
 SCOPE.md                  what's in and out; .out-of-scope/ holds rejected ideas
-justfile                  just check · just test · just run · just release
+justfile                  just check · just test · just run · just beta
 project.yml               XcodeGen: generates the Xcode project, so nobody edits .pbxproj
 App/                      the thin Mac app: menu bar, windows, permissions, settings
 Packages/                 Swift packages, each with its own tests and AGENTS.md

@@ -33,7 +33,8 @@ jobs:
         # Xcode policy (ADR 0073): the newest release 27.x on the image, at least 27.1.
         run: |
           scripts/ci-setup.sh xcodegen
-          echo "VERSION=0.4.0-beta.$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          version=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"$/\1/p' project.yml)
+          echo "VERSION=$version-beta.$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
           mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 

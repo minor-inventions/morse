@@ -13,10 +13,12 @@ settings:
     CODE_SIGN_IDENTITY: "Apple Development"
     ENABLE_HARDENED_RUNTIME: YES
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.2.0"
+    # The version betas build toward. Raise it once that version is out: `just stable`
+    # releases each version once (ADR 0083).
+    MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "1"
     # Auto-update (docs/adr/0010-update-checks.md). The feed is empty in everyday builds,
-    # so they never check; `just release` sets it. The public key is Sparkle's EdDSA key:
+    # so they never check; scripts/release.sh sets it. The public key is Sparkle's EdDSA key:
     # public by design. See ADR 0048 for the private key.
     MORSE_UPDATE_FEED: ""
     MORSE_BETA_UPDATE_FEED: ""

@@ -6,7 +6,8 @@ dictation now stays on the clipboard, and only a password's paste puts the old o
 Then the release keychain (brief 1, ADR 0015): the signing keys move out of the login
 keychain into one that locks itself. Updated 2026-12-09 for the assistant (section 11,
 ADR 0023–0027), for cloud voices (section 11, ADR 0033), and for the canvas (section 11,
-ADR 0036).
+ADR 0036). Updated 2026-12-15: releases build, sign and publish only on GitHub, so the
+release keys left every Mac (section 10, ADR 0083).
 
 Morse hears the mic, can press keys in any app, writes to the clipboard, keeps a week of
 what you said on disk, holds API keys, downloads models and updates itself. This file says
@@ -44,7 +45,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 7 | Prompt injection through cleanup | Medium | Medium | A reply that adds a line break or a hidden character is thrown away |
 | 8 | Secure input and password fields | Medium | Medium | Morse checks the starting and current app, and keeps a positive privacy check for the take (ADR 0016 and proposed extension 0050) |
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
-| 10 | The release Mac and its keys | Medium | High | Signing keys in a keychain that locks itself (ADR 0015); copies in a GitHub environment only `main` can use, and `main` takes changes only through PRs (ADR 0048) |
+| 10 | The release keys | Medium | High | The keys live only in a GitHub environment only `main` can use, and `main` takes changes only through PRs (ADR 0048, 0083); no Mac holds them |
 | 11 | The assistant: the screen to a model, answers out loud | Medium | Medium | New: built with the limits in section 11 |
 
 ## 1. Accessibility and input monitoring
@@ -90,8 +91,8 @@ question is what stops Morse, or code inside Morse, from being one.
   paste is discarded. If the switch happened while offering the
   concealed item, Morse takes it back unless the clipboard has already changed.
 - Hardened runtime is on (`project.yml`), and the only entitlement is audio input
-  (`App/Morse.entitlements`). `just release` refuses to finish with any other entitlement
-  (`scripts/release.sh:24`, `:257`), so no `disable-library-validation` or
+  (`App/Morse.entitlements`). `scripts/release.sh` refuses to finish with any other entitlement
+  (`ENTITLEMENTS_ALLOWED`), so no `disable-library-validation` or
   `allow-dyld-environment-variables` can slip in and let another process inject code.
 - macOS ties the grants to the signing team and bundle id, so a different app can't
   inherit them by calling itself Morse.
@@ -270,16 +271,16 @@ No dictation, no settings.
 
 ## 6. Sparkle, the feed and `morse-releases`
 
-**How it works.** Builds from `just release` check
+**How it works.** Release builds (`scripts/release.sh`, on GitHub) check
 `https://github.com/minor-inventions/morse-releases/releases/latest/download/appcast.xml` once a day
 (ADR 0010, 0047; copies from 0.3.6 and earlier still ask the old `saviii/` address, which
 GitHub redirects). Opting into betas switches checks to `beta/appcast.xml` on
 `raw.githubusercontent.com` (ADR 0059). Both the feed and the DMG are signed with the
-EdDSA key (ADR 0015, 0048). Morse carries the public key (`project.yml`, `MORSE_UPDATE_PUBLIC_KEY`) and
+EdDSA key (ADR 0048). Morse carries the public key (`project.yml`, `MORSE_UPDATE_PUBLIC_KEY`) and
 refuses a feed or update that doesn't verify (`SURequireSignedFeed`,
 `SUVerifyUpdateBeforeExtraction`). Nothing installs without a click
-(`SUAutomaticallyUpdate: false`). `just release` verifies its own signatures before
-finishing (`scripts/release.sh:378`, `:380`). Everyday builds have no feed address and never
+(`SUAutomaticallyUpdate: false`). `scripts/release.sh` verifies its own signatures before
+finishing, and `scripts/promote.sh` checks the beta's again before publishing it as stable. Everyday builds have no feed address and never
 check.
 
 **Threats.**
@@ -416,68 +417,56 @@ manifest.
 - **Build checks.** GitHub runs the checks on every pull request (ADR 0080). The beta job rebuilds from
   the `main` commit it was asked for but does not independently verify what ran before the push.
 
-## 10. The release Mac and its keys
+## 10. The release keys
 
-**What's on it.** Savi's login Keychain held the Developer ID Application certificate
-and private key and the Sparkle EdDSA private key; ADR 0015 moves those two to the release
-keychain. The `morse-notary` app-specific password, cleanup API keys and the `gh` login
-that can publish to `minor-inventions/morse-releases` stay where they are (`docs/RELEASING.md`). The same Mac runs several AI agent sessions at once with a shell as
-Savi's user.
+**Where they are.** The Developer ID identity, the Sparkle EdDSA key, an App Store Connect
+API key (notarization only) and a token that can publish to `morse-releases` are secrets
+in the `beta-release` environment of `minor-inventions/morse` (ADR 0048), and nowhere an
+agent session can reach. Releases build, sign and publish only on GitHub (ADR 0083). The
+account holder keeps backups of the Developer ID identity and the EdDSA key in a password
+manager.
 
-**Copies in GitHub (ADR 0048).** The Developer ID identity, the Sparkle key, an App Store
-Connect API key (notarization only) and a token that can publish to `morse-releases` are
-also secrets in the `beta-release` environment of `minor-inventions/morse`. Only jobs on
-`main` get them, and `main` takes changes only through pull requests, with no bypass. That
-makes a merge into `main` the way to reach the keys: a PR that changes a workflow using
-`beta-release` gets read for where the secrets go. The beta job builds first and
-receives the signing secrets in a later step on the same machine: GitHub's hosted
-`xcode-27` runner, a fresh machine for each job that GitHub throws away after it (ADR 0073).
-A compromised build tool or dependency could still act once the secrets arrive, so the
-workflow uses pinned packages and checkout, no shared cache, a temporary keychain deleted by
-a trap, and a separate publish step. The repository is public: anyone can open a pull
-request, and a workflow it adds runs only after a maintainer approves it for any outside
-contributor, without the secrets either way. Pull request checks (`checks.yml`) get no
-secrets and a read-only token. No workflow may use a self-hosted runner, which a fork's
-workflow could otherwise reach; `scripts/guards.sh` fails any that asks for one. Betas build only when someone
-starts a run on `main` (ADR 0068): anyone with write access, agents included, can, but only
-of what `main` already holds, which takes changes only through reviewed pull requests.
+Only jobs on `main` get the secrets, and `main` takes changes only through pull requests,
+with no bypass. That makes a merge into `main` the way to reach the keys: a PR that changes
+a workflow using `beta-release` gets read for where the secrets go. The beta job builds
+first and receives the signing secrets in a later step on the same machine: GitHub's
+hosted `xcode-27` runner, a fresh machine for each job that GitHub throws away after it
+(ADR 0073). A compromised build tool or dependency could still act once the secrets arrive,
+so the workflow uses pinned packages and checkout, no shared cache, a temporary keychain
+deleted by a trap, and a separate publish step. The stable job builds nothing: one step
+gets only the EdDSA key, to sign the feed, and the next gets only the releases token. The
+repository is public: anyone can open a pull request, and a workflow it adds runs only after
+a maintainer approves it for any outside contributor, without the secrets either way. Pull
+request checks (`checks.yml`) get no secrets and a read-only token. No workflow may use a
+self-hosted runner, which a fork's workflow could otherwise reach; `scripts/guards.sh` fails
+any that asks for one.
+
+Betas and stable releases publish only when someone starts a run on `main` (ADR 0068,
+0083). Anyone with write access can, agents included, with no approval step. A beta
+publishes only what `main` already holds. A stable release republishes only a beta that is
+already out and passes its signature, notarization and Gatekeeper checks.
 
 **Threats.**
 - **An agent misled into releasing.** A prompt injection in something an agent reads (a web
-  page, an issue, a dependency's README) gets it to sign a build with `codesign` and
-  `sign_update`, notarize it, and `gh release upload` it to `morse-releases`. Every
-  existing copy would take it as a genuine update. The Keychain asks before handing over
-  each key, but once Savi clicks "Always Allow" during a release, it stops asking.
-  Likelihood medium (many agents, much untrusted input), impact high. Brief 1.
-- **An agent exporting a key.** `generate_keys -x` writes the EdDSA private key to a file;
-  `security export` can do the same for the Developer ID key. Each needs a Keychain prompt
-  unless already allowed. Brief 1.
-- **Lost keys.** Losing the EdDSA key strands every user on their version; `RELEASING.md`
-  says to back it up in a password manager, which is right.
+  page, an issue, a dependency's README) gets it to run `just beta` or `just stable`. It
+  can only ship what `main` holds, or an existing beta, to people who didn't ask for that
+  yet. Likelihood medium (many agents, much untrusted input), impact medium.
+- **A merged workflow that sends the keys elsewhere.** Anyone who gets a change into `main`
+  can write a job in `beta-release`. Nothing but reading the PR stops it, and no review is
+  required. Impact high: the EdDSA key can't simply be replaced (ADR 0048).
+- **Lost keys.** Losing the EdDSA key strands every user on their version. The password
+  manager backup covers it.
 
-**Defenses today.** Secrets never go in chat or the repo (`RELEASING.md`); `just release`
-uploads nothing and prints the publish commands for Savi to run; the push guard blocks
-pushes to `main` and force-pushes (`.claude/hooks/git-guardrails.sh`).
-
-**The release keychain (ADR 0015).** The Developer ID identity and the EdDSA key move to
-`morse-release.keychain-db`, which locks after 5 minutes idle and on sleep, with a password
-only Savi knows. `just release` asks for it once, stretches the idle timer to 30 minutes
-for that run, and locks it again from a trap however the run ends
-(`scripts/release.sh`, `unlock_release_keychain` and `cleanup`). It refuses to sign while
-either key is still in another keychain (`scripts/release-keychain.sh verify`). Agents never
-unlock, export or read it (AGENTS.md). This is mitigated only once Savi has done the steps
-in `docs/RELEASING.md`, "Moving the keys"; until then `just release` refuses to run.
+**Defenses today.** Secrets never go in chat or the repo (`RELEASING.md`), and agents never
+read, print or set them. The release scripts refuse to sign or publish outside a requested
+run on `main` (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
+direct pushes, force-pushes and deletion.
 
 **Still open.**
-- During a release the keychain is open for up to 30 minutes, and any process on the Mac
-  can sign with it then. An agent could also put up macOS's password dialog by touching
-  the keychain at another time, hoping Savi types into it. The rule is to type the
-  password only for a release he just started or approved.
-- Nothing stops an agent running the publish commands itself: the `gh` login stays in the
-  login keychain. It can replace `Morse.dmg` for new users (section 6) but can't sign an
-  update existing copies accept.
-- The notary profile stays put. It can't sign, but its app-specific password can read
-  Savi's iCloud mail, contacts and calendars.
+- No required review on `main` or on the environment, so a merged workflow change reaches
+  the keys (ADR 0083 says when to revisit).
+- A `gh` login on a developer's Mac with write access to `morse-releases` can replace
+  `Morse.dmg` for new users (section 6), but can't sign an update existing copies accept.
 
 ## 11. The assistant
 
@@ -645,12 +634,9 @@ click-to-fix words past the 7 days.
 
 Each is sized for one session. Most dangerous first.
 
-**1. Keep release keys away from agent sessions.** Built: the Developer ID key and the
-EdDSA key go in `morse-release.keychain-db`, locked except during `just release` (ADR 0015,
-section 10). Done for signing once Savi follows `RELEASING.md`, "Moving the keys", and
-`scripts/release-keychain.sh verify` passes. Left: deny rules in `.claude/settings.json` for
-`security export`, `security unlock-keychain`, `generate_keys -x`, `sign_update` and
-`gh release`, so an agent has to ask; and the `gh` login, which can still publish.
+**1. Keep release keys away from agent sessions.** Done: the keys left every Mac, and
+releases build, sign and publish only on GitHub (ADR 0083, section 10). Left: a merged
+change to a workflow that uses `beta-release` can reach them.
 
 **2. Close the clipboard restore race.** Done: a dictation stays on the clipboard, and after a
 password paste the old clipboard goes back only once the field has read it (section 2).

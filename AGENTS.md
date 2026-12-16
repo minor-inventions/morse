@@ -30,5 +30,5 @@ including "no". Explain results to Savi in plain language with proof (screenshot
   "no docs affected"). Write only what's true at that commit; no numbers that weren't measured.
 - Several sessions share a Mac, each in its own worktree. Start the app only through
   `just run`, `install`, `snapshots` or `live-test`: they take a lock.
-- If Microphone or Accessibility grants vanish, check code signing first. Never unlock, export or
-  read the release keychain; only Savi does.
+- If Microphone or Accessibility grants vanish, check code signing first. Release keys live only
+  in GitHub's `beta-release` environment: never read, print or set its secrets.

@@ -35,7 +35,7 @@ while IFS= read -r part; do
   [[ $g =~ (^|[[:space:]])git[[:space:]]+clean([[:space:]].*)?[[:space:]](-[a-zA-Z]*f[a-zA-Z]*|--force)([[:space:]]|$) ]] && block "git clean -f deletes untracked files"
   [[ $g =~ (^|[[:space:]])git[[:space:]]+branch([[:space:]].*)?[[:space:]](-D|-[a-zA-Z]*D[a-zA-Z]*|--delete[[:space:]].*--force|--force[[:space:]].*--delete)([[:space:]]|$) ]] && block "git branch -D force-deletes a branch"
 
-  # The release keychain is Savi's alone (docs/RELEASING.md).
+  # Keychains hold people's own keys: agents never unlock, export or read them.
   # Only as the command itself (maybe by path or after sudo/env), not words in a message.
   sec='^((sudo|env)[[:space:]]+)?([^[:space:]]*/)?security[[:space:]]+'
   [[ $part =~ ${sec}(unlock-keychain|export|dump-keychain)([[:space:]]|$) ]] && block "only Savi unlocks or exports a keychain"

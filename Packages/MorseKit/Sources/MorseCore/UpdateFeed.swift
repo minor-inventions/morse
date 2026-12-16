@@ -1,6 +1,6 @@
 import Foundation
 
-/// The signed stable feed and optional beta feed configured by `just release`.
+/// The signed stable feed and optional beta feed that `scripts/release.sh` builds in.
 /// Everyday builds leave the feeds empty and never check (ADR 0010, 0059).
 public struct UpdateFeed: Sendable, Equatable {
     public static let betaUpdatesKey = "betaUpdates"

@@ -63,7 +63,8 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just logs` | Streams the app's logs |
 | `just turn-times` | Where your last 20 assistant waits went, step by step: waiting to be sure you'd finished, the brain's first words, the voice. Timings only, kept on your Mac |
 | `just format` | Fixes formatting |
-| `just release <version>` | Signed, notarized DMG and update feed. Needs the maintainer's keys |
+| `just beta`, `just stable <beta>` | Build and publish a beta on GitHub; publish a beta, unchanged, as the stable release |
+| `just release-dry-run` | Rehearses a beta build on this Mac with your own identity and a throwaway key. Never ship it |
 
 Each recipe's options are in its comment in the `justfile`.
 
@@ -142,15 +143,14 @@ decides you've finished, `research/turn-taking`) and 10 messy dictations
 
 ## Releases
 
-`just release <version>` builds a signed, notarized DMG and an update feed and uploads
-nothing. Downloads and the feed are published to
-[minor-inventions/morse-releases](https://github.com/minor-inventions/morse-releases). Local signing requires
-the dedicated release keychain (ADR 0015). Betas build only when a maintainer asks:
-`just beta` starts the Morse beta workflow on GitHub's hosted `xcode-27` runner, free for
-public repositories. It builds `main` with the newest Xcode 27.x on that image, then signs,
-notarizes and publishes it with the keys in the `beta-release` environment, which only
-`main` can use (ADR 0073). For setup and the rest, see
-[RELEASING.md](RELEASING.md).
+Releases build, sign and publish only on GitHub, and nothing about them needs a particular
+Mac (ADR 0083). `just beta` starts the Morse beta workflow on GitHub's hosted `xcode-27`
+runner, free for public repositories. It builds `main` with the newest Xcode 27.x on that
+image, then signs, notarizes and publishes it with the keys in the `beta-release`
+environment, which only `main` can use (ADR 0073). `just stable 0.4.0-beta.N` publishes
+that beta's DMG, unchanged, as the stable release. Downloads and the feed are published to
+[minor-inventions/morse-releases](https://github.com/minor-inventions/morse-releases). The
+rest is in [RELEASING.md](RELEASING.md).
 
 ## Contributing
 

@@ -1,11 +1,15 @@
-"""Validate the signed beta, then publish it, only from a requested run on main (ADR 0068)."""
+"""Validate a signed beta and publish it, and publish a tested beta again as the stable
+release (ADR 0083). Publishing happens only from a requested run on main (ADR 0068)."""
 import base64
+from datetime import datetime, timezone
+import html
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+from xml.sax.saxutils import escape, quoteattr
 import xml.etree.ElementTree as ET
 
 REPO = "minor-inventions/morse-releases"
@@ -42,10 +46,14 @@ def validate(folder, version, build):
     return xml
 
 
-def publish(folder, version, build, github=gh):
+def require_requested_run():
     if not (os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch" and os.getenv("GITHUB_REF") == "refs/heads/main"
             and os.getenv("GITHUB_REPOSITORY") == "minor-inventions/morse"):
         raise ValueError("Publishing requires a requested run on main")
+
+
+def publish(folder, version, build, github=gh):
+    require_requested_run()
     xml = validate(folder, version, build)
     sha = previous_sha(github, xml)
     stable = github("release", "download", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
@@ -88,11 +96,111 @@ def advance_feed(github, xml, version, sha):
             sha = new_sha
 
 
+def beta_fields(name):
+    """0.4.0-beta.264 is stable version 0.4.0, build 264.1 (scripts/release-version.sh)."""
+    match = re.fullmatch(r"([0-9]+\.[0-9]+\.[0-9]+)-beta\.([1-9][0-9]*)", name)
+    if not match:
+        raise ValueError("Expected a beta like 0.4.0-beta.264")
+    return match[1], f"{match[2]}.1"
+
+
+def describe(notes):
+    """Notes for Sparkle's update window: "- " lines become a list and other lines
+    paragraphs, all escaped so the notes can't add markup of their own."""
+    items, paras = [], []
+    for line in notes.splitlines():
+        line = line.strip()
+        if line.startswith("- "):
+            items.append(f"<li>{html.escape(line[2:].strip())}</li>")
+        elif line:
+            paras.append(f"<p>{html.escape(line)}</p>")
+    body = "".join(paras) + (f"<ul>{''.join(items)}</ul>" if items else "")
+    return f"<description><![CDATA[{body}]]></description>" if body else ""
+
+
+def stable_feed(beta_xml, version, notes, now=None):
+    """The beta's item as a stable one: same build, download size and update signature,
+    no channel, the stable version and URL. Unsigned: sign_update signs it next."""
+    item = ET.fromstring(beta_xml).find("./channel/item")
+    enclosure = item.find("enclosure")
+    date = (now or datetime.now(timezone.utc)).strftime("%a, %d %b %Y %H:%M:%S +0000")
+    url = f"https://github.com/{REPO}/releases/download/v{version}/Morse.dmg"
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+    <channel>
+        <title>Morse</title>
+        <item>
+            <title>Morse {escape(version)}</title>
+            <pubDate>{date}</pubDate>
+            <sparkle:version>{escape(item.findtext(SPARKLE + "version"))}</sparkle:version>
+            <sparkle:shortVersionString>{escape(version)}</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>{escape(item.findtext(SPARKLE + "minimumSystemVersion"))}</sparkle:minimumSystemVersion>
+            {describe(notes)}
+            <enclosure url={quoteattr(url)}
+                type="application/octet-stream" sparkle:edSignature={quoteattr(enclosure.get(SPARKLE + "edSignature"))} length={quoteattr(enclosure.get("length"))}/>
+        </item>
+    </channel>
+</rss>
+""".encode()
+
+
+def validate_stable(folder, version, build):
+    xml = (folder / "appcast.xml").read_bytes()
+    item, = ET.fromstring(xml).findall("./channel/item")
+    enclosure = item.find("enclosure")
+    if not (re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
+            and item.find(SPARKLE + "channel") is None
+            and item.findtext(SPARKLE + "shortVersionString") == version
+            and item.findtext(SPARKLE + "version") == build
+            and enclosure is not None and enclosure.get(SPARKLE + "edSignature")
+            and enclosure.get("length") == str((folder / "Morse.dmg").stat().st_size)
+            and enclosure.get("url") == f"https://github.com/{REPO}/releases/download/v{version}/Morse.dmg"):
+        raise ValueError("Unexpected stable metadata")
+    return xml
+
+
+def promote(folder, version, build, notes, github=gh):
+    """Publish the checked stable files as the latest release. A rerun after this
+    succeeded finds the same build already out and leaves it alone."""
+    require_requested_run()
+    xml = validate_stable(folder, version, build)
+    try:
+        published = github("release", "download", f"v{version}", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
+    except subprocess.CalledProcessError:
+        published = None
+    if published is not None:
+        if build_number(published) != build_number(xml):
+            raise ValueError(f"Morse {version} is already out with another build")
+        print(f"Morse {version} was already published")
+        return
+    stable = github("release", "download", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
+    if build_number(stable) >= build_number(xml):
+        raise ValueError("The stable release is already at this build or newer")
+    github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}", "--latest",
+           "--notes", notes.strip() or f"Morse {version}", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
+
+
 if __name__ == "__main__":
-    mode, name = sys.argv[1:]
-    count = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], text=True).strip()
-    if mode not in ("verify", "publish") or not name.endswith(f"-beta.{count}"):
-        sys.exit("Expected a beta for this commit")
-    action = publish if mode == "publish" else validate
-    action(Path(".build/release") / name, name, f"{count}.1")
+    mode, *args = sys.argv[1:]
+    if mode in ("verify", "publish"):
+        name, = args
+        count = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], text=True).strip()
+        if not name.endswith(f"-beta.{count}"):
+            sys.exit("Expected a beta for this commit")
+        (publish if mode == "publish" else validate)(Path(".build/release") / name, name, f"{count}.1")
+    elif mode == "check-beta":  # check-beta <folder> <beta>: the downloaded beta's files
+        folder, name = args
+        validate(Path(folder), name, beta_fields(name)[1])
+    elif mode == "stable-feed":  # stable-feed <beta appcast> <beta> <notes file>: prints it, unsigned
+        feed, name, notes = args
+        sys.stdout.buffer.write(stable_feed(Path(feed).read_bytes(), beta_fields(name)[0], Path(notes).read_text()))
+        sys.exit()
+    elif mode == "check-stable":  # check-stable <folder> <beta>
+        folder, name = args
+        validate_stable(Path(folder), *beta_fields(name))
+    elif mode == "promote":  # promote <folder> <beta> <notes file>
+        folder, name, notes = args
+        promote(Path(folder), *beta_fields(name), Path(notes).read_text())
+    else:
+        sys.exit(f"Unknown mode {mode}")
     print(f"Morse {name} passed {mode}")

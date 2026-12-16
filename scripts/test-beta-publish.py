@@ -99,5 +99,93 @@ class Publication(unittest.TestCase):
         self.assertFalse(any("PUT" in call for call in self.calls))
 
 
+BETA = """<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+    <channel><title>Morse</title><item>
+        <title>Morse 0.4.0-beta.221</title>
+        <sparkle:version>221.1</sparkle:version>
+        <sparkle:shortVersionString>0.4.0-beta.221</sparkle:shortVersionString>
+        <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+        <sparkle:channel>beta</sparkle:channel>
+        <enclosure url="https://github.com/minor-inventions/morse-releases/releases/download/v0.4.0-beta.221/Morse.dmg"
+            type="application/octet-stream" sparkle:edSignature="c2ln" length="3"/>
+    </item></channel>
+</rss>
+""".encode()
+
+
+class Stable(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        (self.folder / "Morse.dmg").write_bytes(b"dmg")
+        (self.folder / "appcast.xml").write_bytes(beta.stable_feed(BETA, "0.4.0", "Faster.\n- Fixes <b>paste</b>"))
+        self.env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
+                        GITHUB_REPOSITORY="minor-inventions/morse")
+        self.calls = []
+
+    def test_version_comes_from_the_beta(self):
+        self.assertEqual(beta.beta_fields("0.4.0-beta.221"), ("0.4.0", "221.1"))
+        for name in ["0.4.0", "0.4.0-beta.0", "0.4.0-rc.1", "v0.4.0-beta.1"]:
+            with self.assertRaises(ValueError):
+                beta.beta_fields(name)
+
+    def test_feed_keeps_the_beta_download_and_drops_the_channel(self):
+        xml = beta.validate_stable(self.folder, "0.4.0", "221.1")
+        item = beta.ET.fromstring(xml).find("./channel/item")
+        enclosure = item.find("enclosure")
+        self.assertIsNone(item.find(beta.SPARKLE + "channel"))
+        self.assertEqual(enclosure.get(beta.SPARKLE + "edSignature"), "c2ln")
+        self.assertEqual(enclosure.get("url"),
+                         "https://github.com/minor-inventions/morse-releases/releases/download/v0.4.0/Morse.dmg")
+        self.assertEqual(item.findtext(beta.SPARKLE + "minimumSystemVersion"), "15.0")
+        # Notes are escaped, never markup.
+        self.assertIn("<li>Fixes &lt;b&gt;paste&lt;/b&gt;</li>", item.findtext("description"))
+        self.assertNotIn("<description>", beta.stable_feed(BETA, "0.4.0", "\n").decode())
+
+    def test_feed_for_another_version_or_build_fails(self):
+        for version, build in [("0.4.1", "221.1"), ("0.4.0", "222.1")]:
+            with self.assertRaises(ValueError):
+                beta.validate_stable(self.folder, version, build)
+        (self.folder / "Morse.dmg").write_bytes(b"other dmg")
+        with self.assertRaises(ValueError):
+            beta.validate_stable(self.folder, "0.4.0", "221.1")
+
+    def run_promote(self, published=None, stable="61"):
+        def github(*args, payload=None):
+            self.calls.append(args)
+            if args[:3] == ("release", "download", "v0.4.0"):
+                if published is None:
+                    raise subprocess.CalledProcessError(1, "gh")
+                return feed(published, "")
+            if args[:2] == ("release", "download"):
+                return feed(stable, "")
+            if args[:2] == ("release", "create"):
+                self.assertIn("--latest", args)
+                self.assertNotIn("--prerelease", args)
+                return b""
+            raise AssertionError(args)
+
+        with patch.dict(os.environ, self.env, clear=True):
+            beta.promote(self.folder, "0.4.0", "221.1", "- Faster", github)
+
+    def test_publishes_as_latest(self):
+        self.run_promote()
+        self.assertEqual(self.calls[-1][:3], ("release", "create", "v0.4.0"))
+
+    def test_rerun_after_publishing_changes_nothing(self):
+        self.run_promote(published="221.1")
+        self.assertFalse(any("create" in call for call in self.calls))
+
+    def test_older_or_conflicting_releases_fail_closed(self):
+        for published, stable in [("220.1", "61"), (None, "221.1"), (None, "230.1")]:
+            with self.assertRaises(ValueError):
+                self.run_promote(published, stable)
+        with patch.dict(self.env, {"GITHUB_EVENT_NAME": "push"}), self.assertRaises(ValueError):
+            self.run_promote()
+        self.assertFalse(any("create" in call for call in self.calls))
+
+
 if __name__ == "__main__":
     unittest.main()
