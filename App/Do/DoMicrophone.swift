@@ -53,7 +53,9 @@ final class DoMicrophone {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.partialEvery)
                 guard let self, !Task.isCancelled, generation == id else { return }
-                guard let samples = recorder.prefix(maxSeconds: Self.longest),
+                // Past `longest` a partial would miss the start of what was said: none then.
+                let samples = recorder.recent(seconds: Self.longest + 1)
+                guard samples.count <= Int(Double(Audio.sampleRate) * Self.longest),
                     samples.count >= heard + Audio.shortest, Audio.loudness(samples) >= Audio.silence
                 else { continue }
                 heard = samples.count
