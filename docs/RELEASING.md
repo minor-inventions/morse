@@ -74,7 +74,7 @@ Turning it off resumes stable checks. Sparkle never downgrades an installed buil
    ```
 
    It starts the **Morse stable** workflow and prints its URL (a notes file it can't read
-   stops it first). The run downloads that beta, checks the update signatures of its feed
+   stops it first). The run checks that the checks passed on the beta's commit, downloads it, checks the update signatures of its feed
    and DMG, notarization and Gatekeeper, and checks the app inside (bundle, version, build,
    update feed and key, oldest macOS, Developer ID, team). Then it writes a stable feed for the same
    DMG, signs it with the update key, publishes both as the latest release on
@@ -173,6 +173,9 @@ redirect.
   (`just resolve`).
 - **Apple didn't accept it**: the run prints Apple's log. Usually a piece of code without
   the hardened runtime or a timestamp; the signature check before upload should catch those.
+- **"The checks never passed on …"**: that beta was built without passing checks (asked
+  for while they failed, or replaced before they finished). Release a later beta whose commit
+  passed them.
 - **The stable run fails after publishing** (at the tag): run it again; it finds the release
   already out and only adds the tag.
 - **Testers lost Microphone or Accessibility after an update**: the update was signed by a
