@@ -146,8 +146,8 @@ While Morse is answering, Esc stops the answer and ends its conversation.
 
 ## Providers and cleanup
 
-**Choose models.** Open Settings and choose **Speech to text**, **Cleanup**,
-**Assistant** or **Voice** to see models for that task. To set several at once,
+**Choose models.** Open Settings and choose **Speech to text**, **Cleanup** or
+**Assistant** to see models for that task (**Voice** shows once there's more than one voice). To set several at once,
 choose **Use defaults**, pick a provider and uncheck any changes you
 don’t want. You can review the old and new models before you apply them.
 Connecting a provider or downloading a model leaves your choices alone.

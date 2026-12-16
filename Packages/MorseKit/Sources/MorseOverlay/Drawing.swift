@@ -9,7 +9,7 @@ public protocol Drawing: AnyObject, Sendable {
     func show(_ marks: [Placement.Result])
     /// Speaking is over: marks leave after `MarkMotion.linger`.
     func finish()
-    /// Stopped: everything goes at once.
+    /// This sentence's marks go at once. The app ends the whole stage when an answer stops.
     func clear()
 }
 
