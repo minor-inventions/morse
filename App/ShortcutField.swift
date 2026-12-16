@@ -1,3 +1,4 @@
+import MorseCore
 import MorseKeys
 import SwiftUI
 
@@ -45,6 +46,7 @@ struct ShortcutField: View {
     @State private var overFace = false
     @State private var events: Any?
     @State private var modifiers = ModifierKey.allCases.map(LoneKey.init)
+    @State private var keyCap = PaperAnchor()
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x4) {
@@ -71,6 +73,7 @@ struct ShortcutField: View {
             }
             .buttonStyle(.plain)
             .modifier(KeySurface(highlighted: recording))
+            .background(PaperAnchorReader(anchor: keyCap))
             if quick == nil, let refusal { ShortcutNote.conflict(refusal).label }
         }
         .preference(key: ShortcutNote.self, value: note)
@@ -87,28 +90,28 @@ struct ShortcutField: View {
     }
 
     private func suggestions(_ quick: Quick) -> some View {
-        Menu {
-            let available = quick.action.suggestions(except: shortcut) { refuse($0) == nil }
-            if !available.isEmpty {
-                Section("Suggested shortcuts") {
-                    ForEach(available, id: \.self) { key in
-                        Button(key.label) { set(key) }
-                    }
-                }
-                Divider()
+        // The current key first, then the suggestions, in a fixed order; the actions below.
+        let keys = (shortcut.map { [$0] } ?? []) + quick.action.suggestions(except: shortcut) { refuse($0) == nil }
+        let rows =
+            keys.map { PickList.Row.choice(id: $0.label, name: $0.label) } + [
+                .action(id: "record", name: "Record shortcut…"),
+                .action(id: "options", name: "Hold and tap settings…"),
+            ]
+        return PaperPicker(
+            title: "Suggestions for " + quick.title, rows: rows, current: shortcut?.label,
+            faces: { $0.isAction ? .text : .key }, anchor: keyCap
+        ) { pick in
+            switch pick {
+            case .choice(let label): if let key = keys.first(where: { $0.label == label }) { set(key) }
+            case .action("record"): start()
+            case .action: Self.stopCurrent?(); quick.options()
             }
-            Button("Record shortcut…") { start() }
-            Button("Hold and tap settings…") {
-                Self.stopCurrent?()
-                quick.options()
-            }
-        } label: {
+        } label: { open in
             Image(systemName: "chevron.down").font(Look.caption)
                 .frame(width: Look.Space.x24, height: Look.Space.x24)
+                .background(open ? Look.selected : Color.clear, in: .rect(cornerRadius: Look.Radius.sm))
                 .contentShape(.rect)
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
         .accessibilityLabel("Suggestions for " + quick.title)
         .help("Choose a shortcut or set separate hold and tap keys")
     }

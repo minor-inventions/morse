@@ -180,7 +180,34 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                     AppDefaults.shared.set(page.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("home-\(state)\(name).png"))
+                    if state == "said" { await shootSheets(window, into: folder, look: name) }
                 }
+            }
+        }
+
+        /// Home's two paper sheets open: the app filter, its search narrowed to "cl", and the
+        /// shortcut suggestions.
+        private func shootSheets(_ window: NSWindow, into folder: URL, look: String) async {
+            var many = Self.madeUp
+            for (minute, app, id) in [
+                (500, "Claude", "com.anthropic.claudefordesktop"), (505, "ChatGPT", "com.openai.chat"),
+                (510, "Safari", "com.apple.Safari"), (515, "Xcode", "com.apple.dt.Xcode"),
+                (520, "Notes", "com.apple.Notes"), (525, "TextEdit", "com.apple.TextEdit"),
+            ] {
+                let today = Calendar.current.startOfDay(for: .now)
+                many.add("Sounds good.", app: app, bundleID: id, at: today.addingTimeInterval(Double(minute * 60)))
+            }
+            model.showForSnapshot(recent: many)
+            try? await Task.sleep(for: .milliseconds(300))
+            for (shot, title, query) in [
+                ("filter", "Filter by app", nil), ("filter-search", "Filter by app", "cl"),
+                ("keys", "Suggestions for Dictation shortcut", nil),
+            ] as [(String, String, String?)] {
+                let info = query.map { ["query": $0] }
+                NotificationCenter.default.post(name: PaperSheetView.snapshotOpen, object: title, userInfo: info)
+                try? await Task.sleep(for: .milliseconds(400))
+                save(window, to: folder.appendingPathComponent("home-sheet-\(shot)\(look).png"))
+                PaperSheet.shown?.close()
             }
         }
 
