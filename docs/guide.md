@@ -87,6 +87,13 @@ or current app as private for the rest of the take. If the target changes or
 becomes unknown while the take is private, Morse discards the text even if
 you switch back.
 
+If Accessibility is switched on for Morse but it still says it needs it, that switch was
+given to a different copy of Morse (one built on this Mac, or an older download): macOS
+remembers which copy each switch is for. Click Allow…: Morse clears its own old entry and
+asks again, and macOS adds Morse to the list once more for you to switch on. Screen
+Recording works the same way when you turn pictures on. Run Morse from Applications, not
+from the downloaded disk image: there it can't keep a permission, and Allow… says so.
+
 ## Your words
 
 **Your words.** Morse knows about 200 common developer words. In terminals, code editors

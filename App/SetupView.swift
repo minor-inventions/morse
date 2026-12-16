@@ -94,7 +94,7 @@ struct SetupView: View {
                     sentence: "So your words land in the app you’re using.",
                     done: setup.accessibilityDone
                 ) {
-                    SetupButton("Open Accessibility", primary: setup.micDone, action: model.openAccessibility)
+                    SetupButton("Open Accessibility", primary: setup.micDone, action: { model.openAccessibility() })
                 }
             }
             .padding(.top, compact ? 12 : 32)
