@@ -13,6 +13,8 @@ final class PrivacyHelper {
     @Observable final class Model {
         var page = PrivacyPage.accessibility
         var line = ""
+        /// Counts each time the panel fades in, so the row nudges once per showing.
+        var shown = 0
         @ObservationIgnored var close: () -> Void = {}
     }
 
@@ -21,8 +23,11 @@ final class PrivacyHelper {
     private var panel: NSPanel?
     private var watching: Task<Void, Never>?
 
-    /// Shows the panel for `page` until `granted` says yes, Settings goes, or ✕.
-    func show(_ page: PrivacyPage, line: String, granted: @escaping @MainActor () -> Bool) {
+    /// Shows the panel for `page` until `granted` says yes (then `then`), Settings goes, or ✕.
+    func show(
+        _ page: PrivacyPage, line: String, granted: @escaping @MainActor () -> Bool,
+        then: (@MainActor () -> Void)? = nil
+    ) {
         model.page = page
         model.line = line
         model.close = { [weak self] in self?.close() }
@@ -35,7 +40,11 @@ final class PrivacyHelper {
             // Settings takes a moment to open; give up if it never does.
             let deadline = Date().addingTimeInterval(10)
             while !Task.isCancelled, let self {
-                if granted() { return close() }
+                if granted() {
+                    close()
+                    then?()
+                    return
+                }
                 let settings = SettingsWindow.current()
                 let running = !NSRunningApplication.runningApplications(
                     withBundleIdentifier: SettingsWindow.bundleID
@@ -82,7 +91,7 @@ final class PrivacyHelper {
             save(panel, folder.appendingPathComponent("privacy-docked.png"))
             let lines: [(String, PrivacyPage, Bool)] = [
                 ("accessibility", .accessibility, true), ("stale", .accessibility, false),
-                ("microphone", .microphone, true),
+                ("screen-recording", .screenRecording, true), ("microphone", .microphone, true),
             ]
             for (name, contrast, dark) in Look.snapshotLooks {
                 Look.snapshotLook(contrast: contrast, dark: dark)
@@ -112,6 +121,7 @@ final class PrivacyHelper {
 
     private func appear(_ panel: NSPanel) {
         guard panel.alphaValue == 0 else { return }
+        model.shown += 1
         fade(panel, to: 1) {}
     }
 
@@ -149,50 +159,92 @@ final class PrivacyHelper {
     }
 }
 
-/// What the panel draws: the icon, the line, ✕.
+/// What the panel draws: the line, pointing up at the list, with ✕; under it Morse as a row
+/// like the list's own, to pick up and drop there. The microphone's list takes no drop, so
+/// it gets the line alone.
 struct PrivacyHelperView: View {
     let model: PrivacyHelper.Model
-    /// Morse's icon, as Finder shows it.
-    private static let iconSize: CGFloat = 44
-    private static let width: CGFloat = 300
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How far the row lifts toward the list when the panel appears.
+    @State private var lift: CGFloat = 0
+    @State private var dragging = false
+    /// The list's own icon size.
+    private static let iconSize: CGFloat = 22
+    private static let width: CGFloat = 400
+    private static let nudge: CGFloat = 6
 
     var body: some View {
-        HStack(alignment: .center, spacing: Look.Space.x12) {
-            icon
-            Text(model.line)
-                .font(Look.bodyMedium)
-                .foregroundStyle(Look.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: model.close) {
-                Image(systemName: "xmark")
-                    .font(Look.label)
-                    .foregroundStyle(Look.quiet)
-                    .frame(width: Look.hitTarget, height: Look.hitTarget)
-                    .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: Look.Space.x8) {
+            HStack(alignment: .firstTextBaseline, spacing: Look.Space.x8) {
+                if model.page.takesDrag {
+                    Image(systemName: "arrow.up")
+                        .font(Look.label)
+                        .foregroundStyle(Look.quiet)
+                        .accessibilityHidden(true)
+                }
+                Text(model.line)
+                    .font(Look.bodyMedium)
+                    .foregroundStyle(Look.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: model.close) {
+                    Image(systemName: "xmark")
+                        .font(Look.label)
+                        .foregroundStyle(Look.quiet)
+                        .frame(width: Look.hitTarget, height: Look.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
-            .frame(maxHeight: .infinity, alignment: .top)
+            if model.page.takesDrag { row }
         }
         .padding(Look.Space.x12)
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
         .background(Look.paper, in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous).strokeBorder(Look.rule))
+        .onChange(of: model.shown) { nudge() }
     }
 
-    @ViewBuilder private var icon: some View {
-        let image = Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
-            .resizable()
-            .frame(width: Self.iconSize, height: Self.iconSize)
-        if model.page.takesDrag {
-            image
-                .onDrag { NSItemProvider(object: Bundle.main.bundleURL as NSURL) }
-                .help("Drag into the list")
-                .accessibilityLabel("Morse. Drag into the list in System Settings.")
-        } else {
-            image.accessibilityHidden(true)
+    /// Morse as the list shows an app: its icon and name, in a row with a light border.
+    private var row: some View {
+        HStack(spacing: Look.Space.x8) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
+                .resizable()
+                .frame(width: Self.iconSize, height: Self.iconSize)
+            Text("Morse").font(Look.body).foregroundStyle(Look.ink)
+            Spacer(minLength: 0)
+            Image(systemName: "line.3.horizontal")
+                .font(Look.label)
+                .foregroundStyle(Look.quiet)
+        }
+        .padding(.horizontal, Look.Row.inset)
+        .frame(height: Look.Row.compact + Look.Space.x8)
+        .background(Look.paper2, in: RoundedRectangle(cornerRadius: Look.Radius.sm, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Look.Radius.sm, style: .continuous).strokeBorder(Look.rule))
+        .contentShape(Rectangle())
+        .offset(y: lift)
+        .pointerStyle(dragging ? .grabActive : .grabIdle)
+        .onDrag {
+            dragging = true
+            return NSItemProvider(object: Bundle.main.bundleURL as NSURL)
+        }
+        .onHover { inside in if !inside { dragging = false } }
+        .help("Drag into the list in System Settings")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Morse. Drag into the list in System Settings.")
+    }
+
+    /// Once per showing, after the fade: the row lifts toward the list and settles, saying it
+    /// moves and which way. Nothing with Reduce Motion.
+    private func nudge() {
+        guard model.page.takesDrag, !reduceMotion else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            withAnimation(.easeOut(duration: 0.16)) { lift = -Self.nudge }
+            try? await Task.sleep(for: .milliseconds(160))
+            withAnimation(.spring(duration: 0.4, bounce: 0.35)) { lift = 0 }
         }
     }
 }

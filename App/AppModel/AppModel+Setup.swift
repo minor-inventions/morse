@@ -73,8 +73,40 @@ extension AppModel {
     @discardableResult
     func openScreenRecording() -> Bool {
         if ScreenPicture.isAllowed { return true }
-        showPrivacyPage(.screenRecording) { ScreenPicture.isAllowed }
+        showPrivacyPage(.screenRecording, granted: { ScreenPicture.isAllowed }) { [weak self] in
+            self?.reopenWhenIdle()
+        }
         return false
+    }
+
+    /// Screen Recording takes effect only in a new Morse. Once nothing is in progress (a take,
+    /// an answer or a Control task finishes first), Morse quits and opens itself again.
+    /// Settings are already saved; macOS's own Quit & Reopen does the same if it comes first.
+    func reopenWhenIdle() {
+        guard !AppDefaults.snapshotting else { return }
+        Task { [weak self] in
+            while let self, ![.idle, .problem, .loading].contains(phase) || control.visible {
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            guard let self else { return }
+            log.notice("reopening so Screen Recording takes effect")
+            let path = Bundle.main.bundlePath
+            let reopen = Process()
+            reopen.executableURL = URL(fileURLWithPath: "/bin/sh")
+            // Waits for this Morse to be gone, then opens the same copy again. `open` hands its
+            // environment to the new copy: drop the test hook's, or it reopens forever.
+            reopen.arguments = [
+                "-c",
+                "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.1; done; exec /usr/bin/env -u MORSE_TEST_REOPEN /usr/bin/open \"$0\"",
+                path,
+            ]
+            do {
+                try reopen.run()
+            } catch {
+                return log.error("couldn't reopen: \(error.localizedDescription, privacy: .public)")
+            }
+            NSApp.terminate(nil)
+        }
     }
 
     /// The microphone page, when it was turned off: no drag there, only the switch.
@@ -85,14 +117,16 @@ extension AppModel {
     /// Opens `page` with the panel beside System Settings, until `granted`. Morse's own old row
     /// in that list goes first: one switched on for a Morse signed differently (a development
     /// build) keeps saying no however often it's switched (`PrivacyEntry`).
-    private func showPrivacyPage(_ page: PrivacyPage, granted: @escaping @MainActor () -> Bool) {
+    private func showPrivacyPage(
+        _ page: PrivacyPage, granted: @escaping @MainActor () -> Bool, then: (@MainActor () -> Void)? = nil
+    ) {
         var forgot = true
         if let list = page.list {
             forgot = PrivacyEntry.forget(list, bundleID: Bundle.main.bundleIdentifier)
             log.notice("\(list.rawValue, privacy: .public): old row forgotten: \(forgot, privacy: .public)")
         }
         NSWorkspace.shared.open(page.url)
-        privacyHelper.show(page, line: page.line(forgotOld: forgot), granted: granted)
+        privacyHelper.show(page, line: page.line(forgotOld: forgot), granted: granted, then: then)
     }
 
     /// The key to hold, for the first-run hint ("Hold ⌥Space and talk"); nil once the

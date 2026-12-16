@@ -23,6 +23,17 @@ public enum SettingsWindow {
     public static let bundleID = "com.apple.systempreferences"
     /// Space between the panel and the window, and the screen's edge.
     public static let gap: CGFloat = 8
+    /// Where the list sits in the window, from its edges, measured on macOS 26: the sidebar
+    /// takes the left, the list the rest but for a margin on the right.
+    public static let sidebar: CGFloat = 231
+    public static let rightMargin: CGFloat = 18
+
+    /// The list's column: the window less the sidebar.
+    public static func listColumn(of settings: CGRect) -> CGRect {
+        CGRect(
+            x: settings.minX + sidebar, y: settings.minY,
+            width: max(settings.width - sidebar - rightMargin, 0), height: settings.height)
+    }
 
     /// Its main window: the largest ordinary one it has on screen.
     public static func find(in windows: [OnScreenWindow]) -> OnScreenWindow? {
@@ -36,24 +47,17 @@ public enum SettingsWindow {
         CGRect(x: bounds.minX, y: mainScreenHeight - bounds.maxY, width: bounds.width, height: bounds.height)
     }
 
-    /// Where the panel goes: right of the window, level with its top; else left; else inside
-    /// its bottom right corner. Always on `screen` (its visible frame), in AppKit points.
+    /// Where the panel goes: under the window, centred on the list's column, so the row to
+    /// drag sits just below the list it goes into. With no room below, inside the window's
+    /// bottom, under the list. Always on `screen` (its visible frame), in AppKit points.
     public static func helperFrame(panel: CGSize, beside settings: CGRect, screen: CGRect) -> CGRect {
-        let top = settings.maxY - panel.height
-        let x: CGFloat
-        var y = top
-        if settings.maxX + gap + panel.width <= screen.maxX - gap {
-            x = settings.maxX + gap
-        } else if settings.minX - gap - panel.width >= screen.minX + gap {
-            x = settings.minX - gap - panel.width
-        } else {
-            x = settings.maxX - gap - panel.width
-            y = settings.minY + gap
-        }
-        let frame = CGRect(origin: CGPoint(x: x, y: y), size: panel)
+        let column = listColumn(of: settings)
+        let below = settings.minY - gap - panel.height
+        let y = below >= screen.minY + gap ? below : settings.minY + gap * 2
+        let x = column.midX - panel.width / 2
         return CGRect(
-            x: min(max(frame.minX, screen.minX + gap), screen.maxX - gap - panel.width),
-            y: min(max(frame.minY, screen.minY + gap), screen.maxY - gap - panel.height),
+            x: min(max(x, screen.minX + gap), screen.maxX - gap - panel.width),
+            y: min(max(y, screen.minY + gap), screen.maxY - gap - panel.height),
             width: panel.width, height: panel.height)
     }
 

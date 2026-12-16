@@ -261,6 +261,9 @@ final class AppModel {
         #if DEBUG || LIVE_TEST
             watchLiveTest()
         #endif
+        #if DEBUG
+            testReopen()
+        #endif
     }
 
     /// Nothing to report: ready, with no message about the last dictation.

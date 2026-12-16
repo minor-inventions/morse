@@ -29,11 +29,19 @@ public enum PrivacyPage: Sendable, Equatable, CaseIterable {
     /// Whether Morse's icon can be dragged into this list.
     public var takesDrag: Bool { list != nil }
 
+    /// Whether Morse has to reopen before the switch takes effect. On macOS 26 Accessibility
+    /// and the microphone work in the running app; Screen Recording only after it reopens,
+    /// and macOS offers to Quit & Reopen.
+    public var reopens: Bool { self == .screenRecording }
+
     /// What the panel says. `forgotOld`: Morse cleared its own old row first. If it couldn't,
     /// that row (switched on for another copy of Morse) has to go before the new one can work.
     public func line(forgotOld: Bool) -> String {
         guard takesDrag else { return "Switch Morse on." }
-        return forgotOld
-            ? "Drag Morse into the list, then switch it on." : "Remove Morse with −, then drag it in again."
+        let then = reopens ? " Morse will reopen." : ""
+        if !forgotOld { return "Remove Morse with −, then drag it into the list above." + then }
+        return reopens
+            ? "Drag Morse into the list above and switch it on." + then
+            : "Drag Morse into the list above, then switch it on."
     }
 }

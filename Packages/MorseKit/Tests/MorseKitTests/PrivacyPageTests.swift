@@ -12,12 +12,30 @@ struct PrivacyPageTests {
         #expect(PrivacyPage.accessibility.takesDrag)
         #expect(PrivacyPage.screenRecording.takesDrag)
         #expect(!PrivacyPage.microphone.takesDrag)
-        #expect(PrivacyPage.accessibility.line(forgotOld: true) == "Drag Morse into the list, then switch it on.")
+        #expect(
+            PrivacyPage.accessibility.line(forgotOld: true) == "Drag Morse into the list above, then switch it on.")
         #expect(PrivacyPage.microphone.line(forgotOld: true) == "Switch Morse on.")
         // Morse couldn't clear its old row itself: the user removes it first.
         #expect(
-            PrivacyPage.accessibility.line(forgotOld: false) == "Remove Morse with −, then drag it in again.")
+            PrivacyPage.accessibility.line(forgotOld: false)
+                == "Remove Morse with −, then drag it into the list above.")
         #expect(PrivacyPage.microphone.line(forgotOld: false) == "Switch Morse on.")
+    }
+
+    /// On macOS 26 a running app sees Accessibility and the microphone switched on at once
+    /// (on Savi's Mac the same Morse process pasted after the switch); Screen Recording only
+    /// after it reopens, and macOS asks to Quit & Reopen. The panel says so up front.
+    @Test("Only Screen Recording reopens Morse, and says so first")
+    func reopens() {
+        #expect(PrivacyPage.screenRecording.reopens)
+        #expect(!PrivacyPage.accessibility.reopens)
+        #expect(!PrivacyPage.microphone.reopens)
+        #expect(
+            PrivacyPage.screenRecording.line(forgotOld: true)
+                == "Drag Morse into the list above and switch it on. Morse will reopen.")
+        #expect(
+            PrivacyPage.screenRecording.line(forgotOld: false)
+                == "Remove Morse with −, then drag it into the list above. Morse will reopen.")
     }
 
     @Test("Each page opens its own list")
@@ -55,28 +73,36 @@ struct PrivacyPageTests {
     }
 
     private let screen = CGRect(x: 0, y: 0, width: 1920, height: 1055)
-    private let panel = CGSize(width: 300, height: 92)
+    private let panel = CGSize(width: 400, height: 96)
 
-    @Test("Docks to the right of Settings, level with its top")
-    func right() {
-        let settings = CGRect(x: 400, y: 300, width: 715, height: 600)
-        let frame = SettingsWindow.helperFrame(panel: panel, beside: settings, screen: screen)
-        #expect(frame == CGRect(x: 1115 + SettingsWindow.gap, y: 900 - 92, width: 300, height: 92))
+    @Test("The list's column is the window less the sidebar")
+    func column() {
+        let column = SettingsWindow.listColumn(of: CGRect(x: 100, y: 200, width: 723, height: 625))
+        #expect(column.minX == 100 + SettingsWindow.sidebar)
+        #expect(column.maxX == 100 + 723 - SettingsWindow.rightMargin)
     }
 
-    @Test("Goes left when the right edge is out of room")
-    func left() {
-        let settings = CGRect(x: 1300, y: 300, width: 600, height: 600)
+    @Test("Sits under the window, centred on the list")
+    func below() {
+        let settings = CGRect(x: 400, y: 300, width: 723, height: 625)
         let frame = SettingsWindow.helperFrame(panel: panel, beside: settings, screen: screen)
-        #expect(frame.maxX == 1300 - SettingsWindow.gap)
+        #expect(frame.maxY == 300 - SettingsWindow.gap)
+        #expect(frame.midX == SettingsWindow.listColumn(of: settings).midX)
     }
 
-    @Test("Sits inside Settings' bottom corner when neither side has room, and stays on screen")
+    @Test("Inside the window's bottom, under the list, when the window reaches the screen's bottom")
     func inside() {
-        let settings = CGRect(x: 0, y: -50, width: 1920, height: 1000)
+        let settings = CGRect(x: 400, y: 20, width: 723, height: 900)
+        let frame = SettingsWindow.helperFrame(panel: panel, beside: settings, screen: screen)
+        #expect(frame.minY == 20 + SettingsWindow.gap * 2)
+        #expect(frame.midX == SettingsWindow.listColumn(of: settings).midX)
+        #expect(settings.contains(frame))
+    }
+
+    @Test("Stays on screen when the window is half off it")
+    func onScreen() {
+        let settings = CGRect(x: -500, y: 400, width: 723, height: 600)
         let frame = SettingsWindow.helperFrame(panel: panel, beside: settings, screen: screen)
         #expect(screen.contains(frame))
-        #expect(frame.maxX == 1920 - SettingsWindow.gap)
-        #expect(frame.minY == SettingsWindow.gap)
     }
 }
