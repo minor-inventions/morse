@@ -8,14 +8,6 @@ import MorseShell
 
 /// The text lands: pasted (or copied), listed in Dictation, and maybe kept.
 extension AppModel {
-    /// Posted ⌘V events are asynchronous. Overlapping takes must leave
-    /// time for the first read, or the entire restoration window for a secret.
-    func waitForClipboard() async {
-        guard let ready = clipboardReady else { return }
-        try? await Task.sleep(until: ready, clock: .continuous)
-        if !Task.isCancelled { clipboardReady = nil }
-    }
-
     func paste(
         _ text: String, seconds: Double, job: ReleasedTake, cleanup report: CleanupReport?, by model: String?,
         backupSent: Bool, signals: Set<CleanupGate.Signal>
@@ -64,9 +56,6 @@ extension AppModel {
         switch result {
         case .paste:
             trace.finish()
-            if takes.recording != nil || takes.hasWaiting {
-                clipboardReady = .now + (privatePaste ? ClipboardRestore.latest : ClipboardRestore.earliest)
-            }
             if let problem {
                 showResult(problem: .cleanup(problem))
             } else {

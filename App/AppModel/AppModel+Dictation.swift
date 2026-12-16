@@ -18,7 +18,7 @@ extension AppModel {
         }
         let route: Route.Start = taking == .dictate ? .dictationKey : .assistantKey
         guard phase == .idle || phase == .problem || phase == .working,
-            let take = takes.begin(route)
+            let take = takes.begin()
         else { return trigger.reset() }
         guard micAllowed() else {
             takes.remove(take)
@@ -108,7 +108,6 @@ extension AppModel {
 
     func micFailed(_ message: String, take: Int) {
         if takes.recording == take {
-            discardTrial()
             preparedContext?.cancel()
             preparedContext = nil
             trigger.reset()
@@ -121,17 +120,7 @@ extension AppModel {
             guard takes.awaitingAudio(take) else { return }
         }
         takes.remove(take)
-        if takes.isEmpty {
-            takes.pendingProblem = nil
-            fail(.micWontStart, detail: message)
-        } else {
-            takes.pendingProblem = .micWontStart
-            if takes.recording == nil {
-                phase = .working
-                status = "Working…"
-            }
-            processNext()
-        }
+        fail(.micWontStart, detail: message)
     }
 
     /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
@@ -140,7 +129,6 @@ extension AppModel {
         discardLook()
         dropSpeculation()
         takes.remove(id)
-        discardTrial()
         preparedContext?.cancel()
         preparedContext = nil
         let recorder = recorder
@@ -149,18 +137,13 @@ extension AppModel {
         timer?.cancel()
         keyMonitor.catchEscape(false)
         endConversation(.escape)
-        if takes.isEmpty {
-            showResult(status: "Cancelled. \(howTo)")
-        } else {
-            phase = .working
-            status = "Working…"
-        }
+        showResult(status: "Cancelled. \(howTo)")
         dictationEnded()
     }
 
     /// Close the mic and transcribe. After hands-free, quiet at the end (up to
     /// the two minutes that stopped it) is cut first: silence never reaches a model.
-    func finish(trimQuiet: Bool, stalled: Bool = false, endedByVoice: Bool = false) {
+    func finish(trimQuiet: Bool, stalled: Bool = false) {
         guard phase == .listening, let take = takes.recording else { return }
         released = .now
         if start.asks {
@@ -168,11 +151,9 @@ extension AppModel {
             if let early = speculation, early.focus != askPointer.focus { dropSpeculation() }
             screen = askPointer.focused(screen, final: true)
         }
-        let job = ReleasedTake(self, endedByVoice: endedByVoice)
-        let trial = paused
-        discardTrial()
+        let job = ReleasedTake(self)
         let trace = job.trace
-        takes.release(take, as: job.start)
+        takes.release(take)
         preparedContext = nil
         phase = .working
         let recorder = recorder
@@ -189,23 +170,18 @@ extension AppModel {
             if dictating, stalled || interrupted {
                 recording = Recording(
                     take: job, samples: Audio.trimmingQuietEnd(heard), interrupted: true,
-                    trial: nil, transcript: nil, levels: nil)
-            } else if let trial {
-                // The trial rechecks the whole flushed recording before trimming.
-                recording = Recording(
-                    take: job, samples: heard, interrupted: false,
-                    trial: trial, transcript: nil, levels: TakeLevels(heard))
+                    transcript: nil, levels: nil)
             } else {
                 let final = AheadTranscript.finalAudio(
                     heard, ahead: ahead, take: take, pause: pause, trimQuiet: trimQuiet, trace: trace)
                 recording = Recording(
                     take: job, samples: final.samples, interrupted: false,
-                    trial: nil, transcript: final.transcript, levels: TakeLevels(heard))
+                    transcript: final.transcript, levels: TakeLevels(heard))
             }
             let hop = ContinuousClock.now
             DispatchQueue.main.async {
                 trace.add("to main", from: hop)
-                self?.takes.supply(recording, for: take, interrupted: recording.interrupted)
+                self?.takes.supply(recording, for: take)
                 self?.processNext()
             }
         }
@@ -249,11 +225,8 @@ extension AppModel {
             guard isCurrent(job) else { return }
             guard let speech = speechModels.engine else { return showResult(problem: .modelFailed) }
             let secret = job.privacy.refresh(field: false)
-            let final = recording.trial?.finalAudio(
-                recording.samples, take: job.id, start: job.start, secret: secret,
-                speech: speech, context: prepared.context, endedByVoice: job.endedByVoice, trace: trace)
-            let samples = final?.samples ?? recording.samples
-            let pipeline = pipeline(speech: final?.speech ?? speech, job: job)
+            let samples = recording.samples
+            let pipeline = pipeline(speech: speech, job: job)
             let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)
             let result = try await pipeline.run(
                 samples, prepared: prepared, mode: mode, trace: trace,
@@ -280,13 +253,10 @@ extension AppModel {
                     showResult(status: "Assistant model changed. Ask again.")
                     return
                 }
-                // An older dictation's notice must not appear on a later turn.
-                takes.pendingProblem = nil
                 turn?.mark(.transcribed)
                 turn?.mark(.routed)
                 ask(question)
             case .paste(let text):
-                await waitForClipboard()
                 paste(
                     text, seconds: Double(samples.count) / Double(Audio.sampleRate), job: job,
                     cleanup: !job.withheldCleanup && job.sameDestination(cleanup) ? result.cleanup : nil,

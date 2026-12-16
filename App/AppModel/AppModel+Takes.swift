@@ -15,8 +15,8 @@ extension TakePrivacy {
 }
 
 extension AppModel {
-    /// On release the mic slot can be reused. Nothing that finishes a dictation
-    /// may read the next recording's context, route, timing or privacy flags.
+    /// A take's own context, route, timing and privacy flags, kept on release: what
+    /// finishes a dictation reads these, never the model's, which a switch can change.
     @MainActor
     final class ReleasedTake {
         let id: Int
@@ -27,17 +27,15 @@ extension AppModel {
         var front: FrontApp? { privacy.front }
         let lookup: Task<PreparedContext, Never>?
         let nothingSaid: Bool
-        let endedByVoice: Bool
         private let cleanupChoice: (ProviderItem?, String, String)?
         private let credential: Int
         private(set) var withheldCleanup = false
 
-        init(_ model: AppModel, endedByVoice: Bool) {
+        init(_ model: AppModel) {
             id = model.take
             start = model.start
             assistantRevision = model.assistant.selectionRevision
             privacy = model.privacy
-            self.endedByVoice = endedByVoice
             lookup = model.preparedContext
             nothingSaid = model.dictationEnd.map { $0.lastSpeech == nil } ?? false
             let settings = model.cleanup
@@ -69,7 +67,6 @@ extension AppModel {
         let take: ReleasedTake
         let samples: [Float]
         let interrupted: Bool
-        let trial: PauseDictation?
         let transcript: Task<String?, Never>?
         let levels: TakeLevels?
     }
@@ -95,11 +92,8 @@ extension AppModel {
         !Task.isCancelled && takes.processing == job.id
     }
 
-    /// An older completion can't change the listening pill, the timer, or an
-    /// assistant turn. Keep a notice until the mic and final pipeline are free.
     func showResult(problem: Problem? = nil, status: String = "", landed: Bool = false) {
-        if let notice = takes.notice(problem: problem, landed: landed) { return fail(notice) }
-        guard takes.recording == nil, !takes.hasWaiting else { return }
+        if let problem { return fail(problem) }
         if landed { pill.landed() }
         phase = .idle
         self.status = status

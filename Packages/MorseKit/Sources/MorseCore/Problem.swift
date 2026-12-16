@@ -7,7 +7,6 @@ public enum Problem: Equatable, Sendable {
     case pasteNotAllowed
     case pasteAppChanged
     case pasteAppUnknown
-    case earlierDictation
     case privatePasteStopped
     case privatePasteNotAllowed
     /// The dictation key is a lone modifier (named) and Morse doesn't have Accessibility,
@@ -56,7 +55,6 @@ public enum Problem: Equatable, Sendable {
         case .pasteNotAllowed: "Copied, not pasted. Morse needs Accessibility to paste."
         case .pasteAppChanged: "Copied: you switched apps."
         case .pasteAppUnknown: "Copied. Couldn't verify the app."
-        case .earlierDictation: "Find the earlier dictation in History."
         case .privatePasteStopped: "Couldn't verify the original app. Nothing copied or pasted."
         case .privatePasteNotAllowed: "Nothing copied or pasted. Morse needs Accessibility."
         case .keyNeedsAccessibility(let key): "Allow Accessibility so \(key) reaches Morse."
@@ -82,7 +80,7 @@ public enum Problem: Equatable, Sendable {
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
         case .assistant: ("Settings…", .morseSettings("assistant"))
         case .askedForMic, .micWontStart, .micInterrupted, .transcribeFailed, .pasteAppChanged, .pasteAppUnknown,
-            .earlierDictation, .privatePasteStopped:
+            .privatePasteStopped:
             nil
         }
     }

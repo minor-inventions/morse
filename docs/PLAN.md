@@ -35,12 +35,11 @@ stands; update it in the PR that changes it.
 - **Week 4, launch:** started. The repo went public on 2026-12-15; the demo video and posts are still to do.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
   pressed by character so Dvorak works, and `just check` flags new network calls the guide's privacy list doesn't name.
-  The local dictation trial checks the starting process before paste, recovers partial
+  Dictation checks the starting process before paste, recovers partial
   text after missing audio and checks code tokens as well as numbers and negations
   during cleanup. History has app filters and a local brief preview. Assistant shows
   past questions and answers. Dictionary holds custom spellings and spoken fixes.
-  [Pause transcription, a spoken stop and overlapping takes](development.md#local-dictation-trials)
-  are off by default.
+  Pause transcription, a spoken stop and overlapping takes were cut on 2026-12-16.
 - **Wake word:** dropped on 2026-12-16; Morse is push-to-talk (`.out-of-scope/wake-word.md`).
 - **Stage 2, show me, v1 (speak):** built, off until a brain is picked in Settings →
   Assistant. ⌥⇧Space (changeable) asks about the front
