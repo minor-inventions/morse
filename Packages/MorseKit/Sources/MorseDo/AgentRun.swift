@@ -34,7 +34,7 @@ public struct AgentRun: Sendable {
 
     /// What happened, as it happens. `at` and `took` are milliseconds, `at` after the run started.
     public enum Event: Sendable {
-        case observed(Observation, turn: Int, at: Int, took: Int)
+        case observed(Sight, turn: Int, at: Int, took: Int)
         case requested(turn: Int, at: Int)
         case firstText(turn: Int, at: Int)
         case ran(AgentCommand, line: String, effect: String, at: Int)
@@ -60,15 +60,19 @@ public struct AgentRun: Sendable {
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
             state.record(.observe, took: took) { .observed(observation, turn: turn, at: $0, took: took) }
+            let executor = self.executor
+            Task { await executor.prepare(observation) }
             let request = PlannerTurn(
                 instructions: PlannerPrompt.instructions,
-                text: PlannerPrompt.turn(task: task, observation: observation, steps: state.steps),
+                text: PlannerPrompt.turn(
+                    task: task, observation: observation, steps: state.steps, reachesBehind: executor.reachesBehind),
                 frame: observation.frame)
             state.record(.request) { .requested(turn: turn, at: $0) }
             var lines = CommandStream()
             var started = false
             var tally = Tally()
-            for try await text in planner.plan(request) {
+            var outcome = Outcome.next
+            reading: for try await text in planner.plan(request) {
                 tally.text += text.utf8.count
                 // Leaving the reply's loop ends its stream, which cancels the request.
                 guard tally.text <= AgentRun.mostText else { throw AgentError.runaway }
@@ -77,22 +81,35 @@ public struct AgentRun: Sendable {
                     state.record(.firstToken) { .firstText(turn: turn, at: $0) }
                 }
                 for line in lines.feed(text) {
-                    if try await state.handle(line, on: observation, tally: &tally) { return ending(line) }
+                    outcome = try await state.handle(line, on: observation, tally: &tally)
+                    if outcome != .next { break reading }
                 }
             }
             // The planner said its reply is complete: a last line without a newline counts.
-            for line in lines.finish() {
-                if try await state.handle(line, on: observation, tally: &tally) { return ending(line) }
+            if outcome == .next {
+                for line in lines.finish() {
+                    outcome = try await state.handle(line, on: observation, tally: &tally)
+                    if outcome != .next { break }
+                }
             }
+            if case .finished(let summary) = outcome { return .done(summary) }
             state.record(.reply) { .replyEnded(turn: turn, at: $0) }
+            // After steps that ran, an empty reply means there's nothing left to do.
+            if tally.lines == 0, state.performed > 0 { return .done(nil) }
             guard tally.commands > 0 else { throw AgentError.nothingPlanned }
         }
         return .outOfTurns
     }
 
-    private func ending(_ line: PlannedLine) -> Ending {
-        if case .command(.done(let summary), _) = line { return .done(summary) }
-        return .outOfTurns
+    /// What a line leaves the run to do.
+    private enum Outcome: Equatable {
+        /// Read the reply's next line.
+        case next
+        /// `done`: the task is complete.
+        case finished(String?)
+        /// A refused step, or a `done` the run doesn't believe yet: stop reading the reply and
+        /// look again.
+        case lookAgain
     }
 
     /// One reply's lines so far.
@@ -101,6 +118,28 @@ public struct AgentRun: Sendable {
         var commands = 0
         /// UTF-8 bytes received.
         var text = 0
+        /// Why a `done` can't be believed without a look: a line before it couldn't be read,
+        /// or a wait came before it (so the planner meant to see the result).
+        var doubt: String?
+        /// Why a step that acts can't run on the picture it was planned from: a live `open`
+        /// changed the screen and the app in front.
+        var stale: String?
+
+        /// Why `command` must wait for a new look, or nil when it can run now.
+        func held(_ command: AgentCommand) -> String? {
+            if command.acts { return stale }
+            if case .done = command { return doubt }
+            return nil
+        }
+
+        /// What a step that ran says about the lines after it.
+        mutating func ran(_ command: AgentCommand, live: Bool) {
+            switch command {
+            case .wait: doubt = doubt ?? "it came after a wait"
+            case .open where live: stale = "open changed the screen"
+            default: break
+            }
+        }
     }
 
     /// The run's clock, steps and log as it goes.
@@ -113,6 +152,8 @@ public struct AgentRun: Sendable {
         let date = Date()
         var turn = 1
         var steps: [String] = []
+        /// Commands that ran.
+        var performed = 0
 
         init(run: AgentRun, report: @escaping @Sendable (Event) -> Void) {
             self.run = run
@@ -137,9 +178,9 @@ public struct AgentRun: Sendable {
             try? run.log?.add(timing)
         }
 
-        /// Runs one line. True when it was `done`.
-        mutating func handle(_ line: PlannedLine, on observation: Observation, tally: inout Tally) async throws
-            -> Bool
+        /// Runs one line.
+        mutating func handle(_ line: PlannedLine, on observation: Sight, tally: inout Tally) async throws
+            -> Outcome
         {
             try Task.checkCancellation()
             tally.lines += 1
@@ -148,9 +189,16 @@ public struct AgentRun: Sendable {
             case .unreadable(let text, let error):
                 record(.unreadable) { .unreadable(line: text, error, at: $0) }
                 remember("(skipped an unreadable line: \(error.reason))")
-                return false
+                tally.doubt = tally.doubt ?? "a line before it couldn't be read"
+                return .next
             case .command(let command, let text):
                 tally.commands += 1
+                if let reason = tally.held(command) {
+                    let refusal = StepRefusal("held back: \(reason), so Morse looks again first")
+                    record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
+                    remember(text + " (held back: \(reason); look at the new picture first)")
+                    return .lookAgain
+                }
                 let starting = clock.now
                 do {
                     let effect = try await run.executor.perform(command, on: observation)
@@ -159,12 +207,17 @@ public struct AgentRun: Sendable {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
                     remember(run.executor.isLive ? text : text + " (dry run: not performed)")
+                    if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (refused: \(refusal.reason))")
+                    // The lines after it may count on it (a focus, then typing): look again.
+                    return .lookAgain
                 }
-                if case .done = command { return true }
-                return false
+                performed += 1
+                tally.ran(command, live: run.executor.isLive)
+                if case .done(let summary) = command { return .finished(summary) }
+                return .next
             }
         }
 

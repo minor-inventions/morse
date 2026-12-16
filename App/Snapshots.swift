@@ -24,7 +24,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
         func body(content: Content) -> some View {
             content.task {
-                guard let folder = WindowTrace.snapshotsFolder, !WindowTrace.on else { return }
+                guard let folder = WindowTrace.snapshotsFolder, !WindowTrace.on, !ScrollerShots.on else { return }
                 await run(into: URL(fileURLWithPath: folder))
             }
         }
@@ -353,7 +353,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
     extension View {
         func snapshots(_ m: AppModel) -> some View {
-            modifier(SnapshotDriver(model: m)).modifier(WindowTrace(model: m))
+            modifier(SnapshotDriver(model: m)).modifier(WindowTrace(model: m)).modifier(ScrollerShots(model: m))
         }
     }
 #else

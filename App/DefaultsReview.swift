@@ -8,6 +8,9 @@ struct DefaultsReview: View {
     let model: AppModel
     let item: ProviderItem
     var single: ProviderChoice?
+    /// The page's side margin. The scroll area spans the page so its bar rides the window's
+    /// edge; the review keeps the settings column's width inside it.
+    var inset: CGFloat = 0
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
     @State private var proposals: [SelectionReview]?
@@ -25,6 +28,7 @@ struct DefaultsReview: View {
         if item.cloud == .chatGPT && settings.profile(item)?.status != .ready {
             ScrollView {
                 ChatGPTAccountField(model: model, item: item, show: navigation.connected)
+                    .modifier(PageColumn(inset: inset))
             }
         } else {
             VStack(spacing: 0) {
@@ -34,17 +38,21 @@ struct DefaultsReview: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, Look.Space.x16)
+                    .modifier(PageColumn(inset: inset))
                 }
                 if let proposals, !proposals.isEmpty, issue == nil {
-                    Hairline()
-                    HStack(spacing: Look.Space.x12) {
-                        Spacer(minLength: 0)
-                        Button("Cancel") { navigation.back() }.reviewButton().keyboardShortcut(.cancelAction)
-                        Button(single.map { "Use for " + $0.task.rawValue } ?? "Apply defaults") { apply() }
-                            .reviewButton(prominent: true)
-                            .disabled(plan.selected.isEmpty || !plan.downloads.isEmpty)
+                    VStack(spacing: 0) {
+                        Hairline()
+                        HStack(spacing: Look.Space.x12) {
+                            Spacer(minLength: 0)
+                            Button("Cancel") { navigation.back() }.reviewButton().keyboardShortcut(.cancelAction)
+                            Button(single.map { "Use for " + $0.task.rawValue } ?? "Apply defaults") { apply() }
+                                .reviewButton(prominent: true)
+                                .disabled(plan.selected.isEmpty || !plan.downloads.isEmpty)
+                        }
+                        .padding(.vertical, Look.Space.x16)
                     }
-                    .padding(.vertical, Look.Space.x16)
+                    .modifier(PageColumn(inset: inset))
                 }
             }
         }

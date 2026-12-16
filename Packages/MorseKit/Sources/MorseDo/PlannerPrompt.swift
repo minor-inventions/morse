@@ -22,7 +22,11 @@ public enum PlannerPrompt {
         open the search page's address with the query in it. Prefer keyboard shortcuts and \
         addresses to clicking through menus.
 
-        Write done only when the task will be complete once the lines before it have run. If \
+        After open, end your reply (a wait first is fine): the screen changes, and lines \
+        after it that click, press or type are held back until you see the new picture.
+
+        Write done only when the task will be complete once the lines before it have run, and \
+        then right after the last of those lines, with no wait before it. If \
         you need to see what your commands did first, end your reply without done, after a \
         wait when the screen will change: you then get a new picture. If the task is unclear \
         or needs something you can't see, say what you need and write done.
@@ -55,7 +59,7 @@ public enum PlannerPrompt {
         scroll X Y DX DY               scroll at a point, in lines; DY > 0 scrolls down
         type "text"                    type into whatever has focus
         press KEY[+KEY]                a key or shortcut: press return, press cmd+l, press shift+tab
-        press #N                       press control N
+        press #N (or click #N)         press control N
         type #N "text"                 put text into field N
         focus #N                       focus control N
         open "App"                     open an app, or bring it forward
@@ -72,7 +76,10 @@ public enum PlannerPrompt {
         """
 
     /// This turn's text: the task, the picture's size, the controls and the steps so far.
-    public static func turn(task: String, observation: Observation, steps: [String]) -> String {
+    /// `reachesBehind`: keys and typing reach the app worked in even when another is in front.
+    public static func turn(
+        task: String, observation: Sight, steps: [String], reachesBehind: Bool = false
+    ) -> String {
         var lines = ["Task: \(task)", ""]
         if let geometry = observation.geometry {
             let size = "\(Int(geometry.pixels.width))×\(Int(geometry.pixels.height))"
@@ -81,10 +88,17 @@ public enum PlannerPrompt {
             lines.append("There is no picture this turn: use #N controls, keys and addresses, not pixels.")
         }
         let app = observation.app ?? "an unknown app"
-        if let front = observation.front {
+        if let front = observation.front, reachesBehind {
             lines.append(
-                "Working in: \(app), which is not in front (\(front) is): keys, shortcuts and typing "
-                    + "without #N go to \(front). Use #N for \(app)'s controls; some may be hidden behind \(front).")
+                "Working in: \(app), behind \(front). Morse acts on \(app) in the background without "
+                    + "bringing it forward: keys, shortcuts, typing and #N all reach \(app). Pixels in the "
+                    + "picture reach \(app) only where it's visible, and the picture may not show it at all: then work "
+                    + "from its #N controls, never ask for it to come forward.")
+        } else if let front = observation.front {
+            lines.append(
+                "Working in: \(app), which is not in front (\(front) is): keys, shortcuts and typing are refused "
+                    + "until \(app) is in front, so open \"\(app)\" first to use them. #N reaches \(app)'s controls "
+                    + "without that; some may be hidden behind \(front).")
         } else {
             lines.append("Working in: \(app), in front.")
         }

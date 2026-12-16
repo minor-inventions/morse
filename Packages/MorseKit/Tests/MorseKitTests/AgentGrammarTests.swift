@@ -37,6 +37,9 @@ import Testing
         #expect(try parse(#"say "Opening Gmail.""#) == .say("Opening Gmail."))
         #expect(try parse("done") == .done(nil))
         #expect(try parse(#"done "Opened Gmail""#) == .done("Opened Gmail"))
+        // A model's stray token after done: still done, never a stuck run.
+        #expect(try parse(#"done "Opened Gmail" кру"#) == .done("Opened Gmail"))
+        #expect(try parse("done Opened") == .done(nil))
         #expect(try parse("  click   1 2  ") == .click(PixelPoint(1, 2), button: .left, count: 1))
     }
 
@@ -71,7 +74,7 @@ import Testing
             "", "   ", "hello there", "click", "click 10", "click ten 20", "click -1 5", "click 1 2 sideways",
             "click 1 2 x4", "drag 1 2 3", "scroll 1 2 0.5 1", "type hello", #"type "unclosed"#,
             #"type "a" "b""#, "press", "press cmd+nope", "press hyper+a", "press #0", "press #x", "focus 3",
-            "wait", "wait 20000", "wait -1", "say hi", "done Opened", "hold shift", "click 1 2 left extra",
+            "wait", "wait 20000", "wait -1", "say hi", "hold shift", "click 1 2 left extra",
         ]
         for line in lines { #expect(reason(line) != nil, "\(line)") }
         #expect(reason(#"type "unclosed"#) == "unclosed quote")
@@ -101,6 +104,9 @@ import Testing
         #expect(reason("focus #+1") != nil)
         #expect(reason("type #１ \"a\"") != nil)
         #expect(try AgentCommand.parse("click 1 1 x2 right") == .click(PixelPoint(1, 1), button: .right, count: 2))
+        // Models write `click #N` for a listed control: it presses it, and takes nothing more.
+        #expect(try AgentCommand.parse("click #3") == .pressControl(3))
+        #expect(reason("click #3 right") == "too many arguments")
     }
 
     @Test("+ is the = key, alone or held with modifiers")
