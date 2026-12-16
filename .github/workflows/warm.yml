@@ -3,7 +3,8 @@ name: Warm caches
 # code compiled from scratch over the last warm build's third-party one, and save the result,
 # so the checks on a pull request or in the merge queue start from main as it is and compile
 # only what changed (.github/actions/check-stage). Not a check: nothing waits for it, and it
-# never gates a merge or a beta. One runs at a time; a burst of pushes warms the last.
+# never gates a merge or a beta. One runs at a time, one stage after the other; a burst of
+# pushes warms the last.
 on:
   push:
     branches: [main]
@@ -22,6 +23,7 @@ jobs:
     name: warm ${{ matrix.stage }}
     strategy:
       fail-fast: false # one stage's build is worth saving without the other's
+      max-parallel: 1 # one Mac at a time, so the checks and betas keep theirs
       matrix:
         stage: [tests, build]
     # Never a self-hosted runner (scripts/guards.sh).
