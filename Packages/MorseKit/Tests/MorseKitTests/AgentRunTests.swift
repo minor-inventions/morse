@@ -208,6 +208,32 @@ final class Events: Sendable {
         }
     }
 
+    @Test("After a live open, a step planned from the old picture is held back and the run looks again")
+    func afterOpen() async throws {
+        final class Live: CommandExecutor {
+            let ran = Mutex<[String]>([])
+            var isLive: Bool { true }
+            func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
+                ran.withLock { $0.append(command.verb) }
+                return ""
+            }
+        }
+        let replies = Mutex(["open example.com\nwait 300\nclick 1 1\ntype \"hi\"\n", "click 1 1\ndone\n"])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                output.yield(reply)
+                output.finish()
+            }
+        }
+        let executor = Live()
+        let events = Events()
+        let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: executor, turns: 2)
+        #expect(try await run.run(events.add) == .done(nil))
+        #expect(executor.ran.withLock { $0 } == ["open", "wait", "click", "done"])
+        #expect(events.all.contains("refused click 1 1: the screen changed after open, so Morse looks again first"))
+    }
+
     @Test("A done after a wait isn't believed: the reply stops there and the run looks again")
     func doneAfterWait() async throws {
         let replies = Mutex(["open gmail.com\nwait 300\ndone \"Opened\"\nsay \"never\"\n", "done \"Opened Gmail\"\n"])

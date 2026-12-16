@@ -26,6 +26,15 @@ public enum AgentCommand: Sendable, Equatable {
     public static let longestWait = 10_000
 
     /// The command's first word, for timings: never its text or coordinates.
+    /// Whether it acts on what's on screen: a point, a control or keys. Planned from one
+    /// picture, it means nothing once the screen has changed.
+    public var acts: Bool {
+        switch self {
+        case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
+        case .open, .wait, .say, .done: false
+        }
+    }
+
     public var verb: String {
         switch self {
         case .move: "move"

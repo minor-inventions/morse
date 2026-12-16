@@ -22,6 +22,9 @@ public enum PlannerPrompt {
         open the search page's address with the query in it. Prefer keyboard shortcuts and \
         addresses to clicking through menus.
 
+        After open, end your reply (a wait first is fine): the screen changes, and lines \
+        after it that click, press or type are held back until you see the new picture.
+
         Write done only when the task will be complete once the lines before it have run, and \
         then right after the last of those lines, with no wait before it. If \
         you need to see what your commands did first, end your reply without done, after a \

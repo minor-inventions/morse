@@ -179,6 +179,10 @@ public actor CuaInput: InputDriver {
             return try connection(timeout: timeout).call(tool, arguments, image: image)
         } catch let refusal as CuaRefusal {
             if retrying, refusal.code == Self.lostPicture { throw refusal }
+            // "type_text_incomplete": some of it was typed. The next look shows how much.
+            if refusal.code.hasSuffix("_incomplete") {
+                throw StepRefusal("Cua Driver did only part of it (\(refusal.code)): look before doing it again")
+            }
             throw StepRefusal("Cua Driver refused it (\(refusal.code))")
         } catch let refusal as StepRefusal {
             throw refusal

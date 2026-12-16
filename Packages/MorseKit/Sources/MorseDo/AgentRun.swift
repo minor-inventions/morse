@@ -121,6 +121,9 @@ public struct AgentRun: Sendable {
         /// Why a `done` in this reply can't be believed without a look: a line before it
         /// couldn't be read, or a wait came before it (so the planner meant to see the result).
         var doubt: String?
+        /// A live `open` ran: the screen and the app in front changed, so pixels, `#N` and keys
+        /// planned from the old picture would land somewhere else.
+        var opened = false
     }
 
     /// The run's clock, steps and log as it goes.
@@ -174,6 +177,12 @@ public struct AgentRun: Sendable {
                 return .next
             case .command(let command, let text):
                 tally.commands += 1
+                if tally.opened, command.acts {
+                    let refusal = StepRefusal("the screen changed after open, so Morse looks again first")
+                    record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
+                    remember(text + " (held back: it was planned before open changed the screen)")
+                    return .lookAgain
+                }
                 if case .done = command, let doubt = tally.doubt {
                     let refusal = StepRefusal("not finished yet: \(doubt), so Morse looks again first")
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
@@ -188,7 +197,10 @@ public struct AgentRun: Sendable {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
                     remember(run.executor.isLive ? text : text + " (dry run: not performed)")
-                    if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
+                    if run.executor.isLive, case .open(let target) = command {
+                        tally.opened = true
+                        await run.observer.follow(target)
+                    }
                 } catch let refusal as StepRefusal {
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (refused: \(refusal.reason))")
