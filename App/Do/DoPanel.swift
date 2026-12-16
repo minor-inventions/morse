@@ -26,7 +26,8 @@ final class DoPanel {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.ignoresMouseEvents = true
-        panel.sharingType = .none
+        // Out of every capture (the planner's picture of the screen too), but for snapshots.
+        panel.sharingType = AppDefaults.snapshotting ? .readOnly : .none
         panel.title = "Morse"
         host = NSHostingView(rootView: DoPillView(session: session))
         panel.contentView = host

@@ -18,12 +18,7 @@
             for (name, phase, said) in states {
                 session.preview(phase, said: said)
                 try? await Task.sleep(for: .milliseconds(400))
-                // The capsule is kept out of every capture, this one too, until now.
-                if let window = panelWindow {
-                    window.sharingType = .readOnly
-                    await save("do-\(name)", window)
-                    window.sharingType = .none
-                }
+                if let window = panelWindow { await save("do-\(name)", window) }
             }
             session.dismiss()
         }
