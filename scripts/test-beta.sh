@@ -24,6 +24,7 @@ expect="Give a beta version" reject 0.4.0 --beta-sign
 GITHUB_REF=refs/heads/feature reject 0.4.0-beta.1 --beta-sign
 GITHUB_EVENT_NAME=pull_request_target reject 0.4.0-beta.1 --beta-sign
 GITHUB_EVENT_NAME=push reject 0.4.0-beta.1 --beta-archive
+GITHUB_EVENT_NAME=pull_request reject 0.4.0-beta.1 --beta-sign
 GITHUB_REPOSITORY=other/morse reject 0.4.0-beta.1 --beta-archive
 GITHUB_SHA=wrong reject 0.4.0-beta.1 --beta-sign
 promote_rejects() {
@@ -35,5 +36,6 @@ promote_rejects() {
 expect="Give a beta like" promote_rejects 0.4.0 /dev/null
 expect="Requires a requested run" GITHUB_EVENT_NAME=push promote_rejects 0.4.0-beta.1 /dev/null
 expect="Requires a requested run" GITHUB_REF=refs/heads/feature promote_rejects 0.4.0-beta.1 /dev/null
+expect="Requires a requested run" GITHUB_EVENT_NAME=workflow_run promote_rejects 0.4.0-beta.1 /dev/null
 python3 scripts/test-beta-publish.py
-
+scripts/test-beta-ship.sh

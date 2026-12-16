@@ -3,8 +3,9 @@
 Every release builds, signs and publishes on GitHub. No Mac, keychain or password is
 involved, and an agent can run both steps (ADR 0083):
 
-- `just beta` builds `main` on GitHub's hosted Mac, signs it with Developer ID, notarizes it
-  and publishes it as a beta.
+- Every merge to `main` that changes the app ships a beta once its checks pass: GitHub's
+  hosted Mac builds it, signs it with Developer ID, notarizes it and publishes it. `just beta`
+  ships one of `main` now.
 - `just stable 0.4.0-beta.N` publishes that exact beta DMG, unchanged, as the stable release.
   What testers ran is byte for byte what everyone gets.
 
@@ -35,23 +36,31 @@ image catches up. A new major Xcode means a new image label in the workflows.
 No workflow may use a self-hosted runner: the repository is public, and a fork's pull
 request could add a workflow that asks for one. `scripts/guards.sh` fails any that does.
 
-**Betas build only when asked** (ADR 0068). `just beta` starts the **Morse beta** workflow
-on `main` and prints the run's URL; Actions → Morse beta → **Run workflow** on `main` does
-the same. Merges build nothing by themselves. The run signs, submits the app and disk image
-to Apple for notarization, checks the stapled tickets, Gatekeeper, the update key, the feed
-signature and the download signature, and then publishes. Asking is publishing: there is
-no run that signs without publishing, and no switch to turn on first.
+**Betas follow merges** (ADR 0082). When the **Checks** workflow passes on a push to
+`main`, the **Morse beta** workflow starts. A quick Linux job (`scripts/beta-ship.sh`)
+skips it when a later commit on `main` also changes the app (that commit's checks ship it; if
+they fail, nothing ships until the next green merge or `just beta`), or when only docs,
+research, skills, evals, `Tools/` or top-level Markdown changed since the beta in
+`beta/appcast.xml`. Otherwise the run signs, submits the app and disk image to Apple for
+notarization, checks the stapled tickets, Gatekeeper, the update key, the feed signature and
+the download signature, and then publishes. One builds at a time, and a newer one replaces
+any still waiting.
 
-The workflow names each prerelease `<MARKETING_VERSION>-beta.N`, where the version comes
-from `project.yml` and N is the full commit count. The public DMG and signed appcast go to
+`just beta` builds `main` now, whatever changed, and prints the run's URL; Actions → Morse
+beta → **Run workflow** on `main` does the same. Automatic betas run only while the
+repository variable `MORSE_AUTO_BETA` is `enabled` (Settings → Secrets and variables →
+Actions → Variables); set it to `disabled` to pause them. Asking still works. Every run that
+builds also publishes: there is no run that signs without publishing.
+
+The workflow names each prerelease `<version>-beta.N`, where N is the full commit count.
+The version is `MARKETING_VERSION` in `project.yml` until that version is out as stable;
+after that, betas take the next patch by themselves (`scripts/beta_publish.py
+beta-version`). Raise `MARKETING_VERSION` to start a new minor. The public DMG and signed appcast go to
 a prerelease on `minor-inventions/morse-releases`. Once uploaded, the signed appcast
 replaces `beta/appcast.xml` on that repository's main branch. A stale job refuses to
 overwrite a newer feed. If the feed write fails after upload, check the existing prerelease
 and restore its original signed appcast only if newer. Never replace a published DMG with a
 rebuild.
-
-Once a version is out as stable, betas refuse to build until `MARKETING_VERSION` in
-`project.yml` is raised: each version is released once.
 
 **Trying the first beta.** Install the first prerelease DMG manually or wait for a
 stable build containing the setting. Turn on **Get beta updates** in **Settings → Updates**.
@@ -59,8 +68,9 @@ Turning it off resumes stable checks. Sparkle never downgrades an installed buil
 
 ## Each stable release
 
-1. Pick the beta: one testers have been running, on the version in `project.yml`. The list
-   is `gh release list --repo minor-inventions/morse-releases`.
+1. Pick the beta: one testers have been running. The list is
+   `gh release list --repo minor-inventions/morse-releases`. Each version is released once,
+   so pick the newest beta of the version you're releasing.
 2. Score it (optional, any Mac). `just scoreboard --live --cleanup --version 0.4.0` on the
    beta's commit takes over the keyboard for about six minutes and fails if a number is
    over its budget in `docs/quality/budgets.json` ("Running it" in
@@ -79,8 +89,9 @@ Turning it off resumes stable checks. Sparkle never downgrades an installed buil
    DMG, signs it with the update key, publishes both as the latest release on
    `minor-inventions/morse-releases`, and tags the beta's commit `v0.4.0` here. Rerunning
    a run that already published changes nothing.
-5. Raise `MARKETING_VERSION` in `project.yml` in a PR (`0.4.1` for fixes, `0.5.0` for a new
-   feature) so the next betas build toward it.
+
+The next betas take the next patch (`0.4.1`) by themselves. For a new feature release,
+raise `MARKETING_VERSION` in `project.yml` (`0.5.0`) in a PR.
 
 The stable release keeps the beta's build number. Beta testers already have it, so Sparkle
 offers them nothing, and the beta feed needs no change.
@@ -165,7 +176,7 @@ redirect.
   in [actions/runner-images](https://github.com/actions/runner-images).
 - **A beta fails building but `just check` passes on your Mac**: the image's Xcode is older
   than yours and the code uses something newer. Check the Xcode the run printed.
-- **"Morse 0.4.0 is already out"**: raise `MARKETING_VERSION` in `project.yml`.
+- **"Morse 0.4.0 is already out"** from `just release-dry-run`: pick the next version.
 - **xcodebuild says a package isn't in Package.resolved**: the build uses exactly the
   committed pins and never updates a dependency by itself. Bump dependencies in their own PR
   (`just resolve`).

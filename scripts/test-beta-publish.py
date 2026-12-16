@@ -1,5 +1,6 @@
 """Use an in-memory GitHub substitute. No credentials or network."""
 import base64
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -65,8 +66,49 @@ class Publication(unittest.TestCase):
             self.assertEqual(self.calls[-2][:2], ("release", "create"))
             self.assertIn("PUT", self.calls[-1])
 
+    def checked_run(self, **changes):
+        run = dict(event="push", conclusion="success", head_branch="main",
+                   head_repository=dict(full_name="minor-inventions/morse"))
+        run.update(changes)
+        path = self.folder / "event.json"
+        path.write_text(json.dumps(dict(workflow_run=run)))
+        return {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_EVENT_PATH": str(path)}
+
+    def test_a_request_or_checked_merge_publishes(self):
+        for env in [{"GITHUB_EVENT_NAME": "workflow_dispatch"}, self.checked_run()]:
+            self.calls.clear()
+            with patch.dict(self.env, env):
+                self.run_beta()
+            self.assertEqual(self.calls[-2][:2], ("release", "create"))
+
+    def test_only_passing_pushes_to_main_publish_after_checks(self):
+        for change in [dict(event="pull_request"), dict(conclusion="failure"), dict(conclusion="cancelled"),
+                       dict(head_branch="feature"), dict(head_repository=dict(full_name="fork/morse")),
+                       dict(head_repository=None)]:
+            with patch.dict(self.env, self.checked_run(**change)), self.assertRaises(ValueError):
+                self.run_beta()
+        with patch.dict(self.env, {"GITHUB_EVENT_NAME": "workflow_run"}), self.assertRaises(ValueError):
+            self.run_beta()
+        self.assertFalse(self.calls)
+
+    def test_newest_reads_the_feed_testers_see(self):
+        def github(tree, blob=None):
+            return lambda *args, payload=None: tree if "/git/trees/" in args[1] else blob
+        self.assertEqual(beta.newest(github(b'{"tree":[{"path":"beta/appcast.xml","sha":"x"}]}', feed("264.1"))), 264)
+        self.assertIsNone(beta.newest(github(b'{"tree":[]}')))
+        with self.assertRaises(ValueError):
+            beta.newest(github(b'{"tree":[],"truncated":true}'))
+
+    def test_betas_move_past_a_released_version_by_themselves(self):
+        for marketing, tags, expected in [
+                ("0.4.0", [], "0.4.0"), ("0.4.0", ["v0.3.6", "BASE"], "0.4.0"),
+                ("0.4.0", ["v0.4.0", "v0.3.6"], "0.4.1"), ("0.4.0", ["v0.4.1", "v0.4.0"], "0.4.2"),
+                ("0.5.0", ["v0.4.2"], "0.5.0"), ("0.4.0", ["v0.10.0", "v0.9.1"], "0.10.1")]:
+            self.assertEqual(beta.next_version(marketing, tags), expected)
+
     def test_pushes_and_wrong_refs_cannot_publish(self):
         for key, value in [("GITHUB_EVENT_NAME", "push"), ("GITHUB_EVENT_NAME", "pull_request_target"),
+                           ("GITHUB_EVENT_NAME", "pull_request"),
                            ("GITHUB_REF", "refs/heads/other"), ("GITHUB_REPOSITORY", "other/morse")]:
             with patch.dict(self.env, {key: value}), self.assertRaises(ValueError):
                 self.run_beta()
@@ -182,8 +224,9 @@ class Stable(unittest.TestCase):
         for published, stable in [("220.1", "61"), (None, "221.1"), (None, "230.1")]:
             with self.assertRaises(ValueError):
                 self.run_promote(published, stable)
-        with patch.dict(self.env, {"GITHUB_EVENT_NAME": "push"}), self.assertRaises(ValueError):
-            self.run_promote()
+        for event in ["push", "workflow_run"]:
+            with patch.dict(self.env, {"GITHUB_EVENT_NAME": event}), self.assertRaises(ValueError):
+                self.run_promote()
         self.assertFalse(any("create" in call for call in self.calls))
 
 

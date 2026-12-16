@@ -1,22 +1,79 @@
 name: Morse beta
-# Only when someone asks: `just beta`, or Actions → Morse beta → Run workflow on main. Merges
-# to main build nothing by themselves (ADR 0068).
+# After every merge to main that changes the app, once its checks pass, and whenever someone
+# asks (`just beta`, or Actions → Morse beta → Run workflow on main). ADR 0082.
+# Automatic betas run while the repository variable `MORSE_AUTO_BETA` is `enabled`, like Snip
+# Snap's delivery switch (Settings → Secrets and variables → Actions → Variables). Anything else
+# pauses them; asking still works.
 on:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One beta at a time; a newer request replaces one still waiting (ADR 0068).
+# One beta at a time; a newer one replaces one still waiting, so a burst of merges ships the
+# last. Only runs that can build join the line: the checks of a pull request, a failed or
+# cancelled check, or a paused switch get a group of their own, so they never bump a waiting beta.
 concurrency:
-  group: morse-beta
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' ||
+         (github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_repository.full_name == 'minor-inventions/morse' &&
+          vars.MORSE_AUTO_BETA == 'enabled'))
+        && 'morse-beta' || format('morse-beta-skip-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
-  beta:
+  decide:
+    # Only a push to main of this repository whose checks passed, or a request on main. A
+    # pull request's checks also end in workflow_run, so the event and repository are checked.
     if: >-
       github.repository == 'minor-inventions/morse' && github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch'
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'workflow_run' &&
+        vars.MORSE_AUTO_BETA == 'enabled' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == 'minor-inventions/morse'))
+    # No Xcode needed, so it skips the Mac queue.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ship: ${{ steps.decide.outputs.ship }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Ship only the newest app change since the last beta
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          CHECKED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            echo "ship=true" >> "$GITHUB_OUTPUT"
+            echo "Asked for: building main." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git fetch --no-tags origin main
+          # The beta testers are offered now, from the feed itself.
+          last=$(python3 scripts/beta_publish.py newest)
+          why="$RUNNER_TEMP/why"
+          scripts/beta-ship.sh "$CHECKED" FETCH_HEAD "$last" >> "$GITHUB_OUTPUT" 2> "$why" || { cat "$why" >&2; exit 1; }
+          tee -a "$GITHUB_STEP_SUMMARY" < "$why" >&2
+
+  beta:
+    needs: decide
+    if: needs.decide.outputs.ship == 'true'
     # GitHub's standard Xcode 27 image: free for public repositories, a fresh machine for
     # every job (ADR 0073). Never a self-hosted runner (scripts/guards.sh).
     runs-on: xcode-27
@@ -33,8 +90,7 @@ jobs:
         # Xcode policy (ADR 0073): the newest release 27.x on the image, at least 27.1.
         run: |
           scripts/ci-setup.sh xcodegen
-          version=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"$/\1/p' project.yml)
-          echo "VERSION=$version-beta.$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          echo "VERSION=$(python3 scripts/beta_publish.py beta-version)" >> "$GITHUB_ENV"
           mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 
@@ -57,7 +113,7 @@ jobs:
         run: python3 scripts/beta_publish.py verify "$VERSION"
 
       - name: Publish the beta from main
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: python3 scripts/beta_publish.py publish "$VERSION"
