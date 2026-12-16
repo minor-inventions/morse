@@ -115,9 +115,8 @@ stays, and the clipboard from before goes back
 History’s Copy and Copy Brief, and recovery after a microphone interruption, use the
 same transient, Mac-only clipboard. An interrupted dictation replaces the previous
 clipboard only if Morse recovers ordinary text. It never goes to automatic paste,
-cleanup or history. The optional second recording is blocked until the first recording
-has drained and during recovery. Overlapping pastes wait at least 500 ms after a
-regular paste or 3 seconds after a concealed one. A slow recipient can still read late.
+cleanup or history. A new recording can't start until the previous one has pasted
+or been recovered, so pastes never overlap. A slow recipient can still read late.
 
 **Threats.**
 - **Universal Clipboard sent dictations to the user's other devices.** Anything on a Mac's

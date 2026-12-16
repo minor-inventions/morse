@@ -63,20 +63,6 @@ The stages and their order are in `Packages/MorseKit/Sources/MorsePipeline/Pipel
 Each dictation is traced from key release to ⌘V in `MorseCore/Trace.swift`: span names and
 milliseconds, never text.
 
-## Local dictation trials
-
-These launch variables default to off. Set one to `1` in the app’s launch environment
-to try it. They add no saved preferences.
-
-- `MORSE_LONG_PROMPTS` tries local transcription during pauses. An uncertain join
-  falls back to the full recording. Cleanup still waits until recording ends.
-- `MORSE_STOP_PHRASE` listens for “stop dictation” as a separate final sentence after
-  a tap of the dictation key. It needs a pause and a second local confirmation.
-- `MORSE_OVERLAP` allows one more recording while a complete dictation finishes.
-  Results stay in order. Switching the second recording to Ask waits for the
-  first result. A start while the microphone is draining or Morse is recovering
-  partial text can be ignored.
-
 ## Where things live
 
 - `App/`: the thin Mac app (menu bar, pill, Settings, hotkey). `App/AppModel/` is the
