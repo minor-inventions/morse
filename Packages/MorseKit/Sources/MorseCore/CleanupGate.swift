@@ -55,14 +55,8 @@ public enum CleanupGate {
         let proposed = content(Word.split(reply))
         guard !proposed.isEmpty else { return false }
         if content(words) == proposed { return true }
-        guard var pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection }) else {
+        guard let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection }) else {
             return false
-        }
-        // "no wait", "sorry I mean": the take-back starts at its first word.
-        if pivot > 0, let phrase = At.takeBacks.first(where: At(words: words, index: pivot - 1).starts),
-            phrase.contains(" ")
-        {
-            pivot -= 1
         }
         return keeps(words, correctedAt: pivot, as: proposed)
     }
@@ -118,7 +112,8 @@ public enum CleanupGate {
             if wholeClause, retained.elementsEqual(fixed) { return !dropped.isEmpty }
             // A short substitution may replace “at 3” with “at 4”: no more words than the correction
             // says before its first pause ("I mean Priya, she…" is one), and no negation.
-            return (1...4).contains(dropped.count) && dropped.count <= head(skipping: after.count - replacement.count)
+            let bound = min(replacement.count, head(skipping: after.count - replacement.count))
+            return (1...4).contains(dropped.count) && dropped.count <= bound
                 && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
         }
         if keeps(after[...]) { return true }
@@ -297,9 +292,7 @@ private struct At {
     ]
 
     /// Take-backs that drop the whole clause before them, not just its last words.
-    static let wholeClause: Set = [
-        "scratch that", "strike that", "never mind", "start over", "start again", "let me restart", "let me rephrase",
-    ]
+    static let wholeClause: Set = ["scratch that", "never mind"]
 
     /// Who a clause starts with, for spotting a sentence begun again.
     static let subjects: Set<String> = ["i", "we", "you", "they", "he", "she", "let's", "i'm", "we're"]
@@ -324,8 +317,9 @@ private struct At {
         guard (1...4).contains(clause.count) else { return false }
         let first = At(words: words, index: clause.lowerBound)
         // "Sarah. I mean Priya, she owns it" corrects Sarah; it doesn't start again at "she".
-        return first.word.before == .stop && Self.subjects.contains(first.word.text) && !first.starts("i mean")
-            && !first.starts("i meant")
+        // A bare "I mean, we're ready" still might.
+        let corrects = clause.count > 2 && (first.starts("i mean") || first.starts("i meant"))
+        return first.word.before == .stop && Self.subjects.contains(first.word.text) && !corrects
     }
 
     /// The first word of a sentence ("Sorry I'm late", "Actually, the second").

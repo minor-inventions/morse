@@ -62,12 +62,13 @@ import Testing
             ("Pay Ann and Bob 50 dollars. Scratch that, pay them 40.", "Pay Ann 40.", false),
             ("Pay Ann and Bob 50 dollars. Strike that, 40.", "Pay Ann 40.", false),
             ("Send the invoice for 500 dollars to Bob. Strike that, to Ann.", "Send to Ann.", false),
-            // The last marker decides; a compound take-back starts at its first word.
+            // The last marker decides.
             ("Tell him no. Meet at 3, no, 4.", "Meet at 3, no, 4.", false),
             ("I told Ann no, she signed it.", "She signed it.", false),
             ("Don't delete the logs, no wait, delete the logs.", "Don't delete the logs.", false),
-            ("Meet at 3, no wait, 4.", "Meet at 4.", true),
-            ("Send it to Sarah, sorry I mean, Priya.", "Send it to Priya.", true),
+            ("Tell him no. Wait, send the report.", "Send the report.", false),
+            ("Cancel the deploy. I mean, we are ready.", "We are ready.", false),
+            ("We can't afford to start over right now.", "Right now.", false),
             // A "don't" said again or left before the replacement keeps nothing reversed.
             ("Don't delete the logs. Strike that, delete the logs.", "Don't delete the logs.", false),
             ("Do not send it, no, send it after lunch.", "Do not send it after lunch.", false),
@@ -77,6 +78,7 @@ import Testing
             ("Send it to Sarah. I mean Priya, she owns that page.", "Priya, she owns that page.", false),
             ("Send it to Sarah, I mean, uh, Priya.", "Send it to Priya.", true),
             ("Call me at six, wait, make it, uh, seven.", "Call me at seven.", true),
+            ("Pay Bob 50, wait, it's it's 40.", "Pay 40.", false),
             ("Email the team, I mean email the client.", "Email the client.", true),
             // "I mean Priya, she owns that page" corrects Sarah; it doesn't start again at "she".
             ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Priya, she owns that page.", true),
