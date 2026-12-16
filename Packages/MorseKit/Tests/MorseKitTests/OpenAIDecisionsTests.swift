@@ -160,6 +160,9 @@ struct OpenAIDecisionsTests {
             #"{"type": "score", "name": "risk", "score": 1, "probabilities": [{"value": true, "probability": 1}]}"#,
             #"{"type": "score", "name": "risk", "score": 1, "probabilities": [{"value": 0.9, "probability": 1}]}"#,
             #"{"type": "score", "name": "risk", "score": 1, "probabilities": [{"value": 2, "probability": 1}]}"#,
+            #"{"type": "score", "name": "risk", "score": 1, "probabilities": [{"value": 1, "probability": 1.5}]}"#,
+            #"{"type": "score", "name": "risk", "score": 1, "probabilities": [{"value": 1, "probability": 0.9}, {"value": 1, "probability": 0}]}"#,
+            #"{"type": "choice", "name": "pick", "choice": "Send", "probabilities": [{"value": "Send", "probability": 1}, {"value": "Send", "probability": 0}]}"#,
         ])
     func malformedProbabilities(_ row: String) throws {
         let reply = try #require(

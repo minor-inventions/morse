@@ -65,7 +65,7 @@ public struct DecisionAnswer: Sendable, Equatable {
 
     /// A score's nearest level index, or nil.
     public var level: Int? {
-        if case .score(let score, _, _) = value, score.isFinite { return Int(score.rounded()) }
+        if case .score(let score, _, _) = value { return Int(exactly: score.rounded()) }
         return nil
     }
 
@@ -75,6 +75,7 @@ public struct DecisionAnswer: Sendable, Equatable {
     func fits(_ question: DecisionQuestion) -> Bool {
         func unit(_ p: Double) -> Bool { p.isFinite && (0...1).contains(p) }
         func unitOrNone(_ p: Double?) -> Bool { p.map(unit) ?? true }
+        guard question.isValid else { return false }
         switch (value, question.kind) {
         case (.predicate(let p), .predicate):
             return unit(p)

@@ -134,6 +134,10 @@ public final class ProviderSettings {
         }
     }
 
+    /// The Keychain item `item`'s key is saved under, if it has one: what tells whether two
+    /// rows share a key.
+    public func keyAccount(for item: ProviderItem) -> String? { account(item) }
+
     public func hasKey(_ item: ProviderItem) -> Bool {
         _ = assistant.keysChanged
         return account(item).map(assistant.keys.contains) ?? false

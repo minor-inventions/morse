@@ -97,42 +97,45 @@ public struct OpenAIDecisions: Decider {
             guard !repeated.contains(question.name), let row = byName[question.name] else {
                 return .unanswered(question.name, .malformed, source: source)
             }
-            return DecisionAnswer(name: question.name, value: value(question, row), source: source)
+            let answer = DecisionAnswer(name: question.name, value: value(question, row), source: source)
+            guard answer.isAnswered, !answer.fits(question) else { return answer }
+            return .unanswered(question.name, .malformed, source: source)
         }
     }
 
+    /// The row read as its kind of answer. Only the shape is checked here (numbers, strings, no
+    /// repeated option or level); `DecisionAnswer.fits` checks every range and option.
     static func value(_ question: DecisionQuestion, _ row: [String: Any]) -> DecisionAnswer.Value {
         let type = row["type"] as? String
         if type == "refusal" { return .refused }
         guard type == question.kind.rawValue else { return .unanswered(.malformed) }
-        let confidence = probability(row["confidence"])
+        let confidence = number(row["confidence"])
         if present(row["confidence"]) && confidence == nil { return .unanswered(.malformed) }
         // Absent or null probabilities are none; anything else must be a list of rows.
         let items = present(row["probabilities"]) ? row["probabilities"] as? [[String: Any]] : []
         guard let items else { return .unanswered(.malformed) }
         switch question.kind {
         case .predicate:
-            guard let p = probability(row["probability"]) else { return .unanswered(.malformed) }
+            guard let p = number(row["probability"]) else { return .unanswered(.malformed) }
             return .predicate(p)
         case .choice:
-            guard let pick = row["choice"] as? String, question.options.contains(pick) else {
-                return .unanswered(.malformed)
-            }
+            guard let pick = row["choice"] as? String else { return .unanswered(.malformed) }
             var probabilities: [String: Double] = [:]
             for item in items {
-                guard let option = item["value"] as? String, question.options.contains(option),
-                    let p = probability(item["probability"])
+                guard let option = item["value"] as? String, probabilities[option] == nil,
+                    let p = number(item["probability"])
                 else { return .unanswered(.malformed) }
                 probabilities[option] = p
             }
             return .choice(pick, probabilities: probabilities, confidence: confidence)
         case .score:
-            let top = Double(question.levels.count - 1)
-            guard let score = number(row["score"]), (0...top).contains(score) else { return .unanswered(.malformed) }
+            guard let score = number(row["score"]) else { return .unanswered(.malformed) }
             var probabilities = [Double](repeating: 0, count: items.isEmpty ? 0 : question.levels.count)
+            var seen: Set<Int> = []
             for item in items {
                 guard let value = number(item["value"]), let index = Int(exactly: value),
-                    probabilities.indices.contains(index), let p = probability(item["probability"])
+                    probabilities.indices.contains(index), seen.insert(index).inserted,
+                    let p = number(item["probability"])
                 else { return .unanswered(.malformed) }
                 probabilities[index] = p
             }
@@ -149,9 +152,5 @@ public struct OpenAIDecisions: Decider {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         let double = number.doubleValue
         return double.isFinite ? double : nil
-    }
-
-    static func probability(_ value: Any?) -> Double? {
-        number(value).flatMap { (0...1).contains($0) ? $0 : nil }
     }
 }

@@ -47,7 +47,9 @@ struct DecisionRulesTests {
     @Test("A risk question on another scale is left to the model, so high can't round down")
     func otherScale() {
         let context = DecisionContext(target: ControlFacts(role: "AXButton", label: "Send"))
-        let scales = [[DecisionQuestion.Level("low"), .init("high")], (0..<10).map { DecisionQuestion.Level("\($0)") }]
+        let scales = [
+            [DecisionQuestion.Level("low"), .init("high")], (0..<10).map { DecisionQuestion.Level("\($0)") },
+        ]
         for levels in scales {
             let question = DecisionQuestion.score("risk", "How risky?", levels: levels)
             #expect(RulesDecider().decide([question], in: context)[0].value == .unsure)

@@ -184,6 +184,14 @@ struct DecisionsTests {
         #expect(answers[0].level == nil)
     }
 
+    @Test("A score's level is nil for anything that isn't a whole level, never a crash")
+    func levelNeverTraps() {
+        for score in [Double.nan, .infinity, 1e300, -1e300] {
+            #expect(DecisionAnswer(name: "risk", value: .score(score, probabilities: [], confidence: nil)).level == nil)
+        }
+        #expect(DecisionAnswer(name: "risk", value: .score(2.6, probabilities: [], confidence: nil)).level == 3)
+    }
+
     @Test("A choice outside the options, or a probability above 1, is malformed")
     func checksChoiceAndPredicate() async {
         let model = ScriptedModel(

@@ -22,8 +22,12 @@ struct ConnectionDetail: View {
         if item == .exa && model.assistantMayAct && saved { return ["Web search"] }
         return settings.usedFor(item) + decisionUse
     }
-    /// Everything this key's replacement or removal would change.
-    private var keyUses: [String] { settings.usingSameKey(as: item) + decisionUse }
+    /// Everything this key's replacement or removal would change, by the Keychain item it's in.
+    private var keyUses: [String] {
+        let decisions = DecisionModel.saved(in: AppDefaults.shared).provider?.keyAccount
+        let shared = model.assistantMayAct && decisions != nil && settings.keyAccount(for: item) == decisions
+        return settings.usingSameKey(as: item) + (shared ? ["Decision model"] : [])
+    }
     private var decisionUse: [String] {
         let decisions = DecisionModel.saved(in: AppDefaults.shared).provider.map(ProviderItem.api)
         return model.assistantMayAct && decisions == item ? ["Decision model"] : []
