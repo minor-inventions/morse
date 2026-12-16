@@ -56,7 +56,7 @@ while IFS= read -r line; do
             [[ -n "$file" ]] && ! skip_path "$file" && flag "$file" "${line#+}"
             ;;
     esac
-done < <(git diff --unified=0 --no-color "$base" -- App Packages)
+done < <(git diff --unified=0 --no-color --src-prefix=a/ --dst-prefix=b/ "$base" -- App Packages)
 
 # New files git doesn't track yet count as all added.
 while IFS= read -r new; do
@@ -67,20 +67,13 @@ done < <(git ls-files --others --exclude-standard -- App Packages)
 [[ -z "$findings" ]] && exit 0
 
 # The privacy list in docs/guide.md names every call Morse makes and what it sends (ADR 0085).
-# A change to it is a line added or removed inside its "## Privacy" section.
+# A change to it is any difference in its "## Privacy" section, heading to the next heading.
+privacy() { awk '/^## Privacy$/ { on = 1 } on && /^## / && !/^## Privacy$/ { on = 0; done = 1 } on && !done'; }
 privacy_changed() {
-    local range
-    range=$(awk '/^## Privacy$/ { start = NR } start && NR > start && /^## / { print start "," NR - 1; exit }
-                 END { if (start) print start "," NR }' docs/guide.md | head -1)
-    [[ -n "$range" ]] || return 1
-    local from=${range%,*} to=${range#*,}
-    git diff --unified=0 --no-color "$base" -- docs/guide.md |
-        sed -nE 's/^@@ -[0-9]+(,[0-9]+)? \+([0-9]+)(,([0-9]+))? @@.*/\2 \4/p' |
-        while read -r first count; do
-            last=$((first + ${count:-1} - 1))
-            ((${count:-1} == 0)) && last=$first
-            ((first <= to && last >= from)) && { echo yes; break; }
-        done | grep -q yes
+    local before after
+    before=$(git show "$base:docs/guide.md" 2>/dev/null | privacy) || before=""
+    after=$(privacy <docs/guide.md 2>/dev/null) || after=""
+    [[ -n "$after" && "$before" != "$after" ]]
 }
 if privacy_changed; then
     echo "network guard: new network code, with a change to the privacy list in docs/guide.md. Make sure it covers:"

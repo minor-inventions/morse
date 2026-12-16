@@ -130,7 +130,6 @@ editors, “open a P R for CI CD” gives “open a PR for CI/CD”. “Dot prod
 slash key” stay literal. The speech filter keeps brackets and parentheses in `items[0]`,
 `map(transform)` and “(only on failure)”. It removes only the standalone noise markers
 `[BLANK_AUDIO]` and `(keyboard clicking)`.
-How Morse uses nearby names.
 
 ## History
 
@@ -209,7 +208,6 @@ plan or credits and never falls back to a paid API key. If Morse pauses at a
 limit, check **Manage usage** and choose **Resume** once you have usage available.
 You can add another workspace with **Add provider…**. Signing out clears that
 account’s tokens from Morse and leaves the ChatGPT app and Codex signed in.
-How Morse handles credentials.
 
 **Ask Codex by voice.** Install the [Codex CLI](https://developers.openai.com/codex/cli/)
 and run `codex login` in Terminal with ChatGPT. In **Settings → Assistant**, click
@@ -223,7 +221,6 @@ Morse can start speaking and drawing as the answer arrives. Press Esc to stop.
 Codex gets window text and recent conversation, plus a picture if you enable it.
 Codex includes its global instructions. End the conversation before switching CLI accounts.
 Codex can explain and draw without access to your project or action tools.
-How Morse runs Codex.
 
 **Ask Antigravity by voice.** Install [Google’s Antigravity CLI](https://antigravity.google/docs/cli/getting-started/).
 In **Settings → Add provider…**, choose **Antigravity** and click
@@ -237,7 +234,6 @@ conversation before switching accounts outside Morse, or a follow-up
 can send earlier exchanges to the new account. Antigravity gets no window contents
 or audio and can’t use Morse’s actions. **Disconnect** turns off Ask and keeps the CLI signed in.
 Antigravity can keep its own history, even if you turn off or clear Morse history.
-How the CLI works with Morse.
 
 **Ask Claude Code by voice.** [Install Claude Code](https://code.claude.com/docs/en/quickstart)
 and sign in with `claude auth login` in Terminal. In **Settings → Assistant**, click
@@ -253,7 +249,6 @@ Each question includes recent spoken exchanges, so end the conversation before
 switching accounts in Terminal. Morse sends no screen or audio to Claude Code,
 disables tools and asks the CLI to skip saving the session. If your organization
 requires hooks or tool servers, Morse keeps the question on your Mac.
-How Morse runs Claude Code.
 
 ## Ask about the screen
 
@@ -511,6 +506,10 @@ It goes online for these, and nothing else:
   you've finished, so the answer starts sooner; if you keep talking, Morse drops it and sends
   the whole question. Installed agents never get these early guesses. To turn it off:
   `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO`.
+- With an OpenAI or Anthropic API key, once Morse knows a question is coming (the assistant
+  key, or the wake phrase heard), one empty request to that provider's address opens the
+  connection early. It carries no key, question, screen or cookie, and goes even if you
+  then don't ask.
 - With Codex, the CLI checks your ChatGPT login and lists models. OpenAI gets the
   same question and window context as above. A separate coding request shares
   the brief, notes and selected files when you click Send. The CLI also includes

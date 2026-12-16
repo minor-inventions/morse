@@ -37,9 +37,6 @@
 #    agent's context on its own. Every repository path written in backticks in AGENTS.md or
 #    a skill exists, and every doc under docs/ is in docs/README.md's map.
 # 10. No commit on the branch carries a `Co-Authored-By` trailer.
-# 11. Every font Morse bundles ships with its licence. A folder of .otf or .ttf files has
-#     an OFL.txt or LICENSE beside them, and project.yml copies that folder whole into
-#     the app, so the licence lands in every build.
 #
 # Tests and Tools/ are skipped, except by rules 7 and 8. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
@@ -265,16 +262,6 @@ if base=$(git merge-base origin/main HEAD 2>/dev/null); then
 else
     echo "guards: no origin/main to compare with, so commit trailers weren't checked (git fetch origin)"
 fi
-
-# 11. Bundled fonts and their licence
-bad=$(git ls-files -- 'App/*.otf' 'App/*.ttf' | xargs -n1 dirname 2>/dev/null | sort -u | while IFS= read -r d; do
-    [[ -f $d/OFL.txt ]] || compgen -G "$d/LICENSE*" >/dev/null || echo "$d: fonts without an OFL.txt or LICENSE"
-    awk -v d="$d" '$0 ~ "path: " d "$" { found = NR } found && NR <= found + 2 && /buildPhase: resources/ { ok = 1 }
-        END { exit !ok }' project.yml || echo "$d: not copied whole into the app (project.yml, buildPhase: resources)"
-done)
-[[ -n "$bad" ]] && fail "a bundled font could ship without its licence." \
-    "keep the font's licence file in the same folder, and keep the folder a resources folder in project.yml." \
-    "$bad"
 
 ((failures)) && exit 1
 exit 0

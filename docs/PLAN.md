@@ -19,8 +19,7 @@ stands; update it in the PR that changes it.
   parallel jobs on its free `xcode-27` runner.
 - **Week 2, talk to AI tools:** shipped. Morse knows the front app and sorts it into terminal,
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
-  the terminal in front (#24), when a shell prompt there sits in a git repository (ADR
-  0019), from the Claude app's Code sessions, or from the file or workspace a code
+  the terminal in front (#24), when a shell prompt there sits in a git repository, from the Claude app's Code sessions, or from the file or workspace a code
   editor's front window shows. Word list and fixes (#20, #21, #22),
   optional cleanup with a provider picker (#20, #52, #55), speech model picker (#15), evals
   (#14). Code words heard right but written as English ("app model dot swift") get written
@@ -35,7 +34,7 @@ stands; update it in the PR that changes it.
   `SCOPE.md` for the limited development exception.
 - **Week 4, launch:** started. The repo went public on 2026-12-15; the demo video and posts are still to do.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
-  pressed by character so Dvorak works, and `just check` flags new network calls without an ADR.
+  pressed by character so Dvorak works, and `just check` flags new network calls the guide's privacy list doesn't name.
   The local dictation trial checks the starting process before paste, recovers partial
   text after missing audio and checks code tokens as well as numbers and negations
   during cleanup. History has app filters and a local brief preview. Assistant shows
@@ -105,8 +104,7 @@ stands; update it in the PR that changes it.
   heard it finished, about 0.3 s before the turn ends, and is dropped if the user talks on.
   On by default since 2026-12-10 (`assistantEarlyQuestions` turns it off). Each answer's step timings, never words, are kept on the Mac while history is, for
   `just turn-times`.
-- **In progress on other branches:** skipping cleanup when there's nothing to clean (ADR
-  0009, step 2), and research on speech providers and local models.
+- **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models
   are Swift data for now: `SpeechModel` and `CleanupProvider.all`), per-package `AGENTS.md`
   files (there's one `MorseKit` package with a target per area), `skills/`, issue forms, and

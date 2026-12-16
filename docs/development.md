@@ -32,42 +32,14 @@ stays usable (`just check static` for the quick part, `--unsigned` without a sig
 identity).
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
-launches it. The project defaults to Savi's Apple Development team (`7V37E9XS66`). To run
+launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
 your own build, set `DEVELOPMENT_TEAM` in `project.yml` to your team and use a matching
 Apple Development identity. Use the same identity across builds to keep macOS Microphone
 and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily use run
 `just install`, which puts a Release build in /Applications.
 
-| Command | What it does |
-|---|---|
-| `just` | Lists every recipe |
-| `just check-host-setup <user@host>` | Once per Mac: build and run the app on another Mac of yours over SSH, so this one stays usable. Checks that Mac has what it needs and says what to fix ([docs/check-host.md](check-host.md)) |
-| `just beta` | Maintainers: build and publish a beta of `main` now on GitHub's free Xcode 27 runner, and print the run's URL ([RELEASING.md](RELEASING.md)) |
-| `just check` | What CI runs: format check, no audio files in git, no new network call without an ADR, the architecture rules (`scripts/guards.sh`), unit tests, signed app build, no compiler warnings. `static`, `tests` or `build` runs only those; `--unsigned` builds without signing. At background priority, so the Mac stays usable |
-| `just test` | Unit tests for `Packages/MorseKit` |
-| `just prepare-cua` | Fetch and verify Cua Driver 0.76.1 and its notices for builds in this worktree |
-| `just test-control-package` | Check the helper and its notices in temporary Debug and Release bundles |
-| `just test-control-visual` | Click and drag on a synthetic canvas with no accessible buttons. Requires a prepared driver and existing Accessibility and Screen Recording access for the test host. |
-| `just test-control` | Try real controls in isolated native and WebKit windows. Requires `just prepare-cua` and Accessibility for the test host. |
-| `just test-control-voice` / `just test-control-planner` | Test local Parakeet with synthetic speech or the on-device model with Apple Intelligence available |
-| `just test-control-interface` | Exercise the Debug bar and both fixture windows after `just prepare-cua`. Prefix with `MORSE_CONTROL_SPEECH=1` to include a synthetic recording. |
-| `just control-snapshots <folder>` | Render the Control bar in both appearances without starting Morse or recording your screen |
-| `just checkout-demo` | Run the offline checkout example with two scripted proposals and a real temporary Swift package. Catch a new express failure, undo, then check both totals |
-| `just marks-film <folder> checkout` | Film the failing test, spoken captions and side-by-side totals offscreen. Requires ffmpeg for MP4 and GIF |
-| `just run` / `just install` | Debug build and launch / Release build into /Applications. One at a time per Mac: a second one waits. With a check host, `run` happens there and `install` builds there once and installs on both Macs; `--here` keeps them on this Mac |
-| `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed. `--model cohere-nano` for the other engine. Add `--local-cleanup apple` or `--local-cleanup qwen` to score an installed model without using your settings |
-| `just scoreboard` | Speed and accuracy for the next release, checked against budgets. History in `docs/quality/scoreboard.md` |
-| `just must-not-act` | The assistant's evals for acting: requests where it must not open, time or search anything. A brain may act only with none |
-| `just speech-bench` | Compares Parakeet, other local engines and Deepgram on the eval clips. Synthetic clips use the same voice and speaking rate as `just eval`. `--cloud` measures the cloud speech providers and voices with your own keys, after showing the cost. Research only |
-| `just test-e2e` | `say` speaks a prompt and Parakeet and Cohere Nano transcribe it; also checks Cohere Nano's memory and speed |
-| `just live-test` | Drives the real app with recordings in place of the mic, into TextEdit or `--app <name>`. Takes over the keyboard. App results: [docs/qa/compat-matrix.md](qa/compat-matrix.md) |
-| `just logs` | Streams the app's logs |
-| `just turn-times` | Where your last 20 assistant waits went, step by step: waiting to be sure you'd finished, the brain's first words, the voice. Timings only, kept on your Mac |
-| `just format` | Fixes formatting |
-| `just beta`, `just stable <beta>` | Build and publish a beta of `main` on GitHub now (merges that change the app ship one by themselves); publish a beta, unchanged, as the stable release |
-| `just release-dry-run` | Rehearses a beta build on this Mac with your own identity and a throwaway key. Never ship it |
-
-Each recipe's options are in its comment in the `justfile`.
+`just` lists every recipe, and each one's comment in the `justfile` says what it does and
+its options.
 
 ## How a dictation works
 
@@ -102,9 +74,6 @@ to try it. They add no saved preferences.
   Results stay in order. Switching the second recording to Ask waits for the
   first result. A start while the microphone is draining or Morse is recovering
   partial text can be ignored.
-
-Joining consecutive takes with a space is a test-only example. Morse cannot verify
-that the cursor stayed in the same field.
 
 ## Where things live
 

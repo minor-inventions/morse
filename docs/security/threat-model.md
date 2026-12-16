@@ -57,8 +57,7 @@ and AI chat apps it also reads up to 6,000 characters around the cursor at key-d
 only the code names in it for that one dictation, and never does in a password field or
 under the app's secure input (`NearbyText.swift`). Everywhere else it never reads
 the field's contents. Without Accessibility, when a terminal is in front, it also scans the
-project that terminal is in (Claude Code's folder, or a shell prompt's git repository, ADR
-0019), and when the Claude app is in front, the projects of its two most recently active
+project that terminal is in (Claude Code's folder, or a shell prompt's git repository), and when the Claude app is in front, the projects of its two most recently active
 Code sessions (found from the process table), for file and declaration names, in
 memory, capped, never the files' other contents. Input monitoring comes from
 the global event monitor that tells a lone modifier key (Right ⌥) from a chord like ⌥e
@@ -121,8 +120,8 @@ regular paste or 3 seconds after a concealed one. A slow recipient can still rea
 **Threats.**
 - **Universal Clipboard sent dictations to the user's other devices.** Anything on a Mac's
   clipboard is offered to the user's iPhone, iPad and other Macs signed in to the same
-  Apple ID. For half a second, every dictation was. That's text leaving the Mac, which ADR
-  0013 says doesn't happen. Likelihood high for anyone with Handoff on, impact medium.
+  Apple ID. For half a second, every dictation was. That's text leaving the Mac, which the
+  Privacy section of the guide says doesn't happen. Likelihood high for anyone with Handoff on, impact medium.
   **Fixed:** Morse now writes with `NSPasteboard.ContentsOptions.currentHostOnly`
   (`Inserter.contentsOptions`) for paste, copy and partial recovery. The previous
   clipboard may itself be a dictation. Both immediate rollback and timed restoration
@@ -584,8 +583,10 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   local connections skip this step. Installed agents skip both warmup and the early
   question during a pause. The API provider learns only that a
   question may follow. A woken dictation's audio is also transcribed in its pauses, on this
-  Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there; nothing from
-  either leaves the Mac or is logged beyond scores and times.
+  Mac, and Smart Turn (in the bundle, BSD-2-Clause) hears its last 8 s there. The audio and
+  the scores never leave the Mac, and nothing but scores and times is logged; when both say
+  the question is over, its text can go to the chosen brain in that pause (the guide's
+  Privacy section lists it).
 - *Web search*. With actions on and the user's own Exa key saved (Settings →
   Assistant → Web search, its own Keychain item, `exa`), a `search_web` call sends the
   query the brain wrote to `api.exa.ai/search`: never the screen, the voice or the
@@ -626,7 +627,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
-| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent. A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake pastes what's said after it, like a stray tap |
+| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent. A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake handles what's said after it as if the phrase were said: pasted, or sent to the chosen brain as a question |
 | Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in in local builds and plan cleanup use the selected connection. Installed agents make their own connections. Optional cloud speech sends sentences to Fish Audio. With actions enabled, web search can send a query to Exa. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update

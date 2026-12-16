@@ -6,7 +6,8 @@
 #   static  formatting, no audio in git, the network guard, the ADRs, the guards,
 #           Package.resolved, the git hook's and the beta release script's tests
 #   tests   MorseKit's unit tests
-#   build   the app, signed with the Apple Development identity (`--unsigned`: not signed)
+#   build   the app, signed with the Apple Development identity (`--unsigned`: not signed),
+#           and its bundled fonts each with their licence
 #
 # Each check prints one line when it passes. A failing one prints what failed and where its
 # full output is (`--verbose` prints everything as it runs), and the run ends with one
@@ -119,6 +120,17 @@ if wants tests; then
 fi
 if wants build; then
     run build ok 'error:|warning:|BUILD FAILED' just "$build_recipe"
+    # A bundled font ships with its licence beside it, in the app that was just built.
+    app=.build/xcode/Build/Products/Debug/Morse.app
+    [[ $build_recipe == build ]] || app=.build/xcode-check-unsigned/Build/Products/Debug/Morse.app
+    if [[ -d $app/Contents/Resources ]]; then
+        unlicensed=$(find "$app/Contents/Resources" \( -name '*.otf' -o -name '*.ttf' \) -exec dirname {} \; | sort -u |
+            while IFS= read -r d; do [[ -f $d/OFL.txt ]] || compgen -G "$d/LICENSE*" >/dev/null || echo "${d#"$app"/}"; done)
+        if [[ -n $unlicensed ]]; then
+            failed+=("fonts")
+            echo "fonts FAILED: the app ships fonts without their licence (OFL.txt or LICENSE) in $unlicensed"
+        fi
+    fi
 fi
 
 # On CI (GitHub's virtual Macs) some tests skip because they need a real Mac
