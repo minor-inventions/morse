@@ -5,7 +5,7 @@
 # places that are empty; the build still resolves to the pinned versions in Package.resolved,
 # so a copy that's a little behind just gets updated, not trusted. No network, no prompts.
 # Copied package state names the donor's folders; `rehome` points it back at this checkout,
-# so removing the donor later (scripts/reclaim-scan.sh) doesn't break this one's build.
+# so removing the donor later doesn't break this one's build.
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 cd "$root"

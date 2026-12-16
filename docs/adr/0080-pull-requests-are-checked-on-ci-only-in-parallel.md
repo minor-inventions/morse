@@ -40,7 +40,9 @@ hook.
   is deleted after.
 - **Docs alone skip the slow jobs.** A change whose files are all Markdown, under `docs/`,
   `.agents/` or `.out-of-scope/` skips `tests` and `build` (the `changes` job decides;
-  GitHub counts a skipped job as passed). The static job still checks it.
+  GitHub counts a skipped job as passed). The static job still checks it. A push to main
+  always runs every job: a newer push cancels the run before it, and betas ship from the
+  checks on main, so each run there covers the whole tree.
 - **The checks run their own copy.** `scripts/from-main.sh` is gone: a pull request that
   changes a check is judged by its own copy, as the rest of `check.sh` always was, and a
   reviewer sees the change in the diff.

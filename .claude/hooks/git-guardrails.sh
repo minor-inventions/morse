@@ -14,10 +14,13 @@ cmd=$(read_field 'd.get("tool_input", {}).get("command")')
 cwd=$(read_field 'd.get("cwd")')
 [ -z "$cmd" ] && exit 0
 
-block() { echo "Blocked by .claude/hooks/git-guardrails.sh: $1. Ask Savi to do this himself if it's really needed." >&2; exit 2; }
+block() { echo "Blocked by .claude/hooks/git-guardrails.sh: $1. Ask the person you work with to do it if it's really needed." >&2; exit 2; }
 
 [ -n "$cwd" ] && [ -d "$cwd" ] && cd "$cwd"
 root=$(git rev-parse --show-toplevel 2>/dev/null || printf '%s' "${CLAUDE_PROJECT_DIR:-}")
+# From a linked worktree, the main checkout is protected too.
+common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+[[ $common == */.git ]] && main=${common%/.git} || main=""
 
 # Check each sub-command separately (split on ; && || | and newlines).
 while IFS= read -r part; do
@@ -35,26 +38,28 @@ while IFS= read -r part; do
   [[ $g =~ (^|[[:space:]])git[[:space:]]+clean([[:space:]].*)?[[:space:]](-[a-zA-Z]*f[a-zA-Z]*|--force)([[:space:]]|$) ]] && block "git clean -f deletes untracked files"
   [[ $g =~ (^|[[:space:]])git[[:space:]]+branch([[:space:]].*)?[[:space:]](-D|-[a-zA-Z]*D[a-zA-Z]*|--delete[[:space:]].*--force|--force[[:space:]].*--delete)([[:space:]]|$) ]] && block "git branch -D force-deletes a branch"
 
-  # The release keychain is Savi's alone (docs/RELEASING.md).
+  # Keychains and their passwords are a person's alone.
   # Only as the command itself (maybe by path or after sudo/env), not words in a message.
   sec='^((sudo|env)[[:space:]]+)?([^[:space:]]*/)?security[[:space:]]+'
-  [[ $part =~ ${sec}(unlock-keychain|export|dump-keychain)([[:space:]]|$) ]] && block "only Savi unlocks or exports a keychain"
-  [[ $part =~ ${sec}find-[a-z]+-password([[:space:]].*)?[[:space:]]-[a-zA-Z]*w[a-zA-Z]*([[:space:]]|$) ]] && block "only Savi reads a password from a keychain"
+  [[ $part =~ ${sec}(unlock-keychain|export|dump-keychain)([[:space:]]|$) ]] && block "only a person unlocks or exports a keychain"
+  [[ $part =~ ${sec}find-[a-z]+-password([[:space:]].*)?[[:space:]]-[a-zA-Z]*[wg][a-zA-Z]*([[:space:]]|$) ]] && block "only a person reads a password from a keychain"
 
-  # rm -rf (any flag order) aimed at the repo root.
+  # rm -rf (any flag order) aimed at the repo root or the main checkout.
   if [[ $part =~ (^|[[:space:]])rm[[:space:]] ]] && [[ $part =~ [[:space:]]-[a-zA-Z]*[rR] || $part =~ --recursive ]]; then
     for t in $part; do
       case "$t" in rm|-*) continue ;; esac
       t=${t%\"}; t=${t#\"}; t=${t%\'}; t=${t#\'}
       case "$t" in
-        .|./|..|../|/|'~'|'~/'|'*'|'$CLAUDE_PROJECT_DIR'|'${CLAUDE_PROJECT_DIR}'|'$CLAUDE_PROJECT_DIR/'|"$HOME/morse"|"$HOME/morse/"|'$HOME/morse'|'$HOME/morse/'|'~/morse'|'~/morse/')
+        .|./|..|../|/|'~'|'~/'|'*'|'$CLAUDE_PROJECT_DIR'|'${CLAUDE_PROJECT_DIR}'|'$CLAUDE_PROJECT_DIR/')
           block "rm -rf of the repo root is not allowed" ;;
       esac
-      if [ -n "$root" ]; then
-        resolved=$(cd "$t" 2>/dev/null && pwd -P)
-        rootp=$(cd "$root" 2>/dev/null && pwd -P)
-        [ -n "$resolved" ] && [ "$resolved" = "$rootp" ] && block "rm -rf of the repo root is not allowed"
-      fi
+      t=${t/#\~/$HOME}; t=${t/#\$HOME/$HOME}; t=${t/#\$\{HOME\}/$HOME}
+      resolved=$(cd "$t" 2>/dev/null && pwd -P)
+      [ -n "$resolved" ] || continue
+      for keep in "$root" "$main"; do
+        [ -n "$keep" ] && [ "$resolved" = "$(cd "$keep" 2>/dev/null && pwd -P)" ] &&
+          block "rm -rf of the repo root is not allowed"
+      done
     done
   fi
 done < <(printf '%s\n' "$cmd" | sed -E 's/(&&|\|\||;|\|)/\n/g')
