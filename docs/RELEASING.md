@@ -40,7 +40,7 @@ request could add a workflow that asks for one. `scripts/guards.sh` fails any th
 `main`, the **Morse beta** workflow starts. A quick Linux job (`scripts/beta-ship.sh`)
 skips it when a later commit on `main` also changes the app (that commit's checks ship it; if
 they fail, nothing ships until the next green merge or `just beta`), or when only docs,
-research, skills, evals, `Tools/` or top-level Markdown changed since the beta in
+research, skills, evals, `Tools/` or Markdown changed since the beta in
 `beta/appcast.xml`. Otherwise the run signs, submits the app and disk image to Apple for
 notarization, checks the stapled tickets, Gatekeeper, the update key, the feed signature and
 the download signature, and then publishes. One builds at a time, and a newer one replaces
@@ -83,12 +83,14 @@ Turning it off resumes stable checks. Sparkle never downgrades an installed buil
    just stable 0.4.0-beta.264 notes.md
    ```
 
-   It starts the **Morse stable** workflow and prints its URL. The run downloads that beta,
-   checks its update signature, notarization and Gatekeeper, and checks the app inside
-   (bundle, version, build, Developer ID, team). Then it writes a stable feed for the same
+   It starts the **Morse stable** workflow and prints its URL (a notes file it can't read
+   stops it first). The run downloads that beta, checks the update signatures of its feed
+   and DMG, notarization and Gatekeeper, and checks the app inside (bundle, version, build,
+   update feed and key, oldest macOS, Developer ID, team). Then it writes a stable feed for the same
    DMG, signs it with the update key, publishes both as the latest release on
    `minor-inventions/morse-releases`, and tags the beta's commit `v0.4.0` here. Rerunning
-   a run that already published changes nothing.
+   a run that already published changes nothing; it stops if that version is out as
+   anything but these files.
 
 The next betas take the next patch (`0.4.1`) by themselves. For a new feature release,
 raise `MARKETING_VERSION` in `project.yml` (`0.5.0`) in a PR.
@@ -178,7 +180,8 @@ redirect.
   in [actions/runner-images](https://github.com/actions/runner-images).
 - **A beta fails building but `just check` passes on your Mac**: the image's Xcode is older
   than yours and the code uses something newer. Check the Xcode the run printed.
-- **"Morse 0.4.0 is already out"** from `just release-dry-run`: pick the next version.
+- **A beta fails with "Morse 0.4.0 is already out"**: a stable release of that version came
+  out while it built. The next merge or `just beta` takes the next version by itself.
 - **xcodebuild says a package isn't in Package.resolved**: the build uses exactly the
   committed pins and never updates a dependency by itself. Bump dependencies in their own PR
   (`just resolve`).

@@ -30,7 +30,7 @@ beta:
 # Publish a beta, unchanged, as the stable release: `just stable 0.4.0-beta.264`,
 # with `notes.md` for the update window (one "- " line per change). Prints the run's URL.
 stable beta notes="/dev/null":
-    @scripts/dispatch.sh stable.yml -f beta={{quote(beta)}} -f notes="$(cat {{quote(notes)}})"
+    @notes=$(cat {{quote(notes)}}) && scripts/dispatch.sh stable.yml -f beta={{quote(beta)}} -f notes="$notes"
 
 # Generate Morse.xcodeproj from project.yml
 gen:

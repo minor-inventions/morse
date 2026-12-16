@@ -22,9 +22,12 @@ SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 
 
 def gh(*args, payload=None):
-    return subprocess.check_output(
-        ["gh", *args], input=json.dumps(payload).encode() if payload else None
-    )
+    run = subprocess.run(["gh", *args], input=json.dumps(payload).encode() if payload else None,
+                         capture_output=True)
+    if run.returncode:
+        sys.stderr.buffer.write(run.stderr)
+        raise subprocess.CalledProcessError(run.returncode, run.args, run.stdout, run.stderr)
+    return run.stdout
 
 
 def build_number(xml):
@@ -75,25 +78,34 @@ def beta_run():
             and (run.get("head_repository") or {}).get("full_name") == "minor-inventions/morse")
 
 
-def newest(github=gh):
-    """The beta number in the feed testers read, or None before the first beta."""
+def beta_feed(github):
+    """The feed testers read and its blob SHA, or (None, None) before the first beta.
+    A failed read must never look like an empty feed."""
     tree = json.loads(github("api", f"repos/{REPO}/git/trees/main?recursive=1"))
     if tree.get("truncated"):
         raise ValueError("Incomplete release tree")
     current = next((entry for entry in tree["tree"] if entry["path"] == FEED), None)
     if not current:
-        return None
-    return build_number(github("api", f"repos/{REPO}/git/blobs/{current['sha']}",
-                               "-H", "Accept: application/vnd.github.raw+json"))[0]
+        return None, None
+    return current["sha"], github("api", f"repos/{REPO}/git/blobs/{current['sha']}",
+                                  "-H", "Accept: application/vnd.github.raw+json")
+
+
+def newest(github=gh):
+    """The beta number in the feed testers read, or None before the first beta."""
+    _, xml = beta_feed(github)
+    return build_number(xml)[0] if xml else None
+
+
+def parse_version(text):
+    return tuple(map(int, text.split(".")))
 
 
 def next_version(marketing, tags):
     """MARKETING_VERSION from project.yml, unless a stable release of it or later is out:
     then the patch after the newest, so betas never need a manual bump."""
-    def parse(text):
-        return tuple(map(int, text.split(".")))
-    released = [parse(t[1:]) for t in tags if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", t)]
-    wanted = parse(marketing)
+    released = [parse_version(t[1:]) for t in tags if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", t)]
+    wanted = parse_version(marketing)
     if not released or max(released) < wanted:
         return marketing
     major, minor, patch = max(released)
@@ -116,25 +128,24 @@ def publish(folder, version, build, github=gh):
     stable = github("release", "download", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
     if build_number(stable) >= build_number(xml):
         raise ValueError("Stable already supersedes this beta")
+    # A stable release of this version can come out while the beta builds: then the
+    # beta could never be promoted. The next run takes the next version.
+    released = ET.fromstring(stable).findtext(f"./channel/item/{SPARKLE}shortVersionString") or ""
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", released):
+        raise ValueError("Unexpected stable version")
+    if parse_version(released) >= parse_version(beta_fields(version)[0]):
+        raise ValueError(f"Morse {released} is already out, so this beta can't become it")
     github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}",
            "--prerelease", "--latest=false", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
     advance_feed(github, xml, version, sha)
 
 
 def previous_sha(github, xml):
-    # A failed read must never look like an empty feed. Use its blob SHA for an
-    # atomic update, including when two merges finish out of order.
-    tree = json.loads(github("api", f"repos/{REPO}/git/trees/main?recursive=1"))
-    if tree.get("truncated"):
-        raise ValueError("Incomplete release tree")
-    current = next((entry for entry in tree["tree"] if entry["path"] == FEED), None)
-    if current:
-        previous = github("api", f"repos/{REPO}/git/blobs/{current['sha']}",
-                          "-H", "Accept: application/vnd.github.raw+json")
-        if build_number(previous) >= build_number(xml):
-            raise ValueError("Beta feed is already at this build or newer")
-        return current["sha"]
-    return None
+    # The feed's blob SHA makes the update atomic, even when two merges finish out of order.
+    sha, previous = beta_feed(github)
+    if previous and build_number(previous) >= build_number(xml):
+        raise ValueError("Beta feed is already at this build or newer")
+    return sha
 
 
 def advance_feed(github, xml, version, sha):
@@ -216,18 +227,34 @@ def validate_stable(folder, version, build):
     return xml
 
 
+def download(item):
+    """What a rerun must find again: the build, version, download and its signature."""
+    item = ET.fromstring(item).find("./channel/item")
+    enclosure = item.find("enclosure")
+    return (item.findtext(SPARKLE + "version"), item.findtext(SPARKLE + "shortVersionString"),
+            item.find(SPARKLE + "channel") is None, enclosure.get("url"),
+            enclosure.get("length"), enclosure.get(SPARKLE + "edSignature"))
+
+
 def promote(folder, version, build, notes, github=gh):
     """Publish the checked stable files as the latest release. A rerun after this
-    succeeded finds the same build already out and leaves it alone."""
+    succeeded finds the same release complete and leaves it alone; anything else
+    already at that version stops it."""
     require_requested_run()
     xml = validate_stable(folder, version, build)
     try:
+        release = json.loads(github("release", "view", f"v{version}", "--repo", REPO,
+                                    "--json", "isDraft,isPrerelease,assets"))
+    except subprocess.CalledProcessError as error:
+        if b"release not found" not in (error.stderr or b""):
+            raise
+        release = None
+    if release is not None:
+        assets = {asset["name"]: asset["size"] for asset in release["assets"]}
         published = github("release", "download", f"v{version}", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
-    except subprocess.CalledProcessError:
-        published = None
-    if published is not None:
-        if build_number(published) != build_number(xml):
-            raise ValueError(f"Morse {version} is already out with another build")
+        if (release["isDraft"] or release["isPrerelease"] or download(published) != download(xml)
+                or assets.get("Morse.dmg") != (folder / "Morse.dmg").stat().st_size):
+            raise ValueError(f"Morse {version} is already out, but not as these files")
         print(f"Morse {version} was already published")
         return
     stable = github("release", "download", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
@@ -250,7 +277,8 @@ if __name__ == "__main__":
         (publish if mode == "publish" else validate)(Path(".build/release") / name, name, f"{count}.1")
     elif mode == "check-beta":  # check-beta <folder> <beta>: the downloaded beta's files
         folder, name = args
-        validate(Path(folder), name, beta_fields(name)[1])
+        item = ET.fromstring(validate(Path(folder), name, beta_fields(name)[1])).find("./channel/item")
+        print(item.find("enclosure").get(SPARKLE + "edSignature"), item.findtext(SPARKLE + "minimumSystemVersion") or "")
     elif mode == "stable-feed":  # stable-feed <beta appcast> <beta> <notes file>: prints it, unsigned
         feed, name, notes = args
         sys.stdout.buffer.write(stable_feed(Path(feed).read_bytes(), beta_fields(name)[0], Path(notes).read_text()))

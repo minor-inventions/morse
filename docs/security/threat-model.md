@@ -290,8 +290,8 @@ check.
   low, impact high (code running with mic and Accessibility on new users' Macs). Brief 5.
 - **Someone gets the EdDSA key.** They can sign a feed and DMG that every existing copy
   accepts. Sparkle also looks at the update's Apple code signature, but don't count on that
-  as a second lock: the Developer ID key lives in the same keychain on the same Mac
-  (section 10). Likelihood low, impact high.
+  as a second lock: the Developer ID key is stored next to it, in the same GitHub
+  environment (section 10). Likelihood low, impact high.
 - **Downgrade or freeze.** An attacker who can serve an old signed feed can stop users
   seeing a new release, but Sparkle won't install an older build number. Low.
 - **What a check reveals.** IP address and `Morse/<version> Sparkle/<version>` to GitHub,
@@ -458,8 +458,9 @@ already out and passes its signature, notarization and Gatekeeper checks.
   manager backup covers it.
 
 **Defenses today.** Secrets never go in chat or the repo (`RELEASING.md`), and agents never
-read, print or set them. The release scripts refuse to sign or publish outside a requested
-run on `main` (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
+read, print or set them. The release scripts refuse to sign or publish outside a run on
+`main` that someone requested or that passing checks on a push to `main` started, and a
+stable release only from a requested one (`scripts/test-beta.sh` checks the guards). The ruleset on `main` blocks
 direct pushes, force-pushes and deletion.
 
 **Still open.**

@@ -60,7 +60,9 @@ fi
 
 step "Downloading Morse $beta"
 gh release download "v$beta" --repo "$RELEASES_REPO" --pattern Morse.dmg --pattern appcast.xml --dir "$work/beta"
-python3 scripts/beta_publish.py check-beta "$work/beta" "$beta"
+# The one reader of the beta's feed: its signature for the DMG and the oldest macOS it names.
+read -r dmg_sig min_macos < <(python3 scripts/beta_publish.py check-beta "$work/beta" "$beta")
+[[ -n "$min_macos" ]] || fail "The beta's feed doesn't match Morse $beta"
 dmg="$work/beta/Morse.dmg"
 
 # Only Sparkle's tools, at the pinned version: a package that depends on nothing else, so
@@ -95,7 +97,9 @@ key_args=(--ed-key-file "$work/sparkle.key")
 check_beta_key
 
 step "Checking the DMG"
-dmg_sig=$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' "$work/beta/appcast.xml")
+# The stable feed copies the beta feed's fields, so that feed must be ours, unchanged.
+"$sparkle_bin/sign_update" "${key_args[@]}" --verify "$work/beta/appcast.xml" >/dev/null ||
+    fail "The beta's feed doesn't match its update signature"
 "$sparkle_bin/sign_update" "${key_args[@]}" --verify "$dmg" "$dmg_sig" >/dev/null ||
     fail "The DMG doesn't match its update signature"
 xcrun stapler validate -q "$dmg" || fail "The DMG has no valid notarization ticket"
@@ -108,6 +112,10 @@ info="$app/Contents/Info.plist"
 [[ "$(plutil -extract CFBundleShortVersionString raw "$info")" == "$version" ]] || fail "The app's version is not $version"
 [[ "$(plutil -extract CFBundleVersion raw "$info")" == "$build" ]] || fail "The app's build is not $build"
 [[ "$(plutil -extract SUPublicEDKey raw "$info")" == "$public_key" ]] || fail "The app trusts another update key"
+[[ "$(plutil -extract SUFeedURL raw "$info")" == "https://github.com/$RELEASES_REPO/releases/latest/download/appcast.xml" ]] ||
+    fail "The app reads another update feed"
+[[ "$(plutil -extract LSMinimumSystemVersion raw "$info")" == "$min_macos" ]] ||
+    fail "The beta's feed names another oldest macOS than the app"
 codesign --verify --deep --strict "$app" || fail "codesign --verify failed"
 details=$(codesign -dvv "$app" 2>&1)
 grep -q "TeamIdentifier=$TEAM_ID" <<<"$details" || fail "The app is not signed by team $TEAM_ID"

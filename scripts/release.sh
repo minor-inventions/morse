@@ -83,10 +83,6 @@ done
 if [ -n "$(git status --porcelain)" ]; then
     problems+=("The working tree has uncommitted changes. Release from a clean checkout so the build matches a commit.")
 fi
-# A stable release of this version is out, so its betas can never be promoted.
-if git rev-parse -q --verify "refs/tags/v$short_version" >/dev/null; then
-    problems+=("Morse $short_version is already out. Raise MARKETING_VERSION in project.yml first.")
-fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/morse-release.XXXXXX")
 key_args=()
@@ -191,10 +187,16 @@ info="$app/Contents/Info.plist"
 codesign --verify --deep --strict "$app" || fail "codesign --verify failed"
 
 # Every piece of code inside: same team, hardened runtime, secure timestamp (real build).
+# A dry run is signed by whoever runs it, so its team is the one on the app.
+team=$TEAM_ID
+if [[ "$phase" == dry-run ]]; then
+    team=$(codesign -dvv "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+    [[ -n "$team" && "$team" != "not set" ]] || fail "The app's signature names no team"
+fi
 while IFS= read -r -d '' code; do
     details=$(codesign -dvv "$code" 2>&1)
     name="${code#"$app"/}"
-    grep -q "TeamIdentifier=$TEAM_ID" <<<"$details" || fail "$name is not signed by team $TEAM_ID"
+    grep -q "TeamIdentifier=$team" <<<"$details" || fail "$name is not signed by team $team"
     grep -q "flags=.*runtime" <<<"$details" || fail "$name is missing the hardened runtime"
     if [[ "$phase" == sign ]]; then
         grep -q "Authority=Developer ID Application" <<<"$details" || fail "$name is not signed with Developer ID"
@@ -208,7 +210,7 @@ done < <(find "$app" \( -name "*.app" -o -name "*.xpc" -o -name "*.framework" -o
 codesign -d --entitlements "$work/entitlements.plist" --xml "$app" 2>/dev/null || fail "Couldn't read the app's entitlements"
 keys=$(/usr/bin/python3 -I -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1],"rb")); print(" ".join(sorted(k for k,v in d.items() if v)))' "$work/entitlements.plist")
 [ "$keys" = "$ENTITLEMENTS_ALLOWED" ] || fail "Entitlements are '$keys', expected only '$ENTITLEMENTS_ALLOWED'"
-echo "  Signed by team $TEAM_ID, hardened runtime everywhere, entitlements: $keys"
+echo "  Signed by team $team, hardened runtime everywhere, entitlements: $keys"
 
 notarize() {  # $1: file to submit (zip or dmg)
     local result id
