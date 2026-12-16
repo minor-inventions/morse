@@ -31,7 +31,8 @@ extension AppModel {
         return true
     }
 
-    /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`).
+    /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`),
+    /// and an assistant saved as one of the cut brains moves to ChatGPT (`moveCutBrain`).
     /// Not in snapshot or live-test runs, which must leave the Mac as they found it.
     private func removeLeftovers() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
@@ -39,10 +40,15 @@ extension AppModel {
         removingLeftovers = true
         let keys = AppDefaults.providerKeys
         Task {
-            let outcome = await Task.detached(priority: .utility) { Leftovers.remove(keys: keys) }.value
+            var outcome = await Task.detached(priority: .utility) { Leftovers.remove(keys: keys) }.value
+            let cut = assistant.cutBrain
+            if !(await providers.moveCutBrain()) { outcome.complete = false }
             Leftovers.record(outcome, in: AppDefaults.shared)
             if outcome.removed > 0 {
                 log.notice("launch: removed \(outcome.removed, privacy: .public) leftovers of cut features")
+            }
+            if let cut, assistant.cutBrain == nil, assistant.cloud == .chatGPT {
+                log.notice("launch: moved the assistant from \(cut, privacy: .public) to ChatGPT")
             }
         }
     }

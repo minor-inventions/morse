@@ -82,6 +82,10 @@ public final class AssistantSettings {
     public var localVoice: LocalVoice { didSet { defaults.set(localVoice.rawValue, forKey: Keys.localVoice) } }
     /// Bumped when a key is saved, so views asking `hasKey` update.
     var keysChanged = 0
+    /// The brain the preferences still name if it was one cut on 2026-12-16 (Codex, Claude
+    /// Code or Antigravity), until anything else is picked: Settings says why the assistant is off.
+    public private(set) var cutBrain: String?
+    static let cutBrains = ["codex": "Codex", "claudeCode": "Claude Code", "antigravity": "Antigravity"]
 
     private enum Keys {
         static let brain = "assistantBrain"
@@ -132,6 +136,7 @@ public final class AssistantSettings {
             ? Brain.cloud : mode.flatMap(Brain.init(rawValue:)) ?? .off
         brain = savedBrain
         cloud = savedCloud
+        cutBrain = mode.flatMap { Self.cutBrains[$0] }
         chatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
         if let id = defaults.string(forKey: Keys.chatGPTID).flatMap(UUID.init(uuidString:)),
             let account = ChatGPTAccounts.savedProfile(id, keys: keys), account.status != .signedOut
@@ -147,6 +152,7 @@ public final class AssistantSettings {
     }
 
     private func saveDestination() {
+        cutBrain = nil
         // Earlier builds interpret an unknown cloud provider as paid OpenAI, but
         // an unknown brain as off. Keep account modes distinct even while signed out.
         let account = brain == .cloud && cloud.apiConnection == nil
