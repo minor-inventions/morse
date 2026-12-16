@@ -93,9 +93,10 @@ final class AppModel {
     /// The menu bar mark: idle, listening, working, or something's wrong.
     /// Each is a template image in `Assets.xcassets`.
     var mark: Mark {
-        if control.visible {
-            if control.display.listening { return .listening }
-            if control.display.busy { return .working }
+        switch doing.session.phase {
+        case .listening: return .listening
+        case .thinking, .acting, .confirming: return .working
+        default: break
         }
         return switch phase {
         case .idle: .idle
@@ -146,7 +147,8 @@ final class AppModel {
     var cleanup: CleanupSettings { providers.cleanup }
     var assistant: AssistantSettings { providers.assistant }
     let keyMonitor = KeyMonitor()
-    let control = ControlCoordinator()
+    /// The do-it key: Morse does what you say on your Mac.
+    let doing = DoCoordinator()
     /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
     let pill = PillPanel()
     /// Feeds the pill's voice level while listening or speaking.
@@ -262,10 +264,9 @@ final class AppModel {
         askTrigger = Trigger(.oneKey(lone: false))
         if keepHistory { recent = history.load() }
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
-        control.model = self
-        keyMonitor.onControl = { [weak self] down in self?.control.key(down: down) }
+        doing.model = self
+        keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
         assistant.onSelectionChange = { [weak self] activationChanged in
-            self?.control.close()
             self?.assistantSelectionChanged()
             if activationChanged { self?.useAssistant() }
         }

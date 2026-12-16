@@ -21,7 +21,7 @@ extension AppModel {
             }
         // An idle click always means Dictation. Do not give it another meaning
         // when only Assistant is on. Keep the meter and Stop for active questions.
-        pill.suspended = control.visible || (!dictationEnabled && phase == .idle)
+        pill.suspended = doing.visible || (!dictationEnabled && phase == .idle)
         pill.key = listeningKeys.dictation.tapKey?.label ?? ""
         pill.asking = phase == .listening && start.asks
         pill.show(

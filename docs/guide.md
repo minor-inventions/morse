@@ -1,7 +1,7 @@
 # Using Morse
 
 The full guide to what Morse does and how to use it: the key, where text goes, your words,
-history, providers, the assistant, Control and privacy. For install and a short overview,
+history, providers, the assistant, doing things on your Mac and privacy. For install and a short overview,
 see the [README](../README.md). If something isn't working, see
 [troubleshooting.md](troubleshooting.md).
 
@@ -57,7 +57,7 @@ its own. You can do this while the feature is off. The arrow on the key opens
 suggested shortcuts. Choose **Hold and tap settings…** to use the same key
 for both gestures or a different one for each. If a saved key is now taken,
 Morse leaves that field empty so you can choose a replacement.
-**Settings → Shortcuts** has both editors and the Control Mac shortcut.
+**Settings → Shortcuts** has both editors and the do-it shortcut.
 
 If you paused an assistant that uses Codex or Claude Code, the Assistant tab
 checks that app’s sign-in on this Mac before you resume. If Morse can’t confirm
@@ -326,99 +326,39 @@ passed yet, so actions are off unless you turn on the hidden switch
 (`defaults write <bundle id> assistantActions -bool YES`). Ask cannot send, buy, delete
 or type into another app.
 
-**Decision model.** With actions switched on, Settings → Assistant also has **Decision model**
-(None or OpenAI). Nothing uses it yet: it's for the computer-use agent being rebuilt, which
-will ask itself quick checks as it acts: was that said to me, which thing did "this" mean, did
-the last step work, is the next one risky, has the plan gone stale. Morse's own rules answer
-first, from what Accessibility shows; a label like Send, Delete or Buy, or a password field, is
-always risky, and no model can clear that. A check the rules can't settle goes to the decision
-model, if you picked one, using the OpenAI API key saved under Providers. With None, or when
-the model refuses, takes over 3 seconds or answers badly, Morse asks you. `just decide-eval`
-scores the rules and the model on a labelled set (`evals/decisions/`).
+## Do it
 
-## Control Mac
+Hold **⌃⇧Space**, say what you want done, and let go: Morse does it on your Mac. "Open
+gmail" opens Gmail in your browser; "reply on my way to this message" clicks, types and sends.
+The words show in a capsule at the bottom of the screen as you say them, then each step as
+Morse takes it. Change the key in **Settings → Shortcuts**.
 
-Hold **⌃⇧Space** to speak a command or tap it to type. You can also choose
-**Control Mac…** in the menu bar and click the microphone. Click the coral
-square to finish speaking and use your command. Recording ends after
-30 seconds. Change the shortcut in **Settings → Shortcuts**. Dictation and Ask
-can't start Control.
+How it works: when you let go, Morse looks at the screen (a picture of the whole display and
+the controls of the app in front, numbered) and asks the planner, which writes one command
+per line: open an app or a web address, click, type, press a key or a numbered control,
+scroll, wait, say something, done. Each line runs as soon as it's written. After a step that
+changes the screen, Morse looks again, up to 10 times per request. The planner is the
+assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
+key. A local model can't plan these yet.
 
-Try **“Turn on Line Numbers then turn on Wrap Lines”** in an editor with
-those settings. Morse starts routine steps immediately. He checks each
-switch before moving on. If several controls match, pick a number. If the
-app can't confirm the result, check it yourself before choosing **Continue**.
+**Before it sends, deletes or pays**, Morse counts down 3 seconds in the capsule. Press Esc to
+stop it. Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
+field, Return in a payment window); with a decision model picked (below), a step the rules
+aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse never
+types a password, a card number or a one-time code: it asks you to.
 
-While Morse works, **■ Stop** cancels the task and leaves the bar ready for
-another command. The **×** on the left and **Esc** always close
-Control. They discard a recording or cancel any work still pending. Taking
-over in another app also closes Control. Neither button can undo an action
-already sent.
+**Background or Drive.** By default Morse works in the background through the bundled
+[Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step
+without moving your pointer or taking your keyboard. **Drive mode** (Settings → Assistant)
+moves your pointer and types as you would, for apps that ignore background input; touching
+the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
+Screen Recording. Building from source? Run `just prepare-cua` first, or use Drive mode.
 
-If you see a preview, check the target and click **Run** or
-press **⌘Return** to approve that step. Use the pencil to change the request.
-
-| Try saying | What happens |
-|---|---|
-| “Open Notes” | Switch to the installed app. |
-| “Show me where to turn on Wrap Lines” | Point to the switch. Say “Do it” or click **Review** for a preview. |
-| “Show controls” | Choose a numbered control by voice, key or click. Use the arrows for more. |
-| “Focus Search then type winter coats” | Focus the named field and insert a single line. Morse asks before replacing selected text. |
-| “Choose Large from Size” | Select Large in a named pop-up menu with Cua. A text field called Size stays untouched. |
-| “Scroll down” or “New tab” | Send a scroll or shortcut. The app decides how to handle it. |
-| “Right click Inbox” or “Move this window to the left half” | Use Cua Driver for the context menu or window layout. |
-| “Drag Apricot to Basket” | Find both labels in the same window and use Cua to drag between them. This needs a window picture. |
-
-Morse checks the app, window and target again before acting. Moving the
-insertion point invalidates a typing approval. For recognizable sensitive
-actions like sending, buying, deleting or changing an account, Morse leaves
-the final click to you. Apps don't always expose clear names or report the
-result of an action. Check what you're approving.
-
-**While Control is open**, Morse rests by the pointer and moves beside the
-current target. His dot stretches into three coral strokes while listening.
-A glint means he found a control. The smile and heart signal a known result.
-The command bar shrinks while he works. With VoiceOver, the full bar stays
-in one place. Reduce Motion keeps the shapes still. On macOS 26 and later
-the bar uses Liquid Glass, with a solid background for Reduce Transparency
-or Increase Contrast.
-
-**On this Mac.** Control uses local speech and the bundled
-[Cua Driver](https://cua.ai/docs/cua-driver) to operate the front window.
-Allow Accessibility so Morse can check the window, the focused field and
-any selected text before typing. Cua runs locally and can read the target
-window’s Accessibility tree, including text. It needs no separate installation,
-account or CUDA.
-
-Building from source? Run `just prepare-cua` before you build to enable Control.
-Morse checks the helper before reading a window for a command and again
-before starting the helper. You can still dictate and use Ask if that check
-fails. The install and release recipes prepare the helper automatically.
-
-**Window pictures.** If a control is drawn without an accessible label,
-choose **Look** or enable window pictures from the bar's menu. If a planner
-is available, **Use labels instead** shows the options without taking a picture.
-Morse needs Screen Recording permission to read the active window. It checks the
-picture on this Mac, including matching text with Vision. A visual step can
-take a fresh picture before acting. Closing Control clears the session choice.
-Morse skips recognized private apps and password fields. It doesn't keep
-a Control history. Resting by the pointer doesn't use the microphone or camera
-or take pictures.
-
-**Optional help.** Morse previews every step a model suggests. Apple Intelligence
-can suggest a step on supported Macs from the bar's app menu.
-If a command doesn't match and a compatible assistant
-is selected, **Share & plan** shares your task, the app name, available control
-labels, roles and states, and prior steps for this task. Names may be private.
-The assistant gets no audio, field values or picture by default. If pictures
-are enabled in Assistant settings, **Include a picture
-of this window** also shares the window, including any visible text. The
-checkbox starts off for each request. **Run & plan** approves a step and
-requests another observation after it succeeds. **Next & plan** confirms a
-result the app couldn't verify. A new picture for a follow-up requires one
-of these choices. Your provider's charges and retention rules can apply.
-
-Control design and privacy
+**Decision model.** Settings → Assistant → **Decision model** (None or OpenAI, using the OpenAI
+API key saved under Providers) answers the checks Morse's rules can't settle while it acts.
+With None, or when the model refuses, takes over 3 seconds or answers badly, only the rules
+decide. `just decide-eval` scores the rules and the model on a labelled set
+(`evals/decisions/`).
 
 ## Coding review
 
@@ -453,7 +393,7 @@ dictations and spoken questions follow your history setting.
 
 Morse transcribes audio on your Mac. You choose whether to send text to
 cleanup, the assistant, a cloud voice or web search. Morse listens while you hold the key,
-tap to record or use the Control microphone, and your
+or tap to record, and your
 voice is never kept. The dictation key always dictates: what you say with it is pasted, never
 sent to the assistant, even when it sounds like a question. Only the assistant's key asks.
 
@@ -477,9 +417,13 @@ It goes online for these, and nothing else:
 - Downloading models: the speech models, Qwen3 and the voices (Kokoro, Phonon), each from a
   fixed version on Hugging Face, checked against hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
-- In [Control](#control-mac), **Share & plan** lets the selected assistant see your
-  task, app name, offered controls and previous steps. Sharing a window picture
-  requires a separate choice.
+- While a request you made with the do-it key runs ([Do it](#do-it)), the assistant's model
+  gets what you asked, a picture of the whole display (password managers and Morse's own
+  windows left out), the names of the app it works in and the app in front, that app's
+  controls (their names, values and places; a password field's place only, never its name or
+  contents) and the steps taken so far, once per look, only while the request runs. Morse
+  looks only after you let go of the key, never between requests, and sends nothing while a
+  password field is focused, secure typing is on or a password manager is in front.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
   account’s model list. Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
@@ -496,18 +440,10 @@ It goes online for these, and nothing else:
   key), one empty request to that provider's address opens the
   connection early. It carries no key, question, screen or cookie, and goes even if you
   then don't ask.
-- `just do`, a developer command for the computer-use agent that's not in the app yet, sends
-  the task, a picture of the whole display (password managers and Morse's own windows left
-  out), the names of the app it works in and the app in front, the controls of the app it
-  works in (their names, values and places; a password field's place only, never its name or
-  contents) and the steps it planned so far to the planner you pick: OpenAI or Anthropic
-  with your API key, or your ChatGPT plan, once per planning turn, only while it runs. It
-  sends nothing when, before or after the picture, the app in front or the one it works in
-  has a password field focused, holds secure typing or is a password manager, or when secure
-  typing is on and Morse can't tell which app holds it. A dry run clicks and types nothing;
-  `--live` and `--drive` carry the steps out, and with `OPENAI_API_KEY` set, each step that
-  could send, delete or pay first sends OpenAI Decisions the step, what it acts on and the
-  same picture. It keeps only step timings on your Mac.
+- `just do`, the developer command for the same agent, sends the same to the planner you
+  pick: OpenAI or Anthropic with your API key, or your ChatGPT plan. A dry run clicks and
+  types nothing; `--live` and `--drive` carry the steps out, and with `OPENAI_API_KEY` set the
+  decision model below gets its checks. Both keep only step timings on your Mac.
 - With Codex, the CLI checks your ChatGPT login and lists models. OpenAI gets the
   same question and window context as above. A separate coding request shares
   the brief, notes and selected files when you click Send. The CLI also includes
@@ -520,13 +456,12 @@ It goes online for these, and nothing else:
 - The answer's text to Fish Audio, if you picked it as the voice.
 - A web search to Exa, only with actions switched on (the hidden switch above) and your Exa
   key: just the query the brain wrote, never the screen, your voice or the conversation.
-- The decision model you chose (Settings → Assistant → **Decision model**, only with actions
-  switched on; None by default): when Morse's own rules can't decide a check, that model gets
-  the question (with its choices, which can be labels on screen), the window's picture, the step
-  and any structured state the step carries, while the check runs. Nothing goes to it otherwise,
-  and with None nothing goes at all. Its key (your OpenAI API key, saved under Providers) and
-  what you say never reach logs. Nothing calls it yet: the agent that will use it is still
-  being rebuilt.
+- The decision model you chose (Settings → Assistant → **Decision model**; None by default):
+  while a do-it request runs, when Morse's own rules can't tell whether a step could send,
+  delete or pay, that model gets the step, what it acts on (its role and label, and the
+  window's title) and the same picture of the screen. Nothing goes to it otherwise, and with
+  None nothing goes at all. Its key (your OpenAI API key, saved under Providers) and what you
+  say never reach logs.
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,
   nothing you said, no settings. Beta checks go to `raw.githubusercontent.com` with the same

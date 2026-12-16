@@ -33,9 +33,9 @@ struct DecisionModelSection: View {
     private var note: String {
         switch choice {
         case .off:
-            "Not used yet. When Morse acts and its own rules can’t tell whether a step is risky or worked, it will ask you."
+            "While Morse does something for you, its own rules decide which steps could send, delete or pay, and those wait on a countdown."
         case .openAI:
-            "Not used yet. When Morse acts and its own rules can’t tell whether a step is risky or worked, the question, the window’s picture and the step will go to OpenAI. A risk the rules flag always asks you."
+            "While Morse does something for you and its own rules can’t tell whether a step could send, delete or pay, the step, what it acts on and the screen’s picture go to OpenAI. It can add a countdown, never take one away."
         }
     }
 }

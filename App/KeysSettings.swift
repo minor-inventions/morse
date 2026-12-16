@@ -6,7 +6,7 @@ struct ShortcutsSettings: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        @Bindable var control = model.control
+        @Bindable var doing = model.doing
         Form {
             Section {
                 ActionKeys(model: model, action: .dictate)
@@ -51,18 +51,18 @@ struct ShortcutsSettings: View {
                 .settingsNote()
             }
             Section {
-                LabeledContent("Control Mac") {
+                LabeledContent("Do it") {
                     ShortcutField(
-                        shortcut: $control.shortcut, monitor: model.keyMonitor,
-                        refuse: model.control.refused
+                        shortcut: $doing.shortcut, monitor: model.keyMonitor,
+                        refuse: model.doing.refused
                     )
                     .disabled(model.shortcutEditorBusy)
                 }
             } header: {
-                Text("Control")
+                Text("Do it")
             } footer: {
                 Text(
-                    "Tap to type or hold to speak. Routine steps start right away. Stop keeps the bar open. Esc closes it."
+                    "Hold it, say what to do, and let go: Morse does it on your Mac. Esc twice stops it."
                 )
                 .settingsNote()
             }

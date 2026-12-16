@@ -110,11 +110,12 @@ speaks OpenAI's API, or the Codex, Claude Code or Antigravity CLI you already ha
 in. It can also walk you through a task one checked step at a time, and hand a coding task
 to Claude Code or Codex for a reviewed one-file edit.
 
-**Control.** Hold ⌃⇧Space and say "turn on Line Numbers then turn on Wrap Lines". Morse
-finds the controls through Accessibility, acts through the bundled
-[Cua Driver](https://cua.ai/docs/cua-driver), and checks each result before moving on. It
-asks when a match is unclear and leaves sending, buying, deleting and account changes to
-you. New on `main`.
+**Do it.** Hold ⌃⇧Space and say "open gmail" or "reply on my way to this message". Morse
+looks at the screen, asks your assistant's model for the steps and carries each out as it
+arrives, in the background through the bundled
+[Cua Driver](https://cua.ai/docs/cua-driver) or, in Drive mode, with your pointer and
+keyboard. Sending, deleting and paying wait on a 3-second countdown you can stop with Esc.
+New on `main`.
 
 The full guide, with every setting, is in [docs/guide.md](docs/guide.md).
 

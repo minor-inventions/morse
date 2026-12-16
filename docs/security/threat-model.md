@@ -612,17 +612,36 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   same prompt-injection case as the screen: the worst is a wrong answer or a wrong action
   from the three harmless ones. Logs keep a result count only. With no key, the query opens
   in the user's browser instead.
-- *Decision model*. Not called by the app yet (only `just decide-eval`); this is what it does
-  once the rebuilt agent uses it. With actions on and Settings → Assistant → Decision model set
-  to OpenAI, a check the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's
-  text, the question and its choices, any JSON state the caller adds and the window's picture
-  to `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
+- *Do it (computer use)*. Holding ⌃⇧Space records only while held; on release the whole
+  take is transcribed on this Mac and the request runs (`MorseDo/AgentRun.swift`). Each
+  look (`MacObserver.swift`) captures the whole display (password managers and Morse's own
+  windows left out; Morse's capsule has `sharingType = .none`) and reads the front app's
+  controls, never a secure field's name or value, and sends both with the request and steps
+  to the assistant's model; nothing is captured between requests or while a password is in
+  front. The planner's lines are untrusted: a hostile page can inject instructions. The
+  grammar (`Grammar.swift`) is strict and refuses anything it can't read exactly; `open`
+  takes only an installed app's name, an http(s) address or a `mailto:` draft, never a path
+  or another scheme (`Opener.swift`); a reply is cut at 40 lines or 16 KB; typing into a
+  password field is refused. Before every step that could commit (a click or press on
+  anything, Return, Space, Delete, a shortcut outside the everyday ones, text ending in a
+  return), the safety gate (`SafetyGate.swift`) reads what's under the point or focused
+  through Accessibility and asks the risk rules, then the decision model; a step either
+  flags waits on a 3 s countdown in the capsule that Esc stops, which ends the request. The
+  model can only add a countdown. Esc twice stops any request, and in Drive mode any input of
+  the user's own (told apart by `morseInputTag`) takes over. Background mode posts through
+  the pinned, verified Cua Driver (ADR 0087); a lost answer ends its session and is never
+  resent. Logs keep step names and milliseconds only.
+- *Decision model*. With Settings → Assistant → Decision model set to OpenAI, a do-it step
+  the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, what it
+  acts on (role, label, window title) and the screen's picture to
+  `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
   the assistant share). Same no-redirect, no-cookie connection, made only in `MorseModels`
   (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
   answer, so the combinator (`MorseDecide/Decisions.swift`) never sends a question the rules
   answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be
   cleared, and a refusal, a timeout (3 s), or a reply that doesn't fit the question (checked
-  for every backend) leaves the check unanswered, which asks the user.
+  for every backend) leaves only the rules' answer. A split answer with a quarter of its
+  weight on high or critical counts as risky.
 - *The canvas*. With a cloud brain, the answer may carry an HTML page that Morse
   shows in a panel. A hostile page (from a hijacked provider, or prompt injection from the
   screen) could try to load something to leak what's on it, run script, or look like a
@@ -655,7 +674,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | — |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. Installed agents make their own connections. Optional cloud speech sends sentences to Fish Audio. With actions enabled, web search can send a query to Exa. Once the rebuilt agent calls it (nothing does yet), a picked decision model gets the step, its question and choices, any structured state and the window's picture for checks the rules can't settle. |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. Installed agents make their own connections. Optional cloud speech sends sentences to Fish Audio. With actions enabled, web search can send a query to Exa. While a do-it request runs, the assistant's model gets the screen's picture, the front app's controls, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

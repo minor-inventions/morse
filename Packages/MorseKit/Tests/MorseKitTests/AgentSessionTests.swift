@@ -1,0 +1,170 @@
+import Foundation
+import MorseContext
+import MorseCore
+import MorseDecide
+import Synchronization
+import Testing
+
+@testable import MorseDo
+
+/// Waits (in real time, briefly) until `condition` holds on the main actor.
+@MainActor private func until(_ condition: @MainActor () -> Bool, _ what: String = "") async throws {
+    for _ in 0..<500 {
+        if condition() { return }
+        // timing-ok: a capped poll for the session's own tasks to catch up; never a deadline.
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    Issue.record("Timed out waiting: \(what)")
+}
+
+private let send = AppControl(
+    number: 3, role: "button", label: "Send", value: nil, frame: CGRect(x: 10, y: 10, width: 60, height: 20))
+private let seen = Observation(
+    app: "Mail", picture: Observation.Picture(jpeg: Data(), geometry: AgentFixtures.geometry), controls: [send])
+
+private final class Ran: CommandExecutor, Sendable {
+    let lines = Mutex<[String]>([])
+    var isLive: Bool { true }
+
+    func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
+        lines.withLock { $0.append(command.verb) }
+        return "ran"
+    }
+}
+
+@MainActor
+@Suite struct AgentSessionTests {
+    private func run(_ reply: [String], executor: any CommandExecutor, hooks: AgentSession.Hooks) -> AgentRun {
+        let gate = SafetyGate(decisions: Decisions(model: nil), targets: MacTargets())
+        return AgentRun(
+            task: "go", planner: ScriptedPlanner(pieces: reply), observer: FixedObserver(seen),
+            executor: GatedExecutor(executor, gate: gate, confirm: hooks.confirm), turns: 1)
+    }
+
+    @Test("A request runs to done: thinking, the steps as words, the planner's summary, then idle")
+    func done() async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        let ran = Ran()
+        var phases: [AgentSession.Phase] = []
+        session.onChange = { phases.append($0) }
+        session.start("open gmail", released: clock.now) {
+            run(["open \"https://mail.google.com\"\n", "done \"Opened Gmail\"\n"], executor: ran, hooks: $0)
+        }
+        try await until({ session.phase == .finished("Opened Gmail") }, "finished")
+        #expect(phases.first == .thinking("open gmail"))
+        #expect(phases.contains(.acting("Opening mail.google.com")))
+        #expect(session.firstAction == .zero)
+        #expect(ran.lines.withLock { $0 } == ["open", "done"])
+        try await clock.waitForTimers()
+        clock.advance(by: AgentSession.linger)
+        try await until({ session.phase == .idle }, "idle")
+    }
+
+    @Test("A send waits out the countdown a second at a time, then runs")
+    func countdown() async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        let ran = Ran()
+        session.start("send it", released: clock.now) { run(["press #3\n", "done\n"], executor: ran, hooks: $0) }
+        for remaining in [3, 2, 1] {
+            try await until(
+                { session.phase == .confirming(.init(target: "Send", remaining: remaining)) }, "\(remaining)")
+            #expect(ran.lines.withLock { $0 }.isEmpty)
+            try await clock.waitForTimers()
+            clock.advance(by: .seconds(1))
+        }
+        try await until({ session.phase == .finished(nil) }, "finished")
+        #expect(ran.lines.withLock { $0 } == ["press", "done"])
+    }
+
+    @Test("Esc during the countdown stops it: the send never runs")
+    func escapeCountdown() async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        let ran = Ran()
+        session.start("send it", released: clock.now) { run(["press #3\n", "done\n"], executor: ran, hooks: $0) }
+        try await until({ session.phase == .confirming(.init(target: "Send", remaining: 3)) }, "countdown")
+        session.escape()
+        #expect(session.phase == .stopped("Stopped before Send"))
+        clock.advance(by: .seconds(5))
+        // timing-ok: an absence check; nothing may run after the stop.
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(ran.lines.withLock { $0 }.isEmpty)
+        #expect(session.phase == .stopped("Stopped before Send") || session.phase == .idle)
+    }
+
+    @Test("Outside a countdown it takes two Esc within the window to stop; the user's own input stops at once")
+    func stopping() async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        let slow = ScriptedPlanner { _ in
+            AsyncThrowingStream {
+                // timing-ok: a planner that never answers; the test stops the run itself.
+                try await Task.sleep(for: .seconds(3600))
+                return nil
+            }
+        }
+        session.start("go", released: clock.now) { _ in
+            AgentRun(task: "go", planner: slow, observer: FixedObserver(seen), executor: Ran(), turns: 1)
+        }
+        #expect(session.phase == .thinking("go"))
+        session.escape()
+        #expect(session.escapeArmed && session.phase.isRunning)
+        clock.advance(by: .seconds(2))
+        session.escape()
+        #expect(session.phase.isRunning)
+        session.escape()
+        #expect(session.phase == .stopped("Stopped"))
+
+        session.start("again", released: clock.now) { _ in
+            AgentRun(task: "go", planner: slow, observer: FixedObserver(seen), executor: Ran(), turns: 1)
+        }
+        session.takeOver()
+        #expect(session.phase == .stopped("You took over"))
+    }
+
+    @Test("A planner failure or a run out of turns ends in words, never a stuck session")
+    func failures() async throws {
+        let session = AgentSession(clock: ManualClock())
+        session.start("go") { run(["wait 10\n"], executor: Ran(), hooks: $0) }
+        try await until({ if case .failed = session.phase { true } else { false } }, "failed")
+        session.start("go") { _ in
+            AgentRun(
+                task: "go", planner: ScriptedPlanner(pieces: ["done\n"]), observer: FixedObserver(seen, refuse: true),
+                executor: Ran(), turns: 1)
+        }
+        try await until({ session.phase == .failed(AgentError.privateScreen.description) }, "private")
+    }
+
+    @Test("Steps read as words, never coordinates")
+    func words() {
+        #expect(StepWords.describe(.click(PixelPoint(1, 2), button: .left, count: 1), nil) == "Clicking")
+        #expect(StepWords.describe(.pressControl(3), seen) == "Pressing “Send”")
+        #expect(StepWords.describe(.pressControl(9), seen) == "Pressing a button")
+        #expect(StepWords.describe(.open(.app("Notes")), nil) == "Opening Notes")
+        let long = String(repeating: "a", count: 40)
+        #expect(StepWords.describe(.type(long), nil) == "Typing “\(String(repeating: "a", count: 31))…”")
+    }
+
+    @Test("A held take goes to the speech model whole, its soft ending kept; silence is nothing heard")
+    func spoken() async throws {
+        let take = [Float](repeating: 0.2, count: Audio.sampleRate) + [Float](repeating: 0.004, count: Audio.sampleRate)
+        let sent = Mutex(0)
+        let text = try await SpokenTask.text(take, interrupted: false) { samples in
+            sent.withLock { $0 = samples.count }
+            return " open gmail "
+        }
+        #expect(text == "open gmail" && sent.withLock { $0 } == take.count)
+        let silence = [Float](repeating: 0, count: Audio.sampleRate)
+        await #expect(throws: SpokenTask.Problem.nothingHeard) {
+            _ = try await SpokenTask.text(silence, interrupted: false) { _ in "x" }
+        }
+        await #expect(throws: SpokenTask.Problem.interrupted) {
+            _ = try await SpokenTask.text(take, interrupted: true) { _ in "x" }
+        }
+        await #expect(throws: SpokenTask.Problem.nothingHeard) {
+            _ = try await SpokenTask.text(take, interrupted: false) { _ in "  " }
+        }
+    }
+}

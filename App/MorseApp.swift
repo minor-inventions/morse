@@ -51,11 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var model: AppModel?
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let control = model?.control else { return .terminateNow }
-        control.close()
-        guard let stopping = control.desktop.stopDriver() else { return .terminateNow }
+        guard let doing = model?.doing else { return .terminateNow }
         Task {
-            await stopping.value
+            await doing.stop()
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

@@ -85,14 +85,13 @@ stands; update it in the PR that changes it.
   web (Exa with the user's own key, else the browser), only once it passes the must-not-act
   evals (`just must-not-act`). No model has passed yet, so it's behind a hidden
   switch (`assistantActions`).
-- **Stage 3, Control Mac** is implemented for review. Tap ⌃⇧Space to type or hold
-  it to speak. Routine steps start immediately. The pointer companion follows
-  the task until Control closes. Morse checks the result before continuing and
-  asks about uncertain steps. Local commands work without an account. Control
-  needs Cua Driver for input and Accessibility to check targets. Window pictures,
-  model suggestions and sharing a picture each need a user choice (ADR 0086 covers the
-  helper).
-  Dictation and Ask have no access to this session.
+- **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go: the planner (the
+  assistant's model) sees the whole screen and the front app's numbered controls and streams
+  one command per line, each run as it arrives (`MorseDo`). Background mode acts through Cua
+  Driver without taking the pointer (ADR 0087); Drive mode is opt-in. A safety gate before
+  every step that could commit asks Morse's rules, then the decision model, and a send,
+  delete or payment waits on a 3-second countdown. Esc twice stops. It replaced Control's
+  fixed command parser.
 - **Echo cancelling on speakers:** built in MorseKit (LocalVQE, a 5.3 MB model run on this
   Mac, in place of Apple's canceller; `CancelledMic`), but unused since the wake word went:
   it ran only on the wake word's open mic.

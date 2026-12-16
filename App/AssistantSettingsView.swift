@@ -21,8 +21,9 @@ struct AssistantSettingsView: View {
             }
             if model.assistantMayAct {
                 SearchSettingsSection(settings: model.providers) { open(.exa) }
-                DecisionModelSection(settings: model.providers, open: open)
             }
+            ComputerUseSection(model: model)
+            DecisionModelSection(settings: model.providers, open: open)
         }
         .onChange(of: settings.seesPictures) { _, on in
             // Asked only now, when the user turns pictures on.
