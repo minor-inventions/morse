@@ -43,6 +43,13 @@ extension ModelProviders {
         return LocalCleanup(model: model, engine: engine)
     }
 
+    /// Downloaded weights by name, cleaning exactly as the app's Qwen3 choice does (its
+    /// instructions, examples and checks), so `just eval` can compare candidates with it.
+    package static func preparedCandidateCleanup(name: String, engine: any LocalTextEngine) async -> any Cleanup {
+        await engine.prewarm()
+        return LocalCleanup(name: name, engine: engine, examples: true)
+    }
+
     func engine(for model: LocalTextModel) -> (any LocalTextEngine)? {
         switch model {
         case .apple: return appleText?.isInstalled == true ? appleText : nil
@@ -95,14 +102,25 @@ private actor AppleText: LocalTextEngine {
 }
 
 struct LocalCleanup: Cleanup {
-    let model: LocalTextModel
+    let name: String
     let engine: any LocalTextEngine
-    var name: String { model.name }
+    /// Worked examples for a small downloaded model; Apple Intelligence gets none.
+    let examples: Bool
+
+    init(model: LocalTextModel, engine: any LocalTextEngine) {
+        self.init(name: model.name, engine: engine, examples: model == .qwen)
+    }
+
+    init(name: String, engine: any LocalTextEngine, examples: Bool) {
+        self.name = name
+        self.engine = engine
+        self.examples = examples
+    }
 
     /// A concrete correction helps the small downloaded model distinguish a
     /// replacement from a range, without applying a text rewrite to every number.
     private var instructions: String {
-        guard model == .qwen else { return CleanupPrompt.system }
+        guard examples else { return CleanupPrompt.system }
         return CleanupPrompt.system + """
 
 
