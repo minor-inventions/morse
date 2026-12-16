@@ -80,7 +80,8 @@ public enum CleanupError: Error, Sendable, Equatable {
         switch self {
         case .noKey: "no key."
         case .planAccess: "check ChatGPT plan access in Settings."
-        case .planLimit: "ChatGPT reached its limit. Check usage in Settings before resuming."
+        case .planLimit:
+            "ChatGPT usage limit reached. Review your plan or this app’s limit in ChatGPT settings, then resume in Morse Settings."
         case .localUnavailable: "the local model isn’t available. Check Cleanup in Settings."
         case .noModel: "pick a cleanup model in Settings."
         case .badAddress: "the server address in Settings doesn't look right."

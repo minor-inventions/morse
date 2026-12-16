@@ -93,7 +93,11 @@ struct ChatGPTAccountField: View {
             }
         } else {
             if account.status == .limited {
-                Text("ChatGPT reached a usage limit. Check your usage before resuming.").settingsNote()
+                // OpenAI's wording: developers.openai.com/siwc/ui-ux-guidelines
+                VStack(alignment: .leading, spacing: Look.Space.x4) {
+                    Text("Usage limit reached").font(Look.rowTitle)
+                    Text("Review your plan or this app’s limit in ChatGPT settings.").settingsNote()
+                }
                 Button("Resume") {
                     if reactivates { restoring = true } else { resume(account.id) }
                 }

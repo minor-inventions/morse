@@ -203,7 +203,8 @@ your account’s models. To use the plan for answers too, choose
 Morse keeps a separate sign-in. Cleanup sends one transcript at a time with
 storage off, outside your ChatGPT and Codex conversations. It uses the selected
 plan or credits and never falls back to a paid API key. If Morse pauses at a
-limit, check **Manage usage** and choose **Resume** once you have usage available.
+limit, Settings says **Usage limit reached**: check **Manage usage** and choose
+**Resume** once you have usage available.
 You can add another workspace with **Add provider…**. Signing out clears that
 account’s tokens from Morse and leaves the ChatGPT app and Codex signed in.
 
