@@ -37,6 +37,7 @@
 #    agent's context on its own. Every repository path written in backticks in AGENTS.md or
 #    a skill exists, and every doc under docs/ is in docs/README.md's map.
 # 10. No commit on the branch carries a `Co-Authored-By` trailer.
+# 11. Every target of ours is named Morse* or morse-*, so CI can rebuild our own code by name.
 #
 # Tests and Tools/ are skipped, except by rules 7 and 8. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
