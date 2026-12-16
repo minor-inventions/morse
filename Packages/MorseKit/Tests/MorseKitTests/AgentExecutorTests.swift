@@ -195,6 +195,8 @@ private func observation() -> Observation {
         #expect(MacWindows.window(at: CGPoint(x: 10, y: 10), in: list, ours: 99)?.id == 12)
         #expect(MacWindows.window(at: CGPoint(x: 1500, y: 900), in: list, ours: 99)?.id == 13)
         #expect(MacWindows.window(at: CGPoint(x: 2500, y: 10), in: list, ours: 99) == nil)
+        // An app's front window, for reading it ahead of the first click: never Morse's own.
+        #expect(MacWindows.windows(in: list, ours: 99).map(\.id) == [12, 13])
 
         #expect(CuaInput.keys(KeyChord([.shift, .command], "t")) == ["cmd", "shift", "t"])
         #expect(CuaInput.keys(KeyChord([], "return")) == ["return"])

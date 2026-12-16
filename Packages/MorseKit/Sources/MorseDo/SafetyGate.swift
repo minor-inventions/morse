@@ -193,6 +193,10 @@ public struct GatedExecutor: CommandExecutor {
 
     public var isLive: Bool { inner.isLive }
 
+    public func prepare(_ observation: Observation) async {
+        await inner.prepare(observation)
+    }
+
     public func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
         if case .confirm(let confirmation) = await gate.check(command, on: observation) {
             guard await confirm(confirmation) else { throw AgentError.stopped }

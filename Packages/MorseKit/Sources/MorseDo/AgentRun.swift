@@ -60,6 +60,8 @@ public struct AgentRun: Sendable {
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
             state.record(.observe, took: took) { .observed(observation, turn: turn, at: $0, took: took) }
+            let executor = self.executor
+            Task { await executor.prepare(observation) }
             let request = PlannerTurn(
                 instructions: PlannerPrompt.instructions,
                 text: PlannerPrompt.turn(task: task, observation: observation, steps: state.steps),

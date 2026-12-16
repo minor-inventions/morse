@@ -19,8 +19,11 @@ public actor CuaInput: InputDriver {
     private var read: [Int: CuaFrame] = [:]
     private nonisolated let interrupt = Mutex<(@Sendable () -> Void)?>(nil)
     static let session = "morse"
-    /// Seconds per call.
+    /// Seconds per input call.
     static let timeout: TimeInterval = 4
+    /// Seconds for reading a window: about 0.6 s on the current Space, near 5 s for one on
+    /// another Space or display.
+    static let readTimeout: TimeInterval = 10
 
     public init(helper: CuaHelper = .bundled, windows: any WindowFinder = MacWindows()) {
         self.helper = helper
@@ -30,8 +33,14 @@ public actor CuaInput: InputDriver {
     public nonisolated var name: String { "Background" }
 
     public func move(to point: CGPoint) async throws {
-        let (window, at) = try target(point)
-        try perform("move_cursor", ["x": at.x, "y": at.y, "target": window.target], in: window)
+        throw StepRefusal("Background mode can't hover: it never moves the pointer")
+    }
+
+    /// Reads the front window of the app with `pid` ahead of the first click in it, while the
+    /// planner is still writing: the driver's first read of a window is the slow part.
+    public func prepare(pid: Int32?) async {
+        guard let pid, let window = windows.front(of: pid), read[window.id]?.bounds != window.bounds else { return }
+        try? look(at: window)
     }
 
     public func click(at point: CGPoint, button: MouseButton, count: Int) async throws {
@@ -111,7 +120,7 @@ public actor CuaInput: InputDriver {
                 "pid": window.pid, "window_id": window.id, "include_accessibility_tree": false,
                 "include_screenshot": true, "screenshot_format": "jpeg", "screenshot_quality": 30,
                 "max_image_dimension": 1568, "session": Self.session,
-            ], image: true)
+            ], timeout: Self.readTimeout, image: true)
         guard let width = (state["screenshot_width"] as? NSNumber)?.doubleValue,
             let height = (state["screenshot_height"] as? NSNumber)?.doubleValue, width > 0, height > 0
         else { throw StepRefusal("Cua Driver couldn't see that window") }
@@ -130,12 +139,14 @@ public actor CuaInput: InputDriver {
     }
 
     @discardableResult
-    private func call(_ tool: String, _ arguments: CuaWire.Object, image: Bool = false) throws -> CuaWire.Object {
+    private func call(
+        _ tool: String, _ arguments: CuaWire.Object, timeout: TimeInterval = CuaInput.timeout, image: Bool = false
+    ) throws -> CuaWire.Object {
         try Task.checkCancellation()
         do {
             var arguments = arguments
             arguments["session"] = Self.session
-            return try connection().call(tool, arguments, image: image)
+            return try connection(timeout: timeout).call(tool, arguments, image: image)
         } catch let refusal as CuaRefusal {
             throw StepRefusal("Cua Driver refused it (\(refusal.code))")
         } catch let refusal as StepRefusal {
@@ -151,9 +162,9 @@ public actor CuaInput: InputDriver {
         }
     }
 
-    private func connection() throws -> CuaWire {
+    private func connection(timeout: TimeInterval) throws -> CuaWire {
         if let wire {
-            try wire.pipe.beginRequest(timeout: Self.timeout)
+            try wire.pipe.beginRequest(timeout: timeout)
             return wire
         }
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -165,6 +176,7 @@ public actor CuaInput: InputDriver {
         interrupt.withLock { $0 = new.pipe.interrupt }
         wire = new
         try new.initialize()
+        try new.pipe.beginRequest(timeout: timeout)
         return new
     }
 
@@ -222,9 +234,10 @@ struct CuaFrame: Equatable {
     }
 }
 
-/// Finds the window under a point.
+/// Finds the window under a point, or an app's front window.
 public protocol WindowFinder: Sendable {
     func window(at point: CGPoint) -> CuaWindowRef?
+    func front(of pid: Int32) -> CuaWindowRef?
 }
 
 /// The window server's list, front to back: the first ordinary window (not a menu, the Dock
@@ -240,16 +253,28 @@ public struct MacWindows: WindowFinder {
         return Self.window(at: point, in: list, ours: getpid())
     }
 
+    public func front(of pid: Int32) -> CuaWindowRef? {
+        guard
+            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]]
+        else { return nil }
+        return Self.windows(in: list, ours: getpid()).first { $0.pid == pid }
+    }
+
     static func window(at point: CGPoint, in list: [[String: Any]], ours: Int32) -> CuaWindowRef? {
-        for info in list {
+        windows(in: list, ours: ours).first { $0.bounds.contains(point) }
+    }
+
+    /// Ordinary windows, front to back, never Morse's own.
+    static func windows(in list: [[String: Any]], ours: Int32) -> [CuaWindowRef] {
+        list.compactMap { info in
             guard info[kCGWindowLayer as String] as? Int == 0,
                 let pid = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid != ours,
                 let id = info[kCGWindowNumber as String] as? Int,
                 let bounds = info[kCGWindowBounds as String] as? [String: Any],
-                let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary), rect.contains(point)
-            else { continue }
+                let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary)
+            else { return nil }
             return CuaWindowRef(pid: pid, id: id, bounds: rect)
         }
-        return nil
     }
 }

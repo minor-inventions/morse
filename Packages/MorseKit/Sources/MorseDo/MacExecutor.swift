@@ -24,6 +24,10 @@ public struct MacExecutor: CommandExecutor {
 
     public var isLive: Bool { true }
 
+    public func prepare(_ observation: Observation) async {
+        await input.prepare(pid: observation.pid)
+    }
+
     public func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
         switch command {
         case .move(let pixel):

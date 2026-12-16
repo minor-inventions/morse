@@ -8,6 +8,12 @@ public protocol CommandExecutor: Sendable {
     /// What the command did (or would do), for the person watching. Throws a `StepRefusal`
     /// for one that can't run against `observation`.
     func perform(_ command: AgentCommand, on observation: Observation) async throws -> String
+    /// Called after each look, while the planner writes; it never delays the run.
+    func prepare(_ observation: Observation) async
+}
+
+extension CommandExecutor {
+    public func prepare(_ observation: Observation) async {}
 }
 
 /// Why a command didn't run.

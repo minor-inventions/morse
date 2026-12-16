@@ -14,11 +14,14 @@ public protocol InputDriver: Sendable {
     /// front (Drive).
     func type(_ text: String, pid: Int32?) async throws
     func press(_ chord: KeyChord, pid: Int32?) async throws
+    /// Gets ready to act in the app with `pid` while the planner writes, if that saves time.
+    func prepare(pid: Int32?) async
     /// Ends the driver's session, if it keeps one.
     func stop() async
 }
 
 extension InputDriver {
+    public func prepare(pid: Int32?) async {}
     public func stop() async {}
 }
 
