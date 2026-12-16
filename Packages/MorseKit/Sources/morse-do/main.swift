@@ -76,14 +76,21 @@ let how =
     }
 show("morse-do · \(how) · \(chosen.provider) \(chosen.model)")
 show("task: \(task)")
-let marks = await execute(run)
-await live?.input.stop()
+// macOS tells a process which app is in front only while its run loop turns: without one,
+// the first look could see a stale front app. So the run goes in a task on the main actor
+// while the main run loop turns, and the process exits when it's done.
+Task { @MainActor in
+    let marks = await execute(run)
+    await live?.input.stop()
 
-var summary = ["observe " + marks.observe.map { "\($0) ms" }.joined(separator: ", ")]
-if let request = marks.request, let first = marks.firstText {
-    summary.append("first text \(first - request) ms after asking")
+    var summary = ["observe " + marks.observe.map { "\($0) ms" }.joined(separator: ", ")]
+    if let request = marks.request, let first = marks.firstText {
+        summary.append("first text \(first - request) ms after asking")
+    }
+    if let first = marks.firstCommand { summary.append("first command at \(first) ms") }
+    summary.append("end at \(marks.last) ms")
+    show("timings: " + summary.joined(separator: " · "))
+    if let log { show("timings kept in \(log.url.path)") }
+    exit(0)
 }
-if let first = marks.firstCommand { summary.append("first command at \(first) ms") }
-summary.append("end at \(marks.last) ms")
-show("timings: " + summary.joined(separator: " · "))
-if let log { show("timings kept in \(log.url.path)") }
+RunLoop.main.run()
