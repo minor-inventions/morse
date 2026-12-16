@@ -508,6 +508,11 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   ID token, audience, issuer, nonce and expiry. A returning registration must match
   its saved client and subject. Morse checks plan permission separately. Token sets
   and identity stay in Keychain, one item per registration, even for identical emails.
+  Morse copies on one Mac (a local build and the beta) share that item, so they renew an
+  account one at a time under a lock file in `~/Library/Application Support/Morse/Locks`
+  (`ChatGPTRenewalLock.swift`). A copy that finds a newer saved token uses it instead of
+  renewing again or signing out. One that waits more than 20 s reports ChatGPT unreachable
+  and tries again next time, rather than renewing beside the other copy.
   Preferences hold opaque IDs and choices. Browser URLs, tokens and account labels
   stay out of logs. The authentication service receives a stable random host ID.
 - *Cleanup on a plan.* The selected ChatGPT account receives only the current
