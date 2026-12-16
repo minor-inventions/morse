@@ -35,6 +35,9 @@ logs="$root/.build/check"
 mkdir -p "$logs"
 rm -f "$logs/tests.log" "$logs/build.log"
 started=$SECONDS
+# On GitHub's virtual Macs.
+ci=false
+[[ ${GITHUB_ACTIONS:-} == true || ${CI:-} == true ]] && ci=true
 failed=()
 
 strip() { sed -E $'s/\x1b\\[[0-9;]*m//g; s/\x1b\\]8;;[^\x1b]*\x1b\\\\//g'; }
@@ -111,6 +114,7 @@ if wants static; then
     run package-resolved ok "" scripts/resolved-guard.sh
     run guardrails ok "" scripts/test-guardrails.sh
     run checks-scope ok "" scripts/test-checks-scope.sh
+    run ci-mtimes ok "" scripts/test-ci-mtimes.sh
     run beta ok "" scripts/test-beta.sh
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
@@ -118,7 +122,7 @@ if wants tests || wants build; then scripts/seed-packages.sh >/dev/null; fi
 if wants tests; then
     # CI builds from a cache and never reads the index, so it writes none.
     index=""
-    [[ ${GITHUB_ACTIONS:-} == true ]] && index=--disable-index-store
+    [[ $ci == true ]] && index=--disable-index-store
     run tests tests_summary '^✘|: error:|^error:|fatal error|Fatal error' \
         bash -c "cd Packages/MorseKit && swift test --force-resolved-versions $index"
 fi
@@ -139,7 +143,7 @@ fi
 
 # On CI (GitHub's virtual Macs) some tests skip because they need a real Mac
 # (`.needsRealMac`). Say which, so a skip never goes unnoticed.
-if wants tests && [[ ${GITHUB_ACTIONS:-} == true || ${CI:-} == true ]]; then
+if wants tests && [[ $ci == true ]]; then
     skipped=$(strip <"$logs/tests.log" | grep -E 'skipped: "needs a real Mac' | sed -E 's/^.*Test "([^"]*)" skipped: "needs a real Mac: ([^"]*)".*$/    \1 (\2)/' | sort -u)
     if [[ -n "$skipped" ]]; then
         echo "skipped here, need a real Mac: $(printf '%s\n' "$skipped" | wc -l | tr -d ' ')"

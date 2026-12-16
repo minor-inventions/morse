@@ -1,25 +1,31 @@
 name: Warm caches
-# After every push to main that changes code: run the checks' tests and app build from the
-# last warm build and save the result, so a pull request's checks start from main as it is
-# and compile only what the pull request changed (.github/actions/warm-start). Not a check:
-# nothing waits for it, and it never gates a merge or a beta. A newer push replaces a run
-# still going.
+# After every push to main that changes code: run the checks' tests and app build, our own
+# code compiled from scratch over the last warm build's third-party one, and save the result,
+# so the checks on a pull request or in the merge queue start from main as it is and compile
+# only what changed (.github/actions/check-stage). Not a check: nothing waits for it, and it
+# never gates a merge or a beta. A newer push replaces a run still going; re-run the newest
+# to warm again.
 on:
   push:
     branches: [main]
+    # The paths scripts/checks-scope.sh counts as docs.
     paths-ignore: ['docs/**', '**/*.md', '.agents/**', '.out-of-scope/**']
-  workflow_dispatch:
 
 permissions:
   contents: read
+  actions: write # drops older warm builds, so they don't push the beta's cache out
 
 concurrency:
-  group: warm-${{ github.ref }}
+  group: warm
   cancel-in-progress: true
 
 jobs:
-  tests:
-    if: github.ref == 'refs/heads/main'
+  warm:
+    name: warm ${{ matrix.stage }}
+    strategy:
+      fail-fast: false # a failing test still leaves a build worth saving
+      matrix:
+        stage: [tests, build]
     # Never a self-hosted runner (scripts/guards.sh).
     runs-on: xcode-27
     timeout-minutes: 45
@@ -29,37 +35,26 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - id: warm
-        uses: ./.github/actions/warm-start
+      - id: stage
+        uses: ./.github/actions/check-stage
         with:
-          stage: tests
-      # The same command as the check, so the saved build matches what it builds.
-      - run: scripts/check.sh --verbose tests
+          stage: ${{ matrix.stage }}
+          rebuild-ours: "true"
       # Even after a failing test: what compiled is still a good start.
-      - if: ${{ !cancelled() }}
+      - id: save
+        if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ steps.warm.outputs.path }}
-          key: ${{ steps.warm.outputs.key }}
-
-  build:
-    if: github.ref == 'refs/heads/main'
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: warm
-        uses: ./.github/actions/warm-start
-        with:
-          stage: build
-          tools: xcodegen just
-      - run: scripts/check.sh --verbose --unsigned build
-      - if: ${{ !cancelled() }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.warm.outputs.path }}
-          key: ${{ steps.warm.outputs.key }}
+          path: ${{ steps.stage.outputs.path }}
+          key: ${{ steps.stage.outputs.key }}
+      # Ten gigabytes hold every cache of the repository; keep only this stage's newest.
+      - if: ${{ !cancelled() && steps.save.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ matrix.stage }}
+          KEY: ${{ steps.stage.outputs.key }}
+        run: |
+          set -euo pipefail
+          gh cache list --repo "$GITHUB_REPOSITORY" --ref refs/heads/main --key "$STAGE-" --limit 100 \
+            --json id,key --jq ".[] | select(.key != env.KEY) | .id" |
+            while read -r id; do gh cache delete --repo "$GITHUB_REPOSITORY" "$id"; done

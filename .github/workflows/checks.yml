@@ -3,8 +3,8 @@ name: Checks
 # Xcode 27 image, split into three jobs that run at once. These are the checks: nothing runs
 # them before a push. A pull request gets quick feedback (docs alone skip the tests and the
 # build); the merge queue runs all of them on exactly the commit that lands on main, so a push
-# to main runs no checks (only the beta and warm.yml's cache warmer). No secrets. A run from an outside contributor waits for a maintainer
-# to approve it.
+# to main runs no checks, only the beta and warm.yml's cache warmer. No secrets. A run from
+# an outside contributor waits for a maintainer to approve it.
 on:
   pull_request:
   merge_group:
@@ -63,11 +63,9 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - id: warm
-        uses: ./.github/actions/warm-start
+      - uses: ./.github/actions/check-stage
         with:
           stage: tests
-      - run: scripts/check.sh --verbose tests
 
   build:
     needs: changes
@@ -80,9 +78,6 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - id: warm
-        uses: ./.github/actions/warm-start
+      - uses: ./.github/actions/check-stage
         with:
           stage: build
-          tools: xcodegen just
-      - run: scripts/check.sh --verbose --unsigned build

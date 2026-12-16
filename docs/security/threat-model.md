@@ -415,7 +415,7 @@ manifest.
 - **Build checks.** GitHub runs the checks on every pull request, and the merge queue runs all
   of them again on exactly the commit that lands on `main`. An automatic beta builds only a
   commit whose queue checks passed, and checks that again before it publishes. The checks
-  start from a build of `main` that only runs on `main` save (`warm.yml`); betas never use it.
+  start from a build that only pushes to `main` save (`warm.yml`); betas never use it.
 
 ## 10. The release keys
 
