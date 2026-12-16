@@ -35,7 +35,14 @@ fi
 
 args=()
 for commit in "${commits[@]}"; do args+=(--commit "$commit"); done
-echo "pre-push: running just check"
+# A clone without Savi's signing identity runs the unsigned check (`just setup --unsigned`,
+# ADR 0079).
+if [[ $(git config --bool morse.unsignedPush 2>/dev/null) == true ]]; then
+    args+=(--unsigned)
+    echo "pre-push: running just check --unsigned (this clone has no signing identity: just setup --unsigned)"
+else
+    echo "pre-push: running just check"
+fi
 if ! just check "${args[@]}"; then
     echo "pre-push: just check failed, so the push was refused. Fix what it lists and push again." >&2
     exit 1

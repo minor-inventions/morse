@@ -25,6 +25,9 @@ just run
 ```
 
 `just setup` turns on a git hook that runs the signed `just check` before every push.
+Without Savi's Apple Development identity, run `just setup --unsigned` instead: the hook
+then runs `just check --unsigned` (ADR 0079). Say in the PR which one passed; GitHub's
+unsigned check must pass before it merges either way.
 The check takes the whole Mac for a while, so it runs at background priority, or on
 another Mac of yours if you have one ([docs/check-host.md](check-host.md)).
 For a local check without an Apple Development identity, run `just check --unsigned`.
