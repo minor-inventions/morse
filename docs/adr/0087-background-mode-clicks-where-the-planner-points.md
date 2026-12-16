@@ -1,0 +1,23 @@
+---
+code: [Packages/MorseKit/Sources/MorseDo/CuaInput.swift, Packages/MorseKit/Sources/MorseDo/CuaHelper.swift, Packages/MorseKit/Sources/MorseDo/SafetyGate.swift]
+---
+
+# 87. Background mode clicks where the planner points, through Cua Driver, and the safety gate guards what commits
+
+The rebuilt agent plans from a picture of the whole screen and writes pixels and `#N`
+controls, one line at a time, each run as it arrives. Control (ADR 0086) acted only on a
+control it had found and checked through native Accessibility, bound to the driver's
+element token, and stopped whenever the two disagreed. That can't serve a planner that
+points at a canvas, a web page or any spot without a control, and the extra reads cost
+every step its speed.
+
+So Background mode sends the planner's point to the window under it: Morse finds that
+window in the window server's list, has Cua Driver 0.76.1 (the same pinned, verified helper)
+read it once so the driver accepts window pixels, converts the point and clicks without
+moving the user's pointer or taking their focus. `#N` goes through Accessibility on the
+handle read with the controls, refusing one that moved. What keeps this safe is no longer a
+per-step target check but the safety gate before every step that could commit: what's
+under the point (or focused, for keys) goes to Morse's risk rules, then to the decision
+model the user chose, and a send, delete or payment waits on a countdown the user can stop.
+A lost answer from the driver ends its session and is never resent. Drive mode, opt-in,
+posts real input itself instead.

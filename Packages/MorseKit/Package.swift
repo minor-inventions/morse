@@ -105,7 +105,7 @@ let package = Package(
         .target(name: "MorseLocator", dependencies: ["MorseCore", "MorseContext"]),
         // The computer-use agent: the command grammar, the planner's turn, the run, the
         // dry run. Platform targets only (screen reading, providers), no other feature.
-        .target(name: "MorseDo", dependencies: ["MorseContext", "MorseDecide", "MorseModels"]),
+        .target(name: "MorseDo", dependencies: ["MorseContext", "MorseCore", "MorseDecide", "MorseModels"]),
         // The assistant's quick typed questions (is this risky, did that step work): rules
         // first, a decision model only for what they're unsure of.
         .target(name: "MorseDecide", dependencies: ["MorseCore", "MorseModels"]),

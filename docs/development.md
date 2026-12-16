@@ -72,8 +72,10 @@ milliseconds, never text.
   uses Cua for input and macOS Accessibility to verify the target and result.
   `Tools/control-fixtures/` supplies isolated test windows.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent being rebuilt: the line
-  command grammar and its streaming parser, the planner's turn, the run and the dry run.
-  `just do --dry-run --text "…"` runs it from a terminal; it isn't in the app yet.
+  command grammar and its streaming parser, the planner's turn, the run, the dry run, the
+  live executor (Background mode through Cua Driver, Drive mode with real input, `open`) and
+  the safety gate before it (ADR 0087). `just do --dry-run --text "…"` runs it from a
+  terminal, `--live`/`--drive` carry it out; it isn't in the app yet.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
   from Accessibility first, then the decision model picked in Settings. `just decide-eval`
