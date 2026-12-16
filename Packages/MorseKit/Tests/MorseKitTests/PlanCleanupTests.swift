@@ -76,6 +76,13 @@ import Testing
             await #expect(throws: failure) { try await engine.clean("test") }
         }
         #expect(settings.profile(.chatGPT(profile.id))?.status == .limited)
+        // OpenAI's usage-limit wording, with the ChatGPT name kept in a compact message.
+        let guidance = "Review your plan or this app’s limit in ChatGPT settings"
+        for message in [
+            CleanupError.planLimit.message(provider: "ChatGPT"), ChatGPTError.usageLimit.localizedDescription,
+        ] {
+            #expect(message.contains("ChatGPT usage limit reached. " + guidance))
+        }
         #expect(calls.withLock { $0 } == 3)
         #expect(settings.hasKey(.api(.openAI)))
     }

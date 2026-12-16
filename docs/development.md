@@ -83,6 +83,9 @@ to try it. They add no saved preferences.
 - `Packages/MorseKit/Sources/MorseControl/` resolves commands, checks each step and
   uses Cua for input and macOS Accessibility to verify the target and result.
   `Tools/control-fixtures/` supplies isolated test windows.
+- `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent being rebuilt: the line
+  command grammar and its streaming parser, the planner's turn, the run and the dry run.
+  `just do --dry-run --text "…"` runs it from a terminal; it isn't in the app yet.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which

@@ -13,7 +13,7 @@ struct WindowGlass: View {
                 Look.paper
             } else {
                 DesktopMaterial()
-                Look.paper.opacity(scheme == .dark ? 0.56 : 0.36)
+                Look.paper.opacity(scheme == .dark ? 0.56 : 0.2)
             }
         }
         .ignoresSafeArea()
@@ -24,7 +24,9 @@ struct WindowGlass: View {
     private struct DesktopMaterial: NSViewRepresentable {
         func makeNSView(context: Context) -> NSVisualEffectView {
             let view = NSVisualEffectView()
-            view.material = .underWindowBackground
+            // Popover lets the desktop's color through. Under-window material is
+            // close to opaque, and the window looked solid beige.
+            view.material = .popover
             view.blendingMode = .behindWindow
             // Settings often stays open while the next dictation goes to another app.
             // Keep the same backdrop when the window stops being key.

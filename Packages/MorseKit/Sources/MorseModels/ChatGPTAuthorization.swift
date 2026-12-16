@@ -4,6 +4,8 @@ import Foundation
 /// Safe to show in Settings. Never include a callback URL, credential, or server response.
 public enum ChatGPTError: Error, LocalizedError, Equatable {
     case browser, invalidCallback, denied, invalidIdentity, signIn, permission, usageLimit, unavailable, storage
+    /// The token needs renewing, which only the app does.
+    case renewInApp
 
     public var errorDescription: String? {
         switch self {
@@ -13,9 +15,11 @@ public enum ChatGPTError: Error, LocalizedError, Equatable {
         case .invalidIdentity: "Couldn’t verify this ChatGPT account. Sign in again."
         case .signIn: "Sign in to ChatGPT in Settings."
         case .permission: "ChatGPT plan access isn’t enabled for this account or workspace."
-        case .usageLimit: "ChatGPT reached a usage limit. Review usage in Settings before resuming."
+        case .usageLimit:
+            "ChatGPT usage limit reached. Review your plan or this app’s limit in ChatGPT settings, then resume in Morse Settings."
         case .unavailable: "Couldn’t reach ChatGPT. Try again later."
         case .storage: "Couldn’t update the ChatGPT account in Keychain."
+        case .renewInApp: "The ChatGPT sign-in needs renewing. Ask Morse something first, then try again."
         }
     }
 }

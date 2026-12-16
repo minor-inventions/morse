@@ -53,8 +53,8 @@ stands; update it in the PR that changes it.
 - **Assistant model selection** keeps a connection and model ID
   together. In the main window, Settings lists models by task and previews a provider’s
   recommended defaults. Local offers Apple Intelligence for cleanup and downloadable
-  Qwen3 for cleanup and spoken questions. Locally built copies can use a ChatGPT plan for
-  cleanup and answers during the private beta. Ask also works
+  Qwen3 for cleanup and spoken questions. A ChatGPT plan works for cleanup and answers in
+  every build, including the private beta. Ask also works
   with installed Antigravity and Claude Code agents for spoken questions and answers
   without the screen or actions. Codex streams screen-aware answers through the
   installed CLI’s ChatGPT login. The assistant release hold still applies.

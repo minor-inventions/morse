@@ -73,7 +73,7 @@ extension ProviderSettings {
         let accounts = connected.filter { $0.cloud == .chatGPT }
         if !accounts.isEmpty {
             result += accounts
-        } else if AssistantSettings.Cloud.available.contains(.chatGPT) {
+        } else {
             result.append(.chatGPT(nil))
         }
         return result + connected.filter { $0.cloud != .chatGPT }

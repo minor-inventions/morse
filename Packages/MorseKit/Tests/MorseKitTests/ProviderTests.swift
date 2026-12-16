@@ -100,7 +100,6 @@ extension ProviderTests {
 
     @Test("Only the selected account losing its model releases the shortcut and wake word")
     @MainActor func emptyCatalog() async throws {
-        guard AssistantSettings.Cloud.available.contains(.chatGPT) else { return }
         let login = try ChatGPTFixture()
         let providers = test.reopen(http: ProviderTestHTTP { try login.respond($0) })
         let settings = providers.assistant
@@ -137,7 +136,7 @@ extension ProviderTests {
         settings.cloudModel = "api-model"
         settings.localVoice = .phonon
         settings.seesPictures = true
-        settings.cloud = try #require(AssistantSettings.Cloud.available.first { $0.rawValue == "claudeCode" })
+        settings.cloud = .claudeCode
         #expect(settings.connection == .claudeCode && settings.destination == "Claude Code")
         #expect(settings.spokenQuestionsOnly && !settings.allowsActionTools)
         #expect(settings.connection?.keyAccount == nil && settings.warmupURL == nil)
@@ -195,7 +194,7 @@ extension ProviderTests {
         settings.cloudModel = "paid"
         settings.localVoice = .phonon
         settings.seesPictures = true
-        let agent = try #require(AssistantSettings.Cloud.available.first { $0.rawValue == "antigravity" })
+        let agent = AssistantSettings.Cloud.antigravity
         settings.cloud = agent
         let connection = try #require(settings.connection)
         #expect(connection == .antigravity && connection.name == "Antigravity")

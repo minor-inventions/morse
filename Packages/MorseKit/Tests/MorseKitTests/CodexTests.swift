@@ -16,7 +16,7 @@ struct CodexTests {
     @MainActor func selectCodex() throws {
         let settings = test.providers.assistant
         settings.brain = .cloud
-        settings.cloud = try #require(AssistantSettings.Cloud.available.first { $0.rawValue == "codex" })
+        settings.cloud = .codex
         #expect(settings.destination == "Codex")
         #expect(settings.connection?.keyAccount == nil && !settings.spokenQuestionsOnly && !settings.allowsActionTools)
     }

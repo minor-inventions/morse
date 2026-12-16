@@ -30,17 +30,6 @@ public final class AssistantSettings {
     public enum Cloud: String, CaseIterable, Sendable {
         case openAI, anthropic, chatGPT, antigravity, claudeCode, codex
 
-        /// Locally built apps can use the browser flow in Debug and Release.
-        /// The private distribution feed stays gated until it has plan approval.
-        public static var available: [Cloud] {
-            available(updateFeed: Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String)
-        }
-
-        static func available(updateFeed: String?) -> [Cloud] {
-            let other: [Cloud] = [.antigravity, .claudeCode, .codex, .openAI, .anthropic]
-            return updateFeed?.isEmpty == false ? other : [.chatGPT] + other
-        }
-
         public var name: String {
             switch self {
             case .chatGPT: "ChatGPT"
@@ -156,12 +145,10 @@ public final class AssistantSettings {
         let savedBrain =
             savedCloud.apiConnection == nil && mode == savedCloud.rawValue
             ? Brain.cloud : mode.flatMap(Brain.init(rawValue:)) ?? .off
-        let available = Cloud.available.contains(savedCloud)
-        brain = !available && savedBrain == .cloud ? .off : savedBrain
-        cloud = available ? savedCloud : .openAI
+        brain = savedBrain
+        cloud = savedCloud
         chatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
-        if Cloud.available.contains(.chatGPT),
-            let id = defaults.string(forKey: Keys.chatGPTID).flatMap(UUID.init(uuidString:)),
+        if let id = defaults.string(forKey: Keys.chatGPTID).flatMap(UUID.init(uuidString:)),
             let account = ChatGPTAccounts.savedProfile(id, keys: keys), account.status != .signedOut
         {
             chatGPTAccount = account
@@ -182,6 +169,11 @@ public final class AssistantSettings {
         let account = brain == .cloud && cloud.apiConnection == nil
         defaults.set(account ? cloud.rawValue : brain.rawValue, forKey: Keys.brain)
         saveChoice(cloud.rawValue, for: Keys.cloud)
+    }
+
+    /// The ChatGPT account the assistant uses, as the app saved it: for `morse-do`.
+    nonisolated public static func savedChatGPTID(in defaults: UserDefaults) -> UUID? {
+        defaults.string(forKey: Keys.chatGPTID).flatMap(UUID.init(uuidString:))
     }
 
     private func saveChoice(_ value: Any?, for key: String) {
@@ -282,7 +274,6 @@ public final class AssistantSettings {
         switch brain {
         case .off: return nil
         case .cloud:
-            guard Cloud.available.contains(cloud) else { return nil }
             if cloud == .antigravity { return .antigravity }
             if cloud == .codex { return .codex }
             if cloud == .claudeCode { return .claudeCode }
