@@ -86,6 +86,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 AppDefaults.shared.set(pick == .openAI ? "openAI" : "off", forKey: "decisionModel")
                 model.assistant.cloud = pick
                 try? await Task.sleep(for: .milliseconds(600))
+                // The decision model's row is at the page's foot, below the fold.
+                if pick == .openAI { scrollToBottom(window) }
+                try? await Task.sleep(for: .milliseconds(300))
                 save(window, to: folder.appendingPathComponent("settings-assistant-\(name).png"))
             }
             AppDefaults.shared.removeObject(forKey: "assistantActions")
@@ -367,6 +370,20 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 return view.subviews.lazy.compactMap(find).first
             }
             return NSApp.windows.lazy.compactMap { find($0.contentView) }.first
+        }
+
+        /// Scrolls every scroll view in the window to its end, to show what's below the fold.
+        private func scrollToBottom(_ window: NSWindow) {
+            func scrollViews(in view: NSView) -> [NSScrollView] {
+                let own = (view as? NSScrollView).map { [$0] } ?? []
+                return own + view.subviews.flatMap(scrollViews)
+            }
+            for scroll in window.contentView.map(scrollViews) ?? [] {
+                guard let document = scroll.documentView else { continue }
+                let overflow = max(0, document.bounds.height - scroll.contentView.bounds.height)
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: document.isFlipped ? overflow : 0))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
         }
 
         /// `CGWindowListCreateImage` is marked unavailable from macOS 15, but
