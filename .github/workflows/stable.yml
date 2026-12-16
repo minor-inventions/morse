@@ -1,7 +1,7 @@
 name: Morse stable
 # Only when someone asks: `just stable 0.4.0-beta.N`, or Actions → Morse stable → Run workflow
 # on main. Publishes that beta's exact DMG as the stable release and tags the commit it was
-# built from. Nothing is rebuilt (ADR 0083).
+# built from. Nothing is rebuilt.
 on:
   workflow_dispatch:
     inputs:

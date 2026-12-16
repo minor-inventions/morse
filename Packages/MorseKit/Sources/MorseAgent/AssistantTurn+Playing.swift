@@ -31,7 +31,7 @@ final class Playing: Sendable {
         let text = (tags + [sentence.text]).filter { !$0.isEmpty }.joined(separator: " ")
         state.withLock { $0.sentences[index] = text }
     }
-    /// What the user heard: the sentences that started playing, in order (ADR 0040).
+    /// What the user heard: the sentences that started playing, in order.
     var heard: String {
         state.withLock { state in
             state.started.sorted().compactMap { state.sentences[$0] }.filter { !$0.isEmpty }.joined(separator: " ")

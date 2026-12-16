@@ -5,23 +5,23 @@
 #    named exceptions below. Apple's own engines (Speech, CoreML, FoundationModels) count
 #    as vendor SDKs here too: engines go behind SpeechToText or Cleanup in MorseKit.
 # 2. Only MorseSpeech imports a speech runtime: FluidAudio, or MLX and the packages that
-#    come with mlx-audio-swift (docs/adr/0030-cohere-nano-runs-on-mlx-in-morsespeech-as-a-spee.md).
+#    come with mlx-audio-swift.
 # 3. Network APIs appear only in MorseModels (App/ and the other MorseKit targets).
 # 4. Every `@unchecked Sendable` has a `// @unchecked: <why it's safe>` comment on the
 #    line above, the same line or the line below.
-# 5. Views take their look from `Look` (docs/adr/0061-one-design-system-tokens-and-shared-parts-in-loo.md).
+# 5. Views take their look from `Look`.
 #    Design literals in App/ (fixed font sizes, raw colors and SwiftUI named hues, numeric
 #    corner radii, paddings and spacings off the 2/4/6/8/12/16/20/24/32 scale) are counted
 #    per file. scripts/design-literals.txt lists the files that still have some; a count may
 #    only go down, and never above origin/main's copy. `--update-design` lowers the list to
 #    today's counts. Look.swift, LookParts.swift, Snapshots.swift and PillFilm.swift are exempt.
-# 6. No workflow runs on a self-hosted runner (ADR 0073). The repository is public, and a
+# 6. No workflow runs on a self-hosted runner. The repository is public, and a
 #    fork's pull request can add a workflow that asks for any label, so every job runs on a
 #    GitHub-hosted machine that is thrown away after it. A `runs-on:` must be one plain
 #    hosted label on its own line (xcode-27, ubuntu-latest): not `self-hosted`, not a list,
 #    a group or an expression, which could name a runner nobody reviewed. This catches
 #    mistakes; GitHub refusing self-hosted runners is what stops someone set on it.
-# 7. MorseKit's tests wait on order, not on the clock (ADR 0076). A slow or busy Mac (GitHub's
+# 7. MorseKit's tests wait on order, not on the clock. A slow or busy Mac (GitHub's
 #    3-core runner, a check at background priority) stretches every sleep, so a test that
 #    sleeps and then expects something to have happened fails falsely. App timers take a
 #    `Sleeper` that tests move by hand (`ManualClock`). Every sleep left in
@@ -31,12 +31,15 @@
 # 8. No Swift file is over 400 lines. Big files are where parallel sessions collide
 #    (App/AppModel.swift was 821 lines and 25 of 44 PRs touched it). Split a file by
 #    concern, or move its logic into MorseKit, where it can be tested.
-# 9. Agent instructions stay small and true (ADR 0081). AGENTS.md is at most 3,000 bytes: a
+# 9. Agent instructions stay small and true. AGENTS.md is at most 3,000 bytes: a
 #    rule a check can enforce goes in a check, not there. Every skill in .agents/skills is
 #    started by a person by name (`disable-model-invocation: true`), so none loads into an
 #    agent's context on its own. Every repository path written in backticks in AGENTS.md or
 #    a skill exists, and every doc under docs/ is in docs/README.md's map.
 # 10. No commit on the branch carries a `Co-Authored-By` trailer.
+# 11. Every font Morse bundles ships with its licence. A folder of .otf or .ttf files has
+#     an OFL.txt or LICENSE beside them, and project.yml copies that folder whole into
+#     the app, so the licence lands in every build.
 #
 # Tests and Tools/ are skipped, except by rules 7 and 8. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
@@ -49,7 +52,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 # Third-party modules the app may import, and why.
 app_allowed_vendors=(
-    Sparkle           # the updater; ADR 0010. Does its own fetching.
+    Sparkle           # the updater (ADR 0084). Does its own fetching.
     KeyboardShortcuts # the shortcut recorder in Settings; no network, no engine
 )
 apple_engines=(Speech CoreML FoundationModels)
@@ -117,7 +120,7 @@ while IFS= read -r f; do [[ $f == Packages/MorseKit/Sources/MorseModels/* ]] || 
 network='\bURLSession\b|\bURLRequest\b|\bNWConnection\b|\bNWListener\b|\bNWBrowser\b|\bNWPathMonitor\b|^[[:space:]]*import[[:space:]]+Network\b|\bNSURLConnection\b|\bCFSocket|\bCFStream(Create|Pair)|\bgetaddrinfo\(|\bWKWebView\b|\bURLSessionWebSocketTask\b|\bNSURLDownload\b'
 bad=$(code_matches "$network" ${others[@]+"${others[@]}"})
 [[ -n "$bad" ]] && fail "a network API outside MorseModels. Only model downloads and the providers the user chose go online, and those calls live in MorseModels." \
-    "do the request in MorseModels (through its HTTP protocol) and call that. A new kind of call also needs an ADR (scripts/network-guard.sh)." \
+    "do the request in MorseModels (through its HTTP protocol) and call that. A new kind of call also goes in the privacy list in docs/guide.md (scripts/network-guard.sh)." \
     "$bad"
 
 # 4. @unchecked Sendable without a reason
@@ -170,7 +173,7 @@ if ((update_design)); then
     else
         cp "$counts" "$design_list.tmp"
     fi
-    { echo "# Design literals each App/ file may still have (ADR 0061). Counts only go down:"
+    { echo "# Design literals each App/ file may still have. Counts only go down:"
       echo "# scripts/guards.sh --update-design lowers them after a migration."
       cat "$design_list.tmp"; } >"$design_list"
     rm -f "$design_list.tmp"
@@ -195,7 +198,7 @@ if [[ -n "$bad" ]]; then
     done <<<"$bad"
     bad=${report%$'\n'}
 fi
-[[ -n "$bad" ]] && fail "a view uses design literals instead of Look's tokens (ADR 0061)." \
+[[ -n "$bad" ]] && fail "a view uses design literals instead of Look's tokens (docs/design/system.md)." \
     "use Look's colors and text styles, Look.Space, Look.Radius and Look.Row. A literal that must stay ends in \`// guard-ok: <why>\`. After removing some, scripts/guards.sh --update-design lowers the list." \
     "$bad"
 
@@ -205,7 +208,7 @@ bad=$({ git ls-files -- .github/workflows; git ls-files --others --exclude-stand
         [[ -f $f ]] || continue
         grep -nE '^[^#]*(self-hosted|runs-on:[[:space:]]*($|[#[{]|.*\$\{\{))' "$f" /dev/null | grep -v 'guard-ok:'
     done)
-[[ -n "$bad" ]] && fail "a workflow could run on a self-hosted runner. ADR 0073: the repository is public, so every job runs on a GitHub-hosted machine." \
+[[ -n "$bad" ]] && fail "a workflow could run on a self-hosted runner. The repository is public, so every job runs on a GitHub-hosted machine." \
     "use one GitHub-hosted label on the runs-on line, such as xcode-27." \
     "$bad"
 
@@ -218,7 +221,7 @@ bad=$({ git ls-files -- 'Packages/MorseKit/Tests/*.swift'
             $0 !~ /\/\/ timing-ok: [^[:space:]]/ && prev !~ /^[[:space:]]*\/\/ timing-ok: [^[:space:]]/ {
             print FILENAME ":" FNR ": " $0 } { prev = $0 }' "$f"
     done)
-[[ -n "$bad" ]] && fail "a test sleeps without saying why the clock can't fail it (ADR 0076)." \
+[[ -n "$bad" ]] && fail "a test sleeps without saying why the clock can't fail it." \
     "wait for a condition, or give the app timer a Sleeper and move a ManualClock by hand. If a sleep can't fail falsely (a capped poll, an absence check, a fake's pacing), say so: \`// timing-ok: <why>\` on its line or the line above." \
     "$bad"
 
@@ -250,7 +253,7 @@ done < <(grep -oE '`[.A-Za-z0-9_-]+/[^` ]*`' AGENTS.md .agents/skills/*/SKILL.md
 while IFS= read -r f; do
     grep -qF "(${f#docs/})" docs/README.md || bad+="docs/README.md: no line for $f"$'\n'
 done < <(git ls-files 'docs/*.md' | grep -vE '^docs/(README|adr/template)\.md$|^docs/adr/[0-9]{4}-')
-[[ -n "$bad" ]] && fail "agent instructions grew, or point at something that isn't there (ADR 0081)." \
+[[ -n "$bad" ]] && fail "agent instructions grew, or point at something that isn't there." \
     "put a rule that can be checked in a check, not in AGENTS.md; give a skill disable-model-invocation: true; fix or drop the stale path; add new docs to docs/README.md." \
     "${bad%$'\n'}"
 
@@ -262,6 +265,16 @@ if base=$(git merge-base origin/main HEAD 2>/dev/null); then
 else
     echo "guards: no origin/main to compare with, so commit trailers weren't checked (git fetch origin)"
 fi
+
+# 11. Bundled fonts and their licence
+bad=$(git ls-files -- 'App/*.otf' 'App/*.ttf' | xargs -n1 dirname 2>/dev/null | sort -u | while IFS= read -r d; do
+    [[ -f $d/OFL.txt ]] || compgen -G "$d/LICENSE*" >/dev/null || echo "$d: fonts without an OFL.txt or LICENSE"
+    awk -v d="$d" '$0 ~ "path: " d "$" { found = NR } found && NR <= found + 2 && /buildPhase: resources/ { ok = 1 }
+        END { exit !ok }' project.yml || echo "$d: not copied whole into the app (project.yml, buildPhase: resources)"
+done)
+[[ -n "$bad" ]] && fail "a bundled font could ship without its licence." \
+    "keep the font's licence file in the same folder, and keep the folder a resources folder in project.yml." \
+    "$bad"
 
 ((failures)) && exit 1
 exit 0

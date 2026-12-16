@@ -3,7 +3,7 @@ import MorseCore
 
 /// Morse's voice out through an engine of its own, with a tap on its mixer that writes what
 /// went out, at 16 kHz with host times, into a `PlayedReference` for the echo canceller
-/// (docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md, decision 3). The tap is
+/// (decision 3). The tap is
 /// after the player's volume, so a dip to a third is in the reference too.
 ///
 /// Output only: its input node is never touched, so it opens no mic.

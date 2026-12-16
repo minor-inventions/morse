@@ -1,6 +1,4 @@
-/// When the assistant may look at the screen and send a question at all
-/// (docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md, building on
-/// docs/adr/0016-secure-input-counts-only-when-the-app-in-front-h.md).
+/// When the assistant may look at the screen and send a question at all.
 ///
 /// Pure, so each rule is a test. The app reads the facts at key-down or wake, as it does
 /// for dictation.

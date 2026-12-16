@@ -229,7 +229,7 @@ private struct NoKeys: KeyStore {
     }
 }
 
-/// Step 2 of docs/adr/0009-fast-cleanup.md: text with nothing to clean isn't sent.
+/// Cleanup's gate: text with nothing to clean isn't sent.
 @Suite struct CleanupGatePipelineTests {
     private let tidy = "Move the parsing code into its own file and add a test."
 

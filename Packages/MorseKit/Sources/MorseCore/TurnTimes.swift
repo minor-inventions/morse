@@ -2,7 +2,7 @@ import Foundation
 
 /// One assistant turn as kept on this Mac (`TurnLog`): when, the wait, each stage in
 /// milliseconds after the last speech, how the turn ended, and which brain and voice
-/// answered. Names and numbers only, never what was said or shown (ADR 0006, 0035).
+/// answered. Names and numbers only, never what was said or shown.
 public struct TurnRecord: Codable, Equatable, Sendable {
     public var date: Date
     /// Last speech → first audio, or nil when no answer was heard.
@@ -10,7 +10,7 @@ public struct TurnRecord: Codable, Equatable, Sendable {
     /// `TurnTimeline.Stage` names → milliseconds after the last speech.
     public var stages: [String: Int]
     public var ending: TurnTimeline.Ending?
-    /// The answer came from a question sent before the end (ADR 0035).
+    /// The answer came from a question sent before the end.
     public var early: Bool
     /// Questions sent early and then cancelled in this turn.
     public var dropped: Int
@@ -37,7 +37,7 @@ public struct TurnRecord: Codable, Equatable, Sendable {
 
 /// The newest assistant turns' timings, one JSON line each, in
 /// `~/Library/Application Support/Morse/turns.jsonl`: readable by this user only, never
-/// sent anywhere, kept only while history is (ADR 0046). Kept because macOS drops info-level log lines, so the turns Savi takes
+/// sent anywhere, kept only while history is. Kept because macOS drops info-level log lines, so the turns Savi takes
 /// in a day were gone by the time anyone looked. `just turn-times` reads it.
 public struct TurnLog: Sendable {
     public let url: URL

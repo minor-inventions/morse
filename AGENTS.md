@@ -12,18 +12,20 @@ including "no". Explain results to Savi in plain language with proof (screenshot
   `just check` runs what CI runs.
 - To ship: push a branch and open a pull request; its body follows
   `.github/pull_request_template.md`. `gh pr merge --auto --squash` merges it once the required
-  checks pass (ADR 0080).
+  checks pass.
 - `App/` is the thin macOS app. Logic lives in `Packages/MorseKit/Sources/<Target>/`, each target
   testable alone with Swift Testing. Keep logic out of `App/`.
-- Decisions are in `docs/adr/`; its README says when a change needs one. `scripts/adr-check.sh`
-  names the ADRs that cover the files you changed: read those before you change them.
+- Code is the source of truth. `docs/adr/` keeps only decisions that are hard to reverse,
+  surprising and a real trade-off; `scripts/adr-check.sh` names the ones covering your files.
   `docs/README.md` maps every doc.
 
 ## Judgment no check makes
 
-- Accepted ADRs are binding. If a change contradicts one, stop and propose a superseding ADR.
+- Changing what an ADR covers: write a new one if the new decision clears its README's bar,
+  and delete the old one.
 - Privacy: the mic and screen run only while the user asked; what they say stays on the Mac and
-  out of logs; only model downloads and providers the user chose go online.
+  out of logs; only model downloads and providers the user chose go online. What leaves the
+  Mac is listed in `docs/guide.md`, Privacy: keep it true.
 - Speed: measure key release → text pasted. A change that could slow it shows numbers in the PR.
 - Minimal UI: no onboarding, badges or settings nobody asked for.
 - Every PR fixes the docs it makes wrong, in the same PR, and its description lists them (or says

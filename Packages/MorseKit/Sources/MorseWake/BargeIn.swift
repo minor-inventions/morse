@@ -1,7 +1,6 @@
 import MorseCore
 
-/// Cutting in on an answer by voice (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md,
-/// decision 6, call 2): only with headphones, where the mic doesn't hear Morse. Fed the mic's
+/// Cutting in on an answer by voice: only with headphones, where the mic doesn't hear Morse. Fed the mic's
 /// loudness every slice while Morse plays. Speech for `long` seconds ducks the voice; once
 /// there's `judgeAfter` seconds of it, what was said is transcribed and judged (words that
 /// aren't only "mm-hmm" stop the answer, `Closers`); quiet for `resumeAfter` seconds and the

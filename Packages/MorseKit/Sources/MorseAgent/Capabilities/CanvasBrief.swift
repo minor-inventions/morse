@@ -1,7 +1,7 @@
 import Foundation
 
 extension CanvasCapability {
-    /// The canvas, for cloud brains (ADR 0036, 0039): a page the brain designs in HTML and SVG
+    /// The canvas, for cloud brains: a page the brain designs in HTML and SVG
     /// while Morse talks. Everything `PageSanitizer` takes out is listed here, so the brain
     /// never relies on something that won't show.
     public static let template = """

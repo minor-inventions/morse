@@ -1,7 +1,7 @@
 import Foundation
 
 /// The assistant through Anthropic's Messages API, with the key cleanup already keeps for
-/// Anthropic (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md).
+/// Anthropic.
 public struct AnthropicAssistant: Assistant {
     public let model: String
     private let key: String
@@ -21,7 +21,7 @@ public struct AnthropicAssistant: Assistant {
             body: body(question), timeout: OpenAICompatibleAssistant.timeout, event: Self.event, whole: Self.whole)
     }
 
-    /// With the tools the question offers (ADR 0043).
+    /// With the tools the question offers.
     public func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error> {
         http.streamEvents(
             AnthropicCleanup.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"],
@@ -42,7 +42,7 @@ public struct AnthropicAssistant: Assistant {
             // A spoken answer is a few sentences; this only stops a runaway one. A page for
             // the canvas needs more.
             "max_tokens": question.available.contains(where: \.longAnswers) ? 4096 : 1024,
-            // Cached: the frozen prompt, then the conversation so far, then what's new (ADR 0040).
+            // Cached: the frozen prompt, then the conversation so far, then what's new.
             "system": [["type": "text", "text": AssistantPrompt.prompt(question), "cache_control": Self.cache]],
             "messages": Self.history(question) + [["role": "user", "content": content]] + Self.round(question),
             "stream": true,
@@ -63,7 +63,7 @@ public struct AnthropicAssistant: Assistant {
     static let cache = ["type": "ephemeral"]
 
     /// The earlier exchanges, with a cache breakpoint after the last one, so the next
-    /// question reads them from the cache (ADR 0040).
+    /// question reads them from the cache.
     static func history(_ question: Question) -> [[String: Any]] {
         var messages = AssistantPrompt.history(question)
         guard let last = messages.indices.last, let text = messages[last]["content"] as? String else { return messages }

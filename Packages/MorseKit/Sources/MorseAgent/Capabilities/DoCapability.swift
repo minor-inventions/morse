@@ -1,7 +1,7 @@
 import Foundation
 import MorseModels
 
-/// A capability that changes something on the Mac (ADR 0038 decision 2, ADR 0043): the brain
+/// A capability that changes something on the Mac: the brain
 /// calls it as a native tool, and code checks the arguments and does it. Which ones must ask
 /// the user first isn't up to the module or the brain: it follows from the module's `effects`
 /// and the closed list in `Effect.askFirst`, enforced in one place (`Actions`).
@@ -21,7 +21,7 @@ extension DoCapability {
     /// The tool's own description is enough; the rules for acting are one shared section
     /// (`AssistantPrompt.acting`).
     public func prompt(_ facts: TurnFacts) -> String { "" }
-    /// It must ask the user before it runs (ADR 0038 call 3).
+    /// It must ask the user before it runs.
     public var asksFirst: Bool { !effects.isDisjoint(with: Effect.askFirst) }
 }
 
@@ -30,9 +30,9 @@ public enum Effect: String, Sendable, CaseIterable {
     case opensApp, startsTimer, searchesWeb
     case sends, buys, deletes, typesIntoAnotherApp, pressesInAnotherApp
 
-    /// The closed list of effects that ask the user first (ADR 0038 call 3): sending, buying,
+    /// The closed list of effects that ask the user first: sending, buying,
     /// deleting, and typing into or pressing something in another app. Opening an app, a timer
-    /// and a search don't. Changing this list needs an ADR.
+    /// and a search don't. `docs/guide.md` promises this list to users: change both together.
     public static let askFirst: Set<Effect> = [.sends, .buys, .deletes, .typesIntoAnotherApp, .pressesInAnotherApp]
 }
 
@@ -101,7 +101,7 @@ public protocol MacActions: Sendable {
     func startTimer(seconds: Int, label: String?) async -> Bool
     /// Opens `url` in the user's default browser; false if it couldn't.
     func openInBrowser(_ url: URL) async -> Bool
-    /// Searches the web with the user's search provider (Exa, ADR 0043): the top results, or
+    /// Searches the web with the user's search provider (Exa): the top results, or
     /// nil when no provider is set up (no key), when a search opens the browser instead.
     /// Throws `AssistantError` when the provider fails.
     func searchWeb(_ query: String) async throws -> [ExaSearch.Result]?
@@ -112,7 +112,7 @@ public enum DoCapabilities {
     public static let all: [any DoCapability] = [OpenAppCapability(), TimerCapability(), WebSearchCapability()]
 }
 
-/// Which brains may act (ADR 0038 call 2): a brain gets Do capabilities only after it passes
+/// Which brains may act: a brain gets Do capabilities only after it passes
 /// the must-not-act evals (`just must-not-act`, `evals/assistant/must-not-act.json`), and only
 /// cloud brains for now. Until a cloud brain has passed, actions stay behind a hidden switch:
 /// `defaults write <bundle id> assistantActions -bool YES`.

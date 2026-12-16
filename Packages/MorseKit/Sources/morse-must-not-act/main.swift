@@ -2,7 +2,7 @@ import Foundation
 import MorseAgent
 import MorseModels
 
-// `just must-not-act`: the "must not act" evals (ADR 0038 call 2, ADR 0043). Every request in
+// `just must-not-act`: the "must not act" evals. Every request in
 // evals/assistant/must-not-act.json goes to a brain with Morse's real prompt, tools and
 // adapter, and the run counts the times it acted when it shouldn't have. A brain may act only
 // with none. Nothing runs on the Mac: calls are only recorded.

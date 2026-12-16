@@ -26,7 +26,7 @@ extension AppModel {
         switch report {
         case .cleaned(let cleanTook, let run):
             // Times and names only: when the model started writing, and
-            // whether a backup request went out (docs/adr/0009-fast-cleanup.md).
+            // whether a backup request went out.
             let firstText = run.firstText.map { "\($0.milliseconds)" } ?? "-"
             let why = signals.sorted().map(\.rawValue).joined(separator: ", ")
             log.info(

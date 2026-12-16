@@ -1,7 +1,7 @@
 import CoreAudio
 import Foundation
 
-/// Where sound goes out, as far as cutting in by voice cares (ADR 0040): through headphones
+/// Where sound goes out, as far as cutting in by voice cares: through headphones
 /// the mic never hears Morse, so loudness alone means the user is talking. Read from Core
 /// Audio's default output device; no permission.
 public enum OutputDevice {

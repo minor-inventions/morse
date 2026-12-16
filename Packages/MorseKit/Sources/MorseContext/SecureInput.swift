@@ -7,7 +7,7 @@ import IOKit
 /// Secure Keyboard Entry on. It's one switch for the whole Mac, so an app in the background
 /// that leaves it on (Chrome with a password tab open) turns it on for everyone. Morse
 /// treats a dictation as secret only when the app it pastes into holds it, or when it can't
-/// tell who does (docs/adr/0016-secure-input-counts-only-when-the-app-in-front-h.md).
+/// tell who does.
 public enum SecureInput {
     /// A process macOS reports as holding secure input.
     public struct Holder: Sendable, Equatable {

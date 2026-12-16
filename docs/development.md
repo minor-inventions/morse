@@ -25,7 +25,7 @@ just run
 
 The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
 and an unsigned app build, as three jobs at once; a change to docs alone skips the tests and
-the build (ADR 0080). Nothing runs before a push. `just test` gives quick feedback while you
+the build. Nothing runs before a push. `just test` gives quick feedback while you
 work, and `just check` runs everything CI runs on this Mac, at background priority so it
 stays usable (`just check static` for the quick part, `--unsigned` without a signing
 identity).
@@ -56,7 +56,7 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just run` / `just install` | Debug build and launch / Release build into /Applications. One at a time per Mac: a second one waits. With a check host, `run` happens there and `install` builds there once and installs on both Macs; `--here` keeps them on this Mac |
 | `just eval` | Spoken test prompts through the real pipeline: code words right, word accuracy, speed. `--model cohere-nano` for the other engine. Add `--local-cleanup apple` or `--local-cleanup qwen` to score an installed model without using your settings |
 | `just scoreboard` | Speed and accuracy for the next release, checked against budgets. History in `docs/quality/scoreboard.md` |
-| `just must-not-act` | The assistant's evals for acting: requests where it must not open, time or search anything. A brain may act only with none (ADR 0043) |
+| `just must-not-act` | The assistant's evals for acting: requests where it must not open, time or search anything. A brain may act only with none |
 | `just speech-bench` | Compares Parakeet, other local engines and Deepgram on the eval clips. Synthetic clips use the same voice and speaking rate as `just eval`. `--cloud` measures the cloud speech providers and voices with your own keys, after showing the cost. Research only |
 | `just test-e2e` | `say` speaks a prompt and Parakeet and Cohere Nano transcribe it; also checks Cohere Nano's memory and speed |
 | `just live-test` | Drives the real app with recordings in place of the mic, into TextEdit or `--app <name>`. Takes over the keyboard. App results: [docs/qa/compat-matrix.md](qa/compat-matrix.md) |
@@ -83,10 +83,10 @@ key up    → too quiet? stop here: silence never reaches a model
 ```
 
 `MorsePipeline` runs everything from the audio to the text, and both the app and `just eval`
-use it. Earlier builds measured about 230–265 ms from release to paste without cleanup
-([ADR 0009](adr/0009-fast-cleanup.md)). The text stages are explained in
-[ADR 0005](adr/0005-text-stages.md), and how speed is measured in
-[ADR 0006](adr/0006-latency-trace.md).
+use it. Earlier builds measured about 230–265 ms from release to paste without cleanup.
+The stages and their order are in `Packages/MorseKit/Sources/MorsePipeline/Pipeline.swift`.
+Each dictation is traced from key release to ⌘V in `MorseCore/Trace.swift`: span names and
+milliseconds, never text.
 
 ## Local dictation trials
 
@@ -129,7 +129,7 @@ Tests wait on order, never on the clock, so they pass on a slow or busy Mac. A t
 app (a mark's linger, the cleanup timeout) takes a `Sleeper`; its test passes a `ManualClock`
 and moves time with `advance(by:)`. Anything else waits for a condition. A `Task.sleep` left
 in a test needs `// timing-ok: <why>` on its line or the one above, and `scripts/guards.sh`
-checks that (ADR 0076).
+checks that.
 
 `just eval` scores dictation on 30 synthetic prompts (spoken by `say`) and downloads the
 speech model once. `--set evals/holdout.json` uses prompts no word list was written against,
@@ -144,11 +144,11 @@ decides you've finished, `research/turn-taking`) and 10 messy dictations
 ## Releases
 
 Releases build, sign and publish only on GitHub, and nothing about them needs a particular
-Mac (ADR 0083). Every merge to `main` that changes the app ships a beta once its checks
-pass, and `just beta` starts one now (ADR 0082). The Morse beta workflow runs on GitHub's
+Mac. Every merge to `main` that changes the app ships a beta once its checks
+pass, and `just beta` starts one now. The Morse beta workflow runs on GitHub's
 hosted `xcode-27` runner, free for public repositories. It builds `main` with the newest Xcode 27.x on that
 image, then signs, notarizes and publishes it with the keys in the `beta-release`
-environment, which only `main` can use (ADR 0073). `just stable 0.4.0-beta.N` publishes
+environment, which only `main` can use. `just stable 0.4.0-beta.N` publishes
 that beta's DMG, unchanged, as the stable release. Downloads and the feed are published to
 [minor-inventions/morse-releases](https://github.com/minor-inventions/morse-releases). The
 rest is in [RELEASING.md](RELEASING.md).

@@ -15,11 +15,11 @@ public enum Pill: Equatable, Sendable {
     /// Still working after a while, waiting on the cleanup model (its name).
     case cleaning(String)
     /// The assistant has the question and what it saw, and waits for the model's first
-    /// words (docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md). Esc stops the request.
+    /// words. Esc stops the request.
     case looking
     /// The assistant is speaking its answer. Use the key or Esc to stop.
     case answering
-    /// After an answer, the follow-up window (ADR 0040): talk and it's the next question. The
+    /// After an answer, the follow-up window: talk and it's the next question. The
     /// voice bars, dimmed; no sound.
     case followUp
     /// Idle, but the front app (named, if known) has Secure Keyboard Entry on, so the

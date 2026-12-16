@@ -6,7 +6,7 @@ import Testing
 @testable import MorseCore
 @testable import MorseModels
 
-/// The first actions (docs/adr/0043-…, ADR 0038): tool calls from each provider, the rules
+/// The first actions: tool calls from each provider, the rules
 /// `Actions` enforces, and the three modules, with a fake Mac.
 @Suite(.serialized) struct ActionTests {
     static let acting = Capabilities.standard(cloud: true, actions: true)

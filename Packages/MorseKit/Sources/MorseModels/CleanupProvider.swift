@@ -3,7 +3,8 @@ import Foundation
 /// Who runs the cleanup model, and how Morse reaches them. Each provider is a
 /// data entry on one of two adapters (Anthropic Messages, or OpenAI's Chat
 /// Completions), so adding one that speaks either API is a new entry in `all`.
-/// Every entry must be allowed by `docs/adr/0008-text-to-cloud-language-model.md`.
+/// Every entry is a provider the user picks, sent one dictation's text and nothing else
+/// (ADR 0085).
 public struct CleanupProvider: Identifiable, Hashable, Sendable {
     public enum API: Sendable { case anthropicMessages, openAIChat }
 

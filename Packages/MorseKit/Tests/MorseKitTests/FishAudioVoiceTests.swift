@@ -7,7 +7,7 @@ import Testing
 @testable import MorseVoice
 
 /// Fish Audio's voice against a server on this Mac that answers like Fish's `/v1/tts`:
-/// raw 16-bit PCM in HTTP chunks (docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md).
+/// raw 16-bit PCM in HTTP chunks.
 /// No request reaches Fish Audio.
 @Suite(.serialized, .timeLimit(.minutes(1))) struct FishAudioVoiceTests {
     static let key = "sk-fish-test-0123456789"

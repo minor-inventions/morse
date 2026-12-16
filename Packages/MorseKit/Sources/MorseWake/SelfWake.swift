@@ -1,8 +1,7 @@
 import Foundation
 
-/// Morse waking itself (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md,
-/// research §3.1): over speakers, its own voice saying the wake phrase woke it in 2–3 of 8
-/// answers, which now stops the answer (ADR 0037). A wake heard while the sentence playing,
+/// Morse waking itself (research §3.1): over speakers, its own voice saying the wake phrase woke it in 2–3 of 8
+/// answers, which now stops the answer. A wake heard while the sentence playing,
 /// or the one before it (the detector hears a moment late), says the phrase's last word is
 /// Morse's own and is ignored. The prompt asks the brain never to say it.
 public enum SelfWake {

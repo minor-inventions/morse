@@ -1,5 +1,5 @@
 /// Takes code blocks out of a streamed answer as it arrives: what's inside a ``` fence is the
-/// canvas's page (ADR 0036), never spoken. A fence cut across two pieces of the stream is held
+/// canvas's page, never spoken. A fence cut across two pieces of the stream is held
 /// until it's whole. The fence's language word (`html`, `svg`) is dropped; so is a block left
 /// open when the answer ends, after what it held went to the page. Opening a block ends the
 /// sentence before it, with a line break.

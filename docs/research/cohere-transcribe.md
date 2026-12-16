@@ -2,7 +2,7 @@
 
 Measured 2026-12-08 on Savi's Mac mini (Apple M4 Pro, 24 GB, macOS 26.6), with other
 sessions sharing the Mac, so timings can be a few ms high. Prerecorded `say` audio only: no
-microphone, no Cohere API, no account. Proposed decision: [ADR 0021](../adr/0021-cohere-transcribe-2-could-join-parakeet-as-a-loc.md). Scripts to
+microphone, no Cohere API, no account. Proposed decision: [ADR 0021](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0021-cohere-transcribe-2-could-join-parakeet-as-a-loc.md). Scripts to
 rerun all of it: `research/asr-cohere/`.
 
 ## Summary

@@ -1,7 +1,7 @@
 import Foundation
 
 /// What one sentence from a cloud voice returns. Times in milliseconds from the moment the
-/// request went out, as Morse's speaker would see them (ADR 0027): one request per sentence.
+/// request went out, as Morse's speaker would see them: one request per sentence.
 public struct SpokenRun: Sendable {
     /// The audio as it came (raw PCM, or a file), for decoding and the blind listen.
     public var audio: Data
@@ -40,7 +40,7 @@ struct ByteStreamVoice {
 
 // MARK: - Fish Audio (the baseline) and the OpenAI shape
 
-/// Fish's own `/v1/tts`, exactly as Morse's Fish voice calls it (ADR 0033): S3 Pro, raw PCM,
+/// Fish's own `/v1/tts`, exactly as Morse's Fish voice calls it: S3 Pro, raw PCM,
 /// `latency: low`.
 public struct FishVoice: Voice {
     public static let address = URL(string: "https://api.fish.audio")!

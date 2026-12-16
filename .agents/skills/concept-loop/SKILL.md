@@ -80,7 +80,7 @@ No stop. Done when every surface in scope has a capture, and every fact has a so
 ## 3. Reference frame
 
 Draw ONE frame of the app as it is today, at real size, with the rules in
-[references/morse-ui.md](references/morse-ui.md): Allo (ADR 0078), system colors, the real copy.
+[references/morse-ui.md](references/morse-ui.md): Allo, system colors, the real copy.
 Put it beside the screenshot on the board. Every option later is a copy of this frame, so
 options only differ where they mean to.
 
@@ -166,7 +166,7 @@ with `to-spec`, adding to its usual sections:
 - **Motion**: every animation with its trigger, property, curve and duration, checked against
   `docs/design/pill-motion.md` and `docs/design/system.md`. Anything that happens many times a day doesn't animate.
 - **What it asks of engineering**: new views, new targets, new settings keys and what
-  happens to existing ones, new network calls (each needs an ADR).
+  happens to existing ones, new network calls (each goes in the privacy list in `docs/guide.md`).
 
 Stop: Savi approves the spec issue. Then `to-tickets`, and the tickets go through the
 normal flow. When a ticket is built, its PR shows the real app beside the board frame.

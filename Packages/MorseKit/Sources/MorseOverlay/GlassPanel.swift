@@ -8,7 +8,7 @@ import QuartzCore
 /// a fixed top, so nothing already drawn moves. What's drawn goes in `content`, a flipped view
 /// over the whole window, laid out in window points with the panel's top-left at `origin`.
 ///
-/// Like the marks' overlay (ADR 0028) the window never takes a click, a key or focus and sits
+/// Like the marks' overlay the window never takes a click, a key or focus and sits
 /// on every Space. The glass follows the system appearance on its own.
 @MainActor
 final class GlassPanel {

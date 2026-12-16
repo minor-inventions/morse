@@ -1,7 +1,7 @@
 import CoreGraphics
 import MorseCore
 
-/// The board stage of the assistant (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md):
+/// The board stage of the assistant:
 /// what `AssistantTurn` tells as the answer is spoken, beside `Drawing` for marks.
 @MainActor
 public protocol Board: AnyObject, Sendable {
@@ -34,7 +34,7 @@ extension BoardCanvas {
 /// The rules for when the board appears and goes: it appears with its first piece (a
 /// `[[board]]` tag alone shows nothing), grows a step per sentence, leaves `linger` after
 /// speaking ends, and a stop clears it at once. One board an answer. While a conversation is
-/// open (`holding`, ADR 0040) it stays after speaking, the next answer's pieces add to it, and
+/// open (`holding`) it stays after speaking, the next answer's pieces add to it, and
 /// a new `[[board]]` replaces it; it leaves `linger` after `release()`.
 @MainActor
 public final class BoardStage: Board {

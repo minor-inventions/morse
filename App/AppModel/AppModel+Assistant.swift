@@ -12,14 +12,13 @@ import MorseSpeech
 import MorseVoice
 import MorseWake
 
-/// The assistant (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md):
+/// The assistant:
 /// the assistant's key (⌥⇧Space unless changed) or the wake word, then a spoken answer about the front window or
-/// anything else, pointing at what it's talking about (ADR 0028). The stages live in
+/// anything else, pointing at what it's talking about. The stages live in
 /// MorseKit; this file starts them and stops them.
 extension AppModel {
     /// Hidden switch: after each answer, save what Morse sent and how each mark was found
-    /// to `~/Library/Application Support/Morse/Debug/` (the newest 20), only on this Mac
-    /// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md):
+    /// to `~/Library/Application Support/Morse/Debug/` (the newest 20), only on this Mac:
     /// `defaults write fyi.savi.morse assistantDebugSnapshots -bool YES`.
     static let debugSnapshotsKey = "assistantDebugSnapshots"
     /// Hidden switch: number the controls on the picture that's sent (Set-of-Mark). Off:
@@ -27,9 +26,9 @@ extension AppModel {
     /// `defaults write fyi.savi.morse assistantNumberedPictures -bool YES`.
     static let numberedPicturesKey = "assistantNumberedPictures"
     /// Send a woken question in the pause where it's heard finished, 0.4 s before the turn
-    /// ends, and drop it if the user talks on (ADR 0035). About 0.3 s sooner; costs a
-    /// thrown-away request when the pause wasn't the end. On by default since 2026-12-10
-    /// (Savi's call); hidden switch to turn it off:
+    /// ends, and drop it if the user talks on. About 0.3 s sooner; costs a
+    /// thrown-away request when the pause wasn't the end. On by default since 2026-12-10;
+    /// hidden switch to turn it off:
     /// `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO`.
     static let earlyQuestionsKey = "assistantEarlyQuestions"
 
@@ -39,8 +38,8 @@ extension AppModel {
             && (AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true)
     }
 
-    /// Listens for the assistant's keys and the wake word only while a model is picked
-    /// (ADR 0037): with the assistant off, ⌥⇧Space reaches other apps and the mic stays closed.
+    /// Listens for the assistant's keys and the wake word only while a model is picked:
+    /// with the assistant off, ⌥⇧Space reaches other apps and the mic stays closed.
     func useAssistant() {
         if assistant.isOn {
             loadVoice()
@@ -55,7 +54,7 @@ extension AppModel {
 
     /// A question is coming (the assistant key, or "ask" heard while the user talks): start
     /// looking at the screen and open the connection to the brain now, so neither waits
-    /// until they stop (ADR 0035). The look keeps ADR 0016's checks, and `ask` checks again.
+    /// until they stop. The look keeps the private-screen checks (`ScreenPrivacy`), and `ask` checks again.
     func prepareToAnswer() {
         guard assistant.isOn, !preparedToAnswer, !passwordShowing(fresh: switched) else { return }
         preparedToAnswer = true
@@ -70,7 +69,7 @@ extension AppModel {
         }
     }
 
-    /// One off-main-thread look at the allowed front window (ADR 0025).
+    /// One off-main-thread look at the allowed front window.
     func startLooking() {
         guard !assistant.spokenQuestionsOnly, let front = frontApp, !passwordShowing(fresh: false) else {
             return screen = nil
@@ -105,7 +104,7 @@ extension AppModel {
         }
     }
 
-    /// A private screen at any check rules out Ask for this take (ADR 0025).
+    /// A private screen at any check rules out Ask for this take.
     func passwordShowing(fresh: Bool = true) -> Bool {
         if fresh { privacy.refresh() }
         return privacy.privateScreen
@@ -113,10 +112,10 @@ extension AppModel {
 
     /// The question is in (`Route` said so): look if not already looking, then answer out loud.
     func ask(_ question: String, checking: Bool = false) {
-        // "Thanks" or "mm-hmm" in a conversation: nothing to ask (ADR 0040).
+        // "Thanks" or "mm-hmm" in a conversation: nothing to ask.
         if handledInConversation(question) { return dropSpeculation() }
         // Checked again now: a woken question was transcribed after the facts were read.
-        // A question already sent in the pause (ADR 0035), if it's this one.
+        // A question already sent in the pause, if it's this one.
         let early = speculation.flatMap { $0.question == question ? $0.early : nil }
         if early == nil { dropSpeculation() } else { speculation = nil }
         if early != nil { turn?.sentEarly() }
@@ -146,11 +145,11 @@ extension AppModel {
         keyMonitor.catchEscape(true)
         let previousConversation = conversation?.id
         let answerTurn = joinConversation()
-        // The canceller from a conversation's first question (ADR 0040); the voice goes out
+        // The canceller from a conversation's first question; the voice goes out
         // through it once it's running.
         startCanceller()
         let speaker = makeSpeaker()
-        // In a conversation the board and page stay up for this answer to add to (ADR 0040).
+        // In a conversation the board and page stay up for this answer to add to.
         marks?.clear()
         if previousConversation != answerTurn.conversationID {
             board?.clear()
@@ -158,7 +157,7 @@ extension AppModel {
             board = nil
             page = nil
         }
-        // What the brain may use (ADR 0038): the canvas only for cloud brains (ADR 0036), and
+        // What the brain may use: the canvas only for cloud brains, and
         // its block-everything rule is compiled while the brain thinks.
         let canAct = !guidance.pinned && assistantMayAct
         let capabilities =
@@ -230,7 +229,7 @@ extension AppModel {
                 carried: AssistantTurn.Carried(
                     board: self?.conversation?.board, page: self?.conversation?.page == true, keep: true),
                 actions: Actions.for(asked, on: mac))
-            // Counts only (ADR 0040).
+            // Counts only.
             if !asked.history.isEmpty {
                 log.info(
                     "assistant: follow-up with \(asked.history.count, privacy: .public) earlier exchanges, screen unchanged \(asked.screenUnchanged, privacy: .public)"
@@ -257,11 +256,11 @@ extension AppModel {
             log.info(
                 "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), canvas \(answer.canvas, privacy: .public) (\(answer.pageCharacters, privacy: .public) characters), actions \(answer.actions, privacy: .public) (\(answer.refusedActions, privacy: .public) not run), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
-            // Stage names and milliseconds only (ADR 0035). Notice, so macOS keeps it, and in
-            // the turns file for `just turn-times` (ADR 0046).
+            // Stage names and milliseconds only. Notice, so macOS keeps it, and in
+            // the turns file for `just turn-times`.
             if let timeline {
                 log.notice("\(timeline.summary, privacy: .public)")
-                // Kept only while history is (ADR 0046).
+                // Kept only while history is.
                 if self?.keepHistory == true {
                     let record = timeline.record(brain: model.name, voice: turn.voice.name)
                     Task.detached(priority: .utility) {
@@ -289,7 +288,7 @@ extension AppModel {
         activeAnswer = (speaker, task)
     }
 
-    /// The answer is over, or was stopped: back to idle, and into history (ADR 0013, 0026).
+    /// The answer is over, or was stopped: back to idle, and into history.
     private func answered(
         _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
         turn: Conversation.Turn, voiceHint: String? = nil, look: ScreenReader.Observation? = nil, checking: Bool = false
@@ -303,7 +302,7 @@ extension AppModel {
                 status =
                     answer.error.map { $0.spoken(provider: assistant.destination) } ?? voiceHint ?? "Ready. \(howTo)"
                 keyMonitor.catchEscape(false)
-                // Played to the end: listen for more. A pass or an error ends it (ADR 0040).
+                // Played to the end: listen for more. A pass or an error ends it.
                 if answer.passed {
                     endConversation(.passed)
                 } else if answer.error != nil {
@@ -325,7 +324,7 @@ extension AppModel {
     }
 
     /// The key, Esc, a click or the wake word: stop talking at once. The conversation and its
-    /// board stay for the next question unless `ending` (Esc, ADR 0040).
+    /// board stay for the next question unless `ending` (Esc).
     func stopAnswer(ending: Bool = false) {
         discardLook()
         dropSpeculation()
@@ -346,11 +345,11 @@ extension AppModel {
         keyMonitor.catchEscape(false)
     }
 
-    /// The picked voice on this Mac once it's ready, Apple's voice until then (ADR 0027, 0034).
+    /// The picked voice on this Mac once it's ready, Apple's voice until then.
     var macVoice: any TextToSpeech { localVoice?.voice ?? appleVoice }
 
     /// The voice for one answer: the cloud voice the user picked, with this Mac's behind it
-    /// for when it fails (ADR 0033), or this Mac's when none is picked or its key is gone.
+    /// for when it fails, or this Mac's when none is picked or its key is gone.
     /// Reads the cloud voice's key from the Keychain, so it's made only when a question is asked.
     var voice: any TextToSpeech {
         guard let cloud = assistant.makeCloudVoice() else { return macVoice }

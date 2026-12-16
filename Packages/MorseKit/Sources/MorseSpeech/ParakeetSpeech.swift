@@ -176,8 +176,8 @@ public actor ParakeetSpeech: SpeechToText {
         }
     }
 
-    /// Ultra writes "2 minutes" and "8%" where Morse writes what was said, like Cohere
-    /// (ADR 0030), so the English entry puts them back. Multilingual keeps its digits: the
+    /// Ultra writes "2 minutes" and "8%" where Morse writes what was said, like Cohere,
+    /// so the English entry puts them back. Multilingual keeps its digits: the
     /// rules write English words.
     static func style(of model: SpeechModel) -> TextRules {
         model == .ultra ? .ultra : .none

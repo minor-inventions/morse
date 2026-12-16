@@ -13,8 +13,8 @@ public struct Display: Sendable, Equatable {
     }
 }
 
-/// Points, origins and scales across displays: the one place they're converted
-/// (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md). Accessibility
+/// Points, origins and scales across displays: the one place they're converted.
+/// Accessibility
 /// gives frames in global points with the origin at the main display's top-left, y down;
 /// AppKit's windows use the same points with the origin at its bottom-left, y up. Each
 /// overlay draws in its own display's coordinates, on that display's pixel grid.

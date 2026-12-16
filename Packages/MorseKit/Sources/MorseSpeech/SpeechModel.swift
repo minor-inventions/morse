@@ -32,7 +32,7 @@ public struct SpeechModel: Identifiable, Hashable, Sendable {
     public static let cohereNano = SpeechModel(
         id: "cohere-nano", name: "Cohere Nano",
         purpose: "English. Best for fast speech and code words.", megabytes: 570, engine: .cohere)
-    /// Parakeet Ultra in English, with Morse's rules for how it writes numbers (ADR 0034).
+    /// Parakeet Ultra in English, with Morse's rules for how it writes numbers.
     /// The same files as Multilingual, so picking one after the other downloads nothing.
     public static let ultra = SpeechModel(
         id: "parakeet-ultra", name: "Parakeet Ultra",

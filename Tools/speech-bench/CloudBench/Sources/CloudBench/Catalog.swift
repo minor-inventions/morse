@@ -1,7 +1,7 @@
 import Foundation
 
 /// A provider account: where its key comes from and where Savi gets one. Model ids, voices
-/// and prices below are data (ADR 0034): they retire every quarter, so check them against
+/// and prices below are data: they retire every quarter, so check them against
 /// `research/speech-landscape/notes/cloud-apis.md` before a run.
 public struct Account: Sendable {
     /// The Keychain account under `Keys.service`.

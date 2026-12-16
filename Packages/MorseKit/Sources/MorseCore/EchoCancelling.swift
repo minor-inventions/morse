@@ -1,5 +1,5 @@
-/// Takes Morse's own voice out of what the mic heard, given what Morse played
-/// (docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md). Here, in MorseCore,
+/// Takes Morse's own voice out of what the mic heard, given what Morse played.
+/// Here, in MorseCore,
 /// so `MorseAudio` can run one without importing the model's library: the model is
 /// `LocalVqeCanceller` in MorseSpeech; tests use fakes.
 public protocol EchoCancelling: AnyObject, Sendable {

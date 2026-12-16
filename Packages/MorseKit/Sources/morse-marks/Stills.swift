@@ -5,7 +5,7 @@ import MorseModels
 import MorseOverlay
 import WebKit
 
-// Contact sheets for the canvas research (ADR 0039): every answer in a bench's JSONL as the
+// Contact sheets for the canvas research: every answer in a bench's JSONL as the
 // picture the user would end up looking at, each step unlit: the canvas page in its real,
 // locked-down web view, the board as the app paints it, or a tile saying nothing was drawn.
 // `morse-marks <folder> --stills <answers.jsonl> [--approach canvas]`.

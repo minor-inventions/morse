@@ -24,7 +24,7 @@ public enum Problem: Equatable, Sendable {
     case micInterrupted(copied: Bool)
     case modelFailed
     /// A downloaded speech model's files didn't match the hashes Morse ships, so it wasn't
-    /// loaded (docs/adr/0014-pinned-model-downloads.md).
+    /// loaded.
     case modelDidntMatch
     case transcribeFailed
     /// Cleanup needs the user, with the provider's own words (a refused key, no key).

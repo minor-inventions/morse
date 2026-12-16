@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stable release, step 1 of 2, on GitHub only (ADR 0083): check a published beta and write the
+# Stable release, step 1 of 2, on GitHub only: check a published beta and write the
 # stable feed for its exact DMG, in .build/stable/<version>/. Rebuilds nothing, uploads nothing.
 #
 #   scripts/promote.sh 0.4.0-beta.264 notes.md

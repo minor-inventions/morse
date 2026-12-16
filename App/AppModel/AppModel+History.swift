@@ -1,7 +1,7 @@
 import Foundation
 import MorseCore
 
-/// The last week of what you said, on this Mac (docs/adr/0013-local-history.md), and
+/// The last week of what you said, on this Mac, and
 /// click-to-fix.
 extension AppModel {
     /// Clear all Morse history: empties the list and deletes the file.
@@ -27,7 +27,7 @@ extension AppModel {
             } else {
                 try history.clear()
             }
-            // The assistant's turn timings go with it (ADR 0046).
+            // The assistant's turn timings go with it.
             try TurnLog.standard.clear()
             historyClearFailures = 0
             log.info("history cleared")

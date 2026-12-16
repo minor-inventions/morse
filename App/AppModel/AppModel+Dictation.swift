@@ -26,7 +26,7 @@ extension AppModel {
         phase = .listening
         start = route
         switched = false
-        // A dictation ends the assistant's conversation; a question joins it (ADR 0040).
+        // A dictation ends the assistant's conversation; a question joins it.
         if start.asks {
             interruptGuidance()
             closeWindow()
@@ -40,7 +40,7 @@ extension AppModel {
         let recorder = recorder
         // The wake word's listener has the mic while it's on: record from it, not a second time.
         var source = wakeSource()
-        // An assistant turn's timing line (ADR 0035): from the wake, or the key going down.
+        // An assistant turn's timing line: from the wake, or the key going down.
         turn = assistant.isOn && start.asks ? TurnTimeline() : nil
         preparedToAnswer = false
         turn?.mark(.wake, at: woke.map { AVAudioTime.seconds(forHostTime: $0.at) } ?? TurnTimeline.now)
@@ -89,7 +89,7 @@ extension AppModel {
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
-        // Code names near the cursor (ADR 0017), never from a password field or under secure input.
+        // Code names near the cursor, never from a password field or under secure input.
         let nearby: (@Sendable () -> String?)? = privacy.secret ? nil : { @Sendable in NearbyText.read(in: front?.pid) }
         preparedContext = Task.detached {
             let started = ContinuousClock.now
@@ -179,7 +179,7 @@ extension AppModel {
         let recorder = recorder
         turn?.mark(.lastSpeech, at: dictationEnd?.lastSpeech ?? TurnTimeline.now)
         turn?.mark(.endDecided)
-        // A take that ended with no ending of its own was ended by the key (ADR 0035).
+        // A take that ended with no ending of its own was ended by the key.
         turn?.ended(by: dictationEnd?.ending ?? .key)
         let ahead = ahead
         let dictating = !start.asks

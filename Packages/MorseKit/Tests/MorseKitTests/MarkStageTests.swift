@@ -21,7 +21,7 @@ final class FakeCanvas: Canvas {
     func clear() { calls.append(.clear) }
 }
 
-/// When marks appear and go (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
+/// When marks appear and go.
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct MarkStageTests {
     static let window = CGRect(x: 0, y: 0, width: 800, height: 600)
@@ -33,7 +33,7 @@ final class FakeCanvas: Canvas {
         var allowed = true
     }
 
-    /// Its linger and window checks run on `clock`, which only the test moves (ADR 0076).
+    /// Its linger and window checks run on `clock`, which only the test moves.
     let clock = ManualClock()
 
     func stage(_ canvas: FakeCanvas, _ world: World = World(), linger: Duration = .milliseconds(60)) -> MarkStage {

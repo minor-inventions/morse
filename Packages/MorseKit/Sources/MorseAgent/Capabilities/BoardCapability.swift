@@ -1,9 +1,9 @@
 import MorseModels
 import MorseOverlay
 
-/// A new picture on a board of its own (ADR 0036): `[[board flow "…"]]`, then a piece just
+/// A new picture on a board of its own: `[[board flow "…"]]`, then a piece just
 /// before each sentence that talks about it. For brains on this Mac, whose small models draw
-/// it well; cloud brains get the canvas instead (ADR 0039). Played by `Board` (`BoardStage`).
+/// it well; cloud brains get the canvas instead. Played by `Board` (`BoardStage`).
 public struct BoardCapability: ShowCapability {
     public let id = "board"
     public var names: [String] { ["board", "node", "edge", "event", "columns", "row", "bar", "focus"] }

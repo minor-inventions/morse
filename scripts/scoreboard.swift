@@ -76,11 +76,11 @@ var metrics: [String: Double?] = [
     "syntheticCodeWordsMisheard": number(synthetic, "codeWordsMisheard"),
     "holdoutCodeWordsMisheard": number(holdout, "codeWordsMisheard"),
     "proseWERPercent": number(prose, "wordErrorRate").map { $0 * 100 },
-    // With names around (ADR 0019): the repo's for synthetic and prose, a screen's for holdout.
+    // With names around: the repo's for synthetic and prose, a screen's for holdout.
     "syntheticNamesCodeWordsMisheard": number(syntheticNames, "codeWordsMisheard"),
     "holdoutNamesCodeWordsMisheard": number(holdoutNames, "codeWordsMisheard"),
     "proseNamesWERPercent": number(proseNames, "wordErrorRate").map { $0 * 100 },
-    // File names said fast, with the repo's names around (ADR 0022): prompts with one wrong.
+    // File names said fast, with the repo's names around: prompts with one wrong.
     "fastNamesCodeWordsWrong": number(fastNames, "prompts").flatMap { all in
         number(fastNames, "codeWordsRight").map { all - $0 }
     },

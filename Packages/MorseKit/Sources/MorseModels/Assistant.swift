@@ -2,7 +2,7 @@ import Foundation
 import MorseCore
 
 /// The assistant's model: a question and what Morse saw in, the answer's text out as it's
-/// written (docs/adr/0026-the-assistant-s-model-is-a-provider-the-user-pic.md). Every
+/// written. Every
 /// provider, cloud or on this Mac, is an adapter behind this protocol, so the app never
 /// talks to one directly.
 public protocol Assistant: Sendable {
@@ -11,8 +11,8 @@ public protocol Assistant: Sendable {
     /// The answer, piece by piece as the model writes it. Ends when the model is done;
     /// throws `AssistantError`. Cancelling the task that reads it stops the request.
     func answer(_ question: Question) -> AsyncThrowingStream<String, any Error>
-    /// The answer as events: its text, and any tools it called (ADR 0038 decision 4, ADR
-    /// 0043). A brain whose adapter has no tools only ever sends text.
+    /// The answer as events: its text, and any tools it called. A brain whose adapter has
+    /// no tools only ever sends text.
     func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error>
 }
 
@@ -78,7 +78,7 @@ public struct Question: Sendable, Equatable {
     /// Only MorseControl sets this, on an empty, text-only question with no tools.
     package var controlInstructions: String?
 
-    /// The conversation so far, oldest first (ADR 0040); empty for a first question.
+    /// The conversation so far, oldest first; empty for a first question.
     public var history: [Exchange] = []
     /// The screen's text is what went with the last question: one line goes instead of it.
     public var screenUnchanged = false
@@ -87,11 +87,11 @@ public struct Question: Sendable, Equatable {
     /// The front window, when Morse looked (`ScreenPrivacy` allowed it and a model is
     /// picked). Nil sends no screen at all.
     public var screen: Screen?
-    /// What this turn may offer the brain (ADR 0038): the registered capabilities and the
+    /// What this turn may offer the brain: the registered capabilities and the
     /// kind of brain. Which of them are available follows from `facts`.
     public var capabilities: Capabilities
     /// The brain's tool calls earlier in this same answer and what came of them, sent back so
-    /// it can go on (a search's results, ADR 0043). Nil for the first request of an answer.
+    /// it can go on (a search's results). Nil for the first request of an answer.
     public var round: ToolRound?
     /// The canvas's page area, as the panel has it (`BoardStyle.canvasPage`), told to the
     /// brain; `AssistantPrompt.page` when the caller has no panel (tests, benches).
@@ -111,7 +111,7 @@ public struct Question: Sendable, Equatable {
             actions: capabilities.actions)
     }
 
-    /// The tools sent with this question (ADR 0043): none unless the brain may act.
+    /// The tools sent with this question: none unless the brain may act.
     public var tools: [ToolSpec] { capabilities.tools(facts) }
 
     /// The capabilities this question may use, in prompt order.
@@ -175,7 +175,7 @@ public enum AssistantError: Error, Sendable, Equatable {
 
 /// What every assistant model is told. Answers are heard, not read: short, plain
 /// sentences, no formatting. What else the brain can do (marks, the board, the canvas) is a
-/// section each capability brings (`Capability`, ADR 0038).
+/// section each capability brings (`Capability`).
 public enum AssistantPrompt {
     /// Who Morse is, how to answer, and the screen: what every brain is told, first.
     public static let core = """
@@ -198,7 +198,7 @@ public enum AssistantPrompt {
     public static let page = CGSize(width: 640, height: 420)
 
     /// What the model is told for this question: the core, then each available capability's
-    /// section in the registry's order (ADR 0038).
+    /// section in the registry's order.
     public static func instructions(_ question: Question) -> String {
         let facts = question.facts
         let sections = question.available.map { $0.prompt(facts) }.filter { !$0.isEmpty }
@@ -206,7 +206,7 @@ public enum AssistantPrompt {
         return ([core] + sections + rules).joined(separator: "\n\n")
     }
 
-    /// The rules for acting, last, only when tools are sent (ADR 0038, 0043). Acting unasked
+    /// The rules for acting, last, only when tools are sent. Acting unasked
     /// is the error that matters most: the brain is told to act only on a plain request.
     public static let acting = """
         You can also act on the user's Mac with the tools you're given. Use one only when the \

@@ -2,9 +2,9 @@ import AVFoundation
 import MorseCore
 
 /// What Morse's output played, at 16 kHz, placed by host time so the echo canceller can
-/// line it up with the mic (docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md,
-/// decision 3). The mic and the speakers run on their own clocks (a USB mic at 48 kHz, a
-/// monitor at 44.1 kHz), so samples are placed by when they were rendered, not counted.
+/// line it up with the mic. The mic and the speakers run on their own clocks (a USB mic at
+/// 48 kHz, a monitor at 44.1 kHz), so samples are placed by when they were rendered, not
+/// counted.
 ///
 /// Fed from a tap on the output's mixer, so it holds what actually went out, a dip included.
 /// Asked for the moments a mic chunk covers, it gives back what was rendered then. That is

@@ -104,7 +104,7 @@ public enum Inserter {
     }
 
     /// This Mac only: Universal Clipboard never hands a dictation to the user's iPhone
-    /// or other Macs, so what they said stays on this one (docs/adr/0013-local-history.md).
+    /// or other Macs, so what they said stays on this one.
     nonisolated static let contentsOptions: NSPasteboard.ContentsOptions = .currentHostOnly
 
     /// Replaces what's on `board` with `text`, marked so clipboard managers skip it, and

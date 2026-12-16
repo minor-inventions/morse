@@ -2,13 +2,13 @@ import Foundation
 import MorseCore
 
 /// Fish Audio's voices, with the user's own key: the assistant's answers spoken in the
-/// cloud (docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md). Only the
+/// cloud. Only the
 /// text of each sentence goes, with the voice's ID; never the question, the screen or
 /// audio. Off until the user picks it and saves a key.
 ///
 /// One HTTP request per sentence to `/v1/tts`, answered as raw 16-bit PCM over chunked
 /// transfer, so the first piece plays while Fish is still making the rest. Through the
-/// ephemeral, no-redirect session cleanup uses (ADR 0008). Logs timings and sizes, never
+/// ephemeral, no-redirect session cleanup uses. Logs timings and sizes, never
 /// the text, the audio or the key.
 public actor FishAudioVoice: TextToSpeech {
     static let account = "fish-audio"

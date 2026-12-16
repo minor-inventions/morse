@@ -130,7 +130,7 @@ editors, “open a P R for CI CD” gives “open a PR for CI/CD”. “Dot prod
 slash key” stay literal. The speech filter keeps brackets and parentheses in `items[0]`,
 `map(transform)` and “(only on failure)”. It removes only the standalone noise markers
 `[BLANK_AUDIO]` and `(keyboard clicking)`.
-[How Morse uses nearby names](adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
+How Morse uses nearby names.
 
 ## History
 
@@ -188,8 +188,7 @@ cleanup. It skips private dictations.
 If the reply is slow or changes a number or a negation like “without”, Morse falls
 back to the text from before cleanup. In code apps it also checks the spelling and
 order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and `API_KEY`.
-A direct correction like “Old.swift, no, New.swift” can keep just the replacement
-([proposed extension to ADR 0005](adr/0049-starter-phrases-and-cleanup.md)).
+A direct correction like “Old.swift, no, New.swift” can keep just the replacement.
 
 **Choose an assistant model (optional, off by default).** From **Assistant** or **Settings → Assistant**,
 pick a model under Local or a connected provider. OpenAI API and Anthropic API can
@@ -210,7 +209,7 @@ plan or credits and never falls back to a paid API key. If Morse pauses at a
 limit, check **Manage usage** and choose **Resume** once you have usage available.
 You can add another workspace with **Add provider…**. Signing out clears that
 account’s tokens from Morse and leaves the ChatGPT app and Codex signed in.
-[How Morse handles credentials](adr/0052-choose-an-assistant-model-by-connection-and-mode.md).
+How Morse handles credentials.
 
 **Ask Codex by voice.** Install the [Codex CLI](https://developers.openai.com/codex/cli/)
 and run `codex login` in Terminal with ChatGPT. In **Settings → Assistant**, click
@@ -224,7 +223,7 @@ Morse can start speaking and drawing as the answer arrives. Press Esc to stop.
 Codex gets window text and recent conversation, plus a picture if you enable it.
 Codex includes its global instructions. End the conversation before switching CLI accounts.
 Codex can explain and draw without access to your project or action tools.
-[How Morse runs Codex](adr/0058-stream-codex-answers-and-review-edits-on-the-mac.md).
+How Morse runs Codex.
 
 **Ask Antigravity by voice.** Install [Google’s Antigravity CLI](https://antigravity.google/docs/cli/getting-started/).
 In **Settings → Add provider…**, choose **Antigravity** and click
@@ -238,7 +237,7 @@ conversation before switching accounts outside Morse, or a follow-up
 can send earlier exchanges to the new account. Antigravity gets no window contents
 or audio and can’t use Morse’s actions. **Disconnect** turns off Ask and keeps the CLI signed in.
 Antigravity can keep its own history, even if you turn off or clear Morse history.
-[How the CLI works with Morse](adr/0053-ask-an-installed-antigravity-agent-by-voice.md).
+How the CLI works with Morse.
 
 **Ask Claude Code by voice.** [Install Claude Code](https://code.claude.com/docs/en/quickstart)
 and sign in with `claude auth login` in Terminal. In **Settings → Assistant**, click
@@ -254,23 +253,21 @@ Each question includes recent spoken exchanges, so end the conversation before
 switching accounts in Terminal. Morse sends no screen or audio to Claude Code,
 disables tools and asks the CLI to skip saving the session. If your organization
 requires hooks or tool servers, Morse keeps the question on your Mac.
-[How Morse runs Claude Code](adr/0054-ask-the-installed-claude-code-agent-by-voice.md).
+How Morse runs Claude Code.
 
 ## Ask about the screen
 
 **Ask about the screen.** With a provider that supports the screen, press ⌥⇧Space and ask, or
 say the wake phrase ("Hey Jarvis, what's on my screen?"). The wake phrase only ever asks, and
 listens only while Assistant is on. ⌥Space starts dictation. Change either shortcut
-in its tab or **Settings → Shortcuts** ([ADR 0037](adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)). Morse reads the text of the window in front, sends it with your
+in its tab or **Settings → Shortcuts**. Morse reads the text of the window in front, sends it with your
 question, and speaks the answer as it streams in. While it talks, it can point at what it's
 talking about: a ring, an arrow, a highlight or a short note drawn over the real window, each
 appearing as the sentence about it starts. Marks usually fade 3 seconds after Morse stops. The model
 names what it's pointing at ("the Export button", "Permission denied") and Morse finds it
 itself, in what Accessibility lists and in text it reads off the picture on your Mac; if
 it can't be sure, it draws nothing. The marks never take a click or a key, and they're
-never drawn near a password field
-([ADR 0028](adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md),
-[0032](adr/0032-the-talker-talks-the-locator-locates-marks-name.md)). ⌥⇧Space or the wake word stops
+never drawn near a password field. ⌥⇧Space or the wake word stops
 it and listens for your next question. Esc ends the conversation.
 
 **Point while you ask.** Select a line of text or hold ⌥⇧Space and trace a circle with
@@ -310,26 +307,25 @@ takes its own voice out of what the mic hears, so the wake phrase is heard over 
 headphones that's Apple's echo canceller (the same mic, no new permission; it also lowers
 other apps' sound while Morse talks). On speakers it's LocalVQE, a 5.3 MB model run on your
 Mac, downloaded the first time a conversation runs on speakers (Apple's canceller stands in
-until then), and other apps' sound stays as it is
-([ADR 0044](adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md)). You can also just talk
+until then), and other apps' sound stays as it is.
+You can also just talk
 over an answer: Morse lowers its voice, and if what you said is more than "mm-hmm" it stops
 and takes it as your next question ("stop" or "never mind" stop it and wait). If it was
 nothing, its voice comes back up after a moment. On speakers this works only while the echo
-canceller runs, and Morse ignores its own words heard back
-([ADR 0040](adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md)). The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
+canceller runs, and Morse ignores its own words heard back.
+The voice is Kokoro, run on your Mac (about 95 MB, downloaded once), with Apple's voice
 until it's ready. Under Settings → Voice you can pick Phonon instead (about 170 MB, also on your
 Mac), which starts speaking sooner. Or add a Fish Audio key in **Settings → Add provider…** and choose Fish Audio under Voice. Each
 sentence of the answer goes to Fish Audio as text to be spoken, in its default voice, one
 of yours, or any voice ID from its library. If Fish Audio fails (a bad key, no network, out
-of credit), your Mac's voice says so in one line and finishes the answer
-([ADR 0033](adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md)). "Also send a picture of the window" adds a screenshot to each question (768 pixels on
+of credit), your Mac's voice says so in one line and finishes the answer.
+"Also send a picture of the window" adds a screenshot to each question (768 pixels on
 its longest side, for a quicker answer; the full-size one is used only on your Mac, to find
 things it points at); it's off
 by default and asks for Screen Recording only when you turn it on. With a password field or
 password manager in front, Morse reads and sends nothing. Choose **Assistant** in the sidebar
 to see past questions and answers, even when the assistant is off. Copy uses the answer when available. Right-click for **Copy question**.
-The gear opens Assistant settings. What was on screen is never kept
-([ADR 0023](adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md)–[0027](adr/0027-morse-speaks-answers-through-a-replaceable-voice.md)).
+The gear opens Assistant settings. What was on screen is never kept.
 A woken question doesn't wait out the 2-second pause dictation uses: a small model on your Mac
 (Pipecat's Smart Turn, 8.7 MB, in the app) listens to how you finished, and if it heard a
 finished question, Morse answers after half a second of quiet. A question that trails off
@@ -340,15 +336,13 @@ hears "ask", it reads the screen and
 opens the connection to your cloud brain while you're still talking, and it starts speaking
 at the answer's first comma. The question itself goes to the brain in the pause where it was
 heard finished, about 0.3 s before the turn ends; if you keep talking, that request is
-cancelled and its answer thrown away, which costs a fraction of a cent on your account
-([ADR 0035](adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md)).
+cancelled and its answer thrown away, which costs a fraction of a cent on your account.
 
 **Actions in Ask (off for now).** A cloud brain can also open an app, set a timer or search the
 web when you plainly ask it to. Search uses Exa with your own key (Settings →
 Add provider… → Exa) and the brain answers from the results; with no key, your browser opens the
 search. It acts only once it passes Morse's evals of
-requests where it must not act (`just must-not-act`,
-[ADR 0043](adr/0043-the-assistant-s-first-actions-open-an-app-set-a.md)). No brain has
+requests where it must not act (`just must-not-act`). No brain has
 passed yet, so actions are off unless you turn on the hidden switch
 (`defaults write <bundle id> assistantActions -bool YES`). Ask cannot send, buy, delete
 or type into another app.
@@ -435,7 +429,7 @@ requests another observation after it succeeds. **Next & plan** confirms a
 result the app couldn't verify. A new picture for a follow-up requires one
 of these choices. Your provider's charges and retention rules can apply.
 
-[Control design and privacy](adr/0069-morse-control-acts-in-a-visible-session.md)
+Control design and privacy
 
 ## Coding review
 
@@ -471,15 +465,16 @@ dictations and spoken questions follow your history setting.
 Morse transcribes audio on your Mac. You choose whether to send text to
 cleanup, the assistant, a cloud voice or web search. Morse listens while you hold the key,
 tap to record or use the Control microphone, and your
-voice is never kept. The wake word is the exception. It's still in testing: its setting
+voice is never kept. The dictation key always dictates: what you say with it is pasted, never
+sent to the assistant, even when it sounds like a question. Only the assistant's key or the
+wake word asks. The wake word is the exception. It's still in testing: its setting
 shows only after `defaults write fyi.savi.morse wakeWordTesting -bool YES` and a relaunch,
 it's off until you turn it on, and it listens only while a brain is picked. While it's on,
 the mic stays open and macOS shows its orange dot the whole time, and until you say the
-phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes
-([ADR 0020](adr/0020-wake-word-in-the-app.md)). A woken question starts from 1.5
+phrase Morse holds only the last 3 seconds, in memory, overwritten as it goes.
+A woken question starts from 1.5
 seconds back so the phrase is caught whole; the phrase and anything before it are cut from
-the question, unless the phrase was misheard
-([ADR 0037](adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md)).
+the question, unless the phrase was misheard.
 
 Dictation and Assistant share one local history of up to 500 entries from the last 7 days.
 Open **History options** (•••, beside the page title) on either page to turn off saving and keep only this
@@ -487,12 +482,11 @@ session in memory. **Clear all Morse history…** clears both pages, including e
 an app filter. These controls only affect Morse’s own history.
 While saving is on, the assistant's timings
 (how long each step of an answer took, never the words) are kept beside it for `just
-turn-times`, and go when you clear it ([ADR 0046](adr/0046-the-assistant-s-turn-timings-are-kept-on-the-mac.md)). Nothing typed into a password field is
-kept, and what you said never goes into logs ([ADR 0013](adr/0013-local-history.md)).
+turn-times`, and go when you clear it. Nothing typed into a password field is
+kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
 press the key, for code names; never in a password field, and nothing of it is kept. In a
-code editor it also reads which file or workspace the front window shows, to find the project
-([ADR 0045](adr/0045-code-editors-give-the-project-of-the-file-their.md)).
+code editor it also reads which file or workspace the front window shows, to find the project.
 What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
 like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
 Universal Clipboard. After a private paste Morse restores the previous clipboard
@@ -501,7 +495,7 @@ on this Mac only, or clears it if it was marked as a password too. A newer copy 
 It goes online for these, and nothing else:
 - Downloading models: the speech models, Qwen3, the voices (Kokoro, Phonon) and the echo canceller
   for speakers (LocalVQE), each from a fixed version on Hugging Face, checked against hashes
-  built into Morse ([ADR 0014](adr/0014-pinned-model-downloads.md)).
+  built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - In [Control](#control-mac), **Share & plan** lets the selected assistant see your
   task, app name, offered controls and previous steps. Sharing a window picture
@@ -513,7 +507,10 @@ It goes online for these, and nothing else:
 - With OpenAI, ChatGPT or Anthropic, your question or requested walkthrough check
   and the window's text, including the selected target, plus the picture if you
   allowed it, go to that provider. Follow-ups include earlier questions
-  and answers as text, never earlier screens.
+  and answers as text, never earlier screens. A woken question can go out in a pause before
+  you've finished, so the answer starts sooner; if you keep talking, Morse drops it and sends
+  the whole question. Installed agents never get these early guesses. To turn it off:
+  `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO`.
 - With Codex, the CLI checks your ChatGPT login and lists models. OpenAI gets the
   same question and window context as above. A separate coding request shares
   the brief, notes and selected files when you click Send. The CLI also includes
@@ -526,14 +523,16 @@ It goes online for these, and nothing else:
 - The answer's text to Fish Audio, if you picked it as the voice.
 - A web search to Exa, only with actions switched on (the hidden switch above) and your Exa
   key: just the query the brain wrote, never the screen, your voice or the conversation.
-- A daily update check.
+- A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
+  (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,
+  nothing you said, no settings. Beta checks go to `raw.githubusercontent.com` with the same
+  request. Builds you make yourself never check.
 
-You can use Morse locally without an account or subscription. The decisions behind each network call are in
-[docs/adr](adr/).
+You can use Morse locally without an account or subscription. Morse has no server of its own:
+each of these goes straight from your Mac to that service (ADR 0085).
 
 **Something not working?** [docs/troubleshooting.md](troubleshooting.md) covers permissions,
 the microphone, and text that didn't paste.
 
 **Updates.** Morse checks for a new version about once a day and asks before installing it.
-Beta checks go to `raw.githubusercontent.com` with the same request data.
-See [what an update check sends](adr/0010-update-checks.md).
+What a check sends is in the list above.

@@ -11,7 +11,7 @@ import Testing
 ///   MORSE_TIMING_MODELS="gpt-6-luna@none,gpt-5.4-nano@none@priority" (model@effort@tier).
 /// - `spread`: first-token times over many requests in a row (MORSE_TIMING_N, default 40).
 /// - `idle`: whether a connection survives 5–130 s of quiet.
-/// - `beforeAfter`: one reply at the end (as before ADR 0009) against streaming
+/// - `beforeAfter`: one reply at the end (the old way) against streaming
 ///   with a backup, interleaved (MORSE_TIMING_N each, MORSE_TIMING_BACKUP_MS, default 1000).
 /// Results so far: docs/research/cleanup-latency.md.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_LIVE_TIMING"] == "1"), .serialized)

@@ -7,8 +7,8 @@ import Testing
 @testable import MorseSpeech
 @testable import MorseWake
 
-/// Morse cancels its own echo with an on-Mac model in conversations on speakers
-/// (docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md). Recorded clips only:
+/// Morse cancels its own echo with an on-Mac model in conversations on speakers.
+/// Recorded clips only:
 /// no mic, no speakers.
 @Suite("Echo canceller")
 struct EchoCancellerTests {

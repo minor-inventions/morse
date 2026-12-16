@@ -5,7 +5,7 @@ import Synchronization
 
 /// macOS's own voice (`AVSpeechSynthesizer`), rendered to memory and played by `Speaker`
 /// like any other voice. No download: it speaks while Kokoro downloads, and whenever
-/// Kokoro can't (docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md).
+/// Kokoro can't.
 /// 27 ms to its first audio on an M4 Pro (docs/research/assistant.md).
 public actor AppleVoice: TextToSpeech {
     public nonisolated let name = "Apple"

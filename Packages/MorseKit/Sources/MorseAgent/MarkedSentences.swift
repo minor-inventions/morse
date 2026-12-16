@@ -1,13 +1,13 @@
 import MorseOverlay
 import MorseVoice
 
-/// Cuts a streamed answer into sentences to speak, each with the marks that go with it
-/// (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md). Marks come out of
+/// Cuts a streamed answer into sentences to speak, each with the marks that go with it.
+/// Marks come out of
 /// the text first (`MarkParser`), so no sentence ever holds markup. A mark belongs to the
 /// sentence of the first word written after it: the model puts each mark just before the
 /// words it goes with. Marks after the last word join the sentence still being written,
 /// or, if it was already sent to the voice, come out as an empty sentence, drawn after it.
-/// Board tags (ADR 0036) go with sentences by the same rule. Code blocks are the canvas's page:
+/// Board tags go with sentences by the same rule. Code blocks are the canvas's page:
 /// taken out first (`PageSplitter`), never spoken, and handed over at once (`takePage`), as is
 /// the canvas's title the moment its tag is read (`takeCanvas`).
 public struct MarkedSentences: Sendable {
@@ -27,7 +27,7 @@ public struct MarkedSentences: Sendable {
         var drawsNothing: Bool { marks.isEmpty && visuals.isEmpty }
     }
 
-    /// Knows the tags of every registered show capability (ADR 0038).
+    /// Knows the tags of every registered show capability.
     public private(set) var cues: Set<GuidanceCue> = []
     private var parser = MarkParser(read: ShowCapabilities.read)
     private var splitter = PageSplitter()

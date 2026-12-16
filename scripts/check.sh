@@ -122,7 +122,7 @@ if wants build; then
 fi
 
 # On CI (GitHub's virtual Macs) some tests skip because they need a real Mac
-# (`.needsRealMac`, ADR 0073). Say which, so a skip never goes unnoticed.
+# (`.needsRealMac`). Say which, so a skip never goes unnoticed.
 if wants tests && [[ ${GITHUB_ACTIONS:-} == true || ${CI:-} == true ]]; then
     skipped=$(strip <"$logs/tests.log" | grep -E 'skipped: "needs a real Mac' | sed -E 's/^.*Test "([^"]*)" skipped: "needs a real Mac: ([^"]*)".*$/    \1 (\2)/' | sort -u)
     if [[ -n "$skipped" ]]; then

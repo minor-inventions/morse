@@ -3,7 +3,7 @@ import MorseCore
 /// Whether a transcript stops where a sentence can't: on "and", "um", "to", "the", "between".
 /// The words after them haven't been said yet, however finished the voice sounds. A second
 /// check beside Smart Turn, which hears only the sound, on the transcript made in the same
-/// pause (docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md).
+/// pause.
 ///
 /// Pure, like `DictationEnd`.
 public enum OpenEnd {

@@ -6,7 +6,7 @@ import Testing
 @testable import MorseCore
 @testable import MorseWake
 
-// The wake word's listener (docs/adr/0020-wake-word-in-the-app.md): the rolling buffer,
+// The wake word's listener: the rolling buffer,
 // the hand-over to the recorder, and that no audio is kept. None of these open the
 // microphone: a fake mic hands over chunks the test makes.
 

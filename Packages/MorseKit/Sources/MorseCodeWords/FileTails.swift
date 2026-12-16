@@ -6,7 +6,6 @@ import MorseCore
 /// is a real name in the project or on screen. The stem is matched as `NearMisses` matches
 /// any name; the tail only has to sound like "dot" and the file's own extension, so only
 /// extensions the project's files really have are ever written.
-/// docs/adr/0022-the-claude-app-s-code-tab-project-gives-names-an.md
 extension NearMisses {
     /// File extensions said as one word, as `SpokenForms` lists them. A name ending in one
     /// of these is a file; "PillPanel.size" or "pillPanel.show" is a member, whose ending

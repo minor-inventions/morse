@@ -6,8 +6,8 @@ import MorseCore
 import UniformTypeIdentifiers
 
 /// Set-of-Mark: Morse's own copy of the window's picture with each control's number drawn
-/// on it in a small tag, so a brain that sees the picture can name the number it sees
-/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md). Only the copy that's sent is
+/// on it in a small tag, so a brain that sees the picture can name the number it sees.
+/// Only the copy that's sent is
 /// numbered; text recognition and the debug snapshot use the clean picture.
 public enum NumberedPicture {
     /// Roles that get a tag: things you click or type in. Text is found by reading it, so

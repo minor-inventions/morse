@@ -27,6 +27,8 @@ highest() {
             ls "$wt/$dir" 2>/dev/null
         done
         gh pr list --state open --limit 100 --json files --jq '.[].files[].path' 2>/dev/null || true
+        # Deleted ADRs keep their numbers: every ADR file any commit ever had.
+        git log --all --format= --name-only -- "$dir/" 2>/dev/null
     } | sed -nE 's|^(.*/)?([0-9]{4})-[^/]*\.md$|\2|p' | sort -n | tail -1
 }
 
@@ -97,10 +99,9 @@ case "${1:-}" in
         take_lock
         num=$(next)
         to="$dir/$num-$slug.md"
-        sed -e "s/^date: YYYY-MM-DD/date: $(date +%F)/" \
-            -e "s/^# N\\. The decision as a plain sentence/# $((10#$num)). $title/" \
+        sed -e "s/^# N\\. The decision as a plain sentence/# $((10#$num)). $title/" \
             "$dir/template.md" >"$to"
         echo "$to"
-        echo "Next: fill in area, code and the three sections; then scripts/adr-check.sh --fix to add it to the index."
+        echo "Next: write it and its code: list (docs/adr/README.md), then scripts/adr-check.sh --fix to add it to the index."
         ;;
 esac

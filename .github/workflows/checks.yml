@@ -1,6 +1,6 @@
 name: Checks
 # `just check --unsigned` on every pull request and every push to main, on GitHub's free
-# Xcode 27 image (ADR 0073), split into three jobs that run at once (ADR 0080). These are the
+# Xcode 27 image, split into three jobs that run at once. These are the
 # checks: nothing runs them before a push. No secrets. A run from an outside contributor
 # waits for a maintainer to approve it.
 on:

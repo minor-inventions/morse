@@ -1,8 +1,7 @@
 import Foundation
 
 /// Opens the connection to the brain's host while the user is still talking, so the
-/// question doesn't pay for DNS, TCP and TLS after they stop
-/// (docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md).
+/// question doesn't pay for DNS, TCP and TLS after they stop.
 ///
 /// One `HEAD` to the host's root through the same session the question will use, so the
 /// question rides the connection it left open. It carries no key, no question, no screen

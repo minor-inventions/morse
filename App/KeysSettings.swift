@@ -3,8 +3,8 @@ import MorseWake
 import SwiftUI
 
 /// Settings → Shortcuts: how to start each thing. Dictation's keys, then the assistant's keys and
-/// its wake word (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md). The wake
-/// word shows only behind its test switch, until Savi's voice test passes (ADR 0020).
+/// its wake word. The wake
+/// word shows only behind its test switch, until Savi's voice test passes.
 struct ShortcutsSettings: View {
     @Bindable var model: AppModel
 

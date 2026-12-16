@@ -8,7 +8,7 @@ import Testing
 @testable import MorsePipeline
 @testable import MorseWake
 
-// The wake word (docs/adr/0018-wake-word.md, docs/adr/0020-wake-word-in-the-app.md):
+// The wake word:
 // the ending rules, the text cut from a woken dictation, and the trigger. The listener
 // and its buffer are in WakeListenerTests.swift.
 

@@ -5,8 +5,8 @@ extension TextRules {
     /// "$420", "8%", "at 4.05". Morse's stages were built on Parakeet, which writes what was
     /// said ("two minutes"), and its rules turn said numbers into digits only where code needs
     /// them ("localhost three thousand" → localhost:3000). These put Cohere's numbers back
-    /// the way they were said, before any other stage, so both engines paste the same text
-    /// (docs/adr/0005-text-stages.md). Run in every place.
+    /// the way they were said, before any other stage, so both engines paste the same text.
+    /// Run in every place.
     public static let cohere = TextRules([
         TextRule(id: "cohere-money", places: Place.all, edits: CohereStyle.money),
         TextRule(id: "cohere-percent", places: Place.all, edits: CohereStyle.percent),
@@ -21,7 +21,7 @@ extension TextRules {
 
 extension TextRules {
     /// Parakeet Ultra writes numbers the way Cohere does ("2 minutes", "8%"), so its English
-    /// entry runs the same rules (docs/adr/0034-users-pick-speech-providers-with-their-own-keys.md).
+    /// entry runs the same rules.
     /// Ultra also joins spoken words with hyphens ("speech-to-text", "on-change") where Parakeet
     /// Clean writes them apart, which the code-words stage already writes as code
     /// (`SpeechToText`, `onChange`). In code places only, after Cohere's header rule.

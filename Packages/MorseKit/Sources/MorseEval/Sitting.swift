@@ -1,7 +1,7 @@
 import Foundation
 
 /// Everything `just record-evals` records in one go: the dictation prompts (issue #12),
-/// the spoken questions for tuning when a turn ends (ADR 0035), and the messy dictations
+/// the spoken questions for tuning when a turn ends, and the messy dictations
 /// the cleanup gate and meaning guard need (`docs/quality/scoreboard.md`). Each set's
 /// clips go in their own folder under Application Support, never in the repo.
 public struct Sitting: Sendable {

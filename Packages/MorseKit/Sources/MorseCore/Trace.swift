@@ -5,7 +5,6 @@ import os
 /// also an `os_signpost` interval (subsystem `fyi.savi.morse`, category
 /// `latency`), so Instruments shows them on a timeline; `summary` is one log
 /// line of names and milliseconds. Names and times only: never any text.
-/// How Morse measures latency: docs/adr/0006-latency-trace.md.
 public final class Trace: Sendable {
     public struct Span: Sendable, Equatable {
         public let name: String

@@ -2,8 +2,8 @@
 
 While Morse answers out loud it can point at what it's talking about in the window it read:
 a ring, a pointer, a highlight, an underline, an arrow with a few words, or a note beside
-something. Decision record 28 says why and the rules; this is how they look and move.
-Code: `Packages/MorseKit/Sources/MorseOverlay/` (`DrawnMark.swift` draws, `MarkStyle.swift`
+something. This is how they look and move. Code:
+`Packages/MorseKit/Sources/MorseOverlay/` (`DrawnMark.swift` draws, `MarkStyle.swift`
 holds the look and the timings, `Drawing.swift` decides when). Film: `just marks-film <folder>`.
 
 ## The look, and why this one
@@ -13,7 +13,7 @@ research prototype's render):
 
 | Look | What it is | Verdict |
 |---|---|---|
-| Pen | The prototype: a loose hand-drawn loop and curved arrows in red-orange | Reads as annotation, but it's the only hand-drawn thing in Morse. The mark (ADR 0011) is ruled, and the setup screen's brush mark was dropped for that reason |
+| Pen | The prototype: a loose hand-drawn loop and curved arrows in red-orange | Reads as annotation, but it's the only hand-drawn thing in Morse. The mark is ruled, and the setup screen's brush mark was dropped for that reason |
 | Ruled, dark ink | The mark's geometry in the pill's near-black | Fits the pill, but on a real window it looks like more UI: a focus ring, a selected button. On dark windows it disappears |
 | **Ruled, warm ink** | The mark's geometry (straight lines, round ends, rounded rings) in the prototype's warm red-orange, with a thin white edge | **Picked.** Reads at once as "Morse is showing you this", on light and dark windows, and can't be mistaken for macOS's blue focus ring or for the app's own controls |
 
@@ -35,7 +35,7 @@ the pill that's talking. No other colours.
 
 ## Where pointers and arrows come from
 
-`ArrowGeometry` picks the way in (ADR 0032). It tries eight: straight in to the middle of each
+`ArrowGeometry` picks the way in. It tries eight: straight in to the middle of each
 edge, and diagonally to each corner. Each is scored by how much of the things around the
 target its shaft and capsule would cover: the target's own label, the field beside it, the
 next button. The way that covers least wins; straight beats diagonal, and the side facing
@@ -46,8 +46,9 @@ room. So "Permission denied" gets a ring round those two words, not the whole te
 
 ## Motion
 
-The marks follow decision record 31's language: strong ease-out, nothing over 300 ms,
-nothing from zero size, exits quicker than entrances and the way they came.
+The marks follow the pill's motion language (docs/design/pill-motion.md): strong ease-out,
+nothing over 300 ms, nothing from zero size, exits quicker than entrances and the way they
+came.
 
 | What | How | Time |
 |---|---|---|

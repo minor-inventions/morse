@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// What Morse saw in the front window for one assistant question
-/// (docs/adr/0025-morse-looks-at-the-screen-only-when-asked-access.md): the window's
+/// What Morse saw in the front window for one assistant question:
+/// the window's
 /// elements, numbered, and its text, and one picture when the user allows pictures.
 ///
 /// Lives in memory for one turn. Never logged, never kept in history: logs get `summary`,
@@ -38,13 +38,13 @@ public struct Screen: Sendable, Equatable {
     /// The window's title, if it has one.
     public var title: String?
     /// The window's frame, in the same points as each element's: where a picture's pixels
-    /// land on screen, and how far the window moved before a mark is drawn (ADR 0028).
+    /// land on screen, and how far the window moved before a mark is drawn.
     public var window: CGRect?
     public var elements: [Element]
     /// One picture of the window, JPEG, when the user turned pictures on.
     public var picture: Data?
     /// The copy of `picture` that's sent, with each control's number drawn on it
-    /// (Set-of-Mark, docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md), when that's
+    /// (Set-of-Mark), when that's
     /// on. `picture` stays clean for reading text off it.
     public var numbered: Data?
     /// The smaller copy the brain gets (`shrinkForBrain`). `picture` stays full size for

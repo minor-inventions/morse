@@ -1,7 +1,7 @@
 import MorseModels
 import MorseOverlay
 
-/// Marks on the user's screen while Morse talks (ADR 0028, 0032): `[[circle "Export button"]]`
+/// Marks on the user's screen while Morse talks: `[[circle "Export button"]]`
 /// just before the words it goes with. Offered on every turn: with no screen description the
 /// section tells the brain to write none. Played by `Drawing` (`MarkStage`), each mark found by
 /// the `Locator`.

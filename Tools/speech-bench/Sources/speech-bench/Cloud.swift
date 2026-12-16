@@ -3,7 +3,7 @@ import Foundation
 import MorseCore
 import MorseEval
 
-// `just speech-bench --cloud`: the cloud speech providers and voices ADR 0034 shortlisted,
+// `just speech-bench --cloud`: the shortlisted cloud speech providers and voices,
 // measured with Savi's own keys before any of them ships.
 //
 //   just speech-bench --cloud [--speech openai,groq,…|none] [--voices fish,cartesia,…|none]

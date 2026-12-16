@@ -1,4 +1,4 @@
-/// What the brain wrote, cleaned before the canvas shows it (ADR 0036, 0039). It runs in
+/// What the brain wrote, cleaned before the canvas shows it. It runs in
 /// Morse's own script world, on a parsed copy that never ran, and moves the cleaned nodes
 /// into the page, so nothing is parsed twice.
 ///

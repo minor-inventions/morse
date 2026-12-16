@@ -1,7 +1,7 @@
 import Foundation
 import MorseCore
 
-/// Everything that leaves the Mac for a reviewed edit (ADR 0057). No automatic
+/// Everything that leaves the Mac for a reviewed edit. No automatic
 /// conversation, screenshot, absolute path, executable command or test output.
 public struct CodingRequest: Sendable {
     public let source: CodingSource

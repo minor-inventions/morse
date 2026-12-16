@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# No network. Checks which merges to main ship a beta (scripts/beta-ship.sh, ADR 0082).
+# No network. Checks which merges to main ship a beta (scripts/beta-ship.sh).
 set -euo pipefail
 ship=$(cd "$(dirname "$0")" && pwd)/beta-ship.sh
 repo=$(mktemp -d "${TMPDIR:-/tmp}/beta-ship.XXXXXX")

@@ -5,7 +5,7 @@ import MorseAudio
 import MorseCore
 import MorseWake
 
-/// The assistant's conversation (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md):
+/// The assistant's conversation:
 /// a question asked within one breath of the last answer carries the conversation so far.
 /// After each answer the follow-up window opens for `FollowUp.window` seconds: with the wake
 /// word on, speech that starts in it is the next question, no phrase needed; with it off, the

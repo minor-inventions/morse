@@ -3,11 +3,11 @@ import MorseCore
 import MorseModels
 import MorseOverlay
 
-/// One spoken conversation with the assistant
-/// (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md), from the wake or the
+/// One spoken conversation with the assistant,
+/// from the wake or the
 /// key to its end: each question and what the user heard of its answer, the board and page
 /// left up, and how loud the user was. In memory only: never written to disk or logged (logs
-/// get counts). Local history (ADR 0013, 0026) keeps working on its own.
+/// get counts). Local history keeps working on its own.
 public struct Conversation: Identifiable, Sendable {
     /// How many earlier exchanges go to the brain, newest first: Savi's pick, call 4.
     public static let sent = 6

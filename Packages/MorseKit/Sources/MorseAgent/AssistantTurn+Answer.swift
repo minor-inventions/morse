@@ -23,14 +23,14 @@ extension AssistantTurn {
         /// The canvas opened, and how much page it was given.
         public var canvas = false
         public var pageCharacters = 0
-        /// Tools the brain called that ran, and ones that didn't (ADR 0043). Counts only.
+        /// Tools the brain called that ran, and ones that didn't. Counts only.
         public var actions = 0
         public var refusedActions = 0
         /// The model failed; what's in `text` was still spoken, then the error.
         public var error: AssistantError?
         /// Stopped by the user before the end.
         public var stopped = false
-        /// What the user heard, for the conversation (ADR 0040): the sentences that started
+        /// What the user heard, for the conversation: the sentences that started
         /// playing, each with the board and canvas tags written before it; marks and the
         /// page's HTML left out. Never logged.
         public var heard = ""
@@ -42,7 +42,7 @@ extension AssistantTurn {
         public init() {}
     }
 
-    /// What the conversation's last answer left up (ADR 0040).
+    /// What the conversation's last answer left up.
     public struct Carried: Sendable, Equatable {
         /// The board that's up, which this answer's pieces add to.
         public var board: Visual.Builder?
@@ -58,7 +58,7 @@ extension AssistantTurn {
         }
     }
 
-    /// Whether the brain answered only `[[pass]]` (ADR 0040): it was told to, when what it
+    /// Whether the brain answered only `[[pass]]`: it was told to, when what it
     /// heard wasn't for it. Holds only the first few characters.
     struct Raw {
         private var start = ""

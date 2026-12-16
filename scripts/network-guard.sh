@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Fails when a change adds a network call without a decision record.
+# Fails when a change adds a network call without updating the privacy list.
 #
-# A new kind of network call needs an ADR in docs/adr/ (docs/adr/README.md). This makes
-# that checkable. It looks at lines added in App/ and Packages/ since this branch
-# left origin/main (committed, staged, unstaged and new files) and flags URL
-# literals and network APIs. If any are found and nothing in docs/adr/ changed,
-# it fails and lists them.
+# Every call Morse makes, and what it sends, is listed in docs/guide.md, "## Privacy"
+# (ADR 0085). This makes that checkable. It looks at lines added in App/ and Packages/
+# since this branch left origin/main (committed, staged, unstaged and new files) and
+# flags URL literals and network APIs. If any are found and no line in that section
+# changed, it fails and lists them.
 #
 # Not flagged: comment lines (they can't call anything), Tests/ and fixture
 # folders, and any line ending in `// network-ok: <why>`, for a URL that is
@@ -66,20 +66,30 @@ done < <(git ls-files --others --exclude-standard -- App Packages)
 
 [[ -z "$findings" ]] && exit 0
 
-adr_changed=$(
-    {
-        git diff --name-only "$base" -- docs/adr
-        git ls-files --others --exclude-standard -- docs/adr
-    } | head -1
-)
-if [[ -n "$adr_changed" ]]; then
-    echo "network guard: new network code, with a change in docs/adr/ ($adr_changed). Make sure that ADR covers:"
+# The privacy list in docs/guide.md names every call Morse makes and what it sends (ADR 0085).
+# A change to it is a line added or removed inside its "## Privacy" section.
+privacy_changed() {
+    local range
+    range=$(awk '/^## Privacy$/ { start = NR } start && NR > start && /^## / { print start "," NR - 1; exit }
+                 END { if (start) print start "," NR }' docs/guide.md | head -1)
+    [[ -n "$range" ]] || return 1
+    local from=${range%,*} to=${range#*,}
+    git diff --unified=0 --no-color "$base" -- docs/guide.md |
+        sed -nE 's/^@@ -[0-9]+(,[0-9]+)? \+([0-9]+)(,([0-9]+))? @@.*/\2 \4/p' |
+        while read -r first count; do
+            last=$((first + ${count:-1} - 1))
+            ((${count:-1} == 0)) && last=$first
+            ((first <= to && last >= from)) && { echo yes; break; }
+        done | grep -q yes
+}
+if privacy_changed; then
+    echo "network guard: new network code, with a change to the privacy list in docs/guide.md. Make sure it covers:"
     printf '%s' "$findings"
     exit 0
 fi
 
-echo "network guard: this change adds what looks like a network call, and no decision record."
-echo "A new kind of network call needs an ADR in docs/adr/ (docs/adr/README.md). Found:"
+echo "network guard: this change adds what looks like a network call, and the privacy list didn't change."
+echo "Say what it sends, to whom and when in docs/guide.md, \"## Privacy\" (ADR 0085). Found:"
 printf '%s' "$findings"
-echo "Add or update an ADR, or end a line that never fetches anything with '// network-ok: <why>'."
+echo "Or end a line that never fetches anything with '// network-ok: <why>'."
 exit 1

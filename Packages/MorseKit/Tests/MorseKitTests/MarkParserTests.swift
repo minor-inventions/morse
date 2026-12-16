@@ -4,7 +4,7 @@ import Testing
 @testable import MorseLocator
 @testable import MorseOverlay
 
-/// The drawing protocol as the model writes it (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
+/// The drawing protocol as the model writes it.
 @Suite struct MarkParserTests {
     /// Runs `chunks` through a parser: the text it lets through, and the marks.
     private func parse(_ chunks: [String]) -> (text: String, marks: [Mark], dropped: Int) {
@@ -154,7 +154,7 @@ import Testing
     }
 }
 
-/// Marks name things the way they show on screen (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md).
+/// Marks name things the way they show on screen.
 @Suite struct DescribedMarkTests {
     @Test(
         "Descriptions, with or without a number, and arrows and labels with words",

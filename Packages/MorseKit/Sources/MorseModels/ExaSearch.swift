@@ -1,7 +1,7 @@
 import Foundation
 
-/// The assistant's web search through Exa, with the user's own Exa key
-/// (docs/adr/0043-the-assistant-s-first-actions-open-an-app-set-a.md). Only the query the
+/// The assistant's web search through Exa, with the user's own Exa key.
+/// Only the query the
 /// brain wrote for `search_web` is sent: never the screen, the user's voice or the
 /// conversation. The results come back to the brain, which answers out loud from them. Never
 /// logs the query or the results.

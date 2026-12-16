@@ -6,7 +6,7 @@ import Testing
 @testable import MorseModels
 @testable import MorseOverlay
 
-/// The board's tags, checked as the model writes them (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md).
+/// The board's tags, checked as the model writes them.
 @Suite struct VisualTagTests {
     @Test("Every board tag is read, leniently where models slip")
     func tags() {

@@ -4,7 +4,7 @@ import Testing
 @testable import MorseCore
 @testable import MorseWake
 
-// Savi's own assistant turns, timed and kept on his Mac (ADR 0006, 0035): stage names,
+// Savi's own assistant turns, timed and kept on his Mac: stage names,
 // milliseconds and how the turn ended, never words. `just turn-times` sums up the last N.
 
 @Suite struct TurnRecordTests {

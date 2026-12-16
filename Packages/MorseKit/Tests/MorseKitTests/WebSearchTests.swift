@@ -6,7 +6,7 @@ import Testing
 @testable import MorseCore
 @testable import MorseModels
 
-/// Web search through Exa (ADR 0043): only the query goes, the results come back to the
+/// Web search through Exa: only the query goes, the results come back to the
 /// brain, and the answer goes on from them. Against a server on this Mac; nothing reaches Exa.
 @Suite(.serialized) struct WebSearchTests {
     static let reply = """
