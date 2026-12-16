@@ -173,9 +173,17 @@ extension ChatGPTSignInTests {
 #endif
 
 extension ChatGPTSignInTests {
-    /// Builds with an update feed once hid the plan. Nothing reads the feed for this now.
+    /// The beta differs from a local build by its update feed (`SUFeedURL`), so plan access must not read it.
     @Test("Every build offers plan sign-in, and a saved plan still works after a restart")
     @MainActor func everyBuild() async throws {
+        let sources = morseRepository.appendingPathComponent("Packages/MorseKit/Sources")
+        let files =
+            FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
+        #expect(!files.isEmpty)
+        let readers = try files.filter { try String(contentsOf: $0, encoding: .utf8).contains("SUFeedURL") }
+        #expect(readers.isEmpty, "MorseKit reads the update feed: \(readers.map(\.lastPathComponent))")
+
         let test = ProviderFixture()
         let fixture = try ChatGPTFixture()
         let providers = test.reopen(http: ProviderTestHTTP { try fixture.respond($0) })
