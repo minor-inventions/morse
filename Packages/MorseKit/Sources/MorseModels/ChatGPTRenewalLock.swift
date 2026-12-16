@@ -11,7 +11,7 @@ struct ChatGPTRenewalLock: Sendable {
     /// Waits for another copy without holding a thread. Closing the file, or the process
     /// ending, releases the lock. A copy still renewing after `patience` makes this attempt
     /// fail as unreachable: renewing beside it could spend the token twice and sign both out.
-    /// Without a lock file to open, it renews as it did before the lock.
+    /// If the lock file can't be opened or locked, it renews as it did before the lock.
     func around<Value>(
         _ id: UUID, patience: Duration = .seconds(20), isolation: isolated (any Actor)? = #isolation,
         _ body: () async throws -> Value

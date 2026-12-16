@@ -205,7 +205,7 @@ public actor ChatGPTAccounts {
         } catch let error as ChatGPTError where error == .signIn {
             var latest = try record(id)
             // Another copy renewed first: its tokens are newer, so never clear them.
-            if let other = latest.tokens?.refresh, other != refresh {
+            if let saved = latest.tokens, saved.refresh != refresh {
                 if let access = try access(from: latest) { return access }
                 throw ChatGPTError.unavailable
             }

@@ -98,8 +98,10 @@ private func renewal(_ request: URLRequest) -> String? {
         #expect(ChatGPTAccounts.savedProfile(profile.id, keys: keys)?.status == .ready)
     }
 
-    @Test("A copy from before the lock renewed first: Morse uses its tokens instead of signing out")
-    func olderCopy() async throws {
+    @Test(
+        "A copy from before the lock renewed first: Morse uses its tokens and never signs out",
+        arguments: [3600.0, 30.0])
+    func olderCopy(theirLifetime: TimeInterval) async throws {
         let keys = ProviderTestKeys()
         let fixture = try ChatGPTFixture()
         let signIn = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0, lifetime: 1) })
@@ -114,14 +116,19 @@ private func renewal(_ request: URLRequest) -> String? {
             var tokens = try #require(saved["tokens"] as? [String: Any])
             tokens["access"] = "theirs"
             tokens["refresh"] = "rotated"
-            tokens["expires"] = Date.now.addingTimeInterval(3600).timeIntervalSinceReferenceDate
+            tokens["expires"] = Date.now.addingTimeInterval(theirLifetime).timeIntervalSinceReferenceDate
             saved["tokens"] = tokens
             try keys.setKey(
                 String(decoding: try JSONSerialization.data(withJSONObject: saved), as: UTF8.self), for: account)
             return (400, #"{"error":{"code":"refresh_token_reused"}}"#)
         }
         let accounts = ChatGPTAccounts(keys: keys, http: http, renewal: ChatGPTRenewalLock(folder: folder.url))
-        #expect(try await accounts.accessToken(for: profile.id) == "theirs")
+        if theirLifetime > 60 {
+            #expect(try await accounts.accessToken(for: profile.id) == "theirs")
+        } else {
+            // Theirs is about to expire: this attempt fails, and the next renews with their token.
+            await #expect(throws: ChatGPTError.unavailable) { try await accounts.accessToken(for: profile.id) }
+        }
         #expect(ChatGPTAccounts.savedProfile(profile.id, keys: keys)?.status == .ready)
     }
 
