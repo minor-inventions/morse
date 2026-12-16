@@ -1,7 +1,7 @@
 import Testing
 
 @testable import MorseCore
-@testable import MorseWake
+@testable import MorseTurnTaking
 
 /// Talking over an answer with headphones on: duck, judge, resume.
 @Suite struct BargeInTests {
@@ -34,12 +34,6 @@ import Testing
     func quieter() {
         var rules = BargeIn(userLevel: 0.4)
         for t in stride(from: 0.05, through: 2, by: 0.05) { #expect(rules.heard(loudness: 0.05, at: t) == nil) }
-    }
-
-    @Test("On speakers with the canceller, a wake needs 0.8")
-    func threshold() {
-        #expect(SelfWake.whilePlaying == 0.8)
-        #expect(SelfWake.whilePlaying > WakeModel.bundled.threshold)
     }
 }
 

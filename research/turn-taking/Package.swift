@@ -3,7 +3,7 @@ import PackageDescription
 
 // Research only: how long an assistant turn takes, stage by stage, on prerecorded audio
 // (never the microphone), and how well an end-of-turn model tells a finished question
-// from a pause. See README.md and docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md.
+// from a pause. See README.md.
 let package = Package(
     name: "turn-bench",
     platforms: [.macOS(.v15)],

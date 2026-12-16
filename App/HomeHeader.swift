@@ -27,8 +27,8 @@ struct FeatureSwitch: View {
                 openAssistant?()
                 return
             }
-            // A download or an open microphone deserves a fresh confirmation.
-            if (model.wakeTesting && model.wakeWord) || !model.ready(.voice(model.assistant.localVoice)) {
+            // A download deserves a fresh confirmation.
+            if !model.ready(.voice(model.assistant.localVoice)) {
                 openAssistant?()
                 MainWindow.settings.push(.review(.assistant(choice)))
             } else if !model.providers.select(choice) {

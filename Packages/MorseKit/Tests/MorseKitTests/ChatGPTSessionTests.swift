@@ -94,7 +94,6 @@ extension ChatGPTSessionTests {
     @MainActor
     @Test("Only a terminal renewal failure disables the active assistant, including after a restart")
     func revokedAccount() async throws {
-        guard AssistantSettings.Cloud.available.contains(.chatGPT) else { return }
         let test = ProviderFixture()
         let fixture = try ChatGPTFixture()
         let temporary = Mutex(true)

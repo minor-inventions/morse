@@ -11,7 +11,7 @@ extension AppModel {
         let shown: Pill.Phase =
             switch phase {
             case .loading: .loading
-            case .idle: waitingForMore ? .followUp : .idle
+            case .idle: .idle
             case .listening: .listening
             case .working: .working
             case .problem: .problem
@@ -20,9 +20,9 @@ extension AppModel {
             }
         // An idle click always means Dictation. Do not give it another meaning
         // when only Assistant is on. Keep the meter and Stop for active questions.
-        pill.suspended = control.visible || (!dictationEnabled && phase == .idle && !waitingForMore)
+        pill.suspended = control.visible || (!dictationEnabled && phase == .idle)
         pill.key = listeningKeys.dictation.tapKey?.label ?? ""
-        pill.asking = (phase == .listening && start.asks) || (phase == .idle && waitingForMore)
+        pill.asking = phase == .listening && start.asks
         pill.show(
             Pill(
                 shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
@@ -70,13 +70,5 @@ extension AppModel {
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
             userInfo: [.announcement: what, .priority: NSAccessibilityPriorityLevel.high.rawValue])
-    }
-
-    /// One soft tone when the wake word is heard: there was no key to feel, and the user may
-    /// not be looking at the pill. Keys and the end of a question make no sound.
-    func playWakeTone() {
-        guard let tone = NSSound(named: "Tink")?.copy() as? NSSound else { return }
-        tone.volume = 0.3
-        tone.play()
     }
 }

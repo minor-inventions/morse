@@ -1,6 +1,6 @@
 /// When the assistant may look at the screen and send a question at all.
 ///
-/// Pure, so each rule is a test. The app reads the facts at key-down or wake, as it does
+/// Pure, so each rule is a test. The app reads the facts at key-down, as it does
 /// for dictation.
 public enum ScreenPrivacy {
     public enum Verdict: Sendable, Equatable {
@@ -18,6 +18,13 @@ public enum ScreenPrivacy {
         "com.dashlane.dashlanephonefinal", "com.lastpass.LastPass", "in.sinew.Enpass-Desktop",
         "com.proton.pass.electron",
     ]
+
+    /// Morse and its helpers: their windows show what the user said, so the agent never
+    /// reads or captures them.
+    public static func isMorse(_ bundleID: String?) -> Bool {
+        guard let bundleID else { return false }
+        return bundleID == "fyi.savi.morse" || bundleID.hasPrefix("fyi.savi.morse.")
+    }
 
     /// `secureInput`: the front app holds secure input (`SecureInput.isSecret`).
     /// `passwordField`: the focused field is a password field (`FocusedField.isPassword`).

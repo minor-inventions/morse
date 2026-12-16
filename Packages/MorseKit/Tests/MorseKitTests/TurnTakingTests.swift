@@ -6,10 +6,10 @@ import Testing
 @testable import MorseModels
 @testable import MorsePipeline
 @testable import MorseSpeech
+@testable import MorseTurnTaking
 @testable import MorseVoice
-@testable import MorseWake
 
-// A woken question ends when Smart Turn hears it finished, and the answer starts while
+// A hands-free question ends when Smart Turn hears it finished, and the answer starts while
 // the user talks.
 
 @Suite struct JudgedEndingTests {
@@ -17,8 +17,7 @@ import Testing
     func feed(_ end: inout DictationEnd, loud: Bool, from: Double, to: Double) -> (DictationEnd.Action, Double)? {
         for tenth in Int((from * 10).rounded()) + 1...Int((to * 10).rounded()) {
             let time = Double(tenth) / 10
-            // A peek is tested on its own.
-            if let action = end.heard(loudness: loud ? 0.1 : 0.001, at: time), action != .peek { return (action, time) }
+            if let action = end.heard(loudness: loud ? 0.1 : 0.001, at: time) { return (action, time) }
         }
         return nil
     }
@@ -51,8 +50,7 @@ import Testing
         var end = DictationEnd(started: 0, background: 0.001, judging: true)
         _ = feed(&end, loud: true, from: 0, to: 2)
         for tenth in 21...24 {
-            let action = end.heard(loudness: 0.006, at: Double(tenth) / 10)
-            #expect(action == nil || action == .peek)
+            #expect(end.heard(loudness: 0.006, at: Double(tenth) / 10) == nil)
         }
         let (judge, at) = try #require(feed(&end, loud: false, from: 2.4, to: 3))
         #expect(judgedPause(judge) != nil)
@@ -129,19 +127,6 @@ import Testing
         #expect(!actions.contains { if case .judge = $0 { true } else { false } })
         #expect(actions.last == .finish)
     }
-
-    @Test("After a second of talking it peeks once, so looking can start before the end; only when judging")
-    func peekOnce() {
-        var end = DictationEnd(started: 0, judging: true)
-        var peeks: [Double] = []
-        for tenth in 4...40 where end.heard(loudness: 0.1, at: Double(tenth) / 10) == .peek {
-            peeks.append(Double(tenth) / 10)
-        }
-        #expect(peeks.count == 1)
-        #expect(peeks.first.map { abs($0 - 1.4) < 0.05 } == true)  // a second after the first word, to the slice
-        var plain = DictationEnd(started: 0)
-        #expect((4...40).allSatisfy { plain.heard(loudness: 0.1, at: Double($0) / 10) == nil })
-    }
 }
 
 @Suite struct OpenEndTests {
@@ -163,20 +148,20 @@ import Testing
     @Test("One line of stage names and milliseconds after the last word; the first mark wins")
     func summary() {
         let timeline = TurnTimeline()
-        timeline.mark(.wake, at: 10)
+        timeline.mark(.keyDown, at: 10)
         timeline.mark(.lastSpeech, at: 12)
         timeline.mark(.endDecided, at: 12.5)
         timeline.mark(.endDecided, at: 14)  // later marks don't move it
         timeline.mark(.firstAudio, at: 13.4)
         #expect(timeline.wait == 1400)
-        #expect(timeline.summary == "turn: wait 1400 ms | wake -2000, last speech 0, end 500, first audio 1400")
+        #expect(timeline.summary == "turn: wait 1400 ms | key down -2000, last speech 0, end 500, first audio 1400")
         #expect(timeline.milliseconds(from: .endDecided, to: .firstAudio) == 900)
     }
 
     @Test("Before the answer starts there's no wait to report")
     func noWait() {
         let timeline = TurnTimeline()
-        timeline.mark(.wake, at: 1)
+        timeline.mark(.keyDown, at: 1)
         #expect(timeline.wait == nil)
         #expect(timeline.summary.hasPrefix("turn: wait none"))
     }
@@ -272,9 +257,8 @@ private struct Untouchable: SpeechToText {
     @Test("A transcript made in the pause is used as is: the clip isn't transcribed again")
     func usesTranscript() async throws {
         let result = try await Pipeline(speech: Untouchable()).run(
-            testTone, context: Context(), mode: .dictate, edges: SpokenEdges(phrase: ["hey", "jarvis"]),
-            routing: Routing(start: .wake),
-            transcript: "Hey Jarvis, ask how do LLMs work")
+            testTone, context: Context(), mode: .dictate, routing: Routing(start: .assistantKey),
+            transcript: "How do LLMs work")
         #expect(result.outcome == .ask("How do LLMs work"))
     }
 }
@@ -321,16 +305,12 @@ private struct Untouchable: SpeechToText {
     @Test("The question asked early from a pause's transcript is the one the pipeline asks")
     func sameQuestion() async throws {
         let pipeline = Pipeline(speech: Untouchable())
-        let edges = SpokenEdges(phrase: ["hey", "jarvis"])
-        let routing = Routing(start: .wake)
-        let heard = "Hey Jarvis, ask what's this error?"
-        let early = pipeline.route(heard, place: .prose, edges: edges, routing: routing)
+        let routing = Routing(start: .assistantKey)
+        let heard = "Ask if the job is done?"
+        let early = pipeline.route(heard, place: .prose, routing: routing)
         let result = try await pipeline.run(
-            testTone, context: Context(), mode: .dictate, edges: edges, routing: routing, transcript: heard)
-        guard case .ask(let question) = early else {
-            Issue.record("not a question")
-            return
-        }
-        #expect(result.outcome == .ask(question))
+            testTone, context: Context(), mode: .dictate, routing: routing, transcript: heard)
+        #expect(early == .ask(heard))
+        #expect(result.outcome == .ask(heard))
     }
 }

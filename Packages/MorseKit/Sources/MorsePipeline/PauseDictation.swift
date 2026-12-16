@@ -31,7 +31,7 @@ public struct PauseDictation: Sendable {
     private var failed = false
 
     /// Create after the originating key gesture is known. Only an actual dictation
-    /// key tap sets tapped. A click, wake or a switch from Ask is never a tap.
+    /// key tap sets tapped. A click or a switch from Ask is never a tap.
     public init?(
         take: Int, start: Route.Start, tapped: Bool, secret: Bool, pipeline: Pipeline, context: Context,
         longPrompts: Bool = false, stopPhrase: Bool = false
@@ -85,8 +85,8 @@ public struct PauseDictation: Sendable {
         guard let first = right.first, !right.allSatisfy(\.isWhitespace) else { return nil }
         if left.isEmpty { return right }
         guard left.last == ".", first.isUppercase else { return nil }
-        let before = left.split(whereSeparator: \.isWhitespace).map { SpokenEdges.bare(String($0)) }
-        let after = right.split(whereSeparator: \.isWhitespace).map { SpokenEdges.bare(String($0)) }
+        let before = left.split(whereSeparator: \.isWhitespace).map { SpokenWord.bare(String($0)) }
+        let after = right.split(whereSeparator: \.isWhitespace).map { SpokenWord.bare(String($0)) }
         for length in 1...min(before.count, after.count) {
             if before.suffix(length).elementsEqual(after.prefix(length)) { return nil }
         }

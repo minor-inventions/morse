@@ -98,15 +98,13 @@ public final class ProviderSettings {
     }
 
     public var all: [ProviderItem] {
-        var items: [ProviderItem] = [.claudeCode, .codex, .antigravity]
-        if AssistantSettings.Cloud.available.contains(.chatGPT) {
-            items += assistant.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
-        }
-        return items + CleanupProvider.all.map(ProviderItem.api) + [.local, .fish, .exa]
+        let plans: [ProviderItem] = assistant.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
+        return [.claudeCode, .codex, .antigravity] + plans + CleanupProvider.all.map(ProviderItem.api)
+            + [.local, .fish, .exa]
     }
 
     public func profile(_ item: ProviderItem) -> ChatGPTAccount? {
-        guard case .chatGPT(let id?) = item, AssistantSettings.Cloud.available.contains(.chatGPT) else { return nil }
+        guard case .chatGPT(let id?) = item else { return nil }
         _ = assistant.profileRevision
         return ChatGPTAccounts.savedProfile(id, keys: assistant.keys)
     }
@@ -244,7 +242,7 @@ public final class ProviderSettings {
             } else {
                 issues[item] = .other(message)
             }
-            // An installed agent losing access releases Ask and the wake word.
+            // An installed agent losing access releases Ask.
             assistant.cloudModel = ""
         }
     }

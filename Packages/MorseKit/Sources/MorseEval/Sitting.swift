@@ -57,8 +57,8 @@ public struct Sitting: Sendable {
                 name: "questions", prompts: questions.prompts, place: questions.place,
                 recordings: recordings.part("questions"), stop: .quiet,
                 intro: """
-                    Part 2 of 3: questions for the assistant. Start with "Hey Jarvis", ask as you would \
-                    about your screen, then stay quiet: the recording stops by itself. Where you see …, \
+                    Part 2 of 3: questions for the assistant. Ask as you would about your screen, \
+                    then stay quiet: the recording stops by itself. Where you see …, \
                     pause about a second, as if you were thinking.
                     """),
             Part(

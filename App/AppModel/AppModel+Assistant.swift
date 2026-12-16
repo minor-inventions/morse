@@ -9,11 +9,11 @@ import MorseModels
 import MorseOverlay
 import MorsePipeline
 import MorseSpeech
+import MorseTurnTaking
 import MorseVoice
-import MorseWake
 
 /// The assistant:
-/// the assistant's key (⌥⇧Space unless changed) or the wake word, then a spoken answer about the front window or
+/// the assistant's key (⌥⇧Space unless changed), then a spoken answer about the front window or
 /// anything else, pointing at what it's talking about. The stages live in
 /// MorseKit; this file starts them and stops them.
 extension AppModel {
@@ -25,7 +25,7 @@ extension AppModel {
     /// the benchmark found it doesn't help enough to pay for (docs/research/assistant-locator.md).
     /// `defaults write fyi.savi.morse assistantNumberedPictures -bool YES`.
     static let numberedPicturesKey = "assistantNumberedPictures"
-    /// Send a woken question in the pause where it's heard finished, 0.4 s before the turn
+    /// Send a hands-free question in the pause where it's heard finished, 0.4 s before the turn
     /// ends, and drop it if the user talks on. About 0.3 s sooner; costs a
     /// thrown-away request when the pause wasn't the end. On by default since 2026-12-10;
     /// hidden switch to turn it off:
@@ -38,21 +38,20 @@ extension AppModel {
             && (AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true)
     }
 
-    /// Listens for the assistant's keys and the wake word only while a model is picked:
-    /// with the assistant off, ⌥⇧Space reaches other apps and the mic stays closed.
+    /// Listens for the assistant's keys only while a model is picked: with the assistant
+    /// off, ⌥⇧Space reaches other apps.
     func useAssistant() {
         if assistant.isOn {
             loadVoice()
-            // Tapped questions end on Smart Turn too, wake word or not. Best effort: without
-            // it, they end on the 2 s pause or the key.
+            // Tapped questions end on Smart Turn. Best effort: without it, they end on the
+            // 2 s pause or the key.
             if turnDetector == nil { turnDetector = try? SmartTurn() }
         }
         useAskKeys()
-        useWakeWord(asking: false)
         refreshKeyFeedback()
     }
 
-    /// A question is coming (the assistant key, or "ask" heard while the user talks): start
+    /// A question is coming (the assistant key, or a take switched to a question): start
     /// looking at the screen and open the connection to the brain now, so neither waits
     /// until they stop. The look keeps the private-screen checks (`ScreenPrivacy`), and `ask` checks again.
     func prepareToAnswer() {
@@ -114,7 +113,6 @@ extension AppModel {
     func ask(_ question: String, checking: Bool = false) {
         // "Thanks" or "mm-hmm" in a conversation: nothing to ask.
         if handledInConversation(question) { return dropSpeculation() }
-        // Checked again now: a woken question was transcribed after the facts were read.
         // A question already sent in the pause, if it's this one.
         let early = speculation.flatMap { $0.question == question ? $0.early : nil }
         if early == nil { dropSpeculation() } else { speculation = nil }
@@ -145,10 +143,7 @@ extension AppModel {
         keyMonitor.catchEscape(true)
         let previousConversation = conversation?.id
         let answerTurn = joinConversation()
-        // The canceller from a conversation's first question; the voice goes out
-        // through it once it's running.
-        startCanceller()
-        let speaker = makeSpeaker()
+        let speaker = Speaker()
         // In a conversation the board and page stay up for this answer to add to.
         marks?.clear()
         if previousConversation != answerTurn.conversationID {
@@ -241,15 +236,8 @@ extension AppModel {
                     Task { @MainActor in
                         guard let self, self.speaker === speaker, self.phase == .looking else { return }
                         self.phase = .answering
-                        self.answerStarting(speaker)
                     }
-                case .sentence(let words):
-                    Task { @MainActor in
-                        guard let self, self.speaker === speaker else { return }
-                        if self.playing.count == 2 { self.playing.removeFirst() }
-                        self.playing.append(words)
-                    }
-                case .firstText: break
+                case .sentence, .firstText: break
                 }
             }
             // Timings, counts and the error's kind: never the question or the answer.
@@ -313,8 +301,6 @@ extension AppModel {
                 }
             }
             activeAnswer = nil
-            playing = []
-            answerEnded()
         }
         // Checks are in-memory walkthrough turns, never synthetic entries in spoken history.
         guard !checking, !answer.text.isEmpty else { return }
@@ -323,14 +309,13 @@ extension AppModel {
         if keepHistory { saveHistory() }
     }
 
-    /// The key, Esc, a click or the wake word: stop talking at once. The conversation and its
+    /// The key, Esc or a click: stop talking at once. The conversation and its
     /// board stay for the next question unless `ending` (Esc).
     func stopAnswer(ending: Bool = false) {
         discardLook()
         dropSpeculation()
         let answer = activeAnswer
         activeAnswer = nil
-        playing = []
         answer?.task.cancel()
         marks?.clear()
         if ending { endConversation(.escape) }
@@ -338,7 +323,6 @@ extension AppModel {
             board?.clear()
             page?.clear()
         }
-        answerEnded()
         if let speaker = answer?.speaker { Task { await speaker.stop() } }
         phase = .idle
         status = "Stopped. \(howTo)"

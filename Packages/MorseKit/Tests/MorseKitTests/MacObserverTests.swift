@@ -1,0 +1,38 @@
+import Foundation
+import Testing
+
+@testable import MorseDo
+
+#if canImport(AppKit)
+    import MorseContext
+
+    @Suite struct MacObserverTests {
+        @Test("Keys go to the app last seen in front: the controls' owner only on a confirmed match")
+        func elsewhere() {
+            let safari = FrontApp(name: "Safari", bundleID: "com.apple.Safari", pid: 7)
+            let terminal = FrontApp(name: "Terminal", bundleID: "com.apple.Terminal", pid: 9)
+            #expect(MacObserver.elsewhere(app: safari, front: safari) == nil)
+            #expect(MacObserver.elsewhere(app: safari, front: terminal) == "Terminal")
+            #expect(MacObserver.elsewhere(app: safari, front: nil) == "an unknown app")
+            #expect(MacObserver.elsewhere(app: FrontApp(name: "Safari", bundleID: nil), front: safari) == "Safari")
+            #expect(MacObserver.elsewhere(app: nil, front: terminal) == nil)
+        }
+
+        @Test("Morse and its helpers are never read or captured")
+        func morse() {
+            #expect(ScreenPrivacy.isMorse("fyi.savi.morse") && ScreenPrivacy.isMorse("fyi.savi.morse.live-test"))
+            #expect(!ScreenPrivacy.isMorse("fyi.savi.morsel") && !ScreenPrivacy.isMorse(nil))
+        }
+
+        @Test("The privacy check fails closed: with no app in front, secure input alone stops the look")
+        func privacy() {
+            #expect(MacObserver.isPrivate(nil, secret: { _ in true }, passwordField: { _ in false }))
+            #expect(!MacObserver.isPrivate(nil, secret: { _ in false }, passwordField: { _ in false }))
+            let safari = FrontApp(name: "Safari", bundleID: "com.apple.Safari", pid: 7)
+            #expect(MacObserver.isPrivate(safari, secret: { _ in false }, passwordField: { $0 == 7 }))
+            #expect(!MacObserver.isPrivate(safari, secret: { _ in false }, passwordField: { _ in false }))
+            let manager = FrontApp(name: "Passwords", bundleID: "com.apple.Passwords", pid: 8)
+            #expect(MacObserver.isPrivate(manager, secret: { _ in false }, passwordField: { _ in false }))
+        }
+    }
+#endif

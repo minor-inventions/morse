@@ -66,10 +66,10 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
         #expect(sitting.estimatedMinutes >= 8)
     }
 
-    @Test("Each question is woken by the phrase; the unfinished ones mark where the pause goes")
+    @Test("Each question is asked as is; the unfinished ones mark where the pause goes")
     func questionSet() throws {
         let set = try TestSet.load(evals.appendingPathComponent("questions-mine.json"))
-        #expect(set.prompts.allSatisfy { $0.say?.hasPrefix("Hey Jarvis, ") == true })
+        #expect(set.prompts.allSatisfy { $0.say == $0.expected || $0.pauseAfter != nil })
         let unfinished = set.prompts.filter { $0.pauseAfter != nil }
         #expect(unfinished.count == 10)
         for prompt in unfinished {
@@ -89,17 +89,17 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
     @Test("A recorded prompt keeps its pause mark and cleanup label, and the list keeps the set's place")
     func savedFieldsSurvive() throws {
         var prompt = Prompt(
-            id: "ask-how-do-i", say: "Hey Jarvis, how do I… get this in?", audio: nil,
+            id: "ask-how-do-i", say: "How do I… get this in?", audio: nil,
             expected: "How do I get this in?",
             codeWords: [])
-        prompt.pauseAfter = "how do I"
+        prompt.pauseAfter = "How do I"
         prompt.cleanup = "clean"
         try recordings.save(testTone, for: prompt, place: "prose")
 
         let set = try recordings.load()
         #expect(set.place == "prose")
         let saved = try #require(set.prompts.first)
-        #expect(saved.pauseAfter == "how do I")
+        #expect(saved.pauseAfter == "How do I")
         #expect(saved.cleanup == "clean")
     }
 
