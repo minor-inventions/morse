@@ -31,7 +31,7 @@ private func renewal(_ request: URLRequest) -> String? {
     func lock() async throws {
         let id = UUID()
         let events = Mutex<[String]>([])
-        let (release, released) = AsyncStream<Void>.makeStream()
+        let (released, release) = AsyncStream<Void>.makeStream()
         let lock = ChatGPTRenewalLock(folder: folder.url)
         let first = Task {
             try await lock.around(id) {
@@ -110,9 +110,8 @@ private func renewal(_ request: URLRequest) -> String? {
         let http = ProviderTestHTTP { request in
             guard renewal(request) == "renew" else { return try fixture.respond(request) }
             // The other copy saves its renewal, then OpenAI refuses the token it used up.
-            var saved = try #require(
-                try JSONSerialization.jsonObject(with: Data(try #require(keys.key(for: account)).utf8))
-                    as? [String: Any])
+            let text = try #require(keys.key(for: account))
+            var saved = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
             var tokens = try #require(saved["tokens"] as? [String: Any])
             tokens["access"] = "theirs"
             tokens["refresh"] = "rotated"
