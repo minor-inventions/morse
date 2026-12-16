@@ -122,10 +122,7 @@ extension AppModel {
         let session = guidance
         switch action {
         case .end: return
-        case .review:
-            guard let brief = session.brief else { return }
-            stopAnswer(ending: true)
-            return openCodingReview(brief)
+        case .review: return
         case .check: return requestCheck(.button)
         case .resume: return requestCheck(.continueHere)
         case .arm: guard session.guide?.arm() == true else { return }

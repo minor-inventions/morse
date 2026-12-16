@@ -103,54 +103,6 @@ extension ProviderSettingsTests {
 }
 
 extension ProviderSettingsTests {
-    @Test("Checking an agent only makes models available. A late reply cannot undo disconnect.")
-    func agentCheck() async throws {
-        let settings = test.providers
-        let assistant = settings.assistant
-        let agent = ModelSelection(connection: .claudeCode, modelID: "first")
-        let first = ProviderModel(id: "first", name: "First")
-        #expect(!settings.select(agent))
-        #expect(settings.status(.claudeCode) == "Uses login on this Mac")
-        try await settings.load(.claudeCode) { [first] }
-        #expect(!assistant.isOn)
-        #expect(settings.status(.claudeCode) == "Signed in")
-        #expect(settings.select(agent))
-        let revision = assistant.selectionRevision
-        try await settings.load(.claudeCode) { [first] }
-        #expect(assistant.selectionRevision == revision)
-        try await settings.load(.claudeCode) { [ProviderModel(id: "second", name: "Second")] }
-        #expect(!assistant.isOn && assistant.selectionRevision == revision + 1)
-        #expect(!settings.canUse(agent))
-        #expect(settings.problem(.claudeCode) == "Model unavailable")
-        await #expect(throws: CancellationError.self) {
-            try await settings.load(.claudeCode) {
-                settings.disconnect(.claudeCode)
-                return [first]
-            }
-        }
-        #expect(!settings.canUse(agent))
-        #expect(!assistant.isOn && !settings.configured.contains(.claudeCode))
-    }
-
-    @Test("A timeout cannot restore the catalog of a signed-out agent")
-    func signedOutAgent() async throws {
-        let settings = test.providers
-        let choice = ModelSelection(connection: .claudeCode, modelID: "one")
-        let catalog = [ProviderModel(id: "one", name: "One")]
-        try await settings.load(.claudeCode) { catalog }
-        #expect(settings.select(choice))
-        await #expect(throws: ClaudeCodeError.signIn) {
-            try await settings.load(.claudeCode) { throw ClaudeCodeError.signIn }
-        }
-        #expect(settings.problem(.claudeCode) == "Sign in again")
-        await #expect(throws: AssistantError.offline) {
-            try await settings.load(.claudeCode) { throw AssistantError.offline }
-        }
-        #expect(!settings.select(choice))
-        try await settings.load(.claudeCode) { catalog }
-        #expect(settings.select(choice))
-    }
-
     @Test("Profiles use distinct models. Signing out of the inactive plan never chooses a different default.")
     func plans() async throws {
         let fixture = try ChatGPTFixture()
@@ -252,15 +204,6 @@ extension ProviderSettingsTests {
         }
         #expect(settings.problem(.local) == nil)
         #expect(assistant.selection == selection)
-        try await settings.load(.claudeCode) { [.init(id: "sonnet", name: "Sonnet")] }
-        #expect(settings.quickItems.contains(.claudeCode))
-        var emitted: [ModelSelection?] = []
-        assistant.onSelectionChange = { _ in emitted.append(assistant.selection) }
-        let cloud = ModelSelection(connection: .claudeCode, modelID: "sonnet")
-        #expect(settings.quickSwitch(cloud, revision: assistant.selectionRevision, busy: false))
-        #expect(settings.select(selection))
-        #expect(emitted == [cloud, selection])
-        assistant.onSelectionChange = nil
     }
 
     @Test("An invalid custom cleanup server is visible on its default")

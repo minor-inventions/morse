@@ -55,7 +55,7 @@ extension ProviderItem {
         case .onDevice: true
         case .api(.openAI), .api(.anthropic), .chatGPT: task == .cleanup || task == .assistant
         case .api: task == .cleanup
-        case .local, .codex, .claudeCode, .antigravity: task == .assistant
+        case .local: task == .assistant
         }
     }
 }
@@ -146,7 +146,7 @@ extension ProviderSettings {
             return name
         }
         if case .api(let provider) = choice.item { return provider.model(choice.id)?.name ?? choice.id }
-        if choice.item?.cloud == .chatGPT || choice.item == .codex {
+        if choice.item?.cloud == .chatGPT {
             return CleanupProvider.openAI.model(choice.id)?.name ?? (choice.id.isEmpty ? "Choose a model" : choice.id)
         }
         return choice.id

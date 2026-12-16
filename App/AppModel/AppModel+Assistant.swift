@@ -33,10 +33,8 @@ extension AppModel {
     /// `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO`.
     static let earlyQuestionsKey = "assistantEarlyQuestions"
 
-    /// An agent that can keep history should never receive a guess made during a pause.
     var earlyQuestions: Bool {
-        assistant.connection?.item.agent != true
-            && (AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true)
+        AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true
     }
 
     /// Listens for the assistant's keys only while a model is picked: with the assistant

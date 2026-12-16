@@ -12,7 +12,7 @@ struct ConnectionDetail: View {
     @State private var confirm: Change?
     @State private var loading = false
     private enum Change: String {
-        case remove = "Remove key", replace = "Replace key", disconnect = "Disconnect", server = "Change server"
+        case remove = "Remove key", replace = "Replace key", server = "Change server"
     }
 
     private var settings: ProviderSettings { model.providers }
@@ -29,16 +29,7 @@ struct ConnectionDetail: View {
                 if item.isServer { Text(settings.title(item)).font(Look.rowTitle) }
                 ConnectionStatus(settings: settings, item: item)
             }
-            if item.agent {
-                AgentAccountField(settings: settings, item: item) {
-                    if MainWindow.settings.startedFromTask { show(item) }
-                }
-                if settings.configured.contains(item) {
-                    Button("Disconnect…", role: .destructive) { confirm = .disconnect }
-                        .settingsLink()
-                        .accessibilityLabel("Disconnect \(item.name)")
-                }
-            } else if item == .local {
+            if item == .local {
                 Button("Server and model…") { MainWindow.settings.push(.editor(.assistant, item)) }.reviewButton()
             } else if case .chatGPT = item {
                 ChatGPTAccountField(model: model, item: item, show: show)
@@ -71,7 +62,7 @@ struct ConnectionDetail: View {
                 get: { confirm != nil }, set: { if !$0 { confirm = nil } }
             ), presenting: confirm
         ) { change in
-            Button(change.rawValue, role: change == .disconnect || change == .remove ? .destructive : nil) {
+            Button(change.rawValue, role: change == .remove ? .destructive : nil) {
                 changeConnection(change)
             }
             Button("Cancel", role: .cancel) {}
@@ -88,7 +79,6 @@ struct ConnectionDetail: View {
             return scope + "Dictations that need cleanup will go to \(address). A saved key for that host will be used."
         case .replace: return scope + "Future requests will use the new key. This can change which account is billed."
         case .remove: return scope + "Morse won’t switch to another account automatically."
-        case .disconnect: return scope + "Morse will forget this model. The agent stays signed in on this Mac."
         }
     }
 
@@ -166,9 +156,6 @@ struct ConnectionDetail: View {
                 if change == .replace && MainWindow.settings.startedFromTask {
                     show(item)
                 }
-            case .disconnect:
-                settings.disconnect(item)
-                show(nil)
             }
             message = nil
         } catch {

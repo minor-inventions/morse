@@ -16,7 +16,6 @@ struct BoardScene {
 }
 
 let boardScenes = [
-    BoardScene(name: "checkout", answer: CheckoutFilm.answer),
     BoardScene(
         name: "board-how-llms-work",
         answer: """
@@ -72,8 +71,7 @@ final class BoardRecorder: BoardCanvas {
 }
 
 @MainActor
-func film(_ scene: BoardScene, mock original: Mock, into folder: URL) async throws {
-    let mock = scene.name == "checkout" ? CheckoutFilm.editor(over: original) : original
+func film(_ scene: BoardScene, mock: Mock, into folder: URL) async throws {
     let bounds = CGRect(origin: .zero, size: size)
     let placement = Placement(screen: Screen(app: "Editor", window: mock.window, elements: mock.elements))
     let marks = Recorder()

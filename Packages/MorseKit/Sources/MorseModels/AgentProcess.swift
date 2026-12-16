@@ -56,9 +56,7 @@ package final class AgentProcess {
                                 defer { pipe.close() }
                                 return try action(pipe, workspace)
                             } catch {
-                                if error is AgentSetupError || error is AssistantError || error is CancellationError
-                                    || error is CodingError
-                                {
+                                if error is AgentSetupError || error is AssistantError || error is CancellationError {
                                     throw error
                                 }
                                 throw AssistantError.unreachable
@@ -111,7 +109,7 @@ package final class AgentProcess {
         deadline = .now + .seconds(timeout)
     }
 
-    /// Login probes use the exit status and, for Codex, the authentication method.
+    /// Whether the process exited with status 0 (1 is a plain no).
     func exitedSuccessfully() throws -> Bool {
         try? input.fileHandleForWriting.close()
         while child.isRunning {

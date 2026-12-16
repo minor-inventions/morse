@@ -52,8 +52,6 @@ struct ModelPicker: View {
             if let profile = settings.profile(item) {
                 Button(settings.accountLabel(profile)) { navigation.push(.connection(item)) }
                     .lineLimit(1).truncationMode(.middle).settingsLink().font(Look.callout)
-            } else if item.agent {
-                Button("Manage…") { navigation.push(.connection(item)) }.settingsLink().font(Look.callout)
             }
         }
         .padding(.bottom, Look.Space.x6)
@@ -118,11 +116,6 @@ struct ModelPicker: View {
     @ViewBuilder private func extraOptions(_ item: ProviderItem, choices: [ProviderChoice]) -> some View {
         if case .chatGPT(let id?) = item {
             PlanCatalogControls(settings: settings, id: id, empty: choices.isEmpty)
-        } else if item.agent, let source = settings.connection(item) {
-            if choices.isEmpty || (settings.hasAgentLogin(item) && settings.catalogs[source] == nil) {
-                AgentAccountField(settings: settings, item: item, compact: true)
-                    .padding(.top, Look.Space.x8)
-            }
         } else if item != .onDevice {
             HStack(spacing: Look.Space.x12) {
                 if item == .local {

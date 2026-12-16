@@ -1,7 +1,0 @@
-#!/bin/sh
-# Each test launches this with HOME set to its disposable profile.
-set -eu
-case "$HOME" in
-    */morse-tests-*/*/profile) exec /bin/sh "${HOME%/*}/fake agy" "$@" ;;
-    *) exit 1 ;;
-esac

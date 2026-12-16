@@ -6,8 +6,6 @@ public enum ProviderConnection: Hashable, Sendable {
     case openAI
     case anthropic
     case chatGPT(UUID)
-    case antigravity
-    case claudeCode, codex
     case local(URL), onDevice
 
     public var name: String {
@@ -15,9 +13,6 @@ public enum ProviderConnection: Hashable, Sendable {
         case .openAI: CleanupProvider.openAI.name
         case .anthropic: CleanupProvider.anthropic.name
         case .chatGPT: "ChatGPT"
-        case .antigravity: "Antigravity"
-        case .claudeCode: "Claude Code"
-        case .codex: "Codex"
         case .local: "the server on this Mac"
         case .onDevice: "Local"
         }
@@ -27,14 +22,14 @@ public enum ProviderConnection: Hashable, Sendable {
         switch self {
         case .openAI: CleanupSettings.account(for: .openAIChat, server: OpenAICompatibleCleanup.openAI)
         case .anthropic: CleanupSettings.account(for: .anthropicMessages, server: nil)
-        case .onDevice, .local, .chatGPT, .antigravity, .claudeCode, .codex: nil
+        case .onDevice, .local, .chatGPT: nil
         }
     }
 
     /// Only these connections require a pick from the account's own list.
     var requiresCatalog: Bool {
         switch self {
-        case .chatGPT, .antigravity, .claudeCode, .codex: true
+        case .chatGPT: true
         case .openAI, .anthropic, .local, .onDevice: false
         }
     }
@@ -73,9 +68,6 @@ public struct ModelProviders: Sendable {
     let keys: any KeyStore
     let http: any HTTP
     public let chatGPT: ChatGPTAccounts
-    public let antigravity = Antigravity()
-    let claudeCode = ClaudeCode()
-    let codex = Codex()
 
     public init(
         keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup,
@@ -107,12 +99,6 @@ public struct ModelProviders: Sendable {
             return AgentAssistant(name: LocalTextModel.qwen.name, client: LocalAgent(engine: engine))
         case .chatGPT(let id):
             return ChatGPTAssistant(name: model, id: id, accounts: chatGPT, http: http)
-        case .antigravity:
-            return AgentAssistant(name: model, client: antigravity)
-        case .codex:
-            return CodexAssistant(name: model, client: codex)
-        case .claudeCode:
-            return AgentAssistant(name: model, client: claudeCode)
         case .local(let server):
             try ProviderConnection.validateLocal(server)
             return OpenAICompatibleAssistant(

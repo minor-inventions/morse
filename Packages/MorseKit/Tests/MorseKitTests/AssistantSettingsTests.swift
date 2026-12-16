@@ -40,20 +40,6 @@ import Testing
         #expect(!reopened.select(saved) && !reopened.assistant.isOn)
     }
 
-    @Test("A paused agent never resumes on a different provider")
-    func pausedAgent() throws {
-        let choice = ModelSelection(connection: .codex, modelID: "test-codex")
-        settings.cloud = .codex
-        settings.cloudModel = choice.modelID
-        settings.brain = .cloud
-        settings.pause()
-        let fresh = test.reopen()
-        #expect(fresh.assistant.pausedSelection == choice)
-        fresh.assistant.cloud = .openAI
-        #expect(fresh.assistant.pausedSelection == nil)
-        #expect(!fresh.assistant.isOn)
-    }
-
     @Test("The voice on this Mac is Kokoro, and a saved voice that's gone (Phonon) reads back as Kokoro")
     func localVoice() {
         #expect(settings.localVoice == .kokoro)

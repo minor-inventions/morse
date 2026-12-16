@@ -60,8 +60,6 @@ final class AppModel {
     /// Opens the main window where it was left. Set the same way; opening Morse again
     /// from Finder, Spotlight or the Dock calls it (`AppDelegate`).
     @ObservationIgnored var openMain: () -> Void = {}
-    @ObservationIgnored var openCodingReview: (String) -> Void = { _ in }
-    var codingReviews: [UUID: CodingReview] = [:]
     @ObservationIgnored var guidance = GuidanceSession()
     var status = "Getting ready…"
     /// Dictation and the popover share a week of history, read back at launch.

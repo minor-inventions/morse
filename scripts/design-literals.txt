@@ -1,7 +1,3 @@
 # Design literals each App/ file may still have. Counts only go down:
 # scripts/guards.sh --update-design lowers them after a migration.
-3 App/BriefPreview.swift
-12 App/Coding/CodingReviewView.swift
-6 App/Coding/ReviewSource.swift
-6 App/Coding/ReviewTests.swift
 5 App/GuidancePanel.swift

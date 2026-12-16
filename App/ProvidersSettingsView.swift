@@ -102,8 +102,7 @@ struct ProvidersSettingsView: View {
     private var defaults: [ProviderItem] {
         let featured = settings.visibleProviders.filter { $0.cloud == .chatGPT }
         let others = settings.visibleProviders.filter {
-            $0 != .onDevice && $0.cloud != .chatGPT
-                && (settings.hasAgentLogin($0) || !settings.recommended(from: $0).isEmpty)
+            $0 != .onDevice && $0.cloud != .chatGPT && !settings.recommended(from: $0).isEmpty
         }
         return featured + [.onDevice] + others
     }
@@ -227,7 +226,7 @@ struct AddProvider: View {
         if item == .chatGPT(nil) {
             return model.assistant.chatGPTIDs.isEmpty ? "Use your plan" : "Add another account"
         }
-        if model.providers.configured.contains(item) || item.agent { return model.providers.status(item) }
+        if model.providers.configured.contains(item) { return model.providers.status(item) }
         return item.purpose
     }
 }

@@ -3,31 +3,23 @@ import Observation
 
 /// A settings row. The two shared APIs have exactly one credential each.
 public enum ProviderItem: Hashable, Sendable {
-    case api(CleanupProvider), claudeCode, codex, antigravity, chatGPT(UUID?), local, onDevice
+    case api(CleanupProvider), chatGPT(UUID?), local, onDevice
 
     public var name: String {
         switch self {
         case .api(let provider):
             if provider == .openAI || provider == .anthropic { return provider.name + " API" }
             return provider.name
-        case .codex: return "Codex"
-        case .claudeCode: return "Claude Code"
-        case .antigravity: return "Antigravity"
         case .chatGPT: return "ChatGPT"
         case .local: return "Local server"
         case .onDevice: return "Local"
         }
     }
 
-    public var agent: Bool { self == .codex || self == .claudeCode || self == .antigravity }
-
     public var cloud: AssistantSettings.Cloud? {
         switch self {
         case .api(.openAI): .openAI
         case .api(.anthropic): .anthropic
-        case .codex: .codex
-        case .claudeCode: .claudeCode
-        case .antigravity: .antigravity
         case .chatGPT: .chatGPT
         default: nil
         }
@@ -39,9 +31,6 @@ extension ProviderConnection {
         switch self {
         case .openAI: .api(.openAI)
         case .anthropic: .api(.anthropic)
-        case .codex: .codex
-        case .claudeCode: .claudeCode
-        case .antigravity: .antigravity
         case .chatGPT(let id): .chatGPT(id)
         case .local: .local
         case .onDevice: .onDevice
@@ -78,8 +67,6 @@ public final class ProviderSettings {
     public internal(set) var catalogs: [ProviderConnection: [ProviderModel]] = [:]
     var issues: [ProviderItem: ProviderIssue] = [:]
     let defaults: UserDefaults
-    var discovery: UUID?
-    var detected: [ProviderItem: Presence] = [:]
     private var rejected: Set<String> = []
     var requests: [ProviderItem: UUID] = [:]
 
@@ -97,7 +84,7 @@ public final class ProviderSettings {
 
     public var all: [ProviderItem] {
         let plans: [ProviderItem] = assistant.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
-        return [.claudeCode, .codex, .antigravity] + plans + CleanupProvider.all.map(ProviderItem.api)
+        return plans + CleanupProvider.all.map(ProviderItem.api)
             + [.local]
     }
 
@@ -109,9 +96,6 @@ public final class ProviderSettings {
 
     public func connection(_ item: ProviderItem) -> ProviderConnection? {
         switch item {
-        case .antigravity: return .antigravity
-        case .codex: return .codex
-        case .claudeCode: return .claudeCode
         case .chatGPT(let id?): return .chatGPT(id)
         case .onDevice: return .onDevice
         case .local: return Self.local(assistant.localAddress)
@@ -147,7 +131,6 @@ public final class ProviderSettings {
     }
 
     public func problem(_ item: ProviderItem, checkingAssistant: Bool = true) -> String? {
-        if detected[item] == .missing { return ProviderIssue.install.message }
         if let key = account(item), rejected.contains(key) { return "Key rejected" }
         if case .chatGPT(let id?) = item {
             switch profile(.chatGPT(id))?.status {
@@ -181,11 +164,6 @@ public final class ProviderSettings {
         if let problem = problem(item) { return problem }
         if item == .onDevice || (item == .local && assistant.hasLocalChoice) { return "On this Mac" }
         if case .chatGPT(let id?) = item, profile(.chatGPT(id))?.status == .ready { return "Signed in" }
-        if item.agent, let source = connection(item) {
-            if catalogs[source] != nil { return "Signed in" }
-            if detected[item] == .signedIn { return "Signed in on this Mac" }
-            return detected[item] == .installed ? "Installed" : "Uses login on this Mac"
-        }
         if hasKey(item) { return "Key saved" }
         if case .api(let provider) = item, !cleanup.needsKey(for: provider) { return "On this Mac" }
         return "Not connected"
@@ -218,42 +196,14 @@ public final class ProviderSettings {
                 catalogs[selected.connection]?.removeAll { $0.id == selected.modelID }
             }
             issues[item] = .other("Model unavailable")
-            if item.agent { assistant.cloudModel = "" }
         }
         if item == .local && (error == .unreachable || error == .offline) {
             issues[item] = .other("Server unavailable")
-        }
-        if case .notSetUp(let message) = error, item.agent, let source = connection(item) {
-            requests[item] = nil
-            catalogs[source] = []
-            let missing: [any AgentSetupError] = [
-                ClaudeCodeError.missing, AntigravityError.missing, CodexError.missing,
-            ]
-            let login: [any AgentSetupError] = [ClaudeCodeError.signIn, AntigravityError.signIn, CodexError.signIn]
-            if missing.contains(where: { $0.localizedDescription == message }) {
-                issues[item] = .install
-            } else if login.contains(where: { $0.localizedDescription == message }) {
-                issues[item] = .signIn
-            } else {
-                issues[item] = .other(message)
-            }
-            // An installed agent losing access releases Ask.
-            assistant.cloudModel = ""
         }
     }
 
     public func rejectKey(_ item: ProviderItem) {
         if let key = account(item) { rejected.insert(key) }
-    }
-
-    public func disconnect(_ item: ProviderItem) {
-        guard item.agent, let source = connection(item), let slot = source.slot else { return }
-        requests[item] = nil
-        catalogs[source] = nil
-        issues[item] = nil
-        ignore(item, true)
-        if assistant.selectedItem == item { assistant.brain = .off }
-        assistant.cloudModels[slot] = nil
     }
 
     public func canUse(_ provider: CleanupProvider) -> Bool {
@@ -291,8 +241,6 @@ public final class ProviderSettings {
         case .anthropic: return canUse(.anthropic)
         case .chatGPT:
             guard profile(source.item)?.status == .ready else { return false }
-        case .antigravity, .claudeCode, .codex:
-            guard hasAgentLogin(source.item) else { return false }
         }
         if let models = catalogs[source] { return models.contains { $0.id == choice.modelID } }
         return assistant.model(for: source) == choice.modelID
@@ -311,14 +259,6 @@ public final class ProviderSettings {
         return true
     }
 
-    public func signInToAntigravity() async throws {
-        try await load(.antigravity) {
-            try await assistant.providers.antigravity.signIn()
-            try Task.checkCancellation()
-            return try await assistant.providers.models(for: .antigravity)
-        }
-    }
-
     /// Discovery is explicit. A stale request cannot overwrite a newer catalog or a replaced credential.
     public func load(_ source: ProviderConnection) async throws {
         try await load(source) { try await assistant.providers.models(for: source) }
@@ -333,8 +273,6 @@ public final class ProviderSettings {
             let list = try await fetch()
             try Task.checkCancellation()
             guard requests[item] == token else { throw CancellationError() }
-            ignore(item, false)
-            if item.agent { detected[item] = .signedIn }
             catalogs[source] = list
             guard connection(item) == source else { return }
             // Only a successful account catalog can confirm that a saved model was retired.
@@ -352,13 +290,6 @@ public final class ProviderSettings {
             guard connection(item) == source else { throw error }
             switch error {
             case AssistantError.badKey: rejectKey(item)
-            case CodexError.missing, AntigravityError.missing, ClaudeCodeError.missing:
-                catalogs[source] = []
-                issues[item] = .install
-            case CodexError.signIn, AntigravityError.signIn, ClaudeCodeError.signIn:
-                catalogs[source] = []
-                issues[item] = .signIn
-            case is AgentSetupError: issues[item] = .other(error.localizedDescription)
             default: issues[item] = .other(item == .local ? "Server unavailable" : "Can’t check right now")
             }
             throw error

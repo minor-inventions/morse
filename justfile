@@ -192,10 +192,6 @@ assistant-timing test="":
 check *args:
     @taskpolicy -b scripts/check.sh {{args}}
 
-# Catch a new failure in a throwaway Swift project, then verify the fix. No provider calls.
-checkout-demo:
-    MORSE_CHECKOUT_DEMO=1 just test --filter CheckoutDemoTests
-
 # The assistant's marks over a mock window, filmed offscreen: one GIF and MP4 per scene
 # in <folder>. `--looks` writes the look options as PNGs instead. No permission needed.
 marks-film folder *args:

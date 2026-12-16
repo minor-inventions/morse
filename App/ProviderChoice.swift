@@ -30,9 +30,6 @@ struct SelectionReview: Equatable {
                 switch selected.connection {
                 case .openAI, .anthropic: lines.append("Usage is billed to this API key.")
                 case .chatGPT: lines.append("Answers use this account’s plan or credits.")
-                case .codex: lines.append("Codex uses the CLI’s ChatGPT plan or credits and its global instructions.")
-                case .claudeCode: lines.append("Claude Code can use credits even with a subscription.")
-                case .antigravity: lines.append("Antigravity can save chats even when Morse history is off.")
                 case .local, .onDevice: break
                 }
                 if !assistant.isOn {
@@ -71,9 +68,6 @@ extension AppModel {
     }
 
     func access(for choice: ModelSelection) -> String {
-        if choice.connection == .claudeCode || choice.connection == .antigravity {
-            return "Only your question and recent conversation go to this agent."
-        }
         if choice.connection == .onDevice {
             return "Your questions and recent conversation stay on this Mac. The model cannot see your screen."
         }

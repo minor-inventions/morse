@@ -24,14 +24,11 @@ public final class AssistantSettings {
 
     /// The cloud providers with an assistant adapter.
     public enum Cloud: String, CaseIterable, Sendable {
-        case openAI, anthropic, chatGPT, antigravity, claudeCode, codex
+        case openAI, anthropic, chatGPT
 
         public var name: String {
             switch self {
             case .chatGPT: "ChatGPT"
-            case .antigravity: ProviderConnection.antigravity.name
-            case .codex: ProviderConnection.codex.name
-            case .claudeCode: ProviderConnection.claudeCode.name
             case .openAI: CleanupProvider.openAI.name
             case .anthropic: CleanupProvider.anthropic.name
             }
@@ -41,14 +38,14 @@ public final class AssistantSettings {
             switch self {
             case .openAI: .openAI
             case .anthropic: .anthropic
-            case .chatGPT, .antigravity, .claudeCode, .codex: nil
+            case .chatGPT: nil
             }
         }
 
         /// API providers suggest a fast model that reads pictures (docs/research/assistant.md §4).
         public var suggestedModel: String {
             switch self {
-            case .chatGPT, .antigravity, .claudeCode, .codex: ""
+            case .chatGPT: ""
             case .openAI: CleanupModel.gptLuna.id
             case .anthropic: CleanupModel.claudeHaiku.id
             }
@@ -167,10 +164,8 @@ public final class AssistantSettings {
         updateSelection()
     }
 
-    /// Antigravity and Claude Code get only finished questions and spoken follow-ups.
-    public var spokenQuestionsOnly: Bool {
-        brain == .onDevice || (brain == .cloud && (cloud == .antigravity || cloud == .claudeCode))
-    }
+    /// The model on this Mac gets only finished questions and spoken follow-ups.
+    public var spokenQuestionsOnly: Bool { brain == .onDevice }
 
     public var chatGPTHostID: UUID {
         if let saved = defaults.string(forKey: Keys.hostID).flatMap(UUID.init(uuidString:)) { return saved }
@@ -232,9 +227,6 @@ public final class AssistantSettings {
         switch brain {
         case .off: return nil
         case .cloud:
-            if cloud == .antigravity { return .antigravity }
-            if cloud == .codex { return .codex }
-            if cloud == .claudeCode { return .claudeCode }
             if cloud == .chatGPT {
                 guard let chatGPTAccount, chatGPTAccount.status == .ready else { return nil }
                 return .chatGPT(chatGPTAccount.id)
@@ -322,7 +314,7 @@ public final class AssistantSettings {
         switch cloud {
         case .anthropic: return AnthropicCleanup.endpoint
         case .openAI: return OpenAICompatibleCleanup.openAI
-        case .chatGPT, .antigravity, .claudeCode, .codex: return nil
+        case .chatGPT: return nil
         }
     }
 

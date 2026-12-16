@@ -100,7 +100,6 @@ import Testing
         let matches = HistorySearch(history.load(), query: "ghost --dry-run")
         let selected = try #require(matches.move(.down, from: nil))
         #expect(selected.text == expected)
-        #expect(CodingBrief.draft(for: selected) == expected)
     }
 
     @Test("Private and interrupted prompts use local spelling without consulting the configured provider")

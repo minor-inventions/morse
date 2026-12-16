@@ -7,9 +7,7 @@ extension ProviderItem {
         case .api(.openAI): "platform"
         case .api(.other), .local, .onDevice: nil
         case .api(let provider): provider.id
-        case .antigravity: "antigravity"
-        case .claudeCode: "claude"
-        case .chatGPT, .codex: "chatgpt"
+        case .chatGPT: "chatgpt"
         }
     }
 
