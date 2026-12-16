@@ -37,9 +37,10 @@ CI compiles only what a change touched: a push to main that changes code saves a
 tests and the app, with our own code compiled from scratch (`.github/workflows/warm.yml`, not
 a check), and the checks, on a pull request or in the merge queue, start from the newest one,
 with every file's time set by its git history so unchanged code isn't rebuilt
-(`.github/actions/check-stage`, `scripts/ci-mtimes.py`). A change to `Package.swift`,
-`Package.resolved` or `project.yml` builds everything again, keeping only the package
-downloads.
+(`.github/actions/check-stage`, `scripts/ci-mtimes.py`). A change to `Package.swift` or
+`project.yml` builds all of our own code again, which `scripts/guards.sh` keeps named
+`Morse*` or `morse-*`; a change to the third-party packages or the products we use of them
+(`scripts/package-pins.sh`) builds everything again, keeping only the package downloads.
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
 launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
@@ -84,8 +85,11 @@ milliseconds, never text.
   runs it from a terminal, `--live`/`--drive` carry it out.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
-  from Accessibility first, then the decision model the user picks. `just decide-eval` scores it on `evals/decisions/`.
-  The agent's safety gate asks it whether a step is risky.
+  from Accessibility first, then the decision model the user picks: OpenAI, or Perplexity's
+  Decider Flash on the Mac, run by `MorseSpeech/DownloadedDecider.swift`. `just decide-eval`
+  scores it on `evals/decisions/` (`--backend local,rules+local` for the model on the Mac alone,
+  offline; `--local` adds it to the others). The agent's safety gate asks it whether a step is
+  risky.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which

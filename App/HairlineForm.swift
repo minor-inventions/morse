@@ -44,6 +44,10 @@ struct HairlineFormStyle: FormStyle {
             .padding(.horizontal, Look.formMargin)
             .padding(.top, Look.Space.x6)
             .padding(.bottom, Look.Space.x12)
+            // The column keeps its width; the scroll area around it spans the page, so the
+            // scroll bar rides the window's edge instead of the rows.
+            .frame(maxWidth: Look.formWidth + 2 * Look.formMargin, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .labeledContentStyle(RowLabeledContentStyle())
         }
     }

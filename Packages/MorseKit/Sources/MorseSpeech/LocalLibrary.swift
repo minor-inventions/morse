@@ -8,10 +8,12 @@ import Observation
 /// can point to the same files, and downloading them never starts a microphone or a model.
 public enum LocalAsset: Hashable, Sendable {
     case speech(SpeechModel), text(LocalTextModel), voice(LocalVoice)
+    /// The assistant's decision model on this Mac (`DownloadedDecider`).
+    case decider
 
     public static var all: [LocalAsset] {
         SpeechModel.all.filter { $0 != .ultra }.map(Self.speech)
-            + LocalTextModel.allCases.map(Self.text) + LocalVoice.allCases.map(Self.voice)
+            + LocalTextModel.allCases.map(Self.text) + LocalVoice.allCases.map(Self.voice) + [.decider]
     }
 
     public var name: String {
@@ -20,6 +22,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .speech(let model): model.name
         case .text(let model): model.name
         case .voice(let voice): voice.name
+        case .decider: "Perplexity Decider Flash"
         }
     }
 
@@ -29,6 +32,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.apple): "Cleanup"
         case .text(.qwen): "Cleanup and Assistant"
         case .voice: "Voice"
+        case .decider: "Assistant decisions"
         }
     }
 
@@ -41,6 +45,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.qwen): return [Self.own(.qwen)]
         case .text(.apple): return []
         case .voice(.kokoro): return KokoroVoice.pins
+        case .decider: return [Self.own(.decider)]
         }
     }
 
@@ -68,6 +73,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.qwen): try await text.download(progress: progress)
         case .text(.apple): throw CleanupError.localUnavailable
         case .voice(.kokoro): try await KokoroVoice.download()
+        case .decider: try await DownloadedDecider.download(progress: progress)
         }
         guard installed else { throw CleanupError.localUnavailable }
     }
