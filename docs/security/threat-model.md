@@ -414,8 +414,9 @@ manifest.
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
 - **Build checks.** GitHub runs the checks on every pull request. On `main`, a push skips what
   the pull request it merged already passed on the identical tree, in a run of this repository's
-  own checks on that pull request's branch and commit (`scripts/checks-scope.sh`). The beta rebuilds from the `main` commit it was asked for
-  but does not independently verify what ran before the push.
+  own checks on that pull request's branch and commit (`scripts/checks-scope.sh`). The beta
+  rebuilds from the `main` commit it was asked for but does not independently verify what ran
+  before the push.
 
 ## 10. The release keys
 
