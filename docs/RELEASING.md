@@ -69,8 +69,9 @@ it just made (testers never saw it), so running it again publishes cleanly. Neve
 DMG testers were offered with a rebuild.
 
 **Trying the first beta.** Install the first prerelease DMG manually or wait for a
-stable build containing the setting. Turn on **Get beta updates** in **Settings → Updates**.
-Turning it off resumes stable checks. Sparkle never downgrades an installed build.
+stable build containing the setting. Pick **Beta** in **Settings → Updates**.
+Picking **Stable** resumes stable checks; Sparkle never downgrades an installed build, so the
+page says the beta stays until a newer stable release.
 
 ## Each stable release
 

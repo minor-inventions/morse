@@ -35,14 +35,25 @@ Parakeet Multilingual (about 630 MB), and Morse's rules for how it writes number
 
 ## Beta updates
 
-Open **Settings → Updates** and turn on **Get beta updates**.
-If you don’t see that option, download `Morse.dmg` from the newest entry marked
-**Pre-release** on the [releases page](https://github.com/minor-inventions/morse-releases/releases).
-If none is listed, stay on stable until a beta is available.
-Quit Morse, open the disk image and drag Morse to Applications. Choose **Replace** if asked.
-Open **Settings → Updates** and turn on **Get beta updates**.
-Choose **Check for Updates…** in the menu bar to check right away. Turning beta updates off keeps your
-current build until a newer stable release is available.
+Open **Settings → Updates** and pick **Beta**. Morse checks right away and offers the newest
+beta. The page shows the build you're on, like **0.4.0 (286)**, and the Updates row in
+Settings says which channel you follow: **0.4.0 (286) · Beta**.
+
+If you don't see the choice, your copy was built on your Mac, or it's older than this page.
+Download `Morse.dmg` from the newest entry marked **Pre-release** on the
+[releases page](https://github.com/minor-inventions/morse-releases/releases), quit Morse,
+open the disk image and drag Morse to Applications (choose **Replace** if asked). Then pick
+**Beta** in **Settings → Updates**.
+
+**Going back to Stable.** Pick **Stable**. Morse can't install an older version over a newer
+one, so you stay on the beta you have until a newer stable release comes out, and the page
+says so. To go back now, use **Download Stable** there and install it over the beta. A stable
+build older than your beta keeps your words, keys and permissions, but:
+
+- Cleanup set to on-device or ChatGPT stops cleaning until you update again (your text still
+  pastes).
+- Cohere Nano or Parakeet Ultra is replaced by Parakeet Clean.
+- Assistant answers in your history are dropped the next time the older build saves history.
 
 ## Switches and shortcuts
 

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ProvidersSettingsView: View {
     let model: AppModel
+    let updates: Updates
     let short: Bool
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
@@ -96,7 +97,7 @@ struct ProvidersSettingsView: View {
             } label: {
                 Text("Updates").font(Look.rowTitle)
                 Spacer()
-                Text(SettingsView.version).font(Look.body, tabular: true).foregroundStyle(Look.windowHint)
+                Text(updates.status.summary).font(Look.body, tabular: true).foregroundStyle(Look.windowHint)
             }
         }
     }

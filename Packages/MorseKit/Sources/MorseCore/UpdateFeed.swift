@@ -4,6 +4,10 @@ import Foundation
 /// Everyday builds leave the feeds empty and never check.
 public struct UpdateFeed: Sendable, Equatable {
     public static let betaUpdatesKey = "betaUpdates"
+    /// The build running when the person joined Beta, and when they left it. While the
+    /// left one still runs, Morse says it stays on that beta until a newer stable release.
+    public static let joinedBetaAtKey = "joinedBetaAt"
+    public static let leftBetaAtKey = "leftBetaAt"
 
     public let url: String?
     public let betaURL: String?
