@@ -329,7 +329,8 @@ It goes online for these, and nothing else:
 - `just do`, the developer command for the same agent, sends the same to the planner you
   pick: OpenAI or Anthropic with your API key, or your ChatGPT plan. A dry run clicks and
   types nothing; `--live` and `--drive` carry the steps out, and with `OPENAI_API_KEY` set the
-  decision model below gets its checks. Both keep only step timings on your Mac.
+  decision model below gets its checks. Both keep only step timings, and whether a request
+  finished, failed or was stopped, on your Mac.
 - The decision model you chose (Settings → Assistant → **Decision model**; None by default):
   while a do-it request runs, when Morse's own rules can't tell whether a step could send,
   delete or pay, that model gets the step, what it acts on (its role and label, and the
