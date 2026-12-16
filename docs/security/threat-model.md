@@ -553,8 +553,8 @@ picked, and speaks the streamed answer.
   to `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
   the assistant share). Set to On this Mac, the same goes to Perplexity's Decider Flash running
   on the Mac (`MorseSpeech/DownloadedDecider.swift`), and nothing leaves it; screen text can't
-  write the model's markers or chat-template tokens, which are escaped as Perplexity's encoder
-  does. Same no-redirect, no-cookie connection, made only in `MorseModels`
+  write the model's readout marker, its separator or the tokenizer's special tokens, which are
+  escaped as Perplexity's encoder does (other template words, like `<think>`, pass as written). Same no-redirect, no-cookie connection, made only in `MorseModels`
   (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
   answer, so the combinator (`MorseDecide/Decisions.swift`) never sends a question the rules
   answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be

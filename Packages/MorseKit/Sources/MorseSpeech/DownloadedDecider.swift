@@ -58,26 +58,46 @@ public actor DownloadedDecider: LocalDecisionEngine {
 
     private nonisolated let folder: URL
     private nonisolated let precision: Precision
-    private nonisolated let maxPixels: Int
-    private var loading: (id: UUID, task: Task<LoadedDecider, any Error>)?
+    private nonisolated let weights: Weights
+    private var loading: (id: UUID, task: Task<any DecisionPasses, any Error>)?
     private var unload: Task<Void, Never>?
     /// Loads and passes still running, whether or not anyone still waits for them: the weights
-    /// are released only once none is left and 90 s have passed.
+    /// are released only once none is left and `weights.idle` has passed.
     private var running = 0
     /// The pass running now, or the last one: passes run one at a time, in order.
     private var pass: Task<[[Double]], any Error>?
 
     /// Each picture's cap, in pixels: a 1280×800 window goes in at about 800×500. The checkpoint
-    /// allows 1.6 MP, but at full size a check took 4.3 s on an M1 Pro (fp16), past the decision
-    /// model's 3 s; at this cap, 1.8 s, with the same answers on `evals/decisions`.
+    /// allows 1.6 MP, but at full size a check took 4.3–4.9 s on an M1 Pro, past the decision
+    /// model's 3 s; at this cap, 2.0 s (bf16, median), with the same answers on `evals/decisions`.
     public static let pictureCap = 409_600
 
     /// `maxPixels` caps each picture, between the processor's minimum and the checkpoint's own
     /// cap (1.6 MP).
     public init(store: URL = CohereSpeech.store, precision: Precision = .original, maxPixels: Int = pictureCap) {
-        folder = Self.folder(in: store)
+        let folder = Self.folder(in: store)
+        let weights = Weights(idle: .seconds(90), release: { MLX.Memory.clearCache() }) {
+            let pinned = PinnedModel.decider
+            guard pinned.isPresent(in: folder) else { throw LocalDecisionError.unavailable }
+            try pinned.verify(folder, model: Self.name)
+            MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
+            return try await LoadedDecider(folder: folder, precision: precision, maxPixels: maxPixels)
+        }
+        self.init(folder: folder, precision: precision, weights: weights)
+    }
+
+    init(folder: URL, precision: Precision = .original, weights: Weights) {
+        self.folder = folder
         self.precision = precision
-        self.maxPixels = maxPixels
+        self.weights = weights
+    }
+
+    /// How the weights load and are freed, and how long they stay unused: the model's own, or
+    /// a stand-in in tests.
+    struct Weights: Sendable {
+        var idle: Duration
+        var release: @Sendable () -> Void
+        var load: @Sendable () async throws -> any DecisionPasses
     }
 
     static func folder(in store: URL) -> URL {
@@ -111,13 +131,21 @@ public actor DownloadedDecider: LocalDecisionEngine {
 
     public func probabilities(_ request: LocalDecisionRequest) async throws -> [[Double]] {
         try Task.checkCancellation()
-        let decider = try await waitForSharedModelWork(load())
-        try Task.checkCancellation()
+        // Counted as running from here, so the weights can't be released between the load and
+        // the pass.
+        began()
+        let decider: any DecisionPasses
+        do {
+            decider = try await waitForSharedModelWork(load())
+            try Task.checkCancellation()
+        } catch {
+            ended()
+            throw error
+        }
         // The GPU work can't stop halfway, so the caller doesn't wait for it: past its deadline
         // it returns at once, and the pass stops before its next question. The pass counts as
         // running until it ends, so the weights stay until then.
         let previous = pass
-        began()
         let task = Task.detached {
             _ = await previous?.result
             let rows = Result { () throws -> [[Double]] in
@@ -137,17 +165,13 @@ public actor DownloadedDecider: LocalDecisionEngine {
 
     /// The load owns failure recovery, as `DownloadedText`'s does: a cancelled caller doesn't
     /// cancel it, and a failed one lets the next request try again.
-    private func load() -> Task<LoadedDecider, any Error> {
+    private func load() -> Task<any DecisionPasses, any Error> {
         if let loading { return loading.task }
         let id = UUID()
         began()
-        let task = Task.detached { [folder, precision, maxPixels] in
+        let task = Task.detached { [weights] in
             do {
-                let pinned = PinnedModel.decider
-                guard pinned.isPresent(in: folder) else { throw LocalDecisionError.unavailable }
-                try pinned.verify(folder, model: Self.name)
-                MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
-                let decider = try await LoadedDecider(folder: folder, precision: precision, maxPixels: maxPixels)
+                let decider = try await weights.load()
                 await self.ended()
                 return decider
             } catch {
@@ -173,8 +197,8 @@ public actor DownloadedDecider: LocalDecisionEngine {
     private func ended() {
         running -= 1
         guard running == 0 else { return }
-        unload = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(90))
+        unload = Task { [weak self, idle = weights.idle] in
+            try? await Task.sleep(for: idle)
             guard !Task.isCancelled else { return }
             await self?.releaseWeights()
         }
@@ -184,13 +208,19 @@ public actor DownloadedDecider: LocalDecisionEngine {
         guard running == 0 else { return }
         loading = nil
         pass = nil
-        MLX.Memory.clearCache()
+        weights.release()
     }
+}
+
+/// What answers once the weights are in memory.
+protocol DecisionPasses: Sendable {
+    /// One row per question, in order; an empty row for a question it couldn't ask.
+    func probabilities(_ request: LocalDecisionRequest) throws -> [[Double]]
 }
 
 /// The weights in memory, with what reading a request needs. Used only from
 /// `DownloadedDecider`, one request at a time.
-final class LoadedDecider: @unchecked Sendable {
+final class LoadedDecider: DecisionPasses, @unchecked Sendable {
     // @unchecked: every property is a constant set in init; the model's arrays are used only
     // from the `DownloadedDecider` actor, one request at a time.
     let model: Qwen35
@@ -297,8 +327,10 @@ final class LoadedDecider: @unchecked Sendable {
         self.codes = codes.count
     }
 
-    /// The longest sequence one pass may read, pictures included: Perplexity's own default.
-    static let tokenLimit = 32_768
+    /// The longest sequence one pass may read, pictures included. A pass can't stop halfway and
+    /// holds the passes behind it; at about 4 ms a token on an M1 Pro (a 1,100-token check took
+    /// 4.3–4.9 s), this one takes about 16 s. Perplexity's own limit is 32,768.
+    static let tokenLimit = 4_096
 
     /// One pass per question ("separate" mode, the one Perplexity evaluated): the pictures,
     /// the state and that question, so no question sees another. A question it can't ask (more
