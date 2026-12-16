@@ -20,7 +20,7 @@ Each ticket is a thin path through everything it needs (MorseKit logic, the app,
 tests) that ends in something you can see or check. Not "all the models, then all the UI".
 
 - One agent session each: if it needs more than a fresh context can hold, split it.
-- Each ends with `just check` green and something demoable: a screenshot, a recording, a
+- Each ends with the PR's checks green on GitHub and something demoable: a screenshot, a recording, a
   test that names the behavior.
 - Prep and refactors come first.
 - A wide mechanical change (renaming something used everywhere) is the exception: add the
@@ -59,7 +59,7 @@ The behavior this ticket makes work, from the user's side.
 
 ## Done when
 - [ ] Checkable criteria, taken from the spec's "Done when"
-- [ ] `just check` passes; new behavior has a Swift Testing test at the agreed seam
+- [ ] The PR's checks pass on GitHub; new behavior has a Swift Testing test at the agreed seam
 
 ## Blocked by
 - Blocked by #<N>   (or: None, can start now)
