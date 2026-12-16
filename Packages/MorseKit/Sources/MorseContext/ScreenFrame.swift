@@ -3,8 +3,8 @@ import CoreGraphics
 import ScreenCaptureKit
 
 /// A downscaled picture of one whole display, for a computer-use planner. Captured once per
-/// planning turn, only while a request runs, held in memory. Password managers' windows are
-/// left out of it. Needs Screen Recording, which this never asks for.
+/// planning turn, only while a request runs, held in memory. Password managers' windows and
+/// Morse's own are left out of it. Needs Screen Recording, which this never asks for.
 public struct ScreenFrame: Sendable {
     public let jpeg: Data
     /// The picture's size in pixels.
@@ -34,7 +34,9 @@ public struct ScreenFrame: Sendable {
         let showing = point.flatMap { point in displays.first { $0.frame.contains(point) } }
         guard let display = showing ?? displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? displays.first
         else { return nil }
-        let hidden = content.applications.filter { ScreenPrivacy.passwordManagers.contains($0.bundleIdentifier) }
+        let hidden = content.applications.filter {
+            ScreenPrivacy.passwordManagers.contains($0.bundleIdentifier) || ScreenPrivacy.isMorse($0.bundleIdentifier)
+        }
         let filter = SCContentFilter(display: display, excludingApplications: hidden, exceptingWindows: [])
         let scale = min(1, Double(longestSide) / max(display.frame.width, display.frame.height))
         let configuration = SCStreamConfiguration()

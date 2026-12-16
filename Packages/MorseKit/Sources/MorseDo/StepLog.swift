@@ -55,8 +55,21 @@ public struct StepTiming: Codable, Sendable, Equatable {
 /// Agent step timings, one JSON line each, appended to a file only this user can read.
 public struct StepLog: Sendable {
     public let url: URL
+    /// Morse's own file: trimmed past `largest` and kept owner-only. A file someone names is
+    /// only ever appended to, so it can't lose what was there before.
+    let owned: Bool
 
-    public init(url: URL) { self.url = url }
+    /// Appends to `url`, creating it owner-only if it isn't there.
+    public init(url: URL) { self.init(url: url, owned: false) }
+
+    init(url: URL, owned: Bool) {
+        self.url = url
+        self.owned = owned
+    }
+
+    /// `~/Library/Application Support/Morse/agent-steps.jsonl`.
+    public static let standard = StepLog(
+        url: URL.applicationSupportDirectory.appendingPathComponent("Morse/agent-steps.jsonl"), owned: true)
 
     static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -65,7 +78,7 @@ public struct StepLog: Sendable {
         return encoder
     }()
 
-    /// Past this many bytes the older half of the steps goes.
+    /// Past this many bytes Morse's own file drops its older half.
     public static let largest = 1 << 20
 
     public func add(_ timing: StepTiming) throws {
@@ -74,23 +87,26 @@ public struct StepLog: Sendable {
         let folder = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        if let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int, size > Self.largest,
-            let kept = try? Data(contentsOf: url)
+        if owned, let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int,
+            size > Self.largest, let kept = try? Data(contentsOf: url)
         {
             let tail = kept.suffix(Self.largest / 2)
             let start = tail.firstIndex(of: UInt8(ascii: "\n")).map { $0 + 1 } ?? tail.endIndex
-            try write(kept[start...], truncating: true)
+            // Written beside it and swapped in whole, so a failed write never loses the old steps.
+            let trimmed = url.appendingPathExtension("trimmed")
+            try Self.write(kept[start...], to: trimmed, flags: O_TRUNC, lock: true)
+            guard rename(trimmed.path, url.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
         }
-        try write(line, truncating: false)
+        try Self.write(line, to: url, flags: O_APPEND, lock: owned)
     }
 
     /// Owner-only from creation: open(2) with the mode, never a file made first and locked
-    /// after; one made by an older build is locked here too.
-    private func write(_ data: Data, truncating: Bool) throws {
-        let descriptor = open(url.path, O_WRONLY | O_CREAT | (truncating ? O_TRUNC : O_APPEND), 0o600)
+    /// after. `lock`: an existing file is made owner-only too.
+    private static func write(_ data: Data, to url: URL, flags: Int32, lock: Bool) throws {
+        let descriptor = open(url.path, O_WRONLY | O_CREAT | flags, 0o600)
         guard descriptor >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        guard fchmod(descriptor, 0o600) == 0 else { throw CocoaError(.fileWriteNoPermission) }
+        if lock { guard fchmod(descriptor, 0o600) == 0 else { throw CocoaError(.fileWriteNoPermission) } }
         try handle.write(contentsOf: data)
         try handle.close()
     }

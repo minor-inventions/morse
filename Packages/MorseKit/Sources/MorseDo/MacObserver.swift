@@ -16,35 +16,49 @@ public struct MacObserver: Observer {
         // Nothing is read or captured while a password is being typed or a password manager
         // is in front: the whole display would show it. Checked again right before and after
         // the capture, since focus can move while the controls are read.
-        let (front, app) = try await privacyCheck()
+        let (_, app) = try await privacyCheck()
+        if let target, app == nil { throw AgentError.noApp(target) }
         var gaps: [String] = []
         var controls: [AppControl] = []
         var middle: CGPoint?
-        if let pid = app?.pid, AXIsProcessTrusted() {
+        if ScreenPrivacy.isMorse(app?.bundleID) {
+            // Its windows hold what the user said; the capture leaves them out too.
+            gaps.append("Morse's own windows are never read")
+        } else if let pid = app?.pid, AXIsProcessTrusted() {
             controls = AppControls.read(pid: pid)
             middle = ScreenReader.windowFrame(pid: pid).map { CGPoint(x: $0.midX, y: $0.midY) }
         } else if app == nil {
-            gaps.append(target.map { "no running app named \($0)" } ?? "no app in front")
+            gaps.append("no app in front")
         } else {
             gaps.append("no Accessibility, so no controls")
         }
         _ = try await privacyCheck()
         let frame = await ScreenFrame.capture(showing: middle)
-        _ = try await privacyCheck()
+        let (front, _) = try await privacyCheck()
         if frame == nil { gaps.append(ScreenPicture.isAllowed ? "the screen capture failed" : "no Screen Recording") }
-        let inFront = app != nil && app?.pid == front?.pid
         return Observation(
-            app: app?.name, front: inFront ? nil : front?.name,
+            app: app?.name, front: Self.elsewhere(app: app, front: front),
             picture: frame.map {
                 Observation.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
             },
             controls: controls, gaps: gaps)
     }
 
+    /// Where keys and typing go when it isn't `app`, the controls' owner, as last seen: the
+    /// front app's name, or "an unknown app" when none could be read. Nil only when `app`
+    /// is confirmed in front, or there is no `app` to compare.
+    static func elsewhere(app: FrontApp?, front: FrontApp?) -> String? {
+        guard let app else { return nil }
+        if let pid = app.pid, pid == front?.pid { return nil }
+        return front?.name ?? "an unknown app"
+    }
+
     /// The app in front and the target, now; throws when either shows a password.
     private func privacyCheck() async throws -> (front: FrontApp?, app: FrontApp?) {
         let (front, app) = await MainActor.run { (FrontApp.current(), Self.app(target)) }
-        if Self.isPrivate(front) || (app != nil && Self.isPrivate(app)) { throw AgentError.privateScreen }
+        // The target is checked apart only when it isn't the app in front.
+        let apart = app != nil && (app?.pid == nil || app?.pid != front?.pid)
+        if Self.isPrivate(front) || (apart && Self.isPrivate(app)) { throw AgentError.privateScreen }
         return (front, app)
     }
 

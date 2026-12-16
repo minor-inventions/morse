@@ -27,10 +27,13 @@ public struct DoOptions: Equatable, Sendable {
         public init(reading written: String) throws(OptionError) {
             let parts = written.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
             guard let kind = Kind(rawValue: parts[0].lowercased()) else {
-                throw OptionError("--provider is openai, anthropic or chatgpt, with :model after it if you like.")
+                throw OptionError("--provider is openai[:model], anthropic[:model] or chatgpt:<model>.")
             }
-            let model = parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespaces) : nil
+            let model = parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines) : nil
             if model == "" { throw OptionError("Name the model after the colon: --provider \(kind.rawValue):<model>.") }
+            if kind == .chatgpt, model == nil {
+                throw OptionError("Name the plan's model: --provider chatgpt:<model>.")
+            }
             self.init(kind: kind, model: model)
         }
     }
@@ -73,7 +76,12 @@ public struct DoOptions: Equatable, Sendable {
         noLog = seen.contains("--no-log")
         if let written = values["--provider"] { provider = try ProviderChoice(reading: written) }
         app = values["--app"]
-        log = values["--log"]
+        if let written = values["--log"] {
+            // `just do` runs from Packages/MorseKit, so a relative path would land there.
+            let path = NSString(string: written).expandingTildeInPath
+            guard path.hasPrefix("/") else { throw OptionError("--log takes a full path, such as ~/steps.jsonl.") }
+            log = path
+        }
         if noLog, log != nil { throw OptionError("--log and --no-log don't go together.") }
         if let written = values["--turns"] {
             guard let turns = Int(written), (1...Self.mostTurns).contains(turns) else {

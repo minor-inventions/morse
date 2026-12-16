@@ -11,9 +11,10 @@ import MorseModels
 //   morse-do --dry-run --text "…" --provider chatgpt:<model> Morse's ChatGPT sign-in
 //
 // `--provider openai|anthropic[:model]` (default: openai:gpt-6-luna, or anthropic with only
-// its key set), `--app <name or bundle ID>` to work in an app that isn't in front, `--turns N`
-// (1 to 20) to look again after a turn without `done` (default 1), `--log <file>` for the timings
-// (default ~/Library/Application Support/Morse/agent-steps.jsonl), `--no-log`.
+// its key set), `--app <name or bundle ID>` to work in a running app that isn't in front,
+// `--turns N` (1 to 20) to look again after a turn without `done` (default 1), `--log <full
+// path>` to add the timings to a file of yours (default: ~/Library/Application Support/Morse/
+// agent-steps.jsonl, trimmed past 1 MB), `--no-log`.
 // The screen picture, the app's controls and the task go to the planner's provider. Timings
 // keep names and milliseconds only.
 
@@ -59,14 +60,10 @@ let task = options.task
 }
 
 let chosen = planner(options.provider)
-let logURL =
-    options.noLog
-    ? nil
-    : options.log.map { URL(fileURLWithPath: $0) }
-        ?? URL.applicationSupportDirectory.appendingPathComponent("Morse/agent-steps.jsonl")
+let log = options.noLog ? nil : options.log.map { StepLog(url: URL(fileURLWithPath: $0)) } ?? StepLog.standard
 let run = AgentRun(
     task: task, planner: chosen, observer: MacObserver(target: options.app), executor: DryRunExecutor(),
-    turns: options.turns, log: logURL.map(StepLog.init(url:)))
+    turns: options.turns, log: log)
 
 show("morse-do · dry run (nothing is clicked or typed) · \(chosen.provider) \(chosen.model)")
 show("task: \(task)")
@@ -79,4 +76,4 @@ if let request = marks.request, let first = marks.firstText {
 if let first = marks.firstCommand { summary.append("first command at \(first) ms") }
 summary.append("end at \(marks.last) ms")
 show("timings: " + summary.joined(separator: " · "))
-if let logURL { show("timings kept in \(logURL.path)") }
+if let log { show("timings kept in \(log.url.path)") }

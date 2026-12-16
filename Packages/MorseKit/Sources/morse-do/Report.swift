@@ -6,13 +6,21 @@ import MorseModels
 // top-level code, which the run's report callback can't capture.
 
 func fail(_ message: String, code: Int32 = 2) -> Never {
-    FileHandle.standardError.write(Data((message + "\n").utf8))
+    FileHandle.standardError.write(Data((printable(message) + "\n").utf8))
     exit(code)
 }
 
 /// Unbuffered, so each line shows as it happens, even through a pipe.
 func show(_ line: String) {
-    FileHandle.standardOutput.write(Data((line + "\n").utf8))
+    FileHandle.standardOutput.write(Data((printable(line) + "\n").utf8))
+}
+
+/// Model and screen text as the terminal will show it: control characters (escape codes
+/// that could move the cursor or set the clipboard) become `?`.
+func printable(_ text: String) -> String {
+    String(
+        String.UnicodeScalarView(
+            text.unicodeScalars.map { $0.properties.generalCategory == .control ? "?" : $0 }))
 }
 
 func ms(_ value: Int) -> String {

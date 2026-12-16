@@ -171,10 +171,10 @@ import Testing
     @Test(
         "Outside the app, a usage limit or a missing permission never marks the app's account blocked",
         arguments: [
-            ("subscription_sharing_usage_limit_exceeded", ChatGPTError.usageLimit, ChatGPTAccounts.Status.limited),
+            ("subscription_sharing_usage_limit_exceeded", ChatGPTError.usageLimit, ChatGPTAccount.Status.limited),
             ("subscription_sharing_user_not_eligible", .permission, .denied),
         ])
-    func noBlock(code: String, error: ChatGPTError, blocked: ChatGPTAccounts.Status) async throws {
+    func noBlock(code: String, error: ChatGPTError, blocked: ChatGPTAccount.Status) async throws {
         let fixture = try ChatGPTFixture()
         let http = ProviderTestHTTP { request in
             if request.url?.host == "auth.openai.com" { return try fixture.respond(request) }

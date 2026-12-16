@@ -77,7 +77,7 @@ extension OpenTarget {
         let text = written.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { throw LineError("open needs a name or an address") }
         // A line break would hide a scheme from the checks below.
-        guard !text.contains(where: { $0.isNewline || ($0.asciiValue ?? 32) < 32 }) else {
+        guard !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
             throw LineError("open takes one line")
         }
         let lower = text.lowercased()

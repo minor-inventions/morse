@@ -23,6 +23,8 @@ import Testing
         #expect(options.task == "open gmail" && options.app == "Safari" && options.turns == 3)
         #expect(options.provider == DoOptions.ProviderChoice(kind: .anthropic, model: "claude-haiku-5-5"))
         #expect(options.log == "/tmp/steps.jsonl")
+        let home = try DoOptions(arguments: ["--text", "go", "--log", "~/steps.jsonl"]).log
+        #expect(home == NSString(string: "~/steps.jsonl").expandingTildeInPath && home?.hasPrefix("/") == true)
         let plain = try DoOptions(arguments: ["--text", "go", "--provider", "OpenAI", "--no-log"])
         #expect(plain.provider == DoOptions.ProviderChoice(kind: .openai) && plain.noLog && !plain.dryRun)
         #expect(try DoOptions(arguments: ["--text", "go"]).provider == nil)
@@ -30,7 +32,7 @@ import Testing
 
     @Test("A provider that isn't one of the three, or a colon with no model, is refused, never a default")
     func providers() {
-        for written in ["", "gemini", "openai:", "chatgpt: ", ":gpt-6-luna", "open ai"] {
+        for written in ["", "gemini", "openai:", "chatgpt: ", "chatgpt", "anthropic:\n", ":gpt-6-luna", "open ai"] {
             #expect(reason(["--text", "go", "--provider", written]) != nil, "\(written)")
         }
         #expect(
@@ -50,7 +52,8 @@ import Testing
         #expect(reason(["--text", "go", "--app"]) == "--app needs a value.")
         #expect(reason(["--text=go"]) == "There's no --text=go option.")
         #expect(reason(["--dry-run"]) == "Say what to do: --text \"open gmail\".")
-        #expect(reason(["--text", "go", "--log", "x", "--no-log"]) == "--log and --no-log don't go together.")
+        #expect(reason(["--text", "go", "--log", "/tmp/x", "--no-log"]) == "--log and --no-log don't go together.")
+        #expect(reason(["--text", "go", "--log", "steps.jsonl"]) == "--log takes a full path, such as ~/steps.jsonl.")
         for turns in ["0", "21", "two", "-1"] {
             #expect(reason(["--text", "go", "--turns", turns]) == "--turns is a number from 1 to 20.", "\(turns)")
         }

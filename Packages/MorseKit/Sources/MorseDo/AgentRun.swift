@@ -14,6 +14,9 @@ public struct AgentRun: Sendable {
     public let log: StepLog?
     /// Recent steps the planner is reminded of.
     static let remembered = 20
+    /// Lines one reply may hold before the run stops it: a turn is a handful of commands,
+    /// and a reply that repeats itself would otherwise go on costing (and, live, typing).
+    public static let mostLines = 40
 
     public init(
         task: String, planner: any Planner, observer: any Observer, executor: any CommandExecutor, turns: Int = 1,
@@ -62,22 +65,22 @@ public struct AgentRun: Sendable {
             state.record(.request) { .requested(turn: turn, at: $0) }
             var lines = CommandStream()
             var started = false
-            var commands = 0
+            var tally = Tally()
             for try await text in planner.plan(request) {
                 if !started {
                     started = true
                     state.record(.firstToken) { .firstText(turn: turn, at: $0) }
                 }
                 for line in lines.feed(text) {
-                    if try await state.handle(line, on: observation, commands: &commands) { return ending(line) }
+                    if try await state.handle(line, on: observation, tally: &tally) { return ending(line) }
                 }
             }
             // The planner said its reply is complete: a last line without a newline counts.
             for line in lines.finish() {
-                if try await state.handle(line, on: observation, commands: &commands) { return ending(line) }
+                if try await state.handle(line, on: observation, tally: &tally) { return ending(line) }
             }
             state.record(.reply) { .replyEnded(turn: turn, at: $0) }
-            guard commands > 0 else { throw AgentError.nothingPlanned }
+            guard tally.commands > 0 else { throw AgentError.nothingPlanned }
         }
         return .outOfTurns
     }
@@ -85,6 +88,12 @@ public struct AgentRun: Sendable {
     private func ending(_ line: PlannedLine) -> Ending {
         if case .command(.done(let summary), _) = line { return .done(summary) }
         return .outOfTurns
+    }
+
+    /// One reply's lines so far.
+    private struct Tally {
+        var lines = 0
+        var commands = 0
     }
 
     /// The run's clock, steps and log as it goes.
@@ -122,17 +131,20 @@ public struct AgentRun: Sendable {
         }
 
         /// Runs one line. True when it was `done`.
-        mutating func handle(_ line: PlannedLine, on observation: Observation, commands: inout Int) async throws
+        mutating func handle(_ line: PlannedLine, on observation: Observation, tally: inout Tally) async throws
             -> Bool
         {
             try Task.checkCancellation()
+            tally.lines += 1
+            // Leaving the reply's loop ends its stream, which cancels the request.
+            guard tally.lines <= AgentRun.mostLines else { throw AgentError.runaway }
             switch line {
             case .unreadable(let text, let error):
                 record(.unreadable) { .unreadable(line: text, error, at: $0) }
                 remember("(skipped an unreadable line: \(error.reason))")
                 return false
             case .command(let command, let text):
-                commands += 1
+                tally.commands += 1
                 let starting = clock.now
                 do {
                     let effect = try await run.executor.perform(command, on: observation)

@@ -113,6 +113,8 @@ import Testing
     func oneLine() {
         #expect(reason("open \"https://mail.google.com\nrm -rf\"") == "open takes one line")
         #expect(reason("open \"Notes\u{7}\"") == "open takes one line")
+        #expect(reason("open \"Notes\u{7F}\"") == "open takes one line")
+        #expect(reason("open \"Notes\u{9B}\"") == "open takes one line")
     }
 }
 
