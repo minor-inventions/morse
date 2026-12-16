@@ -170,6 +170,14 @@ replacement or rewrites the sentence, Morse keeps the original dictation.
 account, an API key or a server. Ollama and LM Studio are optional server presets.
 Keys stay in Keychain. Open a provider to see which tasks would be affected by
 replacing or removing a key. Morse never changes the paying account on its own.
+The first launch after the update that removed Fish Audio, Exa, Phonon and the echo
+canceller deletes, once, the Fish Audio and Exa keys Morse saved in Keychain and the Phonon
+and LocalVQE models it downloaded (under `~/Library/Application Support/FluidAudio/Models`).
+It touches nothing else; if a removal fails, it tries again at the next two launches.
+An assistant set to Codex, which used OpenAI, moves at that launch to the ChatGPT plan you
+signed in to in Morse, with the recommended model. One set to Claude Code or Antigravity
+stays off, as does Codex without a ChatGPT plan or with Assistant turned off, and
+**Settings → Assistant** says that it is no longer supported, so you choose what's next.
 
 With Assistant on and at least two assistants configured, click the Morse menu bar
 icon and use **Assistant** below recent dictations to switch. The row is disabled
@@ -376,7 +384,8 @@ It goes online for these, and nothing else:
   requires a separate choice.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
-  account’s model list. Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
+  account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
+  next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
 - With OpenAI, ChatGPT or Anthropic, your question
