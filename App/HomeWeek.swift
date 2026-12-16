@@ -18,11 +18,14 @@ struct HomeWeek<Tip: View>: View {
             VStack(alignment: .leading, spacing: Look.Space.x16) {
                 if let summary { numbers(summary) }
                 tip.padding(.bottom, Look.Space.x24)
-            }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(width: HomeColumn.width, alignment: .leading)
+            // Inside the scroll area, so its bar rides the window's edge, not the numbers.
+            .padding(.horizontal, Look.Space.x20)
         }
         .font(Look.body)
         .foregroundStyle(Look.ink)
-        .frame(width: HomeColumn.width, alignment: .leading)
+        .frame(width: Look.panelWidth, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
