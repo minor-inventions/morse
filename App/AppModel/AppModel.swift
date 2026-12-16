@@ -143,6 +143,8 @@ final class AppModel {
     // Snapshots copy preferences, but must never resolve user account IDs to a real email or credential.
     let providers: ProviderSettings
     let library: LocalLibrary
+    /// The decision model on this Mac, when it's picked in Settings → Assistant and downloaded.
+    let decider = DownloadedDecider()
     var cleanup: CleanupSettings { providers.cleanup }
     var assistant: AssistantSettings { providers.assistant }
     let keyMonitor = KeyMonitor()
@@ -252,7 +254,7 @@ final class AppModel {
 
     init() {
         let text = DownloadedText()
-        library = LocalLibrary(text: text)
+        library = LocalLibrary(text: text, decider: decider)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keys = dictation

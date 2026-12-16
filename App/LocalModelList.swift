@@ -9,7 +9,8 @@ struct LocalModelList: View {
         Text("Models run on this Mac. Download once, then choose where to use each model.").settingsNote()
         VStack(spacing: 0) {
             ForEach(LocalAsset.all, id: \.self) { asset in
-                if asset != .text(.apple) || LocalTextModel.appleAvailable {
+                // The decision model shows only where Settings can pick it: with actions on.
+                if asset != .text(.apple) || LocalTextModel.appleAvailable, asset != .decider || model.assistantMayAct {
                     ModelLine(title: asset.name, detail: asset.tasks + " · " + model.detail(for: asset)) {
                         if model.ready(asset) {
                             Text("Ready").foregroundStyle(Look.windowHint).font(Look.callout)

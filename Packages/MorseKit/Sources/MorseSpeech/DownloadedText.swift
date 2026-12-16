@@ -120,7 +120,7 @@ private struct LocalTokenizerLoader: TokenizerLoader {
     }
 }
 
-private struct LocalTokenizer: MLXLMCommon.Tokenizer {
+struct LocalTokenizer: MLXLMCommon.Tokenizer {
     let base: any Tokenizers.Tokenizer
     let closesThinking: Bool
     var bosToken: String? { base.bosToken }

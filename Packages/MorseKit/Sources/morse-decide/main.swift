@@ -1,6 +1,7 @@
 import Foundation
 import MorseDecide
 import MorseModels
+import MorseSpeech
 
 // `just decide-eval`: the decision model's judgment set. Every case in evals/decisions/set.json
 // asks one standard question of each backend, and the run prints how many each got right
@@ -8,13 +9,20 @@ import MorseModels
 //
 //   morse-decide                     the rules alone, then OpenAI and rules+OpenAI if
 //                                    OPENAI_API_KEY is set
-//   morse-decide --backend openai    one backend: rules, openai or combined
+//   morse-decide --backend openai    one backend: rules, openai, combined, local or
+//                                    rules+local
+//   --local                          also the decision model on this Mac (local and
+//                                    rules+local), downloading it first if it isn't
+//   --precision fp16-q4              how the local model holds its weights: bf16 (as
+//                                    released), fp16, either with -q8 or -q4
+//   --pixels N                       cap each picture at N pixels for the local model
 //   --repeat N                       the set N times, for steadier latency
 //   --all                            every case's answer
 //   --json <file>                    every answer, as JSON
 //
 // The key is read from the environment only, never the Keychain. A run against OpenAI sends
-// each case's text, state and screenshot, billed per input token ($0.10 per million).
+// each case's text, state and screenshot, billed per input token ($0.10 per million). The
+// local model sends nothing; its load time and memory are printed after the table.
 
 struct Case: Decodable {
     var id: String
@@ -128,12 +136,49 @@ if let openAI {
         ))
     backends.append(("combined", { q, c in await combined.decide([q], in: c)[0] }))
 }
+var engine: DownloadedDecider?
+if args.contains("--local") || value("--backend", in: args)?.hasSuffix("local") == true {
+    var precision = DownloadedDecider.Precision.original
+    if let text = value("--precision", in: args) {
+        guard let picked = DownloadedDecider.Precision(text) else {
+            fail("--precision: bf16 or fp16, either with -q8 or -q4.")
+        }
+        precision = picked
+    }
+    let local = DownloadedDecider(precision: precision, maxPixels: value("--pixels", in: args).flatMap(Int.init))
+    if !local.isInstalled {
+        FileHandle.standardError.write(Data("Downloading \(LocalDecider.model)…\n".utf8))
+        do { try await local.download { _ in } } catch { fail("Couldn't download \(LocalDecider.model): \(error)") }
+    }
+    let decider = LocalDecider(engine: local)
+    let combined = Decisions(model: decider, deadline: deadline ?? Decisions.deadline)
+    backends.append(
+        (
+            "local",
+            { q, c in
+                do { return try await decider.decide([q], in: c)[0] } catch {
+                    return .unanswered(q.name, (error as? DecisionFailure)?.unanswered ?? .failed)
+                }
+            }
+        ))
+    backends.append(("rules+local", { q, c in await combined.decide([q], in: c)[0] }))
+    engine = local
+}
 if let only = value("--backend", in: args) {
     backends = backends.filter { $0.0 == only }
-    if backends.isEmpty { fail("No backend \(only): rules, or openai and combined with OPENAI_API_KEY set.") }
+    if backends.isEmpty {
+        fail("No backend \(only): rules, local, rules+local, or openai and combined with OPENAI_API_KEY set.")
+    }
 }
 // Only a run that asks OpenAI opens a connection to it.
-if let openAI, backends.contains(where: { $0.0 != "rules" }) { await openAI.warm() }
+if let openAI, backends.contains(where: { $0.0 == "openai" || $0.0 == "combined" }) { await openAI.warm() }
+// The local model loads before the clock starts; the load is timed on its own.
+var loadTime: Duration?
+if let engine {
+    let start = ContinuousClock.now
+    await engine.prewarm()
+    loadTime = start.duration(to: .now)
+}
 
 var rows: [Row] = []
 let clock = ContinuousClock()
@@ -182,6 +227,17 @@ for (name, _) in backends {
         "| \(name) | \(mine.filter(\.right).count)/\(mine.count) | \(unanswered.count) | "
             + perQuestion.joined(separator: " | ")
             + String(format: " | %.0f ms | %.0f ms |", percentile(times, 0.5), percentile(times, 0.95)))
+}
+
+if let engine, let loadTime {
+    let memory = await engine.memory
+    print(
+        String(
+            format: "\n%@ (%@): load %.1f s; weights %.2f GB in memory, peak %.2f GB; download %.2f GB",
+            LocalDecider.model, engine.precisionName,
+            Double(loadTime.components.seconds)
+                + Double(loadTime.components.attoseconds) / 1e18, memory.active, memory.peak,
+            Double(DownloadedDecider.bytes) / 1e9))
 }
 
 if let path = value("--json", in: args) {

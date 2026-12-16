@@ -8,10 +8,12 @@ import Observation
 /// can point to the same files, and downloading them never starts a microphone or a model.
 public enum LocalAsset: Hashable, Sendable {
     case speech(SpeechModel), text(LocalTextModel), voice(LocalVoice)
+    /// The assistant's decision model on this Mac (`DownloadedDecider`).
+    case decider
 
     public static var all: [LocalAsset] {
         SpeechModel.all.filter { $0 != .ultra }.map(Self.speech)
-            + LocalTextModel.allCases.map(Self.text) + LocalVoice.allCases.map(Self.voice)
+            + LocalTextModel.allCases.map(Self.text) + LocalVoice.allCases.map(Self.voice) + [.decider]
     }
 
     public var name: String {
@@ -20,6 +22,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .speech(let model): model.name
         case .text(let model): model.name
         case .voice(let voice): voice.name
+        case .decider: "Perplexity Decider Flash"
         }
     }
 
@@ -29,6 +32,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.apple): "Cleanup"
         case .text(.qwen): "Cleanup and Assistant"
         case .voice: "Voice"
+        case .decider: "Assistant decisions"
         }
     }
 
@@ -42,6 +46,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.apple): return []
         case .voice(.kokoro): return KokoroVoice.pins
         case .voice(.phonon): return [(.phonon, PhononVoice.folder)]
+        case .decider: return [Self.own(.decider)]
         }
     }
 
@@ -58,7 +63,9 @@ public enum LocalAsset: Hashable, Sendable {
         return !pins.isEmpty && pins.allSatisfy { $0.isPresent(in: $1) }
     }
 
-    func fetch(text: DownloadedText, progress: @escaping @Sendable (Double) -> Void) async throws {
+    func fetch(
+        text: DownloadedText, decider: DownloadedDecider, progress: @escaping @Sendable (Double) -> Void
+    ) async throws {
         switch self {
         case .speech(let model):
             if model == .cohereNano {
@@ -70,6 +77,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.apple): throw CleanupError.localUnavailable
         case .voice(.kokoro): try await KokoroVoice.download()
         case .voice(.phonon): _ = try await PhononVoice.download()
+        case .decider: try await decider.download(progress: progress)
         }
         guard installed else { throw CleanupError.localUnavailable }
     }
@@ -133,8 +141,8 @@ public final class LocalLibrary {
     typealias Loader = @Sendable (LocalAsset, @escaping @Sendable (Double) -> Void) async throws -> Void
     private let fetch: Loader
 
-    public convenience init(text: DownloadedText) {
-        self.init { asset, progress in try await asset.fetch(text: text, progress: progress) }
+    public convenience init(text: DownloadedText, decider: DownloadedDecider) {
+        self.init { asset, progress in try await asset.fetch(text: text, decider: decider, progress: progress) }
     }
 
     init(fetch: @escaping Loader) { self.fetch = fetch }

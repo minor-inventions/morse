@@ -21,7 +21,7 @@ struct AssistantSettingsView: View {
             }
             if model.assistantMayAct {
                 SearchSettingsSection(settings: model.providers) { open(.exa) }
-                DecisionModelSection(settings: model.providers, open: open)
+                DecisionModelSection(model: model, open: open)
             }
         }
         .onChange(of: settings.seesPictures) { _, on in
