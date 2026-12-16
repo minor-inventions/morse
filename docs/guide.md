@@ -180,7 +180,7 @@ while Morse listens, processes a recording or speaks. Changing the assistant end
 the current conversation. Morse asks before changing accounts or sharing more context.
 
 **Cleanup (optional, off by default).** In **Settings → Cleanup**, choose a
-local model, ChatGPT in a local build, or a connected provider. You can use an
+local model, ChatGPT, or a connected provider. You can use an
 API key for OpenAI, Anthropic, OpenRouter, Google Gemini or Groq, or connect a
 server that speaks OpenAI’s API. Morse sends only the current text when it needs
 cleanup. It skips private dictations.
@@ -195,12 +195,10 @@ use the same keys as cleanup. You can also connect a server running on your Mac.
 Changing the assistant model or account ends the conversation. Voice and dictation
 cleanup keep their own settings.
 
-**Use your ChatGPT plan without an API key.** In a local build (`just run` or
-`just install`), open **Settings → Cleanup**, click **Continue with ChatGPT**
-and approve plan access in your browser. Choose one of your account’s models.
-To use the plan for answers too, choose **Use defaults → ChatGPT**.
-Speech recognition and voice stay as they are. The distributed private beta
-doesn’t offer plan sign-in yet.
+**Use your ChatGPT plan without an API key.** Open **Settings → Cleanup**, click
+**Continue with ChatGPT** and approve plan access in your browser. Choose one of
+your account’s models. To use the plan for answers too, choose
+**Use defaults → ChatGPT**. Speech recognition and voice stay as they are.
 
 Morse keeps a separate sign-in. Cleanup sends one transcript at a time with
 storage off, outside your ChatGPT and Codex conversations. It uses the selected
@@ -497,7 +495,8 @@ It goes online for these, and nothing else:
   requires a separate choice.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
-  account’s model list. Local builds also contact OpenAI for sign-in, renewal and sign-out.
+  account’s model list. Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
+  and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
 - With OpenAI, ChatGPT or Anthropic, your question or requested walkthrough check
   and the window's text, including the selected target, plus the picture if you
