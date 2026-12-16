@@ -80,16 +80,19 @@ import Testing
 
         // A cancelled take frees the mic at once; its late audio is ignored.
         #expect(takes.begin() == 2)
-        #expect(takes.remove(2))
+        let cancelled = takes.remove(2)
+        #expect(cancelled)
         takes.release(2)
         takes.supply("cancelled", for: 2)
         #expect(takes.isEmpty)
         #expect(takes.begin() == 3)
-        #expect(!takes.remove(2))
+        let removedAgain = takes.remove(2)
+        #expect(!removedAgain)
 
         // The mic fails after the key came up: the take is dropped before its audio arrives.
         takes.release(3)
-        #expect(takes.remove(3))
+        let failed = takes.remove(3)
+        #expect(failed)
         takes.supply("failed", for: 3)
         #expect(takes.isEmpty)
         #expect(takes.next() == nil)
