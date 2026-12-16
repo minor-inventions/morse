@@ -146,7 +146,7 @@ extension AppModel {
     }
 
     /// The dictation's recording is over, however it ended: stop watching for its end, and
-    /// put back the keys a switched take borrowed.
+    /// let go of a switched take's original key if its feature was turned off meanwhile.
     func dictationEnded() {
         stopWatchingEnding()
         if taking == .ask, !start.asks, !assistant.isOn { useAskKeys() }
