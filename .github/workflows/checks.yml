@@ -66,6 +66,16 @@ jobs:
       - uses: ./.github/actions/check-stage
         with:
           stage: tests
+      - if: ${{ !cancelled() }} # DIAG: drop
+        working-directory: Packages/MorseKit
+        run: |
+          echo "== cache contents"; du -sh .build/* ~/Library/Caches/org.swift.swiftpm/manifests 2>/dev/null | sort -h | tail -12
+          ls ~/Library/Caches/org.swift.swiftpm/ 2>/dev/null
+          ts() { while IFS= read -r l; do printf '%s %s\n' "$(date +%s)" "$l"; done; }
+          echo "== null build-tests, verbose, timestamps"; start=$(date +%s)
+          swift build --build-tests --force-resolved-versions --disable-index-store -v 2>&1 | ts |
+            grep -E "manifest|Compiling|Planning|resolv|Fetching|Updating|Computing|Creating|swiftc|PIF|Build complete" | awk -v s=$start '{ $1=$1-s; print }' | cut -c1-160 | head -40
+          echo "== again with --disable-automatic-resolution"; /usr/bin/time -p swift build --build-tests --force-resolved-versions --disable-index-store --disable-automatic-resolution 2>&1 | tail -3
 
   build:
     needs: changes
@@ -83,15 +93,10 @@ jobs:
           stage: build
       - if: ${{ !cancelled() }} # DIAG: drop
         run: |
-          dev=$(xcode-select -p)
-          echo "== metal xcspecs"; find "$dev/.." /Applications/Xcode_27*.app -name '*etal*.xcspec' 2>/dev/null | head -5
-          for f in $(find "$dev/.." -name '*etal*.xcspec' 2>/dev/null | head -3); do grep -nE 'ExecPath|ExecDescription|Identifier = |TOOLCHAIN|METAL_' "$f" | head -20; done
-          echo "== toolchains"; xcrun --find metal; xcrun --toolchain Metal --find metal 2>&1 || true; ls ~/Library/Developer/Toolchains /Library/Developer/Toolchains 2>&1 || true
-          xb() { /usr/bin/time -p xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Debug -derivedDataPath .build/xcode-check-unsigned \
-            -clonedSourcePackagesDirPath .build/xcode/SourcePackages -onlyUsePackageVersionsFromResolvedFile \
-            -showBuildTimingSummary "$@" build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 |
-            grep -E "Build Timing Summary| seconds$|\*\* BUILD|^real" | head -30; }
-          echo "== null build, as the check runs it"; xb
-          echo "== null build, no package resolution"; xb -skipPackageUpdates -disableAutomaticPackageResolution
-          echo "== metal only: delete the compiled shaders"; find .build/xcode-check-unsigned -name '*.air' -o -name '*.metallib' | head -3
-          find .build/xcode-check-unsigned \( -name '*.air' -o -name '*.metallib' \) -delete; xb -skipPackageUpdates -disableAutomaticPackageResolution
+          xb() { /usr/bin/time -p xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Debug -derivedDataPath "$1" \
+            -clonedSourcePackagesDirPath "$2" -onlyUsePackageVersionsFromResolvedFile "${@:3}" \
+            build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 | grep -E "error|\*\* BUILD|^real|resolv" | head -12; }
+          echo "== null, skip updates only"; xb .build/xcode-check-unsigned .build/xcode/SourcePackages -skipPackageUpdates
+          echo "== cold packages, skip updates + no automatic resolution"; xb "$RUNNER_TEMP/dd1" "$RUNNER_TEMP/sp1" -skipPackageUpdates -disableAutomaticPackageResolution -dry-run || true
+          echo "== cold packages, skip updates only (resolve)"; /usr/bin/time -p xcodebuild -resolvePackageDependencies -project Morse.xcodeproj -scheme Morse \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/sp2" -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates 2>&1 | tail -3
