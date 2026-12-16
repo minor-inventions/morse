@@ -39,7 +39,8 @@ final class Marks: @unchecked Sendable {
 }
 
 /// Runs the request, printing each event as it comes; the marks for the summary.
-func execute(_ run: AgentRun) async -> Marks {
+/// Runs it and prints each step; on a failure, `cleanup` (ending the driver) runs before exiting.
+func execute(_ run: AgentRun, cleanup: () async -> Void) async -> Marks {
     let marks = Marks()
     let indent = String(repeating: " ", count: 10)
     do {
@@ -83,8 +84,10 @@ func execute(_ run: AgentRun) async -> Marks {
             )
         }
     } catch let error as AssistantError {
+        await cleanup()
         fail("The planner failed: \(error.spoken(provider: run.planner.provider))", code: 1)
     } catch {
+        await cleanup()
         fail("Stopped: \(error)", code: 1)
     }
     return marks

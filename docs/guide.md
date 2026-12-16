@@ -505,9 +505,12 @@ It goes online for these, and nothing else:
   sends nothing when, before or after the picture, the app in front or the one it works in
   has a password field focused, holds secure typing or is a password manager, or when secure
   typing is on and Morse can't tell which app holds it. A dry run clicks and types nothing;
-  `--live` and `--drive` carry the steps out, and with `OPENAI_API_KEY` set, each step that
-  could send, delete or pay first sends OpenAI Decisions the step, what it acts on and the
-  same picture. It keeps only step timings on your Mac.
+  `--live` and `--drive` carry the steps out. With `OPENAI_API_KEY` set, a step that could
+  commit something (a click, a press, a typed return) that Morse's own rules can't judge
+  first sends OpenAI Decisions the step, the name, role and window title of what it acts on,
+  and the same picture; a step the rules already flag counts down without asking. Nothing
+  about a password manager's or Morse's own windows is sent. It keeps only step timings on
+  your Mac.
 - With Codex, the CLI checks your ChatGPT login and lists models. OpenAI gets the
   same question and window context as above. A separate coding request shares
   the brief, notes and selected files when you click Send. The CLI also includes

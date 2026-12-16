@@ -9,7 +9,6 @@ import Testing
 /// Input that's written down instead of posted.
 private final class RecordedInput: InputDriver, Sendable {
     let calls = Mutex<[String]>([])
-    var name: String { "test" }
 
     private func note(_ call: String) { calls.withLock { $0.append(call) } }
 
@@ -61,6 +60,22 @@ private final class FakeWorkspace: Workspace, Sendable {
     func launch(_ app: URL) async throws { opened.withLock { $0.append(app.path) } }
 }
 
+/// The window list: by default one window of the app worked in, filling the display.
+private struct FakeWindows: WindowFinder {
+    var windows = [CuaWindowRef(pid: 42, id: 1, bounds: CGRect(x: 0, y: 0, width: 2000, height: 1000))]
+
+    func window(at point: CGPoint) -> CuaWindowRef? { windows.first { $0.bounds.contains(point) } }
+    func front(of pid: Int32) -> CuaWindowRef? { windows.first { $0.pid == pid } }
+}
+
+/// What has focus where keys go.
+private struct FocusTargets: TargetReader {
+    var focused: ScreenReader.Hit?
+
+    func hit(at point: CGPoint) async -> ScreenReader.Hit? { nil }
+    func focus(pid: Int32) async -> ScreenReader.Hit? { focused }
+}
+
 private let geometry = FrameGeometry(
     pixels: CGSize(width: 1000, height: 500), display: CGRect(x: 0, y: 0, width: 2000, height: 1000))
 private let field = AppControl(
@@ -82,9 +97,43 @@ private func observation() -> Observation {
 @Suite struct AgentExecutorTests {
     private func executor(
         _ input: RecordedInput, controls: RecordedControls = RecordedControls(),
-        workspace: FakeWorkspace = FakeWorkspace()
+        workspace: FakeWorkspace = FakeWorkspace(), windows: FakeWindows = FakeWindows(),
+        focused: ScreenReader.Hit? = nil, front: Int32? = 42
     ) -> MacExecutor {
-        MacExecutor(input: input, opener: Opener(workspace: workspace), controls: controls, say: { _ in })
+        MacExecutor(
+            input: input, opener: Opener(workspace: workspace), controls: controls, windows: windows,
+            targets: FocusTargets(focused: focused), front: { front }, say: { _ in })
+    }
+
+    @Test("Nothing lands on a private window, in a password field, or (in Drive mode) in an app behind")
+    func refusals() async throws {
+        let input = RecordedInput()
+        var vault = FakeWindows()
+        vault.windows.insert(
+            CuaWindowRef(pid: 7, id: 2, bounds: CGRect(x: 0, y: 0, width: 500, height: 500), isPrivate: true), at: 0)
+        await #expect(throws: StepRefusal("that point is on a password manager or on Morse: the user does that")) {
+            _ = try await executor(input, windows: vault).perform(
+                .click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
+        }
+        await #expect(throws: StepRefusal("#6 is a password field: the user types those")) {
+            _ = try await executor(input).perform(.focus(6), on: observation())
+        }
+        let secret = ScreenReader.Hit(role: "AXSecureTextField", label: "", window: "Sign in", pid: 42)
+        await #expect(throws: StepRefusal("a password field has focus: the user types those")) {
+            _ = try await executor(input, focused: secret).perform(.type("hunter2"), on: observation())
+        }
+        await #expect(throws: StepRefusal("in Drive mode keys go to the app in front, and Mail isn't")) {
+            _ = try await executor(input, front: 7).perform(.typeInto(2, "hi"), on: observation())
+        }
+        // A control that won't take a press isn't clicked through another app's window.
+        var covered = FakeWindows()
+        covered.windows.insert(
+            CuaWindowRef(pid: 9, id: 3, bounds: CGRect(x: 0, y: 150, width: 100, height: 100)), at: 0)
+        await #expect(throws: StepRefusal("#7 doesn't take a press, and another window covers it")) {
+            _ = try await executor(input, controls: RecordedControls(presses: false), windows: covered)
+                .perform(.pressControl(7), on: observation())
+        }
+        #expect(input.calls.withLock { $0 }.isEmpty)
     }
 
     @Test("Pointer commands land on the screen point under the planner's pixel; keys go to the app worked in")
@@ -178,7 +227,6 @@ private func observation() -> Observation {
         #expect(frame.pixel(CGPoint(x: 100, y: 50)) == CGPoint(x: 0, y: 0))
         #expect(frame.pixel(CGPoint(x: 500, y: 350)) == CGPoint(x: 784, y: 588))
         #expect(frame.pixel(CGPoint(x: 900, y: 50)) == nil)
-        #expect(CuaFrame(bounds: frame.bounds, pixels: nil).pixel(CGPoint(x: 500, y: 350)) == nil)
 
         func window(_ pid: Int32, _ id: Int, _ rect: CGRect, layer: Int = 0) -> [String: Any] {
             [
@@ -198,8 +246,8 @@ private func observation() -> Observation {
         // An app's front window, for reading it ahead of the first click: never Morse's own.
         #expect(MacWindows.windows(in: list, ours: 99).map(\.id) == [12, 13])
 
-        #expect(CuaInput.keys(KeyChord([.shift, .command], "t")) == ["cmd", "shift", "t"])
-        #expect(CuaInput.keys(KeyChord([], "return")) == ["return"])
+        #expect(KeyChord([.shift, .command], "t").parts == ["cmd", "shift", "t"])
+        #expect(KeyChord([], "return").parts == ["return"])
         let arguments = CuaWindowRef(pid: 7, id: 12, bounds: .zero).arguments(["x": 1])
         #expect(arguments["delivery_mode"] as? String == "background" && arguments["window_id"] as? Int == 12)
         #expect(arguments["post_action_wait"] as? String == "none" && arguments["pid"] as? Int32 == 7)

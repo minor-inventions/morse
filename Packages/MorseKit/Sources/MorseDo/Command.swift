@@ -79,11 +79,14 @@ public struct KeyChord: Sendable, Equatable {
     }
 
     /// `cmd+shift+t`, as the planner writes it.
-    public var written: String {
+    public var written: String { parts.joined(separator: "+") }
+
+    /// `["cmd", "shift", "t"]`: modifiers first, as the planner and Cua Driver name them.
+    public var parts: [String] {
         let names: [Modifier: String] = [
             .command: "cmd", .control: "ctrl", .option: "option", .shift: "shift", .function: "fn",
         ]
-        return (modifiers.compactMap { names[$0] } + [key]).joined(separator: "+")
+        return modifiers.compactMap { names[$0] } + [key]
     }
 }
 

@@ -94,8 +94,8 @@ public struct AgentRun: Sendable {
             }
             if case .finished(let summary) = outcome { return .done(summary) }
             state.record(.reply) { .replyEnded(turn: turn, at: $0) }
-            // After steps in earlier turns, an empty reply means there's nothing left to do.
-            if tally.lines == 0, turn > 1 { return .done(nil) }
+            // After steps that ran, an empty reply means there's nothing left to do.
+            if tally.lines == 0, state.performed > 0 { return .done(nil) }
             guard tally.commands > 0 else { throw AgentError.nothingPlanned }
         }
         return .outOfTurns
@@ -107,7 +107,8 @@ public struct AgentRun: Sendable {
         case next
         /// `done`: the task is complete.
         case finished(String?)
-        /// A `done` the run doesn't believe yet: stop reading the reply and look again.
+        /// A refused step, or a `done` the run doesn't believe yet: stop reading the reply and
+        /// look again.
         case lookAgain
     }
 
@@ -118,7 +119,7 @@ public struct AgentRun: Sendable {
         /// UTF-8 bytes received.
         var text = 0
         /// Why a `done` in this reply can't be believed without a look: a line before it
-        /// failed, or a wait came before it (so the planner meant to see the result).
+        /// couldn't be read, or a wait came before it (so the planner meant to see the result).
         var doubt: String?
     }
 
@@ -132,6 +133,8 @@ public struct AgentRun: Sendable {
         let date = Date()
         var turn = 1
         var steps: [String] = []
+        /// Commands that ran.
+        var performed = 0
 
         init(run: AgentRun, report: @escaping @Sendable (Event) -> Void) {
             self.run = run
@@ -185,11 +188,14 @@ public struct AgentRun: Sendable {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
                     remember(run.executor.isLive ? text : text + " (dry run: not performed)")
+                    if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (refused: \(refusal.reason))")
-                    tally.doubt = tally.doubt ?? "a step before it was refused"
+                    // The lines after it may count on it (a focus, then typing): look again.
+                    return .lookAgain
                 }
+                performed += 1
                 switch command {
                 case .done(let summary): return .finished(summary)
                 case .wait: tally.doubt = tally.doubt ?? "it came after a wait"

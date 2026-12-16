@@ -1,5 +1,6 @@
 import AppKit
 import MorseContext
+import Synchronization
 
 /// Looks at this Mac before each turn: checks for a password in front, then reads the target
 /// app's controls (Accessibility) and captures the display its window is on (Screen
@@ -7,16 +8,40 @@ import MorseContext
 public struct MacObserver: Observer {
     /// The app to work in, by name or bundle ID; nil for the app in front.
     public let target: String?
+    /// The app the last `open` opened in, by bundle ID or name: it's worked in from then on,
+    /// since macOS may leave it behind the app in front.
+    private let opened = Opened()
+
+    private final class Opened: Sendable {
+        let app = Mutex<String?>(nil)
+    }
 
     public init(target: String? = nil) {
         self.target = target
+    }
+
+    public func follow(_ opened: OpenTarget) async {
+        let app: String? = await MainActor.run {
+            switch opened {
+            case .app(let name): return Opener.appName(name)
+            case .web(let url), .mail(let url):
+                return NSWorkspace.shared.urlForApplication(toOpen: url).flatMap { Bundle(url: $0)?.bundleIdentifier }
+            }
+        }
+        if let app { self.opened.app.withLock { $0 = app } }
     }
 
     public func observe() async throws -> Observation {
         // Nothing is read or captured while a password is being typed or a password manager
         // is in front: the whole display would show it. Checked again right before and after
         // the capture, since focus can move while the controls are read.
-        let (_, app) = try await privacyCheck()
+        var target = opened.app.withLock { $0 } ?? self.target
+        var (_, app) = try await privacyCheck(target)
+        if app == nil, target != self.target {
+            // What it opened in isn't running (yet): back to what was asked.
+            target = self.target
+            (_, app) = try await privacyCheck(target)
+        }
         if let target, app == nil { throw AgentError.noApp(target) }
         var gaps: [String] = []
         var controls: [AppControl] = []
@@ -35,9 +60,9 @@ public struct MacObserver: Observer {
         } else {
             gaps.append("no Accessibility, so no controls")
         }
-        _ = try await privacyCheck()
+        _ = try await privacyCheck(target)
         let frame = await ScreenFrame.capture(showing: middle)
-        let (front, _) = try await privacyCheck()
+        let (front, _) = try await privacyCheck(target)
         if frame == nil { gaps.append(ScreenPicture.isAllowed ? "the screen capture failed" : "no Screen Recording") }
         return Observation(
             app: app?.name, pid: app?.pid, window: window, front: Self.elsewhere(app: app, front: front),
@@ -57,7 +82,7 @@ public struct MacObserver: Observer {
     }
 
     /// The app in front and the target, now; throws when either shows a password.
-    private func privacyCheck() async throws -> (front: FrontApp?, app: FrontApp?) {
+    private func privacyCheck(_ target: String?) async throws -> (front: FrontApp?, app: FrontApp?) {
         let (front, app) = await MainActor.run { (FrontApp.current(), Self.app(target)) }
         // The target is checked apart only when it isn't the app in front.
         let apart = app != nil && (app?.pid == nil || app?.pid != front?.pid)

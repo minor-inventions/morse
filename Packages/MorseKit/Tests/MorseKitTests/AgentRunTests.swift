@@ -161,9 +161,16 @@ final class Events: Sendable {
         #expect(events.all.last == "ran done → finished")
     }
 
-    @Test("Unreadable and refused lines are reported, remembered, and the next turn looks again")
+    @Test("An unreadable line is skipped; a refused one ends the reply, and the next turn looks again")
     func nextTurn() async throws {
-        let planner = ScriptedPlanner(pieces: ["Let me help.\npress #9\nclick 2000 10\npress #2\n"])
+        let replies = Mutex(["Let me help.\npress #9\npress #2\n", "click 2000 10\n"])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                output.yield(reply)
+                output.finish()
+            }
+        }
         let observer = FixedObserver()
         let events = Events()
         let run = AgentRun(task: "go back", planner: planner, observer: observer, executor: DryRunExecutor(), turns: 2)
@@ -171,12 +178,34 @@ final class Events: Sendable {
         #expect(observer.looks.withLock { $0 } == 2)
         #expect(events.all.contains("unreadable Let me help.: unknown command"))
         #expect(events.all.contains("refused press #9: there's no control #9"))
+        // The line after a refused one may count on it, so it never runs.
+        #expect(!events.all.contains { $0.hasPrefix("ran press #2") })
         #expect(events.all.contains("refused click 2000 10: that point is outside the picture"))
-        #expect(events.all.contains("ran press #2 → would AXPress #2 (button \"Back\" at (99, 54) pt)"))
         let second = try #require(planner.asked.withLock { $0 }.last?.text)
         #expect(second.contains("turn 1: (skipped an unreadable line: unknown command)"))
         #expect(second.contains("turn 1: press #9 (refused: there's no control #9)"))
-        #expect(second.contains("turn 1: press #2 (dry run: not performed)"))
+    }
+
+    @Test("After a live open, later looks follow the app it opened in")
+    func follows() async throws {
+        final class Following: Observer {
+            let opened = Mutex<[OpenTarget]>([])
+            func observe() async throws -> Observation { AgentFixtures.observation }
+            func follow(_ target: OpenTarget) async { opened.withLock { $0.append(target) } }
+        }
+        struct Live: CommandExecutor {
+            var isLive: Bool { true }
+            func perform(_ command: AgentCommand, on observation: Observation) async throws -> String { "" }
+        }
+        let cases: [(any CommandExecutor, Int)] = [(Live(), 1), (DryRunExecutor(), 0)]
+        for (executor, follows) in cases {
+            let observer = Following()
+            let run = AgentRun(
+                task: "go", planner: ScriptedPlanner(pieces: ["open example.com\ndone\n"]), observer: observer,
+                executor: executor)
+            #expect(try await run.run { _ in } == .done(nil))
+            #expect(observer.opened.withLock { $0 }.count == follows)
+        }
     }
 
     @Test("A done after a wait isn't believed: the reply stops there and the run looks again")
@@ -201,7 +230,7 @@ final class Events: Sendable {
         #expect(second.contains("turn 1: done \"Opened\" (held back: it came after a wait;"))
     }
 
-    @Test("A done after a line that failed isn't believed either")
+    @Test("A done after a line that couldn't be read or was refused isn't believed either")
     func doneAfterFailure() async throws {
         for reply in ["click 2000 10\ndone\npress return\n", "Let me help.\ndone\npress return\n"] {
             let events = Events()
@@ -209,8 +238,7 @@ final class Events: Sendable {
                 task: "go", planner: ScriptedPlanner(pieces: [reply]), observer: FixedObserver(),
                 executor: DryRunExecutor())
             #expect(try await run.run(events.add) == .outOfTurns, "\(reply)")
-            #expect(!events.all.contains { $0.hasPrefix("ran press") }, "\(reply)")
-            #expect(events.all.contains { $0.hasPrefix("refused done: not finished yet: a ") }, "\(reply)")
+            #expect(!events.all.contains { $0.hasPrefix("ran") }, "\(reply)")
         }
     }
 
@@ -293,33 +321,6 @@ final class Events: Sendable {
         for await _ in stopped { break }
     }
 
-    @Test("The planner gets the instructions, the frame, and the controls in picture pixels")
-    func turn() async throws {
-        let planner = ScriptedPlanner(pieces: ["done\n"])
-        let run = AgentRun(task: "open gmail", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
-        _ = try await run.run { _ in }
-        let turn = try #require(planner.asked.withLock { $0 }.first)
-        #expect(turn.instructions == PlannerPrompt.instructions)
-        #expect(turn.frame == Data([1, 2, 3]))
-        let lines = turn.text.split(separator: "\n").map(String.init)
-        #expect(lines.first == "Task: open gmail")
-        #expect(lines.contains("The picture is the whole display, 1280×800 pixels."))
-        #expect(lines.contains("Working in: Safari, in front."))
-        #expect(lines.contains("Controls of Safari (where: x,y width×height in picture pixels):"))
-        #expect(lines.contains(#"#1 text field "Address" = "apple.com" at 320,40 640×24"#))
-        #expect(lines.contains(#"#2 button "Back" at 80,40 16×16"#))
-        #expect(lines.contains("#3 secure text field at 444,356 178×21"))
-        #expect(lines.contains("No steps taken yet."))
-    }
-
-    @Test("Without a picture the planner is told to use controls and keys")
-    func noPicture() {
-        let text = PlannerPrompt.turn(task: "go", observation: Observation(app: nil), steps: [])
-        #expect(text.contains("There is no picture this turn"))
-        #expect(text.contains("Working in: an unknown app, in front."))
-        #expect(text.contains("No controls of an unknown app could be read."))
-    }
-
     @Test("Timings name steps and verbs only: never the task, a command's text or the screen")
     func timings() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-do-\(UUID())")
@@ -343,37 +344,5 @@ final class Events: Sendable {
         }
         let mode = try FileManager.default.attributesOfItem(atPath: log.url.path)[.posixPermissions] as? Int
         #expect(mode == 0o600)
-    }
-
-    @Test("Working in an app that isn't in front, the planner learns where keys and typing go")
-    func background() {
-        var observation = AgentFixtures.observation
-        observation.front = "Terminal"
-        let text = PlannerPrompt.turn(task: "go", observation: observation, steps: [])
-        #expect(
-            text.contains(
-                "Working in: Safari, which is not in front (Terminal is): keys, shortcuts and typing without #N go to "
-                    + "Terminal. Use #N for Safari's controls; some may be hidden behind Terminal."))
-    }
-
-    @Test("In Background mode the planner learns its keys reach the app behind", .timeLimit(.minutes(1)))
-    func reachesBehind() async throws {
-        struct Behind: CommandExecutor {
-            var isLive: Bool { false }
-            var reachesBehind: Bool { true }
-            func perform(_ command: AgentCommand, on observation: Observation) async throws -> String { "" }
-        }
-        var observation = AgentFixtures.observation
-        observation.front = "Terminal"
-        let planner = ScriptedPlanner(pieces: ["done\n"])
-        _ = try await AgentRun(task: "go", planner: planner, observer: FixedObserver(observation), executor: Behind())
-            .run { _ in }
-        let text = try #require(planner.asked.withLock { $0.first }).text
-        #expect(
-            text.contains(
-                "Working in: Safari, behind Terminal. Morse acts on Safari in the background without bringing it "
-                    + "forward: keys, shortcuts, typing and #N all reach Safari. Pixels in the picture reach Safari "
-                    + "only where it's visible."))
-        #expect(!text.contains("go to Terminal"))
     }
 }

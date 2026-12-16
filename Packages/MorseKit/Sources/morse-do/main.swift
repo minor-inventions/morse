@@ -80,7 +80,7 @@ show("task: \(task)")
 // the first look could see a stale front app. So the run goes in a task on the main actor
 // while the main run loop turns, and the process exits when it's done.
 Task { @MainActor in
-    let marks = await execute(run)
+    let marks = await execute(run) { await live?.input.stop() }
     await live?.input.stop()
 
     var summary = ["observe " + marks.observe.map { "\($0) ms" }.joined(separator: ", ")]

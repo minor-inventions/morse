@@ -19,14 +19,14 @@ import Testing
             "--dry-run", "--text", "open gmail", "--provider", "anthropic:claude-haiku-5-5", "--app", "Safari",
             "--turns", "3", "--log", "/tmp/steps.jsonl",
         ])
-        #expect(options.dryRun && !options.noLog)
+        #expect(options.mode == .dryRun && !options.noLog)
         #expect(options.task == "open gmail" && options.app == "Safari" && options.turns == 3)
         #expect(options.provider == DoOptions.ProviderChoice(kind: .anthropic, model: "claude-haiku-5-5"))
         #expect(options.log == "/tmp/steps.jsonl")
         let home = try DoOptions(arguments: ["--dry-run", "--text", "go", "--log", "~/steps.jsonl"]).log
         #expect(home == NSString(string: "~/steps.jsonl").expandingTildeInPath && home?.hasPrefix("/") == true)
         let plain = try DoOptions(arguments: ["--drive", "--text", "go", "--provider", "OpenAI", "--no-log"])
-        #expect(plain.provider == DoOptions.ProviderChoice(kind: .openai) && plain.noLog && !plain.dryRun)
+        #expect(plain.provider == DoOptions.ProviderChoice(kind: .openai) && plain.noLog)
         #expect(plain.mode == .drive && plain.turns == DoOptions.liveTurns)
         #expect(try DoOptions(arguments: ["--dry-run", "--text", "go"]).provider == nil)
     }

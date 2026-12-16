@@ -3,8 +3,6 @@ import Foundation
 
 /// Posts pointer and keyboard input at global screen points (top left origin).
 public protocol InputDriver: Sendable {
-    /// "Background" or "Drive", for the person watching.
-    var name: String { get }
     /// Whether keys and typing reach the app with the `pid` they're given even when it isn't
     /// in front (Background), rather than the app in front (Drive).
     var reachesBehind: Bool { get }
@@ -38,10 +36,14 @@ public let morseInputTag: Int64 = 0x4D4F_5253  // "MORS"
 public struct DriveInput: InputDriver {
     public init() {}
 
-    public var name: String { "Drive" }
-
     /// Between events, so apps see each one.
     static let gap: Duration = .milliseconds(8)
+
+    /// A pause that a stop doesn't cut short: every button or key pressed is released.
+    /// Stopping is checked before each action starts instead.
+    private static func pause(_ duration: Duration = gap) async {
+        try? await Task.sleep(for: duration)
+    }
 
     private var source: CGEventSource? { CGEventSource(stateID: .hidSystemState) }
 
@@ -57,28 +59,30 @@ public struct DriveInput: InputDriver {
     }
 
     public func click(at point: CGPoint, button: MouseButton, count: Int) async throws {
+        try Task.checkCancellation()
         let (down, up, cg) = Self.types(button)
         try await move(to: point)
-        try await Task.sleep(for: Self.gap)
+        await Self.pause()
         for click in 1...max(1, count) {
             for type in [down, up] {
                 let event = CGEvent(
                     mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: cg)
                 event?.setIntegerValueField(.mouseEventClickState, value: Int64(click))
                 try post(event)
-                try await Task.sleep(for: Self.gap)
+                await Self.pause()
             }
         }
     }
 
     public func drag(from start: CGPoint, to end: CGPoint) async throws {
+        try Task.checkCancellation()
         try await move(to: start)
         try post(
             CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left)
         )
         let steps = 12
         for step in 1...steps {
-            try await Task.sleep(for: .milliseconds(16))
+            await Self.pause(.milliseconds(16))
             let t = Double(step) / Double(steps)
             let point = CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
             try post(
@@ -91,8 +95,9 @@ public struct DriveInput: InputDriver {
     }
 
     public func scroll(at point: CGPoint, dx: Int, dy: Int) async throws {
+        try Task.checkCancellation()
         try await move(to: point)
-        try await Task.sleep(for: Self.gap)
+        await Self.pause()
         // A positive wheel value scrolls up or left.
         try post(
             CGEvent(
@@ -102,6 +107,7 @@ public struct DriveInput: InputDriver {
 
     public func type(_ text: String, pid: Int32?) async throws {
         for piece in Self.pieces(text) {
+            try Task.checkCancellation()
             switch piece {
             case .key(let name): try await press(KeyChord([], name), pid: pid)
             case .text(let chunk):
@@ -111,19 +117,20 @@ public struct DriveInput: InputDriver {
                     event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
                     try post(event)
                 }
-                try await Task.sleep(for: Self.gap)
+                await Self.pause()
             }
         }
     }
 
     public func press(_ chord: KeyChord, pid: Int32?) async throws {
+        try Task.checkCancellation()
         guard let code = KeyCodes.codes[chord.key] else { throw StepRefusal("there's no key named \(chord.key)") }
         let flags = Self.flags(chord.modifiers)
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down)
             event?.flags = flags
             try post(event)
-            try await Task.sleep(for: Self.gap)
+            await Self.pause()
         }
     }
 

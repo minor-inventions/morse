@@ -92,8 +92,9 @@ public enum PlannerPrompt {
                     + "picture reach \(app) only where it's visible.")
         } else if let front = observation.front {
             lines.append(
-                "Working in: \(app), which is not in front (\(front) is): keys, shortcuts and typing "
-                    + "without #N go to \(front). Use #N for \(app)'s controls; some may be hidden behind \(front).")
+                "Working in: \(app), which is not in front (\(front) is): keys, shortcuts and typing are refused "
+                    + "until \(app) is in front, so open \"\(app)\" first to use them. #N reaches \(app)'s controls "
+                    + "without that; some may be hidden behind \(front).")
         } else {
             lines.append("Working in: \(app), in front.")
         }

@@ -22,19 +22,16 @@ extension ScreenReader {
         }
     }
 
-    /// The element at `point` (global points, top left), or nil without Accessibility or when
-    /// nothing answers within 50 ms. Morse's own windows are never read.
-    public static func hit(at point: CGPoint) -> Hit? {
-        guard AXIsProcessTrusted() else { return nil }
-        let desktop = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(desktop, 0.05)
+    /// The element of the app with `pid` at `point` (global points, top left): the app whose
+    /// window gets a click there, even under a window that lets clicks through. Nil without
+    /// Accessibility, for Morse itself, or when nothing answers within 50 ms.
+    public static func hit(at point: CGPoint, pid: Int32) -> Hit? {
+        guard AXIsProcessTrusted(), pid != getpid() else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.05)
         var found: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(desktop, Float(point.x), Float(point.y), &found) == .success,
-            let found
-        else { return nil }
-        var pid: pid_t = 0
-        guard AXUIElementGetPid(found, &pid) == .success, pid != getpid(),
-            let (role, secure) = kind(of: found)
+        guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &found) == .success,
+            let found, let (role, secure) = kind(of: found)
         else { return nil }
         let window = element(found, kAXWindowAttribute).flatMap { string($0, kAXTitleAttribute) } ?? ""
         guard !secure else { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }

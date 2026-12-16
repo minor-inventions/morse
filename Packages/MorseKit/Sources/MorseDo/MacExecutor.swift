@@ -1,24 +1,37 @@
-import ApplicationServices
+import AppKit
 import Foundation
 import MorseContext
 
 /// Carries each command out on this Mac: pointer and keys through `input` (Background or
 /// Drive), `#N` through Accessibility on the very control the planner was told about, and
 /// `open` through `Opener`. Every refusal says why, so the planner can try another way.
+/// Right before input it checks where it lands: never a password manager's or Morse's window,
+/// never keys into a password field, and in Drive mode keys only while the app is in front.
 public struct MacExecutor: CommandExecutor {
     public let input: any InputDriver
     public let opener: Opener
     public let controls: any ControlActing
+    public let windows: any WindowFinder
+    public let targets: any TargetReader
+    /// The app in front, where Drive mode's keys go.
+    public let front: @Sendable () async -> Int32?
     /// Shows a `say` line to the user.
     public let say: @Sendable (String) -> Void
 
     public init(
         input: any InputDriver, opener: Opener = Opener(), controls: any ControlActing = AccessibilityControls(),
+        windows: any WindowFinder = MacWindows(), targets: any TargetReader = MacTargets(),
+        front: @escaping @Sendable () async -> Int32? = {
+            await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        },
         say: @escaping @Sendable (String) -> Void
     ) {
         self.input = input
         self.opener = opener
         self.controls = controls
+        self.windows = windows
+        self.targets = targets
+        self.front = front
         self.say = say
     }
 
@@ -32,42 +45,48 @@ public struct MacExecutor: CommandExecutor {
     public func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
         switch command {
         case .move(let pixel):
-            let point = try Self.point(pixel, observation)
+            let point = try place(pixel, observation)
             try await input.move(to: point)
             return "moved the pointer to \(Self.written(point))"
         case .click(let pixel, let button, let count):
-            let point = try Self.point(pixel, observation)
+            let point = try place(pixel, observation)
             try await input.click(at: point, button: button, count: count)
             return "clicked \(button.rawValue) at \(Self.written(point))" + (count > 1 ? " ×\(count)" : "")
         case .double(let pixel):
-            let point = try Self.point(pixel, observation)
+            let point = try place(pixel, observation)
             try await input.click(at: point, button: .left, count: 2)
             return "double-clicked at \(Self.written(point))"
         case .drag(let from, let to):
-            let start = try Self.point(from, observation)
-            let end = try Self.point(to, observation)
+            let start = try place(from, observation)
+            let end = try place(to, observation)
             try await input.drag(from: start, to: end)
             return "dragged from \(Self.written(start)) to \(Self.written(end))"
         case .scroll(let pixel, let dx, let dy):
-            let point = try Self.point(pixel, observation)
+            let point = try place(pixel, observation)
             try await input.scroll(at: point, dx: dx, dy: dy)
             return "scrolled \(dy) down, \(dx) right at \(Self.written(point))"
         case .type(let text):
-            try await input.type(text, pid: observation.pid)
+            try await input.type(text, pid: try await keys(observation))
             return "typed \(text.count) characters"
         case .press(let chord):
-            try await input.press(chord, pid: observation.pid)
+            try await input.press(chord, pid: try await keys(observation))
             return "pressed \(chord.written)"
         case .pressControl(let number):
             let control = try Self.control(number, observation)
             if try await controls.press(number, in: observation) {
                 return "pressed #\(number)"
             }
-            // Some controls (many web links) don't take AXPress: click their middle instead.
-            try await input.click(at: CGPoint(x: control.frame.midX, y: control.frame.midY), button: .left, count: 1)
+            // Some controls (many web links) don't take AXPress: click their middle instead,
+            // when that's where the app's own window is, not one covering it.
+            let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
+            guard let window = windows.window(at: middle), window.pid == observation.pid, !window.isPrivate else {
+                throw StepRefusal("#\(number) doesn't take a press, and another window covers it")
+            }
+            try await input.click(at: middle, button: .left, count: 1)
             return "clicked #\(number)"
         case .focus(let number):
-            _ = try Self.control(number, observation)
+            let control = try Self.control(number, observation)
+            guard !control.secure else { throw StepRefusal("#\(number) is a password field: the user types those") }
             try await controls.focus(number, in: observation)
             return "focused #\(number)"
         case .typeInto(let number, let text):
@@ -81,10 +100,11 @@ public struct MacExecutor: CommandExecutor {
                 return "set #\(number) to \(text.count) characters"
             }
             try await controls.focus(number, in: observation)
+            let pid = try await keys(observation)
             if let value = control.value, !value.isEmpty {
-                try await input.press(KeyChord([.command], "a"), pid: observation.pid)
+                try await input.press(KeyChord([.command], "a"), pid: pid)
             }
-            try await input.type(text, pid: observation.pid)
+            try await input.type(text, pid: pid)
             return "typed \(text.count) characters into #\(number)"
         case .open(let target):
             return try await opener.open(target)
@@ -98,6 +118,28 @@ public struct MacExecutor: CommandExecutor {
             if let summary { say(summary) }
             return "finished"
         }
+    }
+
+    /// The screen point under `pixel`, refused on a window Morse never acts on.
+    private func place(_ pixel: PixelPoint, _ observation: Observation) throws -> CGPoint {
+        let point = try Self.point(pixel, observation)
+        if windows.window(at: point)?.isPrivate == true {
+            throw StepRefusal("that point is on a password manager or on Morse: the user does that")
+        }
+        return point
+    }
+
+    /// The app keys go to, checked right before they're sent: never into a password field,
+    /// and in Drive mode, where keys go to the app in front, only while that's the app worked in.
+    private func keys(_ observation: Observation) async throws -> Int32 {
+        guard let pid = observation.pid else { throw StepRefusal("no app to send keys to") }
+        if !input.reachesBehind, await front() != pid {
+            throw StepRefusal("in Drive mode keys go to the app in front, and \(observation.app ?? "this app") isn't")
+        }
+        if await targets.focus(pid: pid)?.role == kAXSecureTextFieldSubrole {
+            throw StepRefusal("a password field has focus: the user types those")
+        }
+        return pid
     }
 
     static func point(_ pixel: PixelPoint, _ observation: Observation) throws -> CGPoint {
@@ -152,7 +194,9 @@ public struct AccessibilityControls: ControlActing {
     }
 
     private func handle(_ number: Int, _ observation: Observation) throws -> AXUIElement {
-        guard let control = observation.control(number), let element = observation.handles?.element(number) else {
+        guard let control = observation.control(number), let handles = observation.handles,
+            handles.pid == observation.pid, let element = handles.element(number)
+        else {
             throw StepRefusal("there's no control #\(number)")
         }
         guard let frame = ScreenReader.frame(of: element), Self.same(frame, control.frame) else {

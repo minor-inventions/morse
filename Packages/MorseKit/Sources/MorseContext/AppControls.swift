@@ -44,23 +44,18 @@ public enum AppControls {
     /// Longest label or value passed on, in characters.
     static let longest = 80
 
-    /// The focused window's controls, up to `limit` or until `deadline` passes. Empty without
-    /// Accessibility, for Morse itself, or with no window.
-    public static func read(pid: Int32, limit: Int = 120, deadline: Duration = .milliseconds(400)) -> [AppControl] {
-        read(pid: pid, limit: limit, deadline: deadline, keeping: nil)
+    /// The Accessibility role behind a plain role name, for rules that read roles: a subrole's
+    /// name gives its subrole ("tab" is AXTabButton).
+    package static func role(named name: String) -> String {
+        (subroles.first { $0.value == name } ?? roles.first { $0.value == name })?.key ?? name
     }
 
-    /// The same, keeping each control's Accessibility handle in `handles` for acting on it
-    /// by number later in the turn.
+    /// The focused window's controls, up to `limit` or until `deadline` passes, keeping each
+    /// control's Accessibility handle in `handles` (if given) for acting on it by number later
+    /// in the turn. Empty without Accessibility, for Morse itself, or with no window.
     public static func read(
-        pid: Int32, into handles: Handles, limit: Int = 120, deadline: Duration = .milliseconds(400)
-    )
-        -> [AppControl]
-    {
-        read(pid: pid, limit: limit, deadline: deadline, keeping: handles)
-    }
-
-    private static func read(pid: Int32, limit: Int, deadline: Duration, keeping handles: Handles?) -> [AppControl] {
+        pid: Int32, into handles: Handles? = nil, limit: Int = 120, deadline: Duration = .milliseconds(400)
+    ) -> [AppControl] {
         guard pid != getpid(), let window = ScreenReader.focusedWindow(pid: pid) else { return [] }
         let ends = ContinuousClock.now.advanced(by: deadline)
         var controls: [AppControl] = []
