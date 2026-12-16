@@ -51,15 +51,25 @@ extension AppModel {
         _ = await AVCaptureDevice.requestAccess(for: .audio)
     }
 
-    /// Setup's Open System Settings, and the pill's Allow…. The first time, macOS's own
-    /// dialog: Morse is only in the Accessibility list once it has been shown, so this is
-    /// what puts a switch there to turn on. After that, the page.
-    func openAccessibility() {
-        if !AppDefaults.shared.bool(forKey: Self.askedForAccessibilityKey) {
-            AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
-            if !Inserter.isAllowed(prompt: true) { return }
+    /// Setup's Open Accessibility, and the pill's Allow…. Not allowed yet: forget Morse's own
+    /// row first, since one switched on for a Morse signed differently (a development build)
+    /// keeps saying no however often it's switched. Then macOS's own dialog, which adds a row
+    /// for this build and opens the page. False when it said something else instead.
+    @discardableResult
+    func openAccessibility() -> Bool {
+        AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
+        if Inserter.isAllowed(prompt: false) {
+            NSWorkspace.shared.open(Problem.Fix.accessibility.url!)
+            return true
         }
-        NSWorkspace.shared.open(Problem.Fix.accessibility.url!)
+        if PrivacyEntry.isTranslocated(Bundle.main.bundlePath) {
+            fail(.notInApplications)
+            return false
+        }
+        let forgot = PrivacyEntry.forget(.accessibility, bundleID: Bundle.main.bundleIdentifier)
+        log.notice("accessibility: asking again, old row forgotten: \(forgot, privacy: .public)")
+        _ = Inserter.isAllowed(prompt: true)
+        return true
     }
 
     /// The microphone page, when it was turned off.

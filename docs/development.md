@@ -45,7 +45,10 @@ downloads.
 launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
 your own build, set `DEVELOPMENT_TEAM` in `project.yml` to your team and use a matching
 Apple Development identity. Use the same identity across builds to keep macOS Microphone
-and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily use run
+and Accessibility grants. A downloaded release (Developer ID) and your build (Apple
+Development) share the bundle id but not the signature, so macOS's switch belongs to
+whichever was granted last; the other finds it on but not its own. Allow… clears Morse's
+own entry and asks again (`PrivacyEntry`), which takes the switch from the other copy. Debug builds transcribe 2–4× slower, so for daily use run
 `just install`, which puts a Release build in /Applications.
 
 `just` lists every recipe, and each one's comment in the `justfile` says what it does and
