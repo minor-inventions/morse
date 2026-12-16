@@ -6,7 +6,7 @@ area: [process, release]
 supersedes: [0079]
 extends: [0073]
 related: [0060]
-code: [.github/workflows/checks.yml, scripts/check.sh, scripts/ci-setup.sh, justfile]
+code: [.github/workflows/checks.yml, scripts/check.sh, scripts/ci-setup.sh, scripts/guards.sh, justfile]
 ---
 
 # 80. Pull requests are checked on CI only, in parallel jobs
@@ -40,13 +40,24 @@ hook.
   reviewer sees the change in the diff.
 - **The 400-line limit is a guard.** No Swift file may pass 400 lines (`scripts/guards.sh`,
   rule 8). The ratchet script and its list of exceptions are gone; the list was empty.
+- **Dependencies compile once.** The tests and build jobs cache their build folders
+  (`Packages/MorseKit/.build`; the Debug derived data and package checkouts), keyed by the
+  Xcode version and `Package.resolved` and `project.yml`, so MLX and the other packages
+  compile again only when one of those changes. Pushes to `main` write the caches; pull
+  requests read `main`'s (GitHub keeps a pull request's own cache to that pull request, so a
+  fork can't change what others build with). The SwiftPM cache's build description names the
+  Metal compiler by a path that changes on every runner, so the job deletes it
+  (`*.xcbuilddata`) after restoring; what was built stays.
 - **Signing isn't checked before a merge.** The Debug build's signing is exercised by
   `just run` and `just install`, and the release signing by every beta. `.needsRealMac`
   tests run in `just test` on any Mac, not on CI.
 
 **Consequences.** Pushing is instant and needs no setup (`just setup` is gone), and a Mac
-is never tied up by a check before a push. A change waits for the slower of the tests and
-the build, not both; a docs change waits only for the static job. What GitHub can't run
+is never tied up by a check before a push. Measured on PR #205: with all three jobs at once
+and no cache, a run took 13.3 minutes (tests 12.9, build 10.8, static 1.1). With the caches
+warm it took 6.2 minutes (tests 6.0, of which 3.2 compile our own code and 0.35 run the 1,249
+tests; build 3.7; static 0.9). A docs-only change waits for the static job alone, about a
+minute. The caches take 3.6 GB of GitHub's 10 GB per repository. What GitHub can't run
 (signing with Savi's identity, the 8 `.needsRealMac` tests) is no longer run before a
 merge: a broken entitlement shows up at the next `just run` or beta, a missed speed budget
 at the next local `just test`. If those start reaching `main`, run them on a schedule on a
