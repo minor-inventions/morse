@@ -1,5 +1,6 @@
 """Use an in-memory GitHub substitute. No credentials or network."""
 import base64
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -97,6 +98,114 @@ class Publication(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.run_beta(fail_upload=True)
         self.assertFalse(any("PUT" in call for call in self.calls))
+
+
+BETA = """<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+    <channel><title>Morse</title><item>
+        <title>Morse 0.4.0-beta.221</title>
+        <sparkle:version>221.1</sparkle:version>
+        <sparkle:shortVersionString>0.4.0-beta.221</sparkle:shortVersionString>
+        <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+        <sparkle:channel>beta</sparkle:channel>
+        <enclosure url="https://github.com/minor-inventions/morse-releases/releases/download/v0.4.0-beta.221/Morse.dmg"
+            type="application/octet-stream" sparkle:edSignature="c2ln" length="3"/>
+    </item></channel>
+</rss>
+""".encode()
+
+
+class Stable(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        (self.folder / "Morse.dmg").write_bytes(b"dmg")
+        (self.folder / "appcast.xml").write_bytes(beta.stable_feed(BETA, "0.4.0", "Faster.\n- Fixes <b>paste</b>"))
+        self.env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
+                        GITHUB_REPOSITORY="minor-inventions/morse")
+        self.calls = []
+
+    def test_version_comes_from_the_beta(self):
+        self.assertEqual(beta.beta_fields("0.4.0-beta.221"), ("0.4.0", "221.1"))
+        for name in ["0.4.0", "0.4.0-beta.0", "0.4.0-rc.1", "v0.4.0-beta.1"]:
+            with self.assertRaises(ValueError):
+                beta.beta_fields(name)
+
+    def test_feed_keeps_the_beta_download_and_drops_the_channel(self):
+        xml = beta.validate_stable(self.folder, "0.4.0", "221.1")
+        item = beta.ET.fromstring(xml).find("./channel/item")
+        enclosure = item.find("enclosure")
+        self.assertIsNone(item.find(beta.SPARKLE + "channel"))
+        self.assertEqual(enclosure.get(beta.SPARKLE + "edSignature"), "c2ln")
+        self.assertEqual(enclosure.get("url"),
+                         "https://github.com/minor-inventions/morse-releases/releases/download/v0.4.0/Morse.dmg")
+        self.assertEqual(item.findtext(beta.SPARKLE + "minimumSystemVersion"), "15.0")
+        # Notes are escaped, never markup.
+        self.assertIn("<li>Fixes &lt;b&gt;paste&lt;/b&gt;</li>", item.findtext("description"))
+        self.assertNotIn("<description>", beta.stable_feed(BETA, "0.4.0", "\n").decode())
+
+    def test_feed_for_another_version_or_build_fails(self):
+        for version, build in [("0.4.1", "221.1"), ("0.4.0", "222.1")]:
+            with self.assertRaises(ValueError):
+                beta.validate_stable(self.folder, version, build)
+        (self.folder / "Morse.dmg").write_bytes(b"other dmg")
+        with self.assertRaises(ValueError):
+            beta.validate_stable(self.folder, "0.4.0", "221.1")
+
+    def run_promote(self, published=None, stable="61", release=None, error=b"release not found"):
+        out = self.folder / "appcast.xml"
+        release = release or dict(isDraft=False, isPrerelease=False, assets=[dict(name="Morse.dmg", size=3),
+                                                                          dict(name="appcast.xml", size=9)])
+        def github(*args, payload=None):
+            self.calls.append(args)
+            if args[:3] == ("release", "view", "v0.4.0"):
+                if published is None:
+                    raise subprocess.CalledProcessError(1, "gh", b"", error)
+                return json.dumps(release).encode()
+            if args[:3] == ("release", "download", "v0.4.0"):
+                return out.read_bytes() if published == "same" else published
+            if args[:2] == ("release", "download"):
+                return feed(stable, "")
+            if args[:2] == ("release", "create"):
+                self.assertIn("--latest", args)
+                self.assertNotIn("--prerelease", args)
+                return b""
+            raise AssertionError(args)
+
+        with patch.dict(os.environ, self.env, clear=True):
+            beta.promote(self.folder, "0.4.0", "221.1", "- Faster", github)
+
+    def test_publishes_as_latest(self):
+        self.run_promote()
+        self.assertEqual(self.calls[-1][:3], ("release", "create", "v0.4.0"))
+
+    def test_rerun_after_publishing_changes_nothing(self):
+        # A later run writes another date into its feed; the release is still the same.
+        self.run_promote(published=beta.stable_feed(BETA, "0.4.0", "Other notes"))
+        self.assertFalse(any("create" in call for call in self.calls))
+
+    def test_older_or_conflicting_releases_fail_closed(self):
+        other_build = BETA.replace(b"221.1", b"220.1")
+        other_signature = BETA.replace(b'edSignature="c2ln"', b'edSignature="b3RoZXI="')
+        for published, stable in [(beta.stable_feed(other_build, "0.4.0", ""), "61"),
+                                  (beta.stable_feed(other_signature, "0.4.0", ""), "61"),
+                                  (feed("221.1"), "61"), (None, "221.1"), (None, "230.1")]:
+            with self.assertRaises(ValueError):
+                self.run_promote(published, stable)
+        # Same feed, but the release is missing its DMG, has another one, or isn't final.
+        for release in [dict(isDraft=False, isPrerelease=False, assets=[]),
+                        dict(isDraft=False, isPrerelease=False, assets=[dict(name="Morse.dmg", size=4)]),
+                        dict(isDraft=False, isPrerelease=True, assets=[dict(name="Morse.dmg", size=3)]),
+                        dict(isDraft=True, isPrerelease=False, assets=[dict(name="Morse.dmg", size=3)])]:
+            with self.assertRaises(ValueError):
+                self.run_promote("same", release=release)
+        # A failed read is not an absent release.
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_promote(error=b"HTTP 401: Bad credentials")
+        with patch.dict(self.env, {"GITHUB_EVENT_NAME": "push"}), self.assertRaises(ValueError):
+            self.run_promote()
+        self.assertFalse(any("create" in call for call in self.calls))
 
 
 if __name__ == "__main__":

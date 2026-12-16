@@ -7,7 +7,7 @@ area: [ui, brand]
 supersedes: [0066, 0070]
 extends: [0031, 0061]
 related: [0069]
-code: [App/Mark.swift, App/Look.swift, App/PillView.swift, App/VoiceFace.swift, App/AppIcon.icon, App/Assets.xcassets, scripts/brand.swift, docs/brand/, scripts/dmg/]
+code: [App/Mark.swift, App/Look.swift, App/PillView.swift, App/VoiceFace.swift, App/AppIcon.icon, App/Assets.xcassets, scripts/brand.swift, docs/brand/]
 ---
 
 # 72. Morse uses the companion across its icons

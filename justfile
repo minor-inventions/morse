@@ -24,24 +24,12 @@ check-host-setup host:
 # Build and publish a beta of main now (ADR 0068, 0073): starts the Morse beta workflow on
 # GitHub's free Xcode 27 runner and prints its run's URL. About 20 minutes.
 beta:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    repo=minor-inventions/morse
-    since=$(date -u -v-30S +%Y-%m-%dT%H:%M:%SZ)
-    gh workflow run beta.yml --repo "$repo" --ref main
-    url=
-    for _ in $(seq 15); do
-        url=$(gh run list --repo "$repo" --workflow beta.yml --event workflow_dispatch --limit 1 \
-            --json url,createdAt --jq ".[] | select(.createdAt >= \"$since\") | .url")
-        [[ -n $url ]] && break
-        sleep 2
-    done
-    # No apostrophe inside "${…:-…}": macOS's bash 3.2 reads it as an opening quote.
-    if [[ -n $url ]]; then
-        echo "$url"
-    else
-        echo "Started, but the run is not listed yet: gh run list --repo $repo --workflow beta.yml"
-    fi
+    @scripts/dispatch.sh beta.yml
+
+# Publish a beta, unchanged, as the stable release (ADR 0083): `just stable 0.4.0-beta.264`,
+# with `notes.md` for the update window (one "- " line per change). Prints the run's URL.
+stable beta notes="/dev/null":
+    @notes=$(cat {{quote(notes)}}) && scripts/dispatch.sh stable.yml -f beta={{quote(beta)}} -f notes="$notes"
 
 # Generate Morse.xcodeproj from project.yml
 gen:
@@ -119,12 +107,11 @@ _install-app app *args:
 _install-here *args: _install-build
     scripts/app-lock.sh {{args}} scripts/install-app.sh .build/xcode-release/Build/Products/Release/Morse.app
 
-# A release to hand out: Developer ID signed, notarized, stapled DMG and a signed update
-# feed in .build/release/<version>/. Uploads nothing. `--dry-run` checks the build and
-# packaging without the certificate or keys. `--notes notes.md` adds release notes to the
-# update window (one "- " line per change). Steps: docs/RELEASING.md
-release version *args:
-    scripts/release.sh {{version}} {{args}}
+# Rehearse a beta build on this Mac: the same build, signature checks, DMG and signed feed,
+# with your Apple Development identity and a throwaway update key, in .build/release/<version>/.
+# Not notarized; never hand it out. Real builds run on GitHub (`just beta`, docs/RELEASING.md).
+release-dry-run version="0.4.0-beta.1":
+    scripts/release.sh {{version}} --dry-run
 
 # Redraw the mark: menu bar images, the app icon and docs/brand, all from scripts/brand.swift.
 brand:

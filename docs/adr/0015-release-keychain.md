@@ -1,12 +1,13 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0083]
 date: 2026-12-08
 deciders: [Savi]
 area: [release, process]
 supersedes: []
 extends: [0010]
 related: [0048]
-code: [scripts/release.sh, scripts/release-keychain.sh, docs/RELEASING.md, .agents/skills/release/SKILL.md]
+code: []
 ---
 
 # 15. Release keys live in a keychain of their own that locks itself
