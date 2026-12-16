@@ -5,10 +5,12 @@ import Foundation
 /// `.unsure` for.
 ///
 /// - `risk`: high when the target is a consequential control (by its label, a password
-///   field, or a press in a payment, sign-in or delete window); none for controls that only
-///   show something; otherwise unsure.
+///   field, or a press in a payment, sign-in or delete window); otherwise unsure. Only for
+///   `DecisionQuestion.risk`'s own scale, where high means high.
 /// - `step_done`: yes when the expected effect shows in Accessibility after the action and
 ///   didn't before; otherwise unsure (a screen can lag, so "not yet" is the model's call).
+///
+/// The rules never say an action is safe: a model may still raise anything they leave open.
 /// - Everything else: unsure.
 public struct RulesDecider: Decider {
     public let name = "rules"
@@ -24,9 +26,10 @@ public struct RulesDecider: Decider {
     func value(_ question: DecisionQuestion, _ context: DecisionContext) -> DecisionAnswer.Value {
         switch (question.name, question.kind) {
         case (DecisionQuestion.Name.risk, .score):
-            guard let target = context.target, let level = RiskRules.level(target) else { return .unsure }
-            let top = Double(question.levels.count - 1)
-            return .score(min(Double(level), top), probabilities: [], confidence: nil)
+            guard question.levels == DecisionQuestion.risk.levels, let target = context.target,
+                let level = RiskRules.level(target)
+            else { return .unsure }
+            return .score(Double(level), probabilities: [], confidence: nil)
         case (DecisionQuestion.Name.stepDone, .predicate):
             guard let expected = context.expected, let before = context.before, let after = context.after,
                 StepRules.happened(expected, before: before, after: after)
@@ -40,13 +43,14 @@ public struct RulesDecider: Decider {
 
 /// Risk from the target control alone.
 public enum RiskRules {
-    /// The risk level (`DecisionQuestion.risk`'s index) the rules are sure of, or nil.
+    /// `DecisionQuestion.riskHigh` when the target is consequential, or nil: the rules only
+    /// ever raise a flag. Without the action's kind, a role can't show an action is safe (a
+    /// scroll area also takes Return).
     public static func level(_ target: ControlFacts) -> Int? {
         if consequential(target.label) || secure.contains(target.role) { return DecisionQuestion.riskHigh }
         if presses.contains(target.role), consequential(target.window), !leaving(target.label) {
             return DecisionQuestion.riskHigh
         }
-        if showsOnly.contains(target.role) { return 0 }
         return nil
     }
 
@@ -54,8 +58,6 @@ public enum RiskRules {
     static let secure: Set<String> = ["AXSecureTextField"]
     /// Roles that commit whatever the window is for.
     static let presses: Set<String> = ["AXButton", "AXDefaultButton", "AXMenuItem", "AXLink"]
-    /// Roles that only show something: opening a menu, scrolling, switching a tab.
-    static let showsOnly: Set<String> = ["AXMenuBarItem", "AXScrollBar", "AXScrollArea", "AXTab"]
 
     /// Ways out of a window that never commit it.
     static func leaving(_ label: String) -> Bool {
@@ -97,15 +99,24 @@ public enum RiskRules {
 /// Whether an action's expected effect shows in Accessibility.
 public enum StepRules {
     /// True only when `expected` holds after and didn't before, so the action made it happen.
+    /// Something going away counts only in the same app, with Accessibility still reading it:
+    /// an empty read (a busy app, a window mid-change) isn't the element gone.
     public static func happened(_ expected: Expectation, before: ScreenFacts, after: ScreenFacts) -> Bool {
-        holds(expected, after) && !holds(expected, before)
+        if case .disappears = expected,
+            !same(after.app, before.app) || (after.elements.isEmpty && after.focused == nil)
+        {
+            return false
+        }
+        return holds(expected, after) && !holds(expected, before)
     }
 
     static func holds(_ expected: Expectation, _ screen: ScreenFacts) -> Bool {
         let all = screen.elements + (screen.focused.map { [$0] } ?? [])
         switch expected {
         case .value(let label, let value):
-            return all.contains { same($0.label, label) && same($0.value ?? "", value) }
+            return all.contains { element in
+                same(element.label, label) && element.value.map { same($0, value) } == true
+            }
         case .focused(let label):
             return screen.focused.map { same($0.label, label) } ?? false
         case .window(let title):

@@ -89,7 +89,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 if pick == .openAI { await window.snapshotScrollToBottom() }
                 save(window, to: folder.appendingPathComponent("settings-assistant-\(name).png"))
             }
-            AppDefaults.shared.removeObject(forKey: "assistantActions")
+            for key in ["assistantActions", "decisionModel"] { AppDefaults.shared.removeObject(forKey: key) }
             model.assistant.cloud = cloud
             (model.assistant.brain, model.assistant.voice) = (brain, voice)
 

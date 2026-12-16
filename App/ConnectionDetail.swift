@@ -20,8 +20,13 @@ struct ConnectionDetail: View {
     private var saved: Bool { settings.hasKey(item) }
     private var uses: [String] {
         if item == .exa && model.assistantMayAct && saved { return ["Web search"] }
+        return settings.usedFor(item) + decisionUse
+    }
+    /// Everything this key's replacement or removal would change.
+    private var keyUses: [String] { settings.usingSameKey(as: item) + decisionUse }
+    private var decisionUse: [String] {
         let decisions = DecisionModel.saved(in: AppDefaults.shared).provider.map(ProviderItem.api)
-        return settings.usedFor(item) + (model.assistantMayAct && decisions == item ? ["Decision model"] : [])
+        return model.assistantMayAct && decisions == item ? ["Decision model"] : []
     }
     private var attribution: String {
         uses.isEmpty ? "No assignments. Available for \(item.purpose)." : uses.joined(separator: ", ")
@@ -86,7 +91,7 @@ struct ConnectionDetail: View {
     }
 
     private func consequences(_ change: Change) -> String {
-        let affected = change == .replace || change == .remove ? settings.usingSameKey(as: item) : uses
+        let affected = change == .replace || change == .remove ? keyUses : uses
         let scope = affected.isEmpty ? "" : "Affects " + affected.joined(separator: ", ") + ". "
         switch change {
         case .server:
@@ -128,7 +133,7 @@ struct ConnectionDetail: View {
             SecureField("API key", text: $key, prompt: Text(saved ? "Paste a replacement key" : "Paste your key"))
             HStack {
                 Button(saved ? "Replace key…" : "Save key") {
-                    if saved || !settings.usingSameKey(as: item).isEmpty {
+                    if saved || !keyUses.isEmpty {
                         confirm = .replace
                     } else {
                         changeConnection(.replace)

@@ -327,13 +327,14 @@ passed yet, so actions are off unless you turn on the hidden switch
 or type into another app.
 
 **Decision model.** With actions switched on, Settings → Assistant also has **Decision model**
-(None or OpenAI). While Morse acts it asks itself quick checks: was that said to me, which
-thing did "this" mean, did the last step work, is the next one risky, has the plan gone stale.
-Its own rules answer first, from what Accessibility shows; a label like Send, Delete, Buy or
-a password field is always risky, and no model can clear that. A check the rules can't settle
-goes to the decision model, if you picked one, using the OpenAI API key saved under
-Providers. With None, or when the model refuses, times out or answers badly, Morse asks you.
-`just decide-eval` scores both on a labelled set (`evals/decisions/`).
+(None or OpenAI). Nothing uses it yet: it's for the computer-use agent being rebuilt, which
+will ask itself quick checks as it acts: was that said to me, which thing did "this" mean, did
+the last step work, is the next one risky, has the plan gone stale. Morse's own rules answer
+first, from what Accessibility shows; a label like Send, Delete or Buy, or a password field, is
+always risky, and no model can clear that. A check the rules can't settle goes to the decision
+model, if you picked one, using the OpenAI API key saved under Providers. With None, or when
+the model refuses, takes over 3 seconds or answers badly, Morse asks you. `just decide-eval`
+scores the rules and the model on a labelled set (`evals/decisions/`).
 
 ## Control Mac
 
@@ -518,10 +519,11 @@ It goes online for these, and nothing else:
 - A web search to Exa, only with actions switched on (the hidden switch above) and your Exa
   key: just the query the brain wrote, never the screen, your voice or the conversation.
 - With **Decision model** set to OpenAI (Settings → Assistant, only with actions switched on)
-  and your OpenAI API key: while a check runs, the step's text, the check's question, any
-  structured state the step carries and the window's picture go to OpenAI's Decisions API. Only
-  for checks Morse's own rules couldn't settle; nothing is kept on the Mac. None is the default,
-  and then nothing goes.
+  and your OpenAI API key, once the agent that uses it ships (nothing calls it yet): for each
+  check Morse's own rules couldn't settle, the step's text, the check's question and its
+  choices (which can be labels on screen), any structured state the step carries and the
+  window's picture go to OpenAI's Decisions API, while the check runs. Nothing of it is kept
+  on the Mac. None is the default, and then nothing goes.
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,
   nothing you said, no settings. Beta checks go to `raw.githubusercontent.com` with the same

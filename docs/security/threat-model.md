@@ -613,15 +613,17 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   same prompt-injection case as the screen: the worst is a wrong answer or a wrong action
   from the three harmless ones. Logs keep a result count only. With no key, the query opens
   in the user's browser instead.
-- *Decision model*. With actions on and Settings → Assistant → Decision model set to OpenAI,
-  a check the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, the
-  question, any JSON state the caller adds and the window's picture to
-  `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and the
-  assistant share). Same no-redirect, no-cookie connection, made only in `MorseModels`
+- *Decision model*. Not called by the app yet (only `just decide-eval`); this is what it does
+  once the rebuilt agent uses it. With actions on and Settings → Assistant → Decision model set
+  to OpenAI, a check the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's
+  text, the question and its choices, any JSON state the caller adds and the window's picture
+  to `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
+  the assistant share). Same no-redirect, no-cookie connection, made only in `MorseModels`
   (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
   answer, so the combinator (`MorseDecide/Decisions.swift`) never sends a question the rules
-  answered: a risk the rules flag can't be cleared, and a refusal, a timeout (3 s) or a reply
-  that doesn't fit leaves the check unanswered, which asks the user.
+  answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be
+  cleared, and a refusal, a timeout (3 s), or a reply that doesn't fit the question (checked
+  for every backend) leaves the check unanswered, which asks the user.
 - *The canvas*. With a cloud brain, the answer may carry an HTML page that Morse
   shows in a panel. A hostile page (from a hijacked provider, or prompt injection from the
   screen) could try to load something to leak what's on it, run script, or look like a

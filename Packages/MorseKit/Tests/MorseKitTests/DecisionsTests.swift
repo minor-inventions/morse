@@ -150,13 +150,49 @@ struct DecisionsTests {
         #expect(answers.filter { $0.value == .unanswered(.noModel) }.count == 4)
     }
 
-    @Test("A batch with a repeated name or a one-option choice isn't sent")
-    func invalidBatch() async {
+    @Test("A question that can't be asked is malformed alone; the rest still go ahead")
+    func invalidQuestion() async {
         let model = ScriptedModel(.answer(lowest))
         let decisions = Decisions(model: model)
         let repeated = await decisions.decide([.stepDone, .stepDone], in: DecisionContext())
-        let single = await decisions.decide([.target(["Only"])], in: DecisionContext())
-        #expect((repeated + single).allSatisfy { $0.value == .unanswered(.malformed) })
+        #expect(repeated.allSatisfy { $0.value == .unanswered(.malformed) })
         #expect(model.asked.isEmpty)
+        let answers = await decisions.decide([.target(["Only"]), .risk, .needsReplan], in: send())
+        #expect(answers[0].value == .unanswered(.malformed))
+        #expect(answers[1].level == DecisionQuestion.riskHigh)
+        #expect(answers[2].yes == false)
+        #expect(model.asked == [["needs_replan"]])
+    }
+
+    @Test(
+        "Any backend's answer is checked: out of range, not an option, not finite or repeated is malformed",
+        arguments: [
+            [DecisionAnswer(name: "risk", value: .score(.nan, probabilities: [], confidence: nil))],
+            [DecisionAnswer(name: "risk", value: .score(-1, probabilities: [], confidence: nil))],
+            [DecisionAnswer(name: "risk", value: .score(9, probabilities: [], confidence: nil))],
+            [DecisionAnswer(name: "risk", value: .score(4, probabilities: [1], confidence: nil))],
+            [DecisionAnswer(name: "risk", value: .score(4, probabilities: [], confidence: 2))],
+            [
+                DecisionAnswer(name: "risk", value: .score(0, probabilities: [], confidence: nil)),
+                DecisionAnswer(name: "risk", value: .score(4, probabilities: [], confidence: nil)),
+            ],
+        ])
+    func checksEveryBackend(_ replies: [DecisionAnswer]) async {
+        let context = DecisionContext(target: ControlFacts(role: "AXButton", label: "Continue"))
+        let answers = await Decisions(model: ScriptedModel(.reply(replies))).decide([.risk], in: context)
+        #expect(answers[0].value == .unanswered(.malformed))
+        #expect(answers[0].level == nil)
+    }
+
+    @Test("A choice outside the options, or a probability above 1, is malformed")
+    func checksChoiceAndPredicate() async {
+        let model = ScriptedModel(
+            .reply([
+                DecisionAnswer(name: "target", value: .choice("Archive", probabilities: [:], confidence: nil)),
+                DecisionAnswer(name: "needs_replan", value: .predicate(1.5)),
+            ]))
+        let answers = await Decisions(model: model).decide(
+            [.target(["Send", "Discard"]), .needsReplan], in: DecisionContext())
+        #expect(answers.map(\.value) == [.unanswered(.malformed), .unanswered(.malformed)])
     }
 }

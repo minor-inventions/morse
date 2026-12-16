@@ -65,7 +65,29 @@ public struct DecisionAnswer: Sendable, Equatable {
 
     /// A score's nearest level index, or nil.
     public var level: Int? {
-        if case .score(let score, _, _) = value { return Int(score.rounded()) }
+        if case .score(let score, _, _) = value, score.isFinite { return Int(score.rounded()) }
         return nil
+    }
+
+    /// Whether this is a real answer `question` allows: its kind, probabilities in 0...1, one of
+    /// its options, a score on its scale, every number finite. The combinator holds every
+    /// backend to this, so no backend's reply can slip past the gate.
+    func fits(_ question: DecisionQuestion) -> Bool {
+        func unit(_ p: Double) -> Bool { p.isFinite && (0...1).contains(p) }
+        func unitOrNone(_ p: Double?) -> Bool { p.map(unit) ?? true }
+        switch (value, question.kind) {
+        case (.predicate(let p), .predicate):
+            return unit(p)
+        case (.choice(let option, let probabilities, let confidence), .choice):
+            return question.options.contains(option) && unitOrNone(confidence)
+                && probabilities.allSatisfy { question.options.contains($0.key) && unit($0.value) }
+        case (.score(let score, let probabilities, let confidence), .score):
+            let top = Double(question.levels.count - 1)
+            return score.isFinite && (0...top).contains(score) && unitOrNone(confidence)
+                && (probabilities.isEmpty || probabilities.count == question.levels.count)
+                && probabilities.allSatisfy(unit)
+        default:
+            return false
+        }
     }
 }

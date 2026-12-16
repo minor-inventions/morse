@@ -33,9 +33,9 @@ struct DecisionModelSection: View {
     private var note: String {
         switch choice {
         case .off:
-            "When Morse’s own rules can’t tell whether a step is risky or worked, it asks you."
+            "Not used yet. When Morse acts and its own rules can’t tell whether a step is risky or worked, it will ask you."
         case .openAI:
-            "When Morse’s own rules can’t tell whether a step is risky or worked, the question, the window’s picture and the step go to OpenAI. A risk the rules flag always asks you."
+            "Not used yet. When Morse acts and its own rules can’t tell whether a step is risky or worked, the question, the window’s picture and the step will go to OpenAI. A risk the rules flag always asks you."
         }
     }
 }

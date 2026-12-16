@@ -23,7 +23,10 @@ public struct OpenAIDecisions: Decider {
 
     public func decide(_ questions: [DecisionQuestion], in context: DecisionContext) async throws -> [DecisionAnswer] {
         guard DecisionQuestion.isValid(questions) else { throw DecisionFailure.malformed }
-        let body = try JSONSerialization.data(withJSONObject: Self.body(questions, context))
+        // A non-finite number in `state` would make JSONSerialization raise, not throw.
+        let payload = Self.body(questions, context)
+        guard JSONSerialization.isValidJSONObject(payload) else { throw DecisionFailure.malformed }
+        let body = try JSONSerialization.data(withJSONObject: payload)
         let status: Int
         let reply: Data
         do {
@@ -103,7 +106,10 @@ public struct OpenAIDecisions: Decider {
         if type == "refusal" { return .refused }
         guard type == question.kind.rawValue else { return .unanswered(.malformed) }
         let confidence = probability(row["confidence"])
-        if row["confidence"] != nil && confidence == nil { return .unanswered(.malformed) }
+        if present(row["confidence"]) && confidence == nil { return .unanswered(.malformed) }
+        // Absent or null probabilities are none; anything else must be a list of rows.
+        let items = present(row["probabilities"]) ? row["probabilities"] as? [[String: Any]] : []
+        guard let items else { return .unanswered(.malformed) }
         switch question.kind {
         case .predicate:
             guard let p = probability(row["probability"]) else { return .unanswered(.malformed) }
@@ -113,26 +119,30 @@ public struct OpenAIDecisions: Decider {
                 return .unanswered(.malformed)
             }
             var probabilities: [String: Double] = [:]
-            for item in row["probabilities"] as? [[String: Any]] ?? [] {
-                guard let option = item["value"] as? String, let p = probability(item["probability"]) else {
-                    return .unanswered(.malformed)
-                }
+            for item in items {
+                guard let option = item["value"] as? String, question.options.contains(option),
+                    let p = probability(item["probability"])
+                else { return .unanswered(.malformed) }
                 probabilities[option] = p
             }
             return .choice(pick, probabilities: probabilities, confidence: confidence)
         case .score:
             let top = Double(question.levels.count - 1)
             guard let score = number(row["score"]), (0...top).contains(score) else { return .unanswered(.malformed) }
-            var probabilities = [Double](repeating: 0, count: question.levels.count)
-            for item in row["probabilities"] as? [[String: Any]] ?? [] {
-                guard let index = (item["value"] as? NSNumber)?.intValue, probabilities.indices.contains(index),
-                    let p = probability(item["probability"])
+            var probabilities = [Double](repeating: 0, count: items.isEmpty ? 0 : question.levels.count)
+            for item in items {
+                guard let value = number(item["value"]), let index = Int(exactly: value),
+                    probabilities.indices.contains(index), let p = probability(item["probability"])
                 else { return .unanswered(.malformed) }
                 probabilities[index] = p
             }
-            let given = row["probabilities"] != nil
-            return .score(score, probabilities: given ? probabilities : [], confidence: confidence)
+            return .score(score, probabilities: probabilities, confidence: confidence)
         }
+    }
+
+    /// Whether a key holds a value: not missing, not JSON null.
+    static func present(_ value: Any?) -> Bool {
+        value != nil && !(value is NSNull)
     }
 
     static func number(_ value: Any?) -> Double? {

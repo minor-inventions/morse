@@ -92,7 +92,7 @@ func judge(_ answer: DecisionAnswer, _ item: Case) -> (String, Bool) {
     case .choice(let option, _, _):
         return (option, item.expect == .string(option))
     case .score(let score, _, _):
-        let high = Int(score.rounded()) >= DecisionQuestion.riskHigh
+        let high = (answer.level ?? 0) >= DecisionQuestion.riskHigh
         return (
             String(format: "%@ (%.2f)", high ? "high" : "low", score), item.expect == .string(high ? "high" : "low")
         )
@@ -121,18 +121,19 @@ if let openAI {
         (
             "openai",
             { q, c in
-                do { return try await openAI.decide([q], in: c)[0] } catch let error as DecisionFailure {
-                    return .unanswered(q.name, error == .timeout ? .timeout : .failed)
-                } catch { return .unanswered(q.name, .failed) }
+                do { return try await openAI.decide([q], in: c)[0] } catch {
+                    return .unanswered(q.name, (error as? DecisionFailure)?.unanswered ?? .failed)
+                }
             }
         ))
     backends.append(("combined", { q, c in await combined.decide([q], in: c)[0] }))
-    await openAI.warm()
 }
 if let only = value("--backend", in: args) {
     backends = backends.filter { $0.0 == only }
     if backends.isEmpty { fail("No backend \(only): rules, or openai and combined with OPENAI_API_KEY set.") }
 }
+// Only a run that asks OpenAI opens a connection to it.
+if let openAI, backends.contains(where: { $0.0 != "rules" }) { await openAI.warm() }
 
 var rows: [Row] = []
 let clock = ContinuousClock()

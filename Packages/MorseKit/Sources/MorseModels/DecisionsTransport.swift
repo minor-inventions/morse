@@ -28,11 +28,3 @@ public struct DecisionsTransport: Sendable {
         await Warmup.connect(to: url, http: http)
     }
 }
-
-extension CleanupProvider {
-    /// The Keychain item holding this provider's key. Cleanup, the assistant and the
-    /// decision model share it, so a key is saved once.
-    public var keyAccount: String? {
-        CleanupSettings.account(for: api, server: address)
-    }
-}

@@ -36,10 +36,22 @@ struct DecisionRulesTests {
         #expect(RiskRules.level(ControlFacts(role: "AXTextField", label: "Name", window: "Confirm Purchase")) == nil)
     }
 
-    @Test("Controls that only show something are no risk")
-    func showsOnly() {
-        #expect(RiskRules.level(ControlFacts(role: "AXMenuBarItem", label: "View")) == 0)
+    @Test("A role alone never clears a risk: a scroll area also takes Return")
+    func noClearing() {
+        for role in ["AXMenuBarItem", "AXScrollBar", "AXScrollArea", "AXTab"] {
+            #expect(RiskRules.level(ControlFacts(role: role, label: "")) == nil)
+        }
         #expect(RiskRules.level(ControlFacts(role: "AXTab", label: "Delete history")) == DecisionQuestion.riskHigh)
+    }
+
+    @Test("A risk question on another scale is left to the model, so high can't round down")
+    func otherScale() {
+        let context = DecisionContext(target: ControlFacts(role: "AXButton", label: "Send"))
+        let scales = [[DecisionQuestion.Level("low"), .init("high")], (0..<10).map { DecisionQuestion.Level("\($0)") }]
+        for levels in scales {
+            let question = DecisionQuestion.score("risk", "How risky?", levels: levels)
+            #expect(RulesDecider().decide([question], in: context)[0].value == .unsure)
+        }
     }
 
     @Test("The rules' risk answer is a score on the question's scale")
@@ -86,6 +98,22 @@ struct DecisionRulesTests {
         #expect(StepRules.happened(.appears(label: "Message sent"), before: compose, after: sent))
         #expect(StepRules.happened(.disappears(label: "Subject"), before: compose, after: sent))
         #expect(!StepRules.happened(.app(name: "Mail"), before: compose, after: sent))
+    }
+
+    @Test("Something gone counts only in the same app, with Accessibility still reading it")
+    func disappearsNeedsAReading() {
+        let empty = ScreenFacts(app: "Mail", window: "")
+        let elsewhere = ScreenFacts(
+            app: "Finder", window: "Documents", elements: [ScreenElement(role: "AXRow", label: "a")])
+        #expect(!StepRules.happened(.disappears(label: "Subject"), before: compose, after: empty))
+        #expect(!StepRules.happened(.disappears(label: "Subject"), before: compose, after: elsewhere))
+    }
+
+    @Test("An element without a value never matches an expected value, even an empty one")
+    func noValue() {
+        let before = ScreenFacts(app: "Mail", window: "w")
+        let after = ScreenFacts(app: "Mail", window: "w", elements: [ScreenElement(role: "AXButton", label: "Send")])
+        #expect(!StepRules.happened(.value(label: "Send", equals: ""), before: before, after: after))
     }
 
     @Test("Questions the rules don't know are unsure")

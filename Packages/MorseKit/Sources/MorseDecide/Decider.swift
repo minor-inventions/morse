@@ -24,7 +24,8 @@ public enum DecisionFailure: Error, Equatable, Sendable {
     case busy
     case failed
 
-    var unanswered: DecisionAnswer.Unanswered {
+    /// How the questions it took down read: unanswered, for this reason.
+    public var unanswered: DecisionAnswer.Unanswered {
         switch self {
         case .timeout: .timeout
         case .malformed: .malformed

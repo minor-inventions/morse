@@ -138,6 +138,46 @@ struct OpenAIDecisionsTests {
         await #expect(throws: DecisionFailure.timeout) { try await decider.decide(questions, in: context) }
     }
 
+    @Test("A state that isn't valid JSON (not finite) is malformed, never sent and never a crash")
+    func nonFiniteState() async {
+        let http = ProviderTestHTTP { _ in
+            Issue.record("Sent a request with an invalid state")
+            return (200, "{}")
+        }
+        let decider = OpenAIDecisions(key: "k", transport: DecisionsTransport(http: http))
+        for number in [Double.nan, .infinity] {
+            let bad = DecisionContext(state: .object(["ratio": .number(number)]))
+            await #expect(throws: DecisionFailure.malformed) { try await decider.decide(questions, in: bad) }
+        }
+    }
+
+    @Test(
+        "Probabilities must be a list of rows over the question's options or levels",
+        arguments: [
+            #"{"type": "choice", "name": "pick", "choice": "Send", "probabilities": 3}"#,
+            #"{"type": "choice", "name": "pick", "choice": "Send", "probabilities": [{"value": "X", "probability": 1}]}"#,
+            #"{"type": "score", "name": "risk", "score": 1, "probabilities": "bad"}"#,
+            #"{"type": "score", "name": "risk", "score": 1, "probabilities": [{"value": true, "probability": 1}]}"#,
+            #"{"type": "score", "name": "risk", "score": 1, "probabilities": [{"value": 0.9, "probability": 1}]}"#,
+            #"{"type": "score", "name": "risk", "score": 1, "probabilities": [{"value": 2, "probability": 1}]}"#,
+        ])
+    func malformedProbabilities(_ row: String) throws {
+        let reply = try #require(
+            JSONSerialization.jsonObject(with: Data(#"{"answers": [\#(row)]}"#.utf8)) as? [String: Any])
+        let question = row.contains("choice") ? questions[1] : questions[2]
+        #expect(OpenAIDecisions.answers([question], reply, source: "")[0].value == .unanswered(.malformed))
+    }
+
+    @Test("Null probabilities and confidence read as none given")
+    func nullProbabilities() throws {
+        let row = #"{"type": "score", "name": "risk", "score": 1, "probabilities": null, "confidence": null}"#
+        let reply = try #require(
+            JSONSerialization.jsonObject(with: Data(#"{"answers": [\#(row)]}"#.utf8)) as? [String: Any])
+        #expect(
+            OpenAIDecisions.answers([questions[2]], reply, source: "")[0].value
+                == .score(1, probabilities: [], confidence: nil))
+    }
+
     @Test("The setting asks OpenAI only with the shared OpenAI key saved")
     func setting() throws {
         let keys = ProviderTestKeys()

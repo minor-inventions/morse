@@ -24,12 +24,16 @@ public struct Decisions: Sendable {
         self.clock = clock
     }
 
-    /// One answer per question, in order. Never throws.
+    /// One answer per question, in order. Never throws. A question that can't be asked (a
+    /// one-option choice, a repeated name) is unanswered on its own; the rest still go ahead.
     public func decide(_ questions: [DecisionQuestion], in context: DecisionContext) async -> [DecisionAnswer] {
-        guard DecisionQuestion.isValid(questions) else {
-            return questions.map { .unanswered($0.name, .malformed) }
+        let names = questions.map(\.name)
+        var answers = questions.map { question in
+            guard question.isValid, names.filter({ $0 == question.name }).count == 1 else {
+                return DecisionAnswer.unanswered(question.name, .malformed)
+            }
+            return rules.decide([question], in: context)[0]
         }
-        var answers = rules.decide(questions, in: context)
         let open = answers.indices.filter { answers[$0].value == .unsure }
         guard !open.isEmpty else { return answers }
         guard let model else {
@@ -46,7 +50,8 @@ public struct Decisions: Sendable {
             return answers
         }
         for (index, question) in zip(open, asked) {
-            answers[index] = Self.checked(replies.first { $0.name == question.name }, for: question, from: model.name)
+            let matches = replies.filter { $0.name == question.name }
+            answers[index] = Self.checked(matches.count == 1 ? matches[0] : nil, for: question, from: model.name)
         }
         return answers
     }
@@ -55,17 +60,18 @@ public struct Decisions: Sendable {
         await model?.warm()
     }
 
-    /// A model's reply, only if it's a real answer of the question's kind. `.unsure` from a
-    /// model means nothing, and an answer with no name match is missing.
+    /// A model's reply, only if it fits the question (`DecisionAnswer.fits`), or a refusal or
+    /// failure, which stay unanswered. A missing or repeated reply, `.unsure`, or anything
+    /// out of range is malformed.
     static func checked(
         _ reply: DecisionAnswer?, for question: DecisionQuestion, from source: String
     ) -> DecisionAnswer {
         guard let reply else { return .unanswered(question.name, .malformed, source: source) }
-        switch (reply.value, question.kind) {
-        case (.predicate, .predicate), (.choice, .choice), (.score, .score), (.refused, _), (.unanswered, _):
-            return reply
-        default:
-            return .unanswered(question.name, .malformed, source: source)
+        switch reply.value {
+        case .refused, .unanswered: return reply
+        case .unsure: return .unanswered(question.name, .malformed, source: source)
+        case .predicate, .choice, .score:
+            return reply.fits(question) ? reply : .unanswered(question.name, .malformed, source: source)
         }
     }
 
