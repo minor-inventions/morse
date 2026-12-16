@@ -6,8 +6,8 @@ second Mac, they can run there instead: the **check host** (the name is older th
 use; checks themselves run on GitHub, ADR 0080).
 
 The host is this Mac's own setting, never committed: `MORSE_CHECK_HOST` in the environment,
-else `~/.config/morse/check.env`, which `just check-host-setup` writes. If there's no host,
-or it doesn't answer, the recipes run here and say so in one line. Nothing goes anywhere
+else `~/.config/morse/check.env`, which `just check-host-setup` writes. With no host they run
+here; if the host doesn't answer, they run here and say so in one line. Nothing goes anywhere
 but your own Mac, over SSH.
 
 ## Setting one up

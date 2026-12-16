@@ -43,9 +43,9 @@ hook.
 - **Dependencies compile once.** The tests and build jobs cache their build folders
   (`Packages/MorseKit/.build`; the Debug derived data and package checkouts), keyed by the
   Xcode version and `Package.resolved` and `project.yml`, so MLX and the other packages
-  compile again only when one of those changes. Pushes to `main` write the caches; pull
-  requests read `main`'s (GitHub keeps a pull request's own cache to that pull request, so a
-  fork can't change what others build with). The SwiftPM cache's build description names the
+  compile again only when one of those changes. A pull request reads `main`'s cache, or saves
+  its own when the key is new (one that changes the pins); GitHub keeps that one to the pull
+  request, so a fork can't change what others build with. The SwiftPM cache's build description names the
   Metal compiler by a path that changes on every runner, so the job deletes it
   (`*.xcbuilddata`) after restoring; what was built stays.
 - **Signing isn't checked before a merge.** The Debug build's signing is exercised by

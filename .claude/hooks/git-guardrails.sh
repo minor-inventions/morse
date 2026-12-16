@@ -36,8 +36,10 @@ while IFS= read -r part; do
   [[ $g =~ (^|[[:space:]])git[[:space:]]+branch([[:space:]].*)?[[:space:]](-D|-[a-zA-Z]*D[a-zA-Z]*|--delete[[:space:]].*--force|--force[[:space:]].*--delete)([[:space:]]|$) ]] && block "git branch -D force-deletes a branch"
 
   # The release keychain is Savi's alone (docs/RELEASING.md).
-  [[ $part =~ (^|[[:space:]])security[[:space:]]+(unlock-keychain|export|dump-keychain)([[:space:]]|$) ]] && block "only Savi unlocks or exports a keychain"
-  [[ $part =~ (^|[[:space:]])security[[:space:]]+find-[a-z]+-password([[:space:]].*)?[[:space:]]-w([[:space:]]|$) ]] && block "only Savi reads a password from a keychain"
+  # Only as the command itself (maybe by path or after sudo/env), not words in a message.
+  sec='^((sudo|env)[[:space:]]+)?([^[:space:]]*/)?security[[:space:]]+'
+  [[ $part =~ ${sec}(unlock-keychain|export|dump-keychain)([[:space:]]|$) ]] && block "only Savi unlocks or exports a keychain"
+  [[ $part =~ ${sec}find-[a-z]+-password([[:space:]].*)?[[:space:]]-[a-zA-Z]*w[a-zA-Z]*([[:space:]]|$) ]] && block "only Savi reads a password from a keychain"
 
   # rm -rf (any flag order) aimed at the repo root.
   if [[ $part =~ (^|[[:space:]])rm[[:space:]] ]] && [[ $part =~ [[:space:]]-[a-zA-Z]*[rR] || $part =~ --recursive ]]; then
@@ -45,7 +47,7 @@ while IFS= read -r part; do
       case "$t" in rm|-*) continue ;; esac
       t=${t%\"}; t=${t#\"}; t=${t%\'}; t=${t#\'}
       case "$t" in
-        .|./|..|../|/|'~'|'~/'|'*'|'$CLAUDE_PROJECT_DIR'|'${CLAUDE_PROJECT_DIR}'|'$CLAUDE_PROJECT_DIR/')
+        .|./|..|../|/|'~'|'~/'|'*'|'$CLAUDE_PROJECT_DIR'|'${CLAUDE_PROJECT_DIR}'|'$CLAUDE_PROJECT_DIR/'|"$HOME/morse"|"$HOME/morse/"|'$HOME/morse'|'$HOME/morse/'|'~/morse'|'~/morse/')
           block "rm -rf of the repo root is not allowed" ;;
       esac
       if [ -n "$root" ]; then

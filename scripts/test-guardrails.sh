@@ -30,7 +30,12 @@ expect 2 "rm -rf of the repo root" "rm -rf ."
 expect 2 "rm -rf of the repo root by path" "rm -rf $repo"
 expect 2 "unlock a keychain" "security unlock-keychain morse-release.keychain-db"
 expect 2 "read a keychain password" "security find-generic-password -s x -w"
+expect 2 "unlock a keychain by path" "/usr/bin/security unlock-keychain x"
+expect 2 "read a keychain password with -gw" "security find-generic-password -s x -gw"
 expect 0 "list keychains" "security list-keychains"
+expect 0 "a commit message that mentions it" "git commit -m 'Block security unlock-keychain in the hook'"
+expect 2 "rm -rf of the main checkout" 'rm -rf ~/morse'
+expect 2 "rm -rf of the main checkout by HOME" 'rm -rf "$HOME/morse"'
 
 ((fails)) && exit 1
 echo "guardrails: $cases cases pass"

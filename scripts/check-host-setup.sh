@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# `just check-host-setup <host>`: checks another Mac of yours can run `just check` for this
-# one, then saves it as this Mac's check host (~/.config/morse/check.env). For anything
+# `just check-host-setup <host>`: checks another Mac of yours can build and run the app for
+# this one (`just run`, `install`, `snapshots`, `live-test`), then saves it as this Mac's check host (~/.config/morse/check.env). For anything
 # missing it prints what to do on that Mac. It never handles keys or passwords: SSH signs
 # in with your key, and a keychain that needs a password is left to you.
 # `just check-host-setup off` stops using a check host. Guide: docs/check-host.md
@@ -12,7 +12,7 @@ config="$config_dir/check.env"
 
 if [[ $host == off ]]; then
     rm -f "$config"
-    echo "No check host: just check runs on this Mac at background priority."
+    echo "No check host: just run, install, snapshots and live-test run on this Mac."
     exit 0
 fi
 

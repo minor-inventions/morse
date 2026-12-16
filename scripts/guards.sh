@@ -239,7 +239,8 @@ size=$(wc -c <AGENTS.md | tr -d ' ')
 ((size > 3000)) && bad+="AGENTS.md: $size bytes, over 3000"$'\n'
 for f in .agents/skills/*/SKILL.md; do
     [[ -f $f ]] || continue
-    grep -qx 'disable-model-invocation: true' "$f" || bad+="$f: no disable-model-invocation: true"$'\n'
+    awk 'NR == 1 && $0 != "---" { exit 1 } NR > 1 && $0 == "---" { exit 1 } $0 == "disable-model-invocation: true" { found = 1; exit 0 } END { exit !found }' "$f" ||
+        bad+="$f: no disable-model-invocation: true in its frontmatter"$'\n'
 done
 while IFS= read -r hit; do
     file=${hit%%:*} path=${hit#*:}
@@ -258,6 +259,8 @@ if base=$(git merge-base origin/main HEAD 2>/dev/null); then
     bad=$(git log --format='%h %s%n%b' "$base..HEAD" | grep -i '^co-authored-by:' || true)
     [[ -n "$bad" ]] && fail "a commit carries a Co-Authored-By trailer." \
         "reword the commit without it (git commit --amend, or git rebase for older ones)." "$bad"
+else
+    echo "guards: no origin/main to compare with, so commit trailers weren't checked (git fetch origin)"
 fi
 
 ((failures)) && exit 1
