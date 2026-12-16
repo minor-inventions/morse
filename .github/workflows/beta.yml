@@ -122,6 +122,7 @@ jobs:
           path: ${{ runner.temp }}/unsigned.tar
           retention-days: 3
           compression-level: 1
+          overwrite: true
 
       # What the cache keeps: third-party packages only. Everything of ours is named Morse*
       # (the app, MorseKit's modules and bundles), so a feature or resource we remove can't

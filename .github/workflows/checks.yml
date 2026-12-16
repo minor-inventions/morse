@@ -25,6 +25,7 @@ jobs:
     permissions:
       contents: read
       actions: read # the pull-request runs that already checked this tree
+      pull-requests: read # which pull request a push to main merged
     outputs:
       static: ${{ steps.scope.outputs.static }}
       code: ${{ steps.scope.outputs.code }}
