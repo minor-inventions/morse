@@ -22,8 +22,6 @@ enum Look {
     static let paper2 = color(Tone(0xF0EFED), Tone(0x2B2A28), Tone(0xE8E7E4), Tone(0x353431))
     /// Text people read.
     static let ink = color(Tone(0x21201E), Tone(0xF2F1EE), Tone(0x0E0D0B), Tone(0xFFFFFF))
-    /// Secondary text on the translucent Control bar needs more ink than on paper.
-    static let controlHint = ink.opacity(0.85)
     /// Metadata, notes, hints, placeholders, inactive symbols.
     static let quiet = color(Tone(0x6C6964), Tone(0xA6A39D), Tone(0x4A4742), Tone(0xD8D5CF))
     /// Slightly stronger contrast against the desktop tint behind a window.
@@ -69,7 +67,7 @@ enum Look {
     /// A passed check.
     static let success = color(Tone(0x27702F), Tone(0x6FCF83), Tone(0x1D5A24), Tone(0x93DFA3))
     /// A live microphone. Only the voice strokes and the recording control
-    /// use this color. Control always pairs it with a change of shape.
+    /// use this color, always with a change of shape.
     static let recording = color(Tone(0xC23727), Tone(0xFF866F), Tone(0x972416), Tone(0xFFAE98))
 
     /// The window's surface, under the sidebar and the page alike.
@@ -152,8 +150,6 @@ enum Look {
         static let md: CGFloat = 10
         /// Grouped boxes.
         static let lg: CGFloat = 14
-        /// Floating glass panels.
-        static let xl: CGFloat = 22
     }
 
     /// Menu-like rows (sidebar button, popover, switcher) and rows with a subtitle.
