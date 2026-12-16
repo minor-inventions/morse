@@ -78,7 +78,7 @@ extension AppModel {
     /// The phrase was heard: start a question the way a tap of the assistant's key does. Said
     /// over an answer, it stops the answer and listens for the next question.
     func heard(_ wake: Wake) {
-        guard !control.visible else { return }
+        guard assistant.isOn, wakeListener != nil, !control.visible else { return }
         // Morse's own voice saying the phrase (ADR 0040): not the user.
         if phase == .answering, SelfWake.isOwn(playing: playing, phrase: WakeModel.bundled.phrase) {
             log.info("wake word: ignored, Morse was saying it")
@@ -262,6 +262,7 @@ extension AppModel {
     func dictationEnded() {
         stopWatchingEnding()
         if taking == .ask, !start.asks, !assistant.isOn { useAskKeys() }
+        if taking == .dictate, start.asks, !dictationEnabled { useDictationKeys() }
         if wakeListener == nil { useWakeWord(asking: false) }
     }
 }

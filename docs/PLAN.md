@@ -4,13 +4,16 @@
 mattpocock/skills line by line, plus research on the dictation and assistant market. Decisions
 marked **needs Savi** wait for a yes.*
 
-## Status, 2026-12-14
+## Status, 2026-12-15
 
 The rest of this file is the plan as written on 2026-11-23. This section says where it
 stands; update it in the PR that changes it.
 
 - **Swift and MIT:** decided (ADR 0001, 0002), so the two **needs Savi** marks below are
   settled.
+- **Mac interface.** Dictation, Assistant, Dictionary and Settings share a glass window.
+  Dictation and Assistant each have a shortcut editor and an on/off switch.
+  Morse bundles Allo for its interface and dictations (ADRs 0074 and 0078).
 - **Week 1, the Swift rebuild:** shipped (#2). A pre-push hook runs `just check` locally
   (`just setup`). GitHub Actions builds betas on request and runs `just check --unsigned` on
   every pull request, on its free `xcode-27` runner (ADR 0059, 0068, 0073).
@@ -49,9 +52,10 @@ stands; update it in the PR that changes it.
   0033, Kokoro takes over if it fails). Not yet: lowering other apps' sound while Morse talks
   on speakers (it happens only under Apple's canceller, ADR 0044).
 - **Assistant model selection** (proposed ADR 0052) keeps a connection and model ID
-  together. Settings → Providers manages connections and separate defaults for Assistant,
-  Cleanup and Voice. It can list models for API keys and local servers. ChatGPT plan
-  sign-in is limited to development builds during the private beta. Ask also works
+  together. In the main window, Settings lists models by task and previews a provider’s
+  recommended defaults. Local offers Apple Intelligence for cleanup and downloadable
+  Qwen3 for cleanup and spoken questions. Locally built copies can use a ChatGPT plan for
+  cleanup and answers during the private beta (ADRs 0074 and 0077). Ask also works
   with installed Antigravity and Claude Code agents for spoken questions and answers
   without the screen or actions (proposed ADRs 0053 and 0054). Codex streams screen-aware answers through the
   installed CLI’s ChatGPT login (proposed ADR 0058). The assistant release hold still applies.
@@ -177,7 +181,7 @@ Every thinking part is a slot behind one small interface, picked by the user per
 | Slot | Local (no key) | Cloud options (user's own key) |
 |---|---|---|
 | Speech to text | Parakeet (FluidAudio), Cohere Nano (MLX), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
-| Language model, per job: cleanup, answers, agent | A local model through Ollama or MLX | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
+| Language model, per job: cleanup, answers, agent | Apple Intelligence, downloaded Qwen3 or a local server | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
 | Text to speech | Kokoro, Phonon, Apple voices | ElevenLabs, Cartesia, OpenAI |
 | Vision / computer use | Same as the language model | Same |
 
@@ -207,7 +211,7 @@ App/                      the thin Mac app: menu bar, windows, permissions, sett
 Packages/                 Swift packages, each with its own tests and AGENTS.md
   MorseCore               shared types, settings, events
   MorseAudio              mic, voice activity detection
-  MorseSpeech             speech-to-text providers
+  MorseSpeech             speech engines, model downloads and local MLX inference
   MorseContext            front app, selection, focused field, screenshots
   MorseInsert             paste and typing
   MorseModels             model registry, LLM providers, Keychain

@@ -12,7 +12,7 @@ struct VoiceSettingsSection: View {
         TextField("Voice ID", text: $voice, prompt: Text("Default voice"))
         Text("Leave this blank for the default. If Fish Audio fails, this Mac speaks.").settingsNote()
         HStack {
-            Button("Load my voices") { loading = true }.disabled(loading)
+            Button("Load my voices") { loading = true }.reviewButton().disabled(loading)
             if loading { ProgressView().controlSize(.small) }
             if !mine.isEmpty {
                 Menu("Choose…") {

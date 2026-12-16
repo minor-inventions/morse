@@ -1,0 +1,188 @@
+import Foundation
+import MorseCore
+import MorseModels
+import Observation
+
+/// A download and an assignment are different operations. Two tasks (or speech modes)
+/// can point to the same files, and downloading them never starts a microphone or a model.
+public enum LocalAsset: Hashable, Sendable {
+    case speech(SpeechModel), text(LocalTextModel), voice(LocalVoice)
+
+    public static var all: [LocalAsset] {
+        SpeechModel.all.filter { $0 != .ultra }.map(Self.speech)
+            + LocalTextModel.allCases.map(Self.text) + LocalVoice.allCases.map(Self.voice)
+    }
+
+    public var name: String {
+        switch self {
+        case .speech(.multilingual): "Parakeet Multilingual & Ultra"
+        case .speech(let model): model.name
+        case .text(let model): model.name
+        case .voice(let voice): voice.name
+        }
+    }
+
+    public var tasks: String {
+        switch self {
+        case .speech: "Speech to text"
+        case .text(.apple): "Cleanup"
+        case .text(.qwen): "Cleanup and Assistant"
+        case .voice: "Voice"
+        }
+    }
+
+    private var pins: [(PinnedModel, URL)] {
+        switch self {
+        case .speech(.cohereNano): return [Self.own(.cohereNano)]
+        case .speech(let model):
+            guard let pin = ParakeetSpeech.pinning(model)?.pinned else { return [] }
+            return [(pin, KokoroVoice.models.appending(path: pin.folder))]
+        case .text(.qwen): return [Self.own(.qwen)]
+        case .text(.apple): return []
+        case .voice(.kokoro): return KokoroVoice.pins
+        case .voice(.phonon): return [(.phonon, PhononVoice.folder)]
+        }
+    }
+
+    private static func own(_ model: PinnedModel) -> (PinnedModel, URL) {
+        (model, CohereSpeech.store.appending(path: model.folder))
+    }
+
+    public var bytes: Int {
+        pins.reduce(0) { sum, pair in sum + pair.0.files.values.reduce(0) { $0 + $1.size } }
+    }
+
+    var installed: Bool {
+        if self == .text(.apple) { return LocalTextModel.appleAvailable }
+        return !pins.isEmpty && pins.allSatisfy { $0.isPresent(in: $1) }
+    }
+
+    func fetch(text: DownloadedText, progress: @escaping @Sendable (Double) -> Void) async throws {
+        switch self {
+        case .speech(let model):
+            if model == .cohereNano {
+                _ = try await CohereSpeech.download(store: CohereSpeech.store) { progress($0.fraction) }
+            } else {
+                try await ParakeetSpeech.download(model) { progress($0.fraction) }
+            }
+        case .text(.qwen): try await text.download(progress: progress)
+        case .text(.apple): throw CleanupError.localUnavailable
+        case .voice(.kokoro): try await KokoroVoice.download()
+        case .voice(.phonon): _ = try await PhononVoice.download()
+        }
+        guard installed else { throw CleanupError.localUnavailable }
+    }
+}
+
+extension ProviderChoice {
+    public var asset: LocalAsset? {
+        switch self {
+        case .speech(let model): return .speech(model == .ultra ? .multilingual : model)
+        case .voice(let voice): return .voice(voice)
+        case .localCleanup(let model): return .text(model)
+        case .assistant(let selection) where selection.connection == .onDevice: return .text(.qwen)
+        default: return nil
+        }
+    }
+}
+
+/// The same checked changes drive the download list and the final confirmation.
+public struct ModelPlan: Sendable {
+    public let selected: [ProviderChoice]
+    public let downloads: [LocalAsset]
+    /// Starting Assistant prepares the current voice, even as a fallback for a cloud voice.
+    /// Choosing a different local voice already covers this in the explicit downloads.
+    public let automaticVoice: LocalAsset?
+
+    public init(
+        _ proposals: [ProviderChoice], excluding: Set<ProviderTask>, voiceOnStart: LocalVoice? = nil,
+        ready: (LocalAsset) -> Bool
+    ) {
+        selected = proposals.filter { !excluding.contains($0.task) }
+        var seen = Set<LocalAsset>()
+        downloads = selected.compactMap(\.asset).filter { seen.insert($0).inserted && !ready($0) }
+        if let voiceOnStart, selected.contains(where: { $0.task == .assistant && $0.item != nil }),
+            !selected.contains(where: { $0.task == .voice && $0.item == .onDevice }), !ready(.voice(voiceOnStart))
+        {
+            automaticVoice = .voice(voiceOnStart)
+        } else {
+            automaticVoice = nil
+        }
+    }
+
+    /// Check all destinations before changing any. Starting the assistant also
+    /// loads its voice, so commit a new voice before turning the assistant on.
+    @MainActor public func validated(using settings: ProviderSettings) -> [ProviderChoice]? {
+        guard !selected.isEmpty, downloads.isEmpty,
+            Set(selected.map(\.task)).count == selected.count, selected.allSatisfy({ settings.isValid($0) })
+        else { return nil }
+        return selected.filter { $0.task != .assistant } + selected.filter { $0.task == .assistant }
+    }
+}
+
+@Observable @MainActor
+public final class LocalLibrary {
+    public private(set) var ready: Set<LocalAsset> = []
+    public private(set) var active: LocalAsset?
+    public private(set) var progress: Double?
+    public private(set) var failure: LocalAsset?
+    private var generation = 0
+    private var transfer: Task<Void, Never>?
+
+    typealias Loader = @Sendable (LocalAsset, @escaping @Sendable (Double) -> Void) async throws -> Void
+    private let fetch: Loader
+
+    public convenience init(text: DownloadedText) {
+        self.init { asset, progress in try await asset.fetch(text: text, progress: progress) }
+    }
+
+    init(fetch: @escaping Loader) { self.fetch = fetch }
+
+    public func refresh() async {
+        await refresh { Set(LocalAsset.all.filter(\.installed)) }
+    }
+
+    func refresh(scan: @escaping @Sendable () -> Set<LocalAsset>) async {
+        let revision = generation
+        let installed = await Task.detached(priority: .utility, operation: scan).value
+        guard !Task.isCancelled, generation == revision else { return }
+        // Files can reach their final size before the download has verified their digests.
+        ready = installed.filter { $0 != active }
+    }
+
+    @discardableResult
+    public func download(_ asset: LocalAsset) -> Task<Void, Never>? {
+        guard active == nil, !ready.contains(asset), asset != .text(.apple) else { return nil }
+        progress = nil
+        failure = nil
+        active = asset
+        generation += 1
+        let mine = generation
+        let report: @Sendable (Double) -> Void = { [weak self] value in
+            Task { @MainActor in
+                guard let self, self.generation == mine else { return }
+                self.progress = max(self.progress ?? 0, min(value, 1))
+            }
+        }
+        let job = Task {
+            defer {
+                active = nil
+                transfer = nil
+                generation += 1
+            }
+            do {
+                try Task.checkCancellation()
+                try await fetch(asset, report)
+                try Task.checkCancellation()
+                ready.insert(asset)
+            } catch {
+                ready.remove(asset)
+                if !Task.isCancelled { failure = asset }
+            }
+        }
+        transfer = job
+        return job
+    }
+
+    public func cancel() { transfer?.cancel() }
+}

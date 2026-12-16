@@ -50,7 +50,7 @@ extension AppModel {
         }
         useAskKeys()
         useWakeWord(asking: false)
-        checkKeyAccess()  // A lone assistant key needs Accessibility only while it's heard.
+        refreshKeyFeedback()
     }
 
     /// A question is coming (the assistant key, or "ask" heard while the user talks): start
@@ -319,7 +319,7 @@ extension AppModel {
         }
         // Checks are in-memory walkthrough turns, never synthetic entries in spoken history.
         guard !checking, !answer.text.isEmpty else { return }
-        AppDefaults.shared.set(true, forKey: HomeTips.askedKey)  // Home's ask tip ends, history on or off.
+        AppDefaults.shared.set(true, forKey: HomeTips.askedKey)  // Dismiss the Ask tip even when history is off.
         recent.add(question, app: app, bundleID: bundleID, answer: answer.text)
         if keepHistory { saveHistory() }
     }

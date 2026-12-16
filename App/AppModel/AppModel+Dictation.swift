@@ -10,6 +10,7 @@ import MorseWake
 /// One dictation: open the mic, look up what's in front, close the mic, transcribe.
 extension AppModel {
     func listen(front: FrontApp?) {
+        guard listeningKeys.enabled(taking) else { return trigger.reset() }
         guard speechModels.engine != nil else {
             status = "Still getting ready. Try again in a moment."
             return trigger.reset()
@@ -33,6 +34,9 @@ extension AppModel {
             endConversation(.dictation)
         }
         lookUpContext(front)
+        if !start.asks && !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {
+            Task { await cleanup.prewarmLocal() }
+        }
         let recorder = recorder
         // The wake word's listener has the mic while it's on: record from it, not a second time.
         var source = wakeSource()
@@ -216,12 +220,12 @@ extension AppModel {
     /// Cleanup has started: if it's still going after `slowCleanupAfter`, the pill names
     /// who it's waiting on. A backup request (#55) changes nothing here.
     func cleaningStarted(_ job: ReleasedTake) {
-        guard isCurrent(job), phase == .working else { return }
+        guard isCurrent(job), phase == .working, job.matchesCleanup(cleanup) else { return }
         let name = cleanup.shownName
         slowCleanup?.cancel()
         slowCleanup = Task { [weak self] in
             try? await Task.sleep(for: Self.slowCleanupAfter)
-            guard let self, isCurrent(job), phase == .working, let name else { return }
+            guard let self, isCurrent(job), phase == .working, job.matchesCleanup(cleanup), let name else { return }
             cleaningWith = name
             showPill()
         }
@@ -290,7 +294,8 @@ extension AppModel {
                 await waitForClipboard()
                 paste(
                     text, seconds: Double(samples.count) / Double(Audio.sampleRate), job: job,
-                    cleanup: job.withheldCleanup ? nil : result.cleanup, by: pipeline.cleanup?.name,
+                    cleanup: !job.withheldCleanup && job.sameDestination(cleanup) ? result.cleanup : nil,
+                    by: pipeline.cleanup?.name,
                     backupSent: result.cleanupBackupSent,
                     signals: result.cleanupSignals)
             }

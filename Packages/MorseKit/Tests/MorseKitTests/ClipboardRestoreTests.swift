@@ -59,7 +59,7 @@ struct ClipboardRestoreTests {
     @MainActor func restoreDictation() {
         let board = NSPasteboard(name: NSPasteboard.Name("morse-test-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
-        Inserter.put("earlier", on: board, concealed: false)
+        #expect(Inserter.put("earlier", on: board, concealed: false))
         let saved = Inserter.snapshot(board)
         Inserter.offer(PromisedText("private"), on: board, concealed: true)
         Inserter.restore(saved, to: board, ifUnchanged: board.changeCount)

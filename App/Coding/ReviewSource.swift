@@ -14,7 +14,7 @@ struct ReviewSource: View {
                     PageTitle(title: file.path).help(file.path)
                     Spacer()
                     if let line = review.highlightedLine {
-                        Text("Line \(line)").monospacedDigit().foregroundStyle(Look.quiet)
+                        Text("Line \(line)").font(Look.body, tabular: true).foregroundStyle(Look.quiet)
                     }
                 }
                 Text(editing ? "Only this file can change." : "Read-only context")
@@ -81,13 +81,13 @@ struct ReviewChanges: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 15) {
                     PageTitle(title: review.applied ? "Applied to \(proposal.source.path)" : "Proposed changes")
-                    Text(verbatim: proposal.summary).font(Look.reading).textSelection(.enabled)
+                    DictationText(proposal.summary).textSelection(.enabled)
                     Text(review.applied ? "Check the result in your project." : "The file on disk is unchanged.")
                         .foregroundStyle(Look.quiet)
                     ForEach(Array(proposal.edits.enumerated()), id: \.offset) { _, edit in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text(proposal.source.file.lastPathComponent).font(.headline)
+                                Text(proposal.source.file.lastPathComponent).font(Look.bodyStrong)
                                 Spacer()
                                 if !review.applied {
                                     Button("Line \(edit.line)") { review.show(proposal.source, line: edit.line) }

@@ -7,11 +7,15 @@ private let antigravityHelp = URL(string: "https://antigravity.google/docs/cli/g
 struct AgentAccountField: View {
     let settings: ProviderSettings
     let item: ProviderItem
+    var compact = false
+    var connected: (() -> Void)? = nil
     @State private var request: Request?
     @State private var message: String?
     private enum Request { case check, signIn }
 
-    var body: some View {
+    private var signedIn: Bool { settings.hasAgentLogin(item) }
+
+    @ViewBuilder private var instructions: some View {
         if item == .codex {
             Text(
                 "Codex uses the CLI’s ChatGPT plan or credits. OpenAI receives your question, recent conversation and front window text. Pictures are optional. Your audio stays on this Mac. Codex includes its global instructions."
@@ -28,7 +32,7 @@ struct AgentAccountField: View {
         Text(
             "End your conversation before changing accounts outside Morse. A follow-up can send earlier exchanges to the new account."
         ).settingsNote()
-        if settings.problem(item) == "Not installed" {
+        if settings.agentIssue(item) == .install {
             if item == .codex {
                 Text("Install the Codex CLI, then run `codex login` in Terminal.").textSelection(.enabled)
             } else if item == .claudeCode {
@@ -36,22 +40,37 @@ struct AgentAccountField: View {
             } else {
                 Link("Install Antigravity CLI", destination: antigravityHelp)
             }
-        } else if settings.problem(item) == "Sign in again" {
+        } else if settings.agentIssue(item) == .signIn {
             if item == .codex {
                 Text("Run `codex login` in Terminal and sign in with ChatGPT.").textSelection(.enabled)
             } else if item == .claudeCode {
                 Text("To sign in, run `claude auth login` in Terminal.").textSelection(.enabled)
             } else {
-                Button("Continue with Google") { request = .signIn }.disabled(request != nil)
+                Button("Continue with Google") { request = .signIn }.reviewButton().disabled(request != nil)
             }
         }
-        HStack {
+    }
+
+    var body: some View {
+        if !compact || !signedIn { instructions }
+        HStack(spacing: Look.Space.x8) {
             if let request {
                 ProgressView().controlSize(.small)
-                Text(request == .check ? "Checking sign-in…" : "Continue in your browser")
-                Button("Cancel") { self.request = nil }
+                if request == .signIn {
+                    Text("Continue in your browser")
+                } else {
+                    Text(signedIn ? "Loading models…" : "Checking sign-in…")
+                }
+                Button("Cancel") { self.request = nil }.reviewButton()
+            } else if signedIn {
+                if compact {
+                    Text("Signed in on this Mac").font(Look.callout).foregroundStyle(Look.windowHint)
+                    Spacer(minLength: 0)
+                }
+                Button("Load models") { request = .check }.reviewButton()
+                    .accessibilityLabel("Load \(item.name) models")
             } else {
-                Button("Check sign-in") { request = .check }
+                Button("Check sign-in") { request = .check }.reviewButton()
                     .accessibilityLabel("Check \(item.name) sign-in")
             }
         }
@@ -65,9 +84,12 @@ struct AgentAccountField: View {
                 } else {
                     try await settings.load(source)
                 }
-                message =
-                    settings.catalogs[source]?.isEmpty == true
-                    ? "This account has no available models." : "Choose a model under Defaults."
+                if settings.catalogs[source]?.isEmpty == true {
+                    message = "This account has no available models."
+                } else {
+                    message = "Models are ready in Settings → Assistant."
+                    connected?()
+                }
             } catch {
                 if !Task.isCancelled { message = settings.problem(item) ?? "Couldn’t check sign-in. Try again." }
             }

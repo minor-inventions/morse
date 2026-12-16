@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// What you see when you click the mark in the menu bar: what Morse is doing, when
-/// there's something to say; the last few dictations as a tight list; three menu items.
+/// there's something to say; the last few dictations as a tight list; menu commands.
 /// Click a dictation (or pick one with the arrow keys and press Return) to copy it.
 /// Right-click it to fix a word Morse got wrong.
 struct StatusView: View {
@@ -12,7 +12,6 @@ struct StatusView: View {
     let updates: Updates
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(UpdateFeed.betaUpdatesKey, store: AppDefaults.shared) private var betaUpdates = false
     @State private var selected: RecentDictations.Entry.ID?
     @State private var hovered: RecentDictations.Entry.ID?
     @State private var copied: RecentDictations.Entry.ID?
@@ -46,7 +45,7 @@ struct StatusView: View {
             }
             AssistantSwitchRow(model: model)
             MenuItem(
-                "Control Mac…", symbol: "cursorarrow.motionlines",
+                "Control Mac…",
                 shortcut: model.control.display.shortcut
             ) {
                 dismiss()
@@ -57,20 +56,16 @@ struct StatusView: View {
             }
             .disabled(model.phase == .listening || model.phase == .working)
             MenuItem("Open Morse") { MainWindow.open(with: openWindow, at: .home) }
-            MenuItem("Settings…", symbol: "gearshape", shortcut: "⌘,") { SettingsWindow.open(with: openWindow) }
+            MenuItem("Settings…", shortcut: "⌘,") { MainWindow.openSettings(with: openWindow) }
                 .keyboardShortcut(",")
             if updates.isAvailable {
-                if updates.hasBeta {
-                    Toggle("Get beta updates", isOn: $betaUpdates)
-                        .toggleStyle(.checkbox)
-                        .padding(.horizontal, Look.Row.inset)
-                        .padding(.vertical, 4)
-                }
-                MenuItem("Check for Updates…", symbol: "arrow.triangle.2.circlepath") { updates.checkNow() }
+                MenuItem("Check for Updates…") { updates.checkNow() }
             }
-            MenuItem("Quit Morse", symbol: "power", shortcut: "⌘Q") { NSApplication.shared.terminate(nil) }
+            Hairline().padding(.vertical, Look.Space.x4)
+            MenuItem("Quit Morse", shortcut: "⌘Q") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
         }
+        .font(Look.body)
         .padding(Look.Space.x4)
         .frame(width: 320, alignment: .leading)
         // The popover keeps its state between openings: start each one on the list.
@@ -89,7 +84,7 @@ struct StatusView: View {
             HStack(alignment: .top, spacing: 8) {
                 model.mark.view(height: 12).padding(.top, 2).accessibilityHidden(true)
                 Text(model.status)
-                    .font(.headline)
+                    .font(Look.bodyStrong)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(Look.ink)
@@ -176,7 +171,10 @@ struct StatusView: View {
     }
 
     private func copy(_ entry: RecentDictations.Entry) {
-        Inserter.copy(entry.text)
+        guard Inserter.copy(entry.text) else {
+            copied = nil
+            return
+        }
         selected = entry.id
         copied = entry.id
         Task {
@@ -208,7 +206,7 @@ private struct DictationRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             AppIcon(bundleID: entry.bundleID)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
-            Text(entry.preview)
+            DictationText(entry.preview, style: Look.body)
                 .foregroundStyle(Look.ink)
                 .lineSpacing(2)
                 .lineLimit(2)
@@ -216,7 +214,7 @@ private struct DictationRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(copied ? "Copied" : age)
-                .font(.callout.monospacedDigit())
+                .font(Look.callout, tabular: true)
                 .foregroundStyle(Look.quiet)
                 .fixedSize()
         }
@@ -244,7 +242,7 @@ private struct DictationRow: View {
 
 /// An app's icon at 16 pt, from its bundle ID. The Mac's plain app icon when macOS can't
 /// find the app, so every row has one and the text still lines up.
-private struct AppIcon: View {
+struct AppIcon: View {
     let bundleID: String?
     @MainActor private static var cache: [String: NSImage] = [:]
 
@@ -270,14 +268,12 @@ private struct AppIcon: View {
 /// under the pointer, its shortcut on the right.
 private struct MenuItem: View {
     let title: String
-    let symbol: String?
     let shortcut: String?
     let action: () -> Void
     @State private var hovering = false
 
-    init(_ title: String, symbol: String? = nil, shortcut: String? = nil, action: @escaping () -> Void) {
+    init(_ title: String, shortcut: String? = nil, action: @escaping () -> Void) {
         self.title = title
-        self.symbol = symbol
         self.shortcut = shortcut
         self.action = action
     }
@@ -285,15 +281,6 @@ private struct MenuItem: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Group {
-                    if let symbol {
-                        Image(systemName: symbol).foregroundStyle(Look.quiet)
-                    } else {
-                        Mark.idle.view(height: 12).foregroundStyle(Look.ink)
-                    }
-                }
-                .frame(width: 16)
-                .accessibilityHidden(true)
                 Text(title).foregroundStyle(Look.ink)
                 Spacer(minLength: 8)
                 if let shortcut {

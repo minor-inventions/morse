@@ -8,7 +8,12 @@ import MorseKeys
 /// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md).
 extension AppModel {
     /// What to do, in a few words, for the popover.
-    var howTo: String { keys.howTo { $0.label } }
+    var howTo: String {
+        if dictationEnabled { return keys.howTo { $0.label } }
+        if let key = heardAskKeys.tapKey { return "Tap \(key.label) to ask." }
+        if let key = heardAskKeys.holdKey { return "Hold \(key.label) to ask." }
+        return assistant.isOn ? "Dictation is off." : "Dictation and Assistant are off."
+    }
 
     /// The assistant's keys at launch. The first time, ⌥⇧Space, or none when dictation
     /// already uses it, saved so it never changes under the user.
@@ -22,28 +27,45 @@ extension AppModel {
         return KeyBindings.load(from: defaults, key: askKeysKey, default: .ask)
     }
 
-    /// Either action's keys changed in Settings.
-    func keysChanged(from old: KeyBindings, to new: KeyBindings) {
-        useKeys()
+    /// Recording a shortcut temporarily disables global keys, including Escape.
+    /// Keep the original key available until it finishes the current take.
+    var shortcutEditorBusy: Bool { control.visible || (phase != .loading && switchingBusy) || trigger.isListening }
+
+    func keysChanged(from old: KeyBindings, to new: KeyBindings, for action: Action) {
+        if action == .dictate { useDictationKeys() }
+        useAskKeys()
         // Choosing a lone modifier: it's only heard with Accessibility. macOS
         // shows nothing if it's already allowed. Never asked at launch, nor for
         // the snapshot run's made-up keys.
-        if new.needsAccessibility && !old.needsAccessibility && !AppDefaults.snapshotting {
+        if listeningKeys.enabled(action), new.needsAccessibility, !old.needsAccessibility, !AppDefaults.snapshotting {
             // Said, so the pill's Allow… opens the page rather than the dialog again.
             AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
             _ = Inserter.isAllowed(prompt: true)
         }
-        // The old key's problem goes; the new keys are checked afresh.
+        refreshKeyFeedback()
+    }
+
+    var listeningKeys: ListeningKeys {
+        ListeningKeys(dictation: keys, ask: askKeys, dictationOn: dictationEnabled, assistantOn: assistant.isOn)
+    }
+
+    var heardAskKeys: KeyBindings { listeningKeys.ask }
+
+    /// Leave a question in progress alone. If it began with the dictation key,
+    /// release that key only when the original press has ended.
+    func dictationAvailabilityChanged() {
+        if !dictationEnabled && phase == .listening && !start.asks { cancel() }
+        useDictationKeys()
+        useAskKeys()
+        refreshKeyFeedback()
+    }
+
+    func refreshKeyFeedback() {
         if case .keyNeedsAccessibility = currentProblem { dismissProblem() }
         keyAccess.reset()
         checkKeyAccess()
-    }
-
-    /// The assistant's keys as Morse listens for them: none while no model is picked, and
-    /// none that dictation already has.
-    var heardAskKeys: KeyBindings {
-        guard assistant.isOn else { return KeyBindings(one: nil) }
-        return askKeys.without(keys.active.values)
+        if phase == .idle { status = "Ready. \(howTo)" }
+        showPill()
     }
 
     /// Why `action` can't have a new shortcut, in a few words for under its field: it's the
@@ -63,17 +85,17 @@ extension AppModel {
     }
 
     func useKeys() {
-        control.close()
-        cancel()
-        timer?.cancel()
-        keyMonitor.catchEscape(false)
-        taking = .dictate
-        dictateTrigger = Trigger(keys.layout)
-        keyMonitor.use(keys, for: .dictate)
+        useDictationKeys()
         useAskKeys()
         control.useKey()
-        if phase == .idle { status = "Ready. \(howTo)" }
-        showPill()  // The hint names the key.
+        showPill()
+    }
+
+    func useDictationKeys() {
+        guard taking != .dictate || !dictateTrigger.isListening else { return }
+        let active = listeningKeys.dictation
+        dictateTrigger = Trigger(active.layout)
+        keyMonitor.use(active, for: .dictate)
     }
 
     /// The original key still finishes a question switched to dictation. If the
@@ -84,13 +106,15 @@ extension AppModel {
         keyMonitor.use(heardAskKeys, for: .ask)
     }
 
-    /// The key to hold, as Home's empty line names it: "⌥Space".
-    var holdKey: String? { keys.holdKey?.label }
+    /// The active hold shortcut for setup and menu hints.
+    var holdKey: String? { listeningKeys.dictation.holdKey?.label }
 
     /// A key event or time passing, and whose key it was (nil: Esc, the pill, a pause or the
     /// clock, which go to the take under way). The action's trigger decides; then Morse does
     /// what it says.
     func handle(_ event: Trigger.Event, for action: Action? = nil, endedByVoice: Bool = false) {
+        if case .down = event, let action, !listeningKeys.enabled(action) { return }
+        if event == .wake && !assistant.isOn { return }
         if control.visible {
             switch event {
             case .down, .up, .interrupted, .mouseDown, .tick: break
@@ -119,6 +143,7 @@ extension AppModel {
         }
         let listening = phase == .listening || trigger.isListening
         let action = action ?? (event == .wake ? .ask : event == .click && !listening ? .dictate : taking)
+        if event == .click, !listening, !dictationEnabled { return }
         if action != taking {
             // The other action's key while a take listens: the take becomes the other kind.
             // Pressed again once it has switched, it ends a hands-free take like a tap of the
@@ -181,7 +206,7 @@ extension AppModel {
     /// the end like any take, so it costs nothing but the press (ADR 0037).
     func switchTake(to action: Action) {
         let asks = action == .ask
-        guard asks != start.asks, !asks || assistant.isOn else { return }
+        guard asks != start.asks, listeningKeys.enabled(action) else { return }
         switched = true
         discardTrial()
         start = asks ? (woke != nil ? .wake : .assistantKey) : .dictationKey
@@ -241,7 +266,7 @@ extension AppModel {
     /// change and once a second; it only speaks when the answer changes, so ✕ sticks.
     func checkKeyAccess() {
         guard phase == .idle || phase == .problem else { return }
-        let lone = keys.loneKey ?? heardAskKeys.loneKey
+        let lone = listeningKeys.dictation.loneKey ?? heardAskKeys.loneKey
         let allowed = lone == nil || Inserter.isAllowed(prompt: false)
         // Not over another problem: it's said once that one is dealt with.
         if !allowed && phase != .idle { return }

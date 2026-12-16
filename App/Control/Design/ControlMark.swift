@@ -180,7 +180,7 @@ struct ControlWave: View {
 struct ControlNumber: View {
     let value: Int
     var body: some View {
-        Text(String(value)).font(Look.bodyStrong)
+        Text(String(value)).font(Look.bodyStrong, tabular: true)
             .foregroundStyle(.white)
             .frame(width: 26, height: 26)
             .background(Look.accent, in: Circle())

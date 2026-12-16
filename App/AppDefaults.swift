@@ -34,6 +34,7 @@ enum AppDefaults {
         // Only fixture names may appear in provider screenshots.
         var fixture = UserDefaults.standard.persistentDomain(forName: mine) ?? [:]
         fixture = fixture.filter { !$0.key.hasPrefix("assistant") && !$0.key.hasPrefix("cleanup") }
+        fixture["dictationDisabled"] = false
         fixture["assistantBrain"] = "claudeCode"
         fixture["assistantCloud"] = "claudeCode"
         fixture["assistantModels"] = ["claudeCode": "Sonnet", "antigravity": "Gemini Flash"]

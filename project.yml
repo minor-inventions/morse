@@ -36,7 +36,10 @@ targets:
     platform: macOS
     sources:
       - path: App
-        excludes: [AppIcon.icon]
+        excludes: [AppIcon.icon, Fonts]
+      - path: App/Fonts
+        type: folder
+        buildPhase: resources
       # Icon Composer's format is a folder Xcode reads as one file (decision record 11).
       - path: App/AppIcon.icon
         type: file
@@ -53,6 +56,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
+        ATSApplicationFontsPath: Fonts/
         CFBundleDisplayName: Morse
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

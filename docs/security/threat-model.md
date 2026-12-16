@@ -217,14 +217,14 @@ dictations, written after the paste, never for password fields or secure input
   the user typed instead) and `words.txt` (the user's word list) are kept until the user
   deletes them, and Clear History doesn't touch them. These are
   short fixes the user chose to save, not dictations, but "Clear History" doesn't mean
-  "everything Morse knows about what I said". Worth one line in Home's confirm dialog.
+  "everything Morse knows about what I said". The confirmation on either history page should say it clears both.
 
 ## 5. Model downloads
 
 **How it works.** FluidAudio downloads Parakeet (about 400 MB) and the CTC vocabulary model
 from `huggingface.co/FluidInference/...` on first use
 (`Packages/MorseKit/Sources/MorseSpeech/ParakeetSpeech.swift`). Cohere Nano (about 570 MB,
-only if the user picks it) is downloaded by Morse itself (`ModelDownload` in MorseModels),
+only on request) is downloaded by Morse itself (`ModelDownload` in MorseModels),
 five files from `huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit` at a pinned
 commit, into `~/Library/Application Support/Morse/Models` (ADR 0030). It sends no token and
 no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). FluidAudio 0.18.4 lists the
@@ -233,6 +233,10 @@ SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingConten
 FluidAudio). Since ADR 0014, Morse also pins each repo to one commit and checks every file
 against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`, and
 the voices' in `PinnedModel+VoiceHashes.swift`: Kokoro and Phonon, ADR 0034).
+The optional Qwen3 1.7B download uses the same checks. Morse verifies the four files
+from `Qwen/Qwen3-1.7B-MLX-4bit` before loading them from disk. Apple Intelligence
+uses the system model. Neither local text engine sends text to a remote server.
+Downloaded weights can be shared. Model context is new for each request.
 
 **Is integrity checked?** Yes, against hashes the server can't change. Before ADR 0014 it
 was checked only against corruption: the hashes came from the same server as the files, and
@@ -507,7 +511,7 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. A local
   brain must use a loopback address and gets no credentials. Loading models uses only
   the chosen connection and sends no question, conversation or screen.
-- *ChatGPT sign-in* (proposed ADR 0052, development builds). A temporary listener
+- *ChatGPT sign-in* (proposed ADRs 0052 and 0077, locally built copies). A temporary listener
   bound to IPv4 loopback receives the browser redirect. A different local app could
   try to inject a callback. Morse checks the request target, host and random state,
   exchanges the code using PKCE at the fixed OpenAI issuer, and verifies the signed
@@ -516,6 +520,14 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   and identity stay in Keychain, one item per registration, even for identical emails.
   Preferences hold opaque IDs and choices. Browser URLs, tokens and account labels
   stay out of logs. The authentication service receives a stable random host ID.
+- *Cleanup on a plan.* The selected ChatGPT account receives only the current
+  eligible transcript and the cleanup instructions. The request disables storage
+  and includes no conversation ID or previous response. Before the request, even
+  after token renewal, Morse checks that the take is still eligible and the
+  account, model and credential selection are unchanged. No API key fallback.
+- *Login checks.* Opening Settings can run the installed Codex and Claude Code
+  login status commands in a temporary directory. Morse retains only the result
+  in memory. The CLI controls access to its own credentials.
 - *Crossing accounts.* A question keeps its selection revision while it is transcribed.
   Changing the destination cancels pending questions, drops speculative work and ends
   the conversation. Morse never retries on another account or API key. Signed-out,
@@ -623,7 +635,7 @@ you turned on.*
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent (ADR 0020). A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake pastes what's said after it, like a stray tap |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `just network-guard` and `just guards` | Assistant questions go to the chosen brain (ADR 0026). Model discovery and development-only ChatGPT authentication use the selected connection (proposed ADR 0052). Installed agents make their own connections (proposed ADRs 0053 and 0054). Optional cloud speech sends sentences to Fish Audio (ADR 0033). With actions enabled, web search can send a query to Exa (ADR 0043). |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `just network-guard` and `just guards` | Assistant questions go to the chosen brain (ADR 0026). Model discovery, ChatGPT sign-in in local builds and plan cleanup use the selected connection (proposed ADRs 0052 and 0077). Installed agents make their own connections (proposed ADRs 0053 and 0054). Optional cloud speech sends sentences to Fish Audio (ADR 0033). With actions enabled, web search can send a query to Exa (ADR 0043). |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

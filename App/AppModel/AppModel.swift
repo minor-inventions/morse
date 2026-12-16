@@ -54,8 +54,7 @@ final class AppModel {
     /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
     /// macOS then hides key presses from Morse, so the pill shows a lock.
     var blockedBy: String?
-    /// Opens the Settings window on a page, or where it was left. Set by the menu bar
-    /// label, which can open windows.
+    /// Shows Settings in the main window. Set by the menu bar label, which can open windows.
     @ObservationIgnored var openSettings: (SettingsView.Section?) -> Void = { _ in }
     /// Opens the main window where it was left. Set the same way; opening Morse again
     /// from Finder, Spotlight or the Dock calls it (`AppDelegate`).
@@ -64,7 +63,7 @@ final class AppModel {
     var codingReviews: [UUID: CodingReview] = [:]
     @ObservationIgnored var guidance = GuidanceSession()
     var status = "Getting ready…"
-    /// Home and the popover: the last week of what you said, read back at launch
+    /// Dictation and the popover share a week of history, read back at launch
     /// (docs/adr/0013-local-history.md).
     var historyClearFailures = 0
     var recent = RecentDictations()
@@ -75,8 +74,8 @@ final class AppModel {
         : .standard
     /// Preferences key for the history switch.
     static let historyKey = "keepHistory"
-    /// Home's switch: keep the last week on this Mac. On by default. Off deletes the file;
-    /// this run's dictations stay listed until Morse quits.
+    /// History retention is independent of the Dictation and Assistant switches.
+    /// Turning retention off deletes the file. New entries stay listed until Morse quits.
     var keepHistory: Bool {
         didSet {
             guard keepHistory != oldValue else { return }
@@ -106,6 +105,15 @@ final class AppModel {
         }
     }
 
+    /// Keep the saved shortcut even when Dictation is off. Existing installs start enabled.
+    var dictationEnabled = !AppDefaults.shared.bool(forKey: "dictationDisabled") {
+        didSet {
+            guard dictationEnabled != oldValue else { return }
+            AppDefaults.shared.set(!dictationEnabled, forKey: "dictationDisabled")
+            dictationAvailabilityChanged()
+        }
+    }
+
     /// Preferences key for the dictation keys.
     static let keysKey = "dictateKeys"
 
@@ -114,7 +122,7 @@ final class AppModel {
         didSet {
             guard keys != oldValue else { return }
             keys.save(to: AppDefaults.shared, key: Self.keysKey)
-            keysChanged(from: oldValue, to: keys)
+            keysChanged(from: oldValue, to: keys, for: .dictate)
         }
     }
 
@@ -128,13 +136,14 @@ final class AppModel {
         didSet {
             guard askKeys != oldValue else { return }
             askKeys.save(to: AppDefaults.shared, key: Self.askKeysKey)
-            keysChanged(from: oldValue, to: askKeys)
+            keysChanged(from: oldValue, to: askKeys, for: .ask)
         }
     }
 
     let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: SpeechEngines.loader)
     // Snapshots copy preferences, but must never resolve user account IDs to a real email or credential.
-    let providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys)
+    let providers: ProviderSettings
+    let library: LocalLibrary
     var cleanup: CleanupSettings { providers.cleanup }
     var assistant: AssistantSettings { providers.assistant }
     let keyMonitor = KeyMonitor()
@@ -291,6 +300,9 @@ final class AppModel {
     var bargeIn: Task<Void, Never>?
 
     init() {
+        let text = DownloadedText()
+        library = LocalLibrary(text: text)
+        providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keys = dictation
         askKeys = Self.loadAskKeys(dictation: dictation)
@@ -355,13 +367,13 @@ final class AppModel {
 
     /// Preferences key: the setup screen has opened once, so it never opens by itself again.
     static let setupShownKey = "setupShown"
-    /// The Morse window shows the setup screen in place of Home and the settings.
+    /// Setup temporarily replaces the sidebar and its pages in the Morse window.
     var setupOpen = false
 
     #if DEBUG
         /// Snapshots only: a dictation to show, and words already picked to fix.
         @ObservationIgnored var snapshotPick: (from: Int, to: Int, typed: String)?
-        /// Snapshots only: dictations to show on Home, and which row is selected.
+        /// Sample dictations and the selected row for snapshots.
         @ObservationIgnored var snapshotHomeSelection: Int?
         @ObservationIgnored var snapshotHomeAppID: String?
         /// Snapshots only: the popover row to start on, and whether it shows as copied

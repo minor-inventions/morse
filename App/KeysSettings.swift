@@ -12,12 +12,12 @@ struct ShortcutsSettings: View {
         @Bindable var control = model.control
         Form {
             Section {
-                ActionKeys(
-                    keys: $model.keys, name: "Dictate", monitor: model.keyMonitor, refuse: model.refusal(for: .dictate))
+                ActionKeys(model: model, action: .dictate)
             } header: {
                 Text("Dictation")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
+                    if !model.dictationEnabled { Text("Turn on Dictation in its tab to use these keys.") }
                     Text(
                         model.keys.separate
                             ? "Hold one key to talk until you let go. Tap the other to talk hands-free until you tap it again."
@@ -35,10 +35,10 @@ struct ShortcutsSettings: View {
                 .settingsNote()
             }
             Section {
-                ActionKeys(
-                    keys: $model.askKeys, name: "Ask", monitor: model.keyMonitor, refuse: model.refusal(for: .ask))
+                ActionKeys(model: model, action: .ask)
                 if model.wakeTesting {
                     SwitchRow("Listen for “\(WakeModel.bundled.shown)”", isOn: $model.wakeWord)
+                        .disabled(!model.assistant.isOn)
                 }
             } header: {
                 Text("Assistant")
@@ -52,17 +52,21 @@ struct ShortcutsSettings: View {
                             Text("The orange mic dot stays on while Morse listens for it.")
                         }
                     } else {
-                        Text("Pick a model in Assistant to use these.")
+                        Text("The shortcut works when Assistant is on.")
+                        Button("Assistant models…") { MainWindow.settings.push(.task(.assistant)) }
+                            .settingsLink()
+                            .font(Look.body)
                     }
                 }
                 .settingsNote()
             }
-            .disabled(!model.assistant.isOn)
             Section {
                 LabeledContent("Control Mac") {
                     ShortcutField(
                         shortcut: $control.shortcut, monitor: model.keyMonitor,
-                        refuse: model.control.refused)
+                        refuse: model.control.refused
+                    )
+                    .disabled(model.shortcutEditorBusy)
                 }
             } header: {
                 Text("Control")
@@ -77,44 +81,85 @@ struct ShortcutsSettings: View {
     }
 }
 
-/// One action's keys: one that holds or taps, or separate keys for each.
-private struct ActionKeys: View {
-    @Binding var keys: KeyBindings
-    let name: String
-    let monitor: KeyMonitor
-    let refuse: (Shortcut) -> String?
+struct ShortcutEditor: View {
+    let model: AppModel
+    let action: Action
+    let title: String
 
     var body: some View {
+        let dictation = action == .dictate
+        VStack(alignment: .leading, spacing: Look.Space.x12) {
+            Text(title + " shortcut").font(Look.section).accessibilityAddTraits(.isHeader)
+            ActionKeys(model: model, action: action)
+            Text(
+                model.shortcutEditorBusy
+                    ? "Finish the current task to change shortcuts."
+                    : dictation
+                        ? "Hold to dictate. Tap to go hands-free, then tap again to finish."
+                        : "Hold to ask, or tap once and Morse stops when you finish speaking."
+            )
+            .settingsNote()
+        }
+        .labeledContentStyle(RowLabeledContentStyle())
+        .font(Look.body)
+        .foregroundStyle(Look.ink)
+        .frame(width: Look.shortcutEditorWidth)
+        .padding(Look.Space.x16)
+    }
+}
+
+/// The tab popover and Shortcuts page edit the same bindings and check the same conflicts.
+struct ActionKeys: View {
+    @Bindable var model: AppModel
+    let action: Action
+    @State private var conflict: String?
+
+    var body: some View {
+        fields.disabled(model.shortcutEditorBusy)
+    }
+
+    @ViewBuilder private var fields: some View {
+        let keys = action == .dictate ? $model.keys : $model.askKeys
+        let refuse = model.refusal(for: action)
         LabeledContent("Keys") {
-            Picker("Keys", selection: separate) {
+            Picker("Keys", selection: separate(keys, refuse: refuse)) {
                 Text("One key").tag(false)
-                Text("Separate keys for hold and tap").tag(true)
+                Text("Hold and tap").tag(true)
             }
+            .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
-        }
-        if keys.separate {
-            LabeledContent("Hold to talk") {
-                ShortcutField(shortcut: $keys.hold, monitor: monitor, refuse: refuse)
+            .onChange(of: keys.wrappedValue) { old, new in
+                if old.separate == new.separate { conflict = nil }
             }
-            LabeledContent("Tap to start and stop") {
-                ShortcutField(shortcut: $keys.tap, monitor: monitor, refuse: refuse)
+        }
+        if let conflict { Text(conflict).settingsNote() }
+        if keys.wrappedValue.separate {
+            LabeledContent("Hold") {
+                ShortcutField(shortcut: keys.hold, monitor: model.keyMonitor, refuse: refuse)
+            }
+            LabeledContent("Tap") {
+                ShortcutField(shortcut: keys.tap, monitor: model.keyMonitor, refuse: refuse)
             }
         } else {
-            LabeledContent(name) {
-                ShortcutField(shortcut: $keys.one, monitor: monitor, refuse: refuse)
+            LabeledContent(action == .dictate ? "Dictate" : "Ask") {
+                ShortcutField(shortcut: keys.one, monitor: model.keyMonitor, refuse: refuse)
             }
         }
     }
 
-    /// Switching to two keys starts with the one key as the hold key, so the action keeps
-    /// working while the tap key is set.
-    private var separate: Binding<Bool> {
+    private func separate(
+        _ keys: Binding<KeyBindings>, refuse: @escaping (Shortcut) -> String?
+    ) -> Binding<Bool> {
         Binding(
-            get: { keys.separate },
+            get: { keys.wrappedValue.separate },
             set: { separate in
-                if separate && keys.hold == nil { keys.hold = keys.one }
-                keys.separate = separate
+                conflict = nil
+                keys.wrappedValue = keys.wrappedValue.changingLayout(separate: separate) { key in
+                    guard let reason = refuse(key) else { return true }
+                    conflict = "\(key.label) is unavailable. \(reason)"
+                    return false
+                }
             })
     }
 }

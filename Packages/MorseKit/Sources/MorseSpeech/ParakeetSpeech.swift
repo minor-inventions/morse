@@ -40,18 +40,9 @@ public actor ParakeetSpeech: SpeechToText {
         progress: @escaping @Sendable (LoadStep) -> Void = { _ in }
     ) async throws -> ParakeetSpeech {
         guard let version = version(of: model) else { throw Unsupported(model: model.name) }
-        // FluidAudio's debug and info lines can include what was said (the word
-        // checker logs each word it swaps). Morse never logs transcripts.
-        AppLogger.minimumLevel = .warning
-        pinDownloads()
         let share = boosting ? 0.8 : 1
         let report: ProgressHandler = { progress(step($0, from: 0, width: share, last: !boosting)) }
-        // Downloaded (if needed) from the pinned commit, checked against Morse's hashes,
-        // and only then loaded.
-        let pinned = pinnedModel(for: version)
-        pinned.adopt(folder(of: pinned, near: AsrModels.defaultCacheDirectory(for: version)))
-        let directory = try await AsrModels.download(version: version, progressHandler: report)
-        try pinned.verify(folder(of: pinned, near: directory), model: model.name)
+        let directory = try await download(version, name: model.name, report: report)
         let models = try await AsrModels.load(from: directory, version: version, progressHandler: report)
         let manager = AsrManager(config: .default)
         try await manager.loadModels(models)
@@ -74,6 +65,27 @@ public actor ParakeetSpeech: SpeechToText {
         }
         return ParakeetSpeech(
             name: model.name, style: style(of: model), manager: manager, decoderLayers: layers, ctcModels: ctcModels)
+    }
+
+    static func download(_ model: SpeechModel, progress: @escaping @Sendable (LoadStep) -> Void) async throws {
+        guard let version = version(of: model) else { throw Unsupported(model: model.name) }
+        _ = try await download(version, name: model.name) { progress(step($0, from: 0, width: 1, last: true)) }
+    }
+
+    private static func download(_ version: AsrModelVersion, name: String, report: @escaping ProgressHandler)
+        async throws -> URL
+    {
+        // FluidAudio's debug and info lines can include what was said (the word
+        // checker logs each word it swaps). Morse never logs transcripts.
+        AppLogger.minimumLevel = .warning
+        pinDownloads()
+        // Downloaded (if needed) from the pinned commit, checked against Morse's hashes,
+        // and only then loaded.
+        let pinned = pinnedModel(for: version)
+        pinned.adopt(folder(of: pinned, near: AsrModels.defaultCacheDirectory(for: version)))
+        let directory = try await AsrModels.download(version: version, progressHandler: report)
+        try pinned.verify(folder(of: pinned, near: directory), model: name)
+        return directory
     }
 
     /// Every model download comes from Hugging Face itself (not a mirror named in the

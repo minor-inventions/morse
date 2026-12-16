@@ -92,16 +92,16 @@ struct FixWords: View {
                 .onChange(of: said) { failed = false }
                 .onChange(of: typed) { failed = false }
                 Text(verbatim: hint(vocabulary.fix(heard: said, written: typed, replacing: selection)))
-                    .font(.callout)
+                    .font(Look.callout)
                     .foregroundStyle(failed ? Look.danger : Look.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let saved {
                 Text(saved)
-                    .font(.callout)
+                    .font(Look.callout)
                     .foregroundStyle(Look.quiet)
             } else {
                 Text("Select a word or use Shift and the arrow keys, then press Return.")
-                    .font(.callout)
+                    .font(Look.callout)
                     .foregroundStyle(Look.quiet)
             }
         }

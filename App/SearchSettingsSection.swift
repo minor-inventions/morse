@@ -6,11 +6,11 @@ struct SearchSettingsSection: View {
     let open: () -> Void
 
     var body: some View {
-        SwiftUI.Section {
+        VStack(alignment: .leading, spacing: Look.Space.x8) {
             LabeledContent("Web search") {
-                Button(settings.hasKey(.exa) ? "Exa · Key saved" : "Browser", action: open)
+                Button(settings.hasKey(.exa) ? "Exa · Key saved" : "Browser", action: open).settingsLink()
             }
-        } footer: {
+
             Text(
                 "When you ask to search, only the search words go to Exa. Without a key, the search opens in your browser."
             ).settingsNote()

@@ -54,6 +54,17 @@ public actor CohereSpeech: SpeechToText {
         progress: @escaping @Sendable (LoadStep) -> Void = { _ in }
     ) async throws -> CohereSpeech {
         guard model.engine == .cohere else { throw ParakeetSpeech.Unsupported(model: model.name) }
+        let folder = try await download(store: store, progress: progress)
+        MLX.Memory.cacheLimit = cacheLimit
+        let loaded = try await CohereTranscribe2Model.fromModelDirectory(folder)
+        let speech = CohereSpeech(name: model.name, model: loaded)
+        await speech.warmUp()
+        progress(LoadStep(fraction: 1, downloading: false))
+        return speech
+    }
+
+    static func download(store: URL, progress: @escaping @Sendable (LoadStep) -> Void) async throws -> URL {
+        let model = SpeechModel.cohereNano
         let pinned = PinnedModel.cohereNano
         let folder = store.appending(path: pinned.folder, directoryHint: .isDirectory)
         try await prepare(pinned, in: folder, model: model.name, progress: progress) { download in
@@ -62,12 +73,7 @@ public actor CohereSpeech: SpeechToText {
                 progress(LoadStep(fraction: fraction * 0.9, downloading: true))
             }
         }
-        MLX.Memory.cacheLimit = cacheLimit
-        let loaded = try await CohereTranscribe2Model.fromModelDirectory(folder)
-        let speech = CohereSpeech(name: model.name, model: loaded)
-        await speech.warmUp()
-        progress(LoadStep(fraction: 1, downloading: false))
-        return speech
+        return folder
     }
 
     /// A complete repair plan also verifies a cache hit. After downloading, check the

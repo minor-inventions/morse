@@ -172,22 +172,34 @@ extension ChatGPTSignInTests {
     }
 #endif
 
-#if !DEBUG
-    extension ChatGPTSignInTests {
-        @Test("A distributed build cannot start ChatGPT sign-in")
-        func distribution() async {
-            let accounts = ChatGPTAccounts(
-                keys: ProviderTestKeys(),
-                http: ProviderTestHTTP { _ in
-                    Issue.record("Sign-in contacted the provider")
-                    throw URLError(.badURL)
-                })
-            await #expect(throws: ChatGPTError.unavailable) {
-                try await accounts.signIn(hostID: UUID(), returning: nil) { _ in
-                    Issue.record("Sign-in opened the browser")
-                    return false
-                }
+extension ChatGPTSignInTests {
+    @Test("Local Debug and Release builds can sign in. A distributed build cannot use a saved plan.")
+    func distribution() async throws {
+        let local = AssistantSettings.Cloud.available(updateFeed: "")
+        let distributed = AssistantSettings.Cloud.available(updateFeed: "https://example.org/feed.xml")
+        #expect(local.contains(.chatGPT))
+        #expect(AssistantSettings.Cloud.available(updateFeed: nil) == local)
+        #expect(distributed == local.filter { $0 != .chatGPT })
+
+        let keys = ProviderTestKeys()
+        let fixture = try ChatGPTFixture()
+        let original = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0) }, available: local)
+        let profile = try await original.complete(fixture.attempt, callback: fixture.callback, returning: nil)
+        let accounts = ChatGPTAccounts(
+            keys: keys,
+            http: ProviderTestHTTP { _ in
+                Issue.record("A distributed build contacted the provider")
+                throw URLError(.badURL)
+            }, available: distributed)
+        await #expect(throws: ChatGPTError.unavailable) {
+            try await accounts.signIn(hostID: UUID(), returning: nil) { _ in
+                Issue.record("Sign-in opened the browser")
+                return false
             }
         }
+        await #expect(throws: ChatGPTError.unavailable) {
+            try await accounts.accessToken(for: profile.id)
+        }
+        #expect(try await original.accessToken(for: profile.id) == "access")
     }
-#endif
+}

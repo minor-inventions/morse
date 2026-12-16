@@ -1,4 +1,4 @@
-/// One thing Home can teach. Each shows until the user has done it, or closed it.
+/// Each tip disappears when the user tries it or dismisses it.
 public enum HomeTip: String, CaseIterable, Sendable {
     /// Ask about what's on your screen.
     case askScreen
@@ -6,7 +6,7 @@ public enum HomeTip: String, CaseIterable, Sendable {
     case projectNames
 }
 
-/// The one tip Home shows, from what the user has done, and where it sits.
+/// Dictation shows at most one tip, based on what the user has tried.
 public struct HomeTips: Equatable, Sendable {
     /// Preferences keys: the closed tips' ids, and whether the user has ever asked.
     public static let closedKey = "closedTips"
@@ -28,7 +28,7 @@ public struct HomeTips: Equatable, Sendable {
     ///   - closed: ids of tips the user closed.
     ///   - hasOwnWords: Dictionary has a word the user added.
     ///   - hasAsked: the user has asked the assistant something.
-    ///   - canAsk: the assistant is on and has a key to ask with.
+    ///   - canAsk: the assistant is on, has an Ask key and supports screen questions.
     public init(closed: Set<String>, hasOwnWords: Bool, hasAsked: Bool, canAsk: Bool) {
         let open = HomeTip.allCases.filter { !closed.contains($0.rawValue) }
         tip = open.first { tip in

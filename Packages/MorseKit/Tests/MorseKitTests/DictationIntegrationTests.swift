@@ -1,9 +1,10 @@
 import Foundation
 import MorseCore
-import MorseModels
 import MorsePipeline
 import MorseSpeech
 import Testing
+
+@testable import MorseModels
 
 @Suite struct DictationIntegrationTests {
     private struct Speech: SpeechToText {
@@ -54,7 +55,27 @@ import Testing
         }
     }
 
-    @Test("Cleanup cannot drop a spoken flag. Home finds the exact fallback after a reload.")
+    @Test(
+        "Only an unfinished phrase may disappear. Earlier instructions survive paste.",
+        arguments: [
+            ("We can't deploy, we need approval.", "We need approval.", false),
+            ("I already agreed, you can send it.", "You can send it.", false),
+            ("Don't publish the draft. I was going to, we should review it.", "We should review it.", false),
+            (
+                "Don't publish the draft. I was going to, we should review it.",
+                "Don't publish the draft. We should review it.", true
+            ),
+        ])
+    @MainActor func restart(_ said: String, _ reply: String, _ safe: Bool) async throws {
+        let engine = LocalTextTests.Engine(isInstalled: true, answer: reply)
+        let pipeline = Pipeline(
+            speech: Speech(raw: said), starter: .starter, cleanup: LocalCleanup(model: .qwen, engine: engine))
+        let result = try await pipeline.run(samples, context: Context(place: .prose), mode: .clean)
+        #expect(result.outcome == .paste(safe ? reply : said))
+        if !safe { #expect(result.cleanup == .failed(.unusable)) }
+    }
+
+    @Test("Cleanup cannot drop a spoken flag. Dictation finds the exact fallback after a reload.")
     func protectedHistory() async throws {
         let provider = Provider()
         let speech = Speech(

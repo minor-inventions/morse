@@ -1,22 +1,30 @@
 import AppKit
 import SwiftUI
 
-/// Settings forms on the page itself (ADR 0062): each section's header a small gray label,
+/// Settings forms on the page itself (ADR 0062): each section’s header in ink,
 /// its rows on the page with a hairline between them, its footer a note below. Pages still
 /// write `Form` and `Section`; the controls inside stay native, so Tab order, focus rings,
 /// VoiceOver labels and Increase Contrast come from them.
 struct HairlineFormStyle: FormStyle {
     func makeBody(configuration: Configuration) -> some View {
+        GeometryReader { space in
+            // In a short window use the space between sections before shrinking any controls.
+            let gap = space.size.height < 400 ? Look.Space.x16 : Look.Space.x32
+            form(configuration, sectionSpacing: gap)
+        }
+    }
+
+    private func form(_ configuration: Configuration, sectionSpacing: CGFloat) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Look.Space.x32) {
+            VStack(alignment: .leading, spacing: sectionSpacing) {
                 ForEach(sections: configuration.content) { section in
                     VStack(alignment: .leading, spacing: 0) {
                         if !section.header.isEmpty {
                             section.header
-                                .font(Look.sectionLabel)
-                                .foregroundStyle(Look.quiet)
+                                .font(Look.section)
+                                .foregroundStyle(Look.ink)
                                 .accessibilityAddTraits(.isHeader)
-                                .padding(.bottom, Look.Space.x4)
+                                .padding(.bottom, Look.Space.x8)
                         }
                         Group(subviews: section.content) { rows in
                             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
@@ -34,7 +42,8 @@ struct HairlineFormStyle: FormStyle {
                 }
             }
             .padding(.horizontal, Look.formMargin)
-            .padding(.vertical, Look.Space.x12)
+            .padding(.top, Look.Space.x6)
+            .padding(.bottom, Look.Space.x12)
             .labeledContentStyle(RowLabeledContentStyle())
         }
     }
@@ -75,7 +84,7 @@ struct SwitchRow: View {
     }
 }
 
-private struct NativeSwitch: NSViewRepresentable {
+struct NativeSwitch: NSViewRepresentable {
     let title: String
     @Binding var isOn: Bool
     @Environment(\.isEnabled) private var isEnabled

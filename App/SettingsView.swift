@@ -1,247 +1,135 @@
 import MorseCore
-import MorseKeys
 import MorseModels
 import MorseSpeech
 import SwiftUI
 
-/// The Settings window: its own sidebar of pages, separate from the main window.
 struct SettingsView: View {
     let model: AppModel
-    @AppStorage(SettingsWindow.pageKey, store: AppDefaults.shared) private var section = Section.shortcuts
+    let updates: Updates
+    private var navigation: SettingsNavigation { MainWindow.settings }
+    @State private var welcome = false
+    @AppStorage("chatGPTPlanExplained", store: AppDefaults.shared) private var explained = false
 
-    var body: some View {
-        SidebarLayout(title: section.title, appName: "Settings") {
-            SettingsSidebar(section: $section)
-        } page: {
-            switch section {
-            case .shortcuts: SettingsPage { ShortcutsSettings(model: model) }
-            case .speech: SettingsPage { SpeechModelSettings(models: model.speechModels) }
-            case .providers: ProvidersSettingsView(model: model)
-            case .cleanup:
-                SettingsPage { CleanupSettingsView(model: model) { section = .providers } }
-            case .assistant:
-                SettingsPage {
-                    AssistantSettingsView(model: model, settings: model.assistant) { section = .providers }
-                }
-            }
-        }
-        .navigationTitle(section.title)
-        .toolbar(removing: .title)
-        .frame(minWidth: 560, minHeight: 340)
-        .background(WindowStyle())
-    }
-}
-
-/// A settings form below the window's top row, which names the page.
-struct SettingsPage<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    init(@ViewBuilder content: () -> Content) {
-        self.content = content()
+    private var readyPlans: [UUID] {
+        model.assistant.chatGPTIDs.filter { model.providers.profile(.chatGPT($0))?.status == .ready }
     }
 
     var body: some View {
         GeometryReader { space in
             let inset = Look.inset(for: space.size.width)
-            content
-                .scrollContentBackground(.hidden)
-                .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
-                .frame(maxWidth: Look.pageWidth + 2 * inset, maxHeight: .infinity, alignment: .topLeading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                // A grouped form adds its own inset above the first section.
-                .padding(.top, Look.titleRow - Look.Space.x12)
+            VStack(alignment: .leading, spacing: 0) {
+                PageBar(
+                    title: navigation.screen?.title ?? MainView.Page.settings.title,
+                    compact: inset == Look.formMargin, navigation: navigation.screen == nil ? nil : navigation
+                ) { EmptyView() }
+                .frame(maxWidth: Look.formWidth, alignment: .leading)
+                .padding(.horizontal, inset)
+                content(inset: inset, short: space.size.height < Look.settingsHeight)
+                    .id(navigation.visit)
+            }
+            .foregroundStyle(Look.ink)
         }
-        .background(Look.surface)
         .toolbar { ToolbarSteady() }
-    }
-}
-
-/// A button that shows a shortcut and records a new one: a combination like
-/// ⌃⇧D, or a modifier pressed and released on its own, like right ⌥.
-struct ShortcutField: View {
-    @Binding var shortcut: Shortcut?
-    let monitor: KeyMonitor
-    /// Why a new shortcut can't be used (the other action's key, one of macOS's), or nil.
-    var refuse: (Shortcut) -> String? = { _ in nil }
-    /// Settings lines the fields up; the setup screen's narrow page doesn't.
-    var minWidth: CGFloat? = 180
-    @State private var refusal: String?
-    @State private var recording = false
-    @State private var events: Any?
-    @State private var modifiers = ModifierKey.allCases.map(LoneKey.init)
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            Button {
-                recording ? stop() : start()
-            } label: {
-                Text(
-                    recording
-                        ? "Press a shortcut or a modifier…"
-                        : shortcut?.label ?? "Click to set"
-                )
-                .frame(minWidth: minWidth)
-            }
-            if let refusal {
-                Text(refusal)
-                    .font(.callout)
-                    .foregroundStyle(Look.danger)
-                    .accessibilityAddTraits(.updatesFrequently)
-            }
+        // The sign-in row disappears as soon as the catalog replaces it. Keep the
+        // first-use notice here so it survives that transition and page navigation.
+        .onChange(of: readyPlans) { before, after in
+            guard !explained, after.contains(where: { !before.contains($0) }) else { return }
+            welcome = true
         }
-        .onDisappear(perform: stop)
-        // Switching to another app mid-recording would leave dictation paused.
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
-    }
-
-    /// The field recording now, if any: starting another one stops it.
-    @MainActor private static var stopCurrent: (() -> Void)?
-
-    private func start() {
-        Self.stopCurrent?()
-        Self.stopCurrent = stop
-        recording = true
-        monitor.paused = true
-        modifiers = ModifierKey.allCases.map(LoneKey.init)
-        events = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
-            record(event) ? nil : event
-        }
-    }
-
-    private func stop() {
-        guard recording else { return }
-        recording = false
-        Self.stopCurrent = nil
-        monitor.paused = false
-        if let events { NSEvent.removeMonitor(events) }
-        events = nil
-    }
-
-    /// Whether the event was used up while recording.
-    private func record(_ event: NSEvent) -> Bool {
-        if event.type == .keyDown {
-            for index in modifiers.indices { _ = modifiers[index].otherInput() }
-            if event.keyCode == 53 && Modifiers(event.modifierFlags).isEmpty {
-                stop()  // Esc: keep what was there
-            } else if let combo = Shortcut(key: event.keyCode, flags: event.modifierFlags) {
-                set(combo)
-            } else {
-                NSSound.beep()  // a plain letter would make that letter untypeable
-            }
-            return true
-        }
-        let held = ModifierKey.held(in: event.modifierFlags)
-        for index in modifiers.indices where modifiers[index].modifiers(held) == .released {
-            set(.modifier(modifiers[index].key))
-        }
-        return false
-    }
-
-    /// Keeps `new`, or refuses it with a beep and one line for a few seconds.
-    private func set(_ new: Shortcut) {
-        stop()
-        guard let why = refuse(new) else {
-            refusal = nil
-            shortcut = new
-            return
-        }
-        NSSound.beep()
-        refusal = why
-        NSAccessibility.post(
-            element: NSApp as Any, notification: .announcementRequested,
-            userInfo: [.announcement: why, .priority: NSAccessibilityPriorityLevel.high.rawValue])
-        Task {
-            try? await Task.sleep(for: .seconds(4))
-            if refusal == why { refusal = nil }
-        }
-    }
-}
-
-struct SpeechModelSettings: View {
-    let models: SpeechModels
-
-    var body: some View {
-        Form {
-            Picker("Speech model", selection: choice) {
-                ForEach(SpeechModel.all) { model in
-                    VStack(alignment: .leading, spacing: Look.Space.x2) {
-                        Text(model.name).font(Look.bodyStrong)
-                        Text("\(model.purpose) About \(model.megabytes) MB.")
-                            .font(Look.callout)
-                            .foregroundStyle(Look.quiet)
-                    }
-                    .padding(.vertical, 6)
-                    .tag(model)
-                }
-            }
-            .pickerStyle(.radioGroup)
-            .labelsHidden()
-
-            if let loading = models.loading {
-                ModelProgress(loading: loading)
-            }
-            if let failure = models.failure {
-                Text(failure).foregroundStyle(Look.danger)
-            }
-        }
-        .formStyle(.hairline)
-    }
-
-    private var choice: Binding<SpeechModel> {
-        Binding(get: { models.chosen }, set: { model in Task { await models.choose(model) } })
-    }
-}
-
-struct CleanupSettingsView: View {
-    @State private var review: SelectionReview?
-    let model: AppModel
-    let open: () -> Void
-
-    var body: some View {
-        Form {
-            SwiftUI.Section {
-                SwitchRow(
-                    "Clean up what I say",
-                    isOn: Binding(
-                        get: { model.cleanup.enabled },
-                        set: { enabled in
-                            if !enabled {
-                                model.cleanup.enabled = false
-                            } else if let provider = model.cleanup.provider, model.providers.canUse(provider),
-                                !model.cleanup.model.isEmpty
-                            {
-                                review = SelectionReview(
-                                    .cleanup(provider, model.cleanup.model, model.cleanup.address), model: model)
-                            } else {
-                                open()
-                            }
-                        }))
-                ProviderSummary(model: model, task: .cleanup, open: open)
-            } footer: {
-                Text(
-                    "When on, dictations with fillers, repeats or corrections go to the provider you chose. Morse pastes everything else right away without sending it."
-                ).settingsNote()
-            }
-            if model.cleanup.enabled, let note = model.cleanup.provider?.note {
-                Text(note).settingsNote()
-            }
-        }
-        .formStyle(.hairline)
-        .alert(
-            review?.title ?? "",
-            isPresented: Binding(
-                get: { review != nil }, set: { if !$0 { review = nil } }
-            ), presenting: review
-        ) { proposed in
-            Button("Turn on Cleanup") {
-                if proposed != SelectionReview(proposed.choice, model: model) || !model.apply(proposed.choice) {
-                    open()
-                }
-            }
-            Button("Cancel", role: .cancel) {}
+        .alert("Using your ChatGPT plan", isPresented: $welcome) {
+            Button("Continue") { explained = true }
         } message: {
-            Text($0.message)
+            Text(
+                "Cleanup and answers use your ChatGPT plan or credits when selected. You can manage usage in ChatGPT settings."
+            )
         }
+        .task {
+            guard !AppDefaults.snapshotting else { return }
+            await model.providers.discover()
+        }
+        .task(id: model.speechModels.active) { await model.library.refresh() }
+    }
+
+    @ViewBuilder private func content(inset: CGFloat, short: Bool) -> some View {
+        switch navigation.screen {
+        case .shortcuts:
+            ShortcutsSettings(model: model).pageForm(inset: inset)
+        case .defaults(let item):
+            DefaultsReview(model: model, item: item)
+                .frame(maxWidth: Look.formWidth).padding(.horizontal, inset)
+        case .review(let choice):
+            if let item = choice.item {
+                DefaultsReview(model: model, item: item, single: choice)
+                    .frame(maxWidth: Look.formWidth).padding(.horizontal, inset)
+            }
+        default:
+            ScrollView {
+                VStack(alignment: .leading, spacing: navigation.screen == nil ? Look.Space.x24 : Look.Space.x16) {
+                    if let screen = navigation.screen {
+                        detail(screen)
+                    } else {
+                        ProvidersSettingsView(model: model, short: short)
+                    }
+                }
+                .frame(maxWidth: Look.formWidth, alignment: .topLeading)
+                .padding(.horizontal, inset)
+                .padding(.bottom, Look.Space.x32)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        }
+    }
+
+    @ViewBuilder private func detail(_ screen: SettingsNavigation.Screen) -> some View {
+        switch screen {
+        case .shortcuts, .defaults, .review: EmptyView()
+        case .updates: UpdateSettings(updates: updates)
+        case .local: LocalModelList(model: model)
+        case .task(let task): ModelPicker(model: model, task: task)
+        case .add(let task): AddProvider(model: model, task: task)
+        case .connection(let item):
+            ConnectionDetail(model: model, item: item) { connected in
+                if let connected { navigation.connected(connected) } else { navigation.back() }
+            }
+        case .editor(let task, let item, let draft):
+            AssistantModelField(settings: model.providers, task: task, item: item, previous: draft) { choice in
+                navigation.push(.review(choice))
+            }
+        }
+    }
+}
+
+private struct UpdateSettings: View {
+    let updates: Updates
+    @AppStorage(UpdateFeed.betaUpdatesKey, store: AppDefaults.shared) private var beta = false
+    var body: some View {
+        HStack {
+            Text(SettingsView.version).font(Look.body, tabular: true).textSelection(.enabled)
+            Spacer()
+            if updates.isAvailable {
+                Button("Check for Updates…") { updates.checkNow() }.reviewButton()
+            }
+        }
+        if updates.hasBeta && updates.isAvailable {
+            Hairline()
+            Toggle("Get beta updates", isOn: $beta).toggleStyle(.checkbox)
+        } else if !updates.isAvailable {
+            Text("This build has no update feed.").settingsNote()
+        }
+    }
+}
+
+extension SettingsView {
+    static var version: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        return "Morse " + version
+    }
+}
+
+extension View {
+    func pageForm(inset: CGFloat) -> some View {
+        scrollContentBackground(.hidden)
+            .contentMargins(.horizontal, inset - Look.formMargin, for: .scrollContent)
+            .frame(maxWidth: Look.formWidth + 2 * inset, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -254,6 +142,7 @@ struct ModelProgress: View {
         case .downloading:
             ProgressView(value: min(1, loading.progress)) {
                 Text("Downloading \(loading.model.name): \(Int(loading.progress * 100))%")
+                    .font(Look.body, tabular: true)
             }
         case .preparing:
             ProgressView(value: min(1, loading.progress)) {

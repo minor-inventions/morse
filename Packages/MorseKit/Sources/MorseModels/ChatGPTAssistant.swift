@@ -13,7 +13,8 @@ struct ChatGPTAssistant: Assistant {
             let reading = Task {
                 do {
                     try await accounts.withAccess(to: id) { token in
-                        try await stream(question, token: token, output: output)
+                        let request = try request(question, token: token)
+                        try await http.planResponse(request) { output.yield($0) }
                     }
                     output.finish()
                 } catch let error as ChatGPTError {
@@ -24,42 +25,6 @@ struct ChatGPTAssistant: Assistant {
             }
             output.onTermination = { _ in reading.cancel() }
         }
-    }
-
-    private func stream(
-        _ question: Question, token: String, output: AsyncThrowingStream<String, any Error>.Continuation
-    ) async throws {
-        let request = try request(question, token: token)
-        let (lines, response) = try await http.lines(request)
-        guard response.statusCode == 200 else {
-            var body = Data()
-            for try await line in lines { body.append(contentsOf: line.utf8) }
-            try Task.checkCancellation()
-            try ChatGPTError.reject(status: response.statusCode, body: body)
-        }
-        for try await line in lines {
-            try Task.checkCancellation()
-            guard line.hasPrefix("data:") else { continue }
-            let payload = Data(line.dropFirst(5).utf8)
-            guard let event = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any],
-                let type = event["type"] as? String
-            else { throw AssistantError.cutOff }
-            switch type {
-            case "response.output_text.delta":
-                guard let delta = event["delta"] as? String else { throw AssistantError.cutOff }
-                if !delta.isEmpty { output.yield(delta) }
-            case "response.completed":
-                return
-            case "response.refusal.delta", "response.refusal.done": throw AssistantError.refused
-            case "response.failed", "error":
-                try ChatGPTError.reject(body: payload)
-            case "response.incomplete": throw AssistantError.cutOff
-            default: continue
-            }
-        }
-        // Cancellation can end the line stream without throwing.
-        try Task.checkCancellation()
-        throw AssistantError.cutOff
     }
 
     func request(_ question: Question, token: String) throws -> URLRequest {
@@ -78,6 +43,42 @@ struct ChatGPTAssistant: Assistant {
                 "model": name, "instructions": AssistantPrompt.prompt(question),
                 "input": input, "store": false, "stream": true,
             ], timeout: OpenAICompatibleAssistant.timeout)
+    }
+}
+
+extension HTTP {
+    /// Share the stream parser. The calling task supplies its own instructions and input.
+    func planResponse(_ request: URLRequest, text: (String) -> Void) async throws {
+        let (lines, response) = try await self.lines(request)
+        guard response.statusCode == 200 else {
+            var body = Data()
+            for try await line in lines { body.append(contentsOf: line.utf8) }
+            try Task.checkCancellation()
+            try ChatGPTError.reject(status: response.statusCode, body: body)
+        }
+        for try await line in lines {
+            try Task.checkCancellation()
+            guard line.hasPrefix("data:") else { continue }
+            let payload = Data(line.dropFirst(5).utf8)
+            guard let event = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any],
+                let type = event["type"] as? String
+            else { throw AssistantError.cutOff }
+            switch type {
+            case "response.output_text.delta":
+                guard let delta = event["delta"] as? String else { throw AssistantError.cutOff }
+                if !delta.isEmpty { text(delta) }
+            case "response.completed":
+                return
+            case "response.refusal.delta", "response.refusal.done": throw AssistantError.refused
+            case "response.failed", "error":
+                try ChatGPTError.reject(body: payload)
+            case "response.incomplete": throw AssistantError.cutOff
+            default: continue
+            }
+        }
+        // Cancellation can end the line stream without throwing.
+        try Task.checkCancellation()
+        throw AssistantError.cutOff
     }
 }
 
@@ -103,7 +104,7 @@ extension ChatGPTError {
         guard let status else { throw AssistantError.cutOff }
         let failure: AssistantError =
             switch status {
-            case 401: .notSetUp("Check your ChatGPT sign-in in Assistant settings.")
+            case 401: .notSetUp("Check your ChatGPT sign-in in Settings.")
             case 403: .notSetUp("This ChatGPT account or workspace didn’t allow plan access.")
             case 400, 404: .badModel
             case 429: .busy

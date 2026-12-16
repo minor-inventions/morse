@@ -318,7 +318,7 @@ check the existing prerelease and restore its original signed appcast only if ne
 Never replace a published DMG with a rebuild.
 
 **Trying the first beta.** Install the first prerelease DMG manually or wait for a
-stable build containing the setting. Turn on **Get beta updates** in the popover.
+stable build containing the setting. Turn on **Get beta updates** in **Settings → Updates**.
 Turning it off resumes stable checks. Sparkle never downgrades an installed build.
 Make sure the beta feed exists before distributing a stable build with the setting.
 

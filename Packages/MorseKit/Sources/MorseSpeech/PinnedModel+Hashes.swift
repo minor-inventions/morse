@@ -193,4 +193,14 @@ extension PinnedModel {
             "tokenizer.json": .init(1816684, "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5"),
             "tokenizer_config.json": .init(4238, "9acb489676f6933e83f121cb0974d1f055b283dca5b7bf7c99cc647c7942abc3"),
         ])
+
+    static let qwen = PinnedModel(
+        repo: "Qwen/Qwen3-1.7B-MLX-4bit", revision: "21457c6f51ed54a7c16e988c0844db973815c137",
+        folder: "Qwen3-1.7B-MLX-4bit",
+        files: [
+            "config.json": .init(988, "4e95bb0b083bf4847aacc08e67c5d59410f45fff6f43889d6ff400511c243fa5"),
+            "model.safetensors": .init(914316100, "42e688d626b3e144bf721af7517a82f3ea7e97bb5764fef1c89942bf9165072a"),
+            "tokenizer.json": .init(11422654, "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"),
+            "tokenizer_config.json": .init(8311, "5fdfe1416aaa323832d52c5bd8624a6e9bba3e9acc6ca8104f017abc775e2368"),
+        ])
 }

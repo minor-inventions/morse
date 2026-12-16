@@ -118,7 +118,9 @@ struct SetupView: View {
                 if !compact { Spacer(minLength: 0) }
                 ShortcutField(
                     shortcut: model.keys.separate ? $model.keys.hold : $model.keys.one, monitor: model.keyMonitor,
-                    refuse: model.refusal(for: .dictate), minWidth: nil)
+                    refuse: model.refusal(for: .dictate)
+                )
+                .disabled(model.shortcutEditorBusy)
             }
             Hairline()
             TextEditor(text: triedText())
@@ -174,7 +176,7 @@ private struct Line<Action: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: symbol)
-                .font(.title3)
+                .font(Look.reading)
                 .frame(width: 20)
                 .foregroundStyle(Look.quiet)
                 .accessibilityHidden(true)
@@ -186,7 +188,7 @@ private struct Line<Action: View>: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(name).font(Look.section)
                     Text(sentence)
-                        .font(.body)
+                        .font(Look.body)
                         .lineSpacing(3)
                         .foregroundStyle(Look.quiet)
                         .fixedSize(horizontal: false, vertical: true)

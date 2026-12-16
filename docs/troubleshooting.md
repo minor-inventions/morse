@@ -38,12 +38,14 @@ was given to.
   every app but the one in front. Password fields turn it on while they have focus.
   Terminal's Secure Keyboard Entry (Terminal menu) and some password managers turn it on
   for as long as they run. Click out of the password field, or turn the setting off.
+- **The feature is off.** Open **Dictation** or **Assistant** and check the switch
+  beside the title. When it’s off, other apps can use the saved shortcut.
 - **A shortcut clash.** If another app uses ⌥Space (ChatGPT's companion window does, and
-  launchers like Alfred or Raycast often do) or ⌥⇧Space, pick another key in Settings → Keys.
+  launchers like Alfred or Raycast often do) or ⌥⇧Space, pick another key in **Settings → Shortcuts**.
   Morse refuses a key macOS itself uses or the other action already has, but it can't see
   other apps' shortcuts: if a key does nothing, another app probably holds it.
-- **⌥⇧Space does nothing.** The assistant's keys and its wake word work only while a brain
-  is picked in Settings → Providers.
+- **⌥⇧Space does nothing.** Turn on **Assistant** and choose an available model.
+  The key below the title starts a question. Click it to record a new shortcut.
 - **A modifier worked until you switched apps.** If you change apps before a tap
   or hold starts recording, release the key and try again in the intended app.
 

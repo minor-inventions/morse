@@ -1,7 +1,13 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    var solidAssistantControls: Bool { accessibilityReduceTransparency || colorSchemeContrast == .increased }
+    var solidAssistantControls: Bool {
+        #if DEBUG
+            // Offscreen snapshots request Increase Contrast without changing the Mac's settings.
+            if Look.snapshotContrast { return true }
+        #endif
+        return accessibilityReduceTransparency || colorSchemeContrast == .increased
+    }
 
     /// A charcoal action on light glass, a pale one on dark glass.
     var assistantAction: Color {
@@ -75,7 +81,7 @@ private struct ReviewGlassButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .fontWeight(prominent ? .semibold : .medium)
+            .font(prominent ? Look.bodyStrong : Look.bodyMedium)
             .foregroundStyle(prominent ? label : Color.primary)
             .padding(.horizontal, size == .large ? 16 : 12)
             .frame(minHeight: size == .large ? 32 : 26)

@@ -13,26 +13,16 @@ struct AssistantSettingsView: View {
     let open: () -> Void
 
     var body: some View {
-        Form {
-            SwiftUI.Section {
-                ProviderSummary(model: model, task: .assistant, open: open)
-                ProviderSummary(model: model, task: .voice, open: open)
-            } footer: {
-                note(howToAsk)
-            }
-
+        VStack(alignment: .leading, spacing: Look.Space.x12) {
+            note(howToAsk)
             if settings.isOn && !settings.spokenQuestionsOnly {
-                SwiftUI.Section {
-                    SwitchRow("Also send a picture of the window", isOn: $settings.seesPictures)
-                } footer: {
-                    note(
-                        "When you ask or check a walkthrough step, your assistant gets the front window’s text. Morse skips private screens. Pictures help with charts and require Screen Recording."
-                    )
-                }
+                SwitchRow("Also send a picture of the window", isOn: $settings.seesPictures)
+                note(
+                    "When you ask or check a walkthrough step, your assistant gets the front window’s text. Morse skips private screens. Pictures require Screen Recording."
+                )
             }
             if model.assistantMayAct { SearchSettingsSection(settings: model.providers, open: open) }
         }
-        .formStyle(.hairline)
         .onChange(of: settings.seesPictures) { _, on in
             // Asked only now, when the user turns pictures on.
             if on, !ScreenPicture.isAllowed { ScreenPicture.askToAllow() }
@@ -41,10 +31,10 @@ struct AssistantSettingsView: View {
 
     /// Names the assistant's key as set in Settings → Shortcuts (ADR 0037).
     private var howToAsk: String {
-        guard settings.isOn else { return "The assistant shortcut and wake word are off. You can still dictate." }
-        let key = model.askKeys.holdKey?.label ?? model.askKeys.tapKey?.label
+        guard settings.isOn else { return "The assistant shortcut and wake word are off." }
+        let key = model.heardAskKeys.holdKey?.label ?? model.heardAskKeys.tapKey?.label
         let wake = model.wakeTesting ? ", or say “\(WakeModel.bundled.shown)” when listening is on in Shortcuts" : ""
-        let start = key.map { "Ask with \($0)\(wake)." } ?? "Set an Ask shortcut in Shortcuts\(wake)."
+        let start = key.map { "Ask with \($0)\(wake)." } ?? "Set a shortcut on the Assistant page\(wake)."
         let hint =
             settings.spokenQuestionsOnly
             ? "" : " Point or circle with the mouse as you ask, or say “Walk me through this.”"

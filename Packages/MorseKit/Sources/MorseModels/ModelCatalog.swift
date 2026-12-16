@@ -10,6 +10,9 @@ extension ModelProviders {
     public func models(for connection: ProviderConnection) async throws -> [ProviderModel] {
         var request: URLRequest
         switch connection {
+        case .onDevice:
+            let model = LocalTextModel.qwen
+            return engine(for: model) == nil ? [] : [.init(id: model.rawValue, name: model.name)]
         case .antigravity: return try await antigravity.models()
         case .codex: return try await codex.models()
         case .claudeCode: return try await claudeCode.models()

@@ -22,22 +22,17 @@ struct HistoryRow: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(entry.date, format: .dateTime.hour().minute())
-                .font(.callout)
-                .monospacedDigit()
-                .foregroundStyle(Look.quiet)
-                .frame(width: Self.timeWidth, alignment: .leading)
-            VStack(alignment: .leading, spacing: Look.Space.x4) {
+        VStack(alignment: .leading, spacing: Look.Space.x4) {
+            if let answer = entry.answer {
+                transcript(entry.text, style: Look.readingMedium)
+                transcript(answer)
+            } else {
                 transcript(entry.text)
-                if let answer = entry.answer {
-                    transcript(answer).foregroundStyle(Look.quiet)
-                }
-                meta
             }
+            meta
         }
         .padding(.horizontal, Look.Space.x12)
-        .padding(.vertical, Look.Space.x12)
+        .padding(.vertical, Look.Row.inset)
         .background(selected ? Look.selected : hovered ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
         .overlay {
             if selected && contrast == .increased {
@@ -46,7 +41,7 @@ struct HistoryRow: View {
                     .allowsHitTesting(false)
             }
         }
-        .padding(.horizontal, -12)
+        .padding(.horizontal, -Look.Space.x12)
         .contentShape(.rect)
         .onHover { hovered = $0 }
         .accessibilityElement(children: .combine)
@@ -58,16 +53,17 @@ struct HistoryRow: View {
         }
     }
 
-    /// Space for the time, so the text lines up down the list.
-    static let timeWidth: CGFloat = 64
-
     /// Where it went, and what you can do with it.
     private var meta: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Look.Space.x6) {
+            AppIcon(bundleID: entry.bundleID)
             Text(entry.app.isEmpty ? "Unknown app" : entry.app)
-                .fontWeight(.medium)
+                .font(Look.detailLabel)
                 .lineLimit(1)
                 .truncationMode(.middle)
+            Text("·").accessibilityHidden(true)
+            Text(entry.date, format: .dateTime.hour().minute())
+                .font(Look.callout, tabular: true).fixedSize()
             Spacer(minLength: 0)
             if selected {
                 if entry.answer == nil {
@@ -88,9 +84,9 @@ struct HistoryRow: View {
             .accessibilityHidden(!selected)
         }
         .buttonStyle(.borderless)
-        .tint(Look.quiet)
+        .tint(Look.windowHint)
         .font(Look.callout)
-        .foregroundStyle(Look.quiet)
+        .foregroundStyle(Look.windowHint)
     }
 
     private func actionLabel(_ title: String, symbol: String) -> some View {
@@ -101,9 +97,8 @@ struct HistoryRow: View {
             .contentShape(.rect)
     }
 
-    private func transcript(_ text: String) -> some View {
-        Text(text)
-            .font(Look.reading)
+    private func transcript(_ text: String, style: Look.TypeStyle = Look.reading) -> some View {
+        DictationText(text, style: style)
             .lineSpacing(Look.readingLeading)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)

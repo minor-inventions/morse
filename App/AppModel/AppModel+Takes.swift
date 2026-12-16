@@ -28,7 +28,8 @@ extension AppModel {
         let edges: SpokenEdges?
         let nothingSaid: Bool
         let endedByVoice: Bool
-        private let cleanupChoice: (String?, String, String, Int)?
+        private let cleanupChoice: (ProviderItem?, String, String)?
+        private let credential: Int
         private(set) var withheldCleanup = false
 
         init(_ model: AppModel, endedByVoice: Bool) {
@@ -41,16 +42,19 @@ extension AppModel {
             edges = model.spokenEdges
             nothingSaid = model.dictationEnd.map { $0.lastSpeech == nil } ?? false
             let settings = model.cleanup
-            cleanupChoice =
-                settings.enabled
-                ? (settings.provider?.id, settings.model, settings.address, settings.credentialRevision) : nil
+            cleanupChoice = settings.enabled ? (settings.source, settings.model, settings.address) : nil
+            credential = settings.credentialRevision
+        }
+
+        // A plan limit changes the credential revision itself. Keep its notice
+        // while the destination is still the same, never on a replacement account.
+        func sameDestination(_ settings: CleanupSettings) -> Bool {
+            guard settings.enabled, let cleanupChoice else { return false }
+            return cleanupChoice == (settings.source, settings.model, settings.address)
         }
 
         func matchesCleanup(_ settings: CleanupSettings) -> Bool {
-            guard settings.enabled, let cleanupChoice else { return false }
-            return cleanupChoice == (
-                settings.provider?.id, settings.model, settings.address, settings.credentialRevision
-            )
+            sameDestination(settings) && credential == settings.credentialRevision
         }
 
         func maySend(_ settings: CleanupSettings) -> Bool {
@@ -120,12 +124,13 @@ private struct TakeCleanup: Cleanup {
 
 extension AppModel {
     func cleanupForTake(_ job: ReleasedTake) -> (any Cleanup)? {
-        guard job.maySend(cleanup), let provider = cleanup.forDictation else { return nil }
-        return TakeCleanup(provider: provider) { [weak self] in
+        guard job.maySend(cleanup) else { return nil }
+        let allowed: @MainActor @Sendable () -> Bool = { [weak self] in
             guard let self, isCurrent(job) else { return false }
             job.privacy.refresh()
             return job.maySend(cleanup)
         }
+        return TakeCleanup(provider: cleanup.makeCleanup(allowed: allowed), allowed: allowed)
     }
 }
 

@@ -29,6 +29,7 @@ extension Cleanup {
 public enum CleanupError: Error, Sendable, Equatable {
     /// No provider picked yet, or no API key saved for it.
     case noKey
+    case planAccess, planLimit, localUnavailable
     /// A provider is picked but no model.
     case noModel
     /// The server address in Settings isn't a usable https URL (or http on this Mac).
@@ -61,7 +62,8 @@ public enum CleanupError: Error, Sendable, Equatable {
     /// passing problem or cleanup simply not being set up yet.
     public var needsAttention: Bool {
         switch self {
-        case .badKey, .badModel, .badAddress, .noModel, .noZeroRetention: true
+        case .badKey, .badModel, .badAddress, .noModel, .noZeroRetention, .planAccess, .planLimit, .localUnavailable:
+            true
         default: false
         }
     }
@@ -77,15 +79,18 @@ public enum CleanupError: Error, Sendable, Equatable {
     private func reason(provider: String) -> String {
         switch self {
         case .noKey: "no key."
+        case .planAccess: "check ChatGPT plan access in Settings."
+        case .planLimit: "ChatGPT reached its limit. Check usage in Settings before resuming."
+        case .localUnavailable: "the local model isn’t available. Check Cleanup in Settings."
         case .noModel: "pick a cleanup model in Settings."
         case .badAddress: "the server address in Settings doesn't look right."
         case .badKey: "\(provider) didn't accept your key. Check it in Settings."
-        case .badModel: "\(provider) couldn't find that model. Check the model and address in Settings."
+        case .badModel: "\(provider) couldn't find that model. Check the model in Settings."
         case .noZeroRetention:
             "\(provider) has no zero-retention provider for that model. Pick another model in Settings."
         case .busy: "\(provider) is busy, or your account is out of credit."
         case .offline: "you're offline."
-        case .unreachable: "couldn't reach \(provider). Check the address in Settings."
+        case .unreachable: "couldn't reach \(provider). Try again."
         case .timeout: "\(provider) took too long."
         case .refused: "the model declined."
         case .unusable: "the model's reply didn't look like your words."

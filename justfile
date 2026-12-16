@@ -188,7 +188,7 @@ test-control-interface: _build-unsigned-check
 # Isolated renders of the real bar, without launching Morse or taking the mic.
 control-snapshots folder:
     mkdir -p .build/control-fixtures
-    xcrun swiftc -parse-as-library -swift-version 6 -D DEBUG App/Look.swift Packages/MorseKit/Sources/MorseCore/MotionDuration.swift App/Control/Design/*.swift Tools/control-fixtures/Gallery.swift Tools/control-fixtures/ControlStage.swift -o .build/control-fixtures/Gallery
+    xcrun swiftc -parse-as-library -swift-version 6 -D DEBUG App/Look.swift Packages/MorseKit/Sources/MorseCore/MotionDuration.swift Packages/MorseKit/Sources/MorseOverlay/MorseTypeface.swift App/Control/Design/*.swift Tools/control-fixtures/Gallery.swift Tools/control-fixtures/ControlStage.swift -o .build/control-fixtures/Gallery
     scripts/app-lock.sh .build/control-fixtures/Gallery "{{folder}}"
 
 # End-to-end speech test: `say` speaks a prompt, Parakeet transcribes it

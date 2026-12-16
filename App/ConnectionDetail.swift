@@ -1,4 +1,5 @@
 import MorseModels
+import MorseSpeech
 import SwiftUI
 
 struct ConnectionDetail: View {
@@ -28,28 +29,41 @@ struct ConnectionDetail: View {
         VStack(alignment: .leading, spacing: Look.Space.x16) {
             HStack {
                 ProviderMark(item: item)
-                PageTitle(title: settings.title(item))
-            }
-            ProviderCard {
-                LabeledContent(item.agent ? "Account" : "Connection") {
-                    ConnectionStatus(settings: settings, item: item)
-                }.frame(minHeight: 44)
+                if item.isServer { Text(settings.title(item)).font(Look.rowTitle) }
+                ConnectionStatus(settings: settings, item: item)
             }
             if item.agent {
-                AgentAccountField(settings: settings, item: item)
+                AgentAccountField(settings: settings, item: item) {
+                    if MainWindow.settings.startedFromTask { show(item) }
+                }
                 if settings.configured.contains(item) {
                     Button("Disconnect…", role: .destructive) { confirm = .disconnect }
+                        .settingsLink()
                         .accessibilityLabel("Disconnect \(item.name)")
                 }
+            } else if item == .local {
+                Button("Server and model…") { MainWindow.settings.push(.editor(.assistant, item)) }.reviewButton()
             } else if case .chatGPT = item {
                 ChatGPTAccountField(model: model, item: item, show: show)
             } else {
                 keyEditor
             }
             if let message { Text(message).settingsNote() }
-            Text("Used for").font(Look.section).padding(.top, 8)
-            Text(attribution).foregroundStyle(Look.quiet)
-            Button("Back to defaults") { show(nil) }
+            Hairline()
+            VStack(alignment: .leading, spacing: Look.Space.x6) {
+                Text("Used for").font(Look.sectionLabel).foregroundStyle(Look.windowHint)
+                Text(attribution)
+            }
+            if item.cloud == .chatGPT && settings.profile(item)?.status == .ready
+                || !settings.recommended(from: item).isEmpty
+            {
+                Button("Use \(item.name) defaults…") { MainWindow.settings.push(.defaults(item)) }.reviewButton()
+            }
+            if case .api(let provider) = item, !editingAddress, provider.api == .openAIChat,
+                settings.canUse(provider), provider.models.isEmpty
+            {
+                Button("Choose cleanup model…") { MainWindow.settings.push(.editor(.cleanup, item)) }.settingsLink()
+            }
         }
         .onChange(of: message) { _, value in
             if let value { AccessibilityNotification.Announcement(value).post() }
@@ -70,7 +84,8 @@ struct ConnectionDetail: View {
     }
 
     private func consequences(_ change: Change) -> String {
-        let scope = uses.isEmpty ? "" : "Affects \(attribution). "
+        let affected = change == .replace || change == .remove ? settings.usingSameKey(as: item) : uses
+        let scope = affected.isEmpty ? "" : "Affects " + affected.joined(separator: ", ") + ". "
         switch change {
         case .server:
             return scope + "Dictations that need cleanup will go to \(address). A saved key for that host will be used."
@@ -92,8 +107,9 @@ struct ConnectionDetail: View {
                         }
                     Button("Save address") {
                         if uses.contains("Cleanup") { confirm = .server } else { changeConnection(.server) }
-                    }.disabled(
-                        CleanupSettings.server(at: address) == nil || address == model.cleanup.address(for: provider)
+                    }.reviewButton().disabled(
+                        CleanupSettings.server(at: address) == nil
+                            || (address == model.cleanup.address(for: provider) && settings.configured.contains(item))
                     )
                     .accessibilityLabel("Save \(item.name) address")
                 }
@@ -101,7 +117,7 @@ struct ConnectionDetail: View {
             if !settings.cleanup.needsKey(for: provider) { Text("A key is optional for this server.").settingsNote() }
         } else if item == .fish {
             Text(
-                "Fish Audio receives answer text to speak. Choose a voice under Defaults. If the service fails, this Mac speaks."
+                "Fish Audio receives answer text to speak. Choose a voice in Settings → Voice. If the service fails, this Mac speaks."
             ).settingsNote()
         } else if item == .exa {
             Text("Only search words go to Exa. Without a key, search opens in your browser.").settingsNote()
@@ -110,23 +126,28 @@ struct ConnectionDetail: View {
             SecureField("API key", text: $key, prompt: Text(saved ? "Paste a replacement key" : "Paste your key"))
             HStack {
                 Button(saved ? "Replace key…" : "Save key") {
-                    if saved || !uses.isEmpty { confirm = .replace } else { changeConnection(.replace) }
-                }.disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if saved || !settings.usingSameKey(as: item).isEmpty {
+                        confirm = .replace
+                    } else {
+                        changeConnection(.replace)
+                    }
+                }.reviewButton().disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel((saved ? "Replace " : "Save ") + item.name + " key")
                 if saved {
                     Button("Remove key…", role: .destructive) { confirm = .remove }
+                        .settingsLink()
                         .accessibilityLabel("Remove \(item.name) key")
                 }
             }
             if saved, let source = settings.connection(item) {
-                Button("Load models") { loading = true }.disabled(loading)
+                Button("Load models") { loading = true }.reviewButton().disabled(loading)
                     .accessibilityLabel("Load \(item.name) models")
                     .task(id: loading) {
                         guard loading, !AppDefaults.snapshotting else { return }
                         defer { loading = false }
                         do {
                             try await settings.load(source)
-                            message = "Choose a model under Defaults."
+                            message = "Models are ready to use in Settings."
                         } catch {
                             if !Task.isCancelled { message = modelLoadFailure(error) }
                         }
@@ -151,6 +172,9 @@ struct ConnectionDetail: View {
             case .replace, .remove:
                 try settings.saveKey(change == .remove ? nil : key, for: item)
                 key = ""
+                if change == .replace && MainWindow.settings.startedFromTask {
+                    show(item)
+                }
             case .disconnect:
                 settings.disconnect(item)
                 show(nil)

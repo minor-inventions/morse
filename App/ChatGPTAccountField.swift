@@ -2,17 +2,15 @@ import AppKit
 import MorseModels
 import SwiftUI
 
-private let planUsage = URL(string: "https://chatgpt.com/settings/usage")!  // network-ok: Browser link.
+let planUsage = URL(string: "https://chatgpt.com/settings/usage")!  // network-ok: Browser link.
 
 struct ChatGPTAccountField: View {
     let model: AppModel
     private var settings: ProviderSettings { model.providers }
     @State private var restoring = false
-    @State private var welcome = false
-    @State private var pending: UUID?
-    @AppStorage("chatGPTPlanExplained", store: AppDefaults.shared) private var explained = false
     let item: ProviderItem
-    let show: (ProviderItem?) -> Void
+    let show: (ProviderItem) -> Void
+    var compact = false
     @State private var login: Task<Void, Never>?
     @State private var message: String?
     @State private var confirm = false
@@ -20,93 +18,145 @@ struct ChatGPTAccountField: View {
     private var accounts: ChatGPTAccounts { settings.assistant.providers.chatGPT }
 
     var body: some View {
-        Text(
-            "Eligible answers use your ChatGPT plan or credits. Morse saves your email and tokens in this Mac’s Keychain. Signing out removes the tokens."
-        ).settingsNote()
-        if let login {
-            HStack {
-                ProgressView().controlSize(.small)
-                Text("Continue in your browser")
-                Button("Cancel") { login.cancel() }
-            }
-        } else if let account = settings.profile(item) {
-            if account.status == .limited {
-                Text("ChatGPT reached a usage limit. Check your usage before resuming.").settingsNote()
-                Button("Resume") {
-                    if reactivates { restoring = true } else { resume(account.id) }
+        let account = settings.profile(item)
+        VStack(alignment: .leading, spacing: Look.Space.x12) {
+            if !compact {
+                if let account {
+                    HStack(spacing: Look.Space.x12) {
+                        Text(settings.accountLabel(account)).textSelection(.enabled)
+                        Spacer(minLength: 0)
+                        if account.status != .signedOut, login == nil { signOutButton(account) }
+                    }
                 }
-                .accessibilityLabel("Resume ChatGPT")
-            } else if account.status == .ready {
-                Button("Load models") { loading = true }
-                    .accessibilityLabel("Load ChatGPT models")
+                Text(
+                    "Cleanup and Assistant can use your ChatGPT plan or credits. No API key needed. Morse saves its own sign-in in Keychain. Signing out here leaves ChatGPT and Codex signed in."
+                ).settingsNote()
+            }
+            if let login {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("Continue in your browser")
+                    Button("Cancel") { login.cancel() }.reviewButton()
+                }
+            } else if let account {
+                accountControls(account)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Look.Space.x12) {
+                        connect
+                        if compact { Text("No API key needed").settingsNote() }
+                    }.fixedSize()
+                    VStack(alignment: .leading, spacing: Look.Space.x6) {
+                        connect
+                        if compact { Text("No API key needed").settingsNote() }
+                    }
+                }
+            }
+            if let message { Text(message).settingsNote() }
+        }
+        .onDisappear { login?.cancel() }
+        .onChange(of: message) { _, value in
+            if let value { AccessibilityNotification.Announcement("ChatGPT. " + value).post() }
+        }
+        .alert("Resume using this account?", isPresented: $restoring) {
+            Button("Continue") {
+                if let account = settings.profile(item) {
+                    if account.status == .limited { resume(account.id) } else { signIn(account.id) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(restoration)
+        }
+    }
+
+    @ViewBuilder private func accountControls(_ account: ChatGPTAccount) -> some View {
+        if account.status == .ready {
+            let loaded = settings.catalogs[.chatGPT(account.id)] != nil
+            HStack(spacing: Look.Space.x12) {
+                Button(loaded ? "Refresh models" : "Load models") { loading = true }
+                    .reviewButton()
+                    .accessibilityLabel(loaded ? "Refresh ChatGPT models" : "Load ChatGPT models")
                     .disabled(loading)
                     .task(id: loading) {
                         guard loading, !AppDefaults.snapshotting else { return }
                         defer { loading = false }
                         do {
                             try await settings.load(.chatGPT(account.id))
-                            message = "Choose a model under Defaults."
+                            message = "Models are ready to use in Settings."
                         } catch {
                             if !Task.isCancelled { message = "Couldn’t load models. Try again." }
                         }
                     }
+                if loading { ProgressView().controlSize(.small) }
+                Link("Manage usage", destination: planUsage).settingsLink()
             }
-            if account.status == .denied {
-                Text("This account or workspace didn’t allow plan access. Sign in again after access changes.")
-                    .settingsNote()
-            }
-            if account.status != .limited {
+        } else {
+            if account.status == .limited {
+                Text("ChatGPT reached a usage limit. Check your usage before resuming.").settingsNote()
+                Button("Resume") {
+                    if reactivates { restoring = true } else { resume(account.id) }
+                }
+                .reviewButton()
+                .accessibilityLabel("Resume ChatGPT")
+            } else {
+                if account.status == .denied {
+                    Text("This account or workspace didn’t allow plan access. Sign in again after access changes.")
+                        .settingsNote()
+                }
                 Button(account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in again") {
                     if reactivates { restoring = true } else { signIn(account.id) }
-                }.accessibilityLabel(
+                }.reviewButton().accessibilityLabel(
                     account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in to ChatGPT again")
             }
             if account.status != .signedOut {
-                Link("Manage usage", destination: planUsage)
-                Button("Sign out…", role: .destructive) { confirm = true }
-                    .accessibilityLabel("Sign out of ChatGPT")
-                    .alert("Sign out of \(account.label)?", isPresented: $confirm) {
-                        Button("Sign out", role: .destructive) { signOut(account) }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text(
-                            (settings.usedFor(item).isEmpty ? "" : "Used for Assistant. ")
-                                + "Morse won’t switch to another account automatically.")
-                    }
-            }
-        } else {
-            Button("Continue with ChatGPT") { signIn(nil) }
-        }
-        if let message { Text(message).settingsNote() }
-        Color.clear.frame(height: 0).onDisappear { login?.cancel() }
-            .onChange(of: message) { _, value in
-                if let value { AccessibilityNotification.Announcement("ChatGPT. " + value).post() }
-            }
-            .alert("Turn Assistant back on?", isPresented: $restoring) {
-                Button("Continue") {
-                    if let account = settings.profile(item) {
-                        if account.status == .limited { resume(account.id) } else { signIn(account.id) }
-                    }
+                HStack(spacing: Look.Space.x12) {
+                    Link("Manage usage", destination: planUsage).settingsLink()
+                    if compact { signOutButton(account) }
                 }
+            }
+        }
+    }
+
+    private func signOutButton(_ account: ChatGPTAccount) -> some View {
+        Button("Sign out…", role: .destructive) { confirm = true }
+            .settingsLink().fixedSize()
+            .accessibilityLabel("Sign out of ChatGPT")
+            .alert("Sign out of \(account.label)?", isPresented: $confirm) {
+                Button("Sign out", role: .destructive) { signOut(account) }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text(restoration)
-            }
-            .alert("Using your ChatGPT plan", isPresented: $welcome) {
-                Button("Continue") { if let pending { show(.chatGPT(pending)) } }
-            } message: {
-                Text("Eligible answers use your ChatGPT plan or credits. Review limits with Manage usage.")
+                Text(
+                    (settings.usedFor(item).isEmpty
+                        ? "" : "Used for " + settings.usedFor(item).joined(separator: " and ") + ". ")
+                        + "Morse won’t switch to another account automatically.")
             }
     }
 
+    private var connect: some View {
+        Button("Continue with ChatGPT") { signIn(nil) }.reviewButton(prominent: true).fixedSize()
+    }
+
     private var reactivates: Bool {
+        resumesAssistant || resumesCleanup
+    }
+
+    private var resumesCleanup: Bool {
+        settings.cleanup.enabled && settings.cleanup.source == item && settings.profile(item)?.status != .ready
+    }
+
+    private var resumesAssistant: Bool {
         settings.assistant.selectedItem == item && !settings.assistant.isOn && !settings.assistant.cloudModel.isEmpty
     }
 
     private var restoration: String {
         guard let source = settings.connection(item) else { return "" }
         let choice = ModelSelection(connection: source, modelID: settings.assistant.cloudModel)
-        return ([model.access(for: choice)] + model.activationNotes).joined(separator: "\n\n")
+        var notes = resumesAssistant ? [model.access(for: choice)] + model.activationNotes : []
+        if resumesCleanup {
+            notes.append("Dictations that need cleanup will go to OpenAI using this ChatGPT plan or credits.")
+        }
+        return notes.joined(separator: "\n\n")
     }
 
     private func resume(_ id: UUID) {
@@ -126,13 +176,7 @@ struct ChatGPTAccountField: View {
                 let account = try await accounts.signIn(
                     hostID: settings.assistant.chatGPTHostID, returning: id, open: { NSWorkspace.shared.open($0) })
                 guard !Task.isCancelled else { return }
-                if account.status == .ready && !explained {
-                    explained = true
-                    welcome = true
-                    pending = account.id
-                } else {
-                    show(.chatGPT(account.id))
-                }
+                show(.chatGPT(account.id))
             } catch {
                 if !Task.isCancelled {
                     message =

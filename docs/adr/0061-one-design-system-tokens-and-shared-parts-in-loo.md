@@ -1,8 +1,9 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0078]
 date: 2026-12-14
 deciders: [Savi]
-note: "Savi approved the design system direction on 2026-12-14 (relayed by the coordinator), after reviewing the design-system artifact with its audit and before/after drawings."
+note: "Savi approved the design system direction on 2026-12-14 (relayed by the coordinator), after reviewing the design-system artifact with its audit and before/after drawings. ADR 0078 carries forward every rule except the typeface."
 area: [ui, brand]
 supersedes: []
 extends: [0011, 0031, 0041]

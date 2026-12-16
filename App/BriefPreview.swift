@@ -18,7 +18,7 @@ struct BriefPreview: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Text("Edits aren’t saved.")
-                    .font(.callout)
+                    .font(Look.callout)
                     .foregroundStyle(Look.quiet)
             }
             TextEditor(text: $text)

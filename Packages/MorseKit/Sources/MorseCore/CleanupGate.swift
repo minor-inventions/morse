@@ -46,6 +46,73 @@ public enum CleanupGate {
         return found
     }
 
+    /// Small local models sometimes answer a question or keep the detail the speaker
+    /// took back. Accept punctuation, filler and repetition edits. For corrections
+    /// require the actual replacement in order, including everything said after it.
+    /// This only checks a proposed edit. It never writes or sends a transcript.
+    package static func keepsLocalContent(from said: String, to reply: String) -> Bool {
+        let words = Word.split(said)
+        let proposed = content(Word.split(reply))
+        guard !proposed.isEmpty else { return false }
+        if content(words) == proposed { return true }
+        guard let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection }) else {
+            return false
+        }
+        let marker = At(words: words, index: pivot)
+        let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
+        let skip = marker.isRestart ? 0 : (phrase?.split(separator: " ").count ?? 1)
+        // Even a full restart only replaces the immediately preceding clause.
+        let fixed = content(Array(words.prefix(marker.previousClause.lowerBound)))
+        let before = content(Array(words.prefix(pivot)))
+        let after = content(Array(words.dropFirst(pivot + skip)))
+        func keeps(_ replacement: ArraySlice<String>) -> Bool {
+            guard !replacement.isEmpty, proposed.suffix(replacement.count).elementsEqual(replacement) else {
+                return false
+            }
+            let retained = proposed.dropLast(replacement.count)
+            guard retained.starts(with: fixed), before.starts(with: retained) else { return false }
+            let dropped = before.dropFirst(retained.count)
+            if marker.isRestart {
+                // A second subject is enough to try cleanup, never proof that
+                // a complete clause can go. Require a dangling “...ing to”.
+                return retained.elementsEqual(fixed) && marker.word(-1) == "to"
+                    && marker.word(-2)?.hasSuffix("ing") == true
+                    && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
+            }
+            if phrase == "scratch that" || phrase == "never mind" { return !dropped.isEmpty }
+            // A short substitution may replace “at 3” with “at 4”. It cannot
+            // silently reverse an instruction by swallowing its negation.
+            return (1...4).contains(dropped.count) && dropped.count <= replacement.count
+                && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
+        }
+        if keeps(after[...]) { return true }
+        if after.starts(with: ["make", "it"]) { return keeps(after.dropFirst(2)) }
+        if after.first == "it's" { return keeps(after.dropFirst()) }
+        return false
+    }
+
+    private static func content(_ words: [Word]) -> [String] {
+        var result: [String] = []
+        var index = 0
+        while index < words.count {
+            let at = At(words: words, index: index)
+            if at.isFiller && at.starts("you know") {
+                index += 2
+            } else if at.starts("so yeah") || at.starts("and yeah") {
+                result.append(at.word.text)
+                index += 2
+            } else if let repeated = at.repeatedLength {
+                index += repeated
+            } else {
+                // A pause after "to" or "should" signals a filler, but the word
+                // itself matters. Never let the model drop it on that basis.
+                if !at.isFiller || At.joining.contains(at.word.text) { result.append(at.word.text) }
+                index += 1
+            }
+        }
+        return result
+    }
+
     /// The two things cleanup did that a skipped dictation still needs in a
     /// sentence place (prose, chat): a capital first letter and an ending.
     /// The speech model often writes "the build is green" for a whole sentence.
@@ -195,16 +262,18 @@ private struct At {
     /// Doubles people say on purpose.
     static let meantTwice: Set<String> = ["had", "that", "bye", "ha", "knock", "is"]
 
-    var isRepeat: Bool {
-        guard let next = word(1) else { return false }
-        if next == word.text, !Self.meantTwice.contains(word.text), !Self.isNumber(word.text) { return true }
+    var isRepeat: Bool { repeatedLength != nil }
+
+    var repeatedLength: Int? {
+        guard let next = word(1) else { return nil }
+        if next == word.text, !Self.meantTwice.contains(word.text), !Self.isNumber(word.text) { return 1 }
         // "I think I think", "we need to we need to": two to four words said again.
         for length in 2...4 where index + 2 * length <= words.count {
             let first = words[index..<index + length].map(\.text)
             let again = words[index + length..<index + 2 * length].map(\.text)
-            if first == again, !first.allSatisfy(Self.isNumber) { return true }
+            if first == again, !first.allSatisfy(Self.isNumber) { return length }
         }
-        return false
+        return nil
     }
 
     /// Phrases that only mean the speaker is taking something back.
@@ -217,14 +286,23 @@ private struct At {
     /// Who a clause starts with, for spotting a sentence begun again.
     static let subjects: Set<String> = ["i", "we", "you", "they", "he", "she", "let's", "i'm", "we're"]
 
+    var previousClause: Range<Int> {
+        var start = index
+        while start > 0 {
+            start -= 1
+            if words[start].before != .none { break }
+        }
+        return start..<index
+    }
+
     /// A false start: a short clause cut off at a comma and begun again,
     /// "I was going to, we should rewrite it".
     var isRestart: Bool {
         guard word.before == .comma, Self.subjects.contains(word.text) else { return false }
-        var start = index - 1
-        while start > 0, words[start].before == .none { start -= 1 }
-        let length = index - start
-        return (1...4).contains(length) && words[start].before == .stop && Self.subjects.contains(words[start].text)
+        let clause = previousClause
+        guard (1...4).contains(clause.count) else { return false }
+        let first = words[clause.lowerBound]
+        return first.before == .stop && Self.subjects.contains(first.text)
     }
 
     /// The first word of a sentence ("Sorry I'm late", "Actually, the second").

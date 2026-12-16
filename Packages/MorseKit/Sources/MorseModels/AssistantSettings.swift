@@ -18,6 +18,8 @@ public final class AssistantSettings {
         case cloud
         /// A server on this Mac that speaks OpenAI's API: nothing leaves the Mac.
         case local
+        /// Downloaded text model. No server or implicit connection.
+        case onDevice
     }
 
     public enum Voice: String, Sendable {
@@ -28,13 +30,15 @@ public final class AssistantSettings {
     public enum Cloud: String, CaseIterable, Sendable {
         case openAI, anthropic, chatGPT, antigravity, claudeCode, codex
 
-        /// Limit ChatGPT sign-in to development builds during the private beta (ADR 0052).
+        /// Locally built apps can use the browser flow in Debug and Release.
+        /// The private distribution feed stays gated until it has plan approval.
         public static var available: [Cloud] {
-            #if DEBUG
-                [.chatGPT, .antigravity, .claudeCode, .codex, .openAI, .anthropic]
-            #else
-                [.antigravity, .claudeCode, .codex, .openAI, .anthropic]
-            #endif
+            available(updateFeed: Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String)
+        }
+
+        static func available(updateFeed: String?) -> [Cloud] {
+            let other: [Cloud] = [.antigravity, .claudeCode, .codex, .openAI, .anthropic]
+            return updateFeed?.isEmpty == false ? other : [.chatGPT] + other
         }
 
         public var name: String {
@@ -121,11 +125,16 @@ public final class AssistantSettings {
     private let defaults: UserDefaults
     let keys: any KeyStore
     private let http: any HTTP
-    @ObservationIgnored public private(set) lazy var providers = ModelProviders(keys: keys, http: http) {
+    private let localText: (any LocalTextEngine)?
+    @ObservationIgnored var onAccountChange: ((ChatGPTAccount) -> Void)?
+    @ObservationIgnored public private(set) lazy var providers = ModelProviders(
+        keys: keys, http: http, localText: localText
+    ) {
         [weak self] account in
         guard let self else { return }
         self.remember(account)
         self.profileRevision += 1
+        self.onAccountChange?(account)
         if self.chatGPTID == account.id {
             self.chatGPTAccount = account
         } else if self.chatGPTAccount?.id == account.id {
@@ -135,11 +144,13 @@ public final class AssistantSettings {
     }
 
     public init(
-        defaults: UserDefaults = .standard, keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup
+        defaults: UserDefaults = .standard, keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup,
+        localText: (any LocalTextEngine)? = nil
     ) {
         self.defaults = defaults
         self.keys = keys
         self.http = http
+        self.localText = localText
         let savedCloud = defaults.string(forKey: Keys.cloud).flatMap(Cloud.init(rawValue:)) ?? .openAI
         let mode = defaults.string(forKey: Keys.brain)
         let savedBrain =
@@ -182,7 +193,9 @@ public final class AssistantSettings {
     public var allowsActionTools: Bool { brain == .cloud && cloud.apiConnection != nil }
 
     /// Antigravity and Claude Code get only finished questions and spoken follow-ups (ADRs 0053 and 0054).
-    public var spokenQuestionsOnly: Bool { brain == .cloud && (cloud == .antigravity || cloud == .claudeCode) }
+    public var spokenQuestionsOnly: Bool {
+        brain == .onDevice || (brain == .cloud && (cloud == .antigravity || cloud == .claudeCode))
+    }
 
     public var chatGPTHostID: UUID {
         if let saved = defaults.string(forKey: Keys.hostID).flatMap(UUID.init(uuidString:)) { return saved }
@@ -243,7 +256,29 @@ public final class AssistantSettings {
     }
 
     /// A connection can list its models before the user chooses one.
-    public var connection: ProviderConnection? {
+    public var connection: ProviderConnection? { connection(for: brain) }
+
+    /// A paused destination remains off in older builds. Keep all model and account
+    /// details in their original slots. Resuming still requires ProviderSettings.select.
+    public func pause() {
+        guard brain != .off else { return }
+        let mode = brain == .cloud ? cloud.rawValue : brain.rawValue
+        brain = .off
+        defaults.set("paused." + mode, forKey: Keys.brain)
+    }
+
+    public var pausedSelection: ModelSelection? {
+        guard brain == .off, let mode = defaults.string(forKey: Keys.brain), mode.hasPrefix("paused.") else {
+            return nil
+        }
+        let name = String(mode.dropFirst("paused.".count))
+        let prior = name == cloud.rawValue ? Brain.cloud : Brain(rawValue: name)
+        guard let prior, let source = connection(for: prior) else { return nil }
+        let choice = ModelSelection(connection: source, modelID: model(for: source))
+        return choice.modelID.isEmpty ? nil : choice
+    }
+
+    private func connection(for brain: Brain) -> ProviderConnection? {
         switch brain {
         case .off: return nil
         case .cloud:
@@ -256,6 +291,7 @@ public final class AssistantSettings {
                 return .chatGPT(chatGPTAccount.id)
             }
             return cloud.apiConnection
+        case .onDevice: return localText?.isInstalled == true ? .onDevice : nil
         case .local: return localServer.map(ProviderConnection.local)
         }
     }
@@ -284,6 +320,8 @@ public final class AssistantSettings {
             cloud = provider
             cloudModel = choice.modelID
             brain = .cloud
+        } else if choice.connection == .onDevice {
+            brain = .onDevice
         } else if case .local(let url) = choice.connection {
             localAddress = url.absoluteString
             localModel = choice.modelID
@@ -304,11 +342,12 @@ public final class AssistantSettings {
     private func updateSelection() {
         guard !applying else { return }
         let choice = connection.flatMap { connection -> ModelSelection? in
-            let model = ModelSelection(connection: connection, modelID: brain == .local ? localModel : cloudModel)
+            let model = ModelSelection(connection: connection, modelID: model(for: connection))
             if connection.requiresCatalog, model.modelID.isEmpty { return nil }
             return model
         }
-        let enabled = brain == .cloud && cloud.apiConnection == nil ? choice != nil : brain != .off
+        let enabled =
+            brain == .onDevice || (brain == .cloud && cloud.apiConnection == nil) ? choice != nil : brain != .off
         let activationChanged = enabled != isOn
         guard activationChanged || selection != choice else { return }
         selection = choice
@@ -323,6 +362,7 @@ public final class AssistantSettings {
         case .off: "nobody"
         case .cloud: cloud.name
         case .local: "the server on this Mac"
+        case .onDevice: "this Mac"
         }
     }
 

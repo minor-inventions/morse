@@ -1,6 +1,10 @@
 import AppKit
 import SwiftUI
 
+#if canImport(MorseOverlay)
+    import MorseOverlay
+#endif
+
 /// Keep the field editor, accessibility edits and the review button on the
 /// same draft. The command window doesn't activate Morse's main menu.
 struct ControlCommandField: NSViewRepresentable {
@@ -14,7 +18,7 @@ struct ControlCommandField: NSViewRepresentable {
         field.focusRingType = .none
         field.usesSingleLineMode = true
         field.lineBreakMode = .byTruncatingTail
-        field.font = .preferredFont(forTextStyle: .title3)
+        field.font = MorseTypeface.font(size: NSFont.preferredFont(forTextStyle: .title3).pointSize)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setAccessibilityLabel("Command")
