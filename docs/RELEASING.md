@@ -39,7 +39,8 @@ request could add a workflow that asks for one. `scripts/guards.sh` fails any th
 **Betas follow merges**. When the **Checks** workflow passes on a push to
 `main`, the **Morse beta** workflow starts. A quick Linux job (`scripts/beta-ship.sh`)
 skips it when a later commit on `main` also changes the app (that commit's checks ship it; if
-they fail, nothing ships until the next green merge or `just beta`), or when only docs,
+they fail, nothing ships until the next green merge, or `just beta`, which doesn't wait for
+checks; a stable release takes only a beta whose commit passed them), or when only docs,
 research, skills, evals, `Tools/` or Markdown changed since the beta in
 `beta/appcast.xml`. Otherwise the run signs, submits the app and disk image to Apple for
 notarization, checks the stapled tickets, Gatekeeper, the update key, the feed signature and
@@ -53,14 +54,14 @@ Actions → Variables); set it to `disabled` to pause them. Asking still works. 
 builds also publishes: there is no run that signs without publishing.
 
 The workflow names each prerelease `<version>-beta.N`, where N is the full commit count.
-The version is `MARKETING_VERSION` in `project.yml` until that version is out as stable;
-after that, betas take the next patch by themselves (`scripts/beta_publish.py
+The version is `MARKETING_VERSION` in `project.yml` until that version is out as stable
+(a `v` tag here or the stable feed says so); after that, betas take the next patch by themselves (`scripts/beta_publish.py
 beta-version`). Raise `MARKETING_VERSION` to start a new minor. The public DMG and signed appcast go to
 a prerelease on `minor-inventions/morse-releases`. Once uploaded, the signed appcast
 replaces `beta/appcast.xml` on that repository's main branch. A stale job refuses to
-overwrite a newer feed. If the feed write fails after upload, check the existing prerelease
-and restore its original signed appcast only if newer. Never replace a published DMG with a
-rebuild.
+overwrite a newer feed. If the feed write fails after upload, the run deletes the prerelease
+it just made (testers never saw it), so running it again publishes cleanly. Never replace a
+DMG testers were offered with a rebuild.
 
 **Trying the first beta.** Install the first prerelease DMG manually or wait for a
 stable build containing the setting. Turn on **Get beta updates** in **Settings → Updates**.
@@ -84,7 +85,7 @@ Turning it off resumes stable checks. Sparkle never downgrades an installed buil
    ```
 
    It starts the **Morse stable** workflow and prints its URL (a notes file it can't read
-   stops it first). The run downloads that beta, checks the update signatures of its feed
+   stops it first). The run checks that the checks passed on the beta's commit, downloads it, checks the update signatures of its feed
    and DMG, notarization and Gatekeeper, and checks the app inside (bundle, version, build,
    update feed and key, oldest macOS, Developer ID, team). Then it writes a stable feed for the same
    DMG, signs it with the update key, publishes both as the latest release on
@@ -187,6 +188,9 @@ redirect.
   (`just resolve`).
 - **Apple didn't accept it**: the run prints Apple's log. Usually a piece of code without
   the hardened runtime or a timestamp; the signature check before upload should catch those.
+- **"The checks never passed on …"**: that beta was built without passing checks (asked
+  for while they failed, or replaced before they finished). Release a later beta whose commit
+  passed them.
 - **The stable run fails after publishing** (at the tag): run it again; it finds the release
   already out and only adds the tag.
 - **Testers lost Microphone or Accessibility after an update**: the update was signed by a

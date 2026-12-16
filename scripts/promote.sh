@@ -4,7 +4,7 @@
 #
 #   scripts/promote.sh 0.4.0-beta.264 notes.md
 #
-# Checks the DMG's update signature, notarization and Gatekeeper, and the app inside (bundle,
+# Checks that the checks passed on the beta's commit, the DMG's update signature, notarization and Gatekeeper, and the app inside (bundle,
 # version, build, team, Developer ID). Then signs the stable feed with the update key.
 # Writes version, build and commit to $GITHUB_OUTPUT. The publish step is
 # `beta_publish.py promote`, with the releases token this step never sees.
@@ -53,6 +53,9 @@ while read -r sha; do
 done < <(git rev-list --first-parent HEAD)
 [[ -n "$commit" ]] || fail "No commit on main has count $count"
 echo "  $commit"
+# A beta someone asked for doesn't wait for the checks; a stable release does.
+passed=$(gh api "repos/minor-inventions/morse/actions/workflows/checks.yml/runs?head_sha=$commit&event=push&status=success" --jq .total_count)
+[[ "$passed" =~ ^[1-9] ]] || fail "The checks never passed on $commit, the commit Morse $beta was built from. Release a beta whose commit passed them."
 if git rev-parse -q --verify "refs/tags/v$version" >/dev/null &&
     [[ "$(git rev-parse "v$version^{commit}")" != "$commit" ]]; then
     fail "Tag v$version is already on another commit"
