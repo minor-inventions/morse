@@ -129,42 +129,8 @@ prepare-cua:
     scripts/cua.sh prepare
 
 # Verify the helper and bundled notices offline. Needs just prepare-cua.
-test-control-package:
+test-cua-package:
     scripts/test-cua.sh
-
-# Test real OCR and pointer delivery on a synthetic canvas. Requires existing
-# Screen Recording and Accessibility access, and a prepared driver.
-test-control-visual:
-    mkdir -p .build/control-fixtures
-    xcrun swiftc -parse-as-library -swift-version 6 Tools/control-fixtures/CanvasFixture.swift -o .build/control-fixtures/CanvasFixture
-    MORSE_CUA_CANVAS="$PWD/.build/control-fixtures" just test --filter CuaCanvasTests --no-parallel
-
-_control-fixture:
-    mkdir -p .build/control-fixtures
-    xcrun swiftc -parse-as-library -swift-version 6 Tools/control-fixtures/Fixture.swift -o .build/control-fixtures/Fixture
-
-# Exercise native and WebKit controls in synthetic, nonactivating windows.
-# Keep opt-in speech and planner startup out of the time-limited Accessibility reads.
-test-control: _control-fixture
-    MORSE_CONTROL_TEST_FIXTURES="$PWD/.build/control-fixtures" just test --filter Control --no-parallel
-
-# Compare synthetic spoken commands to their typed equivalents, using local Parakeet.
-test-control-voice:
-    MORSE_CONTROL_SPEECH=1 just test --filter ControlVoiceTests
-
-# Optional on-device command test for Macs with Apple Intelligence ready.
-test-control-planner:
-    MORSE_CONTROL_DEVICE_MODEL=1 just test --filter ControlTests
-
-# Link the Debug app and press its actual Control buttons in an isolated fixture.
-test-control-interface: _build-unsigned-check
-    scripts/control-interface.sh
-
-# Isolated renders of the real bar, without launching Morse or taking the mic.
-control-snapshots folder:
-    mkdir -p .build/control-fixtures
-    xcrun swiftc -parse-as-library -swift-version 6 -D DEBUG App/Look.swift Packages/MorseKit/Sources/MorseCore/MotionDuration.swift Packages/MorseKit/Sources/MorseOverlay/MorseTypeface.swift App/Control/Design/*.swift Tools/control-fixtures/Gallery.swift Tools/control-fixtures/ControlStage.swift -o .build/control-fixtures/Gallery
-    scripts/app-lock.sh .build/control-fixtures/Gallery "{{folder}}"
 
 # End-to-end speech test: `say` speaks a prompt, Parakeet transcribes it
 test-e2e:

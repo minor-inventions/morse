@@ -23,8 +23,8 @@ let services = [
 // Features use shared services, never another feature or the shell.
 let features = [
     "dictation": ["MorsePipeline", "MorseCodeWords", "MorseInsert"],
-    // MorseAgent and MorseControl are the old Ask and Control, which the rebuilt assistant replaces.
-    "assistant": ["MorseAgent", "MorseControl", "MorseDo", "MorseDecide"],
+    // MorseAgent is the old Ask, which the rebuilt assistant replaces.
+    "assistant": ["MorseAgent", "MorseDo", "MorseDecide"],
 ]
 // The app's own logic: which feature a take goes to. May use any feature.
 let shell = ["MorseShell"]
@@ -72,7 +72,6 @@ let package = Package(
                 .product(name: "Tokenizers", package: "swift-transformers"),
             ]),
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
-        .target(name: "MorseControl", dependencies: ["MorseCore", "MorseContext", "MorseModels"]),
         .target(name: "MorseInsert", dependencies: ["MorseCore"]),
         .target(name: "MorseKeys"),
         .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext", "MorseVoice"]),
