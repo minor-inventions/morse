@@ -133,7 +133,38 @@ private func gate(
             await gate().check(.typeInto(5, "hi\t\n"), on: observation([note]))
                 == .confirm(Confirmation(target: "Message", source: "rules")))
         #expect(await gate().check(.type("hi\t\n"), on: observation()) != .go)
-        #expect(await gate().check(.type("a\tb"), on: observation()) == .go)
+        let field = ScreenReader.Hit(role: "AXTextField", label: "To", window: "Compose", pid: 42)
+        #expect(await gate(focused: field).check(.type("a\tb"), on: observation()) == .go)
+    }
+
+    @Test("With no decision model, keys, typed returns and points it can't read count down; read controls don't")
+    func rulesOnly() async {
+        let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
+        let rules = { (target: String) in Confirmation(target: target, source: "rules, with no decision model to ask") }
+        #expect(
+            await gate(focused: body).check(.press(KeyChord([.command], "return")), on: observation())
+                == .confirm(rules("cmd+return in Compose")))
+        #expect(
+            await gate(focused: body).check(.type("on my way\n"), on: observation())
+                == .confirm(rules("typing in Compose")))
+        #expect(
+            await gate().check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
+                == .confirm(rules("this click")))
+        let plain = ScreenReader.Hit(role: "AXButton", label: "Bold", window: "Inbox", pid: 42)
+        #expect(
+            await gate(hit: plain).check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation()) == .go)
+        #expect(await gate().check(.pressControl(4), on: observation([bold])) == .go)
+    }
+
+    @Test("Typing outside a text field is keys: a space can press a focused button")
+    func typedKeys() async throws {
+        let model = RiskModel([0, 0, 0, 1, 0])
+        let more = ScreenReader.Hit(role: "AXButton", label: "More", window: "Inbox", pid: 42)
+        #expect(await gate(model, focused: more).check(.type(" "), on: observation()) != .go)
+        let context = try #require(model.seen.withLock { $0.first })
+        #expect(context.text.contains("type keys with the button \"More\" focused"))
+        let body = ScreenReader.Hit(role: "AXTextArea", label: "Body", window: "Compose", pid: 42)
+        #expect(await gate(model, focused: body).check(.type("see you"), on: observation()) == .go)
     }
 
     @Test("A drag is checked where it's dropped")
@@ -149,7 +180,7 @@ private func gate(
     @Test("Steps that can't commit anything never wait on the model")
     func inert() async {
         let model = RiskModel([0, 0, 0, 0, 1])
-        let gate = gate(model)
+        let gate = gate(model, focused: ScreenReader.Hit(role: "AXTextArea", label: "Body", window: "Compose", pid: 42))
         let commands: [AgentCommand] = [
             .move(PixelPoint(1, 1)), .scroll(at: PixelPoint(1, 1), dx: 0, dy: 3), .type("hello"), .typeInto(3, "hi"),
             .focus(3), .open(.web(URL(string: "https://mail.google.com")!)), .wait(100), .say("hi"), .done(nil),

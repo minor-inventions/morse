@@ -92,6 +92,9 @@ public struct MacExecutor: CommandExecutor {
         case .typeInto(let number, let text):
             let control = try Self.control(number, observation)
             guard !control.secure else { throw StepRefusal("#\(number) is a password field: the user types those") }
+            guard SafetyGate.textRoles.contains(AppControls.role(named: control.role)) else {
+                throw StepRefusal("#\(number) isn't a text field: press it, or type into a field")
+            }
             // A field already holding text is set whole; an empty one is typed into, so web
             // pages see real key events.
             if let value = control.value, !value.isEmpty,
@@ -120,10 +123,14 @@ public struct MacExecutor: CommandExecutor {
         }
     }
 
-    /// The screen point under `pixel`, refused on a window Morse never acts on.
+    /// The screen point under `pixel`, refused where there's no window to take it or on a
+    /// window Morse never acts on. Drive's real input lands on whatever is on top there (a
+    /// menu, the Dock); Background's goes to the ordinary window under it.
     private func place(_ pixel: PixelPoint, _ observation: Observation) throws -> CGPoint {
         let point = try Self.point(pixel, observation)
-        if windows.window(at: point)?.isPrivate == true {
+        let window = input.reachesBehind ? windows.window(at: point) : windows.topmost(at: point)
+        guard let window else { throw StepRefusal("there's no window at that point") }
+        if window.isPrivate {
             throw StepRefusal("that point is on a password manager or on Morse: the user does that")
         }
         return point

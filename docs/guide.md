@@ -508,7 +508,8 @@ It goes online for these, and nothing else:
   `--live` and `--drive` carry the steps out. With `OPENAI_API_KEY` set, a step that could
   commit something (a click, a press, a typed return) that Morse's own rules can't judge
   first sends OpenAI Decisions the step, the name, role and window title of what it acts on,
-  and the same picture; a step the rules already flag counts down without asking. Nothing
+  and the same picture; a step the rules already flag counts down without asking. Without
+  the key, such a step counts down unless it clicks a control the rules can read. Nothing
   about a password manager's or Morse's own windows is sent. It keeps only step timings on
   your Mac.
 - With Codex, the CLI checks your ChatGPT login and lists models. OpenAI gets the

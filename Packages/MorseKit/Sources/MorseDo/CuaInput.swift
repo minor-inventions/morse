@@ -82,11 +82,18 @@ public actor CuaInput: InputDriver {
 
     public func type(_ text: String, pid: Int32?) async throws {
         guard let pid else { throw StepRefusal("no app to type into") }
+        var landed = false
         for piece in DriveInput.pieces(text, longest: 2000) {
-            switch piece {
-            case .key(let name): try await press(KeyChord([], name), pid: pid)
-            case .text(let chunk): try call("type_text", Self.background(["pid": pid, "text": chunk]), posts: true)
+            do {
+                switch piece {
+                case .key(let name): try await press(KeyChord([], name), pid: pid)
+                case .text(let chunk): try call("type_text", Self.background(["pid": pid, "text": chunk]), posts: true)
+                }
+            } catch let refusal as StepRefusal where landed {
+                // Some of it went in (maybe a return that sent): never typed again whole.
+                throw StepRefusal("Cua Driver did only part of it (\(refusal.reason)): look before doing it again")
             }
+            landed = true
         }
     }
 
@@ -273,7 +280,11 @@ struct CuaFrame: Equatable {
 
 /// Finds the window under a point, or an app's front window.
 public protocol WindowFinder: Sendable {
+    /// The ordinary window under `point`, what Background mode acts in.
     func window(at point: CGPoint) -> CuaWindowRef?
+    /// Whatever is on top at `point` at any level (a menu, the Dock, a panel), where real
+    /// input lands.
+    func topmost(at point: CGPoint) -> CuaWindowRef?
     func front(of pid: Int32) -> CuaWindowRef?
 }
 
@@ -285,6 +296,12 @@ public struct MacWindows: WindowFinder {
 
     public func window(at point: CGPoint) -> CuaWindowRef? {
         Self.window(at: point, in: Self.list, ours: getpid(), isPrivate: Self.isPrivate)
+    }
+
+    public func topmost(at point: CGPoint) -> CuaWindowRef? {
+        Self.windows(in: Self.list, ours: getpid(), isPrivate: Self.isPrivate, anyLayer: true).first {
+            $0.bounds.contains(point)
+        }
     }
 
     public func front(of pid: Int32) -> CuaWindowRef? {
@@ -307,12 +324,13 @@ public struct MacWindows: WindowFinder {
         windows(in: list, ours: ours, isPrivate: isPrivate).first { $0.bounds.contains(point) }
     }
 
-    /// Ordinary windows, front to back, never this process's own or a clear or empty one.
+    /// Ordinary windows (or with `anyLayer`, every window), front to back, never this
+    /// process's own (they let clicks through) or a clear or empty one.
     static func windows(
-        in list: [[String: Any]], ours: Int32, isPrivate: (Int32) -> Bool = { _ in false }
+        in list: [[String: Any]], ours: Int32, isPrivate: (Int32) -> Bool = { _ in false }, anyLayer: Bool = false
     ) -> [CuaWindowRef] {
         list.compactMap { info in
-            guard info[kCGWindowLayer as String] as? Int == 0,
+            guard anyLayer || info[kCGWindowLayer as String] as? Int == 0,
                 let pid = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid != ours,
                 let id = info[kCGWindowNumber as String] as? Int,
                 let bounds = info[kCGWindowBounds as String] as? [String: Any],

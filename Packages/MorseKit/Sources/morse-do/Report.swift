@@ -109,7 +109,7 @@ func liveExecutor(_ options: DoOptions, decisionKey: String?) -> (
         input = CuaInput(helper: helper)
     }
     let model = decisionKey.map { OpenAIDecisions(key: $0) }
-    let gate = SafetyGate(decisions: Decisions(model: model))
+    let gate = SafetyGate(decisions: Decisions(model: model), targets: MacTargets(topmost: options.mode == .drive))
     show(
         "safety gate: rules\(model == nil ? " only (set OPENAI_API_KEY for the decision model)" : " + OpenAI Decisions")"
     )

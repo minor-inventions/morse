@@ -63,8 +63,13 @@ private final class FakeWorkspace: Workspace, Sendable {
 /// The window list: by default one window of the app worked in, filling the display.
 private struct FakeWindows: WindowFinder {
     var windows = [CuaWindowRef(pid: 42, id: 1, bounds: CGRect(x: 0, y: 0, width: 2000, height: 1000))]
+    /// Above the ordinary windows: menus, the Dock, panels.
+    var above: [CuaWindowRef] = []
 
     func window(at point: CGPoint) -> CuaWindowRef? { windows.first { $0.bounds.contains(point) } }
+    func topmost(at point: CGPoint) -> CuaWindowRef? {
+        above.first { $0.bounds.contains(point) } ?? window(at: point)
+    }
     func front(of pid: Int32) -> CuaWindowRef? { windows.first { $0.pid == pid } }
 }
 
@@ -132,6 +137,20 @@ private func observation() -> Observation {
         await #expect(throws: StepRefusal("#7 doesn't take a press, and another window covers it")) {
             _ = try await executor(input, controls: RecordedControls(presses: false), windows: covered)
                 .perform(.pressControl(7), on: observation())
+        }
+        await #expect(throws: StepRefusal("#7 isn't a text field: press it, or type into a field")) {
+            _ = try await executor(input).perform(.typeInto(7, " "), on: observation())
+        }
+        await #expect(throws: StepRefusal("there's no window at that point")) {
+            _ = try await executor(input, windows: FakeWindows(windows: []))
+                .perform(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
+        }
+        // Drive's real input lands on whatever is on top: a private panel over the app refuses it.
+        var panel = FakeWindows()
+        panel.above = [CuaWindowRef(pid: 7, id: 4, bounds: CGRect(x: 0, y: 0, width: 50, height: 50), isPrivate: true)]
+        await #expect(throws: StepRefusal("that point is on a password manager or on Morse: the user does that")) {
+            _ = try await executor(input, windows: panel)
+                .perform(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
         }
         #expect(input.calls.withLock { $0 }.isEmpty)
     }

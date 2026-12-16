@@ -36,13 +36,18 @@ public protocol TargetReader: Sendable {
 /// Accessibility on this Mac, through the same window list input uses.
 public struct MacTargets: TargetReader {
     let windows: any WindowFinder
+    /// Drive mode: real input lands on whatever is on top (a menu, the Dock), not only on
+    /// ordinary windows.
+    let topmost: Bool
 
-    public init(windows: any WindowFinder = MacWindows()) {
+    public init(windows: any WindowFinder = MacWindows(), topmost: Bool = false) {
         self.windows = windows
+        self.topmost = topmost
     }
 
     public func hit(at point: CGPoint) async -> ScreenReader.Hit? {
-        guard let window = windows.window(at: point), !window.isPrivate else { return nil }
+        let window = topmost ? windows.topmost(at: point) : windows.window(at: point)
+        guard let window, !window.isPrivate else { return nil }
         return ScreenReader.hit(at: point, pid: window.pid)
     }
 
@@ -53,9 +58,11 @@ public struct MacTargets: TargetReader {
 /// wait on a countdown. Morse's rules answer first; the decision model the user chose (if any)
 /// is asked only when they're unsure, so it can only add a countdown, never remove one, and
 /// when it's asked and gives no answer (a timeout, a refusal, an error) the step waits on the
-/// countdown too. With no decision model chosen, the rules alone decide. Steps that can't
-/// commit anything (looking, scrolling, typing without a return, opening) aren't asked about
-/// at all, so they never wait on a model.
+/// countdown too. With no decision model chosen, a click or press on a control the rules can
+/// read and don't flag goes ahead; anything else that could commit (keys, a typed return, a
+/// point Accessibility can't read) counts down, since only a model could judge it. Steps that
+/// can't commit anything (looking, scrolling, typing into a text field without a return,
+/// opening) aren't asked about at all, so they never wait on a model.
 public struct SafetyGate: Sendable {
     public let decisions: Decisions
     public let targets: any TargetReader
@@ -78,6 +85,9 @@ public struct SafetyGate: Sendable {
             images: observation.frame.map { [DecisionImage(data: $0, type: "image/jpeg")] } ?? [],
             target: reach.facts)
         guard let answer = await decisions.decide([.risk], in: context).first else { return .go }
+        if answer.value == .unanswered(.noModel), !reach.judged {
+            return .confirm(Confirmation(target: reach.name, source: "rules, with no decision model to ask"))
+        }
         switch Self.reading(answer) {
         case .safe: return .go
         case .risky: return .confirm(Confirmation(target: reach.name, source: answer.source))
@@ -113,6 +123,9 @@ public struct SafetyGate: Sendable {
         var step: String
         /// Waits on the countdown without asking: what it reaches can't be read in time.
         var always = false
+        /// The rules can clear it alone: a control they read. Keys and unreadable points need
+        /// a model to go ahead without a countdown.
+        var judged = true
     }
 
     func reach(_ command: AgentCommand, on observation: Observation) async -> Reach? {
@@ -122,7 +135,8 @@ public struct SafetyGate: Sendable {
             let hit = await targets.hit(at: point)
             let what = hit.map { Self.describe($0.role, $0.label) } ?? "a point on screen"
             return Reach(
-                facts: facts(hit, observation), name: Self.label(hit) ?? "this click", step: "\(command.verb) \(what)")
+                facts: facts(hit, observation), name: Self.label(hit) ?? "this click", step: "\(command.verb) \(what)",
+                judged: hit != nil)
         case .drag(let from, let to):
             // Where it's dropped decides what a drag does: onto the Trash, into a folder.
             guard let start = observation.geometry?.point(from), let end = observation.geometry?.point(to) else {
@@ -134,7 +148,7 @@ public struct SafetyGate: Sendable {
             let onto = target.map { Self.describe($0.role, $0.label) } ?? "another point"
             return Reach(
                 facts: facts(target, observation), name: "drop onto " + (Self.label(target) ?? "this point"),
-                step: "drag \(what) onto \(onto)")
+                step: "drag \(what) onto \(onto)", judged: target != nil)
         case .pressControl(let number):
             guard let control = observation.control(number) else { return nil }
             return Self.control(control, number, observation, step: "press")
@@ -145,10 +159,14 @@ public struct SafetyGate: Sendable {
             return reach
         case .press(let chord):
             guard Self.commits(chord) else { return nil }
-            return await keys(chord.written, observation)
+            return keys("press \(chord.written)", at: await focus(observation), observation)
         case .type(let text):
-            guard text.contains(where: \.isNewline) else { return nil }
-            var reach = await keys("type text ending in return", observation)
+            // Outside a text field, typed letters are keys: a space presses a button, a
+            // letter fires a web page's shortcut.
+            let focus = await focus(observation)
+            let returns = text.contains(where: \.isNewline)
+            guard returns || !Self.editable(focus) else { return nil }
+            var reach = keys(returns ? "type text ending in return" : "type keys", at: focus, observation)
             reach.always = Self.tabsAway(text)
             return reach
         case .move, .scroll, .focus, .open, .wait, .say, .done:
@@ -172,15 +190,27 @@ public struct SafetyGate: Sendable {
             facts: facts, name: control.label ?? "#\(number)", step: "\(step) " + describe(role, control.label ?? ""))
     }
 
-    private func keys(_ written: String, _ observation: Observation) async -> Reach {
-        var focus: ScreenReader.Hit?
-        if let pid = observation.pid { focus = await targets.focus(pid: pid) }
+    private func focus(_ observation: Observation) async -> ScreenReader.Hit? {
+        guard let pid = observation.pid else { return nil }
+        return await targets.focus(pid: pid)
+    }
+
+    /// Roles that take typed text as text.
+    static let textRoles: Set<String> = ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"]
+
+    static func editable(_ focus: ScreenReader.Hit?) -> Bool {
+        focus.map { textRoles.contains($0.role) } ?? false
+    }
+
+    /// Keys sent where `focus` is: `step` is "press cmd+return" or "type text ending in return".
+    private func keys(_ step: String, at focus: ScreenReader.Hit?, _ observation: Observation) -> Reach {
         let facts = ControlFacts(
             role: focus?.role ?? "", label: focus?.label ?? "", window: focus?.window ?? observation.window ?? "",
             app: observation.app ?? "")
         let inside = focus.map { " with " + Self.describe($0.role, $0.label) + " focused" } ?? ""
-        let name = facts.window.isEmpty ? written : "\(written) in \(facts.window)"
-        return Reach(facts: facts, name: name, step: "press \(written)\(inside)")
+        let keys = step.hasPrefix("press ") ? String(step.dropFirst(6)) : "typing"
+        let name = facts.window.isEmpty ? keys : "\(keys) in \(facts.window)"
+        return Reach(facts: facts, name: name, step: step + inside, judged: false)
     }
 
     /// A tab before a return moves focus first, so the return lands somewhere the gate can't
