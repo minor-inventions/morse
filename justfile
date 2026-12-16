@@ -21,13 +21,13 @@ default:
 check-host-setup host:
     scripts/check-host-setup.sh {{host}}
 
-# Build and publish a beta of main now, whatever changed (ADR 0073, 0082): starts the Morse
+# Build and publish a beta of main now, whatever changed: starts the Morse
 # beta workflow on GitHub's free Xcode 27 runner and prints its run's URL. About 20 minutes.
 # Merges that change the app ship a beta by themselves once their checks pass.
 beta:
     @scripts/dispatch.sh beta.yml
 
-# Publish a beta, unchanged, as the stable release (ADR 0083): `just stable 0.4.0-beta.264`,
+# Publish a beta, unchanged, as the stable release: `just stable 0.4.0-beta.264`,
 # with `notes.md` for the update window (one "- " line per change). Prints the run's URL.
 stable beta notes="/dev/null":
     @notes=$(cat {{quote(notes)}}) && scripts/dispatch.sh stable.yml -f beta={{quote(beta)}} -f notes="$notes"
@@ -210,7 +210,7 @@ marks-film folder *args:
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
-# The assistant's "must not act" evals (ADR 0038, 0043): requests where the brain must not
+# The assistant's "must not act" evals: requests where the brain must not
 # act, through Morse's real prompt, tools and adapter; a brain may act only with none.
 # `--local http://127.0.0.1:8080/v1 --model <id>` for a server on this Mac. `--anthropic
 # <model>` or `--openai <model> --price <in> <out>` reads the key from the environment,
@@ -222,7 +222,7 @@ must-not-act *args:
 # streaming API: end of audio → final text (p50/p90), accuracy, peak memory. Deepgram needs
 # a key in the Keychain; `py:` models need the venv in Tools/speech-bench/python
 # (docs/research/speech-providers.md says how). `--providers parakeet` needs neither.
-# `--cloud`: the cloud speech providers and voices of ADR 0034 with your keys, after showing
+# `--cloud`: the shortlisted cloud speech providers and voices with your keys, after showing
 # the cost and asking y/n (docs/research/speech-landscape.md §7).
 speech-bench *args:
     scripts/seed-packages.sh

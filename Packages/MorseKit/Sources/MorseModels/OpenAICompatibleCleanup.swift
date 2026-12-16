@@ -39,7 +39,7 @@ public struct OpenAICompatibleCleanup: Cleanup {
                 ["role": "system", "content": CleanupPrompt.system],
                 ["role": "user", "content": CleanupPrompt.message(text)],
             ],
-            // Streamed, so Morse knows when the model starts writing (docs/adr/0009-fast-cleanup.md).
+            // Streamed, so Morse knows when the model starts writing.
             "stream": true,
         ]
         if let effort = provider.model(model)?.reasoningEffort { body["reasoning_effort"] = effort }

@@ -33,7 +33,7 @@ Pairs are synthetic / holdout.
 | 0.3.5 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | pending live run | pending live run | pending live run | pending live run |
 
-The two Ultra rows are the branch that adds Parakeet Ultra as an English trial (ADR 0034),
+The two Ultra rows are the branch that adds Parakeet Ultra as an English trial,
 on `7250e90`, with `just scoreboard --model parakeet-ultra` and `just scoreboard`; model open
 599 against 682 ms. Parakeet Clean's row is unchanged. Ultra hears better (WER, misheard code
 words, prose, fast names) but writes more heard-right code words wrong (13 / 8 against 9 / 5):
@@ -41,7 +41,7 @@ it glues or hyphenates what Parakeet writes as separate words ("appmodel.swift",
 rundev"), which Morse's code-word rules were built on. So it stays an option, not the default.
 
 The two "0.3.6+ … same branch" rows are the branch that adds Cohere Nano as a second
-speech model (ADR 0030), on top of `719e0fe`, with `just scoreboard` and `just scoreboard
+speech model, on top of `719e0fe`, with `just scoreboard` and `just scoreboard
 --model cohere-nano`. Parakeet's numbers are the same as the row below it, so the new
 stages (Nano's style rules, run-together names in the word list) changed nothing for it.
 Nano mishears about half as many code words (3 / 5 against 6 / 10) and gets prose closer
@@ -51,20 +51,20 @@ Parakeet's, each with its reason in `budgets.json`: model open (it checks 565 MB
 and warms up), fast file names (4 of 14) and gate missed (2).
 
 The "0.3.6+ fast file names" row is the branch that matches a blurred "dot swift" and
-reads the Claude app's Code-tab project (ADR 0022), measured with `just scoreboard` on top of
+reads the Claude app's Code-tab project, measured with `just scoreboard` on top of
 `3121cda`. Its new column runs `evals/fast.json`: 14 file names from this repo said by `say -r
 300`, with the repo's names around. With the new step switched off, 6 of 14 were wrong; with
 it, 3. Every other number matches the row below.
 
-The "0.3.6+ near misses" row is the branch that matches misheard code words to real names
-(ADR 0019), at `bbf1f84`, with `just scoreboard`. It adds two columns that run the sets with
+The "0.3.6+ near misses" row is the branch that matches misheard code words to real names,
+at `bbf1f84`, with `just scoreboard`. It adds two columns that run the sets with
 names around, as in real use: the synthetic set with this repo's names (`--project .`), the
 holdout with a web project's terminal screen (`--nearby evals/screens/web-project.txt`), and
 the prose set with this repo's names. The before, with `--no-near-misses` on the same
 branch: 5 / 9 misheard and 3.8% prose. Without names nothing can change, so the old columns
 match the row below. Text stages took at most 0.95 ms per clip.
 
-The "0.3.6+ code words" row is the branch that added the code-words stage (ADR 0017), at
+The "0.3.6+ code words" row is the branch that added the code-words stage, at
 `40f9e18`, measured with `just scoreboard` (no `--live`, no `--cleanup`; the stage doesn't
 touch either). The eval sets run on main (`adba999`) gave 0.3.5's numbers exactly, so
 that row is the before. Written wrong fell 17 → 9 and 10 → 5; misheard didn't move, since
@@ -91,7 +91,7 @@ are a file split, a key binding fix and one log line.
 
 `just scoreboard --live --cleanup --version <version>` needs the Mac to itself for about
 six minutes, cleanup on in Settings, and no password field focused in any app. Up to 0.3.5,
-Morse sent nothing to cleanup while macOS secure input was on anywhere; since ADR 0016 it
+Morse sent nothing to cleanup while macOS secure input was on anywhere; now it
 skips cleanup only when the app it pastes into holds it, or when it can't tell who does. To
 keep the cleanup path honest, the live test still stops before it starts if secure input
 is on, and names the app holding it.
@@ -102,8 +102,8 @@ the Keychain like the installed app; if macOS asks whether Morse may use the key
 Always Allow. In 0.3.5's run Morse read the key for every dictation (it does whenever
 cleanup is on) and none waited on a prompt, but secure input then kept cleanup from
 running, so whether the key worked is still unknown. Handing the test build a key any
-other way (a file, the environment) would break ADR 0003's "never in a file", so it needs
-Savi's call and an ADR first.
+other way (a file, the environment) would break the rule that the key lives in the
+Keychain, never in a file, so it would change a promise in `docs/guide.md` first.
 
 ## What each number is
 
@@ -112,7 +112,7 @@ of the mic while a script holds Left ⌥, lets go 20 ms after the last word, and
 release to the text appearing in TextEdit. 20 runs per path. The skip path is plain
 sentences the cleanup gate passes through untouched; the cleanup path is two sentences with
 a repeat or a correction in them, which go to the model picked in Settings. The trace
-(ADR 0006) has the same span from inside the app. p95 of 20 runs is the 19th fastest.
+has the same span from inside the app. p95 of 20 runs is the 19th fastest.
 
 **Cold start** is from the process starting to Morse logging "ready to dictate", with the
 model already downloaded. **Model open** is opening Parakeet from disk inside `just eval`.

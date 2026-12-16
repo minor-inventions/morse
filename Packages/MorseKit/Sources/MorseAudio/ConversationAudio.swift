@@ -3,7 +3,7 @@ import MorseCore
 import os
 
 /// The mic and the voice for the length of a conversation, with Morse's own voice taken
-/// out of the mic (ADR 0040, decision 7; ADR 0044). The mic side is the wake listener's
+/// out of the mic (decision 7). The mic side is the wake listener's
 /// (`WakeListener.use(_:)`); the voice side is where `Speaker` plays. Two kinds: Apple's
 /// voice processing (`Duplex`) and an on-Mac model (`ModelCancelledAudio`).
 public protocol ConversationAudio: AudioSource {
@@ -26,7 +26,7 @@ extension Duplex: ConversationAudio {
 
 /// The plain mic through an on-Mac echo canceller, and Morse's voice through an engine of
 /// its own whose mixer feeds the canceller what played
-/// (docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md, decisions 1 to 3).
+/// (decisions 1 to 3).
 /// Unlike `Duplex`, the mic and the speakers each keep their own device and rate, nothing
 /// changes how the mic sounds, and other apps' audio isn't lowered.
 ///

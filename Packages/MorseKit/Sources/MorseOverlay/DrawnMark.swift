@@ -98,8 +98,7 @@ public final class DrawnMark {
     }
 
     /// A short ruled pointer, coming in from clear space and stopping just short of the
-    /// target (`ArrowGeometry`). Not the dot-and-dash: stood on end, that's Morse's "!"
-    /// (ADR 0011).
+    /// target (`ArrowGeometry`). Not the dot-and-dash: stood on end, that's Morse's "!".
     private func pointer(at rect: CGRect, in bounds: CGRect, avoid: [CGRect], style: MarkStyle) {
         let plan = ArrowGeometry.plan(to: rect, length: 30, avoid: avoid, bounds: bounds)
         let (tip, tail, out) = (plan.tip, plan.tail, plan.out)

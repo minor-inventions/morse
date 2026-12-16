@@ -7,7 +7,7 @@ import Foundation
 /// redirects to Hugging Face's own hosts are followed. Nothing about the Mac or the user
 /// is sent: no cookies, no token, no cache. Whether the bytes are right is the caller's
 /// job: `PinnedModel` checks every file against the hashes Morse ships before anything
-/// loads it (docs/adr/0014-pinned-model-downloads.md).
+/// loads it.
 public struct ModelDownload: Sendable {
     public struct File: Sendable, Equatable {
         public let path: String

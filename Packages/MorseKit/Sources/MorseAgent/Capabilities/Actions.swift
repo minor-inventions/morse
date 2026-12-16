@@ -2,8 +2,8 @@ import Foundation
 import MorseModels
 import Synchronization
 
-/// Runs the tools the brain calls in one turn (ADR 0038 decision 3, ADR 0043), and the one
-/// place the rules for acting are enforced, whatever the brain asked for:
+/// Runs the tools the brain calls in one turn, and the one place the rules for acting are
+/// enforced, whatever the brain asked for:
 /// - only a tool this turn offered runs, with arguments its module checks;
 /// - one whose effects are on the ask-first list (`Effect.askFirst`) doesn't run without the
 ///   user's yes; Morse can't ask yet, so it says so and doesn't run it;

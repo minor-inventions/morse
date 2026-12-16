@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// GitHub's hosted runners, where `checks.yml` runs `just check --unsigned` (ADR 0073).
+/// GitHub's hosted runners, where `checks.yml` runs `just check --unsigned`.
 /// They're virtual Macs: on their paravirtual GPU, Vision's `.accurate` text recognition
 /// (the locator's) fails with `nilError` while `.fast` works (checked on PR #197), and
 /// they're slower than any Mac Morse runs on. Tests that need a real Mac carry `.needsRealMac(…)`; they skip on those

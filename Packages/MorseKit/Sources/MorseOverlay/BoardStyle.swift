@@ -1,11 +1,10 @@
 import AppKit
 import MorseCore
 
-/// How the board and the canvas look (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md,
-/// docs/design/board.md): a glass panel with a dot grid, sized to what's on it, and the
-/// picture on a frame inside it with its title above, like a frame on a Figma canvas. White
-/// or near-black chalk by the system's appearance, and Morse's ink for whatever the voice is
-/// on now. Ruled lines, round ends, rounded boxes, like marks.
+/// How the board and the canvas look (docs/design/board.md): a glass panel with a dot grid,
+/// sized to what's on it, and the picture on a frame inside it with its title above, like a
+/// frame on a Figma canvas. White or near-black chalk by the system's appearance, and Morse's
+/// ink for whatever the voice is on now. Ruled lines, round ends, rounded boxes, like marks.
 public struct BoardStyle: Sendable {
     /// The panel at its largest, without its shadow's room. It's this wide always, and only
     /// as tall as what's on it needs.
@@ -54,7 +53,7 @@ public struct BoardStyle: Sendable {
     public static var content: CGSize {
         CGSize(width: morse.size.width - 2 * margin - 2 * pad, height: morse.size.height - chrome)
     }
-    /// The canvas's page at most, as the brain is told it (ADR 0039): the frame's room.
+    /// The canvas's page at most, as the brain is told it: the frame's room.
     public static var canvasPage: CGSize { content }
 
     /// The panel's height for a picture `height` tall, within its smallest and largest.
@@ -74,7 +73,7 @@ public struct BoardStyle: Sendable {
     }
 }
 
-/// The board's timings, in one place, checked by `BoardTests`. Marks' rules (ADR 0028, 0031):
+/// The board's timings, in one place, checked by `BoardTests`. Marks' rules:
 /// strong ease-out, under 300 ms, nothing from zero size, out the way it came, quicker.
 public enum BoardMotion {
     public typealias Timing = Pill.Timing

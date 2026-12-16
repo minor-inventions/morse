@@ -38,7 +38,7 @@ script stops by itself if the target app loses the front.
 Agents don't drive terminals, IDEs, Messages or the Claude app (a paste there can run a
 command, reach a real person, or land in the agent's own box). Those are hand tests.
 
-## 2. Hand tests (Savi)
+## 2. Hand tests (a person at the Mac)
 
 Send Savi the "Hand tests for Savi" list from the matrix, numbered, through the
 coordinator. Ask for one line back per test: worked, or what happened. Skip a test whose

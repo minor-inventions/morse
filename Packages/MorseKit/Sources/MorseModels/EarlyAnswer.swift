@@ -3,7 +3,7 @@ import Synchronization
 
 /// A question sent before Morse is sure the user has finished asking it: in the pause, as
 /// soon as Smart Turn and the words both say it's over, while the last 0.3 s of the pause
-/// runs out (docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md). The answer
+/// runs out. The answer
 /// is held as it streams in. If the turn ends as expected, `AssistantTurn` reads it like any
 /// answer, the held part first; if the user talks on, `cancel` drops the request and
 /// everything held.
@@ -15,7 +15,7 @@ public final class EarlyAnswer: Assistant {
     public let question: Question
     /// When it was sent, on the uptime clock (`TurnTimeline.now`).
     public let sent: Double
-    /// The brain it asked, for the same answer's next request (a tool round, ADR 0043).
+    /// The brain it asked, for the same answer's next request (a tool round).
     private let model: any Assistant
     private let stream: AsyncThrowingStream<AssistantEvent, any Error>
     private let arrival: Arrival

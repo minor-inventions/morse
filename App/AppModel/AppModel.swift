@@ -63,8 +63,7 @@ final class AppModel {
     var codingReviews: [UUID: CodingReview] = [:]
     @ObservationIgnored var guidance = GuidanceSession()
     var status = "Getting ready…"
-    /// Dictation and the popover share a week of history, read back at launch
-    /// (docs/adr/0013-local-history.md).
+    /// Dictation and the popover share a week of history, read back at launch.
     var historyClearFailures = 0
     var recent = RecentDictations()
     /// Where history is kept. A snapshot run gets a throwaway file, never the real one.
@@ -90,8 +89,8 @@ final class AppModel {
     var frontBundleID: String?
     var frontApp: FrontApp? { privacy.front }
 
-    /// The menu bar mark: idle, listening, working, or something's wrong
-    /// (ADR 0072). Each is a template image in `Assets.xcassets`.
+    /// The menu bar mark: idle, listening, working, or something's wrong.
+    /// Each is a template image in `Assets.xcassets`.
     var mark: Mark {
         if control.visible {
             if control.display.listening { return .listening }
@@ -126,8 +125,7 @@ final class AppModel {
         }
     }
 
-    /// Preferences key for the assistant's keys
-    /// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md).
+    /// Preferences key for the assistant's keys.
     static let askKeysKey = "askKeys"
 
     /// The assistant's keys: ⌥⇧Space unless changed. Saved, and used straight away when
@@ -203,8 +201,8 @@ final class AppModel {
     /// How long key release → paste may wait for the project's words.
     static let longestContextWait: Duration = .milliseconds(100)
 
-    /// Settings → Shortcuts → Assistant: say the wake word to ask. Off by default (ADR 0018), and
-    /// listening only while a model is picked (ADR 0037). Listening keeps the mic open, so it
+    /// Settings → Shortcuts → Assistant: say the wake word to ask. Off by default, and
+    /// listening only while a model is picked. Listening keeps the mic open, so it
     /// only starts once the mic is allowed.
     var wakeWord: Bool {
         didSet {
@@ -217,29 +215,29 @@ final class AppModel {
     let wakeTesting = AppDefaults.shared.bool(forKey: AppModel.wakeTestingKey)
     /// Listens for the wake word while the setting is on: owns the mic then.
     var wakeListener: WakeListener?
-    /// How this request started, which decides dictation or a question (ADR 0037).
+    /// How this request started, which decides dictation or a question.
     var start = Route.Start.dictationKey
     /// When the last request's recording ended: where "end of question → first audio" starts.
     var released = ContinuousClock.now
-    /// The look at the front window for this question (ADR 0025), started at key-down for
+    /// The look at the front window for this question, started at key-down for
     /// the assistant key, after routing for the wake word.
     let askPointer = AskPointer()
     var screen: Task<ScreenReader.Observation?, Never>?
     /// The active answer or local notice. Its speaker identifies callbacks from this playback.
     var activeAnswer: (speaker: Speaker, task: Task<Void, Never>)?
     var speaker: Speaker? { activeAnswer?.speaker }
-    /// Where the assistant's marks are drawn (ADR 0028): no window until the first mark,
+    /// Where the assistant's marks are drawn: no window until the first mark,
     /// and the marks of the answer being spoken.
     let overlay = OverlayCanvas()
     var marks: MarkStage?
-    /// Where a new picture is drawn (ADR 0036): no window until the first piece, and the
+    /// Where a new picture is drawn: no window until the first piece, and the
     /// board of the answer being spoken.
     let boardOverlay = OverlayBoard()
     var board: BoardStage?
-    /// Where a strong cloud brain's page is shown (ADR 0036), and the one being written.
+    /// Where a strong cloud brain's page is shown, and the one being written.
     let pageOverlay = OverlayPage()
     var page: PageStage?
-    /// The voice on this Mac the user picked (Kokoro or Phonon, ADR 0027, 0034) once it's
+    /// The voice on this Mac the user picked (Kokoro or Phonon) once it's
     /// loaded, and which one it is; Apple's voice until then.
     var localVoice: (voice: any TextToSpeech, pick: LocalVoice)?
     var loadingVoice: Task<Void, Never>?
@@ -252,23 +250,23 @@ final class AppModel {
     /// When a dictation the wake word started is over (`DictationEnd`), and the loop feeding it.
     var dictationEnd: DictationEnd?
     var ending: Task<Void, Never>?
-    /// Hears whether a woken question is finished (Smart Turn, ADR 0035); loaded with the
+    /// Hears whether a woken question is finished (Smart Turn); loaded with the
     /// wake word. Nil: woken turns end on today's 2 s rule.
     var turnDetector: SmartTurn?
     /// The recording and pause being judged, with its transcript for a quiet finish.
     var ahead: AheadTranscript?
     /// The look at the screen and the brain's connection were started early for this turn.
     var preparedToAnswer = false
-    /// This assistant turn's stages, for the one timing line (ADR 0035).
+    /// This assistant turn's stages, for the one timing line.
     var turn: TurnTimeline?
-    /// A question sent in pause `pause`, before the turn's end was sure (ADR 0035): used if
+    /// A question sent in pause `pause`, before the turn's end was sure: used if
     /// the final question is the same, dropped if the user talks on.
     var speculation:
         (
             pause: Int, question: String, focus: ScreenGesture.Focus?,
             early: Task<(answer: EarlyAnswer, look: ScreenReader.Observation?)?, Never>
         )?
-    /// The assistant's conversation (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md):
+    /// The assistant's conversation:
     /// earlier questions and what was heard of their answers, in memory only, never logged.
     var conversation: Conversation?
     /// The follow-up window after an answer: speech in it is the next question.
@@ -280,11 +278,11 @@ final class AppModel {
     /// The last two sentences Morse started saying, for `SelfWake`. Never logged.
     var playing: [String] = []
     /// The echo canceller for the length of a conversation, as the wake listener's mic and
-    /// the voice's way out: Apple's (ADR 0040) or the on-Mac model (ADR 0044).
+    /// the voice's way out: Apple's or the on-Mac model.
     var canceller: (any ConversationAudio)?
     /// Where this conversation's speakers find the canceller once it's chosen.
     var cancellerSlot: CancellerSlot?
-    /// The on-Mac echo canceller, loading or loaded, once per run (ADR 0044).
+    /// The on-Mac echo canceller, loading or loaded, once per run.
     var loadingEchoModel: Task<LocalVqeCanceller?, Never>?
     /// The model failed mid-conversation once: Apple's canceller until Morse restarts.
     var echoModelFailed = false

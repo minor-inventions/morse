@@ -4,7 +4,7 @@ import Testing
 @testable import MorseCore
 @testable import MorseOverlay
 
-/// The overlay never gets in the way (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md).
+/// The overlay never gets in the way.
 @MainActor
 @Suite struct OverlayPanelTests {
     @Test("The overlay lets every click through and never takes focus")
@@ -30,7 +30,7 @@ import Testing
     }
 }
 
-/// The motion rules (docs/design/marks.md, ADR 0031's curves).
+/// The motion rules and curves (docs/design/marks.md).
 @MainActor
 @Suite struct MarkMotionTests {
     @Test("Every entrance eases out under 300 ms; exits are quicker; nothing starts from zero size")

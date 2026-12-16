@@ -7,7 +7,7 @@ import Testing
 @testable import MorseModels
 @testable import MorseOverlay
 
-/// The capability registry (docs/adr/0038-the-brain-picks-what-to-do-inside-a-turn-from-a.md):
+/// The capability registry:
 /// each module's prompt, tag names and reader agree, and the prompt is built in a fixed order
 /// from what's available.
 @Suite struct CapabilityTests {

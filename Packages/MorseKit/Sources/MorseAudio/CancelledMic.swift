@@ -3,14 +3,14 @@ import MorseCore
 import os
 
 /// A mic with Morse's own voice taken out by an on-Mac model
-/// (docs/adr/0044-morse-cancels-its-own-echo-with-an-on-mac-model.md, decision 1): each chunk
+/// (decision 1): each chunk
 /// the mic hears is converted to 16 kHz, paired with what Morse played at the same moments
 /// (`PlayedReference`), and run through an `EchoCancelling`. What comes out is handed on at
 /// 16 kHz mono, with the host time of the mic audio it came from, a few ms later.
 ///
 /// The mic is any `AudioSource`: the plain mic in the app, recorded clips in tests. If the
 /// model fails, the rest goes through as the mic heard it and `failure` says why, so the app
-/// can go back to another way (ADR 0044, decision 2).
+/// can go back to another way (decision 2).
 public final class CancelledMic: AudioSource, @unchecked Sendable {
     // @unchecked: `running`, `lastFailure`, `continuation` and `worker` are touched only
     // under `lock`; `queue` runs every delivery, one at a time.

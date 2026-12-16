@@ -7,7 +7,7 @@ import Testing
 @testable import MorseSpeech
 @testable import MorseVoice
 
-/// Kokoro against Phonon on this Mac (ADR 0034), the same ten answers through each:
+/// Kokoro against Phonon on this Mac, the same ten answers through each:
 /// warm time to first audio, real-time factor, memory, and how many words Parakeet hears
 /// back wrong. Writes both voices' answers as WAVs for a blind listen, named A and B per
 /// answer at random, with the key in `key.txt`. Nothing plays and no microphone opens.

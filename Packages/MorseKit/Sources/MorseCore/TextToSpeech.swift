@@ -1,8 +1,8 @@
-/// Turns a sentence into audio (docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md).
+/// Turns a sentence into audio.
 /// The other half of `SpeechToText`: a voice is an engine behind this protocol, so the
 /// app never imports one directly. Apple's voice lives in `MorseVoice`; Kokoro, which
 /// runs on FluidAudio, in `MorseSpeech`; cloud voices the user picks with their own key
-/// (Fish Audio), in `MorseModels` (docs/adr/0033-cloud-voices-the-user-opts-into-with-their-own-k.md).
+/// (Fish Audio), in `MorseModels`.
 public protocol TextToSpeech: Sendable {
     /// For logs and Settings: "Kokoro", "Apple", "Fish Audio".
     var name: String { get }
@@ -30,7 +30,7 @@ extension TextToSpeech {
     }
 }
 
-/// The voices that run on this Mac, for the user to pick between (ADR 0034). Kokoro is the
+/// The voices that run on this Mac, for the user to pick between. Kokoro is the
 /// default until a blind listen says otherwise. Saved by raw value: never rename one.
 public enum LocalVoice: String, CaseIterable, Sendable {
     case kokoro

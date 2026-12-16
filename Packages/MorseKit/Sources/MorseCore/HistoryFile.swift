@@ -1,8 +1,7 @@
 import Foundation
 
 /// Where history lives: one JSON file in `~/Library/Application Support/Morse/`, which
-/// iCloud doesn't sync. Readable by this user only. Nothing here logs what's in it
-/// (docs/adr/0013-local-history.md).
+/// iCloud doesn't sync. Readable by this user only. Nothing here logs what's in it.
 public struct HistoryFile: Sendable {
     public let url: URL
 

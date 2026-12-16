@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Morse's companion keeps its face and changes the symbol beside it (ADR 0072).
+/// Morse's companion keeps its face and changes the symbol beside it.
 /// The images are drawn by `scripts/brand.swift` into `Assets.xcassets` as template
 /// PDFs, so they take whatever colour they're given and stay sharp at any size.
 enum Mark: String {

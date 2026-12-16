@@ -29,7 +29,7 @@ extension HTTP {
         }
     }
 
-    /// `streamText`, with the tools the brain called (ADR 0043): each call comes out whole,
+    /// `streamText`, with the tools the brain called: each call comes out whole,
     /// once the reply is over, in the order the brain made them.
     func streamEvents(
         _ url: URL, headers: [String: String], body: [String: Any], timeout: TimeInterval,

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Picks the engine for a speech model, so the app and `just eval` load any model the
-/// same way and never name a vendor module (ADR 0012).
+/// same way and never name a vendor module.
 public enum SpeechEngines {
     /// For `SpeechModels`: downloads (if needed) and loads `model` with its engine.
     public static func loader(

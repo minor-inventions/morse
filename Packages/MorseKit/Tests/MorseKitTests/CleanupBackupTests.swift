@@ -57,7 +57,7 @@ private final class Scripted: Cleanup, Sendable {
 private func ms(_ n: Int) -> Duration { .milliseconds(n) }
 
 /// Each test moves the clock itself, waiting first for the timers it expects, so the race
-/// plays out the same on any Mac, however slow or busy (ADR 0076).
+/// plays out the same on any Mac, however slow or busy.
 @Suite struct CleanupBackupTests {
     let clock = ManualClock()
 

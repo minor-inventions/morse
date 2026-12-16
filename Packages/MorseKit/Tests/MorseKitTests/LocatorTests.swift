@@ -10,8 +10,7 @@ import Testing
 @testable import MorseModels
 @testable import MorseOverlay
 
-/// The locator finds what the brain named, exactly, or says it isn't sure
-/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md).
+/// The locator finds what the brain named, exactly, or says it isn't sure.
 @Suite struct LocatorTests {
     private let scratch = TestFolder()
 

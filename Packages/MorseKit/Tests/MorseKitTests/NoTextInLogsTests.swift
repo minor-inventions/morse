@@ -2,8 +2,8 @@ import Foundation
 import RegexBuilder
 import Testing
 
-/// What you said never goes to the unified log, a crash report or a trace
-/// (docs/adr/0013-local-history.md). This reads every Swift file in the app and MorseKit,
+/// What you said never goes to the unified log, a crash report or a trace.
+/// This reads every Swift file in the app and MorseKit,
 /// finds each logging call (Logger, print, NSLog, os_signpost), and fails if any of its
 /// interpolations names something that holds dictated text.
 @Suite("No dictated text in logs")

@@ -1,10 +1,9 @@
 import CoreGraphics
 import MorseCore
 
-/// The drawing stage of the assistant (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md,
-/// docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md): what `AssistantTurn`
-/// tells as the answer is spoken. v2 points at the real screen (`MarkStage`); v3's
-/// whiteboard is another `Drawing`, or another `Canvas` behind this one.
+/// The drawing stage of the assistant: what `AssistantTurn` tells as the answer is spoken.
+/// v2 points at the real screen (`MarkStage`); v3's whiteboard is another `Drawing`, or
+/// another `Canvas` behind this one.
 @MainActor
 public protocol Drawing: AnyObject, Sendable {
     /// A sentence started playing: these are its marks, already checked (`Placement`).
@@ -26,7 +25,7 @@ public protocol Canvas: AnyObject {
     func clear()
 }
 
-/// The rules for when marks appear and go (ADR 0028): at most one per sentence, a new one
+/// The rules for when marks appear and go: at most one per sentence, a new one
 /// replaces the last, all leave `linger` after speaking ends, a stop clears at once. Just
 /// before each one is drawn, the window is checked again: if it moved, the mark follows;
 /// if it changed size, went away, or a password came up, nothing is drawn.

@@ -37,9 +37,9 @@ test Mac.
 | Slack | `com.tinyspeck.slackmacgap` | 🧪 prose | – | 🖐 | Mostly, see Messages | Not installed. Electron |
 | Notion | `notion.id` | 🧪 prose | – | – | Yes | Not installed. Electron; web version is Chrome's row |
 | Linear | `com.linear` | 🧪 prose | – | – | Yes | Not installed. Electron; web version is Chrome's row |
-| VS Code | `com.microsoft.VSCode` | 🧪 editor | – | – | Yes for comments and chat panes | Not installed. Project words from the window's file or workspace (ADR 0045), tested on a fake window |
+| VS Code | `com.microsoft.VSCode` | 🧪 editor | – | – | Yes for comments and chat panes | Not installed. Project words from the window's file or workspace, tested on a fake window |
 | Cursor | `com.todesktop.230313mzl4w4u92` | 🧪 editor | – | – | As VS Code | Not installed. As VS Code |
-| Xcode | `com.apple.dt.Xcode` | 🧪 editor | 🖐 | n/a | Yes | Installed (27.2); agents don't type into IDEs. Project words from the window's file (ADR 0045): `MORSE_LIVE_EDITOR=com.apple.dt.Xcode just test --filter EditorLive` |
+| Xcode | `com.apple.dt.Xcode` | 🧪 editor | 🖐 | n/a | Yes | Installed (27.2); agents don't type into IDEs. Project words from the window's file: `MORSE_LIVE_EDITOR=com.apple.dt.Xcode just test --filter EditorLive` |
 | Terminal | `com.apple.Terminal` | 🧪 terminal | 🖐 | 🖐 sudo prompt | Rules yes; cleanup on a shell command, careful | Agents don't type into terminals. Paste never presses Return |
 | Terminal + Claude Code | | 🧪 terminal, project words from the process tree | 🖐 | n/a | Yes | Finder tested on a fake process table; a real one is a hand test |
 | iTerm2 | `com.googlecode.iterm2` | 🧪 terminal | – | – | As Terminal | Not installed. Shells hang off `iTermServer` (tested) |
@@ -79,7 +79,7 @@ above, since they happen before the paste, not in the app.
   or title, which Morse doesn't read.
 - **Claude Code is only looked for in terminals.** In VS Code's or Cursor's built-in
   terminal the place is still editor (rules on), and the project words come from the
-  window's file or workspace (ADR 0045). Their processes are never searched for Claude
+  window's file or workspace. Their processes are never searched for Claude
   Code (`ClaudeCodeFinderTests` "Apps that aren't terminals are never looked inside").
 - **Terminal password prompts.** `sudo` asking for a password doesn't turn on secure input
   unless Terminal's Secure Keyboard Entry is on, so Morse can't tell; a dictation there is
@@ -114,11 +114,11 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
 11. **Universal Clipboard.** With an iPhone or iPad signed in to the same Apple Account and
     Handoff on, dictate into Notes, then paste on the iPhone: it should paste whatever was
     there before, never the dictation.
-12. **Code names near the cursor** (ADR 0017). In Terminal, `cat` a Swift file with a name
+12. **Code names near the cursor**. In Terminal, `cat` a Swift file with a name
     like `FluidAudio` in it, then dictate "fluid audio loads the model". It pastes
     `FluidAudio`, and the log's `context words:` count is above zero. In Notes, the same
     sentence stays as said.
-13. **Cohere Nano** (ADR 0030). Settings → Speech model → Cohere Nano; the pill shows the
+13. **Cohere Nano**. Settings → Speech model → Cohere Nano; the pill shows the
     download once (about 570 MB). Then, fast, "open app model dot swift" into the Claude app
     and into Terminal with Claude Code in this repo: both paste `AppModel.swift`. An everyday
     paragraph with numbers into Notes ("back in five minutes, call me at four thirty")

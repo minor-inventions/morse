@@ -2,7 +2,7 @@ import Foundation
 import MorseCore
 import Synchronization
 
-/// A `Sleeper` whose time moves only when the test says so (ADR 0076). A timer in the app
+/// A `Sleeper` whose time moves only when the test says so. A timer in the app
 /// code (a mark's linger, the cleanup backup, a timeout) waits here until `advance(by:)`
 /// takes the clock past its deadline, so what it decides depends on order alone, never
 /// on how busy or slow the test machine is.

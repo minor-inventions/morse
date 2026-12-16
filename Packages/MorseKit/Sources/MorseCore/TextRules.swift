@@ -1,7 +1,7 @@
 import Foundation
 
 /// A small deterministic fix to what the speech model wrote, like
-/// "localhost 3000" → `localhost:3000`. See docs/adr/0005-text-stages.md.
+/// "localhost 3000" → `localhost:3000`.
 public struct TextRule: Sendable {
     /// Stable: eval reports, tests and later click-to-fix refer to it.
     public let id: String

@@ -13,7 +13,7 @@ public struct Wake: Sendable, Equatable {
     public let background: Float
 }
 
-/// Listens for the wake word while the setting is on (docs/adr/0020-wake-word-in-the-app.md).
+/// Listens for the wake word while the setting is on.
 ///
 /// The mic stays open, so macOS shows its orange dot the whole time. What it hears goes
 /// to the detector and into a rolling buffer of `keep` seconds in memory, overwritten as
@@ -32,7 +32,7 @@ public final class WakeListener: @unchecked Sendable {
     private let detector: any WakeDetector
     private var threshold: Float
     private let makeMic: () -> any AudioSource
-    /// In place of `makeMic`'s mic for now: the conversation's duplex engine (ADR 0040).
+    /// In place of `makeMic`'s mic for now: the conversation's duplex engine.
     var chosen: (any AudioSource)?
     private let onWake: @Sendable (Wake) -> Void
     let log = Log.make("wake")
@@ -58,9 +58,9 @@ public final class WakeListener: @unchecked Sendable {
     /// Loudness of the last couple of seconds, one value per chunk: `Wake.background`.
     private var levels: [Float] = []
 
-    /// How much audio is held, in seconds. ADR 0018 said about 2 s; 3 s leaves 1.5 s of
+    /// How much audio is held, in seconds. The first design said about 2 s; 3 s leaves 1.5 s of
     /// slack behind `preRoll` for a late detection or a busy main thread, so the start of
-    /// the phrase, and the word after it, are always still there (ADR 0020).
+    /// the phrase, and the word after it, are always still there.
     public static let keep = 3.0
     /// How far before the moment the phrase was heard a dictation starts: far enough back
     /// to take in the whole phrase, which Parakeet then writes out and `SpokenEdges` cuts.
@@ -84,7 +84,7 @@ public final class WakeListener: @unchecked Sendable {
     public var isListening: Bool { lock.withLock { wanted && mic != nil } }
 
     /// How loud the last `seconds` were (RMS of the chunks' levels), while the detector
-    /// listens; 0 when nothing was heard. For the follow-up window (`FollowUp`, ADR 0040).
+    /// listens; 0 when nothing was heard. For the follow-up window (`FollowUp`).
     public func loudness(last seconds: Double) -> Float {
         lock.withLock {
             var total = 0.0
@@ -165,7 +165,7 @@ public final class WakeListener: @unchecked Sendable {
     // MARK: - Mic
 
     /// The score a wake needs from now on: higher while Morse plays through speakers with
-    /// the canceller on, so its own voice doesn't wake it (ADR 0040).
+    /// the canceller on, so its own voice doesn't wake it.
     public func require(_ threshold: Float) {
         lock.withLock { self.threshold = threshold }
     }

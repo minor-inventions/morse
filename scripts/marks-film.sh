@@ -3,7 +3,7 @@
 # (Packages/MorseKit/Sources/morse-marks), then stitches each scene into an MP4 and a GIF.
 # No app, no window on screen, no Screen Recording permission. Needs ffmpeg.
 # `--looks` instead writes the look options as PNGs (docs/design/marks.md); `--stills
-# <answers.jsonl>` writes each answer's picture and a contact sheet (ADR 0039).
+# <answers.jsonl>` writes each answer's picture and a contact sheet.
 set -euo pipefail
 folder=${1:?usage: marks-film.sh <folder> [--looks | --stills <answers.jsonl>]}
 shift

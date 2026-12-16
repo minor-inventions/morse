@@ -6,8 +6,8 @@
 #
 #   (always)   the four eval sets through the real pipeline: word error rate, code words,
 #              everyday sentences, the cleanup gate, model open time. No voice, no keyboard.
-#              Then three of them again with a project's names around them (ADR 0019),
-#              and file names said fast with this repo's names around (ADR 0022).
+#              Then three of them again with a project's names around them,
+#              and file names said fast with this repo's names around.
 #   --cleanup  also sends the cleanup set's prompts to the cleanup model picked in Settings
 #              (a fraction of a cent): reply quality and how often the meaning guard throws
 #              a reply out. Key: MORSE_CLEANUP_KEY, else the Keychain (macOS asks once).
@@ -66,7 +66,7 @@ for set in synthetic holdout prose cleanup; do
     [[ "$set" == cleanup && $cleanup == 1 ]] && extra=(--cleanup)
     step "$set" just eval --model "$model" --set "evals/$set.json" --json "$PWD/$out/$set.json" ${extra[@]+"${extra[@]}"}
 done
-# The same sets with names around them, as in real use (ADR 0019): the synthetic set's
+# The same sets with names around them, as in real use: the synthetic set's
 # prompts are about this repo, so its names stand in for a terminal at ~/morse; the
 # holdout's are about a web project, so a terminal screen from one stands in. Prose runs
 # with this repo's names too, to show they don't change everyday sentences.
@@ -74,7 +74,7 @@ step "syn+names" just eval --model "$model" --set evals/synthetic.json --project
 step "hold+names" just eval --model "$model" --set evals/holdout.json --nearby evals/screens/web-project.txt \
     --json "$PWD/$out/holdout-names.json"
 step "prose+names" just eval --model "$model" --set evals/prose.json --project . --json "$PWD/$out/prose-names.json"
-# File names said fast (`say -r 300`), where "dot swift" blurs into "docs work" (ADR 0022).
+# File names said fast (`say -r 300`), where "dot swift" blurs into "docs work".
 step "fast+names" just eval --model "$model" --set evals/fast.json --project . --json "$PWD/$out/fast-names.json"
 
 if [[ $live == 1 ]]; then

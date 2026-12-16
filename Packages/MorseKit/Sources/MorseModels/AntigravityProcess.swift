@@ -1,7 +1,7 @@
 import Foundation
 
 /// One operation per process. The CLI may keep a conversation, but the next
-/// question never resumes a session belonging to an earlier job (ADR 0053).
+/// question never resumes a session belonging to an earlier job.
 struct AntigravityInstallation: Sendable {
     var executable: URL?
     var profile: URL

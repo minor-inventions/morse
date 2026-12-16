@@ -1,6 +1,6 @@
 import MorseCore
 
-/// The follow-up window (docs/adr/0040-a-conversation-keeps-a-few-turns-in-memory-liste.md):
+/// The follow-up window:
 /// for `window` seconds after an answer, speech that starts is the user's next turn, with no
 /// wake phrase. Fed the mic's loudness every slice while the window is open; says when speech
 /// started, or that the window passed. Speech is loud enough for `long` seconds running, and

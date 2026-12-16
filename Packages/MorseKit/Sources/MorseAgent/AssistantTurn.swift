@@ -7,17 +7,17 @@ import MorseVoice
 import Synchronization
 
 /// One question, answered out loud: the model's answer streams in, is cut into
-/// sentences, and each is spoken as soon as it's whole, while the model writes the next
-/// (docs/adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md). The glue between
+/// sentences, and each is spoken as soon as it's whole, while the model writes the next.
+/// The glue between
 /// Think (`Assistant`), Speak (`TextToSpeech`, `AudioOutput`) and Draw (`Drawing`): the
 /// marks ride in the same stream, come out before anything is spoken, and each sentence's
-/// marks are drawn as that sentence starts to play
-/// (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md). Each mark names a
-/// thing, and the `Locator` finds it while the voice is being made
-/// (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md): speech never waits for it, and
+/// marks are drawn as that sentence starts to play.
+/// Each mark names a
+/// thing, and the `Locator` finds it while the voice is being made:
+/// speech never waits for it, and
 /// a mark found after its sentence is over is dropped. Board tags ride the same stream
-/// and each sentence's new pieces go on the board as it starts
-/// (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md); an answer draws a
+/// and each sentence's new pieces go on the board as it starts;
+/// an answer draws a
 /// board alongside its marks. A strong cloud brain may write a page
 /// for the canvas instead (`Page`): it opens the moment its tag is read, the page is written
 /// into it while the intro is spoken, and later sentences light up its parts.
@@ -45,10 +45,10 @@ public struct AssistantTurn: Sendable {
     public let timeline: TurnTimeline?
     /// Speak the first clause as soon as it's whole (`Sentences.firstClause`).
     public let firstClause: Bool
-    /// What the conversation's last answer left up (ADR 0040): its board, which this answer's
+    /// What the conversation's last answer left up: its board, which this answer's
     /// pieces add to, and whether its page is up for this answer's `[[step n]]`.
     public let carried: Carried
-    /// Runs the tools the brain calls (ADR 0043); nil runs none. Only passed for questions
+    /// Runs the tools the brain calls; nil runs none. Only passed for questions
     /// that offer Do capabilities (`Actions.for`).
     public let actions: Actions?
 
@@ -80,7 +80,7 @@ public struct AssistantTurn: Sendable {
         case firstText
         /// The first sentence started playing.
         case speaking
-        /// A sentence started playing: its words, for the self-wake guard (ADR 0040). Never logged.
+        /// A sentence started playing: its words, for the self-wake guard. Never logged.
         case sentence(String)
     }
 
@@ -121,7 +121,7 @@ public struct AssistantTurn: Sendable {
             Task { await output.stop() }
             if let drawing { Task { @MainActor in drawing.clear() } }
             pages.stop()
-            // A conversation's pictures stay for the next question (ADR 0040).
+            // A conversation's pictures stay for the next question.
             guard !carried.keep else { return }
             if let board { Task { @MainActor in board.clear() } }
             if let page { Task { @MainActor in page.clear() } }
@@ -133,7 +133,7 @@ public struct AssistantTurn: Sendable {
         }
     }
 
-    /// At most one diagram. Marks are independent of it (ADR 0055).
+    /// At most one diagram. Marks are independent of it.
     enum Drawn { case nothing, board, canvas }
 
     /// The model's answer, cut into sentences for `speak`. Each sentence's marks start
@@ -225,7 +225,7 @@ public struct AssistantTurn: Sendable {
         }
         defer { answer.withLock { $0.droppedMarks += cutter.dropped } }
         // Tool calls arrive whole at the end of a reply and run after its text is out. A search's
-        // results go back to the brain for one more reply, which answers from them (ADR 0043).
+        // results go back to the brain for one more reply, which answers from them.
         var asked = question
         do {
             timeline?.mark(.requestSent)

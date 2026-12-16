@@ -1,10 +1,9 @@
 import AppKit
 import MorseCore
 
-/// How marks look and move (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md,
-/// the look picked in docs/design/marks.md). Ruled like Morse's mark (ADR 0011): straight
+/// How marks look and move (the look picked in docs/design/marks.md). Ruled like Morse's mark: straight
 /// lines, round ends, rounded rings, in one warm ink with a pale edge so it reads on light
-/// and dark windows. Words sit in the pill's own dark capsule (ADR 0031).
+/// and dark windows. Words sit in the pill's own dark capsule.
 public struct MarkStyle: Sendable {
     public var ink: CGColor
     /// Drawn under every stroke, a little wider: keeps the ink visible on any background.
@@ -18,7 +17,7 @@ public struct MarkStyle: Sendable {
     public var words: CGColor
     public var fontSize: CGFloat
 
-    /// The pill's solid fill, `Look.capsule` in the app (ADR 0061): change them together.
+    /// The pill's solid fill, `Look.capsule` in the app: change them together.
     public static let capsule = CGColor(srgbRed: 33 / 255, green: 31 / 255, blue: 27 / 255, alpha: 1)
 
     /// The look Morse ships.

@@ -4,8 +4,7 @@ import MorseCore
 import MorseInsert
 import MorseKeys
 
-/// The keys: dictation's and the assistant's, what each does, and whether they can be heard
-/// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md).
+/// The keys: dictation's and the assistant's, what each does, and whether they can be heard.
 extension AppModel {
     /// What to do, in a few words, for the popover.
     var howTo: String {
@@ -69,7 +68,7 @@ extension AppModel {
     }
 
     /// Why `action` can't have a new shortcut, in a few words for under its field: it's the
-    /// other action's, or macOS's (ADR 0037). Nil when it's free.
+    /// other action's, or macOS's. Nil when it's free.
     func refusal(for action: Action) -> (Shortcut) -> String? {
         { [weak self] shortcut in
             guard let self else { return nil }
@@ -123,7 +122,7 @@ extension AppModel {
             }
         }
         // While the assistant answers, a key, a click or Esc stops it. A key then listens for
-        // the next question, a click waits for one, and Esc ends the conversation (ADR 0040).
+        // the next question, a click waits for one, and Esc ends the conversation.
         // A local notice plays while idle. A click there still starts dictation.
         if event == .escape, phase == .idle, guidance.panel.visible {
             return stopAnswer(ending: true)
@@ -203,7 +202,7 @@ extension AppModel {
 
     /// The other action's key while listening: what's being said becomes the other kind
     /// (dictation or a question) and keeps going until it ends the way it started. Decided at
-    /// the end like any take, so it costs nothing but the press (ADR 0037).
+    /// the end like any take, so it costs nothing but the press.
     func switchTake(to action: Action) {
         let asks = action == .ask
         guard asks != start.asks, listeningKeys.enabled(action) else { return }
@@ -237,7 +236,7 @@ extension AppModel {
     }
 
     /// A question asked hands-free with the key ends when Smart Turn hears it finished, like a
-    /// woken one; tapping again still ends it at once (ADR 0037).
+    /// woken one; tapping again still ends it at once.
     func prepareQuestionIfNeeded() {
         guard start.asks, takes.canPrepareQuestion else { return }
         prepareToAnswer()

@@ -1,7 +1,7 @@
 import Foundation
 import MorseCore
 
-/// The canvas stage (docs/adr/0036-morse-draws-new-pictures-on-a-board-of-its-own-f.md): a
+/// The canvas stage: a
 /// page a strong cloud brain writes in HTML while Morse talks. The panel opens the moment the
 /// brain names it, with its title and a loading state; Morse speaks an intro while the page is
 /// written; the page streams in top to bottom; later sentences light up its parts.
@@ -34,7 +34,7 @@ public protocol PageCanvas: AnyObject {
 
 /// The rules for when the canvas shows and goes, like the board's: one an answer, leaves
 /// `linger` after speaking ends, a stop clears it at once. While a conversation is open
-/// (`holding`, ADR 0040) it stays after speaking; a later answer's sentences may light it, and
+/// (`holding`) it stays after speaking; a later answer's sentences may light it, and
 /// a later answer's own page replaces it. Writes are batched to at most one
 /// update every `every`, so a fast stream doesn't redraw the page for every few characters.
 @MainActor

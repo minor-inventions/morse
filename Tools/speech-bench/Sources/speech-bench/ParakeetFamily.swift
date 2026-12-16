@@ -6,7 +6,7 @@ import MorseCore
 /// checker, so they compare with `parakeet-plain` (Morse's `bark-3.0` Clean without it).
 /// Research only (docs/research/speech-landscape.md): FluidAudio downloads them itself from
 /// its default repos, unpinned, into its own cache. The app pins and checks every model it
-/// ships (ADR 0014); one of these would need that first.
+/// ships; one of these would need that first.
 struct ParakeetFamily: LocalEngine {
     static let versions: [String: AsrModelVersion] = [
         "fa-v2": .v2,

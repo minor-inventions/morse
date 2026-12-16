@@ -1,7 +1,7 @@
 import Foundation
 
 /// The wake word's model, shipped inside the app: nothing is downloaded, and nothing is
-/// fetched while listening (docs/adr/0020-wake-word-in-the-app.md).
+/// fetched while listening.
 public struct WakeModel: Sendable, Equatable {
     /// The file's name without `.onnx`, as LiveKit names its scores: "hey_jarvis".
     public let name: String

@@ -1,9 +1,9 @@
 # Design system
 
 Morse shares design tokens in `App/Look.swift` and components in `App/LookParts.swift`.
-The [window](../adr/0074-one-glass-morse-window-for-history-and-settings.md)
-and [typeface](../adr/0078-use-allo-throughout-morse.md) decisions update the
-[original design system](../adr/0061-one-design-system-tokens-and-shared-parts-in-loo.md).
+The window
+and typeface decisions update the
+original design system.
 The [December 2026 audit](https://claude.ai/artifact/GuM6SvHoYzdEvr34btmqF7)
 is private to Savi.
 
@@ -36,7 +36,7 @@ is private to Savi.
   `WindowGlass` puts a soft desktop tint behind the page. Keep long text on this
   continuous surface. Use native glass for the sidebar and navigation controls,
   regular material on older systems and solid fills for Reduce Transparency or
-  Increase Contrast (ADR 0074). The Morse mark and name sit
+  Increase Contrast. The Morse mark and name sit
   together below the controls. The 36 pt companion stays beside the name.
   Sidebar buttons use a capsule, a 40 pt minimum height (`Look.Row.navigation`),
   4 pt gaps and an 8 pt inset from the glass.
@@ -79,9 +79,9 @@ is private to Savi.
 - Use one physical pixel of `Look.rule` for section separators. Disable
   implicit animation on that fill. Increase Contrast uses the stronger token pair.
 
-## Voice and glow (ADR 0065)
+## Voice and glow
 
-[ADR 0075](../adr/0075-the-companion-stays-beside-the-voice-cues.md) keeps the companion beside both voices.
+The companion stays beside both voices.
 
 **Glow means Morse is speaking.** Someone watching the screen should be able to tell
 who has the floor, even with the sound off. Use one continuous rim on the floating

@@ -32,7 +32,7 @@ public struct TextLine: Sendable, Equatable {
 
 /// On-device text recognition (Apple's Vision) on the picture Morse took of the window:
 /// exact boxes for text Accessibility can't place, like a terminal's lines, web pages in
-/// some apps, and text inside images (docs/adr/0032-the-talker-talks-the-locator-locates-marks-name.md).
+/// some apps, and text inside images.
 /// Nothing leaves the Mac.
 public enum TextRecognizer {
     /// The lines in `picture` (JPEG or PNG), in screen points for a window at `window`.

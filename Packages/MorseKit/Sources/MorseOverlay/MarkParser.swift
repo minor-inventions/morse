@@ -1,11 +1,11 @@
-/// Takes the marks out of a streamed answer as it arrives, so the voice never says them
-/// (docs/adr/0028-morse-draws-on-the-screen-in-a-click-through-ove.md). A mark is
+/// Takes the marks out of a streamed answer as it arrives, so the voice never says them.
+/// A mark is
 /// `[[` … `]]` on one line; one cut across two pieces of the stream is held until it
 /// closes. Anything that opens with `[[` and doesn't make a valid mark is dropped, not
 /// spoken: an unknown kind, a bad target, or the answer ending first. One that breaks a
 /// line or runs past `longest` characters is thrown away up to its `]]` (at most
-/// `longestSkip` characters). A lone `[` is ordinary text. Board tags (`[[node a "Tokens"]]`,
-/// ADR 0036) ride the same way and come out as `.visual`.
+/// `longestSkip` characters). A lone `[` is ordinary text. Board tags (`[[node a "Tokens"]]`)
+/// ride the same way and come out as `.visual`.
 public struct MarkParser: Sendable {
     /// What comes out, in the order it was written.
     public enum Piece: Sendable, Equatable {
@@ -41,7 +41,7 @@ public struct MarkParser: Sendable {
     public private(set) var dropped = 0
 
     /// Reads a tag's inside into a mark or a board tag, or nil when it's neither. The assistant
-    /// passes its registered show capabilities' readers (`ShowCapabilities.read`, ADR 0038).
+    /// passes its registered show capabilities' readers (`ShowCapabilities.read`).
     private let read: @Sendable (String) -> Piece?
 
     /// `read`: by default marks, then board and canvas tags.

@@ -1,4 +1,4 @@
-/// Morse's motion durations in seconds (ADR 0061, reviewed with `review-animations`). The
+/// Morse's motion durations in seconds (reviewed with `review-animations`). The
 /// pill, companion, marks and board take their timings from these. Window navigation and anything a
 /// key starts don't animate at all.
 public enum MotionDuration {

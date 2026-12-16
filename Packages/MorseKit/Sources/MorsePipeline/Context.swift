@@ -22,7 +22,7 @@ public struct Context: Sendable, Equatable {
 extension Context {
     /// What's in front, with the names in its project when it's a terminal
     /// (Claude Code's folder or a shell's repository) or the Claude app (its Code
-    /// sessions' projects, ADR 0022), and the code names around the cursor in a code
+    /// sessions' projects), and the code names around the cursor in a code
     /// place. `nearby` reads that text (`NearbyText.read`); the caller passes nil
     /// in a password field or under secure input. Takes up to a project scan,
     /// so it's started on key down.

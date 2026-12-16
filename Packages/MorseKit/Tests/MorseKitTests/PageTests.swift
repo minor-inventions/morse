@@ -235,7 +235,7 @@ final class FakePage: Page {
         #expect(cloud.hasSuffix(CanvasCapability.brief(page: AssistantPrompt.page)))
     }
 
-    @Test("A cloud brain gets the canvas in place of the board; a local one the board (ADR 0039)")
+    @Test("A cloud brain gets the canvas in place of the board; a local one the board")
     func cloudOrLocal() {
         let cloud = AssistantPrompt.instructions(Question(text: "q", capabilities: .standard(cloud: true)))
         let local = AssistantPrompt.instructions(Question(text: "q", capabilities: .standard(cloud: false)))
@@ -280,7 +280,7 @@ final class FakePage: Page {
         // The how-to and five worked examples, each written the way the brief asks.
         #expect(brief.components(separatedBy: "[[canvas \"").count == 7)
         #expect(brief.components(separatedBy: "```html").count == 7)
-        // Physical things are drawn as themselves, and at least three examples show how (ADR 0042).
+        // Physical things are drawn as themselves, and at least three examples show how.
         #expect(brief.contains("Draw the thing itself"))
         let physical = [
             "How does a car run?", "How does a four-stroke engine work?", "How does a fridge keep food cold?",

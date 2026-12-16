@@ -2,12 +2,12 @@
 import Foundation
 import MorseCore
 
-/// Kokoro-82M on this Mac, through FluidAudio's Core ML build: the assistant's voice
-/// (docs/adr/0027-morse-speaks-answers-through-a-replaceable-voice.md). Here, not in
+/// Kokoro-82M on this Mac, through FluidAudio's Core ML build: the assistant's voice.
+/// Here, not in
 /// `MorseVoice`, because only `MorseSpeech` imports FluidAudio.
 ///
 /// Its files download once, from the Hugging Face commit Morse pins, and are checked
-/// against Morse's own hashes before they're loaded (docs/adr/0014-pinned-model-downloads.md).
+/// against Morse's own hashes before they're loaded.
 /// Until then the app speaks with Apple's voice.
 public actor KokoroVoice: TextToSpeech {
     public nonisolated let name = "Kokoro"

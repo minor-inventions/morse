@@ -1,6 +1,6 @@
 # How the pill moves
 
-The pill is the one thing Morse shows while you work (decision record 4). This is how it
+The pill is the one thing Morse shows while you work. This is how it
 gets from one state to the next. Code: `Packages/MorseKit/Sources/MorseCore/PillMotion.swift`
 (the rules, tested), `App/PillView.swift` (the drawing), `App/PillPanel.swift` (the window).
 
@@ -70,7 +70,7 @@ No springs: nothing here is thrown or dragged, and nothing should bounce.
 "Grow" is the ease-out at 200 ms, "change shape" the drawer at 250 ms, "shrink" the
 ease-out at 150 ms (a reply to you, so a little quicker than the grow), "hover" the
 ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDuration`'s
-`enter`, `move`, `exit`, `hover` and `swap` (ADR 0061; until then 240 and 180 ms).
+`enter`, `move`, `exit`, `hover` and `swap` (until then 240 and 180 ms).
 
 | From → to | What you see | Move |
 |---|---|---|

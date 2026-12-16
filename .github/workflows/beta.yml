@@ -1,6 +1,6 @@
 name: Morse beta
 # After every merge to main that changes the app, once its checks pass, and whenever someone
-# asks (`just beta`, or Actions → Morse beta → Run workflow on main). ADR 0082.
+# asks (`just beta`, or Actions → Morse beta → Run workflow on main).
 # Automatic betas run while the repository variable `MORSE_AUTO_BETA` is `enabled`, like Snip
 # Snap's delivery switch (Settings → Secrets and variables → Actions → Variables). Anything else
 # pauses them; asking still works.
@@ -75,7 +75,7 @@ jobs:
     needs: decide
     if: needs.decide.outputs.ship == 'true'
     # GitHub's standard Xcode 27 image: free for public repositories, a fresh machine for
-    # every job (ADR 0073). Never a self-hosted runner (scripts/guards.sh).
+    # every job. Never a self-hosted runner (scripts/guards.sh).
     runs-on: xcode-27
     # A beta took 19 minutes here; the rest is headroom for a slow notarization.
     timeout-minutes: 60
@@ -87,7 +87,7 @@ jobs:
           persist-credentials: false
 
       - name: Pick the newest Xcode 27.x and install the build tools
-        # Xcode policy (ADR 0073): the newest release 27.x on the image, at least 27.1.
+        # Xcode policy: the newest release 27.x on the image, at least 27.1.
         run: |
           scripts/ci-setup.sh xcodegen
           echo "VERSION=$(python3 scripts/beta_publish.py beta-version)" >> "$GITHUB_ENV"

@@ -2,8 +2,7 @@ import Testing
 
 @testable import MorseKeys
 
-/// docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md: dictation and the
-/// assistant each have their own keys, checked against each other and macOS.
+/// Dictation and the assistant each have their own keys, checked against each other and macOS.
 @Suite struct ActionKeysTests {
     static let controlSpace = Shortcut.combo(key: 49, modifiers: .control)
     static let keys: [Action: KeyBindings] = [.dictate: .dictate, .ask: .ask]

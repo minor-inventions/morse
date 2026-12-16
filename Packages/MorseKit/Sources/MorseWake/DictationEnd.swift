@@ -1,13 +1,11 @@
 import MorseCore
 
-/// When a dictation started by the wake word is over (docs/adr/0018-wake-word.md,
-/// decision 3): after a 2 s pause, or sooner when "done", said on its own after a
-/// short gap, is followed by a shorter pause. With `judging` on (a question for the
-/// assistant, docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md), each
-/// pause is also put to an end-of-turn model after `judgeAfter`: when it hears a finished
-/// sentence, the turn ends at `quickPause`; when it doesn't ("and um…"), the 2 s rule
-/// stands. The dictation key and the pill end it at once, as they end hands-free; that's
-/// the trigger's job, not this.
+/// When a dictation started by the wake word is over: after a 2 s pause, or sooner when
+/// "done", said on its own after a short gap, is followed by a shorter pause. With `judging`
+/// on (a question for the assistant), each pause is also put to an end-of-turn model after
+/// `judgeAfter`: when it hears a finished sentence, the turn ends at `quickPause`; when it
+/// doesn't ("and um…"), the 2 s rule stands. The dictation key and the pill end it at once,
+/// as they end hands-free; that's the trigger's job, not this.
 ///
 /// Pure and clock-free, like `Trigger`: the app sends how loud each slice of audio was,
 /// with its time, and what the last burst of speech said when asked.
@@ -46,7 +44,7 @@ public struct DictationEnd: Sendable {
     public static let judgeAfter = 0.2
     /// With `judging`: the pause that ends a turn the model heard as finished.
     /// 0.6 s: at 0.5 s, 68 of 300 read passages ended at an inner pause; at 0.6 s, 43
-    /// (research/turn-taking, ADR 0035).
+    /// (research/turn-taking).
     public static let quickPause = 0.6
     /// Times are sums of 100 ms slices: 0.6 can come out as 0.5999…, a slice late.
     static let slack = 1e-6
@@ -86,7 +84,7 @@ public struct DictationEnd: Sendable {
     /// no measure (after the key), `Audio.quiet`. 0.004: on Savi's mic, last words ("font size", "branch")
     /// come in at 0.005–0.008, and under the old 0.01 (`Audio.quiet`) the pause began under
     /// them, so a turn heard as finished lost them: 5 of 29 of his finished questions. At
-    /// 0.004, none (research/turn-taking `mine`, ADR 0035's note).
+    /// 0.004, none (research/turn-taking `mine`).
     public static let speakingFloor: Float = 0.004
 
     /// `background`: how loud the room was before the phrase (`Wake.background`).

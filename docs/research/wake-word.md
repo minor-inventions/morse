@@ -3,7 +3,7 @@
 Research and measurements: 2026-12-08, on Savi's Mac mini (Apple M4 Pro, 24 GB, macOS 26.6).
 Prerecorded audio only: the microphone was never opened. Vendor pages and repos were read
 the same day; anything not confirmed on an official page is marked **(unverified)**.
-Proposed decision: [ADR 0018](../adr/0018-wake-word.md). Scripts to rerun all of it:
+Proposed decision: [ADR 0018](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0018-wake-word.md). Scripts to rerun all of it:
 [`research/wake-word/`](../../research/wake-word/README.md).
 
 ## Summary

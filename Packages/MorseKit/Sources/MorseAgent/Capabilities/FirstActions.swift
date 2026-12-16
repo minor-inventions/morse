@@ -1,7 +1,7 @@
 import Foundation
 import MorseModels
 
-/// Opens an app by name (ADR 0043). Nothing is sent anywhere; the app opens in front.
+/// Opens an app by name. Nothing is sent anywhere; the app opens in front.
 public struct OpenAppCapability: DoCapability {
     public let id = "open-app"
     public let effects: Set<Effect> = [.opensApp]
@@ -44,7 +44,7 @@ public struct OpenAppCapability: DoCapability {
     }
 }
 
-/// A timer that rings on this Mac (ADR 0043). Kept in memory by Morse: quitting drops it.
+/// A timer that rings on this Mac. Kept in memory by Morse: quitting drops it.
 public struct TimerCapability: DoCapability {
     public let id = "timer"
     public let effects: Set<Effect> = [.startsTimer]
@@ -84,7 +84,7 @@ public struct TimerCapability: DoCapability {
     }
 }
 
-/// A web search (ADR 0043). With the user's Exa key, the query goes to Exa and the top
+/// A web search. With the user's Exa key, the query goes to Exa and the top
 /// results come back to the brain, which answers out loud from them and may show the sources on
 /// the canvas. Without one, the results page opens in the user's browser, which loads it as if
 /// they'd typed the search; Morse fetches nothing.

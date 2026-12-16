@@ -1,7 +1,7 @@
 # Releasing Morse
 
 Every release builds, signs and publishes on GitHub. No Mac, keychain or password is
-involved, and an agent can run both steps (ADR 0083):
+involved, and an agent can run both steps:
 
 - Every merge to `main` that changes the app ships a beta once its checks pass: GitHub's
   hosted Mac builds it, signs it with Developer ID, notarizes it and publishes it. `just beta`
@@ -9,8 +9,8 @@ involved, and an agent can run both steps (ADR 0083):
 - `just stable 0.4.0-beta.N` publishes that exact beta DMG, unchanged, as the stable release.
   What testers ran is byte for byte what everyone gets.
 
-Installed copies check for updates about once a day (what a check sends:
-`docs/adr/0010-update-checks.md`). Builds from `just run` and `just install` never check.
+Installed copies check for updates about once a day (what a check sends: the privacy list
+in `docs/guide.md`; why the feed can't move: ADR 0084). Builds from `just run` and `just install` never check.
 
 Control requires Cua Driver. The release build prepares version 0.76.1 in the worktree.
 The first run needs access to the pinned GitHub release and its notices.
@@ -24,7 +24,7 @@ and both build configurations without accessing signing keys.
 ## Beta builds
 
 Betas build on GitHub's hosted `xcode-27` runner, a standard runner that is free for public
-repositories and a fresh machine for every job (ADR 0073). There is nothing to set up or
+repositories and a fresh machine for every job. There is nothing to set up or
 keep logged in. A run takes about 20 minutes and times out after 60.
 
 **Which Xcode.** `scripts/ci-setup.sh` picks the newest release Xcode 27.x installed on the
@@ -36,7 +36,7 @@ image catches up. A new major Xcode means a new image label in the workflows.
 No workflow may use a self-hosted runner: the repository is public, and a fork's pull
 request could add a workflow that asks for one. `scripts/guards.sh` fails any that does.
 
-**Betas follow merges** (ADR 0082). When the **Checks** workflow passes on a push to
+**Betas follow merges**. When the **Checks** workflow passes on a push to
 `main`, the **Morse beta** workflow starts. A quick Linux job (`scripts/beta-ship.sh`)
 skips it when a later commit on `main` also changes the app (that commit's checks ship it; if
 they fail, nothing ships until the next green merge, or `just beta`, which doesn't wait for
@@ -119,7 +119,8 @@ offline, with no Mac.
 
 The keys live as secrets in the `beta-release` environment of `minor-inventions/morse`,
 and nowhere else agents can reach. Only jobs on `main` can use it, and `main` takes changes
-only through pull requests. Why, and what a leak would cost: ADR 0048.
+only through pull requests, so a merge to `main` is as sensitive as holding the keys: a PR
+that changes a workflow using `beta-release` gets read for where the secrets go.
 
 | Secret | What it is |
 |---|---|
@@ -159,12 +160,13 @@ Those without `<` ask you to paste the value. Delete the files afterwards.
 
 **If any of these leak**: revoke the API key in App Store Connect and the token on
 github.com, then make new ones. Talk to an agent before revoking the Developer ID
-identity, and see ADR 0048 for the update key, which can't simply be swapped.
+identity. The update key can't simply be swapped (ADR 0084): only an update signed with
+the old key can move installed copies to a new one.
 
 ## The releases repo
 
 Downloads and the feed live in a public repo of their own,
-`minor-inventions/morse-releases` (ADR 0047). It was made as `saviii/morse-releases` and
+`minor-inventions/morse-releases`. It was made as `saviii/morse-releases` and
 moved to the org on 2026-12-11.
 
 Every copy of Morse has its address built in, so don't rename or delete it. Copies from 0.3.6

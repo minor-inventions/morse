@@ -1,7 +1,6 @@
 /// How Morse's own timers wait: a mark's linger, the cleanup backup, a timeout. The app
 /// always uses `.real` (`Task.sleep` and `ContinuousClock`); tests pass a clock they move
-/// by hand, so what a timer decides never depends on how fast the test machine is
-/// (ADR 0076).
+/// by hand, so what a timer decides never depends on how fast the test machine is.
 public protocol Sleeper: Sendable {
     /// Waits `duration`, or throws `CancellationError` if the task is cancelled first.
     func sleep(for duration: Duration) async throws

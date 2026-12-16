@@ -1,8 +1,8 @@
 import MorseModels
 
-/// Pinned weights `DownloadedText` can run. The app downloads only Qwen3 (ADR 0077); the
-/// candidates are for `just eval --local-cleanup <id>` to compare against it, and nothing
-/// in the app offers or fetches them (docs/research/cleanup-models.md).
+/// Pinned weights `DownloadedText` can run. The app downloads only Qwen3; the candidates
+/// are for `just eval --local-cleanup <id>` to compare against it, and nothing in the app
+/// offers or fetches them (docs/research/cleanup-models.md).
 public struct TextWeights: Sendable, Equatable {
     /// What `just eval --local-cleanup` takes.
     public let id: String

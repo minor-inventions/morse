@@ -2,7 +2,7 @@ import Foundation
 import OnnxRuntimeBindings
 
 /// Hears whether someone has finished their turn, from the sound of it: the words, the
-/// pitch falling or not, a trailing "um" (docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md).
+/// pitch falling or not, a trailing "um".
 public protocol TurnDetector: AnyObject, Sendable {
     /// The chance the turn is over, 0 to 1, from the turn's audio so far (16 kHz mono,
     /// ending at the pause). Calls may come from any thread.
@@ -24,7 +24,7 @@ public final class SmartTurn: TurnDetector, @unchecked Sendable {
     /// The file in the app: `smart-turn-v3.2-cpu.onnx` from huggingface.co/pipecat-ai/smart-turn-v3
     /// at commit f766f81d, SHA-256 2bb02631…967e4f.
     /// Nil if the file is missing from the bundle; then `init` throws and woken questions
-    /// keep the 2 s rule (ADR 0035's fallback) instead of the app crashing.
+    /// keep the 2 s rule instead of the app crashing.
     public static let bundled = Bundle.module.url(
         forResource: "smart-turn-v3.2-cpu", withExtension: "onnx", subdirectory: "TurnEnd")
 
@@ -32,7 +32,7 @@ public final class SmartTurn: TurnDetector, @unchecked Sendable {
 
     /// 0.9, tuned on Savi's own recorded questions with `DictationEnd.speakingFloor` at
     /// 0.004: 27 of 29 finished questions ended at the first pause, and 2 of 10 thinking
-    /// pauses cut, against 3 at 0.7 (research/turn-taking `mine`, ADR 0035's note). It was
+    /// pauses cut, against 3 at 0.7 (research/turn-taking `mine`). It was
     /// 0.7, above Pipecat's 0.5, on `say` voices.
     public static let defaultThreshold: Float = 0.9
 

@@ -4,7 +4,7 @@ Researched 2026-12-08. Web pages were read that day; local numbers were measured
 Savi's Mac mini (Apple M4 Pro, 24 GB, macOS 26.6), with other sessions sharing it. Nothing was
 signed up for, no paid API was called, no key was read, no microphone was opened. Anything not
 confirmed on an official or primary page is marked **(unverified)**. Proposed decision:
-[ADR 0034](../adr/0034-users-pick-speech-providers-with-their-own-keys.md).
+[ADR 0034](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0034-users-pick-speech-providers-with-their-own-keys.md).
 
 This updates the speech and voice parts of [`model-providers.md`](model-providers.md)
 (2026-11-25) for the new direction: users pick providers in both directions with their own keys,
@@ -216,7 +216,7 @@ stage: [`research/speech-landscape/results/stt.md`](../../research/speech-landsc
 | *Cohere Nano (shipped, ADR 0030)* | mlx-audio-swift | 63 / 64 ms (5 s clip) | +660 MB | 9 / 12 | 3 / 4 | 11.1 / 16.1% (no names) | 1.9% |
 
 \* Core ML models run mostly on the Neural Engine, whose memory may not show in the process's
-footprint. The Cohere Nano row is from [ADR 0030](../adr/0030-cohere-nano-runs-on-mlx-in-morsespeech-as-a-spee.md)
+footprint. The Cohere Nano row is from [ADR 0030](https://github.com/minor-inventions/morse/blob/e83d904/docs/adr/0030-cohere-nano-runs-on-mlx-in-morsespeech-as-a-spee.md)
 and [`cohere-transcribe.md`](cohere-transcribe.md), measured the same way on the same Mac.
 Load times aren't comparable here (first loads compiled Core ML models and downloaded weights).
 

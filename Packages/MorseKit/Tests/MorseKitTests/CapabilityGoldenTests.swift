@@ -6,7 +6,7 @@ import Testing
 @testable import MorseModels
 @testable import MorseOverlay
 
-/// Moving marks, the board and the canvas into the capability registry (ADR 0038, stage 1)
+/// Moving marks, the board and the canvas into the capability registry (stage 1)
 /// changed nothing the brain sees or Morse reads: the prompts and the parsed replies here were
 /// recorded from the code before the move. `MORSE_RECORD_GOLDEN=1 just test --filter
 /// CapabilityGolden` records them again, only when a prompt or the parser changes on purpose.

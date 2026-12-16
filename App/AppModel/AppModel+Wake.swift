@@ -9,11 +9,11 @@ import MorseOverlay
 import MorsePipeline
 import MorseWake
 
-/// The wake word (docs/adr/0018-wake-word.md, docs/adr/0020-wake-word-in-the-app.md): the
-/// assistant's, and only while a model is picked
-/// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md). Say it and a question
-/// starts as if the assistant's key were tapped; it ends once Smart Turn hears it finished
-/// (ADR 0035), on a 2 s pause, or on the key, the pill or Esc as hands-free always has.
+/// The wake word: the
+/// assistant's, and only while a model is picked.
+/// Say it and a question
+/// starts as if the assistant's key were tapped; it ends once Smart Turn hears it finished,
+/// on a 2 s pause, or on the key, the pill or Esc as hands-free always has.
 extension AppModel {
     /// Preferences key for the setting.
     static let wakeKey = "wakeWord"
@@ -79,7 +79,7 @@ extension AppModel {
     /// over an answer, it stops the answer and listens for the next question.
     func heard(_ wake: Wake) {
         guard assistant.isOn, wakeListener != nil, !control.visible else { return }
-        // Morse's own voice saying the phrase (ADR 0040): not the user.
+        // Morse's own voice saying the phrase: not the user.
         if phase == .answering, SelfWake.isOwn(playing: playing, phrase: WakeModel.bundled.phrase) {
             log.info("wake word: ignored, Morse was saying it")
             wakeListener?.resume()
@@ -126,7 +126,7 @@ extension AppModel {
     func watchEnding(background: Float) {
         ending?.cancel()
         ahead = nil
-        // Only with an assistant to ask: the model's quick end is for questions (ADR 0035).
+        // Only with an assistant to ask: the model's quick end is for questions.
         dictationEnd = DictationEnd(
             started: ProcessInfo.processInfo.systemUptime, background: background,
             judging: assistant.isOn && turnDetector != nil)
@@ -143,7 +143,7 @@ extension AppModel {
                 switch action {
                 case .finish: return endOnPause()
                 case .judge(let pause, let seconds): judge(pause: pause, seconds: seconds)
-                // "Done" ended dictation, and every woken take now asks (ADR 0037); the
+                // "Done" ended dictation, and every woken take now asks; the
                 // screen read and warm-up already started at the wake.
                 case .check, .peek, nil: break
                 }
@@ -154,7 +154,7 @@ extension AppModel {
     /// A short pause in a question: Smart Turn hears whether the user is done, and meanwhile
     /// everything said so far is transcribed, so the text is ready if they are. The turn ends
     /// at once only if it's done, it's still a question (the dictation key can switch it), and
-    /// the words don't trail off (ADR 0035).
+    /// the words don't trail off.
     private func judge(pause: Int, seconds: Double) {
         guard let detector = turnDetector, let samples = recorder.prefix(maxSeconds: 600) else { return }
         let window = Array(samples.suffix(Int(seconds * Double(Audio.sampleRate))))
@@ -180,7 +180,7 @@ extension AppModel {
             let complete = finished >= detector.threshold && question && !open
             let action = end.judged(complete: complete, pause: pause, at: TurnTimeline.now)
             dictationEnd = end
-            // It'll end in a moment unless they talk on: ask now, if switched on (ADR 0035).
+            // It'll end in a moment unless they talk on: ask now, if switched on.
             if complete, action != .finish, let heard, earlyQuestions {
                 speculate(heard, pause: pause)
             }
@@ -191,7 +191,7 @@ extension AppModel {
     /// Sends the question in the pause where Smart Turn and the words both said it's over,
     /// 0.4 s before the turn ends on its own, under the same checks as `ask` (a model picked,
     /// nothing private on screen). The answer is held until the end; if the user talks on,
-    /// it's dropped (ADR 0035). The question is the one `ask` will get from this transcript.
+    /// it's dropped. The question is the one `ask` will get from this transcript.
     private func speculate(_ heard: String, pause: Int) {
         // A follow-up's question carries the conversation, which an early one doesn't.
         guard takes.canPrepareQuestion, speculation == nil, conversation == nil, let pipeline = pipeline() else {

@@ -1,9 +1,8 @@
 import Foundation
 import MorseCore
 
-/// The echo canceller's numbers, once a second of audio, for live tests (ADR 0044,
-/// decision 6): how much quieter the mic got while Morse played, and the model's share of
-/// one core. Levels and a share only, never audio.
+/// The echo canceller's numbers, once a second of audio, for live tests: how much
+/// quieter the mic got while Morse played, and the model's share of one core. Levels and a share only, never audio.
 final class EchoMeter {
     /// What played counts as Morse talking above this level.
     static let playing: Float = 0.005

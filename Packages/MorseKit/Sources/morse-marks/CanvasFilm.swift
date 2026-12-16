@@ -3,7 +3,7 @@ import MorseAgent
 import MorseOverlay
 import WebKit
 
-/// The canvas (ADR 0036) filmed in its real web view, locked down as in the app, offscreen.
+/// The canvas filmed in its real web view, locked down as in the app, offscreen.
 /// Unlike the board, the page's own motion is CSS, so this runs in real time: the answer
 /// streams in at a fast cloud brain's pace (first text at 0.6 s, then 400 characters a
 /// second), each sentence is spoken at `charactersPerSecond`, and the view is snapshotted as
@@ -30,7 +30,7 @@ let canvasScenes = [
             ```
             [[step 1]] Postgres and MySQL run as servers, while SQLite is just a file inside your app. [[step 2]] That's why SQLite lets only one writer in at a time. [[step 3]] Postgres shines at complex queries, MySQL at busy websites. [[step 4]] And SQLite needs no setup at all.
             """#),
-    // A rich page (ADR 0039): a style block, gradients, arrowheads and a dashed flow that runs.
+    // A rich page: a style block, gradients, arrowheads and a dashed flow that runs.
     CanvasScene(
         name: "canvas-heat-pump",
         answer: #"""
@@ -68,7 +68,7 @@ let canvasScenes = [
 /// The web view's window, far off any display, never shown, so snapshots work.
 @MainActor
 final class OffscreenPage: NSObject, WKNavigationDelegate {
-    let web: WKWebView  // guard-ok: film, ADR 0036
+    let web: WKWebView  // guard-ok: film
     private let window: NSWindow
     private var loaded: CheckedContinuation<Void, Never>?
 
@@ -92,7 +92,7 @@ final class OffscreenPage: NSObject, WKNavigationDelegate {
         }
     }
 
-    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {  // guard-ok: film, ADR 0036
+    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {  // guard-ok: film
         MainActor.assumeIsolated {
             loaded?.resume()
             loaded = nil

@@ -4,8 +4,7 @@ import KeyboardShortcuts
 import MorseKeys
 
 extension KeyboardShortcuts.Name {
-    /// Each action's one key, or its hold key when there are two
-    /// (docs/adr/0037-the-wake-word-is-the-assistant-s-and-each-action.md).
+    /// Each action's one key, or its hold key when there are two.
     static let dictate = Self("dictate")
     static let dictateTap = Self("dictateTap")
     /// The assistant's keys, registered only while an assistant model is picked.

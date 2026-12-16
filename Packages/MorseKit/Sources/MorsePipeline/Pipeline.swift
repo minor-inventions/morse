@@ -103,7 +103,7 @@ public enum CleanupReport: Sendable, Equatable {
     /// model; `run` says when it started writing and whether a backup went out.
     case cleaned(took: Duration, run: CleanupRun)
     /// Nothing to clean (no fillers, repeats or corrections): the text is
-    /// pasted as it is, and nothing is sent (docs/adr/0009-fast-cleanup.md).
+    /// pasted as it is, and nothing is sent.
     case notNeeded
     /// The plain transcript is pasted instead, and this is why.
     case failed(CleanupError)
@@ -124,12 +124,12 @@ public struct Pipeline: Sendable {
     /// How long to wait for the cleanup model before pasting the plain text.
     public let cleanupTimeout: Duration
     /// How long the cleanup model may take to start writing before the same
-    /// request goes out again (docs/adr/0009-fast-cleanup.md). Nil never sends one.
+    /// request goes out again. Nil never sends one.
     public let cleanupBackupAfter: Duration?
     /// Fixes no word list can hold, run after spelling in code places.
     public let rules: TextRules
     /// Code words heard right but written as English ("app model dot swift"),
-    /// run after the rules in code places (docs/adr/0017-code-words-get-written-the-way-they-re-spelled-b.md).
+    /// run after the rules in code places.
     public let codeWords: TextRules
     /// Paste text with nothing to clean without asking the model
     /// (`CleanupGate`). Off sends every dictation, as before step 2.
@@ -186,8 +186,7 @@ public struct Pipeline: Sendable {
 
     /// What the speech model hears in `samples` with `context`'s words: `run`'s transcribing
     /// step alone. A woken question is transcribed this way in the pause, while Morse
-    /// decides whether the user is done, and `run` takes the result as `transcript`
-    /// (docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md).
+    /// decides whether the user is done, and `run` takes the result as `transcript`.
     /// The pause is only 0.2 s old then, so 0.3 s of silence is added: Parakeet's last word
     /// and its punctuation want some quiet after them. With it, the eval sets' sentences had
     /// 459 word errors in 1,764, against 462 transcribed at the end (research/turn-taking).
@@ -199,8 +198,8 @@ public struct Pipeline: Sendable {
     /// What `run` does with a transcript before the text stages: the engine's own way of
     /// writing made Morse's ("2 minutes" → "two minutes", so every later stage sees what
     /// Parakeet would have written), the spoken edges cut, then dictation or a question
-    /// (`Route`; without `routing`, always dictation). A question asked early, in the pause
-    /// (ADR 0035), is the one `run` would ask from the same transcript.
+    /// (`Route`; without `routing`, always dictation). A question asked early, in the pause,
+    /// is the one `run` would ask from the same transcript.
     public func route(_ said: String, place: Place, edges: SpokenEdges?, routing: Routing?) -> Route {
         let styled = speech.style.rules.isEmpty ? said : speech.style.apply(said, in: place).text
         let heard = edges?.apply(to: styled) ?? styled
@@ -246,7 +245,7 @@ public struct Pipeline: Sendable {
         let context = prepared.context
         let list = words(for: context)
         // The model listens for the listed words, so it hears "parakeet"
-        // rather than "parapet". Then the text stages (docs/adr/0005-text-stages.md):
+        // rather than "parapet". Then the text stages:
         // the list writes them the user's way ("app model dot swift" →
         // AppModel.swift), then near misses of the project's or screen's
         // real names, in code places only ("app modal dot switch" →
@@ -269,8 +268,7 @@ public struct Pipeline: Sendable {
         let spelled = trace.measure("spelling") { list.revise(heard) }
         let rulesStarted = ContinuousClock.now
         // Real names the model almost heard ("app modal dot switch" → AppModel.swift), from
-        // the context's names only: never the starter list's or the user's
-        // (docs/adr/0019-misheard-code-words-are-matched-to-real-names-in.md).
+        // the context's names only: never the starter list's or the user's.
         let matched = trace.measure("near misses") {
             guard nearMisses, let matcher = prepared.matcher ?? self.matcher(for: context) else { return spelled }
             return matcher.apply(to: spelled, in: context.place)
