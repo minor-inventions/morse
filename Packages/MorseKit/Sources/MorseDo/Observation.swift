@@ -6,23 +6,38 @@ import MorseContext
 public struct Observation: Sendable {
     /// The app the agent works in, by name.
     public var app: String?
-    /// A JPEG of the display, or nil when Morse may not capture it.
-    public var frame: Data?
-    public var geometry: FrameGeometry?
+    /// The app in front, when it isn't `app`: keys and typing go to it, not to `app`.
+    public var front: String?
+    /// The display's picture, or nil when Morse may not capture it.
+    public var picture: Picture?
     public var controls: [AppControl]
     /// Why something is missing, for the person running it: "no Screen Recording".
     public var gaps: [String]
 
+    /// A JPEG of the display and how its pixels map to the screen: one, so they never disagree.
+    public struct Picture: Sendable, Equatable {
+        public var jpeg: Data
+        public var geometry: FrameGeometry
+
+        public init(jpeg: Data, geometry: FrameGeometry) {
+            self.jpeg = jpeg
+            self.geometry = geometry
+        }
+    }
+
     public init(
-        app: String?, frame: Data? = nil, geometry: FrameGeometry? = nil, controls: [AppControl] = [],
+        app: String?, front: String? = nil, picture: Picture? = nil, controls: [AppControl] = [],
         gaps: [String] = []
     ) {
         self.app = app
-        self.frame = frame
-        self.geometry = geometry
+        self.front = front
+        self.picture = picture
         self.controls = controls
         self.gaps = gaps
     }
+
+    public var frame: Data? { picture?.jpeg }
+    public var geometry: FrameGeometry? { picture?.geometry }
 
     public func control(_ number: Int) -> AppControl? {
         controls.first { $0.number == number }

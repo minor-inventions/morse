@@ -65,7 +65,7 @@ enum AgentFixtures {
     static let geometry = FrameGeometry(
         pixels: CGSize(width: 1280, height: 800), display: CGRect(x: 0, y: 0, width: 1440, height: 900))
     static let observation = Observation(
-        app: "Safari", frame: Data([1, 2, 3]), geometry: geometry,
+        app: "Safari", picture: Observation.Picture(jpeg: Data([1, 2, 3]), geometry: geometry),
         controls: [
             AppControl(
                 number: 1, role: "text field", label: "Address", value: "apple.com",
@@ -83,19 +83,21 @@ enum AgentFixtures {
 
 final class Events: Sendable {
     let list = Mutex<[String]>([])
+    let moments = Mutex<[Int]>([])
 
     func add(_ event: AgentRun.Event) {
-        let text: String
+        let (text, at): (String, Int)
         switch event {
-        case .observed(_, let turn, _, _): text = "observed \(turn)"
-        case .requested(let turn, _): text = "requested \(turn)"
-        case .firstText(let turn, _): text = "first text \(turn)"
-        case .ran(_, let line, let effect, _): text = "ran \(line) → \(effect)"
-        case .refused(_, let line, let refusal, _): text = "refused \(line): \(refusal.reason)"
-        case .unreadable(let line, let error, _): text = "unreadable \(line): \(error.reason)"
-        case .replyEnded(let turn, _): text = "ended \(turn)"
+        case .observed(_, let turn, let moment, _): (text, at) = ("observed \(turn)", moment)
+        case .requested(let turn, let moment): (text, at) = ("requested \(turn)", moment)
+        case .firstText(let turn, let moment): (text, at) = ("first text \(turn)", moment)
+        case .ran(_, let line, let effect, let moment): (text, at) = ("ran \(line) → \(effect)", moment)
+        case .refused(_, let line, let refusal, let moment): (text, at) = ("refused \(line): \(refusal.reason)", moment)
+        case .unreadable(let line, let error, let moment): (text, at) = ("unreadable \(line): \(error.reason)", moment)
+        case .replyEnded(let turn, let moment): (text, at) = ("ended \(turn)", moment)
         }
         list.withLock { $0.append(text) }
+        moments.withLock { $0.append(at) }
     }
 
     var all: [String] { list.withLock { $0 } }
@@ -204,6 +206,8 @@ final class Events: Sendable {
         let lines = turn.text.split(separator: "\n").map(String.init)
         #expect(lines.first == "Task: open gmail")
         #expect(lines.contains("The picture is the whole display, 1280×800 pixels."))
+        #expect(lines.contains("Working in: Safari, in front."))
+        #expect(lines.contains("Controls of Safari (where: x,y width×height in picture pixels):"))
         #expect(lines.contains(#"#1 text field "Address" = "apple.com" at 320,40 640×24"#))
         #expect(lines.contains(#"#2 button "Back" at 80,40 16×16"#))
         #expect(lines.contains("#3 secure text field at 444,356 178×21"))
@@ -214,7 +218,8 @@ final class Events: Sendable {
     func noPicture() {
         let text = PlannerPrompt.turn(task: "go", observation: Observation(app: nil), steps: [])
         #expect(text.contains("There is no picture this turn"))
-        #expect(text.contains("In front: an unknown app. No controls could be read."))
+        #expect(text.contains("Working in: an unknown app, in front."))
+        #expect(text.contains("No controls of an unknown app could be read."))
     }
 
     @Test("Timings name steps and verbs only: never the task, a command's text or the screen")
@@ -226,8 +231,11 @@ final class Events: Sendable {
             task: "email my landlord",
             planner: ScriptedPlanner(pieces: ["type #1 \"rent is late\"\nopen \"mailto:x@y.z\"\ndone \"Sent\"\n"]),
             observer: FixedObserver(), executor: DryRunExecutor(), log: log)
-        _ = try await run.run { _ in }
+        let events = Events()
+        _ = try await run.run(events.add)
         let steps = log.load()
+        // One clock reading each: what's printed and what's kept never disagree.
+        #expect(Array(events.moments.withLock { $0 }.prefix(steps.count)) == steps.map(\.at))
         #expect(steps.map(\.step) == [.observe, .request, .firstToken, .command, .command, .command])
         #expect(steps.compactMap(\.verb) == ["type", "open", "done"])
         #expect(Set(steps.map(\.run)).count == 1 && steps.allSatisfy { !$0.live && $0.model == "scripted" })

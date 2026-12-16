@@ -511,11 +511,13 @@ It goes online for these, and nothing else:
   connection early. It carries no key, question, screen or cookie, and goes even if you
   then don't ask.
 - `just do`, a developer command for the computer-use agent that's not in the app yet, sends
-  the task, a picture of the whole display (password managers left out) and the target app's
-  controls (their names, values and places, never a password field's) to the planner you pick:
-  OpenAI or Anthropic with your API key, or your ChatGPT plan, once per planning turn, only
-  while it runs. With a password field focused or a password manager in front it sends
-  nothing. It clicks and types nothing, and keeps only step timings on your Mac.
+  the task, a picture of the whole display (password managers left out), the names of the app
+  it works in and the one in front, that app's controls (their names, values and places; a
+  password field's place only, never its name or contents) and the steps it planned so far
+  to the planner you pick: OpenAI or Anthropic with your API key, or your ChatGPT plan, once
+  per planning turn, only while it runs. With a password field focused, secure typing on or
+  a password manager in front or targeted, before or after the picture, it sends nothing.
+  It clicks and types nothing, and keeps only step timings on your Mac, trimmed past 1 MB.
 - With Codex, the CLI checks your ChatGPT login and lists models. OpenAI gets the
   same question and window context as above. A separate coding request shares
   the brief, notes and selected files when you click Send. The CLI also includes

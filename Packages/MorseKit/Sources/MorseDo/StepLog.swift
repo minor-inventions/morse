@@ -65,17 +65,33 @@ public struct StepLog: Sendable {
         return encoder
     }()
 
+    /// Past this many bytes the older half of the steps goes.
+    public static let largest = 1 << 20
+
     public func add(_ timing: StepTiming) throws {
         var line = try Self.encoder.encode(timing)
         line.append(UInt8(ascii: "\n"))
         let folder = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        // Owner-only from creation: open(2) with the mode, never a file made first and locked after.
-        let descriptor = open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o600)
+        if let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int, size > Self.largest,
+            let kept = try? Data(contentsOf: url)
+        {
+            let tail = kept.suffix(Self.largest / 2)
+            let start = tail.firstIndex(of: UInt8(ascii: "\n")).map { $0 + 1 } ?? tail.endIndex
+            try write(kept[start...], truncating: true)
+        }
+        try write(line, truncating: false)
+    }
+
+    /// Owner-only from creation: open(2) with the mode, never a file made first and locked
+    /// after; one made by an older build is locked here too.
+    private func write(_ data: Data, truncating: Bool) throws {
+        let descriptor = open(url.path, O_WRONLY | O_CREAT | (truncating ? O_TRUNC : O_APPEND), 0o600)
         guard descriptor >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        try handle.write(contentsOf: line)
+        guard fchmod(descriptor, 0o600) == 0 else { throw CocoaError(.fileWriteNoPermission) }
+        try handle.write(contentsOf: data)
         try handle.close()
     }
 

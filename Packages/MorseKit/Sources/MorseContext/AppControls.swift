@@ -67,7 +67,11 @@ public enum AppControls {
                 }
                 continue
             }
-            if let control = control(element, role: role, number: controls.count + 1) { controls.append(control) }
+            // Subroles only refine roles in this list, so anything else is never read: most of a
+            // window is groups and text.
+            if roles[role] != nil, let control = control(element, role: role, number: controls.count + 1) {
+                controls.append(control)
+            }
             queue += ScreenReader.children(of: element)
         }
         return controls

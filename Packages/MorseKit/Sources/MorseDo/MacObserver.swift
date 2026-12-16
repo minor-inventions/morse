@@ -13,10 +13,10 @@ public struct MacObserver: Observer {
     }
 
     public func observe() async throws -> Observation {
-        let (front, app) = await MainActor.run { (FrontApp.current(), Self.app(target)) }
         // Nothing is read or captured while a password is being typed or a password manager
-        // is in front: the whole display would show it.
-        for candidate in [front, app] where Self.isPrivate(candidate) { throw AgentError.privateScreen }
+        // is in front: the whole display would show it. Checked again right before and after
+        // the capture, since focus can move while the controls are read.
+        let (front, app) = try await privacyCheck()
         var gaps: [String] = []
         var controls: [AppControl] = []
         var middle: CGPoint?
@@ -28,19 +28,34 @@ public struct MacObserver: Observer {
         } else {
             gaps.append("no Accessibility, so no controls")
         }
+        _ = try await privacyCheck()
         let frame = await ScreenFrame.capture(showing: middle)
+        _ = try await privacyCheck()
         if frame == nil { gaps.append(ScreenPicture.isAllowed ? "the screen capture failed" : "no Screen Recording") }
+        let inFront = app != nil && app?.pid == front?.pid
         return Observation(
-            app: app?.name, frame: frame?.jpeg,
-            geometry: frame.map { FrameGeometry(pixels: $0.pixels, display: $0.display) }, controls: controls,
-            gaps: gaps)
+            app: app?.name, front: inFront ? nil : front?.name,
+            picture: frame.map {
+                Observation.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
+            },
+            controls: controls, gaps: gaps)
     }
 
-    static func isPrivate(_ app: FrontApp?) -> Bool {
-        guard let app else { return false }
-        let field = app.pid.map(FocusedField.isPassword(in:)) ?? false
-        return ScreenPrivacy.verdict(front: app, secureInput: SecureInput.isSecret(front: app), passwordField: field)
-            == .privateScreen
+    /// The app in front and the target, now; throws when either shows a password.
+    private func privacyCheck() async throws -> (front: FrontApp?, app: FrontApp?) {
+        let (front, app) = await MainActor.run { (FrontApp.current(), Self.app(target)) }
+        if Self.isPrivate(front) || (app != nil && Self.isPrivate(app)) { throw AgentError.privateScreen }
+        return (front, app)
+    }
+
+    /// Fails closed: with no app in front, secure input being on is enough
+    /// (`SecureInput.isSecret`).
+    static func isPrivate(
+        _ app: FrontApp?, secret: (FrontApp?) -> Bool = SecureInput.isSecret(front:),
+        passwordField: (Int32) -> Bool = FocusedField.isPassword(in:)
+    ) -> Bool {
+        let field = app?.pid.map(passwordField) ?? false
+        return ScreenPrivacy.verdict(front: app, secureInput: secret(app), passwordField: field) == .privateScreen
     }
 
     /// The running app named `target` (its name or bundle ID), or the app in front.

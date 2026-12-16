@@ -22,18 +22,19 @@ extension AgentCommand {
         case "move": command = try .move(arguments.point())
         case "click":
             let point = try arguments.point()
-            var button = MouseButton.left
-            var count = 1
-            while let word = arguments.optionalWord() {
-                if let named = MouseButton(rawValue: word.lowercased()) {
+            // At most one button and one count, in either order.
+            var button: MouseButton?
+            var count: Int?
+            while let word = arguments.optionalWord()?.lowercased() {
+                if button == nil, let named = MouseButton(rawValue: word) {
                     button = named
-                } else if word.lowercased().hasPrefix("x"), let n = Int(word.dropFirst()), (1...3).contains(n) {
+                } else if count == nil, word.hasPrefix("x"), let n = digits(word.dropFirst()), (1...3).contains(n) {
                     count = n
                 } else {
-                    throw LineError("click takes a button (left, right, middle) and a count (x1 to x3)")
+                    throw LineError("click takes one button (left, right, middle) and one count (x1 to x3)")
                 }
             }
-            command = .click(point, button: button, count: count)
+            command = .click(point, button: button ?? .left, count: count ?? 1)
         case "double": command = try .double(arguments.point())
         case "drag": command = try .drag(from: arguments.point(), to: arguments.point())
         case "scroll":
@@ -75,6 +76,10 @@ extension OpenTarget {
     static func read(_ written: String) throws(LineError) -> OpenTarget {
         let text = written.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { throw LineError("open needs a name or an address") }
+        // A line break would hide a scheme from the checks below.
+        guard !text.contains(where: { $0.isNewline || ($0.asciiValue ?? 32) < 32 }) else {
+            throw LineError("open takes one line")
+        }
         let lower = text.lowercased()
         if lower.hasPrefix("mailto:") {
             guard let url = URL(string: text), let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
@@ -199,7 +204,7 @@ struct Arguments {
 
     /// `#N`, consumed only when the next token is one.
     mutating func optionalControl() -> Int? {
-        guard case .word(let word)? = tokens.first, word.hasPrefix("#"), let n = Int(word.dropFirst()), n > 0
+        guard case .word(let word)? = tokens.first, word.hasPrefix("#"), let n = digits(word.dropFirst()), n > 0
         else { return nil }
         tokens.removeFirst()
         return n
@@ -220,4 +225,10 @@ struct Arguments {
         case nil: throw LineError("\(command) takes a name or an address")
         }
     }
+}
+
+/// A whole number written in plain digits only: not `+2`, not `٣`.
+func digits(_ text: Substring) -> Int? {
+    guard !text.isEmpty, text.count <= 6, text.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+    return Int(text)
 }

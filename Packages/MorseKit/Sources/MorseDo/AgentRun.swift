@@ -48,23 +48,25 @@ public struct AgentRun: Sendable {
     public func run(_ report: @escaping @Sendable (Event) -> Void) async throws -> Ending {
         var state = State(run: self, report: report)
         for turn in 1...turns {
+            try Task.checkCancellation()
             state.turn = turn
             let looking = state.clock.now
             let observation = try await observer.observe()
+            try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
-            state.record(.observed(observation, turn: turn, at: state.at, took: took), .observe, took: took)
+            state.record(.observe, took: took) { .observed(observation, turn: turn, at: $0, took: took) }
             let request = PlannerTurn(
                 instructions: PlannerPrompt.instructions,
                 text: PlannerPrompt.turn(task: task, observation: observation, steps: state.steps),
                 frame: observation.frame)
-            state.record(.requested(turn: turn, at: state.at), .request)
+            state.record(.request) { .requested(turn: turn, at: $0) }
             var lines = CommandStream()
             var started = false
             var commands = 0
             for try await text in planner.plan(request) {
                 if !started {
                     started = true
-                    state.record(.firstText(turn: turn, at: state.at), .firstToken)
+                    state.record(.firstToken) { .firstText(turn: turn, at: $0) }
                 }
                 for line in lines.feed(text) {
                     if try await state.handle(line, on: observation, commands: &commands) { return ending(line) }
@@ -74,7 +76,7 @@ public struct AgentRun: Sendable {
             for line in lines.finish() {
                 if try await state.handle(line, on: observation, commands: &commands) { return ending(line) }
             }
-            state.record(.replyEnded(turn: turn, at: state.at), .reply)
+            state.record(.reply) { .replyEnded(turn: turn, at: $0) }
             guard commands > 0 else { throw AgentError.nothingPlanned }
         }
         return .outOfTurns
@@ -108,8 +110,10 @@ public struct AgentRun: Sendable {
             Int((duration / .milliseconds(1)).rounded())
         }
 
-        func record(_ event: Event, _ step: StepTiming.Step, verb: String? = nil, took: Int? = nil) {
-            report(event)
+        /// Reports the event and keeps its timing, both stamped with the same moment.
+        func record(_ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, _ event: (Int) -> Event) {
+            let at = self.at
+            report(event(at))
             let timing = StepTiming(
                 run: id, date: date, provider: run.planner.provider, model: run.planner.model,
                 live: run.executor.isLive, turn: turn, step: step, verb: verb, at: at, took: took)
@@ -124,7 +128,7 @@ public struct AgentRun: Sendable {
             try Task.checkCancellation()
             switch line {
             case .unreadable(let text, let error):
-                record(.unreadable(line: text, error, at: at), .unreadable)
+                record(.unreadable) { .unreadable(line: text, error, at: $0) }
                 remember("(skipped an unreadable line: \(error.reason))")
                 return false
             case .command(let command, let text):
@@ -133,10 +137,12 @@ public struct AgentRun: Sendable {
                 do {
                     let effect = try await run.executor.perform(command, on: observation)
                     let took = Self.ms(clock.now - starting)
-                    record(.ran(command, line: text, effect: effect, at: at), .command, verb: command.verb, took: took)
+                    record(.command, verb: command.verb, took: took) {
+                        .ran(command, line: text, effect: effect, at: $0)
+                    }
                     remember(run.executor.isLive ? text : text + " (dry run: not performed)")
                 } catch let refusal as StepRefusal {
-                    record(.refused(command, line: text, refusal, at: at), .refused, verb: command.verb)
+                    record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (refused: \(refusal.reason))")
                 }
                 if case .done = command { return true }

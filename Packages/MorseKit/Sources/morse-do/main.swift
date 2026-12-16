@@ -12,41 +12,41 @@ import MorseModels
 //
 // `--provider openai|anthropic[:model]` (default: openai:gpt-6-luna, or anthropic with only
 // its key set), `--app <name or bundle ID>` to work in an app that isn't in front, `--turns N`
-// to look again after a turn without `done` (default 1), `--log <file>` for the timings
+// (1 to 20) to look again after a turn without `done` (default 1), `--log <file>` for the timings
 // (default ~/Library/Application Support/Morse/agent-steps.jsonl), `--no-log`.
 // The screen picture, the app's controls and the task go to the planner's provider. Timings
 // keep names and milliseconds only.
 
-func value(_ flag: String, in args: [String]) -> String? {
-    args.firstIndex(of: flag).flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
-}
-
-let args = Array(CommandLine.arguments.dropFirst())
 let environment = ProcessInfo.processInfo.environment
-guard args.contains("--dry-run") else {
+let options: DoOptions
+do {
+    options = try DoOptions(arguments: Array(CommandLine.arguments.dropFirst()))
+} catch {
+    fail("\(error)")
+}
+guard options.dryRun else {
     fail("Only dry runs exist for now: add --dry-run. Nothing is clicked or typed.")
 }
-guard let task = value("--text", in: args)?.trimmingCharacters(in: .whitespacesAndNewlines), !task.isEmpty else {
-    fail("Say what to do: --text \"open gmail\".")
-}
+let task = options.task
 
 @MainActor func key(_ name: String) -> String? {
     environment[name].flatMap { $0.isEmpty ? nil : $0 }
 }
 
-@MainActor func planner(_ choice: String?) -> any Planner {
-    let written = choice ?? (key("OPENAI_API_KEY") == nil && key("ANTHROPIC_API_KEY") != nil ? "anthropic" : "openai")
-    let parts = written.split(separator: ":", maxSplits: 1).map(String.init)
-    let model = parts.count > 1 ? parts[1] : nil
-    switch parts[0].lowercased() {
-    case "openai":
+@MainActor func planner(_ choice: DoOptions.ProviderChoice?) -> any Planner {
+    let choice =
+        choice
+        ?? DoOptions.ProviderChoice(
+            kind: key("OPENAI_API_KEY") == nil && key("ANTHROPIC_API_KEY") != nil ? .anthropic : .openai)
+    switch choice.kind {
+    case .openai:
         guard let key = key("OPENAI_API_KEY") else { fail("Set OPENAI_API_KEY, or pick another --provider.") }
-        return Planners.openAI(model: model ?? CleanupModel.gptLuna.id, key: key)
-    case "anthropic":
+        return Planners.openAI(model: choice.model ?? CleanupModel.gptLuna.id, key: key)
+    case .anthropic:
         guard let key = key("ANTHROPIC_API_KEY") else { fail("Set ANTHROPIC_API_KEY, or pick another --provider.") }
-        return Planners.anthropic(model: model ?? CleanupModel.claudeHaiku.id, key: key)
-    case "chatgpt":
-        guard let model, !model.isEmpty else { fail("Name the plan's model: --provider chatgpt:<model>.") }
+        return Planners.anthropic(model: choice.model ?? CleanupModel.claudeHaiku.id, key: key)
+    case .chatgpt:
+        guard let model = choice.model else { fail("Name the plan's model: --provider chatgpt:<model>.") }
         let defaults = UserDefaults(suiteName: "fyi.savi.morse")
         guard let account = defaults.flatMap(AssistantSettings.savedChatGPTID(in:)) else {
             fail("Sign in with ChatGPT in Morse's Settings and pick it for the assistant first.")
@@ -55,21 +55,18 @@ guard let task = value("--text", in: args)?.trimmingCharacters(in: .whitespacesA
         // Never a token rotation the app wouldn't see: it might not be able to save it.
         let providers = ModelProviders()
         return providers.planner(chatGPT: account, model: model, renew: false)
-    default:
-        fail("--provider is openai, anthropic or chatgpt, with :model after it if you like.")
     }
 }
 
-let chosen = planner(value("--provider", in: args))
-let turns = value("--turns", in: args).flatMap(Int.init) ?? 1
+let chosen = planner(options.provider)
 let logURL =
-    args.contains("--no-log")
+    options.noLog
     ? nil
-    : value("--log", in: args).map { URL(fileURLWithPath: $0) }
+    : options.log.map { URL(fileURLWithPath: $0) }
         ?? URL.applicationSupportDirectory.appendingPathComponent("Morse/agent-steps.jsonl")
 let run = AgentRun(
-    task: task, planner: chosen, observer: MacObserver(target: value("--app", in: args)), executor: DryRunExecutor(),
-    turns: turns, log: logURL.map(StepLog.init(url:)))
+    task: task, planner: chosen, observer: MacObserver(target: options.app), executor: DryRunExecutor(),
+    turns: options.turns, log: logURL.map(StepLog.init(url:)))
 
 show("morse-do · dry run (nothing is clicked or typed) · \(chosen.provider) \(chosen.model)")
 show("task: \(task)")

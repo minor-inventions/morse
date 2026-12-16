@@ -168,25 +168,26 @@ import Testing
         }
     }
 
-    @Test("Outside the app, a usage limit never marks the app's account blocked")
-    func noBlock() async throws {
+    @Test(
+        "Outside the app, a usage limit or a missing permission never marks the app's account blocked",
+        arguments: [
+            ("subscription_sharing_usage_limit_exceeded", ChatGPTError.usageLimit, ChatGPTAccounts.Status.limited),
+            ("subscription_sharing_user_not_eligible", .permission, .denied),
+        ])
+    func noBlock(code: String, error: ChatGPTError, blocked: ChatGPTAccounts.Status) async throws {
         let fixture = try ChatGPTFixture()
         let http = ProviderTestHTTP { request in
             if request.url?.host == "auth.openai.com" { return try fixture.respond(request) }
-            return (429, #"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#)
+            return (429, #"{"error":{"code":"\#(code)"}}"#)
         }
         let providers = ModelProviders(keys: ProviderTestKeys(), http: http)
         let account = try await providers.chatGPT.complete(fixture.attempt, callback: fixture.callback, returning: nil)
         let planner = providers.planner(chatGPT: account.id, model: "plan-model", renew: false)
-        await #expect(throws: AssistantError.notSetUp(ChatGPTError.usageLimit.localizedDescription)) {
-            _ = try await collect(planner)
-        }
+        await #expect(throws: AssistantError.notSetUp(error.localizedDescription)) { _ = try await collect(planner) }
         #expect(ChatGPTAccounts.savedProfile(account.id, keys: providers.keys)?.status == .ready)
         let app = providers.planner(chatGPT: account.id, model: "plan-model")
-        await #expect(throws: AssistantError.notSetUp(ChatGPTError.usageLimit.localizedDescription)) {
-            _ = try await collect(app)
-        }
-        #expect(ChatGPTAccounts.savedProfile(account.id, keys: providers.keys)?.status == .limited)
+        await #expect(throws: AssistantError.notSetUp(error.localizedDescription)) { _ = try await collect(app) }
+        #expect(ChatGPTAccounts.savedProfile(account.id, keys: providers.keys)?.status == blocked)
     }
 
     @Test("The ChatGPT plan: the same Responses shape with the plan's token, and no reasoning setting")
@@ -233,5 +234,44 @@ import Testing
             _ = try await collect(planner)
         }
         #expect(renewals.withLock { $0 } == 0)
+    }
+
+    @Test("A dropped connection reads as offline, and a cancelled one as cancelled, never as a reply")
+    func connection() async throws {
+        let offline = ProviderTestHTTP { _ in throw URLError(.notConnectedToInternet) }
+        await #expect(throws: AssistantError.offline) {
+            _ = try await collect(Planners.openAI(model: "gpt-6-luna", key: "k", http: offline))
+        }
+        let cancelled = ProviderTestHTTP { _ in throw URLError(.cancelled) }
+        await #expect(throws: CancellationError.self) {
+            _ = try await collect(Planners.openAI(model: "gpt-6-luna", key: "k", http: cancelled))
+        }
+    }
+
+    @Test("Anthropic: each text block starts on its own line, streamed or whole")
+    func blocks() async throws {
+        let streamed = ProviderTestHTTP { _ in
+            (
+                200,
+                """
+                data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+                data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Opening Gmail."}}
+                data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}
+                data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"open gmail.com"}}
+                data: {"type":"message_stop"}
+                """
+            )
+        }
+        let planner = Planners.anthropic(model: "claude-haiku-5-5", key: "ak", http: streamed)
+        #expect(try await collect(planner) == "Opening Gmail.\nopen gmail.com")
+        let whole = ProviderTestHTTP { _ in
+            (
+                200,
+                #"{"stop_reason":"end_turn","content":[{"type":"text","text":"Opening Gmail."},"#
+                    + #"{"type":"text","text":"open gmail.com"}]}"#
+            )
+        }
+        let planned = try await collect(Planners.anthropic(model: "claude-haiku-5-5", key: "ak", http: whole))
+        #expect(planned == "Opening Gmail.\nopen gmail.com")
     }
 }

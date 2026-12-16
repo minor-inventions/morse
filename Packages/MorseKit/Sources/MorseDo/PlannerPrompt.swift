@@ -6,8 +6,8 @@ import MorseContext
 public enum PlannerPrompt {
     public static let instructions = """
         You operate the user's Mac for them with the mouse and keyboard. Each turn you get the \
-        task, the newest picture of the whole screen, the controls of the app in front numbered \
-        #N, and the steps already taken.
+        task, the newest picture of the whole screen, the controls of the app you work in \
+        numbered #N, and the steps already taken.
 
         Reply with commands only, one per line. Every line must be a command: no sentences, \
         no preamble, no numbering, no code fences. To tell the user something, write a say \
@@ -81,10 +81,17 @@ public enum PlannerPrompt {
             lines.append("There is no picture this turn: use #N controls, keys and addresses, not pixels.")
         }
         let app = observation.app ?? "an unknown app"
-        if observation.controls.isEmpty {
-            lines.append("In front: \(app). No controls could be read.")
+        if let front = observation.front {
+            lines.append(
+                "Working in: \(app), which is not in front (\(front) is): keys, shortcuts and typing "
+                    + "without #N go to \(front). Use #N for \(app)'s controls; some may be hidden behind \(front).")
         } else {
-            lines.append("In front: \(app). Its controls (where: x,y width×height in picture pixels):")
+            lines.append("Working in: \(app), in front.")
+        }
+        if observation.controls.isEmpty {
+            lines.append("No controls of \(app) could be read.")
+        } else {
+            lines.append("Controls of \(app) (where: x,y width×height in picture pixels):")
             lines += observation.controls.map { describe($0, observation.geometry) }
         }
         lines.append("")

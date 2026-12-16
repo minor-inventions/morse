@@ -35,9 +35,13 @@ public enum KeyCodes {
     /// `cmd+shift+t`, or nil when a part isn't a key this table has.
     static func chord(_ written: String) -> KeyChord? {
         let parts = written.lowercased().split(separator: "+", omittingEmptySubsequences: false).map(String.init)
-        // `cmd++` is cmd and the + key (=).
         var names = parts
-        if written.hasSuffix("++") { names = Array(parts.dropLast(2)) + ["="] }
+        // `+` alone, or `cmd++`: the + key, which is = on the keyboard.
+        if written == "+" {
+            names = ["="]
+        } else if written.hasSuffix("++") {
+            names = Array(parts.dropLast(2)) + ["="]
+        }
         guard let last = names.last, !last.isEmpty else { return nil }
         var held: [KeyChord.Modifier] = []
         for name in names.dropLast() {

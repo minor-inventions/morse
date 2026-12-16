@@ -87,6 +87,11 @@ struct ResponsesPlanner: Planner {
                     output.finish()
                 } catch let error as ChatGPTError {
                     output.finish(throwing: AssistantError.notSetUp(error.localizedDescription))
+                } catch let error as URLError {
+                    // The plan's access already maps these; a key's request doesn't go through it.
+                    output.finish(
+                        throwing: Task.isCancelled || error.code == .cancelled
+                            ? CancellationError() : AssistantError(CleanupError(error)))
                 } catch {
                     output.finish(throwing: error)
                 }
@@ -142,18 +147,28 @@ struct AnthropicPlanner: Planner {
     }
 
     /// The assistant's reading of each event, except that a reply stopped by the token
-    /// limit is cut off: its last line may be half written, and would still read as a command.
+    /// limit is cut off (its last line may be half written, and would still read as a
+    /// command), and each text block after the first starts on a new line (a preamble block
+    /// would otherwise run into the first command).
     @Sendable static func event(_ json: [String: Any]) throws -> StreamEvent? {
         let delta = json["delta"] as? [String: Any]
         if json["type"] as? String == "message_delta", delta?["stop_reason"] as? String == "max_tokens" {
             throw AssistantError.cutOff
+        }
+        if json["type"] as? String == "content_block_start",
+            (json["content_block"] as? [String: Any])?["type"] as? String == "text", (json["index"] as? Int ?? 0) > 0
+        {
+            return StreamEvent(text: "\n")
         }
         return try AnthropicAssistant.event(json)
     }
 
     @Sendable static func whole(_ reply: [String: Any]) throws -> String {
         if reply["stop_reason"] as? String == "max_tokens" { throw AssistantError.cutOff }
-        return try AnthropicAssistant.whole(reply)
+        if reply["stop_reason"] as? String == "refusal" { throw AssistantError.refused }
+        let blocks = reply["content"] as? [[String: Any]] ?? []
+        return blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }
+            .joined(separator: "\n")
     }
 
     func body(_ turn: PlannerTurn) -> [String: Any] {

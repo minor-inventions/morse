@@ -42,7 +42,7 @@ public struct DryRunExecutor: CommandExecutor {
         case .type(let text):
             return "would type \(text.count) characters as key events into the focused element"
         case .press(let chord):
-            let code = KeyCodes.codes[chord.key] ?? 0
+            guard let code = KeyCodes.codes[chord.key] else { throw StepRefusal("there's no key named \(chord.key)") }
             let held = chord.modifiers.map(\.rawValue)
             let with = held.isEmpty ? "" : " with \(held.joined(separator: "+")) held"
             return "would press key code \(code) (\(chord.key))\(with)"
