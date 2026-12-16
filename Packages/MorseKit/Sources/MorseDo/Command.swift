@@ -1,0 +1,98 @@
+import Foundation
+
+/// One line the planner wrote, read: what the agent would do on the Mac. Points are in the
+/// frame's pixels, as the planner saw it; `FrameGeometry` maps them to screen points.
+public enum AgentCommand: Sendable, Equatable {
+    case move(PixelPoint)
+    case click(PixelPoint, button: MouseButton, count: Int)
+    case double(PixelPoint)
+    case drag(from: PixelPoint, to: PixelPoint)
+    /// Wheel lines; positive `dy` scrolls down, positive `dx` right.
+    case scroll(at: PixelPoint, dx: Int, dy: Int)
+    case type(String)
+    case press(KeyChord)
+    /// Press control #N: a button, link, checkbox or menu item, by Accessibility.
+    case pressControl(Int)
+    /// Put text into text field #N.
+    case typeInto(Int, String)
+    case focus(Int)
+    case open(OpenTarget)
+    /// Milliseconds, at most `AgentCommand.longestWait`.
+    case wait(Int)
+    case say(String)
+    case done(String?)
+
+    /// The longest `wait` a line may ask for.
+    public static let longestWait = 10_000
+
+    /// The command's first word, for timings: never its text or coordinates.
+    public var verb: String {
+        switch self {
+        case .move: "move"
+        case .click: "click"
+        case .double: "double"
+        case .drag: "drag"
+        case .scroll: "scroll"
+        case .type, .typeInto: "type"
+        case .press, .pressControl: "press"
+        case .focus: "focus"
+        case .open: "open"
+        case .wait: "wait"
+        case .say: "say"
+        case .done: "done"
+        }
+    }
+}
+
+/// A point in the frame's pixels, origin top left.
+public struct PixelPoint: Sendable, Equatable {
+    public var x: Double
+    public var y: Double
+
+    public init(_ x: Double, _ y: Double) {
+        self.x = x
+        self.y = y
+    }
+}
+
+public enum MouseButton: String, Sendable, CaseIterable {
+    case left, right, middle
+}
+
+/// A key with the modifiers held while it's pressed: `cmd+shift+t`.
+public struct KeyChord: Sendable, Equatable {
+    public enum Modifier: String, Sendable, CaseIterable, Comparable {
+        case command, control, option, shift, function
+
+        public static func < (a: Self, b: Self) -> Bool {
+            allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)!
+        }
+    }
+
+    public var modifiers: [Modifier]
+    /// A name from `Keys.codes`: "t", "return", "f5".
+    public var key: String
+
+    public init(_ modifiers: [Modifier] = [], _ key: String) {
+        self.modifiers = Array(Set(modifiers)).sorted()
+        self.key = key
+    }
+
+    /// `cmd+shift+t`, as the planner writes it.
+    public var written: String {
+        let names: [Modifier: String] = [
+            .command: "cmd", .control: "ctrl", .option: "option", .shift: "shift", .function: "fn",
+        ]
+        return (modifiers.compactMap { names[$0] } + [key]).joined(separator: "+")
+    }
+}
+
+/// What `open` names.
+public enum OpenTarget: Sendable, Equatable {
+    /// An app (or folder) by name: "Safari", "Downloads".
+    case app(String)
+    /// A web page: written in full, or a bare domain given `https://`.
+    case web(URL)
+    /// A mail draft: `mailto:` with at most `subject` and `body`.
+    case mail(URL)
+}

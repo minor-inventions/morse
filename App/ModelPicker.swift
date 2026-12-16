@@ -170,7 +170,7 @@ private struct PlanCatalogControls: View {
                 Text(settings.problem(.chatGPT(id)) ?? "No models available.").settingsNote()
                 Button("Retry") { retry += 1 }.settingsLink()
             } else {
-                Text("Using your ChatGPT plan or credits").font(Look.callout).foregroundStyle(Look.windowHint)
+                Text("Using ChatGPT plan").font(Look.callout).foregroundStyle(Look.windowHint)
                 Spacer()
                 Link("Manage usage", destination: planUsage).font(Look.callout).settingsLink()
             }

@@ -25,8 +25,10 @@ just run
 
 The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
 and an unsigned app build, as three jobs at once; a pull request that changes docs alone
-skips the tests and the build, and every push to main runs them all. Nothing runs before a
-push. `just test` gives quick feedback while you
+skips the tests and the build. A push to main skips what the pull request it merged already
+passed on the same files (an up-to-date pull request merged as one commit), and the tests and
+build when it changes only docs on top of a commit whose checks passed; anything else runs
+again (`scripts/checks-scope.sh`). Nothing runs before a push. `just test` gives quick feedback while you
 work, and `just check` runs everything CI runs on this Mac, at background priority so it
 stays usable (`just check static` for the quick part, `--unsigned` without a signing
 identity).
@@ -83,6 +85,9 @@ to try it. They add no saved preferences.
 - `Packages/MorseKit/Sources/MorseControl/` resolves commands, checks each step and
   uses Cua for input and macOS Accessibility to verify the target and result.
   `Tools/control-fixtures/` supplies isolated test windows.
+- `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent being rebuilt: the line
+  command grammar and its streaming parser, the planner's turn, the run and the dry run.
+  `just do --dry-run --text "…"` runs it from a terminal; it isn't in the app yet.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what.
 - `evals/`: test sets for `just eval`.

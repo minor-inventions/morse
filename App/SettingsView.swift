@@ -36,12 +36,11 @@ struct SettingsView: View {
             guard !explained, after.contains(where: { !before.contains($0) }) else { return }
             welcome = true
         }
-        .alert("Using your ChatGPT plan", isPresented: $welcome) {
-            Button("Continue") { explained = true }
+        // OpenAI's wording: developers.openai.com/siwc/ui-ux-guidelines
+        .alert("You’re using your ChatGPT plan", isPresented: $welcome) {
+            Button("Got it") { explained = true }
         } message: {
-            Text(
-                "Cleanup and answers use your ChatGPT plan or credits when selected. You can manage usage in ChatGPT settings."
-            )
+            Text("Eligible usage in this app uses your ChatGPT plan. Manage usage in your ChatGPT settings.")
         }
         .task {
             guard !AppDefaults.snapshotting else { return }

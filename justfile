@@ -249,6 +249,16 @@ scoreboard *args:
 record-evals *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet -c release morse-record --evals "{{justfile_directory()}}/evals" {{args}}
 
+# `just do --dry-run --text "open gmail"`: looks at the screen, asks the planner and prints
+# each command as it streams in, with the input it would cause. `--provider
+# openai|anthropic[:model]` (OPENAI_API_KEY, ANTHROPIC_API_KEY) or `chatgpt:<model>` (Morse's
+# ChatGPT sign-in), `--app <name>`, `--turns N`. Needs Screen Recording and Accessibility for
+# the terminal. Step timings, never words: ~/Library/Application Support/Morse/agent-steps.jsonl.
+# The computer-use agent, dry runs only: nothing is clicked or typed.
+[positional-arguments]
+do *args:
+    cd Packages/MorseKit && swift run {{spm}} --quiet morse-do "$@"
+
 # Where the assistant's waits went: the last N questions (default 20) from this Mac's turns
 # file (~/Library/Application Support/Morse/turns.jsonl), each step's median and slowest 10%,
 # and how the turns ended. Timings only. `--all` for every turn kept.

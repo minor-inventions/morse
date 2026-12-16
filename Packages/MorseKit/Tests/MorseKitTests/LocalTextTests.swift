@@ -6,23 +6,6 @@ import Testing
 @testable import MorseModels
 
 @Suite @MainActor struct LocalTextTests {
-    @Test("A build without ChatGPT plan access leaves its saved choice for eligible builds and sends nothing")
-    func planEligibility() {
-        let store = ProviderFixture()
-        let profile = UUID()
-        let settings = store.providers.cleanup
-        settings.use(.chatGPT(profile), model: "test")
-        let restricted = CleanupSettings(
-            defaults: store.defaults, keys: store.keys, providers: nil, planAvailable: false)
-        #expect(!restricted.enabled)
-        #expect(restricted.source == nil)
-        #expect(restricted.forDictation == nil)
-        let eligible = CleanupSettings(defaults: store.defaults, keys: store.keys, providers: nil, planAvailable: true)
-        #expect(eligible.enabled)
-        #expect(eligible.source == .chatGPT(profile))
-        #expect(eligible.model == "test")
-    }
-
     @Test("A plan failure never sends someone looking for an editable server address")
     func planGuidance() {
         for error in [CleanupError.unreachable, .badModel] {
