@@ -205,6 +205,8 @@ marks-film folder *args:
 # Downloads ~400 MB once. `just eval --all` prints every prompt.
 # `just eval --project .` adds this repo's names, as when Claude Code works here.
 # `just eval --mine` scores your own recordings (`just record-evals`) instead.
+# `--local-cleanup qwen3.5-2b|gemma4-e4b|gemma4-e2b` downloads a cleanup model the app doesn't offer
+# and scores it against Qwen3 (`qwen`) or Apple's (`apple`): docs/research/cleanup-models.md.
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
