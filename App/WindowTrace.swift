@@ -4,8 +4,10 @@
     import os
     import SwiftUI
 
-    /// Debug only. Check every Settings entry point against the same native window.
+    /// Debug only. Check every Settings entry point against the same native window, and
+    /// that the menu bar popover stays under the menu bar while its content changes height.
     struct WindowTrace: ViewModifier {
+        let model: AppModel
         static let snapshotsFolder = ProcessInfo.processInfo.environment["MORSE_SNAPSHOTS"]
         static let on = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_WINDOWS"] != nil
         @Environment(\.openWindow) private var openWindow
@@ -15,7 +17,7 @@
             content.task {
                 guard let folder = Self.snapshotsFolder, Self.on else { return }
                 try? await Task.sleep(for: .seconds(2))
-                let lines = await run()
+                let lines = await run() + popover()
                 let text = lines.joined(separator: "\n") + "\n"
                 try? text.write(
                     to: URL(fileURLWithPath: folder).appendingPathComponent("window-trace.txt"), atomically: true,
@@ -42,6 +44,90 @@
                 results.append("\(section.rawValue) \(pass ? "same window" : "FAILED") \(NSStringFromRect(main.frame))")
             }
             return results
+        }
+
+        /// The popover open while a dictation runs: the header comes and goes, the window
+        /// grows and shrinks. Its top should stay against the menu bar the whole time.
+        private func popover() async -> [String] {
+            MainWindow.window?.close()
+            guard let button = MenuBarPopover.statusButton, let bar = button.window else { return ["no status item"] }
+            let real = model.recent
+            defer { model.showForSnapshot(recent: real) }
+            var said = RecentDictations()
+            for minute in 1...5 {
+                said.add("Hey, what's up? Take \(minute).", app: "Notes", at: .now - Double(minute * 60))
+            }
+            model.showForSnapshot(recent: said)
+            let ready = "Ready. \(model.howTo)"
+            model.status = ready
+            button.performClick(nil)
+            try? await Task.sleep(for: .seconds(1))
+            guard let panel = MenuBarPopover.window else { return ["no popover"] }
+            var results: [String] = []
+            func measure(_ step: String, fits: (CGFloat) -> Bool = { _ in true }) async -> CGFloat {
+                try? await Task.sleep(for: .milliseconds(600))
+                let gap = bar.frame.minY - panel.frame.maxY
+                let pass = abs(gap) <= 12 && fits(panel.frame.height)
+                results.append(
+                    "popover \(step) \(pass ? "fits under the menu bar" : "FAILED") gap \(Int(gap)) frame \(NSStringFromRect(panel.frame))"
+                )
+                return panel.frame.height
+            }
+            let opened = await measure("opened")
+            model.status = "Listening. Release Left ⌥ when you're done, or press Esc to throw this one away."
+            let shown = await measure("header shown") { $0 > opened }
+            said.add("Hey what's up.", app: "Morse")
+            model.showForSnapshot(recent: said)
+            model.status = ready
+            // One row more than at first, and no header: between the two.
+            _ = await measure("row added, header gone") { $0 > opened && $0 < shown }
+            if let folder = Self.snapshotsFolder {
+                // Everything of ours around the popover, so a stale backdrop shows too.
+                let top = NSScreen.screens.first?.frame.maxY ?? 0
+                let area = CGRect(
+                    x: panel.frame.minX - 20, y: top - bar.frame.minY - 4, width: panel.frame.width + 40,
+                    height: bar.frame.minY - panel.frame.minY + 30)
+                Screen.capture(
+                    area: area, to: URL(fileURLWithPath: folder).appendingPathComponent("popover-shrunk.png"))
+            }
+            button.performClick(nil)
+            return results
+        }
+    }
+
+    /// `CGWindowListCreateImage` is marked unavailable from macOS 15, but still works for an
+    /// app's own windows without Screen Recording permission, which ScreenCaptureKit would need.
+    enum Screen {
+        /// One window, or with `area` (top-left origin) every window of ours on screen there.
+        @discardableResult
+        static func capture(window: CGWindowID = kCGNullWindowID, area: CGRect = .null, to url: URL) -> Bool {
+            typealias CreateImage =
+                @convention(c) (CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption) -> Unmanaged<CGImage>?
+            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
+                return false
+            }
+            let create = unsafeBitCast(symbol, to: CreateImage.self)
+            let option: CGWindowListOption = window == kCGNullWindowID ? .optionOnScreenOnly : .optionIncludingWindow
+            guard let image = create(area, option, window, [.bestResolution])?.takeRetainedValue() else { return false }
+            return (try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url))
+                != nil
+        }
+    }
+
+    /// The menu bar popover and the status item that opens it.
+    @MainActor enum MenuBarPopover {
+        /// A panel of SwiftUI's own subclass, not the pill's plain one.
+        static var window: NSWindow? {
+            NSApp.windows.first { $0.isVisible && $0 is NSPanel && type(of: $0) != NSPanel.self }
+        }
+
+        static var statusButton: NSStatusBarButton? {
+            func find(_ view: NSView?) -> NSStatusBarButton? {
+                guard let view else { return nil }
+                if let button = view as? NSStatusBarButton { return button }
+                return view.subviews.lazy.compactMap(find).first
+            }
+            return NSApp.windows.lazy.compactMap { find($0.contentView) }.first
         }
     }
 #endif
