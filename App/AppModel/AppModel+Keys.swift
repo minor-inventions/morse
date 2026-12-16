@@ -203,13 +203,11 @@ extension AppModel {
         start = asks ? .assistantKey : .dictationKey
         log.debug("key: take switched to \(action.rawValue, privacy: .public)")
         if asks {
-            if turn == nil { turn = TurnTimeline() }
             // A private switch still counts when preparation has to wait.
             if !takes.canPrepareQuestion { privacy.refresh() }
             prepareQuestionIfNeeded()
         } else {
             privacy.refresh()
-            dropSpeculation()
             askPointer.cancel()
             discardLook()
             preparedToAnswer = false
@@ -219,7 +217,6 @@ extension AppModel {
         }
         if assistant.spokenQuestionsOnly {
             // Only the dictation may use names from the project or the screen.
-            ahead = nil
             preparedContext?.cancel()
             prepareWords(frontApp)
         }
@@ -227,8 +224,8 @@ extension AppModel {
         showPill()
     }
 
-    /// A question asked hands-free with the key ends when Smart Turn hears it finished;
-    /// tapping again still ends it at once.
+    /// A question asked hands-free with the key ends on a 2 s pause; tapping again still
+    /// ends it at once.
     func prepareQuestionIfNeeded() {
         guard start.asks, takes.canPrepareQuestion else { return }
         prepareToAnswer()

@@ -45,7 +45,7 @@ extension Pill {
         switch self {
         case .idle: hovering ? .key : .mark
         case .locked: hovering ? .lockNote : .lock
-        case .listening, .handsFree, .followUp: .voice
+        case .listening, .handsFree: .voice
         case .working, .cleaning, .looking: .dots
         case .answering: .speaking
         case .problem: .problem

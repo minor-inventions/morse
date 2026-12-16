@@ -225,8 +225,7 @@ scoreboard *args:
     scripts/scoreboard.sh {{args}}
 
 # Record your own voice in one sitting of about 15 minutes: the 30 dictation prompts (for
-# `just eval --mine`), 40 questions for the assistant (for research/turn-taking's
-# `turn-bench mine`) and 10 messy dictations (`just eval --mine messy`). Clips stay in
+# `just eval --mine`), 40 questions for the assistant and 10 messy dictations (`just eval --mine messy`). Clips stay in
 # ~/Library/Application Support/Morse/Recordings, never the repo. Resume any time;
 # `--redo <id>` records one again, `--part questions` does one part.
 record-evals *args:
@@ -241,12 +240,6 @@ record-evals *args:
 [positional-arguments]
 do *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet morse-do "$@"
-
-# Where the assistant's waits went: the last N questions (default 20) from this Mac's turns
-# file (~/Library/Application Support/Morse/turns.jsonl), each step's median and slowest 10%,
-# and how the turns ended. Timings only. `--all` for every turn kept.
-turn-times *args:
-    cd Packages/MorseKit && swift run {{spm}} --quiet morse-turns {{args}}
 
 # Fix formatting
 format:

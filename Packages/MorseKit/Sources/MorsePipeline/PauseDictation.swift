@@ -96,8 +96,8 @@ public struct PauseDictation: Sendable {
         return left + " " + right
     }
 
-    /// A short word can be inaudible in the average across a long pause. Match
-    /// AheadTranscript's 20 ms check, including any partial frame from the flush.
+    /// A short word can be inaudible in the average across a long pause. Checks every 20 ms,
+    /// including any partial frame from the flush.
     static func speechEnd(in samples: ArraySlice<Float>) -> Int? {
         guard !samples.isEmpty else { return nil }
         let last = samples.startIndex + (samples.count - 1) / frame * frame

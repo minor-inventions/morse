@@ -38,9 +38,6 @@ PINS = [
     # Kokoro's Core ML chain, and the English pronunciation files beside it, from one repo.
     ("kokoro", "FluidInference/kokoro-82m-coreml", "ANE", "kokoro-82m-coreml/ANE", MODELS),
     ("kokoroPronunciation", "FluidInference/kokoro-82m-coreml", "", "kokoro", MODELS),
-    # Morse's echo canceller in conversations on speakers:
-    # LocalVQE v1.2, the 16 ms build only.
-    ("echoCanceller", "FluidInference/localvqe-coreml", "", "localvqe", MODELS),
     ("cohereNano", "mlx-community/cohere-transcribe-2.0-nano-8bit", "", "cohere-transcribe-2.0-nano-8bit",
      MORSE_MODELS),
     ("qwen", "Qwen/Qwen3-1.7B-MLX-4bit", "", "Qwen3-1.7B-MLX-4bit", MORSE_MODELS),

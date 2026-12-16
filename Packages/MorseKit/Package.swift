@@ -16,7 +16,7 @@ let services = [
     "MorseModels",  // Model providers, keys and ChatGPT sign-in; each feature keeps its own model choice.
     "MorseKeys",  // Hotkeys.
     "MorseContext",  // What's on screen and in front: Accessibility, the screen picture, privacy.
-    "MorseTurnTaking",  // The end of a spoken turn, and talking over the voice.
+    "MorseTurnTaking",  // The end of a spoken turn.
     "MorseOverlay",  // Drawing over the screen.
     "MorseLocator",  // Finding what a mark names on screen.
 ]
@@ -30,7 +30,7 @@ let features = [
 let shell = ["MorseShell"]
 // Tools and tests outside the app may use anything.
 let tools = [
-    "MorseEval", "morse-eval", "morse-record", "morse-marks", "morse-locate", "morse-turns",
+    "MorseEval", "morse-eval", "morse-record", "morse-marks", "morse-locate",
     "morse-do", "MorseKitTests",
 ]
 // A feature-to-feature dependency allowed for now, as "From -> To", each with the change
@@ -52,8 +52,6 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
-        // Smart Turn (the end of a spoken turn) runs on ONNX Runtime.
-        .package(url: "https://github.com/tryAGI/onnxruntime-swift-package-manager", exact: "1.24.2"),
         // Cohere Transcribe 2 Nano runs on MLX. Exact
         // versions: a model runtime only moves in a PR that measures it again.
         .package(url: "https://github.com/Neywa-Labs/mlx-audio-swift.git", exact: "0.2.2"),
@@ -85,13 +83,8 @@ let package = Package(
             dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseCodeWords"]),
         // Routes each take to dictation or the assistant, by how it started.
         .target(name: "MorseShell", dependencies: ["MorseCore", "MorseContext", "MorseSpeech", "MorsePipeline"]),
-        // The end of a spoken turn, and talking over the voice.
-        .target(
-            name: "MorseTurnTaking",
-            dependencies: [
-                "MorseCore", .product(name: "onnxruntime", package: "onnxruntime-swift-package-manager"),
-            ],
-            resources: [.copy("Resources/TurnEnd")]),
+        // The end of a spoken turn.
+        .target(name: "MorseTurnTaking", dependencies: ["MorseCore"]),
         // The assistant's voice and glue.
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
         .target(
@@ -122,12 +115,6 @@ let package = Package(
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
         // The agent from the command line, dry runs only (`just do`).
         .executableTarget(name: "morse-do", dependencies: ["MorseDo", "MorseModels"]),
-        // Where the assistant's waits went, from the turns file (`just turn-times`).
-        .executableTarget(name: "morse-turns", dependencies: ["MorseCore"]),
-        .testTarget(
-            name: "MorseKitTests",
-            dependencies: layered.map { .target(name: $0) } + ["MorseEval"],
-            // Recorded clips for the echo canceller (research/own-voice/fixture.py).
-            resources: [.copy("Resources/Echo")]),
+        .testTarget(name: "MorseKitTests", dependencies: layered.map { .target(name: $0) } + ["MorseEval"]),
     ]
 )

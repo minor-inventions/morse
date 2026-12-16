@@ -68,10 +68,9 @@ private final class SilentDrawing: Drawing {
     func speaksInOrder() async {
         let voice = Ears()
         let output = FakeOutput()
-        let timeline = TurnTimeline()
         let turn = AssistantTurn(
             assistant: Writer(pieces: ["It's a pricing ", "page. It lists ", "two plans."]), voice: voice,
-            output: output, provider: "Fake", timeline: timeline)
+            output: output, provider: "Fake")
         let answer = await turn.run(Question(text: "What's this?"))
         #expect(voice.said.withLock { $0 } == ["It's a pricing page.", "It lists two plans."])
         #expect(output.played.withLock { $0 } == [20, 19])
@@ -79,69 +78,6 @@ private final class SilentDrawing: Drawing {
         #expect(answer.sentences == 2)
         #expect(answer.error == nil && !answer.stopped)
         #expect(answer.firstText != nil && answer.firstAudio != nil)
-        #expect(timeline.milliseconds(from: .requestSent, to: .firstToken).map { $0 >= 0 } == true)
-        #expect(timeline.milliseconds(from: .firstToken, to: .firstSentence).map { $0 >= 0 } == true)
-    }
-
-    @Test("Buffered early text is timed at arrival, then spoken when the turn reads it")
-    func bufferedEarlyText() async throws {
-        let lastSpeech = TurnTimeline.now - 1
-        let sent = lastSpeech + 0.25
-        let now = Mutex(lastSpeech + 0.30)
-        let index = Mutex(0)
-        let (buffered, didBuffer) = AsyncStream<Void>.makeStream()
-        let stream = AsyncThrowingStream<AssistantEvent, any Error>(unfolding: {
-            switch index.withLock({ index in
-                defer { index += 1 }
-                return index
-            }) {
-            case 0: return .text("")
-            case 1:
-                now.withLock { $0 = lastSpeech + 0.35 }
-                return .text("It's a ")
-            case 2:
-                now.withLock { $0 = lastSpeech + 0.45 }
-                return .text("pricing page.")
-            default:
-                // The producer has yielded the text before asking for the next event.
-                didBuffer.finish()
-                return nil
-            }
-        })
-        let question = Question(text: "What's this?")
-        let early = EarlyAnswer(
-            ScriptedEvents(stream: stream), question: question, sent: sent, now: { now.withLock { $0 } })
-        for await _ in buffered {}
-
-        let rejected = TurnTimeline()
-        _ = await AssistantTurn(
-            assistant: early, voice: Ears(), output: FakeOutput(), provider: "Fake", timeline: rejected
-        ).run(Question(text: "What's that?"))
-        #expect(rejected.time(.firstToken) == nil)
-
-        let timeline = TurnTimeline()
-        timeline.mark(.lastSpeech, at: lastSpeech)
-        timeline.mark(.endDecided, at: lastSpeech + 0.60)
-        timeline.mark(.requestSent, at: early.sent)
-        timeline.sentEarly()
-        let voice = Ears()
-        let output = FakeOutput()
-        let turn = AssistantTurn(assistant: early, voice: voice, output: output, provider: "Fake", timeline: timeline)
-        let consumed = Mutex<Double?>(nil)
-        let answer = await turn.run(question) { event in
-            if event == .firstText { consumed.withLock { $0 = TurnTimeline.now } }
-        }
-        let consumedAt = try #require(consumed.withLock { $0 })
-        let record = timeline.record(brain: "Fake", voice: "Fake")
-        let times = TurnTimes([record])
-        #expect(record.stages["first token"] == 350)
-        #expect(times.steps.first { $0.name == TurnTimes.brain }?.spread.median == 100)
-        #expect(try #require(timeline.time(.firstSentence)) >= consumedAt)
-        #expect(consumedAt >= lastSpeech + 1)
-        let audioAt = try #require(timeline.time(.firstAudio))
-        #expect(record.wait == Int(((audioAt - lastSpeech) * 1000).rounded()))
-        #expect(answer.text == "It's a pricing page.")
-        #expect(voice.said.withLock { $0 } == ["It's a pricing page."])
     }
 
     @Test("The first sentence plays while the model is still writing the rest")

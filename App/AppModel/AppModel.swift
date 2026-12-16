@@ -223,22 +223,8 @@ final class AppModel {
     /// When a hands-free question is over (`DictationEnd`), and the loop feeding it.
     var dictationEnd: DictationEnd?
     var ending: Task<Void, Never>?
-    /// Hears whether a hands-free question is finished (Smart Turn); loaded with the
-    /// assistant. Nil: those turns end on the 2 s rule.
-    var turnDetector: SmartTurn?
-    /// The recording and pause being judged, with its transcript for a quiet finish.
-    var ahead: AheadTranscript?
     /// The look at the screen and the brain's connection were started early for this turn.
     var preparedToAnswer = false
-    /// This assistant turn's stages, for the one timing line.
-    var turn: TurnTimeline?
-    /// A question sent in pause `pause`, before the turn's end was sure: used if
-    /// the final question is the same, dropped if the user talks on.
-    var speculation:
-        (
-            pause: Int, question: String, focus: ScreenGesture.Focus?,
-            early: Task<(answer: EarlyAnswer, look: ScreenReader.Observation?)?, Never>
-        )?
     /// The assistant's conversation:
     /// earlier questions and what was heard of their answers, in memory only, never logged.
     var conversation: Conversation?

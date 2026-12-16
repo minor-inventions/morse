@@ -4,7 +4,7 @@ import MorseCore
 import MorseModels
 
 /// One spoken conversation with the assistant, from the key to its end: each question and what
-/// the user heard of its answer, and how loud the user was. In memory only: never written to disk or logged (logs
+/// the user heard of its answer. In memory only: never written to disk or logged (logs
 /// get counts). Local history keeps working on its own.
 public struct Conversation: Identifiable, Sendable {
     /// How many earlier exchanges go to the brain, newest first: Savi's pick, call 4.
@@ -18,7 +18,7 @@ public struct Conversation: Identifiable, Sendable {
 
     /// Why it ended. Counted in the logs, never with what was said.
     public enum End: String, Sendable, Equatable {
-        case windowPassed, closer, passed, frontApp, dictation, escape, idle, full, failed
+        case windowPassed, passed, frontApp, dictation, escape, idle, full, failed
     }
 
     /// Reserved before answering, so results can arrive in any order.
@@ -33,8 +33,6 @@ public struct Conversation: Identifiable, Sendable {
     public var exchangeCount: Int { completed.count }
     private var completed: [(number: Int, exchange: Exchange)] = []
     private var lastTurn = 0
-    /// How loud the user's last turn was at the mic (`FollowUp`).
-    public var userLevel: Float?
     /// Remember neither the window text nor the picture. A chart or video can change
     /// without changing a single Accessibility label.
     private struct ScreenKey: Equatable, Sendable {

@@ -136,7 +136,7 @@ struct HomeView: View {
             Button("Retry") { model.clearHistoryFile() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Some history or turn timings may still be on this Mac.")
+            Text("Some history may still be on this Mac.")
         }
         #if DEBUG
             .task {

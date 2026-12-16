@@ -70,7 +70,6 @@ extension AppModel {
         let samples: [Float]
         let interrupted: Bool
         let trial: PauseDictation?
-        let transcript: Task<String?, Never>?
         let levels: TakeLevels?
     }
 
@@ -151,7 +150,6 @@ extension AppModel {
         } else if answering {
             stopAnswer(ending: true)
         } else {
-            dropSpeculation()
             endConversation(.escape)
         }
         discardLook()

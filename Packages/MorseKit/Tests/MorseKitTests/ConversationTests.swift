@@ -32,64 +32,10 @@ private final class StallingOutput: AudioOutput {
     func stop() async {}
 }
 
-@Suite struct ClosersTests {
-    @Test("Thanks, that's all, never mind and stop end it, alone or after filler")
-    func closers() {
-        for text in [
-            "Thanks.", "thank you", "That's all!", "never mind", "Stop.", "Okay, thanks", "great that's it",
-            "Goodbye", "no that's all", "Thanks, Morse",
-        ] {
-            #expect(Closers.kind(text) == .closer, "\(text)")
-        }
-    }
-
-    @Test("A question that happens to hold one is answered")
-    func questions() {
-        for text in [
-            "Thanks, now how do I export it?", "Don't stop", "why does it stop", "what is it",
-            "Yes", "Sure, do the second one",
-        ] {
-            #expect(Closers.kind(text) == nil, "\(text)")
-        }
-    }
-
-    @Test("Listening noises alone aren't a turn")
-    func backchannels() {
-        for text in ["Mm-hmm.", "mhm", "uh huh", "Okay.", "okay okay", "Got it.", "right", "", "  "] {
-            #expect(Closers.kind(text) == .backchannel, "\(text)")
-        }
-        #expect(Closers.kind("okay and then what") == nil)
-    }
-}
-
 @Suite struct FollowUpTests {
-    @Test("Speech for 300 ms starts the turn, from when it began")
-    func starts() {
-        var window = FollowUp(opened: 0)
-        #expect(window.heard(loudness: 0.2, at: 1.0) == nil)
-        #expect(window.heard(loudness: 0.2, at: 1.1) == nil)
-        #expect(window.heard(loudness: 0.2, at: 1.2) == .start(at: 0.9))
-    }
-
-    @Test("A cough or a click doesn't; the window passes after 8 s")
-    func expires() {
+    @Test("The follow-up window is 8 s")
+    func window() {
         #expect(FollowUp.window == 8)
-        var window = FollowUp(opened: 0)
-        #expect(window.heard(loudness: 0.2, at: 1.0) == nil)
-        #expect(window.heard(loudness: 0.001, at: 1.1) == nil)
-        #expect(window.heard(loudness: 0.2, at: 1.2) == nil)
-        #expect(window.heard(loudness: 0.001, at: 7.9) == nil)
-        #expect(window.heard(loudness: 0.001, at: 8.0) == .expire)
-    }
-
-    @Test("Speech much quieter than the user's last turn, like a TV across the room, doesn't count")
-    func quieter() {
-        var window = FollowUp(opened: 0, userLevel: 0.4)
-        #expect(window.speaking == 0.1)
-        for t in stride(from: 0.1, through: 2.0, by: 0.1) { #expect(window.heard(loudness: 0.05, at: t) == nil) }
-        #expect(window.heard(loudness: 0.12, at: 2.1) == nil)
-        #expect(window.heard(loudness: 0.12, at: 2.2) == nil)
-        #expect(window.heard(loudness: 0.12, at: 2.3) != nil)
     }
 }
 

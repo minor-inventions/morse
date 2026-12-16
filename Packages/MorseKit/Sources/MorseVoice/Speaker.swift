@@ -25,9 +25,8 @@ extension AudioOutput {
     }
 }
 
-/// An engine Morse's voice can play through instead of its own: `Duplex`, which records the
-/// mic in the same engine so its echo canceller hears what's played. Given the
-/// voice's sample rate, returns the running engine, its player and the player's format.
+/// An engine Morse's voice can play through instead of its own. Given the voice's sample
+/// rate, returns the running engine, its player and the player's format.
 public typealias VoiceRoute =
     @Sendable (Double) throws -> (
         engine: AVAudioEngine, player: AVAudioPlayerNode, format: AVAudioFormat

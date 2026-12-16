@@ -10,7 +10,6 @@ import MorseOverlay
 import MorsePipeline
 import MorseShell
 import MorseSpeech
-import MorseTurnTaking
 import MorseVoice
 
 /// The assistant:
@@ -26,26 +25,11 @@ extension AppModel {
     /// the benchmark found it doesn't help enough to pay for (docs/research/assistant-locator.md).
     /// `defaults write fyi.savi.morse assistantNumberedPictures -bool YES`.
     static let numberedPicturesKey = "assistantNumberedPictures"
-    /// Send a hands-free question in the pause where it's heard finished, 0.4 s before the turn
-    /// ends, and drop it if the user talks on. About 0.3 s sooner; costs a
-    /// thrown-away request when the pause wasn't the end. On by default since 2026-12-10;
-    /// hidden switch to turn it off:
-    /// `defaults write fyi.savi.morse assistantEarlyQuestions -bool NO`.
-    static let earlyQuestionsKey = "assistantEarlyQuestions"
-
-    var earlyQuestions: Bool {
-        AppDefaults.shared.object(forKey: Self.earlyQuestionsKey) as? Bool ?? true
-    }
 
     /// Listens for the assistant's keys only while a model is picked: with the assistant
     /// off, ⌥⇧Space reaches other apps.
     func useAssistant() {
-        if assistant.isOn {
-            loadVoice()
-            // Tapped questions end on Smart Turn. Best effort: without it, they end on the
-            // 2 s pause or the key.
-            if turnDetector == nil { turnDetector = try? SmartTurn() }
-        }
+        if assistant.isOn { loadVoice() }
         useAskKeys()
         refreshKeyFeedback()
     }
@@ -76,11 +60,9 @@ extension AppModel {
         let pictures = assistant.seesPictures
         let selection = phase == .listening && start.asks
         let numbered = AppDefaults.shared.bool(forKey: Self.numberedPicturesKey)
-        let turn = turn
         let privacy = privacy
         let settings = assistant
         screen = Task.detached {
-            defer { turn?.mark(.screenRead) }
             guard var look = ScreenReader.observe(front, includeSelection: selection),
                 !Task.isCancelled
             else { return nil }
@@ -109,15 +91,7 @@ extension AppModel {
 
     /// The question is in (`Route` said so): look if not already looking, then answer out loud.
     func ask(_ question: String) {
-        // "Thanks" or "mm-hmm" in a conversation: nothing to ask.
-        if handledInConversation(question) { return dropSpeculation() }
-        // A question already sent in the pause, if it's this one.
-        let early = speculation.flatMap { $0.question == question ? $0.early : nil }
-        if early == nil { dropSpeculation() } else { speculation = nil }
-        if early != nil { turn?.sentEarly() }
         guard !passwordShowing() else {
-            early?.cancel()
-            Task { await early?.value?.answer.cancel() }
             // Nothing is sent, not even the question.
             log.info("assistant: private window in front, nothing sent")
             endConversation(.failed)
@@ -152,20 +126,14 @@ extension AppModel {
         let provider = assistant.destination
         let revision = assistant.selectionRevision
         let pointing = AppDefaults.shared.bool(forKey: Self.debugSnapshotsKey) ? PointingLog() : nil
-        let timeline = turn
-        turn = nil
         let task = Task { [weak self] in
-            let prepared = await early?.value
-            let look: ScreenReader.Observation?
-            if let prepared { look = prepared.look } else { look = await looking?.value }
+            let look = await looking?.value
             let seen = look?.window.isCurrent == true ? look?.screen : nil
-            if let prepared { timeline?.mark(.requestSent, at: prepared.answer.sent) }
             // Sizes only, never what was on screen.
             log.info("assistant: looked at \(seen?.summary ?? "nothing", privacy: .public)")
             // Only for the turn that's still current: one stopped while looking draws nothing.
             guard !Task.isCancelled, self?.speaker === speaker, self?.conversation?.id == answerTurn.conversationID
             else {
-                prepared?.answer.cancel()
                 var stopped = AssistantTurn.Answer()
                 stopped.stopped = true
                 self?.answered(
@@ -177,7 +145,6 @@ extension AppModel {
             // A stopped answer carries its question into the next exchange.
             // If the screen became private while we waited, end the conversation instead.
             if self?.passwordShowing() == true || (seen?.sentPicture != nil && self?.assistant.seesPictures != true) {
-                prepared?.answer.cancel()
                 self?.stopAnswer(ending: true)
                 return
             }
@@ -187,8 +154,7 @@ extension AppModel {
                 self?.conversation?.question(question, screen: seen, capabilities: capabilities)
                 ?? Question(text: question, screen: seen, capabilities: capabilities)
             let turn = AssistantTurn(
-                assistant: prepared?.answer ?? model, voice: voice, output: speaker, provider: provider, drawing: stage,
-                log: pointing, timeline: timeline)
+                assistant: model, voice: voice, output: speaker, provider: provider, drawing: stage, log: pointing)
             // Counts only.
             if !asked.history.isEmpty {
                 log.info(
@@ -209,20 +175,6 @@ extension AppModel {
             log.info(
                 "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
-            // Stage names and milliseconds only. Notice, so macOS keeps it, and in
-            // the turns file for `just turn-times`.
-            if let timeline {
-                log.notice("\(timeline.summary, privacy: .public)")
-                // Kept only while history is.
-                if self?.keepHistory == true {
-                    let record = timeline.record(brain: model.name, voice: turn.voice.name)
-                    Task.detached(priority: .utility) {
-                        do { try TurnLog.standard.add(record) } catch {
-                            log.error("turn times not kept: \(error.localizedDescription, privacy: .public)")
-                        }
-                    }
-                }
-            }
             self?.answered(
                 question, answer: answer, app: app, bundleID: bundleID, speaker: speaker,
                 turn: answerTurn)
@@ -271,7 +223,6 @@ extension AppModel {
     /// question unless `ending` (Esc).
     func stopAnswer(ending: Bool = false) {
         discardLook()
-        dropSpeculation()
         let answer = activeAnswer
         activeAnswer = nil
         answer?.task.cancel()
