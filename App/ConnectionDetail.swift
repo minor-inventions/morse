@@ -93,7 +93,13 @@ struct ConnectionDetail: View {
     }
 
     private func consequences(_ change: Change) -> String {
-        let affected = change == .replace || change == .remove ? keyUses : uses
+        // Moving Cleanup's server changes no key, so it never affects the decision model.
+        let affected =
+            switch change {
+            case .replace, .remove: keyUses
+            case .server: settings.usedFor(item)
+            case .disconnect: uses
+            }
         let scope = affected.isEmpty ? "" : "Affects " + affected.joined(separator: ", ") + ". "
         switch change {
         case .server:

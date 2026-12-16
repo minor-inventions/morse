@@ -116,7 +116,9 @@ public struct OpenAIDecisions: Decider {
         guard let items else { return .unanswered(.malformed) }
         switch question.kind {
         case .predicate:
-            guard let p = number(row["probability"]) else { return .unanswered(.malformed) }
+            // A predicate keeps no confidence, so `fits` never sees it: check its range here.
+            guard let p = number(row["probability"]), confidence.map({ (0...1).contains($0) }) ?? true
+            else { return .unanswered(.malformed) }
             return .predicate(p)
         case .choice:
             guard let pick = row["choice"] as? String else { return .unanswered(.malformed) }
