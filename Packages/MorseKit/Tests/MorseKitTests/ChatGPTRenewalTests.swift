@@ -27,7 +27,7 @@ private func renewal(_ request: URLRequest) -> String? {
 @Suite struct ChatGPTRenewalTests {
     private let folder = TestFolder()
 
-    @Test("A second copy waits while the first renews, and stops waiting after its patience")
+    @Test("A second copy waits while the first renews, and gives up as unreachable after its patience")
     func lock() async throws {
         let id = UUID()
         let events = Mutex<[String]>([])
@@ -42,10 +42,11 @@ private func renewal(_ request: URLRequest) -> String? {
         }
         // timing-ok: polls until the first copy holds the lock.
         while events.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
-        let impatient = try await ChatGPTRenewalLock(folder: folder.url).around(id, patience: .milliseconds(200)) {
-            events.withLock { $0.last }
+        await #expect(throws: ChatGPTError.unavailable) {
+            try await ChatGPTRenewalLock(folder: folder.url).around(id, patience: .milliseconds(200)) {
+                Issue.record("Renewed beside another copy")
+            }
         }
-        #expect(impatient == "first")
         let second = Task {
             try await ChatGPTRenewalLock(folder: folder.url).around(id) { events.withLock { $0.append("second") } }
         }
@@ -91,7 +92,8 @@ private func renewal(_ request: URLRequest) -> String? {
         let beta = ChatGPTAccounts(keys: keys, http: http, renewal: ChatGPTRenewalLock(folder: folder.url))
         async let fromLocal = local.accessToken(for: profile.id)
         async let fromBeta = beta.accessToken(for: profile.id)
-        #expect(try await [fromLocal, fromBeta] == ["next", "next"])
+        let tokens = try await [fromLocal, fromBeta]
+        #expect(tokens == ["next", "next"])
         #expect(renewals.withLock { $0 } == 1)
         #expect(ChatGPTAccounts.savedProfile(profile.id, keys: keys)?.status == .ready)
     }

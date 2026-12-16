@@ -187,8 +187,12 @@ public actor ChatGPTAccounts {
     /// Another Morse copy can renew the same account while this one waits for the lock,
     /// or, in a copy from before the lock, at the same moment. Its newer tokens win.
     private func renew(_ id: UUID, seen: String) async throws -> String {
+        guard !signingOut.contains(id) else { throw ChatGPTError.signIn }
         let current = try record(id)
-        guard let tokens = current.tokens else { throw ChatGPTError.signIn }
+        guard let tokens = current.tokens else {
+            await changed(current.profile(id))
+            throw ChatGPTError.signIn
+        }
         if tokens.refresh != seen, let access = try access(from: current) { return access }
         guard tokens.allowsPlan, let refresh = tokens.refresh else { throw ChatGPTError.permission }
         let next: ChatGPTOAuth.Tokens
@@ -200,8 +204,10 @@ public actor ChatGPTAccounts {
                 ], replacing: tokens)
         } catch let error as ChatGPTError where error == .signIn {
             var latest = try record(id)
-            if let other = latest.tokens?.refresh, other != refresh, let access = try access(from: latest) {
-                return access
+            // Another copy renewed first: its tokens are newer, so never clear them.
+            if let other = latest.tokens?.refresh, other != refresh {
+                if let access = try access(from: latest) { return access }
+                throw ChatGPTError.unavailable
             }
             latest.tokens = nil
             try save(latest, id: id)
