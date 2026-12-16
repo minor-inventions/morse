@@ -96,14 +96,7 @@ jobs:
           {
             echo "version=$(python3 scripts/beta_publish.py beta-version)"
             echo "xcode=$(xcodebuild -version | shasum | cut -c1-12)"
-            # The packages and what's built of them: MorseKit's pins, which the app's packages
-            # resolve from too, the packages project.yml names and the ones its targets use. Not
-            # the rest of project.yml, which changes only how our own code builds.
-            echo "pins=$({
-              cat Packages/MorseKit/Package.resolved
-              sed -n '/^packages:/,/^[^ #]/p' project.yml
-              grep -E '^ +(- )?(package|product):' project.yml
-            } | shasum -a 256 | cut -c1-64)"
+            echo "pins=$(scripts/package-pins.sh)"
           } >> "$GITHUB_OUTPUT"
           mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/

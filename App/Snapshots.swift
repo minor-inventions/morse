@@ -22,7 +22,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
         func body(content: Content) -> some View {
             content.task {
-                guard let folder = WindowTrace.snapshotsFolder, !WindowTrace.on else { return }
+                guard let folder = WindowTrace.snapshotsFolder, !WindowTrace.on, !ScrollerShots.on else { return }
                 await run(into: URL(fileURLWithPath: folder))
             }
         }
@@ -384,13 +384,13 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             return NSApp.windows.lazy.compactMap { find($0.contentView) }.first
         }
 
-        private func save(_ window: NSWindow, to url: URL) {
-            if !WindowShot.write(window, to: url) { log.error("window capture failed") }
-        }
+        private func save(_ window: NSWindow, to url: URL) { window.snapshotSave(to: url) }
     }
 
     extension View {
-        func snapshots(_ m: AppModel) -> some View { modifier(SnapshotDriver(model: m)).modifier(WindowTrace()) }
+        func snapshots(_ m: AppModel) -> some View {
+            modifier(SnapshotDriver(model: m)).modifier(WindowTrace()).modifier(ScrollerShots(model: m))
+        }
     }
 #else
     extension View {
