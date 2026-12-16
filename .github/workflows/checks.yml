@@ -83,8 +83,15 @@ jobs:
           stage: build
       - if: ${{ !cancelled() }} # DIAG: drop
         run: |
-          echo "metal: $(xcrun --find metal)"; ls /var/run/com.apple.security.cryptexd/mnt/ || true
-          xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Debug -derivedDataPath .build/xcode-check-unsigned \
+          dev=$(xcode-select -p)
+          echo "== metal xcspecs"; find "$dev/.." /Applications/Xcode_27*.app -name '*etal*.xcspec' 2>/dev/null | head -5
+          for f in $(find "$dev/.." -name '*etal*.xcspec' 2>/dev/null | head -3); do grep -nE 'ExecPath|ExecDescription|Identifier = |TOOLCHAIN|METAL_' "$f" | head -20; done
+          echo "== toolchains"; xcrun --find metal; xcrun --toolchain Metal --find metal 2>&1 || true; ls ~/Library/Developer/Toolchains /Library/Developer/Toolchains 2>&1 || true
+          xb() { /usr/bin/time -p xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Debug -derivedDataPath .build/xcode-check-unsigned \
             -clonedSourcePackagesDirPath .build/xcode/SourcePackages -onlyUsePackageVersionsFromResolvedFile \
-            -showBuildTimingSummary build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 |
-            grep -E "Build Timing Summary|seconds|CompileMetal|MetalLink|\*\* BUILD" | tail -40
+            -showBuildTimingSummary "$@" build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 |
+            grep -E "Build Timing Summary| seconds$|\*\* BUILD|^real" | head -30; }
+          echo "== null build, as the check runs it"; xb
+          echo "== null build, no package resolution"; xb -skipPackageUpdates -disableAutomaticPackageResolution
+          echo "== metal only: delete the compiled shaders"; find .build/xcode-check-unsigned -name '*.air' -o -name '*.metallib' | head -3
+          find .build/xcode-check-unsigned \( -name '*.air' -o -name '*.metallib' \) -delete; xb -skipPackageUpdates -disableAutomaticPackageResolution
