@@ -28,8 +28,8 @@ runs:
       shell: bash
       env:
         STAGE: ${{ inputs.stage }}
-        # What decides the targets and packages a build holds.
-        MANIFESTS: ${{ hashFiles('Packages/MorseKit/Package.swift', 'Packages/MorseKit/Package.resolved', 'project.yml') }}
+        # What decides our targets; scripts/package-pins.sh, the third-party packages.
+        MANIFESTS: ${{ hashFiles('Packages/MorseKit/Package.swift', 'project.yml') }}
       run: |
         case $STAGE in
           tests)
@@ -44,9 +44,11 @@ runs:
         scripts/ci-setup.sh "${tools[@]}"
         # The Xcode it picked; later steps get it through GITHUB_ENV.
         xcode=$(DEVELOPER_DIR=$(xcode-select -p) xcodebuild -version | shasum | cut -c1-12)
+        pins=$(scripts/package-pins.sh | cut -c1-16)
         {
-          echo "key=$STAGE-$xcode-$MANIFESTS-$GITHUB_SHA"
-          echo "same=$STAGE-$xcode-$MANIFESTS-"
+          echo "key=$STAGE-$xcode-$pins-$MANIFESTS-$GITHUB_SHA"
+          echo "same=$STAGE-$xcode-$pins-$MANIFESTS-"
+          echo "pins=$STAGE-$xcode-$pins-"
           echo "any=$STAGE-$xcode-"
           echo "check=${check[*]}"
           echo "built=$built"
@@ -55,8 +57,8 @@ runs:
     # Unchanged files keep the time they had when main's build was saved, so they don't recompile.
     - shell: bash
       run: scripts/ci-mtimes.py
-    # The newest build warm.yml saved from main with this Xcode, of the same manifests if there
-    # is one.
+    # The newest build warm.yml saved from main with this Xcode: of the same packages and
+    # targets if there is one, else of the same packages, else any.
     - id: restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -64,24 +66,27 @@ runs:
         key: ${{ steps.stage.outputs.key }}
         restore-keys: |
           ${{ steps.stage.outputs.same }}
+          ${{ steps.stage.outputs.pins }}
           ${{ steps.stage.outputs.any }}
-    # A build of other manifests can hold modules of targets or packages this commit doesn't
-    # have, which would let an import pass that a clean build fails: build it all again,
-    # keeping only the package downloads. Our own code is named Morse* or morse-* (targets,
-    # modules, bundles, the app).
+    # A build of other packages or targets can hold modules this commit doesn't have, which
+    # would let an import pass that a clean build fails. Other packages: build it all again,
+    # keeping only the package downloads. Other targets of ours: build our own code again; it
+    # is all named Morse* or morse-* (targets, modules, bundles, the app).
     - shell: bash
       env:
         BUILT: ${{ steps.stage.outputs.built }}
         MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
         SAME: ${{ steps.stage.outputs.same }}
+        PINS: ${{ steps.stage.outputs.pins }}
         OURS_TOO: ${{ inputs.rebuild-ours }}
       run: |
         [[ -d $BUILT ]] || exit 0
         downloads=(-name checkouts -o -name repositories -o -name artifacts -o -name workspace-state.json)
-        if [[ $MATCHED != "$SAME"* ]]; then
-          echo "check-stage: restored $MATCHED, of other manifests; building everything again"
+        if [[ $MATCHED != "$PINS"* ]]; then
+          echo "check-stage: restored $MATCHED, of other packages; building everything again"
           find "$BUILT" -mindepth 1 -maxdepth 1 ! \( "${downloads[@]}" \) -exec rm -rf {} +
-        elif [[ $OURS_TOO == true ]]; then
+        elif [[ $MATCHED != "$SAME"* || $OURS_TOO == true ]]; then
+          echo "check-stage: building our own code again over $MATCHED"
           find "$BUILT" -mindepth 1 \( "${downloads[@]}" \) -prune -o -iname 'morse*' -prune -exec rm -rf {} +
         fi
     # SwiftPM's cached build description names the Metal compiler by a path that changes with
