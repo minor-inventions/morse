@@ -74,7 +74,6 @@ import Testing
         #expect(legacyBrain() == .off)
         let restored = test.reopen().assistant
         #expect(!restored.isOn && restored.selection == nil)
-        if !AssistantSettings.Cloud.available.contains(.chatGPT) { #expect(restored.brain == .off) }
         settings.cloud = .openAI
         #expect(legacyBrain() == .cloud)
         #expect(
@@ -84,7 +83,6 @@ import Testing
 
     @Test("A confirmed denial stops plan requests even after restart", arguments: [true, false])
     @MainActor func denied(catalog: Bool) async throws {
-        guard AssistantSettings.Cloud.available.contains(.chatGPT) else { return }
         let fixture = try ChatGPTFixture()
         let requests = Mutex(0)
         let http = ProviderTestHTTP { request in

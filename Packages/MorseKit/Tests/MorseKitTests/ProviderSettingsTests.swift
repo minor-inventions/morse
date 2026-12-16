@@ -156,11 +156,6 @@ extension ProviderSettingsTests {
         let fixture = try ChatGPTFixture()
         let settings = test.reopen(http: ProviderTestHTTP { try fixture.respond($0) })
         let assistant = settings.assistant
-        guard AssistantSettings.Cloud.available.contains(.chatGPT) else {
-            #expect(!settings.all.contains(.chatGPT(nil)))
-            #expect(!settings.select(ModelSelection(connection: .chatGPT(UUID()), modelID: "one")))
-            return
-        }
         try settings.saveKey("paid-key", for: .api(.openAI))
         assistant.cloudModel = "paid"
         let accounts = assistant.providers.chatGPT
