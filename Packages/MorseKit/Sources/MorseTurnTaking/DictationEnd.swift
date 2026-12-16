@@ -5,7 +5,8 @@ import MorseCore
 /// on (a question for the assistant), each pause is also put to an end-of-turn model after
 /// `judgeAfter`: when it hears a finished sentence, the turn ends at `quickPause`; when it
 /// doesn't ("and um…"), the 2 s rule stands. The dictation key and the pill end it at once,
-/// as they end hands-free; that's the trigger's job, not this.
+/// as they end hands-free; that's the trigger's job, not this. The app acts only on `judge` and
+/// `finish`: it ignores "done" (`check`) and `peek`, since the look starts at the key.
 ///
 /// Pure and clock-free, like `Trigger`: the app sends how loud each slice of audio was,
 /// with its time, and what the last burst of speech said when asked.
