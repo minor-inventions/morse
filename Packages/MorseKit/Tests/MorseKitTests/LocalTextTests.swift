@@ -63,6 +63,23 @@ import Testing
             ("Tell Ann and Carl to call. Scratch that, tell Carl to call.", "Tell Ann and Carl to call.", false),
             ("Ship this one. Scratch that, ship that one.", "Ship that one.", true),
             ("Ship this one. Scratch that, ship that one.", "Ship this one.", false),
+            // "It" stands only between two words said again, and only from the sentence's start.
+            ("Pay Ann and Bob 50 dollars. Scratch that, pay them 40.", "Pay Ann 40.", false),
+            ("Set the alarm for 6 tomorrow. Scratch that, set it for 7.", "Set the alarm for 6 for 7.", false),
+            ("Bob fixed the bug yesterday. Scratch that, it failed.", "Bob failed.", false),
+            ("Send Ann the file now, no, send it to Bob.", "Send Ann the file to Bob.", false),
+            ("Don't, uh, book it Monday. Scratch that, book it for Tuesday.", "Don't book it for Tuesday.", false),
+            ("Send the report to Ann. Scratch that, send it to Bob.", "Send the report to Bob.", true),
+            // Only a false restart hands over to an earlier marker.
+            ("Tell him no. Meet at 3, no, 4.", "Meet at 3, no, 4.", false),
+            ("Check it. No errors. I told Priya, she owns it.", "Check it. Errors. I told Priya, she owns it.", false),
+            ("Don't delete the logs, no wait, delete the logs.", "Don't delete the logs.", false),
+            // A clause said again or taken back whole keeps no "don't"; a substitution stops at the first pause.
+            ("Don't delete the logs. Strike that, delete the logs.", "Don't delete the logs.", false),
+            ("Do not send it, no, send it after lunch.", "Do not send it after lunch.", false),
+            ("Send it to Sarah. I mean Priya, she owns that page.", "Priya, she owns that page.", false),
+            ("Email the team, I mean email the client.", "Email the client.", true),
+            ("Vote no on the bill, I mean the motion.", "Vote no on the motion.", true),
             // What follows "I mean" reads like a restart at "she"; the "I mean" still counts.
             ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Priya, she owns that page.", true),
             ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Sarah, she owns that page.", false),
