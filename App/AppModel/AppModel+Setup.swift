@@ -33,8 +33,11 @@ extension AppModel {
     /// differently (another Mac's certificate, an ad-hoc signature) shows up here first.
     private func logGrants() {
         let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized ? "allowed" : "not allowed"
-        let paste = Inserter.isAllowed(prompt: false) ? "allowed" : "not allowed"
-        log.notice("launch: microphone \(mic, privacy: .public), accessibility \(paste, privacy: .public)")
+        let grants = Inserter.grants
+        let paste = grants.trusted && grants.postEvents ? "allowed" : "not allowed"
+        log.notice(
+            "launch: microphone \(mic, privacy: .public), accessibility \(paste, privacy: .public) (trusted \(grants.trusted, privacy: .public), keys \(grants.postEvents, privacy: .public))"
+        )
     }
 
     /// The microphone as the setup screen shows it.
