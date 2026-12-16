@@ -24,7 +24,6 @@ extension AppModel {
     func openWindow() {
         guard conversation != nil else { return }
         closeWindow()
-        if guidance.pinned { return showGuidance() }
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         showPill()
         let opened = ProcessInfo.processInfo.systemUptime
@@ -65,18 +64,11 @@ extension AppModel {
         return true
     }
 
-    /// Answers stopped by the key keep the conversation and what's on the
-    /// board; the question that follows joins it.
-    var keepsPictures: Bool { conversation != nil }
-
-    /// Over: forgotten, and the board and page leave as they would after a lone answer.
+    /// Over: forgotten.
     func endConversation(_ why: Conversation.End) {
         closeWindow()
-        resetGuidance()
         guard let open = conversation else { return }
         conversation = nil
-        board?.release()
-        page?.release()
         // A reason and a count only.
         log.info(
             "conversation: ended (\(why.rawValue, privacy: .public)) after \(open.exchangeCount, privacy: .public) exchanges"

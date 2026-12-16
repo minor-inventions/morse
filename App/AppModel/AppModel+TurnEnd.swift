@@ -103,8 +103,7 @@ extension AppModel {
             return (
                 EarlyAnswer(
                     model,
-                    question: Question(
-                        text: question, screen: seen, capabilities: capabilities, page: BoardStyle.canvasPage)
+                    question: Question(text: question, screen: seen, capabilities: capabilities)
                 ), look
             )
         }

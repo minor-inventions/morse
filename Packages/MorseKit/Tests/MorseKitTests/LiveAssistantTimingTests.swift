@@ -61,7 +61,7 @@ struct LiveAssistantTimingTests {
     static func question(_ index: Int, picture: Data) -> Question {
         Question(
             text: questions[index % questions.count], screen: screen(picture, variant: index),
-            capabilities: Capabilities.standard(cloud: true), page: AssistantPrompt.page)
+            capabilities: Capabilities.standard(cloud: true))
     }
 
     @Test func openAI() async throws {
@@ -83,10 +83,9 @@ struct LiveAssistantTimingTests {
         }
     }
 
-    /// What makes GPT-6 Luna's first word slow for Morse: today's request against the same
-    /// without the picture, without the canvas brief, and without both. MORSE_TIMING_N runs
-    /// of each (default 20), taking turns. `just assistant-timing openAIVariants`. About 81
-    /// requests of 5,000–12,000 tokens: about 4 cents.
+    /// What the picture costs GPT-6 Luna's first word: today's request against the same
+    /// without the picture. MORSE_TIMING_N runs of each (default 20), taking turns.
+    /// `just assistant-timing openAIVariants`.
     @Test func openAIVariants() async throws {
         let key = try #require(liveKey("OPENAI_API_KEY", account: "openai-compatible:api.openai.com"), "no OpenAI key")
         let model = env["MORSE_TIMING_MODEL"] ?? "gpt-6-luna"
@@ -95,15 +94,10 @@ struct LiveAssistantTimingTests {
             reasoningEffort: CleanupProvider.openAI.model(model)?.reasoningEffort)
         let runs = env["MORSE_TIMING_N"].flatMap(Int.init) ?? 20
         let picture = try Self.picture()
-        let noCanvas = Capabilities(ShowCapabilities.all.filter { $0.id != "canvas" }, cloud: true)
-        let variants: [(String, Bool, Bool)] = [
-            ("(a) today", true, true), ("(b) no picture", false, true), ("(c) no canvas brief", true, false),
-            ("(d) neither", false, false),
-        ]
-        func question(_ index: Int, picture keep: Bool, canvas: Bool) -> Question {
+        let variants: [(String, Bool)] = [("(a) today", true), ("(b) no picture", false)]
+        func question(_ index: Int, picture keep: Bool) -> Question {
             var question = Self.question(index, picture: picture)
             if !keep { question.screen?.picture = nil }
-            if !canvas { question.capabilities = noCanvas }
             return question
         }
         func request(_ question: Question) -> URLRequest {
@@ -113,15 +107,15 @@ struct LiveAssistantTimingTests {
         }
         let session = URLSession(configuration: .ephemeral)
         // Warm the connection and each variant's cache, as a second question would find them.
-        for (_, keep, canvas) in variants {
-            _ = try await Self.time(session, request(question(99, picture: keep, canvas: canvas)))
+        for (_, keep) in variants {
+            _ = try await Self.time(session, request(question(99, picture: keep)))
         }
         var times: [String: [Timing]] = [:]
         for run in 0..<runs {
             for offset in 0..<variants.count {
-                let (name, keep, canvas) = variants[(run + offset) % variants.count]
+                let (name, keep) = variants[(run + offset) % variants.count]
                 try await Task.sleep(for: .seconds(1.5))  // timing-ok: live timing run, opt-in
-                let timing = try await Self.time(session, request(question(run, picture: keep, canvas: canvas)))
+                let timing = try await Self.time(session, request(question(run, picture: keep)))
                 print("\(name)  \(timing)")
                 times[name, default: []].append(timing)
             }
@@ -130,7 +124,7 @@ struct LiveAssistantTimingTests {
             let sorted = values.sorted()
             return sorted[min(sorted.count, Int((fraction * Double(sorted.count)).rounded(.up))) - 1]
         }
-        for (name, _, _) in variants {
+        for (name, _) in variants {
             let list = times[name] ?? []
             let first = list.map(\.firstToken)
             print(

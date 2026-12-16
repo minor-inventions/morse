@@ -39,9 +39,8 @@ public struct AnthropicAssistant: Assistant {
         content.append(["type": "text", "text": AssistantPrompt.said(question)])
         var body: [String: Any] = [
             "model": model,
-            // A spoken answer is a few sentences; this only stops a runaway one. A page for
-            // the canvas needs more.
-            "max_tokens": question.available.contains(where: \.longAnswers) ? 4096 : 1024,
+            // A spoken answer is a few sentences; this only stops a runaway one.
+            "max_tokens": 1024,
             // Cached: the frozen prompt, then the conversation so far, then what's new.
             "system": [["type": "text", "text": AssistantPrompt.prompt(question), "cache_control": Self.cache]],
             "messages": Self.history(question) + [["role": "user", "content": content]] + Self.round(question),

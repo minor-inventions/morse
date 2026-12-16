@@ -1,13 +1,9 @@
-import CoreGraphics
-
-/// Something the assistant can do in a turn, as one module:
-/// marks, the board, the
-/// canvas. Each brings its section of the system prompt, its channel (the inline tags it reads,
+/// Something the assistant can do in a turn, as one module: today, marks. Each brings its section of the system prompt, its channel (the inline tags it reads,
 /// or later a tool), and when it's available. The turn's registry (`Capabilities`) builds the
 /// prompt from the available ones, in a fixed order, and the brain decides which to use. The
 /// rest of a module (how its tags are read and played) lives with its stage, in `MorseAgent`.
 public protocol Capability: Sendable {
-    /// "marks", "board", "canvas". Logs and tests use it; it's never spoken.
+    /// "marks". Logs and tests use it; it's never spoken.
     var id: String { get }
     /// How the brain uses it.
     var channel: CapabilityChannel { get }
@@ -15,12 +11,6 @@ public protocol Capability: Sendable {
     func isAvailable(_ facts: TurnFacts) -> Bool
     /// Its section of the system prompt.
     func prompt(_ facts: TurnFacts) -> String
-    /// Answers that use it can run long (a page), so the brain gets more room.
-    var longAnswers: Bool { get }
-}
-
-extension Capability {
-    public var longAnswers: Bool { false }
 }
 
 /// How the brain uses a capability (decision 2).
@@ -79,13 +69,10 @@ public struct TurnFacts: Sendable, Equatable {
     public var cloud: Bool
     /// Morse looked at the front window, and its description goes with the question.
     public var screen: Bool
-    /// The canvas's page area.
-    public var page: CGSize
 
-    public init(cloud: Bool, screen: Bool = false, page: CGSize = AssistantPrompt.page) {
+    public init(cloud: Bool, screen: Bool = false) {
         self.cloud = cloud
         self.screen = screen
-        self.page = page
     }
 }
 

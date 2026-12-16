@@ -15,7 +15,6 @@ import Testing
             switch piece {
             case .text(let words): text += words
             case .mark(let mark): marks.append(mark)
-            case .visual, .cue: break
             }
         }
         return (text, marks, parser.dropped)

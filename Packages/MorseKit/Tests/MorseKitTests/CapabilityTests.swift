@@ -14,13 +14,9 @@ import Testing
 @Suite struct CapabilityTests {
     /// A tag of each name that its module reads.
     static let samples: [String: String] = [
-        "guide": "guide", "progressed": "progressed", "complete": "complete", "handoff": "handoff",
         "point": #"point "Export button""#, "circle": #"circle 12 "Export""#, "highlight": #"highlight "Denied""#,
         "underline": #"underline "Total""#, "arrow": #"arrow "Export" "then Export""#,
-        "label": #"label "Format" "PDF""#, "clear": "clear", "board": #"board flow "How""#,
-        "node": #"node a "Tokens""#, "edge": "edge a b", "event": #"event 1957 "Sputnik""#,
-        "columns": #"columns "A" "B""#, "row": #"row "Setup" "a file" "a server""#, "bar": #"bar "2024" 12.5"#,
-        "focus": "focus a", "canvas": #"canvas "A title""#, "step": "step 2",
+        "label": #"label "Format" "PDF""#, "clear": "clear",
     ]
 
     @Test("Each module's prompt teaches exactly the tags it reads")
@@ -49,17 +45,16 @@ import Testing
     @Test("The registry reads every tag as the parser's own reader did")
     func sameReader() {
         for sample in Self.samples.values + ["nonsense here", "circle", #"board pie "x""#, "step 0", "pass"] {
-            #expect(ShowCapabilities.read(sample) == MarkParser.marksAndTags(sample), "\(sample)")
+            #expect(ShowCapabilities.read(sample) == MarkParser.marks(sample), "\(sample)")
         }
     }
 
-    @Test("A brain on this Mac gets marks and the board; a cloud brain marks and the canvas")
+    @Test("A brain on this Mac and a cloud brain both get marks")
     func availability() {
         let local = Question(text: "q", capabilities: .standard(cloud: false))
         let cloud = Question(text: "q", capabilities: .standard(cloud: true))
-        #expect(local.available.map(\.id) == ["marks", "guidance", "board"])
-        #expect(cloud.available.map(\.id) == ["marks", "guidance", "canvas"])
-        #expect(cloud.offers("canvas") && !local.offers("canvas"))
+        #expect(local.available.map(\.id) == ["marks"])
+        #expect(cloud.available.map(\.id) == ["marks"])
         #expect(Question(text: "q").available.isEmpty)
         #expect(AssistantPrompt.instructions(Question(text: "q")) == AssistantPrompt.core)
     }
@@ -76,19 +71,10 @@ import Testing
         }
     }
 
-    @Test("Only a question that may write a page gets room for one")
-    func longAnswers() {
-        let assistant = AnthropicAssistant(model: "m", key: "k")
-        let local = assistant.body(Question(text: "q", capabilities: .standard(cloud: false)))
-        let cloud = assistant.body(Question(text: "q", capabilities: .standard(cloud: true)))
-        #expect(local["max_tokens"] as? Int == 1024)
-        #expect(cloud["max_tokens"] as? Int == 4096)
-    }
-
     @Test("Two registries are the same when they hold the same modules for the same brain")
     func equality() {
         #expect(Capabilities.standard(cloud: true) == .standard(cloud: true))
         #expect(Capabilities.standard(cloud: true) != .standard(cloud: false))
-        #expect(Capabilities.standard(cloud: true) != Capabilities([MarksCapability()], cloud: true))
+        #expect(Capabilities.standard(cloud: true) != Capabilities(cloud: true))
     }
 }

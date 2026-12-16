@@ -15,12 +15,7 @@ import Synchronization
 /// Each mark names a
 /// thing, and the `Locator` finds it while the voice is being made:
 /// speech never waits for it, and
-/// a mark found after its sentence is over is dropped. Board tags ride the same stream
-/// and each sentence's new pieces go on the board as it starts;
-/// an answer draws a
-/// board alongside its marks. A strong cloud brain may write a page
-/// for the canvas instead (`Page`): it opens the moment its tag is read, the page is written
-/// into it while the intro is spoken, and later sentences light up its parts.
+/// a mark found after its sentence is over is dropped.
 ///
 /// Stopping is cancelling the task running `run`: the request is dropped, nothing more is
 /// synthesized, the output stops and the marks go at once.
@@ -32,11 +27,6 @@ public struct AssistantTurn: Sendable {
     public let provider: String
     /// Where marks go; nil draws nothing (the marks are still never spoken).
     public let drawing: (any Drawing)?
-    /// Where a new picture goes; nil draws none (its tags are still never spoken).
-    public let board: (any Board)?
-    /// Where a page goes; nil shows none (the page is still never spoken). Only passed for
-    /// questions that may have one (`Question.canvas`).
-    public let page: (any Page)?
     /// What finds each mark's target.
     public let locator: Locator
     /// Keeps every mark's trip for the debug snapshot; nil keeps nothing.
@@ -45,17 +35,12 @@ public struct AssistantTurn: Sendable {
     public let timeline: TurnTimeline?
     /// Speak the first clause as soon as it's whole (`Sentences.firstClause`).
     public let firstClause: Bool
-    /// What the conversation's last answer left up: its board, which this answer's
-    /// pieces add to, and whether its page is up for this answer's `[[step n]]`.
-    public let carried: Carried
 
     public init(
         assistant: any Assistant, voice: any TextToSpeech, output: any AudioOutput, provider: String,
-        drawing: (any Drawing)? = nil, board: (any Board)? = nil, page: (any Page)? = nil, locator: Locator = .standard,
-        log: PointingLog? = nil,
-        timeline: TurnTimeline? = nil, firstClause: Bool = true, carried: Carried = Carried()
+        drawing: (any Drawing)? = nil, locator: Locator = .standard, log: PointingLog? = nil,
+        timeline: TurnTimeline? = nil, firstClause: Bool = true
     ) {
-        self.carried = carried
         self.timeline = timeline
         self.firstClause = firstClause
         self.assistant = assistant
@@ -63,8 +48,6 @@ public struct AssistantTurn: Sendable {
         self.output = output
         self.provider = provider
         self.drawing = drawing
-        self.board = board
-        self.page = page
         self.locator = locator
         self.log = log
     }
@@ -101,13 +84,9 @@ public struct AssistantTurn: Sendable {
             return Placement(scene: scene, locator: locator)
         }
         log?.screen(question.screen)
-        // The page's open, writes and lights reach the canvas in one queue, in order.
-        let pages = PageFeed(page: page)
         await withTaskCancellationHandler {
-            async let spoken: Void = speak(
-                sentences, over: over, pages: pages, start: start, answer: answer, events: events)
-            await think(
-                question, into: feed, pages: pages, placement: placement, start: start, answer: answer, events: events)
+            async let spoken: Void = speak(sentences, over: over, start: start, answer: answer, events: events)
+            await think(question, into: feed, placement: placement, start: start, answer: answer, events: events)
             feed.finish()
             await spoken
         } onCancel: {
@@ -115,69 +94,34 @@ public struct AssistantTurn: Sendable {
             feed.finish()
             Task { await output.stop() }
             if let drawing { Task { @MainActor in drawing.clear() } }
-            pages.stop()
-            // A conversation's pictures stay for the next question.
-            guard !carried.keep else { return }
-            if let board { Task { @MainActor in board.clear() } }
-            if let page { Task { @MainActor in page.clear() } }
         }
         return answer.withLock { answer in
             if Task.isCancelled { answer.stopped = true }
-            if answer.stopped || answer.error != nil || answer.passed || !answer.delivered { answer.cues = [] }
             return answer
         }
     }
-
-    /// At most one diagram. Marks are independent of it.
-    enum Drawn { case nothing, board, canvas }
 
     /// A sentence to speak, and its marks being found.
     struct Said: Sendable {
         var sentence: MarkedSentences.Sentence
         /// Where its marks go, once found; nil with no marks or nothing to draw on.
         var marks: Task<[Placement.Result], Never>?
-        /// What it adds to the board.
-        var step: Visual.Step?
-        /// The part of the page it lights up.
-        var light: Int?
     }
 
     /// The model's answer, cut into sentences for `speak`. Each sentence's marks start
     /// being found the moment the sentence is whole, alongside its voice.
     private func think(
-        _ question: Question, into feed: AsyncStream<Said>.Continuation, pages: PageFeed,
-        placement: Task<Placement?, Never>,
+        _ question: Question, into feed: AsyncStream<Said>.Continuation, placement: Task<Placement?, Never>,
         start: ContinuousClock.Instant, answer: borrowing Mutex<Answer>, events: @Sendable (Event) -> Void
     ) async {
         var cutter = MarkedSentences(firstClause: firstClause)
-        var builder = carried.board?.carried() ?? Visual.Builder()
-        var drawn = Drawn.nothing
         var raw = Raw()
-        defer {
-            let cues = question.offers("guidance") ? cutter.cues : []
-            answer.withLock { [builder, raw] in
-                $0.cues = cues
-                $0.board = builder; $0.passed = raw.passed
-            }
-        }
+        defer { answer.withLock { [raw] in $0.passed = raw.passed } }
         let log = log
         let timeline = timeline
         // Counts sentences the way `speak` does, so the log knows which ones drew.
         var said = 0
-        // The canvas opens the moment its tag is read, and the page goes to it as written.
-        func write() {
-            if let title = cutter.takeCanvas(), page != nil, drawn == .nothing {
-                drawn = .canvas
-                answer.withLock { $0.canvas = true }
-                pages.yield(.open(title))
-            }
-            let html = cutter.takePage()
-            guard drawn == .canvas, !html.isEmpty else { return }
-            answer.withLock { $0.pageCharacters += html.count }
-            pages.yield(.write(html))
-        }
         func send(_ sentences: [MarkedSentences.Sentence]) {
-            write()
             for sentence in sentences {
                 if !sentence.text.isEmpty { timeline?.mark(.firstSentence) }
                 said += 1
@@ -187,29 +131,6 @@ public struct AssistantTurn: Sendable {
                     answer.text += answer.text.isEmpty ? sentence.text : " " + sentence.text
                 }
                 var said = Said(sentence: sentence)
-                let canvasTags = sentence.visuals.filter(\.isCanvas)
-                let lit = drawn == .canvas || (drawn == .nothing && carried.page && page != nil)
-                for case .step(let n) in canvasTags where lit { said.light = n }
-                if !lit {
-                    answer.withLock {
-                        $0.droppedBoard += canvasTags.filter { if case .step = $0 { true } else { false } }.count
-                    }
-                }
-                let boardTags = sentence.visuals.filter { !$0.isCanvas }
-                if drawn == .canvas, !boardTags.isEmpty {
-                    answer.withLock { $0.droppedBoard += boardTags.count }
-                } else if !boardTags.isEmpty {
-                    let before = builder.dropped
-                    let step = builder.add(boardTags)
-                    var dropped = builder.dropped - before
-                    if let step, board != nil {
-                        drawn = .board
-                        said.step = step
-                    } else if let step {
-                        dropped += step.pieces.count
-                    }
-                    answer.withLock { $0.droppedBoard += dropped }
-                }
                 let marks = sentence.marks
                 if drawing != nil, !marks.isEmpty {
                     said.marks = Task {
@@ -227,7 +148,6 @@ public struct AssistantTurn: Sendable {
                 }
                 feed.yield(said)
             }
-            write()
         }
         defer { answer.withLock { $0.droppedMarks += cutter.dropped } }
         do {
@@ -262,7 +182,7 @@ public struct AssistantTurn: Sendable {
     /// Speaks each sentence as it comes, synthesizing the next while one plays, and draws
     /// its marks as it starts, or as soon as they're found while it's still playing.
     private func speak(
-        _ sentences: AsyncStream<Said>, over: Stopped, pages: PageFeed, start: ContinuousClock.Instant,
+        _ sentences: AsyncStream<Said>, over: Stopped, start: ContinuousClock.Instant,
         answer: borrowing Mutex<Answer>, events: @escaping @Sendable (Event) -> Void
     ) async {
         // The voice's sample rate, once it has spoken.
@@ -276,7 +196,7 @@ public struct AssistantTurn: Sendable {
             index += 1
             playing.said(index, said.sentence)
             if let marks = said.marks { pending.append((index, marks, said.sentence.marks.count)) }
-            let drawing = draw(said, sentence: index, playing: playing, pages: pages, unless: over)
+            let drawing = draw(said, sentence: index, playing: playing, unless: over)
             let said = Speakable.text(said.sentence.text)
             let draw: @Sendable () -> Void = { [said] in
                 if !said.isEmpty { events(.sentence(said)) }
@@ -327,7 +247,6 @@ public struct AssistantTurn: Sendable {
         let complete = !playbackFailed && playing.allStarted && !Task.isCancelled
         answer.withLock { [heard = playing.heard] in
             $0.delivered = complete && $0.sentences > 0
-            $0.boardPieces += playing.pieces
             $0.heard = heard
         }
         for (index, task, count) in pending {
@@ -339,35 +258,18 @@ public struct AssistantTurn: Sendable {
             }
         }
         if !Task.isCancelled, let drawing { await drawing.finish() }
-        if !Task.isCancelled, let board { await board.finish() }
-        if !Task.isCancelled { pages.yield(.finish) }
-        await pages.finish()
     }
 
-    /// What to call when sentence `index` starts playing: put its pieces on the board, and
-    /// draw its marks once found, as long as it's still the sentence playing and the turn
-    /// wasn't stopped.
-    private func draw(
-        _ said: Said, sentence index: Int, playing: Playing, pages: PageFeed, unless over: Stopped
-    ) -> @Sendable () -> Void {
+    /// What to call when sentence `index` starts playing: draw its marks once found, as long
+    /// as it's still the sentence playing and the turn wasn't stopped.
+    private func draw(_ said: Said, sentence index: Int, playing: Playing, unless over: Stopped) -> @Sendable () -> Void
+    {
         let marks = said.marks
-        let step = said.step
-        let board = board
-        let light = said.light
         let drawing = drawing
         let log = log
         return {
             playing.started(index)
             guard !over.isSet, !playing.isOver else { return }
-            if let light { pages.yield(.light(light)) }
-            if let step, let board {
-                playing.add(
-                    Task { @MainActor in
-                        guard !over.isSet, !playing.isOver else { return }
-                        board.show(step)
-                        playing.addPieces(step.pieces.count)
-                    })
-            }
             guard let marks, let drawing else { return }
             playing.add(
                 Task { @MainActor in

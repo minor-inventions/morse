@@ -29,7 +29,6 @@ extension AppModel {
         switched = false
         // A dictation ends the assistant's conversation; a question joins it.
         if start.asks {
-            interruptGuidance()
             closeWindow()
         } else {
             endConversation(.dictation)

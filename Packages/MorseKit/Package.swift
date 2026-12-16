@@ -117,7 +117,7 @@ let package = Package(
         // Films marks over a mock window offscreen, for PRs (`just marks-film`).
         .executableTarget(
             name: "morse-marks",
-            dependencies: ["MorseCore", "MorseContext", "MorseOverlay", "MorseAgent", "MorseLocator", "MorseModels"]),
+            dependencies: ["MorseCore", "MorseContext", "MorseOverlay", "MorseAgent", "MorseLocator"]),
         // The locator benchmark's runner (research/assistant/locator/).
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
         // The agent from the command line, dry runs only (`just do`).

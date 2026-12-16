@@ -6,7 +6,7 @@ import Foundation
 public struct Exchange: Sendable, Equatable {
     /// What the user asked, with the screen when it was sent with this question as the newest.
     public var question: String
-    /// What the user heard of the answer, board tags kept, "(interrupted)" when cut off.
+    /// What the user heard of the answer, "(interrupted)" when cut off.
     public var answer: String
 
     public init(question: String, answer: String) {
@@ -21,8 +21,7 @@ extension AssistantPrompt {
     public static let conversation = """
         Earlier messages are the same spoken conversation: the user may follow up on what you \
         said or drew, and an answer marked (interrupted) was cut off where the user stopped \
-        hearing it. When a board from an earlier answer is still up, add to it with the same \
-        ids, or open a new board to replace it. If the user's words plainly aren't meant for \
+        hearing it. If the user's words plainly aren't meant for \
         you, such as talking to someone else or reading aloud, reply with only [[pass]] and \
         Morse will stay quiet.
         """

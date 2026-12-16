@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import Testing
 
@@ -6,9 +5,8 @@ import Testing
 @testable import MorseModels
 @testable import MorseOverlay
 
-/// Moving marks, the board and the canvas into the capability registry (stage 1)
-/// changed nothing the brain sees or Morse reads: the prompts and the parsed replies here were
-/// recorded from the code before the move. `MORSE_RECORD_GOLDEN=1 just test --filter
+/// What the brain is told and what Morse reads out of its replies don't change by accident:
+/// the prompts and the parsed replies here were recorded from the code. `MORSE_RECORD_GOLDEN=1 just test --filter
 /// CapabilityGolden` records them again, only when a prompt or the parser changes on purpose.
 @Suite struct CapabilityGoldenTests {
     static let folder = morseRepository.appendingPathComponent("evals/assistant")
@@ -19,15 +17,10 @@ import Testing
         [
             ("local", AssistantPrompt.prompt(Question(text: "", capabilities: .standard(cloud: false)))),
             ("cloud", AssistantPrompt.prompt(Question(text: "", capabilities: .standard(cloud: true)))),
-            (
-                "cloud-panel",
-                AssistantPrompt.prompt(
-                    Question(text: "", capabilities: .standard(cloud: true), page: CGSize(width: 712, height: 468)))
-            ),
         ]
     }
 
-    @Test("Each kind of turn is told the same bytes as before the registry")
+    @Test("Each kind of turn is told the same bytes as recorded")
     func samePrompts() throws {
         for (name, prompt) in Self.prompts() {
             let file = Self.folder.appendingPathComponent("prompt-\(name).txt")
@@ -48,13 +41,9 @@ import Testing
         var lines: [String] = []
         var piece = ""
         func take(_ sentences: [MarkedSentences.Sentence]) {
-            if let title = cutter.takeCanvas() { lines.append("canvas: \(title)") }
-            let page = cutter.takePage()
-            if !page.isEmpty { lines.append("page: \(page)") }
             for sentence in sentences {
                 lines.append("said: \(sentence.text)")
                 for mark in sentence.marks { lines.append("  mark: \(mark)") }
-                for visual in sentence.visuals { lines.append("  tag: \(visual)") }
             }
         }
         for character in text {
@@ -70,7 +59,7 @@ import Testing
         return lines.joined(separator: "\n")
     }
 
-    @Test("Every recorded reply reads the same as before the registry")
+    @Test("Every recorded reply reads the same as recorded")
     func sameReplies() throws {
         let replies = try JSONDecoder().decode(
             [Reply].self, from: Data(contentsOf: Self.folder.appendingPathComponent("replies.json")))

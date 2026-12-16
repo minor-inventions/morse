@@ -35,8 +35,7 @@ struct LivePictureSizeTests {
         var screen = screens[test.scene]!
         if let side = variant.longestSide { screen.shrinkForBrain(longestSide: side) }
         return Question(
-            text: test.question, screen: screen, capabilities: Capabilities.standard(cloud: true),
-            page: AssistantPrompt.page)
+            text: test.question, screen: screen, capabilities: Capabilities.standard(cloud: true))
     }
 
     @Test func openAI() async throws {

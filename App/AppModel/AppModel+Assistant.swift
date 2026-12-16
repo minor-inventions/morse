@@ -72,17 +72,16 @@ extension AppModel {
         guard !assistant.spokenQuestionsOnly, let front = frontApp, !passwordShowing(fresh: false) else {
             return screen = nil
         }
-        guidance.watchScroll()
+        scrollWatch.watch()
         let pictures = assistant.seesPictures
         let selection = phase == .listening && start.asks
         let numbered = AppDefaults.shared.bool(forKey: Self.numberedPicturesKey)
         let turn = turn
         let privacy = privacy
         let settings = assistant
-        let expected = guidance.guide?.checking == true ? guidance.window : nil
         screen = Task.detached {
             defer { turn?.mark(.screenRead) }
-            guard var look = ScreenReader.observe(front, includeSelection: selection, matching: expected),
+            guard var look = ScreenReader.observe(front, includeSelection: selection),
                 !Task.isCancelled
             else { return nil }
             if pictures, let frame = look.screen.window {
@@ -109,7 +108,7 @@ extension AppModel {
     }
 
     /// The question is in (`Route` said so): look if not already looking, then answer out loud.
-    func ask(_ question: String, checking: Bool = false) {
+    func ask(_ question: String) {
         // "Thanks" or "mm-hmm" in a conversation: nothing to ask.
         if handledInConversation(question) { return dropSpeculation() }
         // A question already sent in the pause, if it's this one.
@@ -140,26 +139,14 @@ extension AppModel {
         let looking = spokenOnly ? nil : screen
         phase = .looking
         keyMonitor.catchEscape(true)
-        let previousConversation = conversation?.id
         let answerTurn = joinConversation()
         let speaker = Speaker()
-        // In a conversation the board and page stay up for this answer to add to.
         marks?.clear()
-        if previousConversation != answerTurn.conversationID {
-            board?.clear()
-            page?.clear()
-            board = nil
-            page = nil
-        }
-        // What the brain may use: the canvas only for cloud brains, and
-        // its block-everything rule is compiled while the brain thinks.
+        // What the brain may use: marks, unless it gets only spoken questions.
         let capabilities = spokenOnly ? Capabilities() : .standard(cloud: assistant.brain == .cloud)
-        let canvas = capabilities.offers("canvas", TurnFacts(cloud: capabilities.cloud))
-        if canvas { Task { await OverlayPage.prepare() } }
         let released = released
         let app = frontName
         let bundleID = frontBundleID
-        let front = frontApp
         let log = log
         let voice = macVoice
         let provider = assistant.destination
@@ -179,7 +166,6 @@ extension AppModel {
             guard !Task.isCancelled, self?.speaker === speaker, self?.conversation?.id == answerTurn.conversationID
             else {
                 prepared?.answer.cancel()
-                if checking { return }
                 var stopped = AssistantTurn.Answer()
                 stopped.stopped = true
                 self?.answered(
@@ -195,30 +181,14 @@ extension AppModel {
                 self?.stopAnswer(ending: true)
                 return
             }
-            if checking, self?.prepareCheck(seen) != true { return }
             let stage = look.flatMap { self?.markStage(for: $0) }
             self?.marks = stage
-            let board = spokenOnly ? nil : (self?.board ?? self?.boardStage(over: seen?.window, of: front))
-            board?.hold()
-            self?.board = board
-            let page = canvas ? (self?.page ?? self?.pageStage(over: seen?.window, of: front)) : nil
-            page?.hold()
-            self?.page = page
-            var asked =
+            let asked =
                 self?.conversation?.question(question, screen: seen, capabilities: capabilities)
                 ?? Question(text: question, screen: seen, capabilities: capabilities)
-            if let guide = self?.guidance.guide, guide.checking {
-                asked.screenUnchanged = false
-                asked.text = guide.instruction
-            }
-            asked.page = BoardStyle.canvasPage
             let turn = AssistantTurn(
                 assistant: prepared?.answer ?? model, voice: voice, output: speaker, provider: provider, drawing: stage,
-                board: board, page: page,
-                log: pointing,
-                timeline: timeline,
-                carried: AssistantTurn.Carried(
-                    board: self?.conversation?.board, page: self?.conversation?.page == true, keep: true))
+                log: pointing, timeline: timeline)
             // Counts only.
             if !asked.history.isEmpty {
                 log.info(
@@ -237,7 +207,7 @@ extension AppModel {
             }
             // Timings, counts and the error's kind: never the question or the answer.
             log.info(
-                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), \(answer.boardPieces, privacy: .public) board pieces (\(answer.droppedBoard, privacy: .public) dropped), canvas \(answer.canvas, privacy: .public) (\(answer.pageCharacters, privacy: .public) characters), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
+                "assistant: \(turn.assistant.name, privacy: .public) via \(turn.voice.name, privacy: .public), first text \(answer.firstText?.milliseconds ?? -1, privacy: .public) ms, first audio \(answer.firstAudio?.milliseconds ?? -1, privacy: .public) ms, \(answer.sentences, privacy: .public) sentences, \(answer.marks, privacy: .public) marks (\(answer.droppedMarks, privacy: .public) dropped), error \(String(describing: answer.error), privacy: .public), stopped \(answer.stopped, privacy: .public)"
             )
             // Stage names and milliseconds only. Notice, so macOS keeps it, and in
             // the turns file for `just turn-times`.
@@ -255,7 +225,7 @@ extension AppModel {
             }
             self?.answered(
                 question, answer: answer, app: app, bundleID: bundleID, speaker: speaker,
-                turn: answerTurn, look: seen == nil ? nil : look, checking: checking)
+                turn: answerTurn)
             // Interrupting the spoken error stops the speaker, but the account still needs attention.
             if let error = answer.error { self?.providers.answerFailed(error, for: revision) }
             if let pointing, seen != nil {
@@ -270,9 +240,8 @@ extension AppModel {
     /// The answer is over, or was stopped: back to idle, and into history.
     private func answered(
         _ question: String, answer: AssistantTurn.Answer, app: String, bundleID: String?, speaker: Speaker,
-        turn: Conversation.Turn, look: ScreenReader.Observation? = nil, checking: Bool = false
+        turn: Conversation.Turn
     ) {
-        if checking, !acceptsCheck(speaker, turn) { return }
         conversation?.add(question, answer, at: ProcessInfo.processInfo.systemUptime, from: turn)
         // Only if this turn is still the current one: a new request may have started.
         if self.speaker === speaker {
@@ -287,21 +256,19 @@ extension AppModel {
                 } else if answer.error != nil {
                     endConversation(.failed)
                 } else if !answer.stopped {
-                    offerGuidance(question, answer: answer, look: look)
                     openWindow()
                 }
             }
             activeAnswer = nil
         }
-        // Checks are in-memory walkthrough turns, never synthetic entries in spoken history.
-        guard !checking, !answer.text.isEmpty else { return }
+        guard !answer.text.isEmpty else { return }
         AppDefaults.shared.set(true, forKey: HomeTips.askedKey)  // Dismiss the Ask tip even when history is off.
         recent.add(question, app: app, bundleID: bundleID, answer: answer.text)
         if keepHistory { saveHistory() }
     }
 
-    /// The key, Esc or a click: stop talking at once. The conversation and its
-    /// board stay for the next question unless `ending` (Esc).
+    /// The key, Esc or a click: stop talking at once. The conversation stays for the next
+    /// question unless `ending` (Esc).
     func stopAnswer(ending: Bool = false) {
         discardLook()
         dropSpeculation()
@@ -310,10 +277,6 @@ extension AppModel {
         answer?.task.cancel()
         marks?.clear()
         if ending { endConversation(.escape) }
-        if !keepsPictures {
-            board?.clear()
-            page?.clear()
-        }
         if let speaker = answer?.speaker { Task { await speaker.stop() } }
         phase = .idle
         status = "Stopped. \(howTo)"

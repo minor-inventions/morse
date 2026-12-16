@@ -60,7 +60,8 @@ final class AppModel {
     /// Opens the main window where it was left. Set the same way; opening Morse again
     /// from Finder, Spotlight or the Dock calls it (`AppDelegate`).
     @ObservationIgnored var openMain: () -> Void = {}
-    @ObservationIgnored var guidance = GuidanceSession()
+    /// Clears the marks when the user scrolls or clicks: the window under them moved.
+    @ObservationIgnored let scrollWatch = ScrollWatch()
     var status = "Getting ready…"
     /// Dictation and the popover share a week of history, read back at launch.
     var historyClearFailures = 0
@@ -213,13 +214,6 @@ final class AppModel {
     /// and the marks of the answer being spoken.
     let overlay = OverlayCanvas()
     var marks: MarkStage?
-    /// Where a new picture is drawn: no window until the first piece, and the
-    /// board of the answer being spoken.
-    let boardOverlay = OverlayBoard()
-    var board: BoardStage?
-    /// Where a strong cloud brain's page is shown, and the one being written.
-    let pageOverlay = OverlayPage()
-    var page: PageStage?
     /// The voice on this Mac the user picked (Kokoro) once it's
     /// loaded, and which one it is; Apple's voice until then.
     var localVoice: (voice: any TextToSpeech, pick: LocalVoice)?

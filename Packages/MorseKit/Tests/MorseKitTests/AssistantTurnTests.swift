@@ -63,15 +63,6 @@ private final class SilentDrawing: Drawing {
     func clear() {}
 }
 
-/// Records the steps a turn shows.
-@MainActor
-final class BoardRecorder: Board {
-    var steps: [Visual.Step] = []
-    func show(_ step: Visual.Step) { steps.append(step) }
-    func finish() {}
-    func clear() {}
-}
-
 @Suite struct AssistantTurnTests {
     @Test("Each sentence is spoken in order, and the whole answer is kept for history")
     func speaksInOrder() async {
@@ -188,22 +179,17 @@ final class BoardRecorder: Board {
 
     @MainActor
     @Test(
-        "A cut-off answer finishing after a follow-up keeps history and the latest board in request order",
+        "A cut-off answer finishing after a follow-up keeps history in request order",
         .timeLimit(.minutes(1)))
     func interruptedCompletionOrder() async {
         var conversation = Conversation(at: 0)
-        var previous = Visual.Builder()
-        _ = previous.add([.board(.flow, title: "Previous", unit: nil), .node(id: "a", label: "Start")])
-        conversation.board = previous
         let (entered, entry) = AsyncStream<Void>.makeStream()
         let (released, release) = AsyncStream<Void>.makeStream()
         let (spoken, speech) = AsyncStream<Void>.makeStream()
-        let board = BoardRecorder()
         let first = AssistantTurn(
             assistant: Writer(pieces: ["[[circle \"Export\"]] Start here."]),
-            voice: Ears(), output: FakeOutput(), provider: "Fake", drawing: SilentDrawing(), board: board,
-            locator: Locator(resolvers: [HeldResolver(entered: entry, released: released)], threshold: 0.7),
-            carried: .init(board: previous, keep: true))
+            voice: Ears(), output: FakeOutput(), provider: "Fake", drawing: SilentDrawing(),
+            locator: Locator(resolvers: [HeldResolver(entered: entry, released: released)], threshold: 0.7))
         let screen = Screen(app: "Test")
         let firstTurn = conversation.beginTurn()
         let running = Task {
@@ -219,13 +205,10 @@ final class BoardRecorder: Board {
         running.cancel()
 
         let second = AssistantTurn(
-            assistant: Writer(pieces: ["[[board flow \"Current\"]] [[node b \"Next\"]] Try this."]),
-            voice: Ears(), output: FakeOutput(), provider: "Fake", board: board,
-            carried: .init(board: conversation.board, keep: true))
+            assistant: Writer(pieces: ["Try this."]), voice: Ears(), output: FakeOutput(), provider: "Fake")
         let secondTurn = conversation.beginTurn()
         let next = await second.run(Question(text: "second"))
         conversation.add("second", next, at: 2, from: secondTurn)
-        #expect(conversation.board?.title == "Current")
 
         release.finish()
         let stopped = await running.value
@@ -234,29 +217,6 @@ final class BoardRecorder: Board {
         conversation.add("first", stopped, at: 3, from: firstTurn)
         #expect(conversation.history.map(\.question) == ["first", "second"])
         #expect(conversation.history.first?.answer == "Start here. (interrupted)")
-        #expect(conversation.board?.title == "Current")
-    }
-
-    @MainActor
-    @Test("A late board carries forward only if the newer answer showed no board", arguments: [true, false])
-    func lateBoard(newerDrew: Bool) async {
-        var conversation = Conversation(at: 0)
-        let first = conversation.beginTurn()
-        let second = conversation.beginTurn()
-        let old = AssistantTurn(
-            assistant: Writer(pieces: ["[[board flow \"Earlier\"]] [[node a \"Start\"]] Start here."]),
-            voice: Ears(), output: FakeOutput(), provider: "Fake", board: BoardRecorder())
-        let later = AssistantTurn(
-            assistant: Writer(pieces: [
-                newerDrew ? "[[board flow \"Later\"]] [[node b \"Next\"]] Next." : "Next."
-            ]),
-            voice: Ears(), output: FakeOutput(), provider: "Fake", board: BoardRecorder())
-
-        let earlierAnswer = await old.run(Question(text: "earlier"))
-        let laterAnswer = await later.run(Question(text: "later"))
-        conversation.add("later", laterAnswer, at: 2, from: second)
-        conversation.add("earlier", earlierAnswer, at: 3, from: first)
-        #expect(conversation.board?.title == (newerDrew ? "Later" : "Earlier"))
     }
 
     @Test("A failed model says so out loud, after whatever it had already said")

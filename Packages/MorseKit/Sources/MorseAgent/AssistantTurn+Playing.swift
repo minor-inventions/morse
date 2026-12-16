@@ -1,9 +1,8 @@
 import Foundation
-import MorseOverlay
 import Synchronization
 
-// What `AssistantTurn` shares between thinking and speaking: which sentence is playing,
-// whether the turn was stopped, and the queue that hands the page to the canvas.
+// What `AssistantTurn` shares between thinking and speaking: which sentence is playing, and
+// whether the turn was stopped.
 
 /// Which sentence is playing, and which marks made it on screen.
 final class Playing: Sendable {
@@ -12,7 +11,6 @@ final class Playing: Sendable {
         var ended = false
         var drawn: [Int: Int] = [:]
         var draws: [Task<Void, Never>] = []
-        var pieces = 0
         /// Each sentence as the history keeps it, and which ones started playing.
         var sentences: [Int: String] = [:]
         var started = Set<Int>()
@@ -25,11 +23,9 @@ final class Playing: Sendable {
             $0.started.insert(index)
         }
     }
-    /// Sentence `index`, queued to play: its words and its board and canvas tags, no marks.
+    /// Sentence `index`, queued to play: its words, no marks.
     func said(_ index: Int, _ sentence: MarkedSentences.Sentence) {
-        let tags = sentence.visuals.map(\.written)
-        let text = (tags + [sentence.text]).filter { !$0.isEmpty }.joined(separator: " ")
-        state.withLock { $0.sentences[index] = text }
+        state.withLock { $0.sentences[index] = sentence.text }
     }
     /// What the user heard: the sentences that started playing, in order.
     var heard: String {
@@ -40,8 +36,6 @@ final class Playing: Sendable {
     var allStarted: Bool { state.withLock { $0.started.count == $0.sentences.count } }
     func end() { state.withLock { $0.ended = true } }
     var isOver: Bool { state.withLock { $0.ended } }
-    func addPieces(_ count: Int) { state.withLock { $0.pieces += count } }
-    var pieces: Int { state.withLock { $0.pieces } }
     /// Sentence `index` may draw `count` marks: only while it's the one playing. Checked
     /// and recorded in one step, so `end()` can't slip between.
     func claim(_ index: Int, count: Int) -> Bool {
@@ -64,50 +58,4 @@ final class Stopped: Sendable {
     private let flag = Mutex(false)
     var isSet: Bool { flag.withLock { $0 } }
     func set() { flag.withLock { $0 = true } }
-}
-
-/// Hands the page to the canvas in the order it was written, on the main actor.
-final class PageFeed: Sendable {
-    enum Event: Sendable {
-        case open(String)
-        case write(String)
-        case light(Int)
-        case finish
-    }
-
-    private let consumer: Task<Void, Never>?
-    private let continuation: AsyncStream<Event>.Continuation?
-    /// Set on a stop: what's still queued is never shown.
-    private let stopped = Stopped()
-
-    init(page: (any Page)?) {
-        guard let page else {
-            consumer = nil
-            continuation = nil
-            return
-        }
-        let (stream, continuation) = AsyncStream<Event>.makeStream()
-        self.continuation = continuation
-        let stopped = stopped
-        consumer = Task { @MainActor in
-            for await event in stream where !stopped.isSet {
-                switch event {
-                case .open(let title): page.open(title)
-                case .write(let html): page.write(html)
-                case .light(let step): page.light(step)
-                case .finish: page.finish()
-                }
-            }
-        }
-    }
-
-    func yield(_ event: Event) { continuation?.yield(event) }
-    func finish() async {
-        continuation?.finish()
-        await consumer?.value
-    }
-    func stop() {
-        stopped.set()
-        continuation?.finish()
-    }
 }

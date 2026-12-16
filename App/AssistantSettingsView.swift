@@ -15,7 +15,7 @@ struct AssistantSettingsView: View {
             if settings.isOn && !settings.spokenQuestionsOnly {
                 SwitchRow("Also send a picture of the window", isOn: $settings.seesPictures)
                 note(
-                    "When you ask or check a walkthrough step, your assistant gets the front window’s text. Morse skips private screens. Pictures require Screen Recording."
+                    "When you ask, your assistant gets the front window’s text. Morse skips private screens. Pictures require Screen Recording."
                 )
             }
         }
@@ -32,7 +32,7 @@ struct AssistantSettingsView: View {
         let start = key.map { "Ask with \($0)." } ?? "Set a shortcut on the Assistant page."
         let hint =
             settings.spokenQuestionsOnly
-            ? "" : " Point or circle with the mouse as you ask, or say “Walk me through this.”"
+            ? "" : " Point or circle with the mouse as you ask."
         return start + hint + " Morse answers out loud. Press the key or Esc to stop it."
     }
 

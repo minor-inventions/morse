@@ -132,40 +132,18 @@ private final class StallingOutput: AudioOutput {
 
     @Test(
         "An interrupted answer carries into a follow-up only in its own conversation",
-        arguments: [true, false], [true, false])
-    func interruptedCompletion(sameConversation: Bool, canvas: Bool) {
+        arguments: [true, false])
+    func interruptedCompletion(sameConversation: Bool) {
         var conversation = Conversation(at: 0)
         let turn = conversation.beginTurn()
         if !sameConversation { conversation = Conversation(at: 0) }
-        var stopped = answer("First, the overview.", stopped: true)
-        var board = Visual.Builder()
-        _ = board.add([.board(.flow, title: "Overview", unit: nil), .node(id: "a", label: "Start")])
-        stopped.board = canvas ? nil : board
-        stopped.boardPieces = canvas ? 0 : 1
-        stopped.canvas = canvas
+        let stopped = answer("First, the overview.", stopped: true)
 
         conversation.add("What am I looking at?", stopped, at: 1, from: turn)
         let followUp = conversation.question("What comes next?", screen: nil, capabilities: Capabilities())
         let exchange = Exchange(question: "What am I looking at?", answer: "First, the overview. (interrupted)")
         #expect(followUp.history == (sameConversation ? [exchange] : []))
-        #expect(conversation.board?.kind == (sameConversation && !canvas ? .flow : nil))
-        #expect(conversation.page == (sameConversation && canvas))
         #expect(conversation.active == (sameConversation ? 1 : 0))
-    }
-
-    @Test("Stopping before the answer starts keeps the pictures from the previous turn")
-    func interruptedBeforeAnswering() {
-        var conversation = Conversation(at: 0)
-        var board = Visual.Builder()
-        _ = board.add([.board(.flow, title: "Overview", unit: nil), .node(id: "a", label: "Start")])
-        conversation.board = board
-        conversation.page = true
-
-        let turn = conversation.beginTurn()
-        conversation.add("Another question", answer("", stopped: true), at: 1, from: turn)
-        #expect(conversation.history.last?.answer == "(interrupted)")
-        #expect(conversation.board?.kind == .flow)
-        #expect(conversation.page)
     }
 
     @Test("The screen goes with the newest question only, and once if it hasn't changed")
@@ -242,25 +220,15 @@ private final class StallingOutput: AudioOutput {
 }
 
 @Suite struct ConversationTurnTests {
-    private func run(
-        _ pieces: [String], output: StallingOutput = StallingOutput(), carried: AssistantTurn.Carried = .init()
-    )
-        async -> AssistantTurn.Answer
-    {
-        let turn = AssistantTurn(
-            assistant: Writer(pieces: pieces), voice: Ears(), output: output, provider: "x",
-            carried: carried)
+    private func run(_ pieces: [String], output: StallingOutput = StallingOutput()) async -> AssistantTurn.Answer {
+        let turn = AssistantTurn(assistant: Writer(pieces: pieces), voice: Ears(), output: output, provider: "x")
         return await turn.run(Question(text: "q"))
     }
 
-    @Test("What was heard keeps the board's tags and drops the marks")
+    @Test("What was heard drops the marks")
     func heard() async {
-        let answer = await run([
-            "[[board flow \"Fridge\"]] [[node c \"Compressor\"]] A pump squeezes gas. [[circle \"Export\"]] Then it cools."
-        ])
-        #expect(
-            answer.heard == "[[board flow \"Fridge\"]] [[node c \"Compressor\"]] A pump squeezes gas. Then it cools.")
-        #expect(answer.board?.kind == .flow)
+        let answer = await run(["A pump squeezes gas. [[circle \"Export\"]] Then it cools."])
+        #expect(answer.heard == "A pump squeezes gas. Then it cools.")
         #expect(!answer.passed)
     }
 
@@ -285,87 +253,5 @@ private final class StallingOutput: AudioOutput {
         let answer = await run(["[[pa", "ss]]"])
         #expect(answer.passed && answer.text.isEmpty)
         #expect(!(await run(["[[pass]] Sure, here it is."])).passed)
-    }
-
-    @Test("A follow-up's pieces add to the board that's up; its own board replaces it")
-    func carries() async {
-        let first = await run(["[[board flow \"Clouds\"]] [[node a \"AWS\"]] Amazon is first."])
-        let board = BoardRecorder()
-        let turn = AssistantTurn(
-            assistant: Writer(pieces: ["[[node o \"Oracle\"]] [[edge a o]] Then Oracle."]),
-            voice: Ears(), output: StallingOutput(), provider: "x", board: board,
-            carried: .init(board: first.board, keep: true))
-        let second = await turn.run(Question(text: "add Oracle"))
-        #expect(second.boardPieces == 2)
-        let steps = await board.steps
-        #expect(steps.first?.pieces == [.node(id: "o", label: "Oracle"), .edge(from: "a", to: "o", label: nil)])
-        #expect(steps.first?.fresh == false)
-
-        var builder = second.board!.carried()
-        let fresh = builder.add([.board(.timeline, title: "Years", unit: nil), .event(when: "2006", what: "S3")])
-        #expect(fresh?.fresh == true && fresh?.kind == .timeline)
-        #expect(builder.add([.board(.chart, title: "Again", unit: nil)]) == nil)
-        #expect(builder.dropped == 1)
-    }
-
-    @Test("Board tags write back the way the brain wrote them")
-    func written() {
-        let tags: [Visual.Tag] = [
-            .board(.chart, title: "Revenue", unit: "million"), .bar(label: "2024", value: 12.5),
-            .bar(label: "2025", value: 14), .edge(from: "a", to: "b", label: "say \"hi\""), .step(2),
-        ]
-        #expect(
-            tags.map(\.written) == [
-                "[[board chart \"Revenue\" \"million\"]]", "[[bar \"2024\" 12.5]]", "[[bar \"2025\" 14]]",
-                "[[edge a b \"say 'hi'\"]]", "[[step 2]]",
-            ])
-        for tag in tags.dropLast() { #expect(Visual.Tag(parsing: String(tag.written.dropFirst(2).dropLast(2))) != nil) }
-    }
-}
-
-@MainActor
-@Suite(.timeLimit(.minutes(1))) struct HeldPicturesTests {
-    @Test("Held, the board stays after speaking; released, it leaves on time; a fresh board replaces it")
-    func board() async throws {
-        let canvas = FakeBoardCanvas()
-        let clock = ManualClock()
-        let stage = BoardStage(canvas: canvas, linger: .milliseconds(20), sleeper: clock)
-        stage.hold()
-        stage.show(Visual.Step(kind: .flow, title: "T", pieces: [.node(id: "a", label: "A")]))
-        stage.finish()
-        // Held: no linger starts. A wrongly started one would be waiting on the clock by now.
-        try await Task.sleep(for: .milliseconds(50))  // timing-ok: absence check, can't fail falsely
-        #expect(clock.waiting == 0)
-        #expect(canvas.calls == [.show(steps: 1)])
-        stage.show(Visual.Step(kind: .flow, title: "T", pieces: [.node(id: "b", label: "B")]))
-        #expect(stage.layout?.steps == 2)
-        stage.show(Visual.Step(kind: .chart, title: "New", pieces: [.bar(label: "x", value: 1)], fresh: true))
-        #expect(stage.layout?.kind == .chart && stage.layout?.steps == 1)
-        stage.release()
-        try await clock.waitForTimers(1)  // the linger
-        clock.advance(by: .milliseconds(20))
-        try await waitForDrawing { canvas.calls.last == .fade }
-    }
-
-    @Test("Held, the page stays; a later answer's page replaces it")
-    func page() async throws {
-        let canvas = FakePageCanvas()
-        let clock = ManualClock()
-        let stage = PageStage(canvas: canvas, linger: .milliseconds(20), every: .milliseconds(5), sleeper: clock)
-        stage.hold()
-        stage.open("One")
-        stage.finish()
-        // Held: no linger starts. A wrongly started one would be waiting on the clock by now.
-        try await Task.sleep(for: .milliseconds(50))  // timing-ok: absence check, can't fail falsely
-        #expect(clock.waiting == 0)
-        #expect(canvas.calls == [.open("One")])
-        stage.light(1)
-        stage.open("Two")
-        #expect(canvas.calls == [.open("One"), .light(1), .clear, .open("Two")])
-        stage.release()
-        stage.finish()
-        try await clock.waitForTimers(1)  // the linger
-        clock.advance(by: .milliseconds(20))
-        try await waitForDrawing { canvas.calls.last == .fade }
     }
 }
