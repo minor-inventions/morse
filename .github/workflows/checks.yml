@@ -1,7 +1,8 @@
 name: Checks
 # `just check --unsigned` on every pull request and every push to main, on GitHub's free
-# Xcode 27 image (ADR 0073). No secrets: the signed build stays on the pre-push hook, on
-# a maintainer's own Mac. A run from an outside contributor waits for a maintainer to approve it.
+# Xcode 27 image (ADR 0073), split into three jobs that run at once (ADR 0080). These are the
+# checks: nothing runs them before a push. No secrets. A run from an outside contributor
+# waits for a maintainer to approve it.
 on:
   pull_request:
   push:
@@ -16,19 +17,83 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    runs-on: xcode-27
-    timeout-minutes: 75
+  # Whether a pull request changes anything but docs. Tests and the build skip one that only
+  # touches Markdown, docs/, skills or .out-of-scope/ (a skipped job counts as passed). A push
+  # to main always runs them: a newer push cancels an older run, so each run on main must
+  # cover the whole tree, and betas ship from it.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          # The guards judge the change against origin/main (scripts/from-main.sh).
           fetch-depth: 0
           persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -z $BASE ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null ||
+              [[ -n $(git diff --name-only --no-renames "$BASE...HEAD" -- . ':(exclude)docs' \
+                  ':(exclude).agents' ':(exclude).out-of-scope' ':(exclude,glob)**/*.md') ]]; then
+            echo "code=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "code=false" >>"$GITHUB_OUTPUT"
+          fi
 
-      - name: Pick the newest Xcode 27.x and install the build tools
-        run: scripts/ci-setup.sh just
+  static:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # The network guard and the ADR check compare the change with origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+      - run: scripts/ci-setup.sh
+      - run: scripts/check.sh --verbose static
 
-      - name: just check --unsigned
-        # check.sh directly: `just check` would look for a check host and run in the background.
-        run: scripts/check.sh --unsigned
+  tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: scripts/ci-setup.sh
+      # Dependencies compile once per Xcode and package pins; our own code rebuilds as it changes.
+      - id: xcode
+        run: echo "version=$(xcodebuild -version | shasum | cut -c1-12)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Packages/MorseKit/.build
+          key: tests-${{ steps.xcode.outputs.version }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
+      # The cached build description names the Metal compiler by a path that changes with
+      # every runner; drop it so it's made again. What was built stays.
+      - run: find Packages/MorseKit/.build -name '*.xcbuilddata' -prune -exec rm -rf {} + || true
+      - run: scripts/check.sh --verbose tests
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: scripts/ci-setup.sh xcodegen just
+      # Dependencies compile once per Xcode and package pins; our own code rebuilds as it changes.
+      - id: xcode
+        run: echo "version=$(xcodebuild -version | shasum | cut -c1-12)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build/xcode-check-unsigned
+            .build/xcode/SourcePackages
+          key: build-${{ steps.xcode.outputs.version }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
+      - run: scripts/check.sh --verbose --unsigned build

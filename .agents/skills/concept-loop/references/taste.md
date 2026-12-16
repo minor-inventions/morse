@@ -32,7 +32,7 @@ Write `tokens.md` in the working folder. Every frame uses only these values.
 
 ## Type (two voices)
 - display: <face>, regular weight, <size>, tracking <-0.01em>; once per screen at most
-- ui: SF Pro (system), 13 body / 12 secondary / 15 semibold section; tabular numbers
+- ui: Allo (ADR 0078), 13 body / 12 secondary / 15 semibold section; tabular numbers
 - (sizes jump: display at least 3x body)
 
 ## Shape and space
@@ -51,7 +51,7 @@ sees it.
 
 | Default | Instead |
 |---|---|
-| Inter, Geist, Space Grotesk; or the new "tasteful" defaults (Instrument Serif, Fraunces, an italic serif accent word) | SF Pro for UI. A display face only if the token plan names it, with a reason |
+| Inter, Geist, Space Grotesk; or the new "tasteful" defaults (Instrument Serif, Fraunces, an italic serif accent word) | Allo for UI (ADR 0078). A display face only if the token plan names it, with a reason |
 | A centered column: slogan headline, grey line under it | Left-aligned. Sidebar plus content, or an uneven split (7/5) |
 | Everything in bordered cards of one radius | No cards by default. Group with space, alignment and a heading. A container only for something you interact with |
 | Small uppercase letter-spaced labels ("TRY IT HERE") | A sentence-case heading set by weight. Often the content needs no label |
@@ -63,7 +63,7 @@ sees it.
 | "Welcome to", "Good morning", "Unlock", "Get started", "Continue" | Say what this screen is for, in Savi's voice: plain, candid, short |
 | Only the happy path | Draw empty, long, error and first-run states too |
 | Web habits: hover effects on everything, pointer cursors, selectable labels | Mac habits: arrow cursor, right-click menus, only real values selectable |
-| Fade-up on everything, or nothing moves | One moment that moves, for a reason (see `review-animations`) |
+| Fade-up on everything, or nothing moves | One moment that moves, for a reason |
 | Shadows on cards inside a window | Depth from tone; floating panels use the system material |
 
 ## 4. Craft details worth the time

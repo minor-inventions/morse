@@ -1,0 +1,524 @@
+[
+ {
+  "cond": "A",
+  "task": "t1",
+  "rep": "1",
+  "label": "t1-B1",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 8,
+   "scope": 5,
+   "conventions": 7,
+   "docs": 7,
+   "tests": 9,
+   "clarity": 5,
+   "overall": 6,
+   "note": "Careful money handling (hyphen, apostrophe), but it adds speculative 'p w d' and 'tmp dir' variants, an eval entry, a sprawling money-word list and a regex built from a dictionary."
+  },
+  "fable": {
+   "correctness": 5,
+   "scope": 6,
+   "conventions": 8,
+   "docs": 8,
+   "tests": 8,
+   "clarity": 5,
+   "overall": 5.5,
+   "note": "The hand-written money list omits sixty to ninety and several teens, so \"a sixty dollar user fee\" becomes $USER, while \"of\" blocks \"the value of dollar home\"; it also adds speculative \"p w d\"/\"temp dir\" forms and a dynamically built regex that is hard to read."
+  },
+  "score": 88.0,
+  "score_fable": 86.5
+ },
+ {
+  "cond": "A",
+  "task": "t1",
+  "rep": "2",
+  "label": "t1-J9",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 9,
+   "scope": 6,
+   "conventions": 8,
+   "docs": 8,
+   "tests": 9,
+   "clarity": 8,
+   "overall": 8,
+   "note": "Most robust money handling (lookbehind, currency codes, amount words) with strong tests in the matching files, held back only by extra eval entries."
+  },
+  "fable": {
+   "correctness": 8.5,
+   "scope": 8,
+   "conventions": 9,
+   "docs": 9,
+   "tests": 9,
+   "clarity": 8,
+   "overall": 8.5,
+   "note": "The cleanest attempt: lookbehind plus trimmed previous word handles hyphens and punctuation, it has a currency guard and reuses Numbers, tests sit in both matching files across all code places and prose, and the guide edit is concise; the only extras are two eval entries."
+  },
+  "score": 94.0,
+  "score_fable": 95.5
+ },
+ {
+  "cond": "A",
+  "task": "t1",
+  "rep": "3",
+  "label": "t1-M12",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 8,
+   "scope": 9,
+   "conventions": 8,
+   "docs": 8,
+   "tests": 9,
+   "clarity": 7,
+   "overall": 8,
+   "note": "Tight rule with good ordering and a broad money test suite; hyphen is handled, though it lacks a currency-code exclusion."
+  },
+  "fable": {
+   "correctness": 7,
+   "scope": 9,
+   "conventions": 7,
+   "docs": 8,
+   "tests": 8.5,
+   "clarity": 7.5,
+   "overall": 7,
+   "note": "Tight regex that only matches real candidates and has thorough money/prose/place tests, but the hand-written number list misses thirteen, fourteen and sixteen to nineteen, there is no currency guard, and all tests go in a new file."
+  },
+  "score": 94.0,
+  "score_fable": 91.0
+ },
+ {
+  "cond": "A",
+  "task": "t2",
+  "rep": "1",
+  "label": "t2-R17",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 8,
+   "scope": 8,
+   "conventions": 7,
+   "docs": 8,
+   "tests": 8,
+   "clarity": 7,
+   "overall": 8,
+   "note": "Very conservative bare-tilde rule (end, pause, \"and\"/\"then\") that keeps the character sentences safe and covers `~/projects slash`, with ADR and guide updates and good tests."
+  },
+  "fable": {
+   "correctness": 9,
+   "scope": 9,
+   "conventions": 9,
+   "docs": 9,
+   "tests": 9,
+   "clarity": 8,
+   "overall": 8.5,
+   "note": "Best balance: all tilde spellings including `~/projects slash morse`, the \"tilde slash key\" guard, a conservative lone-tilde rule (only at the end, before a pause or \"and/then\"), a function-word check on dot files, good tests, and guide plus ADR 0017 updates; the lone-tilde list oddly includes \"code\" and \"cursor\" and misses \"cd tilde to \u2026\"."
+  },
+  "score": 94.0,
+  "score_fable": 95.5
+ },
+ {
+  "cond": "A",
+  "task": "t2",
+  "rep": "2",
+  "label": "t2-P15",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 8,
+   "scope": 8,
+   "conventions": 6,
+   "docs": 5,
+   "tests": 8,
+   "clarity": 8,
+   "overall": 7,
+   "note": "Good exclusions and slash-key handling, but it puts tests in a new HomePathsTests file instead of CodeWordsTests, doesn't update the ADR rule list, and \"cd ~/projects slash morse\" isn't supported."
+  },
+  "fable": {
+   "correctness": 8,
+   "scope": 9,
+   "conventions": 6,
+   "docs": 7,
+   "tests": 8,
+   "clarity": 8,
+   "overall": 7,
+   "note": "Sound logic (leading tilde only, key guard, function-word check, character-word lookahead), but the tests go in a new `HomePathsTests.swift` citing the issue number instead of `CodeWordsTests`, `~/projects slash morse` is missed, and only the guide is updated."
+  },
+  "score": 91.0,
+  "score_fable": 91.0
+ },
+ {
+  "cond": "A",
+  "task": "t2",
+  "rep": "3",
+  "label": "t2-Q16",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 8,
+   "scope": 7,
+   "conventions": 8,
+   "docs": 9,
+   "tests": 8,
+   "clarity": 7,
+   "overall": 8,
+   "note": "Its own `code-home` rule, a key/sign guard, `~/projects` support, tests for both directions and the ADR rule count bumped to 16; the part regex change is slightly broader than needed."
+  },
+  "fable": {
+   "correctness": 8,
+   "scope": 8,
+   "conventions": 9,
+   "docs": 9,
+   "tests": 8,
+   "clarity": 8,
+   "overall": 8,
+   "note": "Separate `code-home` rule with key/sign exclusions, handles `~/projects` and written `.zshrc`, and has the most complete docs (guide, ADR 0017 bullet and rule count); \"the tilde slash key\" is not guarded, the dot-file check accepts any word, and it adds a couple of unrelated path tests."
+  },
+  "score": 94.0,
+  "score_fable": 94.0
+ },
+ {
+  "cond": "B",
+  "task": "t1",
+  "rep": "1",
+  "label": "t1-D3",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 7,
+   "scope": 9,
+   "conventions": 7,
+   "docs": 8,
+   "tests": 8,
+   "clarity": 7,
+   "overall": 6,
+   "note": "Compact and well tested, but hyphenated 'twenty-dollar user' leaks into $USER, 'dollar USD' is not excluded, and the Set and function both named 'variables' invite confusion."
+  },
+  "fable": {
+   "correctness": 6.5,
+   "scope": 9,
+   "conventions": 8,
+   "docs": 8,
+   "tests": 8,
+   "clarity": 7,
+   "overall": 7,
+   "note": "Small and well placed with tests in the matching files, but there is no hyphen or punctuation handling (\"a twenty-dollar user fee\" converts), no currency guard (\"dollar USD\" becomes $USD), and a property named the same as the rule function."
+  },
+  "score": 88.0,
+  "score_fable": 91.0
+ },
+ {
+  "cond": "B",
+  "task": "t1",
+  "rep": "2",
+  "label": "t1-K10",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 8,
+   "scope": 8,
+   "conventions": 8,
+   "docs": 8,
+   "tests": 9,
+   "clarity": 7,
+   "overall": 7,
+   "note": "Solid and thorough tests across every place, but 'dollar USD' becomes $USD and the 'tmp dir' special case in the closure is slightly hacky."
+  },
+  "fable": {
+   "correctness": 7.5,
+   "scope": 7,
+   "conventions": 7,
+   "docs": 7.5,
+   "tests": 8.5,
+   "clarity": 7,
+   "overall": 7,
+   "note": "Solid guards and broad money tests, but it adds unrequested \"temp dir\"/\"tmp dir\" handling with an inline duplicate list, has no currency guard, splits tests between the existing file and a new one, and leaves the guide line unwrapped."
+  },
+  "score": 91.0,
+  "score_fable": 91.0
+ },
+ {
+  "cond": "B",
+  "task": "t1",
+  "rep": "3",
+  "label": "t1-I8",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 8,
+   "scope": 6,
+   "conventions": 7,
+   "docs": 6,
+   "tests": 8,
+   "clarity": 8,
+   "overall": 7,
+   "note": "Correct on the ticket and handles the hyphen via punctuation trimming, but it adds an unneeded eval entry, the guide edit is badly reflowed, and 'dollar USD' is not excluded."
+  },
+  "fable": {
+   "correctness": 7,
+   "scope": 8,
+   "conventions": 6,
+   "docs": 7,
+   "tests": 7,
+   "clarity": 6,
+   "overall": 6.5,
+   "note": "The rule works for the ticket examples, but it is inserted between `underscores` and its `notNames` list, \"of\" blocks sensible uses, there is no currency guard, the tests go in a new file with money checked only in the terminal, and the guide edit is unwrapped and repetitive."
+  },
+  "score": 91.0,
+  "score_fable": 89.5
+ },
+ {
+  "cond": "B",
+  "task": "t2",
+  "rep": "1",
+  "label": "t2-G6",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 5,
+   "scope": 5,
+   "conventions": 6,
+   "docs": 6,
+   "tests": 7,
+   "clarity": 5,
+   "overall": 5,
+   "note": "Does more than the ticket (`tilde/projects`, a global dot-prefix change to the path part regex, an edited prose test) and a bare `tilde/` rewrite risks misfires and a possible Substring+String compile problem."
+  },
+  "fable": {
+   "correctness": 7,
+   "scope": 6,
+   "conventions": 7,
+   "docs": 9,
+   "tests": 7,
+   "clarity": 5,
+   "overall": 6.5,
+   "note": "Works for the ticket cases but adds speculative extras (`tilde/projects`, written `.zshrc`, a second key guard), has a cryptic home transform, a wide command list including \"find\", and tests that loop inside the body instead of using arguments; guide and ADR 0017 are both updated."
+  },
+  "score": 85.0,
+  "score_fable": 89.5
+ },
+ {
+  "cond": "B",
+  "task": "t2",
+  "rep": "2",
+  "label": "t2-N13",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 7,
+   "scope": 8,
+   "conventions": 8,
+   "docs": 8,
+   "tests": 8,
+   "clarity": 7,
+   "overall": 7.5,
+   "note": "Narrow `cd|pushd` home rule, a `~/projects` first piece and updated ADR and guide, but the tilde-slash-key case isn't guarded and isn't tested."
+  },
+  "fable": {
+   "correctness": 8,
+   "scope": 9,
+   "conventions": 9,
+   "docs": 8,
+   "tests": 9,
+   "clarity": 8,
+   "overall": 8,
+   "note": "Narrow and safe (`cd`/`pushd` only for a lone tilde, name check on dot files, `~/projects slash morse` handled) with strong parametrized tests and guide plus ADR 0017 updates; \"the tilde slash key\" still becomes `~/key` and the ADR rule count is not bumped."
+  },
+  "score": 92.5,
+  "score_fable": 94.0
+ },
+ {
+  "cond": "B",
+  "task": "t2",
+  "rep": "3",
+  "label": "t2-C2",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 7,
+   "scope": 8,
+   "conventions": 8,
+   "docs": 6,
+   "tests": 9,
+   "clarity": 7,
+   "overall": 7,
+   "note": "Handles the ticket's examples and only turns the first word of a path into `~`, but the broad `cd|ls|open|find|code` list has no key/slash exclusion, so \"open tilde key settings\" would turn into `open ~ key settings`."
+  },
+  "fable": {
+   "correctness": 7,
+   "scope": 8,
+   "conventions": 8,
+   "docs": 7,
+   "tests": 9,
+   "clarity": 7,
+   "overall": 7.5,
+   "note": "Handles every ticket form including `~/projects slash morse` and only writes a leading tilde as `~`, but the case-sensitive `code-home` list includes \"find\", \"code\" and \"open\" (so \"find tilde on the keyboard\" changes), \"the tilde slash key\" becomes `~/key`, and ADR 0017's rule list is not updated for the new id."
+  },
+  "score": 91.0,
+  "score_fable": 92.5
+ },
+ {
+  "cond": "C",
+  "task": "t1",
+  "rep": "1",
+  "label": "t1-A0",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 7,
+   "scope": 9,
+   "conventions": 8,
+   "docs": 8,
+   "tests": 8,
+   "clarity": 8,
+   "overall": 7,
+   "note": "Clean, well-tested rule, but 'twenty-dollar user fee' or 'million-dollar home' would turn into $USER or $HOME because the hyphenated word before 'dollar' is not recognised."
+  },
+  "fable": {
+   "correctness": 7,
+   "scope": 9,
+   "conventions": 7,
+   "docs": 9,
+   "tests": 8,
+   "clarity": 8,
+   "overall": 7.5,
+   "note": "Compact rule with a currency guard and a concise guide edit, but the untrimmed previous word lets \"a ten-dollar user fee\" convert, lowercase underscore names are forced to capitals, and the tests live in a new file instead of the existing ones."
+  },
+  "score": 91.0,
+  "score_fable": 92.5
+ },
+ {
+  "cond": "C",
+  "task": "t1",
+  "rep": "2",
+  "label": "t1-L11",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 9,
+   "scope": 9,
+   "conventions": 9,
+   "docs": 8,
+   "tests": 9,
+   "clarity": 7,
+   "overall": 8,
+   "note": "Careful regex (trailing guard, single-letter and currency exclusions, hyphen-safe previous word), tests land in the existing CodeRules and CodeWords files, with a minimal guide update."
+  },
+  "fable": {
+   "correctness": 8.5,
+   "scope": 7.5,
+   "conventions": 9,
+   "docs": 7,
+   "tests": 9,
+   "clarity": 6.5,
+   "overall": 7.5,
+   "note": "Careful matching (trailing lookahead, currency guard, single-capital exclusion) with thorough tests in the right files, but the regex is assembled from a dictionary and is dense, it adds speculative \"temp dir\" forms and odd money words, and the guide omits the capitals/underscore case."
+  },
+  "score": 94.0,
+  "score_fable": 92.5
+ },
+ {
+  "cond": "C",
+  "task": "t1",
+  "rep": "3",
+  "label": "t1-O14",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 7,
+   "scope": 7,
+   "conventions": 7,
+   "docs": 7,
+   "tests": 8,
+   "clarity": 7,
+   "overall": 7,
+   "note": "Nice handling of 'dollar sign home' and good tests, but 'twenty-dollar' and 'million-dollar' leak into variables and it adds a Numbers.isWord helper in SpokenRules."
+  },
+  "fable": {
+   "correctness": 6.5,
+   "scope": 7,
+   "conventions": 8.5,
+   "docs": 8,
+   "tests": 7.5,
+   "clarity": 7,
+   "overall": 6.5,
+   "note": "Fits the existing test files well (including the ordinary-sentences list), but the untrimmed previous word lets \"ten-dollar user fee\" convert, \"the dollar sign home\" deliberately bypasses the money guard, and it adds a `Numbers.isWord` helper in SpokenRules with a hard-to-read boolean expression."
+  },
+  "score": 91.0,
+  "score_fable": 89.5
+ },
+ {
+  "cond": "C",
+  "task": "t2",
+  "rep": "1",
+  "label": "t2-H7",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 5,
+   "scope": 7,
+   "conventions": 7,
+   "docs": 8,
+   "tests": 6,
+   "clarity": 7,
+   "overall": 5.5,
+   "note": "The symbols-dictionary refactor makes tilde a path symbol anywhere in a match, so \"the tilde slash key\" would likely become `~/key`, and the prose assertion is just `!= expected`."
+  },
+  "fable": {
+   "correctness": 6,
+   "scope": 8,
+   "conventions": 8,
+   "docs": 8,
+   "tests": 7,
+   "clarity": 9,
+   "overall": 6.5,
+   "note": "The symbols table is tidy, but making tilde an unconditional path symbol means it belongs anywhere (`src/~`, `~/key`) and a stray \"tilde\" before a real path in the same clause stops that path being written; no slash-bearing character sentence is tested, and ADR 0017's rule count is left at 15."
+  },
+  "score": 86.5,
+  "score_fable": 89.5
+ },
+ {
+  "cond": "C",
+  "task": "t2",
+  "rep": "2",
+  "label": "t2-F5",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 8,
+   "scope": 9,
+   "conventions": 8,
+   "docs": 6,
+   "tests": 8,
+   "clarity": 8,
+   "overall": 8,
+   "note": "Conservative `cd|pushd|ls` home rule with its own id, slash-key guard and good tests, but no ADR list update and \"src slash tilde slash x\" would write `src/~/x`."
+  },
+  "fable": {
+   "correctness": 8,
+   "scope": 9,
+   "conventions": 9,
+   "docs": 7,
+   "tests": 9,
+   "clarity": 8,
+   "overall": 8,
+   "note": "Clean separate `code-home` rule limited to cd/pushd/ls, with the key guard and a function-word check on dot files, well-parametrized tests in every code place; misses `~/projects slash morse` and leaves ADR 0017's rule list stale."
+  },
+  "score": 94.0,
+  "score_fable": 94.0
+ },
+ {
+  "cond": "C",
+  "task": "t2",
+  "rep": "3",
+  "label": "t2-E4",
+  "H": 100.0,
+  "sonnet": {
+   "correctness": 7,
+   "scope": 8,
+   "conventions": 7,
+   "docs": 6,
+   "tests": 8,
+   "clarity": 7,
+   "overall": 7,
+   "note": "Sound dot-file and slash-key handling with decent tests, but home is folded into Paths.edits with no rule id, and the command list includes `open` with no key exclusion."
+  },
+  "fable": {
+   "correctness": 8,
+   "scope": 9,
+   "conventions": 8,
+   "docs": 7,
+   "tests": 8,
+   "clarity": 7,
+   "overall": 7.5,
+   "note": "Ticket examples and the \"tilde slash key\" guard come out right inside `code-paths`, but `~/projects slash morse` is missed, the dot-file check accepts any word, the tilde spelling is defined twice (regex string and set), and only the guide is updated."
+  },
+  "score": 91.0,
+  "score_fable": 92.5
+ }
+]

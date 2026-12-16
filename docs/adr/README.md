@@ -4,7 +4,7 @@ One file per decision, numbered, in this folder. An ADR records a choice that wo
 expensive to undo or that a future session could undo by accident without knowing why it
 was made. Accepted ADRs are binding: if a change you're making contradicts one, stop and
 propose a new ADR instead of working around it. The research behind these rules, with
-sources, is in [`docs/research/adr-practice.md`](../research/adr-practice.md).
+sources, is in [`docs/research/adr-practice.md`](https://github.com/minor-inventions/morse/blob/e83d904/docs/research/adr-practice.md).
 
 `scripts/adr-check.sh` (part of `just check`) holds the format, the links and the index
 below to these rules. `scripts/adr-new.sh "<decision>"` starts a new one.
@@ -14,7 +14,7 @@ below to these rules. `scripts/adr-new.sh "<decision>"` starts a new one.
 Write one when a change does any of these:
 
 - **Sends something off the Mac**: a new kind of network call, a new host, or more data in
-  an existing call (`just network-guard` fails without an ADR change).
+  an existing call (`scripts/network-guard.sh` fails without an ADR change).
 - **Changes privacy or storage**: what's kept on disk, for how long, where, what gets logged,
   what the clipboard holds.
 - **Adds a dependency**: a Swift package, a vendored binary, a model download, a system
@@ -22,8 +22,7 @@ Write one when a change does any of these:
 - **Asks for a new permission or entitlement**: Microphone, Accessibility, Screen Recording,
   Input Monitoring, sandbox or hardened-runtime exceptions.
 - **Picks or replaces an engine**: a speech engine, a cleanup provider kind, a voice. (A new
-  provider under ADR 0008's rules or a vendor under ADR 0012 is a row in that ADR, through
-  the `add-cleanup-provider` and `add-speech-engine` skills.)
+  provider under ADR 0008's rules or a vendor under ADR 0012 is a row in that ADR.)
 - **Moves a module boundary**: a new MorseKit target, what may import what, a protocol
   engines plug into.
 - **Changes how releases or updates work**: signing, notarization, the update feed, what a
@@ -218,11 +217,13 @@ it by hand; `just check` fails if it's out of date.
 | [0070](0070-the-morse-app-icon-uses-the-control-companion.md) | The Morse app icon uses the Control companion | Superseded by 0072; replaces 0011; extends 0061, 0066 | 2026-12-15 | ui, brand |
 | [0071](0071-cua-delivers-control-actions.md) | Cua delivers Control actions and Morse checks the target | Proposed; extends 0069 | 2026-12-15 | pipeline, permissions, dependencies, privacy, ui |
 | [0072](0072-morse-uses-the-companion-across-its-icons.md) | Morse uses the companion across its icons | Superseded by 0075; replaces 0066, 0070; extends 0031, 0061; extended by 0074 | 2026-12-15 | ui, brand |
-| [0073](0073-betas-and-checks-build-on-github-s-free-macs-now.md) | Betas and checks build on GitHub's free Macs now that Morse is public | Accepted; replaces 0067; extends 0059, 0068, 0048; extended by 0076, 0079 | 2026-12-15 | release, process |
+| [0073](0073-betas-and-checks-build-on-github-s-free-macs-now.md) | Betas and checks build on GitHub's free Macs now that Morse is public | Accepted; replaces 0067; extends 0059, 0068, 0048; extended by 0076, 0079, 0080 | 2026-12-15 | release, process |
 | [0074](0074-one-glass-morse-window-for-history-and-settings.md) | One glass Morse window for history and settings | Accepted; replaces 0066; extends 0061, 0072; extended by 0078; "Savi approved Settings in the main window and chose More glass after comparing both finishes on 2026-12-15." | 2026-12-15 | ui, brand, storage |
 | [0075](0075-the-companion-stays-beside-the-voice-cues.md) | The companion stays beside the voice cues | Proposed; replaces 0072; extends 0031, 0061 | 2026-12-15 | ui, brand |
 | [0076](0076-app-timers-take-a-sleeper-so-tests-move-time-by.md) | App timers take a Sleeper so tests move time by hand | Accepted; extends 0073 | 2026-12-15 | process, performance |
 | [0077](0077-choose-models-by-task-and-clean-text-with-a-chat.md) | Choose models by task and clean text with a ChatGPT plan or on this Mac | Proposed; extends 0003, 0008, 0009, 0014, 0052, 0061 | 2026-12-15 | ui, cleanup, privacy, storage, network, dependencies |
 | [0078](0078-use-allo-throughout-morse.md) | Use Allo throughout Morse | Accepted; replaces 0061; extends 0074; "Savi chose Allo throughout Morse after comparing native Mac captures with SF Pro and with Allo on headings alone. All token, shared component, motion and guard rules from ADR 0061 remain binding." | 2026-12-15 | ui, brand, dependencies |
-| [0079](0079-without-savi-s-signing-identity-the-pre-push-hoo.md) | Without Savi's signing identity the pre-push hook runs the unsigned check | Accepted; extends 0073 | 2026-12-15 | release, process |
+| [0079](0079-without-savi-s-signing-identity-the-pre-push-hoo.md) | Without Savi's signing identity the pre-push hook runs the unsigned check | Superseded by 0080; extends 0073 | 2026-12-15 | release, process |
+| [0080](0080-pull-requests-are-checked-on-ci-only-in-parallel.md) | Pull requests are checked on CI only, in parallel jobs | Accepted; replaces 0079; extends 0073 | 2026-12-15 | process, release |
+| [0081](0081-agents-get-a-short-root-file-rules-live-in-check.md) | Agents get a short root file, rules live in checks, and skills are commands | Accepted | 2026-12-15 | process |
 <!-- adr-index:end -->

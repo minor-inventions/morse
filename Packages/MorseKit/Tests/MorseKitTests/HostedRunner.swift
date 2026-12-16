@@ -5,7 +5,7 @@ import Testing
 /// They're virtual Macs: on their paravirtual GPU, Vision's `.accurate` text recognition
 /// (the locator's) fails with `nilError` while `.fast` works (checked on PR #197), and
 /// they're slower than any Mac Morse runs on. Tests that need a real Mac carry `.needsRealMac(…)`; they skip on those
-/// runners and still run everywhere else, including the pre-push hook's signed check.
+/// runners and run in `just test` on a Mac.
 /// `scripts/check.sh` lists what skipped.
 enum HostedRunner {
     static let isActive =

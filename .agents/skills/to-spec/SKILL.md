@@ -1,6 +1,7 @@
 ---
 name: to-spec
 description: Turn an agreed feature (usually after grill-me) into a spec published as a GitHub issue on minor-inventions/morse, with a "Done when" section. Use when Savi says "write it up", "spec this", "make an issue", or a grill-me session just finished.
+disable-model-invocation: true
 ---
 
 # To spec

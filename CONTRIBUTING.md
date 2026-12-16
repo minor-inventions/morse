@@ -13,23 +13,22 @@ You need macOS 15 or later on Apple Silicon, Xcode 27.1 or later, and
 `brew install xcodegen just`. Then:
 
 ```bash
-just setup
 just run
 ```
 
-`just setup` turns on a pre-push hook that runs `just check`, which must pass before a PR.
+Push your branch and open a pull request: GitHub runs the checks on it
+(`.github/workflows/checks.yml`), and GitHub merges it only once they pass. Unless you have write
+access, each run waits until a maintainer approves it. `just test` runs the unit tests
+locally in seconds; `just check --unsigned` runs everything CI runs.
 The project signs with the maintainer's Apple Development team, so set `DEVELOPMENT_TEAM` in
-`project.yml` to your own, or run `just setup --unsigned` so the hook runs
-`just check --unsigned`, a compile-only app build.
-GitHub runs the same unsigned check on every pull request (`.github/workflows/checks.yml`).
-Unless you have write access, each run waits until a maintainer approves it.
+`project.yml` to your own to run the app.
 [docs/development.md](docs/development.md) has the rest of the setup and every recipe.
 
 Commit with your GitHub `noreply` address so your personal email stays out of the public
 history: `git config user.email "ID+USERNAME@users.noreply.github.com"` in your clone (your
 address is under GitHub → Settings → Emails).
 
-Read [AGENTS.md](AGENTS.md) before changing code. It has the layout and the rules, and three
+Read [AGENTS.md](AGENTS.md) before changing code: it has the judgment calls no check makes, and three
 of them catch most first PRs:
 
 - **Decisions are binding.** Accepted records in [docs/adr/](docs/adr/README.md) say how

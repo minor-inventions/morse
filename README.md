@@ -161,7 +161,7 @@ Morse goes online for these, and nothing else:
 
 The full list, with what each call sends, is in [the guide](docs/guide.md#privacy). Every
 network call has a decision record in [docs/adr](docs/adr/README.md), and
-`just network-guard` fails a change that adds a call without one. What Morse defends against is
+`scripts/network-guard.sh` (part of `just check`) fails a change that adds a call without one. What Morse defends against is
 in [the threat model](docs/security/threat-model.md).
 
 ## Develop
@@ -176,10 +176,9 @@ xcodebuild -downloadComponent MetalToolchain
 Then, from a clone:
 
 ```bash
-just setup   # once: every git push runs `just check` first
 just run     # build a signed Debug app and launch it
 just test    # unit tests, a few seconds, no permissions needed
-just check   # everything a PR must pass
+just check   # everything GitHub checks on a pull request
 ```
 
 The project signs with Savi's Apple Development team by default. To run your own build, set

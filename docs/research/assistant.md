@@ -6,7 +6,7 @@ mock window Morse rendered offscreen with real AppKit controls, so every element
 position is known. Vendor pages, docs and repos were read the same day; anything that
 couldn't be confirmed on a primary source is marked **(unverified)**. The detailed notes
 behind each section, with every link, are in
-[`research/assistant/notes/`](../../research/assistant/notes/); the scripts that produced
+[`research/assistant/notes/`](https://github.com/minor-inventions/morse/tree/e83d904/research/assistant/notes); the scripts that produced
 the numbers are in [`research/assistant/`](../../research/assistant/README.md).
 
 Proposed decisions: [ADR 0023](../adr/0023-the-assistant-is-a-chain-of-replaceable-stages-i.md)
@@ -47,7 +47,7 @@ Proposed decisions: [ADR 0023](../adr/0023-the-assistant-is-a-chain-of-replaceab
   (open weights, and already runnable through FluidAudio, a Morse dependency) in 179 ms
   for a whole sentence, at 36× real time.
 - **Drawing is feasible with no permission.** The prototype in
-  [`research/assistant/overlay/`](../../research/assistant/overlay/) draws circles,
+  [`research/assistant/overlay/`](https://github.com/minor-inventions/morse/tree/e83d904/research/assistant/overlay) draws circles,
   arrows, highlights and a whiteboard diagram from an answer with marks written inline.
 - **Proposed shape**: five stages behind Swift protocols (route, see, think, speak, draw),
   with the model's answer as one text stream carrying inline marks, and three phases: v1
@@ -80,11 +80,11 @@ The mock screen is easier than a real one: large, clean controls, light mode, no
 overlapping windows. 8 of 8 there says the 4B model can point, not that it will hit 8 of 8
 on Savi's screens.
 
-![The mock screen with Morse's marks: a highlighted line, a circled popup, an arrow to Export](../../research/assistant/overlay/examples/screen.png)
+![The mock screen with Morse's marks: a highlighted line, a circled popup, an arrow to Export](https://github.com/minor-inventions/morse/blob/e83d904/research/assistant/overlay/examples/screen.png?raw=true)
 
 ## 1. Prior art
 
-Detailed notes: [`notes/prior-art.md`](../../research/assistant/notes/prior-art.md).
+Detailed notes: [`notes/prior-art.md`](https://github.com/minor-inventions/morse/blob/e83d904/research/assistant/notes/prior-art.md).
 
 | Product | How it sees | Draws on the screen? | What people liked, and didn't |
 |---|---|---|---|
@@ -113,7 +113,7 @@ What makes drawing feel right, from those products and the research they cite:
 ## 2. Dictation, command or question
 
 Detailed notes, with 42 labelled examples:
-[`notes/intent.md`](../../research/assistant/notes/intent.md).
+[`notes/intent.md`](https://github.com/minor-inventions/morse/blob/e83d904/research/assistant/notes/intent.md).
 
 How products separate them:
 
@@ -153,7 +153,7 @@ shortcut is the way.
 
 ## 3. Seeing the screen
 
-Detailed notes: [`notes/screen-and-overlay.md`](../../research/assistant/notes/screen-and-overlay.md).
+Detailed notes: [`notes/screen-and-overlay.md`](https://github.com/minor-inventions/morse/blob/e83d904/research/assistant/notes/screen-and-overlay.md).
 
 **What Morse already reads** (all through Accessibility, which it holds for pasting):
 whether the focused field is a password field (`FocusedField`), the text around the cursor
@@ -202,7 +202,7 @@ the mark and pill.
 
 ## 4. The brain
 
-Detailed notes, with prices and every source: [`notes/brain.md`](../../research/assistant/notes/brain.md).
+Detailed notes, with prices and every source: [`notes/brain.md`](https://github.com/minor-inventions/morse/blob/e83d904/research/assistant/notes/brain.md).
 Prices are list prices read on 2026-12-08; "per question" is one 1500 × 1000 screenshot,
 about 500 tokens of instructions and question, and 250 tokens out (a 100-word answer with
 marks), with reasoning off or minimal. Morse's arithmetic, not measured bills.
@@ -252,7 +252,7 @@ suggested.
 
 ## 5. Speaking
 
-Detailed notes: [`notes/speech-out.md`](../../research/assistant/notes/speech-out.md).
+Detailed notes: [`notes/speech-out.md`](https://github.com/minor-inventions/morse/blob/e83d904/research/assistant/notes/speech-out.md).
 
 | Option | Where | First audio | Speed | Word timings | License / cost |
 |---|---|---|---|---|---|
@@ -294,7 +294,7 @@ Kokoro through FluidAudio recommended, with Apple's voice while it downloads.
 
 ## 6. Drawing on the screen
 
-**The overlay** ([prototype](../../research/assistant/overlay/main.swift)): one borderless
+**The overlay** ([prototype](https://github.com/minor-inventions/morse/blob/e83d904/research/assistant/overlay/main.swift)): one borderless
 `NSPanel` per display, `.nonactivatingPanel`, clear background, `ignoresMouseEvents`,
 level `.screenSaver`, collection behaviour `.canJoinAllSpaces`, `.fullScreenAuxiliary`,
 `.stationary`, `.ignoresCycle` (Apple's developer support confirmed this setup over
@@ -328,7 +328,7 @@ labels away from marks already drawn, and drops anything that doesn't parse. The
 is laid out by Morse (layers left to right, by order of links), so the model never places
 boxes and diagrams can't overlap themselves.
 
-![A whiteboard sketch of how a language model works, drawn over the mock screen](../../research/assistant/overlay/examples/board.png)
+![A whiteboard sketch of how a language model works, drawn over the mock screen](https://github.com/minor-inventions/morse/blob/e83d904/research/assistant/overlay/examples/board.png?raw=true)
 
 **Motion** follows the motion skills (`animate`, `review-animations`): strokes ease out in
 under 450 ms (a pen stroke is longer than a UI transition, so it gets the upper end),

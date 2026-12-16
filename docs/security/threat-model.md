@@ -385,7 +385,7 @@ Checks can prevent the next request but cannot recall one already sent.
 
 ## 9. Dependencies and supply chain
 
-Four packages: **FluidAudio** (speech, `MorseSpeech` only, checked by `just guards`),
+Four packages: **FluidAudio** (speech, `MorseSpeech` only, checked by `scripts/guards.sh`),
 **mlx-audio-swift** with **mlx-swift** (Cohere Nano on the GPU, `MorseSpeech` only, ADR 0030),
 **Sparkle** (updates, the app only) and **KeyboardShortcuts** (hotkeys and the recorder,
 the app only). All are pinned to exact commits in
@@ -408,12 +408,12 @@ manifest.
   support shipped the day Morse pinned it (0.2.2), and it brings swift-transformers,
   swift-huggingface (a Hugging Face client), zstd and others into the app: twelve new packages in
   all. Morse loads Nano from a folder it checked itself (`fromModelDirectory`), never through
-  their download code, and `just guards` keeps every one of their modules out of anything but
+  their download code, and `scripts/guards.sh` keeps every one of their modules out of anything but
   `MorseSpeech`. Their network code is still linked in. mlx-audio prints a transcript only
   when asked to (`verbose`), which Morse never does. Likelihood low, impact high, as for
   FluidAudio; the same mitigation (exact pins, a PR that measures again to move them).
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
-- **Build checks.** The pre-push hook runs locally. The beta job on the runner Mac rebuilds from
+- **Build checks.** GitHub runs the checks on every pull request (ADR 0080). The beta job rebuilds from
   the `main` commit it was asked for but does not independently verify what ran before the push.
 
 ## 10. The release Mac and its keys
@@ -438,7 +438,7 @@ a trap, and a separate publish step. The repository is public: anyone can open a
 request, and a workflow it adds runs only after a maintainer approves it for any outside
 contributor, without the secrets either way. Pull request checks (`checks.yml`) get no
 secrets and a read-only token. No workflow may use a self-hosted runner, which a fork's
-workflow could otherwise reach; `just guards` fails any that asks for one. Betas build only when someone
+workflow could otherwise reach; `scripts/guards.sh` fails any that asks for one. Betas build only when someone
 starts a run on `main` (ADR 0068): anyone with write access, agents included, can, but only
 of what `main` already holds, which takes changes only through reviewed pull requests.
 
@@ -635,7 +635,7 @@ you turned on.*
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | The wake word, off by default and behind a test switch, keeps the mic open while on: before the phrase, only a 3 s rolling buffer in memory, nothing saved or sent (ADR 0020). A woken dictation starts 1.5 s back, so if the phrase is misheard, up to about a second said just before it can reach the text. A false wake pastes what's said after it, like a stray tap |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `just network-guard` and `just guards` | Assistant questions go to the chosen brain (ADR 0026). Model discovery, ChatGPT sign-in in local builds and plan cleanup use the selected connection (proposed ADRs 0052 and 0077). Installed agents make their own connections (proposed ADRs 0053 and 0054). Optional cloud speech sends sentences to Fish Audio (ADR 0033). With actions enabled, web search can send a query to Exa (ADR 0043). |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain (ADR 0026). Model discovery, ChatGPT sign-in in local builds and plan cleanup use the selected connection (proposed ADRs 0052 and 0077). Installed agents make their own connections (proposed ADRs 0053 and 0054). Optional cloud speech sends sentences to Fish Audio (ADR 0033). With actions enabled, web search can send a query to Exa (ADR 0043). |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

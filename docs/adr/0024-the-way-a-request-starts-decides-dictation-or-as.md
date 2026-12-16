@@ -7,7 +7,7 @@ area: [pipeline, privacy, ui]
 supersedes: []
 extends: [0018]
 related: [0005, 0013, 0023]
-code: [Packages/MorseKit/Sources/MorsePipeline/Route.swift, Packages/MorseKit/Sources/MorseContext/FocusedField.swift, App/KeyMonitor.swift, docs/research/assistant.md, research/assistant/notes/intent.md]
+code: [Packages/MorseKit/Sources/MorsePipeline/Route.swift, Packages/MorseKit/Sources/MorseContext/FocusedField.swift, App/KeyMonitor.swift, docs/research/assistant.md]
 note: "Savi, 2026-12-09: all three calls as recommended (⌥⇧Space and \"<wake phrase>, ask …\"; nothing focused means the assistant for woken requests; no guessing model). Built in v1, except the fix phrases and the shorter end-of-question pause."
 ---
 

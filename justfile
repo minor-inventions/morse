@@ -15,24 +15,9 @@ debug_build := "xcodebuild -project Morse.xcodeproj -scheme Morse -configuration
 default:
     @just --list
 
-# Once per clone: run `just check` before every push (.githooks/pre-push). Covers every
-# worktree of the clone, since they share one git config.
-# `just setup --unsigned` on a clone without Savi's Apple Development identity: the hook
-# then runs `just check --unsigned` (ADR 0079). A plain `just setup` goes back to signed.
-setup *flags:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    git config core.hooksPath .githooks
-    case "{{flags}}" in
-        "") git config --unset morse.unsignedPush || true; check="just check" ;;
-        --unsigned) git config morse.unsignedPush true; check="just check --unsigned" ;;
-        *) echo "setup: unknown option {{flags}} (options: --unsigned)" >&2; exit 2 ;;
-    esac
-    echo "pre-push hook on: every git push runs $check first (on your check host if you set one up: just check-host-setup)."
-
-# Once per Mac: run `just check` on another Mac of yours over SSH, so this one stays usable.
-# Checks the host has what a check needs and prints what to fix; `off` stops using one.
-# docs/check-host.md
+# Once per Mac: build and run the app on another Mac of yours over SSH (`run`, `install`,
+# `snapshots`, `live-test`), so this one stays usable. Checks the host has what it needs and
+# prints what to fix; `off` stops using one. docs/check-host.md
 check-host-setup host:
     scripts/check-host-setup.sh {{host}}
 
@@ -212,13 +197,12 @@ cleanup-timing test="beforeAfter":
 assistant-timing test="":
     cd Packages/MorseKit && MORSE_LIVE_ASSISTANT=1 swift test {{spm}} --filter "{{ if test == "pictures" { "LivePictureSizeTests" } else if test == "" { "LiveAssistantTimingTests" } else { "LiveAssistantTimingTests/" + test } }}"
 
-# Format check, no audio in git, no unrecorded network calls, the guards, tests, an app
-# build and no compiler warnings. One line per stage; a failing stage shows what failed. `--verbose`
-# prints everything. `--unsigned` skips signing for the app build. The signed check runs
-# before every push once `just setup` is done. Runs on the check host when one is set up
-# and answers, else here; `--local` always here. Here is always at background priority.
+# What CI runs on every pull request: formatting, no audio in git, the network guard, the
+# ADRs, the guards, tests, a signed app build and no compiler warnings. Name stages to run
+# only those (`static`, `tests`, `build`). `--unsigned` skips signing; `--verbose` prints
+# everything. At background priority, so the Mac stays usable.
 check *args:
-    @scripts/check-dispatch.sh {{args}}
+    @taskpolicy -b scripts/check.sh {{args}}
 
 # Catch a new failure in a throwaway Swift project, then verify the fix. No provider calls.
 checkout-demo:
@@ -228,18 +212,6 @@ checkout-demo:
 # in <folder>. `--looks` writes the look options as PNGs instead. No permission needed.
 marks-film folder *args:
     scripts/marks-film.sh {{folder}} {{args}}
-
-# Fail if the change adds a URL or network API in App/ or Packages/ without touching
-# docs/adr/. Compares with origin/main. Escape: end the line with `// network-ok: <why>`.
-# Runs origin/main's copy of the script; `scripts/network-guard.sh` runs yours.
-network-guard *args:
-    scripts/from-main.sh scripts/network-guard.sh {{args}}
-
-# The AGENTS.md rules that can be read off the code: no vendor SDK in App/, FluidAudio only
-# in MorseSpeech, network APIs only in MorseModels, a reason on every @unchecked Sendable.
-# Runs origin/main's copy of scripts/guards.sh (falls back to yours until it's on main).
-guards:
-    scripts/from-main.sh scripts/guards.sh
 
 # Score dictation on the test set: code words right, word accuracy, speed.
 # Downloads ~400 MB once. `just eval --all` prints every prompt.
@@ -287,21 +259,6 @@ record-evals *args:
 # and how the turns ended. Timings only. `--all` for every turn kept.
 turn-times *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet morse-turns {{args}}
-
-# Fail if git tracks any audio file. Recordings of people never go in the repo.
-no-audio:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tracked=$(git ls-files | grep -iE '\.(wav|m4a|caf|aiff?|aifc|mp3|aac|flac|ogg|oga|opus|amr)$' || true)
-    if [ -n "$tracked" ]; then
-        echo "Audio files are tracked by git. Recordings never go in the repo; remove them with git rm --cached:"
-        echo "$tracked"
-        exit 1
-    fi
-
-# Check formatting
-lint:
-    swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
 
 # Fix formatting
 format:

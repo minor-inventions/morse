@@ -151,7 +151,7 @@ colors in `CanvasTheme` and `MarkStyle` copy `Look`'s by hand, so change both to
 
 ## The check
 
-`just guards` counts design literals per `App/` file: fixed font sizes, raw colors and named
+`scripts/guards.sh` counts design literals per `App/` file: fixed font sizes, raw colors and named
 hues, numeric corner radii, and paddings or spacings off the scale.
 `scripts/design-literals.txt` lists what each file still has; counts only go down. After a
 migration, `scripts/guards.sh --update-design` lowers them. A literal that has to stay ends

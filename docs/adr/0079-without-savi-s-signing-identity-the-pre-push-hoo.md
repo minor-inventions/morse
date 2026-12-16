@@ -1,11 +1,12 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [0080]
 date: 2026-12-15
 deciders: [coordinator]
 area: [release, process]
 extends: [0073]
 related: [0015, 0059]
-code: [.githooks/pre-push, justfile]
+code: [justfile]
 ---
 
 # 79. Without Savi's signing identity the pre-push hook runs the unsigned check

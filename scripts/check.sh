@@ -1,29 +1,38 @@
 #!/usr/bin/env bash
-# `just check`: every check a change must pass, quietly.
+# check.sh [--unsigned] [--verbose] [static] [tests] [build]: the checks a change must pass.
+# With no stage named it runs all three, as `just check` does. CI runs each stage as its
+# own job, in parallel (.github/workflows/checks.yml).
 #
-# Each stage prints one line when it passes. A failing stage prints what failed (the
-# lint findings, the failing tests, the compiler errors) and where its full output is,
-# and the run ends with one summary line. Compiler warnings in our own code fail the
-# check too. `--verbose` prints everything, as the stages would on their own.
+#   static  formatting, no audio in git, the network guard, the ADRs, the guards,
+#           Package.resolved, the git hook's and the beta release script's tests
+#   tests   MorseKit's unit tests
+#   build   the app, signed with the Apple Development identity (`--unsigned`: not signed)
 #
-# The pre-push hook (.githooks/pre-push, installed by `just setup`) runs this. It
-# checks the working tree as it is, uncommitted changes included.
+# Each check prints one line when it passes. A failing one prints what failed and where its
+# full output is (`--verbose` prints everything as it runs), and the run ends with one
+# summary line. Compiler warnings in our own code fail too. It checks the working tree as it
+# is, uncommitted changes included.
 set -uo pipefail
 
 verbose=0
 build_recipe=build
+stages=()
 for arg in "$@"; do
     case "$arg" in
         -v | --verbose) verbose=1 ;;
         --unsigned) build_recipe=_build-unsigned-check ;;
-        *) echo "check: unknown option $arg (options: --unsigned, --verbose)" >&2; exit 2 ;;
+        static | tests | build) stages+=("$arg") ;;
+        *) echo "check: unknown option $arg (options: --unsigned, --verbose, static, tests, build)" >&2; exit 2 ;;
     esac
 done
+((${#stages[@]})) || stages=(static tests build)
+wants() { [[ " ${stages[*]} " == *" $1 "* ]]; }
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 logs="$root/.build/check"
 mkdir -p "$logs"
+rm -f "$logs/tests.log" "$logs/build.log"
 started=$SECONDS
 failed=()
 
@@ -33,7 +42,7 @@ strip() { sed -E $'s/\x1b\\[[0-9;]*m//g; s/\x1b\\]8;;[^\x1b]*\x1b\\\\//g'; }
 # Packages' .build/ holds third-party checkouts (MLX and others): their warnings aren't ours.
 warnings_in() { strip <"$1" | grep -E "^$root/(App|Packages)/[^:]+:[0-9]+:[0-9]+: warning:" | grep -v "/\.build/" | sed "s|^$root/||" | sort -u; }
 
-# What to show from a failing stage's log, capped so it can't flood the screen.
+# What to show from a failing check's log, capped so it can't flood the screen.
 show() { # log, [filter regex]
     local out
     if [[ -n "${2:-}" ]]; then out=$(strip <"$1" | grep -E -- "$2" | sed "s|$root/||"); else out=$(strip <"$1"); fi
@@ -80,30 +89,41 @@ tests_summary() {
 }
 
 # The ADR check's own lines: its count, and which ADRs cover the files this branch changes.
-adr_summary() { strip <"$1" | grep -v '^(This ran'; }
+adr_summary() { strip <"$1"; }
 
-lint_filter='warning|error'
-test_filter='^✘|: error:|^error:|fatal error|Fatal error'
-build_filter='error:|warning:|BUILD FAILED'
+no_audio() {
+    local tracked
+    tracked=$(git ls-files | grep -iE '\.(wav|m4a|caf|aiff?|aifc|mp3|aac|flac|ogg|oga|opus|amr)$' || true)
+    [[ -z "$tracked" ]] && return 0
+    echo "Audio files are tracked by git. Recordings never go in the repo; remove them with git rm --cached:"
+    echo "$tracked"
+    return 1
+}
 
-run lint ok "$lint_filter" \
-    swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
-run no-audio ok "" just no-audio
-run network-guard ok "" scripts/from-main.sh scripts/network-guard.sh
-run adrs adr_summary "" scripts/from-main.sh scripts/adr-check.sh
-run guards ok "" scripts/from-main.sh scripts/guards.sh
-run file-size ok "" scripts/from-main.sh scripts/file-size-ratchet.sh
-run package-resolved ok "" scripts/resolved-guard.sh
-run guardrails ok "" scripts/test-guardrails.sh
-run beta ok "" scripts/test-beta.sh
+if wants static; then
+    run lint ok 'warning|error' \
+        swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
+    run no-audio ok "" no_audio
+    run network-guard ok "" scripts/network-guard.sh
+    run adrs adr_summary "" scripts/adr-check.sh
+    run guards ok "" scripts/guards.sh
+    run package-resolved ok "" scripts/resolved-guard.sh
+    run guardrails ok "" scripts/test-guardrails.sh
+    run beta ok "" scripts/test-beta.sh
+fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
-scripts/seed-packages.sh >/dev/null
-run tests tests_summary "$test_filter" bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions'
-run build ok "$build_filter" just "$build_recipe"
+if wants tests || wants build; then scripts/seed-packages.sh >/dev/null; fi
+if wants tests; then
+    run tests tests_summary '^✘|: error:|^error:|fatal error|Fatal error' \
+        bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions'
+fi
+if wants build; then
+    run build ok 'error:|warning:|BUILD FAILED' just "$build_recipe"
+fi
 
 # On CI (GitHub's virtual Macs) some tests skip because they need a real Mac
 # (`.needsRealMac`, ADR 0073). Say which, so a skip never goes unnoticed.
-if [[ ${GITHUB_ACTIONS:-} == true || ${CI:-} == true ]]; then
+if wants tests && [[ ${GITHUB_ACTIONS:-} == true || ${CI:-} == true ]]; then
     skipped=$(strip <"$logs/tests.log" | grep -E 'skipped: "needs a real Mac' | sed -E 's/^.*Test "([^"]*)" skipped: "needs a real Mac: ([^"]*)".*$/    \1 (\2)/' | sort -u)
     if [[ -n "$skipped" ]]; then
         echo "skipped here, need a real Mac: $(printf '%s\n' "$skipped" | wc -l | tr -d ' ')"
@@ -112,17 +132,17 @@ if [[ ${GITHUB_ACTIONS:-} == true || ${CI:-} == true ]]; then
 fi
 
 # Warnings only show when a file recompiles, so a warm build may not repeat one.
-cat "$logs/tests.log" "$logs/build.log" >"$logs/all.log" 2>/dev/null
-warnings=$(warnings_in "$logs/all.log")
-if [[ -n "$warnings" ]]; then
-    count=$(printf '%s\n' "$warnings" | wc -l | tr -d ' ')
-    failed+=("warnings")
-    echo "warnings FAILED: $count in our code (fix them; warnings fail the check)"
-    printf '%s\n' "$warnings" | head -20 | sed 's/^/    /'
-else
-    echo "warnings: none"
+if wants tests || wants build; then
+    warnings=$(cat "$logs/tests.log" "$logs/build.log" 2>/dev/null | warnings_in /dev/stdin)
+    if [[ -n "$warnings" ]]; then
+        count=$(printf '%s\n' "$warnings" | wc -l | tr -d ' ')
+        failed+=("warnings")
+        echo "warnings FAILED: $count in our code (fix them; warnings fail the check)"
+        printf '%s\n' "$warnings" | head -20 | sed 's/^/    /'
+    else
+        echo "warnings: none"
+    fi
 fi
-rm -f "$logs/all.log"
 
 elapsed=$((SECONDS - started))
 if ((${#failed[@]})); then

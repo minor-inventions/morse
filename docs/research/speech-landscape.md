@@ -367,7 +367,7 @@ No LiveKit account was used.
 
 Each cloud provider also needs, per ADR 0008/0012 style: a row in the ADR saying what's sent to
 whom, the Keychain item, the network guard touching `docs/adr/`, and a `MorseModels` home for the
-network code (`just guards`).
+network code (`scripts/guards.sh`).
 
 ## 7. Measuring the clouds: what Savi runs
 

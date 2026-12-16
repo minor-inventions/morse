@@ -7,7 +7,7 @@ area: [ui, pipeline]
 supersedes: []
 extends: [0036]
 related: [0028, 0032, 0026]
-code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseAgent/Capabilities/CanvasBrief.swift, Packages/MorseKit/Sources/MorseOverlay/PageSanitizer.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, Packages/MorseKit/Sources/MorseOverlay/BoardStyle.swift, Packages/MorseKit/Sources/morse-marks/Stills.swift, research/assistant/visuals/bench_cloud.py, research/assistant/visuals/rich-canvas.sh]
+code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseAgent/Capabilities/CanvasBrief.swift, Packages/MorseKit/Sources/MorseOverlay/PageSanitizer.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, Packages/MorseKit/Sources/MorseOverlay/BoardStyle.swift, Packages/MorseKit/Sources/morse-marks/Stills.swift]
 note: "Accepted 2026-12-10 with the docs catch-up: built (#121) and extended by ADR 0042, which Savi accepted on 2026-12-09; its brief v3 replaced the brief text. Names in the body are from before ADR 0038's registry: AssistantPrompt.cloud and AssistantPrompt.system are now AssistantPrompt.core plus each available capability's section (AssistantPrompt.instructions); AssistantPrompt.canvas is CanvasCapability.brief(page:), in MorseAgent/Capabilities/CanvasBrief.swift; Question.canvas is TurnFacts.cloud, and CanvasCapability is available only for a cloud brain, BoardCapability only for one on this Mac."
 ---
 

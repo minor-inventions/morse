@@ -43,10 +43,8 @@ public final class Duplex: AudioSource, @unchecked Sendable {
             defer {
                 if !playback.isRunning { try? input.setVoiceProcessingEnabled(false) }
             }
-            if #available(macOS 14.0, *) {
-                input.voiceProcessingOtherAudioDuckingConfiguration = .init(
-                    enableAdvancedDucking: true, duckingLevel: .default)
-            }
+            input.voiceProcessingOtherAudioDuckingConfiguration = .init(
+                enableAdvancedDucking: true, duckingLevel: .default)
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else {
                 lastFailure = "no mic"

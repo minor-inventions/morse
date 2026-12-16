@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# `just guards`: the AGENTS.md rules that can be checked by reading the code. Part of
-# `just check`, which runs origin/main's copy of this script so a branch can't loosen
-# the rules it's checked by (scripts/from-main.sh). Run `scripts/guards.sh` to try
-# changes to it.
+# Rules that can be checked by reading the code. Part of `just check` (its static stage).
 #
 # 1. App/ imports no vendor SDK. Allowed: Apple's SDK, our own Morse* modules, and the
 #    named exceptions below. Apple's own engines (Speech, CoreML, FoundationModels) count
@@ -31,8 +28,17 @@
 #    Packages/MorseKit/Tests says why it can't fail that way, in a `// timing-ok: <why>` on
 #    its line or in a comment line just above (a capped poll, an absence check, a fake's
 #    pacing).
+# 8. No Swift file is over 400 lines. Big files are where parallel sessions collide
+#    (App/AppModel.swift was 821 lines and 25 of 44 PRs touched it). Split a file by
+#    concern, or move its logic into MorseKit, where it can be tested.
+# 9. Agent instructions stay small and true (ADR 0081). AGENTS.md is at most 3,000 bytes: a
+#    rule a check can enforce goes in a check, not there. Every skill in .agents/skills is
+#    started by a person by name (`disable-model-invocation: true`), so none loads into an
+#    agent's context on its own. Every repository path written in backticks in AGENTS.md or
+#    a skill exists, and every doc under docs/ is in docs/README.md's map.
+# 10. No commit on the branch carries a `Co-Authored-By` trailer.
 #
-# Tests and Tools/ are skipped, except by rule 7. Comment lines don't count. A line that must break a rule
+# Tests and Tools/ are skipped, except by rules 7 and 8. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
 set -uo pipefail
 
@@ -92,7 +98,7 @@ while IFS= read -r hit; do
     ((allowed == 0)) && is_apple "$module" && allowed=1
     ((allowed == 1)) || bad+="$hit"$'\n'
 done < <(code_matches '^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]' ${app_files[@]+"${app_files[@]}"})
-[[ -n "$bad" ]] && fail "App/ imports a vendor SDK. AGENTS.md: \"New engines go behind the protocol; the app never imports a vendor SDK directly.\"" \
+[[ -n "$bad" ]] && fail "App/ imports a vendor SDK. Engines go behind a protocol in MorseKit; the app never imports a vendor SDK directly." \
     "use it from a MorseKit target behind SpeechToText or Cleanup, and call that from the app. A new non-engine dependency the app truly needs goes in app_allowed_vendors in scripts/guards.sh, with why." \
     "${bad%$'\n'}"
 
@@ -101,7 +107,7 @@ others=()
 while IFS= read -r f; do [[ $f == Packages/MorseKit/Sources/MorseSpeech/* ]] || others+=("$f"); done < <(swift_files App Packages/MorseKit/Sources)
 runtimes='FluidAudio|MLX[A-Za-z]*|Cmlx|HuggingFace|Hub|Transformers|Tokenizers'
 bad=$(code_matches "^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]+([a-z]+[[:space:]]+)?($runtimes)\\b" ${others[@]+"${others[@]}"})
-[[ -n "$bad" ]] && fail "a speech runtime (FluidAudio, MLX) is imported outside MorseSpeech. AGENTS.md: speech engines live in MorseSpeech, behind SpeechToText." \
+[[ -n "$bad" ]] && fail "a speech runtime (FluidAudio, MLX) is imported outside MorseSpeech. Speech engines live in MorseSpeech, behind SpeechToText." \
     "move the code into Packages/MorseKit/Sources/MorseSpeech and expose what you need through SpeechToText or a MorseSpeech type." \
     "$bad"
 
@@ -110,8 +116,8 @@ others=()
 while IFS= read -r f; do [[ $f == Packages/MorseKit/Sources/MorseModels/* ]] || others+=("$f"); done < <(swift_files App Packages/MorseKit/Sources)
 network='\bURLSession\b|\bURLRequest\b|\bNWConnection\b|\bNWListener\b|\bNWBrowser\b|\bNWPathMonitor\b|^[[:space:]]*import[[:space:]]+Network\b|\bNSURLConnection\b|\bCFSocket|\bCFStream(Create|Pair)|\bgetaddrinfo\(|\bWKWebView\b|\bURLSessionWebSocketTask\b|\bNSURLDownload\b'
 bad=$(code_matches "$network" ${others[@]+"${others[@]}"})
-[[ -n "$bad" ]] && fail "a network API outside MorseModels. AGENTS.md (Privacy): no network calls except model downloads and the providers the user chose, and those live in MorseModels." \
-    "do the request in MorseModels (through its HTTP protocol) and call that. A new kind of call also needs an ADR (just network-guard)." \
+[[ -n "$bad" ]] && fail "a network API outside MorseModels. Only model downloads and the providers the user chose go online, and those calls live in MorseModels." \
+    "do the request in MorseModels (through its HTTP protocol) and call that. A new kind of call also needs an ADR (scripts/network-guard.sh)." \
     "$bad"
 
 # 4. @unchecked Sendable without a reason
@@ -136,7 +142,7 @@ if ((${#files[@]})); then
         { line[FNR] = $0; n = FNR; name = FILENAME }
         END { flush() }' "${files[@]}")
 fi
-[[ -n "$bad" ]] && fail "@unchecked Sendable without a reason. AGENTS.md: \"No @unchecked Sendable without a comment saying why it's safe.\"" \
+[[ -n "$bad" ]] && fail "@unchecked Sendable without a reason. Every one says why it's safe." \
     "add \`// @unchecked: <why it's safe>\` (which lock or queue guards what) right below the declaration, or make the type Sendable for real." \
     "${bad%$'\n'}"
 
@@ -215,6 +221,47 @@ bad=$({ git ls-files -- 'Packages/MorseKit/Tests/*.swift'
 [[ -n "$bad" ]] && fail "a test sleeps without saying why the clock can't fail it (ADR 0076)." \
     "wait for a condition, or give the app timer a Sleeper and move a ManualClock by hand. If a sleep can't fail falsely (a capped poll, an absence check, a fake's pacing), say so: \`// timing-ok: <why>\` on its line or the line above." \
     "$bad"
+
+# 8. Swift files over 400 lines
+bad=$({ git ls-files -- '*.swift'; git ls-files --others --exclude-standard -- '*.swift'; } | sort -u |
+    while IFS= read -r f; do
+        [[ -f $f ]] || continue
+        n=$(wc -l <"$f" | tr -d ' ')
+        ((n > 400)) && echo "$f: $n lines"
+    done)
+[[ -n "$bad" ]] && fail "a Swift file is over 400 lines." \
+    "split it by concern, or move the logic into MorseKit, where it can be tested." \
+    "$bad"
+
+# 9. Agent instructions: size, human-only skills, paths that exist, the docs map
+bad=""
+size=$(wc -c <AGENTS.md | tr -d ' ')
+((size > 3000)) && bad+="AGENTS.md: $size bytes, over 3000"$'\n'
+for f in .agents/skills/*/SKILL.md; do
+    [[ -f $f ]] || continue
+    awk 'NR == 1 && $0 != "---" { exit 1 } NR > 1 && $0 == "---" { exit 1 } $0 == "disable-model-invocation: true" { found = 1; exit 0 } END { exit !found }' "$f" ||
+        bad+="$f: no disable-model-invocation: true in its frontmatter"$'\n'
+done
+while IFS= read -r hit; do
+    file=${hit%%:*} path=${hit#*:}
+    [[ -e $path || -e ${path%%[*?<]*} && $path == *[*?\<]* ]] || bad+="$file: \`$path\` doesn't exist"$'\n'
+done < <(grep -oE '`[.A-Za-z0-9_-]+/[^` ]*`' AGENTS.md .agents/skills/*/SKILL.md .agents/skills/*/references/*.md 2>/dev/null |
+    sed -E 's/`//g' | grep -E ':(App|Packages|scripts|docs|evals|research|Tools|\.agents|\.claude|\.github)/' | sed -E 's/[.,:;)]+$//')
+while IFS= read -r f; do
+    grep -qF "(${f#docs/})" docs/README.md || bad+="docs/README.md: no line for $f"$'\n'
+done < <(git ls-files 'docs/*.md' | grep -vE '^docs/(README|adr/template)\.md$|^docs/adr/[0-9]{4}-')
+[[ -n "$bad" ]] && fail "agent instructions grew, or point at something that isn't there (ADR 0081)." \
+    "put a rule that can be checked in a check, not in AGENTS.md; give a skill disable-model-invocation: true; fix or drop the stale path; add new docs to docs/README.md." \
+    "${bad%$'\n'}"
+
+# 10. Co-Authored-By trailers on the branch's commits
+if base=$(git merge-base origin/main HEAD 2>/dev/null); then
+    bad=$(git log --format='%h %s%n%b' "$base..HEAD" | grep -i '^co-authored-by:' || true)
+    [[ -n "$bad" ]] && fail "a commit carries a Co-Authored-By trailer." \
+        "reword the commit without it (git commit --amend, or git rebase for older ones)." "$bad"
+else
+    echo "guards: no origin/main to compare with, so commit trailers weren't checked (git fetch origin)"
+fi
 
 ((failures)) && exit 1
 exit 0

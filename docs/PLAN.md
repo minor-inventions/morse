@@ -14,9 +14,9 @@ stands; update it in the PR that changes it.
 - **Mac interface.** Dictation, Assistant, Dictionary and Settings share a glass window.
   Dictation and Assistant each have a shortcut editor and an on/off switch.
   Morse bundles Allo for its interface and dictations (ADRs 0074 and 0078).
-- **Week 1, the Swift rebuild:** shipped (#2). A pre-push hook runs `just check` locally
-  (`just setup`). GitHub Actions builds betas on request and runs `just check --unsigned` on
-  every pull request, on its free `xcode-27` runner (ADR 0059, 0068, 0073).
+- **Week 1, the Swift rebuild:** shipped (#2). GitHub Actions builds betas on request and
+  runs `just check --unsigned` on every pull request, as three parallel jobs on its free
+  `xcode-27` runner (ADR 0059, 0068, 0073, 0080).
 - **Week 2, talk to AI tools:** shipped. Morse knows the front app and sorts it into terminal,
   code editor, AI chat or prose (#43). It learns a project's names when Claude Code runs in
   the terminal in front (#24), when a shell prompt there sits in a git repository (ADR
@@ -41,7 +41,7 @@ stands; update it in the PR that changes it.
   during cleanup. History has app filters and a local brief preview. Assistant shows
   past questions and answers. Dictionary holds custom spellings and spoken fixes.
   [Pause transcription, a spoken stop and overlapping takes](development.md#local-dictation-trials)
-  are off by default. Continuation spacing is test-only.
+  are off by default.
 - **Wake word:** decided (ADR 0018) and built in the app behind a test switch, off by
   default (ADR 0020, `MorseWake`), on LiveKit's stock "hey Jarvis" model until "hey Morse" is
   trained with Savi's LiveKit account. Ships to testers only after his voice test passes.
@@ -236,19 +236,19 @@ You talk, agents build, you judge. The loop for any feature:
 3. **to-spec** writes it up as a GitHub issue with a clear "done when".
 4. **to-tickets** splits it into slices small enough for one agent session each, labeled
    `ready-for-agent`.
-5. Agents build each slice in its own worktree with **tdd**, then **code-review** checks it
-   against the spec and our standards.
-6. **pr** opens it with screenshots or a screen recording and a one-line risk call, written
-   for you, not for engineers. You approve; it merges.
-7. **retro** after a session turns repeated mistakes into checks, so they can't happen again.
+5. Agents build each slice in its own worktree and open a pull request from the template
+   (`.github/pull_request_template.md`): what changes for you, proof, docs, risk. GitHub
+   checks it; you approve; it merges.
+6. A mistake that repeats becomes a check in `just check`, not a new instruction.
 
-Also: **diagnosing-bugs** (reproduce first, then fix), **run-morse** (build, launch, screenshot),
-**release** (sign, notarize, publish; you hold the keys), **handoff** (pass work between
-sessions). Most of these come from mattpocock/skills (MIT) and get adapted to Morse.
+**concept-loop** designs a surface whose shape is still open, **release** and **qa** cut a
+release (you hold the keys). You start these by name (`/grill-me`, `/release` …): agents
+don't load them on their own. An instruction ablation on 2026-12-15 found agents doing
+tickets never opened the other project skills, and a short root `AGENTS.md` did as well as
+the 26 KB one (ADR 0081).
 
-Guardrails: a Claude Code hook blocks force-push and other destructive git commands, and
-`just check` must pass before every push: a pre-push hook runs it (`just setup`; unsigned
-without Savi's signing identity, ADR 0079).
+Guardrails: a Claude Code hook blocks force-push and other destructive git commands,
+GitHub refuses pushes to `main`, and GitHub runs `just check` on every pull request (ADR 0080).
 
 ## License: MIT (needs Savi)
 

@@ -20,19 +20,15 @@ The second is Apple's Metal compiler (about 840 MB), which builds the GPU code C
 runs on (MLX).
 
 ```bash
-just setup
 just run
 ```
 
-`just setup` turns on a git hook that runs the signed `just check` before every push.
-Without Savi's Apple Development identity, run `just setup --unsigned` instead: the hook
-then runs `just check --unsigned` (ADR 0079). Say in the PR which one passed; GitHub's
-unsigned check must pass before it merges either way.
-The check takes the whole Mac for a while, so it runs at background priority, or on
-another Mac of yours if you have one ([docs/check-host.md](check-host.md)).
-For a local check without an Apple Development identity, run `just check --unsigned`.
-It runs the full checks, including unit tests and a Debug app build, with signing off for
-that build. Use its output for compilation checks only.
+The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
+and an unsigned app build, as three jobs at once; a pull request that changes docs alone skips the tests
+and the build, and every push to main runs them all (ADR 0080). Nothing runs before a push. `just test` gives quick feedback while you
+work, and `just check` runs everything CI runs on this Mac, at background priority so it
+stays usable (`just check static` for the quick part, `--unsigned` without a signing
+identity).
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
 launches it. The project defaults to Savi's Apple Development team (`7V37E9XS66`). To run
@@ -44,10 +40,9 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | Command | What it does |
 |---|---|
 | `just` | Lists every recipe |
-| `just setup` | Once per clone: every `git push` runs `just check` first and stops if it fails |
-| `just check-host-setup <user@host>` | Once per Mac: run `just check` on another Mac of yours over SSH, so this one stays usable. Checks that Mac has what a check needs and says what to fix ([docs/check-host.md](check-host.md)) |
+| `just check-host-setup <user@host>` | Once per Mac: build and run the app on another Mac of yours over SSH, so this one stays usable. Checks that Mac has what it needs and says what to fix ([docs/check-host.md](check-host.md)) |
 | `just beta` | Maintainers: build and publish a beta of `main` now on GitHub's free Xcode 27 runner, and print the run's URL ([RELEASING.md](RELEASING.md)) |
-| `just check` | Format check, no audio files in git, no new network call without an ADR, the architecture rules (`just guards`), unit tests, signed app build, no compiler warnings. Add `--unsigned` for a local compile-only app build. Runs on your check host if you set one up, else on this Mac at background priority so it stays usable; `--local` skips the check host |
+| `just check` | What CI runs: format check, no audio files in git, no new network call without an ADR, the architecture rules (`scripts/guards.sh`), unit tests, signed app build, no compiler warnings. `static`, `tests` or `build` runs only those; `--unsigned` builds without signing. At background priority, so the Mac stays usable |
 | `just test` | Unit tests for `Packages/MorseKit` |
 | `just prepare-cua` | Fetch and verify Cua Driver 0.76.1 and its notices for builds in this worktree |
 | `just test-control-package` | Check the helper and its notices in temporary Debug and Release bundles |
@@ -70,7 +65,7 @@ and Accessibility grants. Debug builds transcribe 2–4× slower, so for daily u
 | `just format` | Fixes formatting |
 | `just release <version>` | Signed, notarized DMG and update feed. Needs the maintainer's keys |
 
-The full list, with flags, is in [AGENTS.md](../AGENTS.md).
+Each recipe's options are in its comment in the `justfile`.
 
 ## How a dictation works
 
@@ -118,10 +113,10 @@ that the cursor stayed in the same field.
   uses Cua for input and macOS Accessibility to verify the target and result.
   `Tools/control-fixtures/` supplies isolated test windows.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
-  [AGENTS.md](../AGENTS.md) says what each one does.
+  `Packages/MorseKit/Package.swift` lists them and what depends on what.
 - `evals/`: test sets for `just eval`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the
-  checks (network guard, file-size limits).
+  checks (`check.sh` and the guards it runs).
 - `docs/`: the plan, decisions and research. Start at [docs/README.md](README.md).
 
 ## Tests and evals
@@ -132,8 +127,8 @@ one area, run one suite: `just test --filter <Name>`.
 Tests wait on order, never on the clock, so they pass on a slow or busy Mac. A timer in the
 app (a mark's linger, the cleanup timeout) takes a `Sleeper`; its test passes a `ManualClock`
 and moves time with `advance(by:)`. Anything else waits for a condition. A `Task.sleep` left
-in a test needs `// timing-ok: <why>` on its line or the one above, and `just guards` checks
-that (ADR 0076).
+in a test needs `// timing-ok: <why>` on its line or the one above, and `scripts/guards.sh`
+checks that (ADR 0076).
 
 `just eval` scores dictation on 30 synthetic prompts (spoken by `say`) and downloads the
 speech model once. `--set evals/holdout.json` uses prompts no word list was written against,

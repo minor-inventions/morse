@@ -6,7 +6,7 @@ area: [speech, dependencies, privacy, performance]
 supersedes: []
 extends: [0012]
 related: [0018, 0020, 0023, 0026]
-code: [Packages/MorseKit/Sources/MorseVoice/, Packages/MorseKit/Sources/MorseSpeech/KokoroVoice.swift, docs/research/assistant.md, research/assistant/tts-apple/, research/assistant/bench_tts.py, research/assistant/notes/speech-out.md]
+code: [Packages/MorseKit/Sources/MorseVoice/, Packages/MorseKit/Sources/MorseSpeech/KokoroVoice.swift, docs/research/assistant.md]
 note: "Savi, 2026-12-09: Kokoro through FluidAudio with Apple's voice while it downloads; stop with the key, Esc or the wake word; duck other audio; no follow-up listening. Built in v1, except ducking (see Decided)."
 ---
 

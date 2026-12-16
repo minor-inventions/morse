@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Runs on the check host, sent over SSH by scripts/check-dispatch.sh (it isn't run from
+# Runs on the check host, sent over SSH by scripts/on-host.sh (it isn't run from
 # the host's own copy of the repo):
 #   check-host-run.sh <dir under home> <id> <commit> <caller's Xcode> <caller's worktree> <command>
 #
 # Checks <commit> out in one worktree, ~/<dir>/worktree (under home: EditorProjectTests
-# needs that), and runs <command> (a shell string: `bash scripts/check.sh`, `just _install-here`…)
+# needs that), and runs <command> (a shell string: `just _run-here`, `just _install-here`…)
 # there at normal priority, in your login session on the host (for the signing key and the
 # screen, below) and keeping the host awake. $MORSE_HOST_OUT is ~/<dir>/out/<id>, a folder
 # the command can leave files in for the caller to copy (scripts/host-lib.sh, host_fetch). The worktree is kept, so

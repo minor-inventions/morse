@@ -6,7 +6,7 @@ area: [speech, privacy, performance, dependencies, pipeline]
 supersedes: []
 extends: [0040]
 related: [0014, 0020, 0027, 0035]
-code: [Packages/MorseKit/Sources/MorseAudio/CancelledMic.swift, Packages/MorseKit/Sources/MorseAudio/PlayedReference.swift, Packages/MorseKit/Sources/MorseAudio/VoiceOut.swift, Packages/MorseKit/Sources/MorseAudio/ConversationAudio.swift, Packages/MorseKit/Sources/MorseSpeech/LocalVqeCanceller.swift, Packages/MorseKit/Sources/MorseAudio/Duplex.swift, Packages/MorseKit/Sources/MorseWake/BargeIn.swift, Packages/MorseKit/Sources/MorseWake/BargeIn+Speakers.swift, App/AppModel/AppModel+BargeIn.swift, docs/research/own-voice.md, research/own-voice/]
+code: [Packages/MorseKit/Sources/MorseAudio/CancelledMic.swift, Packages/MorseKit/Sources/MorseAudio/PlayedReference.swift, Packages/MorseKit/Sources/MorseAudio/VoiceOut.swift, Packages/MorseKit/Sources/MorseAudio/ConversationAudio.swift, Packages/MorseKit/Sources/MorseSpeech/LocalVqeCanceller.swift, Packages/MorseKit/Sources/MorseAudio/Duplex.swift, Packages/MorseKit/Sources/MorseWake/BargeIn.swift, Packages/MorseKit/Sources/MorseWake/BargeIn+Speakers.swift, App/AppModel/AppModel+BargeIn.swift, research/own-voice/]
 ---
 
 # 44. Morse cancels its own echo with an on-Mac model in conversations on speakers
@@ -14,7 +14,7 @@ code: [Packages/MorseKit/Sources/MorseAudio/CancelledMic.swift, Packages/MorseKi
 Date: 2026-12-09. Status: accepted. Savi took every recommended call below ("go with the
 picks", 2026-12-09): LocalVQE instead of Apple's canceller on speakers, no voiceprint, other
 apps no longer lowered on speakers, nothing for Voice Isolation in the UI. Research:
-[`docs/research/own-voice.md`](../research/own-voice.md); bench: `research/own-voice/`
+[`docs/research/own-voice.md`](https://github.com/minor-inventions/morse/blob/e83d904/docs/research/own-voice.md); bench: `research/own-voice/`
 (recorded and rendered clips only, no microphone).
 
 **Context.** ADR 0040 lets the user talk over Morse on speakers: speech above the echo

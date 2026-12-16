@@ -66,7 +66,7 @@ git log --format=%s v<last>..HEAD
 
 `gh pr view <N>` has the "What changes for you" section to write from.
 
-Leave out research, docs and tooling PRs. Run the lines through `write-like-a-person`.
+Leave out research, docs and tooling PRs. Run the lines through `write-like-a-person` if you have it.
 Show Savi the notes before building.
 
 ## 4. Build

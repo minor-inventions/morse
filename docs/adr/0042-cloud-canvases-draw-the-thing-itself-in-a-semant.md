@@ -7,14 +7,14 @@ area: [ui, pipeline, privacy]
 supersedes: []
 extends: [0039, 0038]
 related: [0026, 0036, 0041]
-code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseAgent/Capabilities/CanvasBrief.swift, Packages/MorseKit/Sources/MorseOverlay/CanvasTheme.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift, research/assistant/visuals/brief_local.py, docs/research/rich-visuals.md, research/assistant/rich-visuals/]
+code: [Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseAgent/Capabilities/CanvasBrief.swift, Packages/MorseKit/Sources/MorseOverlay/CanvasTheme.swift, Packages/MorseKit/Sources/MorseOverlay/PageShell.swift]
 ---
 
 # 42. Cloud canvases draw the thing itself in a semantic palette now, and can ask for one generated illustration later from a provider the user picks
 
 **Context.** Savi compared Morse's canvas with a ChatGPT chat about how a fridge and a car
 work, and found ChatGPT's pictures much richer. The research
-([`docs/research/rich-visuals.md`](../research/rich-visuals.md)) took that chat apart:
+([`docs/research/rich-visuals.md`](https://github.com/minor-inventions/morse/blob/e83d904/docs/research/rich-visuals.md)) took that chat apart:
 
 - The fridge is a **generated image** (ChatGPT Images), a raster with its labels painted in.
 - The car, the four-stroke engine and the drivetrain are **SVG the model wrote**, about

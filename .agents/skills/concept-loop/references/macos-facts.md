@@ -27,7 +27,7 @@ macOS before leaning on it hard; add new ones here with their source when a loop
   outside. SwiftUI has no public call to open or close it from code (our snapshot driver
   clicks the status button). Anything that must appear on its own needs a separate panel.
 - **No Dock icon (`LSUIElement`).** No app menu, no ⌘Tab entry, and new windows open behind
-  the active app unless Morse activates itself (see `SettingsWindow.open`).
+  the active app unless Morse activates itself (see `MainWindow.open` in `App/Windows.swift`).
 - **The focus rule.** Whatever app has key focus receives the paste. A window that becomes
   key, or Morse activating, sends the paste to the wrong place. Anything shown while
   dictating must be an `NSPanel` with `.nonactivatingPanel` that never becomes key.
@@ -43,8 +43,7 @@ macOS before leaning on it hard; add new ones here with their source when a loop
   a switch. The app isn't told when it's granted; it has to check again
   (`AXIsProcessTrusted`). Deep link:
   `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`.
-- **Grants follow the code signature.** A differently signed build loses them (`AGENTS.md`,
-  `run-morse`).
+- **Grants follow the code signature.** A differently signed build loses them (`AGENTS.md`).
 - **Every extra permission is another scary dialog.** Notifications need one too, so
   Morse doesn't use notifications.
 

@@ -7,7 +7,7 @@ area: [pipeline, performance, privacy]
 supersedes: []
 extends: [0023, 0036, 0037]
 related: [0016, 0025, 0026, 0028, 0032, 0035, 0039]
-code: [Packages/MorseKit/Sources/MorseModels/Capability.swift, Packages/MorseKit/Sources/MorseAgent/Capabilities/, Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseAgent/, Packages/MorseKit/Sources/MorseOverlay/MarkParser.swift, Packages/MorseKit/Sources/MorseOverlay/Visual.swift, docs/research/assistant-capabilities.md, research/assistant/capabilities/]
+code: [Packages/MorseKit/Sources/MorseModels/Capability.swift, Packages/MorseKit/Sources/MorseAgent/Capabilities/, Packages/MorseKit/Sources/MorseModels/Assistant.swift, Packages/MorseKit/Sources/MorseAgent/, Packages/MorseKit/Sources/MorseOverlay/MarkParser.swift, Packages/MorseKit/Sources/MorseOverlay/Visual.swift]
 note: "Savi accepted on 2026-12-09, all three calls as recommended: the brain decides (show by tags, do by tools, a registry); actions only for brains that pass the must-not-act evals, so cloud only for now; sending, buying, deleting or typing into another app asks first, opening an app, a timer and a search don't. The cloud must-not-act run (bench_cloud.py) is still pending on his keys. Stage 1 built: marks, the board and the canvas are modules (`MorseAgent/Capabilities/`) behind `Capability` (`MorseModels/Capability.swift`); the prompt and the parser come from them, checked byte for byte against the prompts and 345 recorded replies from before (`evals/assistant/`)."
 ---
 
@@ -23,7 +23,7 @@ whether capabilities should be tools the brain picks, or whether a classifier sh
 intent first. Whether a request is for the assistant at all stays with how it started (ADR
 0037); this ADR is about what happens inside a turn.
 
-The research ([`docs/research/assistant-capabilities.md`](../research/assistant-capabilities.md),
+The research ([`docs/research/assistant-capabilities.md`](https://github.com/minor-inventions/morse/blob/e83d904/docs/research/assistant-capabilities.md),
 `research/assistant/capabilities/`) labelled 66 assistant requests (answer, point, board, act)
 and ran them on this Mac:
 

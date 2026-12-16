@@ -6,7 +6,7 @@ area: [privacy, speech, pipeline, ui, performance, network]
 supersedes: []
 extends: [0023, 0026, 0027, 0035, 0036, 0037]
 related: [0013, 0018, 0020, 0024, 0025, 0031]
-code: [Packages/MorseKit/Sources/MorseAgent/Conversation.swift, Packages/MorseKit/Sources/MorseWake/FollowUp.swift, Packages/MorseKit/Sources/MorseWake/SelfWake.swift, Packages/MorseKit/Sources/MorseCore/Closers.swift, Packages/MorseKit/Sources/MorseModels/Exchange.swift, Packages/MorseKit/Sources/MorseAudio/Duplex.swift, Packages/MorseKit/Sources/MorseAudio/OutputDevice.swift, Packages/MorseKit/Sources/MorseWake/BargeIn.swift, Packages/MorseKit/Sources/MorseWake/BargeIn+Speakers.swift, App/AppModel/AppModel+Conversation.swift, App/AppModel/AppModel+BargeIn.swift, docs/research/multi-turn.md, research/multi-turn/]
+code: [Packages/MorseKit/Sources/MorseAgent/Conversation.swift, Packages/MorseKit/Sources/MorseWake/FollowUp.swift, Packages/MorseKit/Sources/MorseWake/SelfWake.swift, Packages/MorseKit/Sources/MorseCore/Closers.swift, Packages/MorseKit/Sources/MorseModels/Exchange.swift, Packages/MorseKit/Sources/MorseAudio/Duplex.swift, Packages/MorseKit/Sources/MorseAudio/OutputDevice.swift, Packages/MorseKit/Sources/MorseWake/BargeIn.swift, Packages/MorseKit/Sources/MorseWake/BargeIn+Speakers.swift, App/AppModel/AppModel+Conversation.swift, App/AppModel/AppModel+BargeIn.swift]
 ---
 
 # 40. A conversation keeps a few turns in memory, listens briefly after each answer, and ends on a closer, a timeout or a new app
@@ -26,7 +26,7 @@ nothing and it comes back up. Without the canceller, speakers stay on the wake w
 key. The 0.8 wake threshold and the self-wake guard stay. Each conversation's end logs its
 dips, stops, closers, resumes (false dips), backchannels and echoes; a hidden switch
 (`assistantSpeakerBargeIn`) turns the speaker mode off. Research:
-[`docs/research/multi-turn.md`](../research/multi-turn.md); the barge-in bench:
+[`docs/research/multi-turn.md`](https://github.com/minor-inventions/morse/blob/e83d904/docs/research/multi-turn.md); the barge-in bench:
 `research/multi-turn/bargein.py` (recorded clips only, no microphone).
 
 **Context.** Every assistant answer is one turn: no memory of the last question, a follow-up
