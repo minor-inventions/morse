@@ -1,4 +1,5 @@
 import Foundation
+import MorseDecide
 import MorseDo
 import MorseModels
 
@@ -38,7 +39,8 @@ final class Marks: @unchecked Sendable {
 }
 
 /// Runs the request, printing each event as it comes; the marks for the summary.
-func execute(_ run: AgentRun) async -> Marks {
+/// Runs it and prints each step; on a failure, `cleanup` (ending the driver) runs before exiting.
+func execute(_ run: AgentRun, cleanup: @Sendable () async -> Void) async -> Marks {
     let marks = Marks()
     let indent = String(repeating: " ", count: 10)
     do {
@@ -78,13 +80,49 @@ func execute(_ run: AgentRun) async -> Marks {
         case .done: show("done.")
         case .outOfTurns:
             show(
-                "stopped after \(run.turns) turn\(run.turns == 1 ? "" : "s") without done (a live run would look again)."
+                "stopped after \(run.turns) turn\(run.turns == 1 ? "" : "s") without done"
+                    + (run.executor.isLive ? "." : " (--turns lets it look again).")
             )
         }
     } catch let error as AssistantError {
+        await cleanup()
         fail("The planner failed: \(error.spoken(provider: run.planner.provider))", code: 1)
     } catch {
+        await cleanup()
         fail("Stopped: \(error)", code: 1)
     }
     return marks
+}
+
+/// The live executor behind the safety gate, or nil for a dry run. The gate asks OpenAI
+/// Decisions when `decisionKey` is set, else Morse's rules alone.
+func liveExecutor(_ options: DoOptions, decisionKey: String?) -> (
+    executor: any CommandExecutor, input: any InputDriver
+)? {
+    let input: any InputDriver
+    switch options.mode {
+    case .dryRun: return nil
+    case .drive: input = DriveInput()
+    case .background:
+        let helper = CuaHelper(executable: URL(fileURLWithPath: options.cua ?? ""))
+        guard helper.verified else { fail("That isn't the Cua Driver build Morse checks: run just prepare-cua.") }
+        input = CuaInput(helper: helper)
+    }
+    let model = decisionKey.map { OpenAIDecisions(key: $0) }
+    let gate = SafetyGate(decisions: Decisions(model: model), targets: MacTargets(topmost: options.mode == .drive))
+    show(
+        "safety gate: rules\(model == nil ? " only (set OPENAI_API_KEY for the decision model)" : " + OpenAI Decisions")"
+    )
+    let mac = MacExecutor(input: input) { show("  say: \($0)") }
+    return (GatedExecutor(mac, gate: gate) { confirmation in await countdown(confirmation) }, input)
+}
+
+/// Three seconds, out loud in the terminal; Ctrl-C stops the run.
+func countdown(_ confirmation: Confirmation) async -> Bool {
+    show("  ⏳ about to act on \(confirmation.target) (flagged by \(confirmation.source)). Ctrl-C to stop.")
+    for second in stride(from: 3, to: 0, by: -1) {
+        show("     \(second)…")
+        do { try await Task.sleep(for: .seconds(1)) } catch { return false }
+    }
+    return true
 }

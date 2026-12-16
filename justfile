@@ -241,11 +241,14 @@ record-evals *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet -c release morse-record --evals "{{justfile_directory()}}/evals" {{args}}
 
 # `just do --dry-run --text "open gmail"`: looks at the screen, asks the planner and prints
-# each command as it streams in, with the input it would cause. `--provider
-# openai|anthropic[:model]` (OPENAI_API_KEY, ANTHROPIC_API_KEY) or `chatgpt:<model>` (Morse's
-# ChatGPT sign-in), `--app <name>`, `--turns N`. Needs Screen Recording and Accessibility for
-# the terminal. Step timings, never words: ~/Library/Application Support/Morse/agent-steps.jsonl.
-# The computer-use agent, dry runs only: nothing is clicked or typed.
+# each command as it streams in, with the input it would cause. `--live --cua
+# "$PWD/.build/cua/cua-driver"` carries the commands out in Background mode (after `just
+# prepare-cua`), `--drive` with the real pointer and keyboard; a step that could send, delete
+# or pay waits on a 3 s countdown (Ctrl-C stops it), and with OPENAI_API_KEY set the gate also
+# asks OpenAI Decisions. `--provider openai|anthropic[:model]` (OPENAI_API_KEY,
+# ANTHROPIC_API_KEY) or `chatgpt:<model>` (Morse's ChatGPT sign-in), `--app <name>`, `--turns
+# N`. Needs Screen Recording and Accessibility for the terminal. Step timings, never words:
+# ~/Library/Application Support/Morse/agent-steps.jsonl.
 [positional-arguments]
 do *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet morse-do "$@"

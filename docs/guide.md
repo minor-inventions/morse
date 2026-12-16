@@ -243,9 +243,10 @@ your cloud brain while you're still talking, and it starts speaking at the answe
 comma. Ask answers and points; it doesn't open apps, search the web or type into another app.
 
 **Decision model.** Morse has a decision model (None, OpenAI or On this Mac; its setting is
-hidden until something uses it). Nothing uses it yet: it's for the computer-use agent being rebuilt, which
-will ask itself quick checks as it acts: was that said to me, which thing did "this" mean, did
-the last step work, is the next one risky, has the plan gone stale. Morse's own rules answer
+hidden until something uses it). It's for the computer-use agent being rebuilt, which will ask
+itself quick checks as it acts: was that said to me, which thing did "this" mean, did the last
+step work, is the next one risky, has the plan gone stale. So far only `just do` asks it one, of
+OpenAI: is the next step risky. Morse's own rules answer
 first, from what Accessibility shows; a label like Send, Delete or Buy, or a password field, is
 always risky, and no model can clear that. A check the rules can't settle goes to the decision
 model, if you picked one: OpenAI uses the OpenAI API key saved under Providers; On this Mac
@@ -387,14 +388,22 @@ It goes online for these, and nothing else:
   with your API key, or your ChatGPT plan, once per planning turn, only while it runs. It
   sends nothing when, before or after the picture, the app in front or the one it works in
   has a password field focused, holds secure typing or is a password manager, or when secure
-  typing is on and Morse can't tell which app holds it. It clicks and types nothing, and
-  keeps only step timings on your Mac.
+  typing is on and Morse can't tell which app holds it. A dry run clicks and types nothing;
+  `--live` and `--drive` carry the steps out. With `OPENAI_API_KEY` set, a step that could
+  commit something (a click, drag or press, keys or typing outside a text field, a typed
+  return) that Morse's own rules can't judge first sends OpenAI Decisions the step, the name,
+  role and window title of what it acts on, and the same picture; a step the rules already
+  flag counts down without asking. Without the key, such a step counts down unless it clicks,
+  presses or drops onto a control whose name the rules can read. Nothing
+  about a password manager's or Morse's own windows is sent. It keeps only step timings on
+  your Mac.
 - The decision model, once its setting is back (it's hidden until the agent uses it; None by default):
   when Morse's own rules can't decide a check, that model gets the question (with its choices,
   which can be labels on screen), the window's picture, the step and any structured state the
   step carries, while the check runs. Nothing goes to it otherwise, and with None or On this
   Mac nothing goes at all. Its key (your OpenAI API key, saved under Providers) and what you
-  say never reach logs. Nothing calls it yet: the agent that will use it is still being rebuilt.
+  say never reach logs. Nothing in the app calls it yet (`just do` above does): the agent that
+  will use it is still being rebuilt.
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,
   nothing you said, no settings. Beta checks go to `raw.githubusercontent.com` with the same
