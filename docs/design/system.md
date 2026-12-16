@@ -33,7 +33,8 @@ is private to Savi.
   diffs keep a fixed pitch.
 - **Window**. Dictation, Assistant, Dictionary and Settings share one window.
   `SidebarLayout` reserves 200 pt for its inset glass sidebar and 52 pt for the top row.
-  `WindowGlass` puts a soft desktop tint behind the page. Keep long text on this
+  `WindowGlass` lets the desktop's color through the page: popover material
+  under a light layer of paper. Keep long text on this
   continuous surface. Use native glass for the sidebar and navigation controls,
   regular material on older systems and solid fills for Reduce Transparency or
   Increase Contrast. The Morse mark and name sit
