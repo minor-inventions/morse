@@ -2,6 +2,7 @@ import AVFoundation
 import AppKit
 import MorseCore
 import MorseInsert
+import MorseSpeech
 
 /// Setup and permissions: the setup screen, the microphone and Accessibility, and the
 /// first-run hint.
@@ -20,6 +21,7 @@ extension AppModel {
     /// At launch: someone who has never dictated, and never seen setup, gets it once.
     func startSetupAtLaunch() -> Bool {
         logGrants()
+        removeLeftovers()
         guard !AppDefaults.snapshotting else { return false }
         let shown = AppDefaults.shared.bool(forKey: Self.setupShownKey)
         guard Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) else { return false }
@@ -27,6 +29,16 @@ extension AppModel {
         setupOpen = true
         log.notice("first launch: showing setup")
         return true
+    }
+
+    /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`).
+    private func removeLeftovers() {
+        guard !AppDefaults.snapshotting, !AppDefaults.shared.bool(forKey: Leftovers.doneKey) else { return }
+        let (log, defaults, keys) = (log, AppDefaults.shared, AppDefaults.providerKeys)
+        Task.detached(priority: .utility) {
+            let removed = Leftovers.remove(defaults: defaults, keys: keys)
+            if removed > 0 { log.notice("launch: removed \(removed, privacy: .public) leftovers of cut features") }
+        }
     }
 
     /// What macOS has granted this build, for `just logs`, at launch: a build signed

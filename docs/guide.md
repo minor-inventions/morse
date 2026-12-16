@@ -163,6 +163,10 @@ replacement or rewrites the sentence, Morse keeps the original dictation.
 account, an API key or a server. Ollama and LM Studio are optional server presets.
 Keys stay in Keychain. Open a provider to see which tasks would be affected by
 replacing or removing a key. Morse never changes the paying account on its own.
+The first launch after the update that removed Fish Audio, Exa, Phonon and the echo
+canceller deletes, once, the Fish Audio and Exa keys Morse saved in Keychain and the Phonon
+and LocalVQE models it downloaded (under `~/Library/Application Support/FluidAudio/Models`).
+It touches nothing else; if a removal fails, it tries again at the next launch.
 
 With Assistant on and at least two assistants configured, click the Morse menu bar
 icon and use **Assistant** below recent dictations to switch. The row is disabled
