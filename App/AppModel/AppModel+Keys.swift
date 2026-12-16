@@ -111,7 +111,7 @@ extension AppModel {
     /// A key event or time passing, and whose key it was (nil: Esc, the pill, a pause or the
     /// clock, which go to the take under way). The action's trigger decides; then Morse does
     /// what it says.
-    func handle(_ event: Trigger.Event, for action: Action? = nil, endedByVoice: Bool = false) {
+    func handle(_ event: Trigger.Event, for action: Action? = nil) {
         if case .down = event, let action, !listeningKeys.enabled(action) { return }
         if control.visible {
             switch event {
@@ -175,18 +175,11 @@ extension AppModel {
             switch command {
             case .listen:
                 listen(front: front)
-            case .finish: finish(trimQuiet: handsFree, endedByVoice: endedByVoice)
+            case .finish: finish(trimQuiet: handsFree)
             case .discard: cancel()
             }
         }
         if phase == .listening {
-            // A pill click also enters hands-free. Only a real key release
-            // can arm the stop phrase, never a hold, a click or a switch.
-            if case .up = event, !handsFree, case .handsFree = trigger.state {
-                startTrial(tapped: true)
-            } else if event == .tick, case .holding = trigger.state {
-                startTrial(tapped: false)
-            }
             status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
             prepareQuestionIfNeeded()
         }
@@ -203,12 +196,11 @@ extension AppModel {
         let asks = action == .ask
         guard asks != start.asks, listeningKeys.enabled(action) else { return }
         switched = true
-        discardTrial()
         start = asks ? .assistantKey : .dictationKey
         log.debug("key: take switched to \(action.rawValue, privacy: .public)")
         if asks {
             if turn == nil { turn = TurnTimeline() }
-            // A private switch still counts when preparation has to wait.
+            // A private switch still counts if nothing is recording to prepare for (kept as a backstop).
             if !takes.canPrepareQuestion { privacy.refresh() }
             prepareQuestionIfNeeded()
         } else {

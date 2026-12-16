@@ -1,5 +1,4 @@
 import MorseContext
-import MorseCore
 
 /// One privacy decision shared by the recording, any early question and the
 /// released job. Leaving a password field or switching routes can't undo it.
@@ -34,79 +33,50 @@ public final class TakePrivacy {
     }
 }
 
-/// One mic and one final pipeline. Reserve each place on release, before
-/// stopping the recorder asynchronously. A microphone interruption gets
-/// exclusive use until its only copy has been offered to the user.
+/// One take at a time: it records, is released when the key comes up (before the
+/// recorder stops, asynchronously), then runs through the final pipeline. The next take
+/// can start once this one is done.
 public struct TakeQueue<Job> {
     private struct Released {
         let id: Int
-        let start: Route.Start
-        var interrupted = false
         var job: Job?
     }
-    private let overlap: Bool
-    private var released: [Released] = []
+    private var released: Released?
     public private(set) var lastID = 0
     public private(set) var recording: Int?
     public private(set) var processing: Int?
-    public var isEmpty: Bool { recording == nil && released.isEmpty }
-    public var hasWaiting: Bool { released.contains { $0.id != processing } }
-    /// Switching the route is immediate. Screen reads and early questions must wait.
-    public var canPrepareQuestion: Bool { recording != nil && released.isEmpty }
-    public var pendingProblem: Problem?
+    public var isEmpty: Bool { recording == nil && released == nil }
+    /// A question is prepared (a screen read, an early answer) only while it records.
+    public var canPrepareQuestion: Bool { recording != nil }
 
-    public init(overlap: Bool = false) {
-        self.overlap = overlap
-    }
+    public init() {}
 
-    /// Only the last clipboard write can promise that the text is still there.
-    public mutating func notice(problem: Problem? = nil, landed: Bool = false) -> Problem? {
-        if let problem {
-            pendingProblem = problem
-        } else if landed {
-            switch pendingProblem {
-            case .pasteAppChanged, .pasteAppUnknown, .pasteNotAllowed: pendingProblem = .earlierDictation
-            default: break
-            }
-        }
-        guard recording == nil, !hasWaiting else { return nil }
-        defer { pendingProblem = nil }
-        return pendingProblem
-    }
-
-    public mutating func begin(_ start: Route.Start) -> Int? {
-        guard recording == nil, released.count < 2 else { return nil }
-        if let first = released.first {
-            guard overlap, processing == first.id, !first.interrupted, !first.start.asks, !start.asks else {
-                return nil
-            }
-        }
+    public mutating func begin() -> Int? {
+        guard isEmpty else { return nil }
         lastID += 1
         recording = lastID
         return lastID
     }
 
-    public mutating func release(_ id: Int, as start: Route.Start) {
+    public mutating func release(_ id: Int) {
         guard recording == id else { return }
         recording = nil
-        released.append(Released(id: id, start: start))
+        released = Released(id: id)
     }
 
     public func awaitingAudio(_ id: Int) -> Bool {
-        processing != id && released.contains { $0.id == id && $0.job == nil }
+        processing != id && released?.id == id && released?.job == nil
     }
 
-    public mutating func supply(_ job: Job, for id: Int, interrupted: Bool = false) {
-        guard processing != id, let index = released.firstIndex(where: { $0.id == id }), released[index].job == nil
-        else { return }
-        released[index].interrupted = interrupted
-        released[index].job = job
+    public mutating func supply(_ job: Job, for id: Int) {
+        guard awaitingAudio(id) else { return }
+        released?.job = job
     }
 
     public mutating func next() -> Job? {
-        guard processing == nil, let job = released.first?.job else { return nil }
-        processing = released[0].id
-        released[0].job = nil
+        guard processing == nil, let released, let job = released.job else { return nil }
+        processing = released.id
+        self.released?.job = nil
         return job
     }
 
@@ -116,9 +86,9 @@ public struct TakeQueue<Job> {
             recording = nil
             return true
         }
-        guard let index = released.firstIndex(where: { $0.id == id }) else { return false }
+        guard released?.id == id else { return false }
         if processing == id { processing = nil }
-        released.remove(at: index)
+        released = nil
         return true
     }
 }

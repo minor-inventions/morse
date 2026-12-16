@@ -36,7 +36,6 @@ extension AppModel {
         if let lookup = job.lookup, let ready = await Context.ready(lookup, within: Self.longestContextWait) {
             prepared = ready
         }
-        await waitForClipboard()
         let notice = await local.recoverInterrupted(
             samples, prepared: prepared,
             mayCopy: {

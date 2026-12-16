@@ -166,19 +166,15 @@ final class AppModel {
     /// Starting the mic can take a few hundred ms. Doing it here, in order,
     /// keeps the main thread free to time key presses.
     let audio = DispatchQueue(label: "fyi.savi.morse.audio")
-    /// Local trial only. Register a released take before closing the mic.
-    @ObservationIgnored var takes = TakeQueue<Recording>(
-        overlap: ProcessInfo.processInfo.environment["MORSE_OVERLAP"] == "1")
+    /// Register a released take before closing the mic.
+    @ObservationIgnored var takes = TakeQueue<Recording>()
     var take: Int { takes.lastID }
-    var clipboardReady: ContinuousClock.Instant?
-    @ObservationIgnored var trialTask: Task<Void, Never>?
-    @ObservationIgnored var paused: PauseDictation?
     var switched = false
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
         var liveTestFeed: (url: URL, gain: Float)?
     #endif
-    /// Context preparation, pause trials and assistant lookups use no cleanup provider.
+    /// Context preparation and assistant lookups use no cleanup provider.
     func pipeline() -> Pipeline? {
         speechModels.engine.map { pipeline(speech: $0) }
     }
