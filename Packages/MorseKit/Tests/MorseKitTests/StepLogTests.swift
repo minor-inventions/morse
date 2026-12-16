@@ -28,6 +28,8 @@ import Testing
         try handle.seekToEnd()
         try handle.write(contentsOf: full)
         try handle.close()
+        // As an older build would have left it: readable, and already past the limit.
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
         var next = step
         next.at = 2
         try log.add(next)
@@ -38,7 +40,7 @@ import Testing
         #expect(try mode(old) == 0o600 && mode(url.path) == 0o600)
     }
 
-    @Test("A file named with --log is only appended to: never trimmed, and its mode is left alone")
+    @Test("A file named with --log is only appended to: never moved, and its mode is left alone")
     func namedFile() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-do-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }

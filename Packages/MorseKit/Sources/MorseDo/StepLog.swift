@@ -55,7 +55,7 @@ public struct StepTiming: Codable, Sendable, Equatable {
 /// Agent step timings, one JSON line each, appended to a file only this user can read.
 public struct StepLog: Sendable {
     public let url: URL
-    /// Morse's own file: trimmed past `largest` and kept owner-only. A file someone names is
+    /// Morse's own file: moved to `.old` past `largest` and kept owner-only. A file someone names is
     /// only ever appended to, so it can't lose what was there before.
     let owned: Bool
 
@@ -93,7 +93,8 @@ public struct StepLog: Sendable {
         {
             // One rename: no copy to half-write, and another run doing the same at once can
             // only move a newer file aside.
-            _ = rename(url.path, url.path + ".old")
+            // An older build may have left it readable: the steps it moves aside are locked too.
+            if rename(url.path, url.path + ".old") == 0 { _ = chmod(url.path + ".old", 0o600) }
         }
         // Owner-only from creation: open(2) with the mode, never a file made first and locked
         // after. Morse's own file, if an older build left it readable, is locked too.
