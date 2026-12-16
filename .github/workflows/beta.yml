@@ -1,45 +1,37 @@
 name: Morse beta
-# After every merge to main that changes the app, once its checks pass, and whenever someone
-# asks (`just beta`, or Actions → Morse beta → Run workflow on main).
+# After every merge to main that changes the app (the merge queue already ran the checks on
+# that exact commit), and whenever someone asks (`just beta`, or Actions → Morse beta → Run
+# workflow on main).
 # Automatic betas run while the repository variable `MORSE_AUTO_BETA` is `enabled`, like Snip
 # Snap's delivery switch (Settings → Secrets and variables → Actions → Variables). Anything else
 # pauses them; asking still works.
 on:
-  workflow_run:
-    workflows: [Checks]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read # whether the merge queue's checks passed on the commit
 
 # One beta at a time; a newer one replaces one still waiting, so a burst of merges ships the
-# last. Only runs that can build join the line: the checks of a pull request, a failed or
-# cancelled check, or a paused switch get a group of their own, so they never bump a waiting beta.
+# last. A paused switch, or anything not on main of this repository, gets a group of its own,
+# so it never bumps a waiting beta. A push the queue didn't check still joins the line, and
+# fails without shipping; `just beta` ships what it bumped.
 concurrency:
   group: >-
-    ${{ ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-         (github.event.workflow_run.event == 'push' &&
-          github.event.workflow_run.conclusion == 'success' &&
-          github.event.workflow_run.head_repository.full_name == 'minor-inventions/morse' &&
-          vars.MORSE_AUTO_BETA == 'enabled'))
+    ${{ (github.ref == 'refs/heads/main' && github.repository == 'minor-inventions/morse' &&
+         (github.event_name == 'workflow_dispatch' || vars.MORSE_AUTO_BETA == 'enabled'))
         && 'morse-beta' || format('morse-beta-skip-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   decide:
-    # Only a push to main of this repository whose checks passed, or a request on main. A
-    # pull request's checks also end in workflow_run, so the event and repository are checked.
+    # Only a push to main of this repository, or a request on main.
     if: >-
       github.repository == 'minor-inventions/morse' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'workflow_run' &&
-        vars.MORSE_AUTO_BETA == 'enabled' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == 'minor-inventions/morse'))
+       (github.event_name == 'push' && vars.MORSE_AUTO_BETA == 'enabled'))
     # No Xcode needed, so it skips the Mac queue.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -51,12 +43,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Ship only the newest app change since the last beta
+      - name: Ship only the newest app change since the last beta, once the queue checked it
         id: decide
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          CHECKED: ${{ github.event.workflow_run.head_sha }}
+          CHECKED: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [[ "$EVENT" == workflow_dispatch ]]; then
@@ -64,6 +56,15 @@ jobs:
             echo "Asked for: building main." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          # Every merge goes through the queue, so a commit it didn't check is a broken pipeline
+          # (the queue turned off, or a bypass): fail, so someone looks.
+          status=0
+          python3 scripts/beta_publish.py checked "$CHECKED" || status=$?
+          if (( status == 3 )); then
+            echo "::error::${CHECKED:0:8} reached main without passing the checks in the merge queue, so it ships no beta"
+            exit 1
+          fi
+          (( status == 0 )) || exit "$status"
           git fetch --no-tags origin main
           # The beta testers are offered now, from the feed itself.
           last=$(python3 scripts/beta_publish.py newest)
@@ -179,4 +180,6 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          # Reads whether the merge queue's checks passed on this commit, before publishing.
+          CHECKS_TOKEN: ${{ github.token }}
         run: python3 scripts/beta_publish.py publish "$VERSION"

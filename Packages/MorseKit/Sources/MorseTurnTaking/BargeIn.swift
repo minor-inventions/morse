@@ -4,7 +4,7 @@ import MorseCore
 /// loudness every slice while Morse plays. Speech for `long` seconds ducks the voice; once
 /// there's `judgeAfter` seconds of it, what was said is transcribed and judged (words that
 /// aren't only "mm-hmm" stop the answer, `Closers`); quiet for `resumeAfter` seconds and the
-/// voice comes back up and goes on, as LiveKit does with a false interruption.
+/// voice comes back up and goes on, as voice agents do with a false interruption.
 public struct BargeIn: Sendable, Equatable {
     public static let long = 0.3
     public static let judgeAfter = 0.6

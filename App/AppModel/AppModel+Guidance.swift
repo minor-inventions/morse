@@ -5,8 +5,8 @@ import MorseCore
 import MorseModels
 import MorseOverlay
 import MorsePipeline
+import MorseTurnTaking
 import MorseVoice
-import MorseWake
 
 private extension ScreenReader.Observation {
     var stepEvidence: Walkthrough.Evidence {
@@ -107,10 +107,7 @@ extension AppModel {
             return false
         }
         if guidance.guide?.state != .paused, guidance.window?.isCurrent != true {
-            if guidance.guide?.checking == true {
-                stopAnswer()
-                stopCanceller()
-            }
+            if guidance.guide?.checking == true { stopAnswer() }
             pauseGuidance()
             return false
         }
@@ -144,7 +141,6 @@ extension AppModel {
         if session.window == nil { session.window = ScreenReader.currentWindow(frontApp) }
         session.pinned = true
         closeWindow()
-        stopCanceller()
         showGuidance()
     }
 
@@ -206,8 +202,6 @@ extension AppModel {
         }
         activeAnswer = nil
         phase = .idle
-        answerEnded()
-        stopCanceller()
         if current {
             guidance.notice = seen == nil ? "Window unavailable" : "No visible change"
             guidance.guide?.retry()

@@ -51,7 +51,7 @@ MODELS = Path(os.environ.get("MORSE_OWN_VOICE_MODELS", Path.home() / "morse/.bui
 HF = Path.home() / ".cache/huggingface/hub"
 QUICK = "quick" in sys.argv[1:]
 
-# Morse's rules (MorseCore/Audio.swift, MorseWake/BargeIn*.swift, FollowUp.margin).
+# Morse's rules (MorseCore/Audio.swift, MorseTurnTaking/BargeIn*.swift, FollowUp.margin).
 QUIET = 0.01
 SILENCE = 0.002
 MARGIN = 0.25

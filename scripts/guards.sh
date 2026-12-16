@@ -254,8 +254,12 @@ done < <(git ls-files 'docs/*.md' | grep -vE '^docs/(README|adr/template)\.md$|^
     "put a rule that can be checked in a check, not in AGENTS.md; give a skill disable-model-invocation: true; fix or drop the stale path; add new docs to docs/README.md." \
     "${bad%$'\n'}"
 
-# 10. Co-Authored-By trailers on the branch's commits
-if base=$(git merge-base origin/main HEAD 2>/dev/null); then
+# 10. Co-Authored-By trailers on the branch's commits. In the merge queue the commits past main
+# are GitHub's own squashes, whose message carries its Co-authored-by line; the pull request's
+# commits were checked on the pull request, and a push to it takes it out of the queue.
+if [[ ${GITHUB_EVENT_NAME:-} == merge_group ]]; then
+    echo "guards: commit trailers are checked on the pull request, not on the merge queue's squashes"
+elif base=$(git merge-base origin/main HEAD 2>/dev/null); then
     bad=$(git log --format='%h %s%n%b' "$base..HEAD" | grep -i '^co-authored-by:' || true)
     [[ -n "$bad" ]] && fail "a commit carries a Co-Authored-By trailer." \
         "reword the commit without it (git commit --amend, or git rebase for older ones)." "$bad"

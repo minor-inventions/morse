@@ -143,9 +143,8 @@ has the map.
 ## Privacy
 
 Speech is turned into text on your Mac. The mic is on only while you hold the key, from a
-tap until the next tap, or while Control's mic is open. Your voice is never kept. The one exception is
-the wake word, still behind a test switch: while it's on, the mic stays open and Morse holds
-the last 3 seconds in memory ([details](docs/guide.md#privacy)). History
+tap until the next tap, or while Control's mic is open. Your voice is never kept
+([details](docs/guide.md#privacy)). History
 (up to 500 entries from the last 7 days) stays on the Mac, and you can turn it off or clear
 it. What you say never goes into logs.
 
@@ -220,18 +219,14 @@ Morse runs on other people's models and code:
 - [Cohere Transcribe Nano](https://huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit)
   (Apache-2.0), run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).
-- The "hey Jarvis" wake word from [LiveKit WakeWord](https://github.com/livekit/livekit-wakeword)
-  (Apache-2.0), and [Smart Turn](https://github.com/pipecat-ai/smart-turn) v3.2 by Daily
-  (BSD-2-Clause), which hears when a question is finished. Both ship in the app with their
-  licences.
+- [Smart Turn](https://github.com/pipecat-ai/smart-turn) v3.2 by Daily (BSD-2-Clause), which
+  hears when a question is finished. It ships in the app with its licence.
 - The voices [Kokoro](https://huggingface.co/FluidInference/kokoro-82m-coreml) and Gradium's
-  Phonon, and the echo canceller [LocalVQE](https://huggingface.co/FluidInference/localvqe-coreml),
-  all Apache-2.0.
+  Phonon, both Apache-2.0.
 - [Cua Driver](https://cua.ai/docs/cua-driver) for Control, shipped with its licence.
 - [Sparkle](https://github.com/sparkle-project/Sparkle) for updates,
   [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) for the key picker,
-  and [ONNX Runtime](https://github.com/microsoft/onnxruntime) for the wake word and Smart
-  Turn.
+  and [ONNX Runtime](https://github.com/microsoft/onnxruntime) for Smart Turn.
 
 <details>
 <summary>Provider icon sources</summary>

@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 
-/// One assistant turn, stage by stage, from the wake word (or the key) to the first sound
+/// One assistant turn, stage by stage, from the key to the first sound
 /// of the answer: one log line of stage names and milliseconds, never any text.
 /// The number people feel is `lastSpeech` → `firstAudio`: how long the user waits after
 /// they stop talking.
@@ -11,8 +11,8 @@ import Synchronization
 /// The first mark of each stage wins; later ones are ignored.
 public final class TurnTimeline: Sendable {
     public enum Stage: String, CaseIterable, Sendable {
-        /// The wake word fired, or the assistant key went down.
-        case wake
+        /// The assistant key went down.
+        case keyDown = "key down"
         /// The last loud slice before the end: when the user stopped talking.
         case lastSpeech = "last speech"
         /// Morse decided the turn was over.
@@ -78,7 +78,7 @@ public final class TurnTimeline: Sendable {
     public func droppedEarly() { notes.withLock { $0.dropped += 1 } }
 
     /// What's kept of this turn on the Mac (`TurnLog`): milliseconds after the last speech
-    /// (before it for the wake) per stage, how it ended, which brain and voice. No words.
+    /// (before it for the key) per stage, how it ended, which brain and voice. No words.
     public func record(brain: String, voice: String, at date: Date = .now) -> TurnRecord {
         let notes = notes.withLock { $0 }
         return TurnRecord(
@@ -86,10 +86,10 @@ public final class TurnTimeline: Sendable {
             dropped: notes.dropped, brain: brain, voice: voice)
     }
 
-    /// Each stage that happened, in milliseconds after the last speech (or the wake).
+    /// Each stage that happened, in milliseconds after the last speech (or the key).
     private func relative() -> [String: Int] {
         let marks = marks.withLock { $0 }
-        let zero = marks[.lastSpeech] ?? marks[.wake] ?? 0
+        let zero = marks[.lastSpeech] ?? marks[.keyDown] ?? 0
         return Dictionary(
             uniqueKeysWithValues: marks.map { ($0.key.rawValue, Int((($0.value - zero) * 1000).rounded())) })
     }
@@ -107,8 +107,8 @@ public final class TurnTimeline: Sendable {
     public var wait: Int? { milliseconds(from: .lastSpeech, to: .firstAudio) }
 
     /// One line for the log: each stage that happened, in milliseconds after the last
-    /// speech (before it for the wake), in order, and how the turn ended.
-    /// "turn: wait 1240 ms, ended by Smart Turn | wake -2810, end 520, …". Names and numbers only.
+    /// speech (before it for the key), in order, and how the turn ended.
+    /// "turn: wait 1240 ms, ended by Smart Turn | key down -2810, end 520, …". Names and numbers only.
     public var summary: String {
         let stages = relative()
         let parts = Stage.allCases.compactMap { stage in stages[stage.rawValue].map { "\(stage.rawValue) \($0)" } }

@@ -1,9 +1,0 @@
-livekit-wakeword==2.1.4
-numpy==2.5.5
-onnxruntime==1.32.0
-openwakeword==0.6.0
-scikit-learn==1.9.1
-scipy==1.18.1
-sentencepiece==0.2.3
-sherpa-onnx==2.0.3
-soundfile==0.14.0

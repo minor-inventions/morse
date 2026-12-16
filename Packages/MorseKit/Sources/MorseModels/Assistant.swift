@@ -82,7 +82,7 @@ public struct Question: Sendable, Equatable {
     public var history: [Exchange] = []
     /// The screen's text is what went with the last question: one line goes instead of it.
     public var screenUnchanged = false
-    /// What the user said, after the wake phrase and "ask".
+    /// What the user said.
     public var text: String
     /// The front window, when Morse looked (`ScreenPrivacy` allowed it and a model is
     /// picked). Nil sends no screen at all.
