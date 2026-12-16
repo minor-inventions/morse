@@ -8,9 +8,8 @@ Today that means dictation: you say a prompt and it lands in Claude Code, spelle
 a developer would type it. Over time the same key does more. Ask about what's on your
 screen and Morse answers out loud and points at it. Ask it to do something and it does it,
 in the apps you already use. Ask for a chart, a diagram, a draft or a small tool, and it
-appears next to your cursor. The end state is the assistant from Iron
-Man: it sees what you see, remembers how you work, and gets things done faster than you
-could by hand.
+appears next to your cursor. The end state is an assistant that sees what you see,
+remembers how you work, and gets things done faster than you could by hand.
 
 ## What we believe
 
@@ -35,8 +34,8 @@ should start in under a second. A slow assistant is one people stop using.
 
 ## How we get there
 
-Each stage has to be something people use every day before the next one starts. A Jarvis
-nobody uses daily dies (Humane's pin, OpenAI's Atlas browser).
+Each stage has to be something people use every day before the next one starts. An
+assistant nobody uses daily dies (Humane's pin, OpenAI's Atlas browser).
 
 1. **Talk to your AI tools.** Dictation that knows which app you're in and writes code
    names, file names and jargon correctly. Pick your own models. This is the habit.

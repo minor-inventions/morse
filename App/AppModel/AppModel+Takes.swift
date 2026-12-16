@@ -25,7 +25,6 @@ extension AppModel {
         let privacy: TakePrivacy
         var front: FrontApp? { privacy.front }
         let lookup: Task<PreparedContext, Never>?
-        let edges: SpokenEdges?
         let nothingSaid: Bool
         let endedByVoice: Bool
         private let cleanupChoice: (ProviderItem?, String, String)?
@@ -39,7 +38,6 @@ extension AppModel {
             privacy = model.privacy
             self.endedByVoice = endedByVoice
             lookup = model.preparedContext
-            edges = model.spokenEdges
             nothingSaid = model.dictationEnd.map { $0.lastSpeech == nil } ?? false
             let settings = model.cleanup
             cleanupChoice = settings.enabled ? (settings.source, settings.model, settings.address) : nil

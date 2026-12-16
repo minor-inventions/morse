@@ -51,7 +51,7 @@ struct AntigravityInstallation: Sendable {
             ---
             Answer in a few short, plain spoken sentences. Use only the conversation provided.
             Do not use tools, access files, run commands or perform actions. You cannot see the screen.
-            If the words clearly weren’t meant for you, say only [[pass]]. Never say the wake phrase.
+            If the words clearly weren’t meant for you, say only [[pass]].
             """
         try Data(definition.utf8).write(to: agents.appending(path: "morse-ask.md"), options: .atomic)
         let process = Process()

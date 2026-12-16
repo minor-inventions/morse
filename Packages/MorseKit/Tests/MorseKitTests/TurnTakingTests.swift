@@ -6,10 +6,10 @@ import Testing
 @testable import MorseModels
 @testable import MorsePipeline
 @testable import MorseSpeech
+@testable import MorseTurnTaking
 @testable import MorseVoice
-@testable import MorseWake
 
-// A woken question ends when Smart Turn hears it finished, and the answer starts while
+// A hands-free question ends when Smart Turn hears it finished, and the answer starts while
 // the user talks.
 
 @Suite struct JudgedEndingTests {
@@ -163,20 +163,20 @@ import Testing
     @Test("One line of stage names and milliseconds after the last word; the first mark wins")
     func summary() {
         let timeline = TurnTimeline()
-        timeline.mark(.wake, at: 10)
+        timeline.mark(.keyDown, at: 10)
         timeline.mark(.lastSpeech, at: 12)
         timeline.mark(.endDecided, at: 12.5)
         timeline.mark(.endDecided, at: 14)  // later marks don't move it
         timeline.mark(.firstAudio, at: 13.4)
         #expect(timeline.wait == 1400)
-        #expect(timeline.summary == "turn: wait 1400 ms | wake -2000, last speech 0, end 500, first audio 1400")
+        #expect(timeline.summary == "turn: wait 1400 ms | key down -2000, last speech 0, end 500, first audio 1400")
         #expect(timeline.milliseconds(from: .endDecided, to: .firstAudio) == 900)
     }
 
     @Test("Before the answer starts there's no wait to report")
     func noWait() {
         let timeline = TurnTimeline()
-        timeline.mark(.wake, at: 1)
+        timeline.mark(.keyDown, at: 1)
         #expect(timeline.wait == nil)
         #expect(timeline.summary.hasPrefix("turn: wait none"))
     }
@@ -272,9 +272,8 @@ private struct Untouchable: SpeechToText {
     @Test("A transcript made in the pause is used as is: the clip isn't transcribed again")
     func usesTranscript() async throws {
         let result = try await Pipeline(speech: Untouchable()).run(
-            testTone, context: Context(), mode: .dictate, edges: SpokenEdges(phrase: ["hey", "jarvis"]),
-            routing: Routing(start: .wake),
-            transcript: "Hey Jarvis, ask how do LLMs work")
+            testTone, context: Context(), mode: .dictate, routing: Routing(start: .assistantKey),
+            transcript: "How do LLMs work")
         #expect(result.outcome == .ask("How do LLMs work"))
     }
 }
@@ -321,9 +320,9 @@ private struct Untouchable: SpeechToText {
     @Test("The question asked early from a pause's transcript is the one the pipeline asks")
     func sameQuestion() async throws {
         let pipeline = Pipeline(speech: Untouchable())
-        let edges = SpokenEdges(phrase: ["hey", "jarvis"])
-        let routing = Routing(start: .wake)
-        let heard = "Hey Jarvis, ask what's this error?"
+        let edges = SpokenEdges(endWord: SpokenEdges.done)
+        let routing = Routing(start: .assistantKey)
+        let heard = "What's this error, done?"
         let early = pipeline.route(heard, place: .prose, edges: edges, routing: routing)
         let result = try await pipeline.run(
             testTone, context: Context(), mode: .dictate, edges: edges, routing: routing, transcript: heard)

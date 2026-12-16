@@ -31,7 +31,7 @@ public struct PauseDictation: Sendable {
     private var failed = false
 
     /// Create after the originating key gesture is known. Only an actual dictation
-    /// key tap sets tapped. A click, wake or a switch from Ask is never a tap.
+    /// key tap sets tapped. A click or a switch from Ask is never a tap.
     public init?(
         take: Int, start: Route.Start, tapped: Bool, secret: Bool, pipeline: Pipeline, context: Context,
         longPrompts: Bool = false, stopPhrase: Bool = false

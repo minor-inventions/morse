@@ -2,7 +2,7 @@ import Foundation
 import MorseCore
 import MorseEval
 import MorseSpeech
-import MorseWake
+import MorseTurnTaking
 
 // `turn-bench mine`: Savi's own recorded questions (`just record-evals`, part 2) through the
 // same listening as `detect`, at many endings. His voice, his mic, his room: what `say`
@@ -46,7 +46,7 @@ struct MineClip {
 
 /// The recorded questions, each with a second of his own room before and three after
 /// (from the clip's quiet tail, which `TakeEnd` keeps at 2.5 s or more), so every ending
-/// fits inside the clip and the wake word has room to measure before the phrase.
+/// fits inside the clip. The key counts as tapped where his take begins.
 func mineClips(_ recordings: Recordings = mineRecordings) throws -> [MineClip] {
     guard recordings.exists else { return [] }
     let set = try recordings.load()
@@ -123,7 +123,6 @@ func mine(endings: [Ending]) async throws -> [MineScore] {
         print("No recorded questions yet in \(mineRecordings.folder.path). Run `just record-evals` first.")
         return []
     }
-    let detector = try LiveKitDetector(.bundled)
     let judge = Judge(try SmartTurn(), speech: try await ParakeetSpeech.load(.standard))
     var endings = endings
     if let dump = environment["TURN_DUMP"] {
@@ -147,30 +146,8 @@ func mine(endings: [Ending]) async throws -> [MineScore] {
         judge.tableSeconds = (Double(environment["TURN_SCORE_MS"] ?? "") ?? 40) / 1000
         print("Scores from \(model) (\(table.count) windows), \(Int(judge.tableSeconds * 1000)) ms an answer")
     }
-    var wakes: [String: Int] = [:]
-    var missed: [String] = []
-    var soft: [String] = []
-    for clip in clips {
-        // The app's threshold first; a lower one so a soft "Hey Jarvis" still gets scored
-        // (listed, since the app wouldn't have woken on it).
-        if let found = try detector.wakes(in: clip.samples, threshold: WakeModel.bundled.threshold, step: rate / 10)
-            .first
-        {
-            wakes[clip.id] = found
-        } else if let found = try detector.wakes(in: clip.samples, threshold: 0.2, step: rate / 10).first {
-            wakes[clip.id] = found
-            soft.append(clip.id)
-        } else {
-            missed.append(clip.id)
-        }
-    }
     let after = afterEnd()
-    print(
-        "clips: \(clips.count) (\(clips.filter(\.paused).count) with a thinking pause); wake word missed in \(missed.count)"
-            + (missed.isEmpty ? "" : ": \(missed.joined(separator: ", "))"))
-    if !soft.isEmpty {
-        print("Woken only below the app's threshold (scored anyway): \(soft.joined(separator: ", "))")
-    }
+    print("clips: \(clips.count) (\(clips.filter(\.paused).count) with a thinking pause)")
     print(
         environment["TURN_AFTER"] != nil
             ? "Time after the end: TURN_AFTER, \(Int(after[0] * 1000)) ms"
@@ -182,9 +159,8 @@ func mine(endings: [Ending]) async throws -> [MineScore] {
     for ending in endings {
         var score = MineScore(ending: ending)
         for clip in clips {
-            guard let wake = wakes[clip.id] else { continue }
-            let heard = try await listen(clip.samples, wake: wake, key: "m\(clip.id)", ending: ending, judge: judge)
-            let cut = try await cutOff(clip, wake: wake, end: heard.end, judge: judge)
+            let heard = try await listen(clip.samples, start: rate, key: "m\(clip.id)", ending: ending, judge: judge)
+            let cut = try await cutOff(clip, start: rate, end: heard.end, judge: judge)
             if clip.paused {
                 score.paused += 1
                 if cut { score.pausedCut += 1 }
@@ -212,11 +188,10 @@ func mine(endings: [Ending]) async throws -> [MineScore] {
 /// Whether the turn ended before he'd finished: it ended before his last sound, and the
 /// take's last word, as Parakeet hears the whole take, isn't among the last three it hears
 /// in the turn. Both go through the same model, so its mishearing of his accent mostly
-/// cancels out (how it hears "Hey Jarvis" varies, so only the end is compared); a breath
+/// cancels out (only the end is compared); a breath
 /// or a soft trailing sound that carries no word doesn't count.
-func cutOff(_ clip: MineClip, wake: Int, end: Double, judge: Judge) async throws -> Bool {
+func cutOff(_ clip: MineClip, start: Int, end: Double, judge: Judge) async throws -> Bool {
     guard end < clip.speechEnd - 0.05 else { return false }
-    let start = max(0, wake - Int(1.5 * Double(rate)))
     let endIndex = min(clip.samples.count, Int(end * Double(rate)))
     let pad = [Float](repeating: 0, count: rate / 2)
     let turn = try await judge.transcript(Array(clip.samples[start..<endIndex]) + pad, key: "turn\(clip.id)@\(endIndex)")

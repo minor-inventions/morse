@@ -1,10 +1,7 @@
 import MorseKeys
-import MorseWake
 import SwiftUI
 
-/// Settings → Shortcuts: how to start each thing. Dictation's keys, then the assistant's keys and
-/// its wake word. The wake
-/// word shows only behind its test switch, until Savi's voice test passes.
+/// Settings → Shortcuts: how to start each thing. Dictation's keys, then the assistant's keys.
 struct ShortcutsSettings: View {
     @Bindable var model: AppModel
 
@@ -36,10 +33,6 @@ struct ShortcutsSettings: View {
             }
             Section {
                 ActionKeys(model: model, action: .ask)
-                if model.wakeTesting {
-                    SwitchRow("Listen for “\(WakeModel.bundled.shown)”", isOn: $model.wakeWord)
-                        .disabled(!model.assistant.isOn)
-                }
             } header: {
                 Text("Assistant")
             } footer: {
@@ -48,9 +41,6 @@ struct ShortcutsSettings: View {
                         Text(
                             "Hold the key to ask until you let go. Tap it to ask hands-free: Morse stops listening when you're done."
                         )
-                        if model.wakeTesting {
-                            Text("The orange mic dot stays on while Morse listens for it.")
-                        }
                     } else {
                         Text("The shortcut works when Assistant is on.")
                         Button("Assistant models…") { MainWindow.settings.push(.task(.assistant)) }

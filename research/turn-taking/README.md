@@ -1,10 +1,14 @@
 # Turn-taking bench
 
 How long an assistant turn takes after the user stops talking, stage by stage, and how
-well a woken question's end is heard. Prerecorded audio only: `say` speaks the clips over a
-real room's hum (the wake word's `idle-room.wav`), plus LibriSpeech test-clean for real
-voices. No microphone, no permission prompts, no brain calls, nothing of Savi's sent anywhere.
-Behind ADR 0035 (`docs/adr/0035-a-woken-turn-ends-when-an-on-mac-model-hears-the.md`).
+well a hands-free question's end is heard (the assistant's key tapped). Prerecorded audio
+only: `say` speaks the clips over a real room's hum (the old wake-word research's
+`idle-room.wav`), plus LibriSpeech test-clean for real voices. No microphone, no permission
+prompts, no brain calls, nothing of Savi's sent anywhere.
+
+Until 2026-12-16 the bench replayed questions started by a wake word, so every result below
+dated before then began each turn just after the wake phrase was heard. Morse dropped the
+wake word that day; the bench now starts each turn where the key would be tapped.
 
 ```bash
 cd research/turn-taking
@@ -21,11 +25,10 @@ swift build -c release --force-resolved-versions
 
 `just record-evals` (part 2) records `evals/questions-mine.json`: 30 finished questions about
 a screen and 10 with a thinking pause inside ("how do I… get this into the other doc?",
-`pauseAfter` marks the words before it). Each starts with "Hey Jarvis" and stops by itself
-2.5 s after the last word, so the clip holds his real pause and room. The clips stay in
+`pauseAfter` marks the words before it). Each stops by itself 2.5 s after the last word, so the clip holds his real pause and room. The clips stay in
 `~/Library/Application Support/Morse/Recordings/questions/`.
 
-`mine` replays them through the wake word, `DictationEnd`, Smart Turn and the open-end words
+`mine` replays them through `DictationEnd`, Smart Turn and the open-end words
 at every ending in a sweep (123 of them: threshold 0.3–0.9, end pause 0.3–0.8 s, with and
 without the open-end words, and the quietest slice that counts as talking at 0.01, 0.006 and
 0.004; `TURN_ONLY` narrows it) and prints, per ending:
@@ -123,8 +126,8 @@ goes in git). Environment:
 |---|---|---|
 | `TURN_VOICES` | How many `say` voices (of 8) | all for `detect`, 3 for `turns` |
 | `TURN_LIBRI` | LibriSpeech sentences in `detect` | 300 |
-| `MORSE_LIBRISPEECH` | LibriSpeech `test-clean` folder | the wake word worktree's `.data` |
-| `MORSE_ROOM_WAV` | Room hum, 16 kHz | the wake word's `idle-room.wav`, else quiet noise |
+| `MORSE_LIBRISPEECH` | LibriSpeech `test-clean` folder | the old wake-word worktree's `.data` |
+| `MORSE_ROOM_WAV` | Room hum, 16 kHz | the old wake-word research's `idle-room.wav`, else quiet noise |
 | `TURN_TTFT` | Stand-in brain: seconds to the first token on a warm connection | 0.8 (OpenAI cleanup logs: 0.75–0.85) |
 | `TURN_CPS` | Stand-in brain: characters a second after that | 240 |
 | `TURN_SCREEN` | Stand-in look at the screen: Accessibility plus a picture | 0.2 (AX 2–106 ms, picture 90–230 ms, docs/research/assistant.md) |
@@ -136,8 +139,8 @@ goes in git). Environment:
 | `TURN_DUMP` | Folder to save each window the model hears, for `score/` | off |
 | `TURN_SCORES`, `TURN_MODEL`, `TURN_SCORE_MS` | Another model's scores in Smart Turn's place: the file, `sava` or `haku`, ms an answer | off, `sava`, 40 |
 
-What's real in `turns`: the wake word detector, the app's `DictationEnd`, Smart Turn,
-Parakeet (each transcription timed), `SpokenEdges` and `Route`, the sentence cutter,
+What's real in `turns`: the app's `DictationEnd`, Smart Turn, Parakeet (each transcription
+timed), the sentence cutter,
 Kokoro (each first piece synthesized and timed) and a muted `Speaker` (opened per answer,
 as the app does). What's a stand-in: the brain's timing, the cold connection's extra and
 the screen read, each from a measured number above. The brain prompt's "lead with a short

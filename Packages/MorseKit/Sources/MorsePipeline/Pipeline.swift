@@ -185,7 +185,7 @@ public struct Pipeline: Sendable {
     }
 
     /// What the speech model hears in `samples` with `context`'s words: `run`'s transcribing
-    /// step alone. A woken question is transcribed this way in the pause, while Morse
+    /// step alone. A hands-free question is transcribed this way in the pause, while Morse
     /// decides whether the user is done, and `run` takes the result as `transcript`.
     /// The pause is only 0.2 s old then, so 0.3 s of silence is added: Parakeet's last word
     /// and its punctuation want some quiet after them. With it, the eval sets' sentences had
@@ -223,7 +223,7 @@ public struct Pipeline: Sendable {
     /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
     /// gets a span for each stage.
     /// `cleaningStarted` is called once, as the text goes to the cleanup model.
-    /// `edges`: what a wake-word dictation cuts off its own text, before any other stage.
+    /// `edges`: what a hands-free take cuts off its own text, before any other stage.
     /// `routing`: whether this may be a question for the assistant; a question comes back as
     /// `.ask`, straight after transcribing, and goes through no text stage and no cleanup.
     /// `transcript`: what `transcribe(_:context:)` already heard in these samples (all their

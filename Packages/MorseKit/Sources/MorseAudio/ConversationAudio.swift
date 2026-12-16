@@ -3,8 +3,8 @@ import MorseCore
 import os
 
 /// The mic and the voice for the length of a conversation, with Morse's own voice taken
-/// out of the mic (decision 7). The mic side is the wake listener's
-/// (`WakeListener.use(_:)`); the voice side is where `Speaker` plays. Two kinds: Apple's
+/// out of the mic (decision 7). The mic side is the conversation's mic; the voice side is
+/// where `Speaker` plays. Two kinds: Apple's
 /// voice processing (`Duplex`) and an on-Mac model (`ModelCancelledAudio`).
 public protocol ConversationAudio: AudioSource {
     /// "apple" or "model", for the log.
@@ -30,8 +30,7 @@ extension Duplex: ConversationAudio {
 /// Unlike `Duplex`, the mic and the speakers each keep their own device and rate, nothing
 /// changes how the mic sounds, and other apps' audio isn't lowered.
 ///
-/// For conversations on speakers only, and only while the wake word already has the mic
-/// open, so it opens no new mic and asks for no permission.
+/// For conversations on speakers only.
 public final class ModelCancelledAudio: ConversationAudio, @unchecked Sendable {
     // @unchecked: `mic` and `running` are touched only under `lock`.
     private let lock = NSLock()

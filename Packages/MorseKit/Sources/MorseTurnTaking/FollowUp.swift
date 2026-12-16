@@ -2,20 +2,20 @@ import MorseCore
 
 /// The follow-up window:
 /// for `window` seconds after an answer, speech that starts is the user's next turn, with no
-/// wake phrase. Fed the mic's loudness every slice while the window is open; says when speech
+/// key. Fed the mic's loudness every slice while the window is open; says when speech
 /// started, or that the window passed. Speech is loud enough for `long` seconds running, and
 /// not much quieter than the user's own last turn: a person across the room or a TV is
 /// quieter at the mic than the user. What the words say is checked after (`Closers`).
 public struct FollowUp: Sendable, Equatable {
     /// How long the window stays open: Savi's pick, call 1.
     public static let window = 8.0
-    /// How long the sound has to last to be speech, as for a woken turn (`DictationEnd`).
+    /// How long the sound has to last to be speech, as for a hands-free turn (`DictationEnd`).
     public static let long = 0.3
     /// How much quieter than the user's last turn speech may be: 12 dB, a quarter of the
     /// level. A starting point; hand test 2 tunes it.
     public static let margin: Float = 0.25
     /// How far back from the moment speech was heard the recording starts, so the first
-    /// syllable isn't lost (`WakeListener.handOff`).
+    /// syllable isn't lost.
     public static let reachBack = 0.3
 
     public enum Action: Sendable, Equatable {
@@ -33,7 +33,7 @@ public struct FollowUp: Sendable, Equatable {
     private var loudSince: Double?
 
     /// `userLevel`: how loud the user's last turn was at the mic; nil when not known.
-    /// `background`: the room's level, as `Wake.background`.
+    /// `background`: the room's level before the window, 0 when not measured.
     public init(opened: Double, userLevel: Float? = nil, background: Float = 0, window: Double = FollowUp.window) {
         self.opened = opened
         self.window = window

@@ -8,7 +8,7 @@
 //   swift run -c release turn-bench connect [n]   # cold vs warm connection to api.openai.com, no key
 
 import Foundation
-import MorseWake
+import MorseTurnTaking
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 let command = arguments.first ?? "detect"
@@ -19,16 +19,12 @@ switch command {
 case "probe":
     // Smart Turn's score at every pause of a few clips, to see what it hears.
     let judge = Judge(try SmartTurn())
-    let detector = try LiveKitDetector(.bundled)
     for clip in try finishedClips(voices: Array(voices.prefix(2))).prefix(6)
         + pausedClips(voices: Array(voices.prefix(2)), pauses: [1.4]).prefix(8)
     {
-        guard let wake = try detector.wakes(in: clip.samples, threshold: 0.5, step: rate / 10).first else { continue }
-        print(
-            "\(clip.voice) \(clip.id) inner \(clip.innerPause ?? 0) rest at \(Double(clip.restStarts ?? 0) / Double(rate) - Double(wake) / Double(rate))"
-        )
+        print("\(clip.voice) \(clip.id) inner \(clip.innerPause ?? 0) rest at \(Double(clip.restStarts ?? 0) / Double(rate))")
         _ = try await listen(
-            clip.samples, wake: wake, key: clip.id + clip.voice, ending: Ending(threshold: 0.99, finishedPause: 0.5),
+            clip.samples, start: 0, key: clip.id + clip.voice, ending: Ending(threshold: 0.99, finishedPause: 0.5),
             judge: judge)
     }
 case "detect-fixed":
@@ -55,7 +51,6 @@ case "detect":
                 "finishedP90Ms": Int(percentile($0.finishedDelays, 0.9) * 1000), "pausedCut": $0.pausedCut,
                 "pausedTotal": $0.pausedTotal, "libriCut": $0.libriCut, "libriTotal": $0.libriTotal,
                 "libriMedianMs": $0.libriDelays.isEmpty ? -1 : Int(median($0.libriDelays) * 1000),
-                "missedWakes": $0.missedWakes,
             ] as [String: Any]
         }, to: "detect.json")
 case "fake-mine":

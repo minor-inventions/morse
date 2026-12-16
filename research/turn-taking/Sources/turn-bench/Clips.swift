@@ -2,8 +2,8 @@
 import Foundation
 import MorseCore
 
-// The test clips: `say` speaks "Hey Jarvis, ask …" in several voices, over a real room's
-// hum, with the pauses each clip is about. Nothing is recorded from a microphone.
+// The test clips: `say` speaks each question in several voices, over a real room's hum,
+// with the pauses each clip is about. Nothing is recorded from a microphone.
 
 let rate = 16_000
 let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -41,7 +41,7 @@ func stableName(_ text: String) -> String {
     return String(hash, radix: 16)
 }
 
-/// A real room's hum (the wake word's test set, `idle-room.wav`), looped; quiet white
+/// A real room's hum (the old wake-word research's `idle-room.wav`), looped; quiet white
 /// noise if that file isn't here.
 let room: [Float] = {
     let candidates = [
@@ -110,13 +110,13 @@ struct Clip {
     var samples: [Float]
     /// Where the rest starts after the inner pause (samples), for a paused one.
     var restStarts: Int?
-    /// The question as said, after "ask", for a stand-in answer.
+    /// The question as said, for a stand-in answer.
     var question: String
 }
 
-/// "Hey Jarvis, ask …" with a second of room before and three after.
+/// The question with a second of room before and three after: the key is tapped at the start.
 func clip(_ text: String, voice: String) throws -> [Float] {
-    let speech = try say("Hey Jarvis, [[slnc 150]] ask \(text)", voice: voice)
+    let speech = try say(text, voice: voice)
     let padded = [Float](repeating: 0, count: rate) + speech + [Float](repeating: 0, count: 3 * rate)
     return overRoom(padded, offset: Int(UInt64(stableName(voice), radix: 16)! % UInt64(rate)))
 }
@@ -134,7 +134,7 @@ func pausedClips(voices: [String], pauses: [Double] = [0.8, 1.4]) throws -> [Cli
     for voice in voices {
         for question in pausedQuestions {
             // Where the rest starts: the length of the clip with only the first part, minus its tail.
-            let head = try say("Hey Jarvis, [[slnc 150]] ask \(question.first)", voice: voice)
+            let head = try say(question.first, voice: voice)
             for pause in pauses {
                 let text = "\(question.first) [[slnc \(Int(pause * 1000))]] \(question.rest)"
                 let samples = try clip(text, voice: voice)

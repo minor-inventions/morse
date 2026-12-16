@@ -1,7 +1,7 @@
 import Foundation
 import MorseCore
 import MorseSpeech
-import MorseWake
+import MorseTurnTaking
 
 // `turn-bench detect`: today's 2 s rule against Smart Turn at several settings, on
 // finished questions (how soon it ends), questions with a pause inside (does it cut them
@@ -15,7 +15,6 @@ struct Scored {
     var libriDelays: [Double] = []
     var libriCut = 0
     var libriTotal = 0
-    var missedWakes = 0
     /// Speculative questions that would have been thrown away, and turns in all.
     var wasted = 0
     var turns = 0
@@ -39,38 +38,25 @@ func librispeech(count: Int) -> [(id: String, samples: [Float])] {
 }
 
 func detect(endings: [Ending], voices: [String]) async throws -> [Scored] {
-    let detector = try LiveKitDetector(.bundled)
     let judge = Judge(try SmartTurn(), speech: try await ParakeetSpeech.load(.standard))
     let finished = try finishedClips(voices: voices)
     let paused = try pausedClips(voices: voices)
     let libri = librispeech(count: Int(environment["TURN_LIBRI"] ?? "300") ?? 300)
     print("clips: \(finished.count) finished, \(paused.count) paused, \(libri.count) LibriSpeech")
-    var wakes: [String: Int] = [:]
-    for clip in finished + paused {
-        let found = try detector.wakes(in: clip.samples, threshold: WakeModel.bundled.threshold, step: rate / 10).first
-        wakes[clip.voice + clip.id + "\(clip.innerPause ?? 0)"] = found
-    }
     var scores: [Scored] = []
     for ending in endings {
         var score = Scored(ending: ending)
         for clip in finished {
-            guard let wake = wakes[clip.voice + clip.id + "0.0"] else {
-                score.missedWakes += 1
-                continue
-            }
             let heard = try await listen(
-                clip.samples, wake: wake, key: "f\(clip.voice)\(clip.id)", ending: ending, judge: judge)
+                clip.samples, start: 0, key: "f\(clip.voice)\(clip.id)", ending: ending, judge: judge)
             score.finishedDelays.append(heard.end - heard.lastSpeech)
             score.wasted += heard.wasted
             score.turns += 1
         }
         for clip in paused {
-            guard let wake = wakes[clip.voice + clip.id + "\(clip.innerPause!)"], let rest = clip.restStarts else {
-                score.missedWakes += 1
-                continue
-            }
+            guard let rest = clip.restStarts else { continue }
             let key = "p\(clip.voice)\(clip.id)\(clip.innerPause!)"
-            let heard = try await listen(clip.samples, wake: wake, key: key, ending: ending, judge: judge)
+            let heard = try await listen(clip.samples, start: 0, key: key, ending: ending, judge: judge)
             score.pausedTotal += 1
             score.wasted += heard.wasted
             score.turns += 1
@@ -80,7 +66,7 @@ func detect(endings: [Ending], voices: [String]) async throws -> [Scored] {
             }
         }
         for (id, utterance) in libri {
-            // A second of room before, as if the phrase had just been said; three after.
+            // A second of room before, as if the key had just been tapped; three after.
             let samples = overRoom(
                 [Float](repeating: 0, count: rate) + utterance + [Float](repeating: 0, count: 3 * rate))
             let speaking = max(Audio.quiet, background(samples, before: rate) * 2)
@@ -89,8 +75,7 @@ func detect(endings: [Ending], voices: [String]) async throws -> [Scored] {
                 Audio.loudness(Array(samples[$0..<min(samples.count, $0 + step)])) >= speaking
             }
             guard let lastLoud = loud.last else { continue }
-            let wake = rate - Int(0.3 * Double(rate))
-            let heard = try await listen(samples, wake: wake, key: "l\(id)", ending: ending, judge: judge)
+            let heard = try await listen(samples, start: 0, key: "l\(id)", ending: ending, judge: judge)
             score.libriTotal += 1
             score.wasted += heard.wasted
             score.turns += 1

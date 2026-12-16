@@ -11,7 +11,7 @@ import Observation
 public final class AssistantSettings {
     /// Where the answers come from.
     public enum Brain: String, CaseIterable, Sendable {
-        /// No assistant: ⌥⇧Space isn't taken, and "ask" after the wake word is dictation.
+        /// No assistant: ⌥⇧Space isn't taken.
         case off
         /// A cloud provider, with window context only when supported.
         case cloud

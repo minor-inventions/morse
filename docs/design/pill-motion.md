@@ -75,7 +75,7 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 | From → to | What you see | Move |
 |---|---|---|
 | idle → listening (key held) | the faint mark darkens and grows into the voice bars | grow |
-| idle → hands-free (wake word, or clicking the pill) | the same size as a hold | grow |
+| idle → hands-free (clicking the pill) | the same size as a hold | grow |
 | listening → hands-free (a quick tap: let go) | the bars and the companion stay in place | no resize |
 | listening or hands-free → working (let go, or finish) | the bars fade to the companion with three dots as the capsule narrows | change shape |
 | working → cleaning (cleanup slower than 1.5 s) | the dots stay; the capsule widens for the model's name | change shape |

@@ -9,7 +9,7 @@ let package = Package(
             name: "MorseKit",
             targets: [
                 "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert",
-                "MorseKeys", "MorseModels", "MorseCodeWords", "MorsePipeline", "MorseWake", "MorseVoice",
+                "MorseKeys", "MorseModels", "MorseCodeWords", "MorsePipeline", "MorseTurnTaking", "MorseVoice",
                 "MorseAgent", "MorseOverlay", "MorseLocator",
             ]),
         // For tools outside the app, like Tools/speech-bench. The app doesn't link it.
@@ -17,7 +17,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
-        // The wake word's model runs on ONNX Runtime.
+        // Smart Turn (the end of a spoken turn) runs on ONNX Runtime.
         .package(url: "https://github.com/tryAGI/onnxruntime-swift-package-manager", exact: "1.24.2"),
         // Cohere Transcribe 2 Nano runs on MLX. Exact
         // versions: a model runtime only moves in a PR that measures it again.
@@ -48,13 +48,13 @@ let package = Package(
         .target(
             name: "MorsePipeline",
             dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseCodeWords"]),
+        // The end of a spoken turn, and talking over the voice.
         .target(
-            name: "MorseWake",
+            name: "MorseTurnTaking",
             dependencies: [
-                "MorseCore", "MorseAudio", .product(name: "onnxruntime", package: "onnxruntime-swift-package-manager"),
+                "MorseCore", .product(name: "onnxruntime", package: "onnxruntime-swift-package-manager"),
             ],
-            exclude: ["LiveKit/README.md"],
-            resources: [.copy("Resources/WakeWord"), .copy("Resources/TurnEnd")]),
+            resources: [.copy("Resources/TurnEnd")]),
         // The assistant's voice and glue.
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
         .target(
@@ -85,8 +85,8 @@ let package = Package(
             name: "MorseKitTests",
             dependencies: [
                 "MorseControl", "MorseCore", "MorseAudio", "MorseSpeech", "MorseContext", "MorseInsert",
-                "MorseKeys", "MorseModels", "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseWake", "MorseVoice",
-                "MorseAgent", "MorseOverlay", "MorseLocator",
+                "MorseKeys", "MorseModels", "MorseCodeWords", "MorsePipeline", "MorseEval", "MorseTurnTaking",
+                "MorseVoice", "MorseAgent", "MorseOverlay", "MorseLocator",
             ],
             // Recorded clips for the echo canceller (research/own-voice/fixture.py).
             resources: [.copy("Resources/Echo")]),

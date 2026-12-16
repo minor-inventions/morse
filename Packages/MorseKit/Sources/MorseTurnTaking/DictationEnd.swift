@@ -1,6 +1,6 @@
 import MorseCore
 
-/// When a dictation started by the wake word is over: after a 2 s pause, or sooner when
+/// When a hands-free question (the assistant's key tapped) is over: after a 2 s pause, or sooner when
 /// "done", said on its own after a short gap, is followed by a shorter pause. With `judging`
 /// on (a question for the assistant), each pause is also put to an end-of-turn model after
 /// `judgeAfter`: when it hears a finished sentence, the turn ends at `quickPause`; when it
@@ -25,7 +25,7 @@ public struct DictationEnd: Sendable {
         case finish
     }
 
-    /// The pause that ends a dictation. Read speech had 0.2% of its sentences contain a
+    /// The pause that ends a hands-free take. Read speech had 0.2% of its sentences contain a
     /// pause this long or longer (docs/research/wake-word.md); a starting point, for hand test 5.
     public static let pause = 2.0
     /// The pause after "done" that ends it sooner.
@@ -35,8 +35,8 @@ public struct DictationEnd: Sendable {
     public static let gapBefore = 0.3
     /// "done" alone is short; a longer burst is a sentence, and isn't checked.
     public static let longestDone = 1.2
-    /// Nothing said this long after the phrase: it was a false wake, or the user
-    /// changed their mind. Longer than `pause`, so there's time to start.
+    /// Nothing said this long after the start: the user changed their mind. Longer than
+    /// `pause`, so there's time to start.
     public static let firstWordWithin = 4.0
     /// With `judging`: how long a pause lasts before the end-of-turn model is asked. Long
     /// enough to be more than the gap between words, short enough that its answer is back
@@ -52,12 +52,11 @@ public struct DictationEnd: Sendable {
     public static let judgeWindow = 8.0
     /// How long the user talks before the first `peek`.
     public static let peekAfter = 1.0
-    /// The first moments are the tail of the phrase itself (the recording reaches back
-    /// to catch it whole), so they don't count as the user starting to talk.
+    /// The first moments don't count as the user starting to talk.
     public static let phraseTail = 0.3
 
     /// Louder than this is someone talking: `speakingFloor`, or twice the room's own
-    /// level before the phrase, whichever is higher, so a noisy room can still pause.
+    /// level before the take, whichever is higher, so a noisy room can still pause.
     public let speaking: Float
     private let started: Double
     private var talked = false
@@ -80,14 +79,14 @@ public struct DictationEnd: Sendable {
     public private(set) var ending: TurnTimeline.Ending?
 
     /// The quietest slice that counts as talking, whatever the room (it's twice the room's
-    /// level when that's higher), when the room was measured before the wake phrase; with
-    /// no measure (after the key), `Audio.quiet`. 0.004: on Savi's mic, last words ("font size", "branch")
+    /// level when that's higher), when the room was measured before the take; with no
+    /// measure (after the key), `Audio.quiet`. 0.004: on Savi's mic, last words ("font size", "branch")
     /// come in at 0.005–0.008, and under the old 0.01 (`Audio.quiet`) the pause began under
     /// them, so a turn heard as finished lost them: 5 of 29 of his finished questions. At
     /// 0.004, none (research/turn-taking `mine`).
     public static let speakingFloor: Float = 0.004
 
-    /// `background`: how loud the room was before the phrase (`Wake.background`).
+    /// `background`: how loud the room was before the take; 0 when not measured.
     /// `judging`: ask the end-of-turn model at each pause (`judge`, `judged`).
     /// `floor`: `speakingFloor`, or another for the research bench.
     public init(

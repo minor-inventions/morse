@@ -74,7 +74,6 @@ extension AppModel {
         var notes: [String] = []
         let keys = Set([askKeys.holdKey?.label, askKeys.tapKey?.label].compactMap { $0 })
         if !keys.isEmpty { notes.append("Morse will listen for \(keys.sorted().joined(separator: " and ")).") }
-        if wakeTesting && wakeWord { notes.append("Wake listening will resume and keep the microphone open.") }
         return notes
     }
 

@@ -113,7 +113,6 @@ extension AppModel {
     /// what it says.
     func handle(_ event: Trigger.Event, for action: Action? = nil, endedByVoice: Bool = false) {
         if case .down = event, let action, !listeningKeys.enabled(action) { return }
-        if event == .wake && !assistant.isOn { return }
         if control.visible {
             switch event {
             case .down, .up, .interrupted, .mouseDown, .tick: break
@@ -130,7 +129,7 @@ extension AppModel {
         let answering = phase == .looking || phase == .answering
         if answering || (phase == .idle && activeAnswer != nil) {
             switch event {
-            case .down, .wake: stopAnswer()
+            case .down: stopAnswer()
             case .click:
                 stopAnswer()
                 guidance.guide?.retry()
@@ -141,7 +140,7 @@ extension AppModel {
             guard phase == .idle else { return }
         }
         let listening = phase == .listening || trigger.isListening
-        let action = action ?? (event == .wake ? .ask : event == .click && !listening ? .dictate : taking)
+        let action = action ?? (event == .click && !listening ? .dictate : taking)
         if event == .click, !listening, !dictationEnabled { return }
         if action != taking {
             // The other action's key while a take listens: the take becomes the other kind.
@@ -164,11 +163,9 @@ extension AppModel {
             event, at: ProcessInfo.processInfo.systemUptime,
             frontPID: idle ? NSWorkspace.shared.frontmostApplication?.processIdentifier : front?.pid)
         // A modifier down may still be the start of a capital letter or ⌘Return.
-        let leavingControl = control.visible
-        if leavingControl {
+        if control.visible {
             guard commands.contains(.listen) else { return schedule() }
-            // The new take owns the mic. dictationEnded restarts the wake listener.
-            control.close(resumeWake: false)
+            control.close()
         }
         if event != .sound(loud: true) && event != .sound(loud: false) {
             let line = "\(action) \(event) → \(commands)"
@@ -178,7 +175,6 @@ extension AppModel {
             switch command {
             case .listen:
                 listen(front: front)
-                if leavingControl, phase != .listening { useWakeWord(asking: false) }
             case .finish: finish(trimQuiet: handsFree, endedByVoice: endedByVoice)
             case .discard: cancel()
             }
@@ -208,7 +204,7 @@ extension AppModel {
         guard asks != start.asks, listeningKeys.enabled(action) else { return }
         switched = true
         discardTrial()
-        start = asks ? (woke != nil ? .wake : .assistantKey) : .dictationKey
+        start = asks ? .assistantKey : .dictationKey
         log.debug("key: take switched to \(action.rawValue, privacy: .public)")
         if asks {
             if turn == nil { turn = TurnTimeline() }
@@ -222,8 +218,8 @@ extension AppModel {
             discardLook()
             preparedToAnswer = false
             endConversation(.dictation)
-            // Tapped dictation ends on a tap, as always; a woken one keeps the 2 s pause.
-            if woke == nil { stopWatchingEnding() }
+            // Tapped dictation ends on a tap, as always.
+            stopWatchingEnding()
         }
         if assistant.spokenQuestionsOnly {
             // Only the dictation may use names from the project or the screen.
@@ -235,13 +231,13 @@ extension AppModel {
         showPill()
     }
 
-    /// A question asked hands-free with the key ends when Smart Turn hears it finished, like a
-    /// woken one; tapping again still ends it at once.
+    /// A question asked hands-free with the key ends when Smart Turn hears it finished;
+    /// tapping again still ends it at once.
     func prepareQuestionIfNeeded() {
         guard start.asks, takes.canPrepareQuestion else { return }
         prepareToAnswer()
         guard start == .assistantKey, trigger.isHandsFree, dictationEnd == nil else { return }
-        watchEnding(background: 0)
+        watchEnding()
     }
 
     /// Wakes the trigger at its deadline, and once a second while hands-free

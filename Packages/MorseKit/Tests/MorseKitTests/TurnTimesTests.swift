@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 @testable import MorseCore
-@testable import MorseWake
+@testable import MorseTurnTaking
 
 // Savi's own assistant turns, timed and kept on his Mac: stage names,
 // milliseconds and how the turn ended, never words. `just turn-times` sums up the last N.
@@ -11,7 +11,7 @@ import Testing
     @Test("A turn's record is milliseconds after the last word, how it ended, and which brain and voice")
     func record() throws {
         let timeline = TurnTimeline()
-        timeline.mark(.wake, at: 10)
+        timeline.mark(.keyDown, at: 10)
         timeline.mark(.lastSpeech, at: 12)
         timeline.mark(.endDecided, at: 12.6)
         timeline.mark(.requestSent, at: 12.7)
@@ -27,8 +27,8 @@ import Testing
         #expect(record.wait == 2100)
         #expect(
             record.stages == [
-                "wake": -2000, "last speech": 0, "end": 600, "sent": 700, "first token": 1500, "first sentence": 1800,
-                "first audio": 2100,
+                "key down": -2000, "last speech": 0, "end": 600, "sent": 700, "first token": 1500,
+                "first sentence": 1800, "first audio": 2100,
             ])
         #expect(record.ending == .heardFinished)
         #expect(record.early == true)

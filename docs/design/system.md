@@ -93,7 +93,7 @@ voice pill. Keep all other surfaces quiet, including other glass overlays.
 | At rest | Faint companion with a dot. Hover shows the shortcut. | Off |
 | You hold the key | Seven live bars to the left of the companion. Release to finish. | Off |
 | You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. | Off |
-| You ask a question | The wake phrase, Ask shortcut and dictation share the same meter. | Off |
+| You ask a question | The Ask shortcut and dictation share the same meter. | Off |
 | Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. | Off |
 | Morse speaks | Three bars inside a chat bubble follow the reply. Esc stops the answer. | On |
 | Morse listens for a follow-up | Dimmed companion and live bars while the microphone is open. | Off |
@@ -104,8 +104,8 @@ voice pill. Keep all other surfaces quiet, including other glass overlays.
 
 The idle dot opens into seven bars to the left of the companion as the
 27 × 16 pt resting capsule grows to 72 × 30 pt. The middle bar is the dot
-itself. VoiceOver distinguishes asking and dictating. Only the wake phrase
-plays a tone. When Morse speaks, a small bubble sits just above and to the
+itself. VoiceOver distinguishes asking and dictating. Nothing plays a tone.
+When Morse speaks, a small bubble sits just above and to the
 left of the companion in a 54 × 30 pt capsule. Its tail points toward the
 companion’s cheek. Three cutouts follow the current sentence and settle
 into dots during pauses. The bubble stays visible when accessibility

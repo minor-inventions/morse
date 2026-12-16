@@ -4,13 +4,10 @@ import Testing
 
 @testable import MorseAudio
 @testable import MorseCore
-@testable import MorseKeys
 @testable import MorsePipeline
-@testable import MorseWake
+@testable import MorseTurnTaking
 
-// The wake word:
-// the ending rules, the text cut from a woken dictation, and the trigger. The listener
-// and its buffer are in WakeListenerTests.swift.
+// A hands-free take: the ending rules, and the "done" cut from its text.
 
 // MARK: - Ending
 
@@ -82,7 +79,7 @@ import Testing
         #expect(pause(of: next) == 2)
     }
 
-    @Test("Saying nothing after the phrase gives up after 4 s, not 2")
+    @Test("Saying nothing after the start gives up after 4 s, not 2")
     func nothingSaid() throws {
         var end = DictationEnd(started: 10)
         let (action, at) = try #require(feed(&end, loud: false, from: 10, to: 20))
@@ -90,10 +87,10 @@ import Testing
         #expect(abs(at - 14) < 0.05)
     }
 
-    @Test("The phrase's own tail, replayed at the start, isn't the user starting to talk")
+    @Test("A sound in the first moments isn't the user starting to talk")
     func phraseTail() throws {
         var end = DictationEnd(started: 0)
-        #expect(feed(&end, loud: true, from: 0, to: 0.2) == nil)  // "…vis" from the replay
+        #expect(feed(&end, loud: true, from: 0, to: 0.2) == nil)
         let (action, at) = try #require(feed(&end, loud: false, from: 0.2, to: 6))
         #expect(action == .finish)
         #expect(abs(at - 4) < 0.05)  // the 4 s rule, not the 2 s one
@@ -116,33 +113,18 @@ import Testing
 // MARK: - Text
 
 @Suite struct SpokenEdgesTests {
-    let edges = SpokenEdges(phrase: ["hey", "morse"], endWord: SpokenEdges.done)
+    let edges = SpokenEdges(endWord: SpokenEdges.done)
 
     @Test(
-        "What's left of the phrase is cut from the start, and \"done\" from the end",
+        "\"done\" is cut from the end",
         arguments: [
-            ("Morse, open the file.", "Open the file."),
-            ("Hey Morse open the file", "Open the file"),
-            ("open the file", "open the file"),
             ("Send it to Bob, done.", "Send it to Bob."),
             ("Send it to Bob done.", "Send it to Bob."),
             ("Send it to Bob. Done.", "Send it to Bob."),
-            ("Morse, send it, done.", "Send it."),
             ("Done.", ""),
-            ("Morse.", ""),
-            // Only the phrase's own end counts: "hey" alone is a word people start with.
-            ("Hey, what's the plan?", "Hey, what's the plan?"),
+            ("open the file", "open the file"),
             ("The job is done now.", "The job is done now."),
             ("I'm done", "I'm"),
-            // The clip starts before the phrase: a word said before it goes with it.
-            ("so hey Morse, open the file", "Open the file"),
-            ("Hey, Morse, open the file.", "Open the file."),
-            // Misheard by a letter or two, right after "hey".
-            ("Hey Moss, open the file.", "Open the file."),
-            ("Hey Mores open the file", "Open the file"),
-            // Not after "hey", and not near the start: left alone.
-            ("Open the file and tell Morris", "Open the file and tell Morris"),
-            ("Tell them the Morse code story", "Tell them the Morse code story"),
         ])
     func cuts(said: String, pasted: String) {
         #expect(edges.apply(to: said) == pasted)
@@ -150,8 +132,7 @@ import Testing
 
     @Test("After the key ended it, a closing \"done\" was meant and stays")
     func keyEnded() {
-        let edges = SpokenEdges(phrase: ["hey", "morse"])
-        #expect(edges.apply(to: "Morse, mark it as done.") == "Mark it as done.")
+        #expect(SpokenEdges().apply(to: "Mark it as done.") == "Mark it as done.")
     }
 
     @Test("Text with nothing to cut comes back exactly as it was")
@@ -162,45 +143,8 @@ import Testing
 
     @Test("The pipeline cuts the edges before spelling, rules and cleanup")
     func pipeline() async throws {
-        let pipeline = Pipeline(speech: FixedSpeech(text: "Morse, run just check, done."))
+        let pipeline = Pipeline(speech: FixedSpeech(text: "Run just check, done."))
         let result = try await pipeline.run(testTone, context: Context(), mode: .dictate, edges: edges)
         #expect(result.outcome == .paste("Run just check."))
-    }
-}
-
-// MARK: - Trigger
-
-@Suite struct WakeTriggerTests {
-    @Test("The wake word starts hands-free listening; a pause, the key or the pill ends it")
-    func wake() {
-        for end: Trigger.Event in [.ended, .click] {
-            var trigger = Trigger(.oneKey(lone: false))
-            #expect(trigger.handle(.wake, at: 0) == [.listen])
-            #expect(trigger.isHandsFree)
-            #expect(trigger.handle(end, at: 3) == [.finish])
-            #expect(trigger.state == .idle)
-        }
-        var trigger = Trigger(.oneKey(lone: false))
-        _ = trigger.handle(.wake, at: 0)
-        #expect(trigger.handle(.down(.main), at: 2) == [])
-        #expect(trigger.handle(.up(.main), at: 2.1) == [.finish])
-    }
-
-    @Test("A wake while already listening does nothing; Esc still throws the audio away")
-    func wakeWhileListening() {
-        var held = Trigger(.oneKey(lone: false))
-        _ = held.handle(.down(.main), at: 0)
-        #expect(held.handle(.wake, at: 0.1) == [])
-        #expect(held.handle(.tick, at: 0.5) == [])
-        #expect(held.handle(.ended, at: 0.6) == [])  // only the key ends a hold
-        #expect(held.isListening)
-        var tapped = Trigger(.oneKey(lone: false))
-        _ = tapped.handle(.down(.main), at: 0)
-        _ = tapped.handle(.up(.main), at: 0.1)
-        #expect(tapped.handle(.wake, at: 1) == [])
-        #expect(tapped.isHandsFree)
-        var woken = Trigger(.oneKey(lone: false))
-        _ = woken.handle(.wake, at: 0)
-        #expect(woken.handle(.escape, at: 1) == [.discard])
     }
 }

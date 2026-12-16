@@ -2,9 +2,9 @@ import AVFoundation
 import Testing
 
 @testable import MorseCore
-@testable import MorseWake
+@testable import MorseTurnTaking
 
-/// A woken take that ends with no answer says why in the log, with levels only.
+/// A hands-free take that ends with no answer says why in the log, with levels only.
 @Suite("Unanswered takes") struct UnansweredTests {
     let rate = Audio.sampleRate
 
@@ -38,12 +38,6 @@ import Testing
     @Test func summaryHasNumbersOnly() {
         let summary = AfterPhrase([Float](repeating: 0.02, count: rate * 2), start: rate).summary
         #expect(summary == "1.0 s after the phrase, loudest 0.0200 (phrase 0.0200), 0 of 10 slices zero")
-    }
-
-    @Test func deadMic() {
-        #expect(MicHealth.check(sinceChunk: 0.1, sinceSound: 0.1) == nil)
-        #expect(MicHealth.check(sinceChunk: 3.5, sinceSound: 3.5) == .noAudio)
-        #expect(MicHealth.check(sinceChunk: 0.1, sinceSound: 3.5) == .digitalSilence)
     }
 
     @Test func allZeroChunks() throws {

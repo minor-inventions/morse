@@ -6,8 +6,8 @@ import MorseKeys
 import MorseSpeech
 import Observation
 
-/// A session begins only from the user's shortcut or the menu bar. The wake
-/// word, a dictated sentence, and an assistant answer can't get here.
+/// A session begins only from the user's shortcut or the menu bar. A dictated
+/// sentence and an assistant answer can't get here.
 @MainActor
 @Observable
 final class ControlCoordinator {
@@ -75,7 +75,6 @@ final class ControlCoordinator {
         } else {
             model.endConversation(.escape)
         }
-        model.stopWakeWord()
         model.pill.suspended = true
         model.keyMonitor.catchEscape(true)
         floating.onScreenChange = { [weak self] in self?.close() }
@@ -94,7 +93,7 @@ final class ControlCoordinator {
         panel.show()
     }
 
-    func close(resumeWake: Bool = true) {
+    func close() {
         guard visible else { return }
         visible = false
         monitor.stop()
@@ -115,7 +114,6 @@ final class ControlCoordinator {
         }
         model?.keyMonitor.catchEscape(false)
         model?.showPill()
-        if resumeWake { model?.useWakeWord(asking: false) }
     }
 
     private func cancel(keepingPoint: Bool = false) {

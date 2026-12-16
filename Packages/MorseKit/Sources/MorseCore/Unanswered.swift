@@ -3,16 +3,16 @@ import Foundation
 /// Why a take ended with nothing pasted and nothing asked, for the log: a reason and
 /// levels, never what was said.
 public enum Unanswered: String, Sendable {
-    /// `DictationEnd` heard nothing loud after the wake phrase within `firstWordWithin`.
-    case nothingSaid = "nothing said after the phrase"
+    /// `DictationEnd` heard nothing loud within `firstWordWithin`.
+    case nothingSaid = "nothing said"
     /// Too short, or too quiet all through, to transcribe.
     case silence = "too quiet to transcribe"
-    /// Transcribed, but nothing was left once the wake phrase was cut.
+    /// Transcribed, but no words came out.
     case noWords = "no words"
     /// The mic sent exact zeros: muted, or a device that stopped without saying so.
     case micSilent = "the mic sent digital silence"
 
-    /// The reason for a skipped take: digital silence after the phrase wins, then nothing
+    /// The reason for a skipped take: digital silence wins, then nothing
     /// said within the wait, then what the pipeline said.
     public static func reason(silence: Bool, after: AfterPhrase?, nothingSaid: Bool) -> Unanswered {
         if after?.digitalSilence == true { return .micSilent }
@@ -21,7 +21,7 @@ public enum Unanswered: String, Sendable {
     }
 }
 
-/// What a recording held after the wake phrase (or after the key, with `start` 0), measured
+/// What a recording held after `start` (0: all of it), measured
 /// 100 ms at a time on 16 kHz audio: levels and counts only.
 public struct AfterPhrase: Equatable, Sendable {
     /// Seconds of audio after the phrase.
@@ -34,7 +34,7 @@ public struct AfterPhrase: Equatable, Sendable {
     public let zeros: Int
     public let slices: Int
 
-    /// `start`: the sample the phrase ended at (the wake's pre-roll).
+    /// `start`: the first sample that counts as the take's own.
     public init(_ samples: [Float], start: Int) {
         let frame = Audio.sampleRate / 10
         let cut = min(max(0, start), samples.count)
@@ -63,21 +63,8 @@ public struct AfterPhrase: Equatable, Sendable {
     }
 }
 
-/// When the wake word's mic has gone dead: no chunk for
-/// `deadAfter`, or only exact zeros for that long. A real mic always has some noise.
-public enum MicHealth: String, Sendable {
-    case noAudio = "no audio"
-    case digitalSilence = "only digital silence"
-    /// No mic at all (one failed to open); never while `use` swaps one for another.
-    case closed = "no mic open"
-
+/// When a mic has gone dead.
+public enum MicHealth {
+    /// Seconds with no audio from a mic that should be sending it.
     public static let deadAfter = 3.0
-
-    /// `sinceChunk`: seconds since the last chunk; `sinceSound`: since the last chunk that
-    /// wasn't all zeros. Nil while it's alive.
-    public static func check(sinceChunk: Double, sinceSound: Double) -> MicHealth? {
-        if sinceChunk > deadAfter { return .noAudio }
-        if sinceSound > deadAfter { return .digitalSilence }
-        return nil
-    }
 }
