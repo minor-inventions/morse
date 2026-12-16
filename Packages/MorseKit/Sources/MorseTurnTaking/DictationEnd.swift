@@ -83,7 +83,9 @@ public struct DictationEnd: Sendable {
     /// measure (after the key), `Audio.quiet`. 0.004: on Savi's mic, last words ("font size", "branch")
     /// come in at 0.005–0.008, and under the old 0.01 (`Audio.quiet`) the pause began under
     /// them, so a turn heard as finished lost them: 5 of 29 of his finished questions. At
-    /// 0.004, none (research/turn-taking `mine`).
+    /// 0.004, none (research/turn-taking `mine`). Only a measured room uses it, and the app
+    /// measured the room only before the wake phrase: since the wake word went (2026-12-16),
+    /// the app's hands-free questions keep `Audio.quiet`.
     public static let speakingFloor: Float = 0.004
 
     /// `background`: how loud the room was before the take; 0 when not measured.

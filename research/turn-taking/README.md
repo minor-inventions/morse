@@ -74,7 +74,8 @@ speech in it), 29 finished and 10 with a thinking pause.
    hearing a window that stopped mid-word, called only 13 of 29 finished. Counting talking
    from 0.004 (twice the room still wins in a noisy one) fixes both.
 2. **The shipped setting now:** Smart Turn ≥ 0.9, open-end words, end at 0.6 s, talking from
-   0.004.
+   0.004. (That floor applied to woken questions, the only ones whose room was measured; since
+   the wake word went on 2026-12-16, the app's key-started questions count talking from 0.01.)
 
    | On his 39 questions | Finished, ended early | Finished, cut off | Thinking pause cut off | Whole wait, median / p90 | With the early start |
    |---|---|---|---|---|---|
