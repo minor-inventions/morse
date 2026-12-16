@@ -1,6 +1,6 @@
 # Developing Morse
 
-Building Morse from source, the `just` recipes, how a dictation flows through the code, and
+Building Morse from source, where the `just` recipes are, how a dictation flows through the code, and
 where things live. The rules for changing code are in [AGENTS.md](../AGENTS.md); every
 other doc is listed in [README.md](README.md).
 

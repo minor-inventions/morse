@@ -67,12 +67,8 @@ for f in "${files[@]}"; do
     done <<<"$code"
 
     heading=$(grep -m1 '^# ' <<<"$body" || true)
-    if [[ "$heading" =~ ^#\ ([0-9]+)\.\ (.+)$ ]] && ((10#${BASH_REMATCH[1]} == n)); then
-        title=${BASH_REMATCH[2]}
-    else
+    [[ "$heading" =~ ^#\ ([0-9]+)\.\ (.+)$ ]] && ((10#${BASH_REMATCH[1]} == n)) ||
         err "$name: its first heading should be \"# $n. <the decision>\""
-        title=$name
-    fi
 
     # Relative links inside the ADR.
     while IFS= read -r link; do
