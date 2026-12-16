@@ -1,5 +1,5 @@
 {
-  "originHash" : "ea6f7f1deb8772be7cd510c4b9d38bf2609618b6e6f09ead9643c6abcfafdd34",
+  "originHash" : "4f54a18a6100d0cfb3c9b632ebe73bd6c75634084fb7a52b3e26724597c69a13",
   "pins" : [
     {
       "identity" : "eventsource",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "e0c6103bc87a88d25276cad491c86e757f58c865",
         "version" : "0.18.4"
+      }
+    },
+    {
+      "identity" : "keyboardshortcuts",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sindresorhus/KeyboardShortcuts",
+      "state" : {
+        "revision" : "1aef85578fdd4f9eaeeb8d53b7b4fc31bf08fe27",
+        "version" : "2.4.0"
       }
     },
     {
@@ -56,12 +65,12 @@
       }
     },
     {
-      "identity" : "swift-argument-parser",
+      "identity" : "sparkle",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-argument-parser",
+      "location" : "https://github.com/sparkle-project/Sparkle",
       "state" : {
-        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
-        "version" : "1.8.2"
+        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
+        "version" : "2.10.1"
       }
     },
     {
