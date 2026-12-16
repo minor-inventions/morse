@@ -1,8 +1,8 @@
 name: Checks
 # `just check --unsigned` on every pull request and every push to main, on GitHub's free
-# Xcode 27 image, split into three jobs that run at once. These are the
-# checks: nothing runs them before a push. No secrets. A run from an outside contributor
-# waits for a maintainer to approve it.
+# Xcode 27 image, split into three jobs that run at once, minus what is already checked
+# (the `changes` job). These are the checks: nothing runs them before a push. No secrets.
+# A run from an outside contributor waits for a maintainer to approve it.
 on:
   pull_request:
   push:
@@ -17,32 +17,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Whether a pull request changes anything but docs. Tests and the build skip one that only
-  # touches Markdown, docs/, skills or .out-of-scope/ (a skipped job counts as passed). A push
-  # to main always runs them: a newer push cancels an older run, so each run on main must
-  # cover the whole tree, and betas ship from it.
+  # What is left to check: scripts/checks-scope.sh. A skipped job counts as passed, so the run
+  # on main still means its whole tree passed: betas ship from it and stable releases require it.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the pull-request runs that already checked this tree
+      pull-requests: read # which pull request a push to main merged
     outputs:
-      code: ${{ steps.diff.outputs.code }}
+      static: ${{ steps.scope.outputs.static }}
+      code: ${{ steps.scope.outputs.code }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: diff
+      - id: scope
         env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [[ -z $BASE ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null ||
-              [[ -n $(git diff --name-only --no-renames "$BASE...HEAD" -- . ':(exclude)docs' \
-                  ':(exclude).agents' ':(exclude).out-of-scope' ':(exclude,glob)**/*.md') ]]; then
-            echo "code=true" >>"$GITHUB_OUTPUT"
-          else
-            echo "code=false" >>"$GITHUB_OUTPUT"
-          fi
+          why="$RUNNER_TEMP/why"
+          scripts/checks-scope.sh "$EVENT" "$BASE" >>"$GITHUB_OUTPUT" 2>"$why" || { cat "$why" >&2; exit 1; }
+          tee -a "$GITHUB_STEP_SUMMARY" <"$why" >&2
+      # The tree this run checks, in the artifact's name: the push to main looks it up by name.
+      # A re-run replaces it.
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checked-tree-${{ steps.scope.outputs.tree }}
+          path: ${{ runner.temp }}/why
+          retention-days: 30
+          overwrite: true
 
   static:
+    needs: changes
+    if: needs.changes.outputs.static == 'true'
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -70,12 +83,6 @@ jobs:
         uses: ./.github/actions/warm-start
         with:
           stage: tests
-      - if: github.head_ref == 't3/faster-ci-2' # MEASURE: drop before merge
-        run: |
-          cd Packages/MorseKit
-          time swift package --force-resolved-versions --skip-update resolve
-          time swift package --force-resolved-versions resolve -v 2>&1 | grep -v '^\s*$' | tail -60
-          time swift package --force-resolved-versions resolve
       - run: scripts/check.sh --verbose tests
       - if: ${{ !cancelled() && github.head_ref == 't3/faster-ci-2' }} # MEASURE: drop before merge
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -99,9 +106,6 @@ jobs:
         with:
           stage: build
           tools: xcodegen just
-      - if: github.head_ref == 't3/faster-ci-2' # MEASURE: drop before merge
-        run: |
-          true
       - run: scripts/check.sh --verbose --unsigned build
       - if: ${{ !cancelled() && github.head_ref == 't3/faster-ci-2' }} # MEASURE: drop before merge
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

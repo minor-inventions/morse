@@ -98,37 +98,54 @@ public actor ChatGPTAccounts {
         let identity = try await ChatGPTIdentity.verify(
             tokens.identity, clientID: clientID, nonce: attempt.nonce, http: oauth.http)
         try Task.checkCancellation()
-        var saved = Record(clientID: clientID, subject: identity.sub, email: identity.email, tokens: tokens)
-        if let id {
-            guard !signingOut.contains(id), refreshes[id] == nil else { throw ChatGPTError.unavailable }
+        let fresh = Record(clientID: clientID, subject: identity.sub, email: identity.email, tokens: tokens)
+        guard let id else { return try await store(fresh, id: UUID()) }
+        guard !signingOut.contains(id), refreshes[id] == nil else { throw ChatGPTError.unavailable }
+        return try await locked(id) {
+            guard !signingOut.contains(id) else { throw ChatGPTError.unavailable }
             let previous = try record(id)
             guard previous.clientID == clientID, previous.subject == identity.sub else {
                 throw ChatGPTError.invalidIdentity
             }
+            var saved = fresh
             // A question may have hit the limit while the browser was open. Only Resume clears it.
             if previous.block == .limit { saved.block = .limit }
+            return try await store(saved, id: id)
         }
-        let id = id ?? UUID()
+    }
+
+    private func store(_ saved: Record, id: UUID) async throws -> ChatGPTAccount {
         try save(saved, id: id)
         cancelRequests(for: id)
         await changed(saved.profile(id))
         return saved.profile(id)
     }
 
+    /// Another Morse copy's renewal saves the whole record, so every write to a saved
+    /// account waits for it, under the same lock.
+    private func locked<Value>(_ id: UUID, _ body: () async throws -> Value) async throws -> Value {
+        guard let renewal else { return try await body() }
+        return try await renewal.around(id) { try await body() }
+    }
+
     /// Each caller owns cancellation of its request. Signing out stops every caller
     /// using that account, without touching other accounts or the shared renewal.
+    /// `renew: false` (a process other than the app, which may not write the Keychain item)
+    /// uses the current token only and never rotates it (a rotation it couldn't save would
+    /// sign the app out), nor marks the account blocked.
     func withAccess<Value: Sendable>(
-        to id: UUID, _ operation: @escaping @Sendable (String) async throws -> Value
+        to id: UUID, renew: Bool = true, _ operation: @escaping @Sendable (String) async throws -> Value
     ) async throws -> Value {
         try Task.checkCancellation()
         guard !signingOut.contains(id) else { throw ChatGPTError.signIn }
         let job = UUID()
         let request = Task {
-            let token = try await accessToken(for: id)
+            let token = try await accessToken(for: id, renew: renew)
             try Task.checkCancellation()
             do {
                 return try await operation(token)
-            } catch let error as ChatGPTError where error == .usageLimit || error == .permission {
+            } catch let error as ChatGPTError where renew && (error == .usageLimit || error == .permission) {
+                // Only the app marks its account blocked: it owns the Keychain item.
                 try await block(id, job: job, reason: error == .usageLimit ? .limit : .denied)
                 throw error
             }
@@ -152,7 +169,7 @@ public actor ChatGPTAccounts {
 
     /// All jobs using one account wait for the same rotation. Cancelling one job
     /// must not cancel the exchange and lose the replacement refresh token.
-    func accessToken(for id: UUID) async throws -> String {
+    func accessToken(for id: UUID, renew: Bool = true) async throws -> String {
         try Task.checkCancellation()
         guard !signingOut.contains(id) else { throw ChatGPTError.signIn }
         let pending: Task<String, any Error>
@@ -171,10 +188,10 @@ public actor ChatGPTAccounts {
             if expiresIn > 60 || (expiresIn > 0 && (tokens.earliestRefresh ?? .distantPast) > .now) {
                 return tokens.access
             }
+            guard renew else { throw ChatGPTError.renewInApp }
             pending = Task {
                 defer { refreshes[id] = nil }
-                guard let renewal else { return try await renew(id, seen: refresh) }
-                return try await renewal.around(id) { try await renew(id, seen: refresh) }
+                return try await locked(id) { try await self.renew(id, seen: refresh) }
             }
             refreshes[id] = pending
         }
@@ -243,20 +260,24 @@ public actor ChatGPTAccounts {
     /// or signing in again removes its job before it can affect a new session.
     private func block(_ id: UUID, job: UUID, reason: Block) async throws {
         _ = await refreshes[id]?.result
-        guard requests[id]?[job] != nil else { return }
-        var current = try record(id)
-        guard current.tokens?.allowsPlan == true, current.block != .denied else { return }
-        current.block = reason
-        try save(current, id: id)
-        await changed(current.profile(id))
+        try await locked(id) {
+            guard requests[id]?[job] != nil else { return }
+            var current = try record(id)
+            guard current.tokens?.allowsPlan == true, current.block != .denied else { return }
+            current.block = reason
+            try save(current, id: id)
+            await changed(current.profile(id))
+        }
     }
 
     public func resume(_ id: UUID) async throws {
-        var current = try record(id)
-        guard current.block == .limit, !signingOut.contains(id) else { return }
-        current.block = nil
-        try save(current, id: id)
-        await changed(current.profile(id))
+        try await locked(id) {
+            var current = try record(id)
+            guard current.block == .limit, !signingOut.contains(id) else { return }
+            current.block = nil
+            try save(current, id: id)
+            await changed(current.profile(id))
+        }
     }
 
     /// Keep the client and verified identity for reauthorization. Return false if the
@@ -266,13 +287,16 @@ public actor ChatGPTAccounts {
         defer { signingOut.remove(id) }
         cancelRequests(for: id)
         _ = await refreshes[id]?.result
-        var current = try record(id)
-        guard let tokens = current.tokens else { return true }
-        current.tokens = nil
-        current.block = nil
-        try save(current, id: id)
-        await changed(current.profile(id))
-        guard let refresh = tokens.refresh else { return true }
-        return await oauth.revoke(refresh, clientID: current.clientID)
+        let cleared: (refresh: String?, clientID: String)? = try await locked(id) {
+            var current = try record(id)
+            guard let tokens = current.tokens else { return nil }
+            current.tokens = nil
+            current.block = nil
+            try save(current, id: id)
+            await changed(current.profile(id))
+            return (tokens.refresh, current.clientID)
+        }
+        guard let cleared, let refresh = cleared.refresh else { return true }
+        return await oauth.revoke(refresh, clientID: cleared.clientID)
     }
 }

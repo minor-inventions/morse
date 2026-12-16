@@ -1,0 +1,236 @@
+import Foundation
+
+/// Why a line isn't a command. Names the problem, never repeats the line.
+public struct LineError: Error, Sendable, Equatable, CustomStringConvertible {
+    public let reason: String
+
+    init(_ reason: String) { self.reason = reason }
+
+    public var description: String { reason }
+}
+
+extension AgentCommand {
+    /// Reads one line of the planner's reply (Freefall's grammar, `PlannerPrompt.grammar`).
+    /// Strict: anything it can't read exactly is an error, never a guess, since the line
+    /// becomes input on the user's Mac.
+    public static func parse(_ line: String) throws(LineError) -> AgentCommand {
+        let tokens = try Token.split(line)
+        guard case .word(let first)? = tokens.first else { throw LineError("no command") }
+        var arguments = Arguments(tokens.dropFirst())
+        let command: AgentCommand
+        switch first.lowercased() {
+        case "move": command = try .move(arguments.point())
+        case "click":
+            let point = try arguments.point()
+            // At most one button and one count, in either order.
+            var button: MouseButton?
+            var count: Int?
+            while let word = arguments.optionalWord()?.lowercased() {
+                if button == nil, let named = MouseButton(rawValue: word) {
+                    button = named
+                } else if count == nil, word.hasPrefix("x"), let n = digits(word.dropFirst()), (1...3).contains(n) {
+                    count = n
+                } else {
+                    throw LineError("click takes one button (left, right, middle) and one count (x1 to x3)")
+                }
+            }
+            command = .click(point, button: button ?? .left, count: count ?? 1)
+        case "double": command = try .double(arguments.point())
+        case "drag": command = try .drag(from: arguments.point(), to: arguments.point())
+        case "scroll":
+            let point = try arguments.point()
+            command = try .scroll(at: point, dx: arguments.integer(), dy: arguments.integer())
+        case "type":
+            if let control = arguments.optionalControl() {
+                command = try .typeInto(control, arguments.quoted("type #N"))
+            } else {
+                command = try .type(arguments.quoted("type"))
+            }
+        case "press", "key":
+            if let control = arguments.optionalControl() {
+                command = .pressControl(control)
+            } else {
+                let written = try arguments.word("a key, such as return or cmd+l")
+                guard let chord = KeyCodes.chord(written) else { throw LineError("unknown key") }
+                command = .press(chord)
+            }
+        case "focus":
+            guard let control = arguments.optionalControl() else { throw LineError("focus takes #N") }
+            command = .focus(control)
+        case "open": command = try .open(OpenTarget.read(arguments.text("open")))
+        case "wait":
+            let ms = try arguments.integer()
+            guard (0...longestWait).contains(ms) else { throw LineError("wait is 0 to \(longestWait) ms") }
+            command = .wait(ms)
+        case "say": command = try .say(arguments.quoted("say"))
+        case "done": command = try .done(arguments.isEmpty ? nil : arguments.quoted("done"))
+        default: throw LineError("unknown command")
+        }
+        guard arguments.isEmpty else { throw LineError("too many arguments") }
+        return command
+    }
+}
+
+extension OpenTarget {
+    /// What `open` names: a mail draft, a web page (a bare domain gets `https://`), else an app.
+    static func read(_ written: String) throws(LineError) -> OpenTarget {
+        let text = written.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { throw LineError("open needs a name or an address") }
+        // A line break would hide a scheme from the checks below.
+        guard !text.contains(where: \.isNewline),
+            !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
+        else {
+            throw LineError("open takes one line")
+        }
+        let lower = text.lowercased()
+        if lower.hasPrefix("mailto:") {
+            guard let url = URL(string: text), let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                (parts.queryItems ?? []).allSatisfy({ ["subject", "body"].contains($0.name.lowercased()) })
+            else { throw LineError("a mail draft takes only subject and body") }
+            return .mail(url)
+        }
+        if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
+            guard let url = URL(string: text), url.host?.isEmpty == false else { throw LineError("not a web address") }
+            return .web(url)
+        }
+        if isDomain(lower), let url = URL(string: "https://" + text) { return .web(url) }
+        // Any other scheme (file:, javascript:, an app's own) is refused, not opened as a name.
+        if lower.range(of: #"^[a-z][a-z0-9+.-]*:"#, options: .regularExpression) != nil {
+            throw LineError("open takes an app, a web page or a mail draft")
+        }
+        return .app(text)
+    }
+
+    /// `gmail.com`, `github.com/trending`: letters for the last label, no spaces. A name
+    /// ending like a file on a Mac (`Mail.app`, `report.pdf`) is a name, not a website.
+    static func isDomain(_ text: String) -> Bool {
+        let pattern = #"^([a-z0-9-]+\.)+([a-z]{2,})(:[0-9]+)?(/[^\s]*)?$"#
+        guard text.range(of: pattern, options: .regularExpression) != nil else { return false }
+        let host = text.split(separator: "/", maxSplits: 1)[0].split(separator: ":")[0]
+        return !fileEndings.contains(String(host.split(separator: ".").last ?? ""))
+    }
+
+    static let fileEndings: Set<String> = [
+        "app", "pdf", "txt", "md", "rtf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key",
+        "html", "htm", "json", "csv", "swift", "py", "js", "ts", "png", "jpg", "jpeg", "gif", "heic", "mov", "mp4",
+        "mp3", "zip", "dmg", "pkg",
+    ]
+}
+
+/// A word, or text in double quotes with `\"`, `\\`, `\n` and `\t` read as escapes.
+enum Token: Equatable {
+    case word(String)
+    case quoted(String)
+
+    static func split(_ line: String) throws(LineError) -> [Token] {
+        var tokens: [Token] = []
+        var characters = line.makeIterator()
+        var word = ""
+        func endWord() {
+            if !word.isEmpty { tokens.append(.word(word)) }
+            word = ""
+        }
+        while let character = characters.next() {
+            if character == "\"" && word.isEmpty {
+                var text = ""
+                var closed = false
+                while let next = characters.next() {
+                    if next == "\"" {
+                        closed = true
+                        break
+                    }
+                    guard next == "\\" else {
+                        text.append(next)
+                        continue
+                    }
+                    switch characters.next() {
+                    case "n": text.append("\n")
+                    case "t": text.append("\t")
+                    case "\"": text.append("\"")
+                    case "\\": text.append("\\")
+                    case let other?: text += "\\" + String(other)
+                    case nil: throw LineError("unclosed quote")
+                    }
+                }
+                guard closed else { throw LineError("unclosed quote") }
+                tokens.append(.quoted(text))
+            } else if character.isWhitespace {
+                endWord()
+            } else {
+                word.append(character)
+            }
+        }
+        endWord()
+        return tokens
+    }
+}
+
+/// A command's arguments, read from the front.
+struct Arguments {
+    private var tokens: [Token]
+
+    init(_ tokens: ArraySlice<Token>) { self.tokens = Array(tokens) }
+
+    var isEmpty: Bool { tokens.isEmpty }
+
+    mutating func word(_ expected: String) throws(LineError) -> String {
+        guard case .word(let word)? = tokens.first else { throw LineError("expected \(expected)") }
+        tokens.removeFirst()
+        return word
+    }
+
+    mutating func optionalWord() -> String? {
+        guard case .word(let word)? = tokens.first else { return nil }
+        tokens.removeFirst()
+        return word
+    }
+
+    mutating func number() throws(LineError) -> Double {
+        let word = try word("a number")
+        guard let value = Double(word), value.isFinite else { throw LineError("expected a number") }
+        return value
+    }
+
+    mutating func integer() throws(LineError) -> Int {
+        let value = try number()
+        guard value == value.rounded(), abs(value) < 1_000_000 else { throw LineError("expected a whole number") }
+        return Int(value)
+    }
+
+    mutating func point() throws(LineError) -> PixelPoint {
+        let x = try number()
+        let y = try number()
+        guard x >= 0, y >= 0 else { throw LineError("points are pixels in the picture, from 0") }
+        return PixelPoint(x, y)
+    }
+
+    /// `#N`, consumed only when the next token is one.
+    mutating func optionalControl() -> Int? {
+        guard case .word(let word)? = tokens.first, word.hasPrefix("#"), let n = digits(word.dropFirst()), n > 0
+        else { return nil }
+        tokens.removeFirst()
+        return n
+    }
+
+    mutating func quoted(_ command: String) throws(LineError) -> String {
+        guard case .quoted(let text)? = tokens.first else { throw LineError("\(command) takes text in double quotes") }
+        tokens.removeFirst()
+        return text
+    }
+
+    /// Quoted text, or one bare word (`open gmail.com`).
+    mutating func text(_ command: String) throws(LineError) -> String {
+        switch tokens.first {
+        case .quoted(let text)?, .word(let text)?:
+            tokens.removeFirst()
+            return text
+        case nil: throw LineError("\(command) takes a name or an address")
+        }
+    }
+}
+
+/// A whole number written in plain digits only: not `+2`, not `٣`.
+func digits(_ text: Substring) -> Int? {
+    guard !text.isEmpty, text.count <= 6, text.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+    return Int(text)
+}

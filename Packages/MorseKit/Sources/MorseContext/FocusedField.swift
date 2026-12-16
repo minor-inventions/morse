@@ -11,6 +11,15 @@ public enum FocusedField {
         return ScreenReader.kind(of: field)?.secure == true
     }
 
+    /// The same for the field focused in one app, in front or not.
+    public static func isPassword(in pid: Int32) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.05)
+        guard let field = ScreenReader.element(app, kAXFocusedUIElementAttribute) else { return false }
+        AXUIElementSetMessagingTimeout(field, 0.05)
+        return ScreenReader.kind(of: field)?.secure == true
+    }
+
     static func current() -> AXUIElement? {
         // At key-down neither the system nor the focused app may hold up listening.
         let system = AXUIElementCreateSystemWide()
