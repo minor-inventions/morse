@@ -84,6 +84,13 @@ _live-test-here *args: build
     swiftc -o .build/live-test scripts/live-test/*.swift
     scripts/app-lock.sh scripts/live-test-run.sh "{{app}}" {{args}}
 
+# Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
+# mic and holds ⌃⇧Space, then prints key release → first step and how it ended. `--escape`
+# stops a countdown with Esc. Runs here, on what's on screen. Header of scripts/live-do.swift.
+live-do *args: build
+    swiftc -o .build/live-do scripts/live-do.swift
+    scripts/app-lock.sh .build/live-do "{{app}}" {{args}}
+
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
 live-test-release *args: gen

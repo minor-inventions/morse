@@ -1,4 +1,5 @@
 import AppKit
+import MorseAudio
 import MorseContext
 import MorseDecide
 import MorseDo
@@ -20,6 +21,7 @@ final class DoCoordinator {
     @ObservationIgnored private var released = ContinuousClock.now
     @ObservationIgnored private var input: (any InputDriver)?
     @ObservationIgnored private var takeover: [Any] = []
+    @ObservationIgnored private var loggedFirst = false
     @ObservationIgnored private let log = Logger(subsystem: "fyi.savi.morse", category: "do")
 
     /// The saved key: the same one Control used, so a changed key carries over.
@@ -100,7 +102,15 @@ final class DoCoordinator {
         }
         model.keyMonitor.catchEscape(true)
         session.listening("")
-        mic.start(queue: model.audio, engine: engine) { [weak self] event in
+        var source: any AudioSource = Microphone()
+        #if DEBUG || LIVE_TEST
+            // `just live-do`: a recording stands in for the mic.
+            if let feed = model.liveTestFeed {
+                model.liveTestFeed = nil
+                if let played = try? PlayedAudio(contentsOf: feed.url, gain: feed.gain) { source = played }
+            }
+        #endif
+        mic.start(queue: model.audio, engine: engine, source: source) { [weak self] event in
             guard let self else { return }
             switch event {
             case .partial(let text): if keyHeld { session.listening(text) }
@@ -154,10 +164,20 @@ final class DoCoordinator {
             model?.keyMonitor.catchEscape(true)
         }
         if phase.isRunning { watchForTakeover() } else { stopWatching() }
-        if case .acting = phase, let first = session.firstAction {
-            // Milliseconds only: never what was said or done.
-            let ms = Int((first / .milliseconds(1)).rounded())
-            log.info("key release to first step: \(ms, privacy: .public) ms")
+        // Milliseconds and outcomes only: never what was said or done.
+        switch phase {
+        case .acting:
+            if let first = session.firstAction, !loggedFirst {
+                loggedFirst = true
+                let ms = Int((first / .milliseconds(1)).rounded())
+                log.info("key release to first step: \(ms, privacy: .public) ms")
+            }
+        case .confirming: log.info("countdown")
+        case .finished: log.info("request ended: finished")
+        case .failed: log.info("request ended: failed")
+        case .stopped: log.info("request ended: stopped")
+        case .listening: loggedFirst = false
+        case .idle, .thinking: break
         }
     }
 
