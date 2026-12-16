@@ -11,10 +11,6 @@ public enum UpdateChannel: String, Sendable {
 /// again unchanged, so a build can't tell which one it is: it shows its build number and
 /// the channel the person follows.
 public struct UpdateStatus: Sendable, Equatable {
-    /// The build that was running when the person left the beta. While it still is,
-    /// Morse says it stays on that beta until a newer stable release arrives.
-    public static let leftBetaAtKey = "leftBetaAt"
-
     /// "0.4.0 (286)" for a release, "0.4.0" for a build made on this Mac.
     public let version: String
     /// `nil` for a build made on this Mac, which never checks.
@@ -45,6 +41,14 @@ public struct UpdateStatus: Sendable, Equatable {
 
     public var stayNote: String {
         "You’ll stay on beta \(build) until a newer stable release is out."
+    }
+
+    /// The build to remember on leaving Beta, or `nil` if it can't be a beta: it was
+    /// already running when the person joined, and no beta arrived since. Without a
+    /// record of joining (an older Morse, or a beta installed by hand), assume a beta.
+    public static func leavingBeta(build: String?, joinedAt: String?) -> String? {
+        guard let build, build != joinedAt else { return nil }
+        return build
     }
 
     /// "286.1" → "286": the part after the dot only orders rebuilds of one commit.
@@ -92,6 +96,7 @@ public enum UpdateCheck: Sendable, Equatable {
         switch domain {
         case nil: false
         case NSURLErrorDomain: true
+        // Sparkle's SUAppcastParseError, SUAppcastError and SUDownloadError (SUErrors.h).
         case "SUSparkleErrorDomain": [1000, 1002, 2001].contains(code)
         default: false
         }

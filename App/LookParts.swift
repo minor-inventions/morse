@@ -223,6 +223,28 @@ extension View {
     }
 }
 
+/// A choice in a Settings list: a radio mark, its name and one line about it.
+struct RadioLabel: View {
+    let title: String
+    let detail: String
+    let selected: Bool
+
+    var body: some View {
+        HStack(spacing: Look.Space.x12) {
+            Image(systemName: selected ? "circle.inset.filled" : "circle")
+                .font(Look.reading).foregroundStyle(selected ? Look.ink : Look.windowHint)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Look.Space.x2) {
+                Text(title).font(Look.rowTitle)
+                if !detail.isEmpty { Text(detail).font(Look.callout).foregroundStyle(Look.windowHint) }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: detail.isEmpty ? Look.Row.regular : Look.titleRow)
+        .contentShape(.rect)
+    }
+}
+
 struct Hairline: View {
     @Environment(\.pixelLength) private var pixel
 

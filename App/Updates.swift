@@ -29,7 +29,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         self.bundle = bundle
         self.defaults = defaults
         beta = defaults.bool(forKey: UpdateFeed.betaUpdatesKey)
-        leftBetaAt = defaults.string(forKey: UpdateStatus.leftBetaAtKey)
+        leftBetaAt = defaults.string(forKey: UpdateFeed.leftBetaAtKey)
         super.init()
         if feed.isConfigured {
             controller = SPUStandardUpdaterController(
@@ -62,9 +62,15 @@ final class Updates: NSObject, SPUUpdaterDelegate {
     func choose(_ channel: UpdateChannel) {
         guard feed.hasBeta, (channel == .beta) != beta else { return }
         beta = channel == .beta
-        leftBetaAt = beta ? nil : build
+        if beta {
+            leftBetaAt = nil
+            defaults.set(build, forKey: UpdateFeed.joinedBetaAtKey)
+        } else {
+            leftBetaAt = UpdateStatus.leavingBeta(
+                build: build, joinedAt: defaults.string(forKey: UpdateFeed.joinedBetaAtKey))
+        }
         defaults.set(beta, forKey: UpdateFeed.betaUpdatesKey)
-        defaults.set(leftBetaAt, forKey: UpdateStatus.leftBetaAtKey)
+        defaults.set(leftBetaAt, forKey: UpdateFeed.leftBetaAtKey)
         if beta { checkNow() }
     }
 
@@ -83,10 +89,16 @@ final class Updates: NSObject, SPUUpdaterDelegate {
             ? .failed : .idle(last: updater.lastUpdateCheckDate)
     }
 
-    /// Asks the feed now and shows what it found, even "You're up to date".
+    /// Found an update: Sparkle's window takes over, so the page stops saying "Checking…".
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        check = .idle(last: updater.lastUpdateCheckDate)
+    }
+
+    /// Asks the feed now and shows what it found, even "You're up to date". During a
+    /// session already running, Sparkle brings its window forward instead.
     func checkNow() {
-        guard let controller, controller.updater.canCheckForUpdates else { return }
-        check = .checking
+        guard let controller else { return }
+        if controller.updater.canCheckForUpdates { check = .checking }
         controller.checkForUpdates(nil)
     }
 

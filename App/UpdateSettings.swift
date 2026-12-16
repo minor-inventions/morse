@@ -34,32 +34,25 @@ struct UpdateSettings: View {
                 Text("Built on this Mac, so it doesn’t check for updates.").settingsNote()
             }
         }
+        .onChange(of: updates.check) { _, check in announce(check.text()) }
+        .onChange(of: status.staysOnBeta) { _, stays in if stays { announce(status.stayNote) } }
     }
 
+    private func announce(_ text: String) {
+        AccessibilityNotification.Announcement(text).post()
+    }
+
+    /// Both rows are buttons, so Tab reaches the chosen one too; VoiceOver reads it as selected.
     private func row(_ channel: UpdateChannel, line: String, selected: Bool) -> some View {
-        let label = HStack(spacing: Look.Space.x12) {
-            Image(systemName: selected ? "circle.inset.filled" : "circle")
-                .font(Look.reading).foregroundStyle(selected ? Look.ink : Look.windowHint)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Look.Space.x2) {
-                Text(channel.name).font(Look.rowTitle)
-                Text(line).font(Look.callout).foregroundStyle(Look.windowHint)
+        VStack(spacing: 0) {
+            Button {
+                updates.choose(channel)
+            } label: {
+                RadioLabel(title: channel.name, detail: line, selected: selected)
             }
-            Spacer(minLength: 0)
-        }
-        .frame(minHeight: Look.titleRow)
-        .contentShape(.rect)
-        return VStack(spacing: 0) {
-            if selected {
-                label.accessibilityElement(children: .combine).accessibilityAddTraits(.isSelected)
-            } else {
-                Button {
-                    updates.choose(channel)
-                } label: {
-                    label
-                }.buttonStyle(.plain)
-                    .accessibilityElement(children: .combine)
-            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(selected ? .isSelected : [])
             Hairline()
         }
     }
@@ -73,7 +66,7 @@ struct UpdateSettings: View {
         }
         .padding(.horizontal, Look.Space.x12).padding(.vertical, Look.Space.x8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Look.hover, in: .rect(cornerRadius: Look.Radius.md))
+        .background(Look.paper2, in: .rect(cornerRadius: Look.Radius.md))
         .accessibilityElement(children: .contain)
     }
 }

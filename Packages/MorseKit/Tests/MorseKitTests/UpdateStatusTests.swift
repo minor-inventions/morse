@@ -49,6 +49,15 @@ struct UpdateStatusTests {
         #expect(!backOnBeta.staysOnBeta)
     }
 
+    @Test func onlyABuildThatArrivedOnBetaCountsAsLeavingIt() {
+        // Joined Beta on this build and left before any beta arrived: still on stable.
+        #expect(UpdateStatus.leavingBeta(build: "264.1", joinedAt: "264.1") == nil)
+        // A beta arrived after joining: leaving keeps it until a newer stable.
+        #expect(UpdateStatus.leavingBeta(build: "286.1", joinedAt: "264.1") == "286.1")
+        // Joined before Morse remembered when (or installed a beta by hand): assume a beta.
+        #expect(UpdateStatus.leavingBeta(build: "286.1", joinedAt: nil) == "286.1")
+    }
+
     @Test(arguments: [("286.1", "286"), ("61", "61"), ("", ""), ("12.3.4", "12")])
     func theBuildNumberDropsItsSuffix(build: String, shown: String) {
         #expect(UpdateStatus.buildNumber(build) == shown)

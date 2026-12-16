@@ -14,16 +14,20 @@
                 UpdateStatus(feed: feed, shortVersion: "0.4.0", build: build, beta: beta, leftBetaAt: left)
             }
             let checked = UpdateCheck.idle(last: Date.now.addingTimeInterval(-180))
-            let states: [(String, UpdateStatus, UpdateCheck, Bool?)] = [
-                ("beta", status("286.1", beta: true), checked, nil),
-                ("left-beta", status("286.1", beta: false, left: "286.1"), checked, nil),
-                ("left-beta-dark", status("286.1", beta: false, left: "286.1"), checked, true),
-                ("joining-beta", status("264.1", beta: true), .checking, nil),
-                ("failed", status("286.1", beta: true), .failed, nil),
+            let left = status("286.1", beta: false, left: "286.1")
+            let states: [(String, UpdateStatus, UpdateCheck, Bool, Bool?)] = [
+                ("stable", status("264.1", beta: false), checked, false, nil),
+                ("beta", status("286.1", beta: true), checked, false, nil),
+                ("left-beta", left, checked, false, nil),
+                ("left-beta-dark", left, checked, false, true),
+                ("left-beta-contrast", left, checked, true, nil),
+                ("joining-beta", status("264.1", beta: true), .checking, false, nil),
+                ("failed", status("286.1", beta: true), .failed, false, nil),
+                ("never", status("286.1", beta: true), .idle(last: nil), false, nil),
             ]
             MainWindow.settings.show(.updates)
-            for (name, status, check, dark) in states {
-                Look.snapshotLook(contrast: false, dark: dark)
+            for (name, status, check, contrast, dark) in states {
+                Look.snapshotLook(contrast: contrast, dark: dark)
                 updates.snapshot = (status, check)
                 try? await Task.sleep(for: .milliseconds(600))
                 window.snapshotSave(to: folder.appendingPathComponent("settings-updates-\(name).png"))
