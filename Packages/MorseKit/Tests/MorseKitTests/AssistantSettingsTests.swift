@@ -40,28 +40,28 @@ import Testing
         #expect(!reopened.select(saved) && !reopened.assistant.isOn)
     }
 
-    @Test("A paused agent never resumes on a different provider")
-    func pausedAgent() throws {
-        let choice = ModelSelection(connection: .codex, modelID: "test-codex")
-        settings.cloud = .codex
-        settings.cloudModel = choice.modelID
-        settings.brain = .cloud
-        settings.pause()
-        let fresh = test.reopen()
-        #expect(fresh.assistant.pausedSelection == choice)
-        fresh.assistant.cloud = .openAI
-        #expect(fresh.assistant.pausedSelection == nil)
-        #expect(!fresh.assistant.isOn)
-    }
-
-    @Test("The voice on this Mac is Kokoro until the user picks Phonon, and the pick survives a restart")
+    @Test("The voice on this Mac is Kokoro, and a saved voice that's gone (Phonon) reads back as Kokoro")
     func localVoice() {
-        let first = settings
-        #expect(first.localVoice == .kokoro)
-        first.localVoice = .phonon
-        #expect(test.reopen().assistant.localVoice == .phonon)
+        #expect(settings.localVoice == .kokoro)
+        test.defaults.set("phonon", forKey: "assistantLocalVoice")
+        #expect(test.reopen().assistant.localVoice == .kokoro)
         test.defaults.set("gone", forKey: "assistantLocalVoice")
         #expect(test.reopen().assistant.localVoice == .kokoro)
+    }
+
+    @Test(
+        "A saved CLI brain or the Fish Audio voice, both gone, reopens off, even with an OpenAI key",
+        arguments: ["codex", "claudeCode", "antigravity", "paused.codex"])
+    func legacyBrain(_ saved: String) throws {
+        try test.providers.saveKey("sk-openai", for: .api(.openAI))
+        test.defaults.set(saved, forKey: "assistantBrain")
+        test.defaults.set(saved.replacingOccurrences(of: "paused.", with: ""), forKey: "assistantCloud")
+        test.defaults.set("fishAudio", forKey: "assistantVoice")
+        let reopened = test.reopen().assistant
+        #expect(reopened.brain == .off && !reopened.isOn)
+        #expect(reopened.pausedSelection == nil)
+        #expect(reopened.cloud == .openAI)
+        #expect(reopened.localVoice == .kokoro)
     }
 
     @Test("OpenAI uses the key cleanup already saved for OpenAI: one key, one Keychain item")

@@ -9,17 +9,6 @@ import Testing
 @testable import MorseModels
 @testable import MorseOverlay
 
-private struct ScriptedEvents: Assistant {
-    let name = "Fake"
-    let stream: AsyncThrowingStream<AssistantEvent, any Error>
-
-    func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error> { stream }
-    func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
-        Issue.record("Expected the turn to read events")
-        return AsyncThrowingStream { $0.finish() }
-    }
-}
-
 /// Writes one sentence and the start of the next, then waits (up to 10 s) for the first one
 /// to be played before writing the rest.
 private final class HeldBackAssistant: Assistant {
@@ -63,24 +52,14 @@ private final class SilentDrawing: Drawing {
     func clear() {}
 }
 
-/// Records the steps a turn shows.
-@MainActor
-final class BoardRecorder: Board {
-    var steps: [Visual.Step] = []
-    func show(_ step: Visual.Step) { steps.append(step) }
-    func finish() {}
-    func clear() {}
-}
-
 @Suite struct AssistantTurnTests {
     @Test("Each sentence is spoken in order, and the whole answer is kept for history")
     func speaksInOrder() async {
         let voice = Ears()
         let output = FakeOutput()
-        let timeline = TurnTimeline()
         let turn = AssistantTurn(
             assistant: Writer(pieces: ["It's a pricing ", "page. It lists ", "two plans."]), voice: voice,
-            output: output, provider: "Fake", timeline: timeline)
+            output: output, provider: "Fake")
         let answer = await turn.run(Question(text: "What's this?"))
         #expect(voice.said.withLock { $0 } == ["It's a pricing page.", "It lists two plans."])
         #expect(output.played.withLock { $0 } == [20, 19])
@@ -88,69 +67,6 @@ final class BoardRecorder: Board {
         #expect(answer.sentences == 2)
         #expect(answer.error == nil && !answer.stopped)
         #expect(answer.firstText != nil && answer.firstAudio != nil)
-        #expect(timeline.milliseconds(from: .requestSent, to: .firstToken).map { $0 >= 0 } == true)
-        #expect(timeline.milliseconds(from: .firstToken, to: .firstSentence).map { $0 >= 0 } == true)
-    }
-
-    @Test("Buffered early text is timed at arrival, then spoken when the turn reads it")
-    func bufferedEarlyText() async throws {
-        let lastSpeech = TurnTimeline.now - 1
-        let sent = lastSpeech + 0.25
-        let now = Mutex(lastSpeech + 0.30)
-        let index = Mutex(0)
-        let (buffered, didBuffer) = AsyncStream<Void>.makeStream()
-        let stream = AsyncThrowingStream<AssistantEvent, any Error>(unfolding: {
-            switch index.withLock({ index in
-                defer { index += 1 }
-                return index
-            }) {
-            case 0: return .text("")
-            case 1:
-                now.withLock { $0 = lastSpeech + 0.35 }
-                return .text("It's a ")
-            case 2:
-                now.withLock { $0 = lastSpeech + 0.45 }
-                return .text("pricing page.")
-            default:
-                // The producer has yielded the text before asking for the next event.
-                didBuffer.finish()
-                return nil
-            }
-        })
-        let question = Question(text: "What's this?")
-        let early = EarlyAnswer(
-            ScriptedEvents(stream: stream), question: question, sent: sent, now: { now.withLock { $0 } })
-        for await _ in buffered {}
-
-        let rejected = TurnTimeline()
-        _ = await AssistantTurn(
-            assistant: early, voice: Ears(), output: FakeOutput(), provider: "Fake", timeline: rejected
-        ).run(Question(text: "What's that?"))
-        #expect(rejected.time(.firstToken) == nil)
-
-        let timeline = TurnTimeline()
-        timeline.mark(.lastSpeech, at: lastSpeech)
-        timeline.mark(.endDecided, at: lastSpeech + 0.60)
-        timeline.mark(.requestSent, at: early.sent)
-        timeline.sentEarly()
-        let voice = Ears()
-        let output = FakeOutput()
-        let turn = AssistantTurn(assistant: early, voice: voice, output: output, provider: "Fake", timeline: timeline)
-        let consumed = Mutex<Double?>(nil)
-        let answer = await turn.run(question) { event in
-            if event == .firstText { consumed.withLock { $0 = TurnTimeline.now } }
-        }
-        let consumedAt = try #require(consumed.withLock { $0 })
-        let record = timeline.record(brain: "Fake", voice: "Fake")
-        let times = TurnTimes([record])
-        #expect(record.stages["first token"] == 350)
-        #expect(times.steps.first { $0.name == TurnTimes.brain }?.spread.median == 100)
-        #expect(try #require(timeline.time(.firstSentence)) >= consumedAt)
-        #expect(consumedAt >= lastSpeech + 1)
-        let audioAt = try #require(timeline.time(.firstAudio))
-        #expect(record.wait == Int(((audioAt - lastSpeech) * 1000).rounded()))
-        #expect(answer.text == "It's a pricing page.")
-        #expect(voice.said.withLock { $0 } == ["It's a pricing page."])
     }
 
     @Test("The first sentence plays while the model is still writing the rest")
@@ -188,22 +104,17 @@ final class BoardRecorder: Board {
 
     @MainActor
     @Test(
-        "A cut-off answer finishing after a follow-up keeps history and the latest board in request order",
+        "A cut-off answer finishing after a follow-up keeps history in request order",
         .timeLimit(.minutes(1)))
     func interruptedCompletionOrder() async {
         var conversation = Conversation(at: 0)
-        var previous = Visual.Builder()
-        _ = previous.add([.board(.flow, title: "Previous", unit: nil), .node(id: "a", label: "Start")])
-        conversation.board = previous
         let (entered, entry) = AsyncStream<Void>.makeStream()
         let (released, release) = AsyncStream<Void>.makeStream()
         let (spoken, speech) = AsyncStream<Void>.makeStream()
-        let board = BoardRecorder()
         let first = AssistantTurn(
             assistant: Writer(pieces: ["[[circle \"Export\"]] Start here."]),
-            voice: Ears(), output: FakeOutput(), provider: "Fake", drawing: SilentDrawing(), board: board,
-            locator: Locator(resolvers: [HeldResolver(entered: entry, released: released)], threshold: 0.7),
-            carried: .init(board: previous, keep: true))
+            voice: Ears(), output: FakeOutput(), provider: "Fake", drawing: SilentDrawing(),
+            locator: Locator(resolvers: [HeldResolver(entered: entry, released: released)], threshold: 0.7))
         let screen = Screen(app: "Test")
         let firstTurn = conversation.beginTurn()
         let running = Task {
@@ -219,13 +130,10 @@ final class BoardRecorder: Board {
         running.cancel()
 
         let second = AssistantTurn(
-            assistant: Writer(pieces: ["[[board flow \"Current\"]] [[node b \"Next\"]] Try this."]),
-            voice: Ears(), output: FakeOutput(), provider: "Fake", board: board,
-            carried: .init(board: conversation.board, keep: true))
+            assistant: Writer(pieces: ["Try this."]), voice: Ears(), output: FakeOutput(), provider: "Fake")
         let secondTurn = conversation.beginTurn()
         let next = await second.run(Question(text: "second"))
         conversation.add("second", next, at: 2, from: secondTurn)
-        #expect(conversation.board?.title == "Current")
 
         release.finish()
         let stopped = await running.value
@@ -234,29 +142,6 @@ final class BoardRecorder: Board {
         conversation.add("first", stopped, at: 3, from: firstTurn)
         #expect(conversation.history.map(\.question) == ["first", "second"])
         #expect(conversation.history.first?.answer == "Start here. (interrupted)")
-        #expect(conversation.board?.title == "Current")
-    }
-
-    @MainActor
-    @Test("A late board carries forward only if the newer answer showed no board", arguments: [true, false])
-    func lateBoard(newerDrew: Bool) async {
-        var conversation = Conversation(at: 0)
-        let first = conversation.beginTurn()
-        let second = conversation.beginTurn()
-        let old = AssistantTurn(
-            assistant: Writer(pieces: ["[[board flow \"Earlier\"]] [[node a \"Start\"]] Start here."]),
-            voice: Ears(), output: FakeOutput(), provider: "Fake", board: BoardRecorder())
-        let later = AssistantTurn(
-            assistant: Writer(pieces: [
-                newerDrew ? "[[board flow \"Later\"]] [[node b \"Next\"]] Next." : "Next."
-            ]),
-            voice: Ears(), output: FakeOutput(), provider: "Fake", board: BoardRecorder())
-
-        let earlierAnswer = await old.run(Question(text: "earlier"))
-        let laterAnswer = await later.run(Question(text: "later"))
-        conversation.add("later", laterAnswer, at: 2, from: second)
-        conversation.add("earlier", earlierAnswer, at: 3, from: first)
-        #expect(conversation.board?.title == (newerDrew ? "Later" : "Earlier"))
     }
 
     @Test("A failed model says so out loud, after whatever it had already said")

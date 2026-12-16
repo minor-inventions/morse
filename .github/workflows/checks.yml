@@ -3,8 +3,8 @@ name: Checks
 # Xcode 27 image, split into three jobs that run at once. These are the checks: nothing runs
 # them before a push. A pull request gets quick feedback (docs alone skip the tests and the
 # build); the merge queue runs all of them on exactly the commit that lands on main, so a push
-# to main runs no checks. No secrets. A run from an outside contributor waits for a maintainer
-# to approve it.
+# to main runs no checks, only the beta and warm.yml's cache warmer. No secrets. A run from
+# an outside contributor waits for a maintainer to approve it.
 on:
   pull_request:
   merge_group:
@@ -57,25 +57,15 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
+      # Full history, without file contents it doesn't check out: ci-mtimes.py reads it.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
-      - run: scripts/ci-setup.sh
-      # Dependencies compile once per Xcode and package pins; our own code rebuilds as it changes.
-      # Every run restores main's cache, which Checks no longer save (they don't run on main): a
-      # new Xcode or new pins build their dependencies afresh until main saves a cache again.
-      - id: xcode
-        run: echo "version=$(xcodebuild -version | shasum | cut -c1-12)" >>"$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/check-stage
         with:
-          path: |
-            Packages/MorseKit/.build
-          key: tests-${{ steps.xcode.outputs.version }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
-          restore-keys: tests-${{ steps.xcode.outputs.version }}-
-      # The cached build description names the Metal compiler by a path that changes with
-      # every runner; drop it so it's made again. What was built stays.
-      - run: find Packages/MorseKit/.build -name '*.xcbuilddata' -prune -exec rm -rf {} + || true
-      - run: scripts/check.sh --verbose tests
+          stage: tests
 
   build:
     needs: changes
@@ -85,18 +75,9 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
-      - run: scripts/ci-setup.sh xcodegen just
-      # Dependencies compile once per Xcode and package pins; our own code rebuilds as it changes.
-      # Every run restores main's cache, which Checks no longer save (they don't run on main): a
-      # new Xcode or new pins build their dependencies afresh until main saves a cache again.
-      - id: xcode
-        run: echo "version=$(xcodebuild -version | shasum | cut -c1-12)" >>"$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/check-stage
         with:
-          path: |
-            .build/xcode-check-unsigned
-            .build/xcode/SourcePackages
-          key: build-${{ steps.xcode.outputs.version }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
-          restore-keys: build-${{ steps.xcode.outputs.version }}-
-      - run: scripts/check.sh --verbose --unsigned build
+          stage: build

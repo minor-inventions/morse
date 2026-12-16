@@ -29,9 +29,30 @@ public enum Audio {
     /// loudest moment, 100 ms at a time: on a quiet mic, soft last words are
     /// still far louder than the room, and are kept. A clip that's quiet all
     /// the way through is returned as is, for the pipeline to judge (a blocked
-    /// mic, or nobody talking). `sampleEnd` can mark the end of speech already
-    /// detected by the caller, so that speech gets the same second of padding.
-    public static func trimmingQuietEnd(_ samples: [Float], keepingThrough sampleEnd: Int = 0) -> [Float] {
+    /// mic, or nobody talking).
+    public static func trimmingQuietEnd(_ samples: [Float]) -> [Float] {
+        trimmingQuietEnd(samples, keepingThrough: 0)
+    }
+
+    /// `trimmingQuietEnd`, for a spoken question: a short, soft last word after a hesitation
+    /// ("… today") can be lost in the clip-relative 100 ms check, so speech is also found
+    /// 20 ms at a time against `silence`, from the end, and kept with its second of room.
+    public static func trimmingQuietQuestionEnd(_ samples: [Float]) -> [Float] {
+        trimmingQuietEnd(samples, keepingThrough: lastSound(in: samples) ?? 0)
+    }
+
+    /// The end of the last 20 ms at or above `silence`, or nil if there's none.
+    public static func lastSound(in samples: [Float]) -> Int? {
+        let frame = sampleRate / 50
+        guard !samples.isEmpty else { return nil }
+        for start in stride(from: (samples.count - 1) / frame * frame, through: 0, by: -frame) {
+            let end = min(start + frame, samples.count)
+            if loudness(Array(samples[start..<end])) >= silence { return end }
+        }
+        return nil
+    }
+
+    private static func trimmingQuietEnd(_ samples: [Float], keepingThrough sampleEnd: Int) -> [Float] {
         let frame = sampleRate / 10
         let levels = stride(from: 0, to: samples.count, by: frame).map { start in
             loudness(Array(samples[start..<min(samples.count, start + frame)]))

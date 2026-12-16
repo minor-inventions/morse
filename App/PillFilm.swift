@@ -39,7 +39,6 @@
                 steps: [
                     .sample(.listening, asking: false), .sample(.listening, asking: true),
                     .sample(.handsFree, asking: true), .sample(.answering, asking: false),
-                    .sample(.followUp, asking: true),
                 ]),
             Scene(
                 name: "speaking",

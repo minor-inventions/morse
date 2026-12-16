@@ -29,7 +29,6 @@ extension AppModel {
         switched = false
         // A dictation ends the assistant's conversation; a question joins it.
         if start.asks {
-            interruptGuidance()
             closeWindow()
         } else {
             endConversation(.dictation)
@@ -40,10 +39,7 @@ extension AppModel {
         }
         let recorder = recorder
         var source: (any AudioSource)?
-        // An assistant turn's timing line, from the key going down.
-        turn = assistant.isOn && start.asks ? TurnTimeline() : nil
         preparedToAnswer = false
-        turn?.mark(.keyDown)
         announceStart()
         #if DEBUG || LIVE_TEST
             if let feed = liveTestFeed {
@@ -127,7 +123,6 @@ extension AppModel {
     func cancel() {
         guard let id = takes.recording else { return }
         discardLook()
-        dropSpeculation()
         takes.remove(id)
         preparedContext?.cancel()
         preparedContext = nil
@@ -148,8 +143,7 @@ extension AppModel {
         released = .now
         if start.asks {
             // A late circle or a move during the final pause changes the question.
-            if let early = speculation, early.focus != askPointer.focus { dropSpeculation() }
-            screen = askPointer.focused(screen, final: true)
+            screen = askPointer.focused(screen)
         }
         let job = ReleasedTake(self)
         let trace = job.trace
@@ -157,26 +151,22 @@ extension AppModel {
         preparedContext = nil
         phase = .working
         let recorder = recorder
-        turn?.mark(.lastSpeech, at: dictationEnd?.lastSpeech ?? TurnTimeline.now)
-        turn?.mark(.endDecided)
-        // A take that ended with no ending of its own was ended by the key.
-        turn?.ended(by: dictationEnd?.ending ?? .key)
-        let ahead = ahead
         let dictating = !start.asks
-        let pause = dictationEnd?.pause
         audio.async { [weak self] in
             let (heard, interrupted) = recorder.stopRecording(trace: trace)
             let recording: Recording
             if dictating, stalled || interrupted {
                 recording = Recording(
-                    take: job, samples: Audio.trimmingQuietEnd(heard), interrupted: true,
-                    transcript: nil, levels: nil)
+                    take: job, samples: Audio.trimmingQuietEnd(heard), interrupted: true, levels: nil)
             } else {
-                let final = AheadTranscript.finalAudio(
-                    heard, ahead: ahead, take: take, pause: pause, trimQuiet: trimQuiet, trace: trace)
+                // A question keeps a soft last word that dictation's trim would cut.
+                let samples =
+                    trimQuiet
+                    ? trace.measure("trim") {
+                        dictating ? Audio.trimmingQuietEnd(heard) : Audio.trimmingQuietQuestionEnd(heard)
+                    } : heard
                 recording = Recording(
-                    take: job, samples: final.samples, interrupted: false,
-                    transcript: final.transcript, levels: TakeLevels(heard))
+                    take: job, samples: samples, interrupted: false, levels: TakeLevels(heard))
             }
             let hop = ContinuousClock.now
             DispatchQueue.main.async {
@@ -209,7 +199,6 @@ extension AppModel {
         let job = recording.take
         let trace = job.trace
         let lookup = job.lookup
-        let transcript = await recording.transcript?.value
         guard isCurrent(job) else { return }
         do {
             // Usually ready long before the key comes up. After a quick tap it
@@ -231,13 +220,8 @@ extension AppModel {
             let result = try await pipeline.run(
                 samples, prepared: prepared, mode: mode, trace: trace,
                 handoff: Routing(start: job.start),
-                transcript: transcript,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted(job) } })
             guard isCurrent(job) else { return }
-            if job.start.asks, case .skip = result.outcome {
-                turn = nil
-                dropSpeculation()
-            }
             switch result.outcome {
             case .skip(.micBlocked):
                 showResult(problem: .noSound)
@@ -247,14 +231,10 @@ extension AppModel {
                 if job.start.asks { openWindow() }
             case .handedOff(let question):
                 guard job.assistantRevision == assistant.selectionRevision else {
-                    dropSpeculation()
-                    turn = nil
                     endConversation(.escape)
                     showResult(status: "Assistant model changed. Ask again.")
                     return
                 }
-                turn?.mark(.transcribed)
-                turn?.mark(.routed)
                 ask(question)
             case .paste(let text):
                 paste(
@@ -266,7 +246,6 @@ extension AppModel {
             }
         } catch {
             guard isCurrent(job) else { return }
-            if job.start.asks { dropSpeculation() }
             showResult(problem: .transcribeFailed)
         }
     }

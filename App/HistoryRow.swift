@@ -16,7 +16,6 @@ struct HistoryRow: View {
     let copied: Bool
     let copy: () -> Void
     let copyQuestion: () -> Void
-    let makeBrief: () -> Void
 
     @State private var hovered = false
     @Environment(\.colorSchemeContrast) private var contrast
@@ -49,7 +48,6 @@ struct HistoryRow: View {
         .accessibilityActions {
             Button(entry.copyLabel, action: copy)
             if entry.hasCopyableAnswer { Button("Copy question", action: copyQuestion) }
-            if selected { Button(entry.answer == nil ? "Make Brief…" : "Review coding task…", action: makeBrief) }
         }
     }
 
@@ -65,15 +63,6 @@ struct HistoryRow: View {
             Text(entry.date, format: .dateTime.hour().minute())
                 .font(Look.callout, tabular: true).fixedSize()
             Spacer(minLength: 0)
-            if selected {
-                if entry.answer == nil {
-                    Button(action: makeBrief) { actionLabel("Make Brief…", symbol: "square.and.pencil") }
-                        .help("Make Brief…")
-                } else {
-                    Button(action: makeBrief) { actionLabel("Review coding task…", symbol: "checklist") }
-                        .help("Review coding task…")
-                }
-            }
             Button(action: copy) {
                 actionLabel(copied ? "Copied" : entry.copyLabel, symbol: copied ? "checkmark" : "doc.on.doc")
             }

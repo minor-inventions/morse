@@ -239,8 +239,7 @@ func main() async throws {
     let remaining = try sitting.parts.reduce(0) { $0 + (try $1.recordings.toRecord(from: $1.prompts).count) }
     print("\nSaved \(saved) this time. \(total - remaining) of \(total) recorded.")
     if remaining > 0 { print("Run `just record-evals` again to do the other \(remaining).") }
-    print("Then: `just eval --mine` scores your dictation, `just eval --mine messy` the messy lines,")
-    print("and research/turn-taking's `turn-bench mine` replays your questions.")
+    print("Then: `just eval --mine` scores your dictation and `just eval --mine messy` the messy lines.")
 }
 
 do {

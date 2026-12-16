@@ -71,12 +71,10 @@ the user has looked.
   lands a beat before it's named: what people do when they point.
 - One mark per sentence. A new one replaces the last (the old one leaves as the new one
   enters).
-- Marks normally leave 3 s after Morse stops speaking. A walkthrough can hold
-  the last target while the user reads it. Scrolling or clicking during the
-  walkthrough clears stale ink. Esc ends the session.
+- Marks normally leave 3 s after Morse stops speaking. Scrolling or clicking clears stale
+  ink. Esc stops an active answer and ends its conversation.
 - An intentional loop during an Ask takes priority over selected text, then
-  the resting pointer. A confirmed target can have a mark even while the board
-  or canvas shows another part of the explanation.
+  the resting pointer.
 - Before each one, Morse reads the window's frame again: moved, the mark moves with it;
   resized or closed, or another app in front, or a password showing, nothing is drawn.
 
@@ -89,5 +87,5 @@ second. The line under the window says what's being spoken; it's there for revie
 app shows no captions. Scenes: where's Settings (ring), how to export (pointer, highlight,
 note), share (arrow, underline), stopped with Esc, Reduce Motion, a table cell found by
 reading the picture (`read-off-the-picture`), and a thing that isn't there, so nothing is
-drawn (`not-sure-no-mark`). The board's scenes follow (docs/design/board.md). The answers use the description marks
+drawn (`not-sure-no-mark`). The answers use the description marks
 (`[[circle "Settings button"]]`) and go through the real locator.

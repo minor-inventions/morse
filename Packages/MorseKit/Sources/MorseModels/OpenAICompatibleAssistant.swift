@@ -39,13 +39,6 @@ public struct OpenAICompatibleAssistant: Assistant {
             whole: Self.whole)
     }
 
-    /// With the tools the question offers.
-    public func events(_ question: Question) -> AsyncThrowingStream<AssistantEvent, any Error> {
-        http.streamEvents(
-            endpoint, headers: headers, body: body(question), timeout: Self.timeout, event: Self.event,
-            whole: Self.whole)
-    }
-
     var headers: [String: String] {
         guard let key, !key.isEmpty else { return [:] }
         return ["Authorization": "Bearer \(key)"]
@@ -67,20 +60,10 @@ public struct OpenAICompatibleAssistant: Assistant {
             "model": model,
             // The same prefix every turn, which servers reuse on their own.
             "messages": [["role": "system", "content": AssistantPrompt.prompt(question)]]
-                + AssistantPrompt.history(question) + [["role": "user", "content": content]]
-                + AssistantPrompt.toolMessages(question),
+                + AssistantPrompt.history(question) + [["role": "user", "content": content]],
             "stream": true,
         ]
         if let reasoningEffort { body["reasoning_effort"] = reasoningEffort }
-        let tools = question.tools
-        if !tools.isEmpty {
-            body["tools"] = tools.map {
-                [
-                    "type": "function",
-                    "function": ["name": $0.name, "description": $0.description, "parameters": $0.schema],
-                ]
-            }
-        }
         return body
     }
 
@@ -92,19 +75,7 @@ public struct OpenAICompatibleAssistant: Assistant {
         if let refusal = delta?["refusal"] as? String, !refusal.isEmpty { throw AssistantError.refused }
         let finish = choice?["finish_reason"] as? String
         if finish == "content_filter" { throw AssistantError.refused }
-        let tools = (delta?["tool_calls"] as? [[String: Any]] ?? []).flatMap { call -> [ToolPiece] in
-            let index = call["index"] as? Int ?? 0
-            let function = call["function"] as? [String: Any]
-            var pieces: [ToolPiece] = []
-            let id = call["id"] as? String ?? ""
-            let name = function?["name"] as? String ?? ""
-            if !id.isEmpty || !name.isEmpty { pieces.append(.start(index: index, id: id, name: name)) }
-            if let arguments = function?["arguments"] as? String, !arguments.isEmpty {
-                pieces.append(.arguments(index: index, arguments))
-            }
-            return pieces
-        }
-        return StreamEvent(text: delta?["content"] as? String ?? "", ended: finish != nil, tools: tools)
+        return StreamEvent(text: delta?["content"] as? String ?? "", ended: finish != nil)
     }
 
     /// A reply sent all at once.
