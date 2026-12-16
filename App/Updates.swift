@@ -11,7 +11,8 @@ import Sparkle
 @MainActor @Observable
 final class Updates: NSObject, SPUUpdaterDelegate {
     /// The newest stable release, opened in the browser. Morse never fetches it.
-    static let stableDownload = URL(string: "https://github.com/minor-inventions/morse-releases/releases/latest")!  // network-ok: a link the person opens in their browser
+    static let stableDownload = URL(
+        string: "https://github.com/minor-inventions/morse-releases/releases/latest")!  // network-ok: browser link
 
     @ObservationIgnored private let feed: UpdateFeed
     @ObservationIgnored private let bundle: Bundle

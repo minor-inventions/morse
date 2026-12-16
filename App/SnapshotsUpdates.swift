@@ -8,7 +8,8 @@
         func shootUpdates(_ window: NSWindow, into folder: URL) async {
             guard let updates = Updates.current else { return }
             let feed = UpdateFeed(
-                url: "https://snapshot.invalid/stable.xml", betaURL: "https://snapshot.invalid/beta.xml",  // network-ok: never fetched, only makes the snapshot a release
+                url: "https://snapshot.invalid/stable.xml",  // network-ok: never fetched
+                betaURL: "https://snapshot.invalid/beta.xml",  // network-ok: never fetched
                 publicKey: "snapshot")
             func status(_ build: String, beta: Bool, left: String? = nil) -> UpdateStatus {
                 UpdateStatus(feed: feed, shortVersion: "0.4.0", build: build, beta: beta, leftBetaAt: left)
