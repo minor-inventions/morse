@@ -20,7 +20,6 @@ struct AssistantModelField: View {
 
     private var draft: ProviderChoice? {
         let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        if item == .fish { return .fish(id) }
         if id.isEmpty { return nil }
         if case .api(let provider) = item, !settings.canUse(provider) { return nil }
         if task == .cleanup, case .api(let provider) = item { return .cleanup(provider, id, address) }
@@ -30,7 +29,7 @@ struct AssistantModelField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x16) {
             Label {
-                Text(task == .voice ? "Voice" : task.rawValue + " model").font(Look.groupLabel)
+                Text(task.rawValue + " model").font(Look.groupLabel)
             } icon: {
                 ProviderMark(item: item)
             }
@@ -38,32 +37,28 @@ struct AssistantModelField: View {
                 TextField("Server", text: $address, prompt: Text(AssistantSettings.localAddress))
                 Text("Use an OpenAI-compatible server on this Mac, such as Ollama or LM Studio.").settingsNote()
             }
-            if item == .fish {
-                VoiceSettingsSection(settings: settings.assistant, voice: $model)
-            } else {
-                TextField("Model ID", text: $model)
-                if let source, task == .assistant {
-                    HStack {
-                        Button("Load models") { loading = true }.reviewButton().disabled(loading)
-                        if loading { ProgressView().controlSize(.small) }
-                        if let models = settings.catalogs[source], !models.isEmpty {
-                            Menu("Choose…") {
-                                ForEach(models) { entry in Button(entry.name) { model = entry.id } }
-                            }
+            TextField("Model ID", text: $model)
+            if let source, task == .assistant {
+                HStack {
+                    Button("Load models") { loading = true }.reviewButton().disabled(loading)
+                    if loading { ProgressView().controlSize(.small) }
+                    if let models = settings.catalogs[source], !models.isEmpty {
+                        Menu("Choose…") {
+                            ForEach(models) { entry in Button(entry.name) { model = entry.id } }
                         }
                     }
-                    .task(id: loading) {
-                        guard loading, !AppDefaults.snapshotting else { return }
-                        defer { if !Task.isCancelled { loading = false } }
-                        do {
-                            try await settings.load(source)
-                            message =
-                                settings.catalogs[source]?.isEmpty == true ? "No models listed. Enter a model ID." : nil
-                        } catch {
-                            if !Task.isCancelled { message = modelLoadFailure(error) }
-                        }
-                    }.id(source)
                 }
+                .task(id: loading) {
+                    guard loading, !AppDefaults.snapshotting else { return }
+                    defer { if !Task.isCancelled { loading = false } }
+                    do {
+                        try await settings.load(source)
+                        message =
+                            settings.catalogs[source]?.isEmpty == true ? "No models listed. Enter a model ID." : nil
+                    } catch {
+                        if !Task.isCancelled { message = modelLoadFailure(error) }
+                    }
+                }.id(source)
             }
             if let message { Text(message).settingsNote() }
             HStack {
@@ -74,9 +69,7 @@ struct AssistantModelField: View {
             }
         }
         .onAppear {
-            if item == .fish {
-                model = settings.assistant.fishVoice
-            } else if task == .cleanup, case .api(let provider) = item {
+            if task == .cleanup, case .api(let provider) = item {
                 model = settings.cleanup.model(for: provider)
                 address = settings.cleanup.address(for: provider)
             } else {

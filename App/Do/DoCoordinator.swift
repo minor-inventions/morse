@@ -128,7 +128,7 @@ final class DoCoordinator {
         let input: any InputDriver = drive ? DriveInput() : (self.input as? CuaInput ?? CuaInput())
         self.input = input
         let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
-        let gate = SafetyGate(decisions: Decisions(model: decider))
+        let gate = SafetyGate(decisions: Decisions(model: decider), targets: MacTargets(topmost: drive))
         session.start(task, released: released) { hooks in
             let mac = MacExecutor(input: input, say: hooks.say)
             return AgentRun(

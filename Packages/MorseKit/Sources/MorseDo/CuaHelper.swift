@@ -108,16 +108,18 @@ final class CuaWire {
             guard
                 let message = try JSONSerialization.jsonObject(
                     with: pipe.line(limit: (image ? 14 : 2) * 1024 * 1024)) as? Object
-            else { throw StepRefusal("Cua Driver answered with something unreadable") }
+            else { throw CuaFault() }
             if message["id"] == nil { continue }
-            guard message["id"] as? Int == sequence, let result = message["result"] as? Object else {
-                throw StepRefusal("Cua Driver answered out of turn")
-            }
+            guard message["id"] as? Int == sequence, let result = message["result"] as? Object else { throw CuaFault() }
             return result
         }
-        throw StepRefusal("Cua Driver didn't answer")
+        throw CuaFault()
     }
 }
+
+/// The driver broke its protocol (unreadable, out of turn, no answer): whatever was asked may
+/// or may not have happened, so the session can't go on.
+struct CuaFault: Error {}
 
 /// The driver refused a call, before posting anything.
 struct CuaRefusal: Error, Equatable {

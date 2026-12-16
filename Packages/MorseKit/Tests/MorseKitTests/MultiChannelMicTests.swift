@@ -5,8 +5,7 @@ import Testing
 @testable import MorseCore
 
 /// A USB mic under voice processing reports 4 discrete channels (Savi's, 2026-12-09).
-/// Converted straight to mono they came out as silence, so Morse heard nothing while the
-/// canceller ran: no barge-in, no follow-up.
+/// Converted straight to mono they came out as silence.
 @Suite struct MultiChannelMicTests {
     /// 100 ms at 48 kHz, 4 channels, a tone on `voice` only.
     func chunk(voice: Int, interleaved: Bool) throws -> AVAudioPCMBuffer {
@@ -37,14 +36,5 @@ import Testing
         #expect(mono.format.channelCount == 1)
         #expect(mono.frameLength == 4800)
         #expect(mono.floatChannelData![0][100] == Float(0.3 * sin(100.0 / 7)))
-    }
-
-    @Test func meterLogsOnceASecond() throws {
-        let meter = Meter()
-        let chunk = try chunk(voice: 2, interleaved: false)
-        for _ in 0..<9 { #expect(meter.add(chunk) == nil) }
-        let line = try #require(meter.add(chunk))
-        #expect(line.hasPrefix("input level 0.21"))
-        #expect(line.hasSuffix("on channel 2 of 4, 3 silent"))
     }
 }

@@ -2,10 +2,9 @@ import Foundation
 import MorseContext
 import MorseCore
 import MorseModels
-import MorseOverlay
 
-/// One spoken conversation with the assistant, from the key to its end: each question and what the user heard of its answer, the board and page
-/// left up, and how loud the user was. In memory only: never written to disk or logged (logs
+/// One spoken conversation with the assistant, from the key to its end: each question and what
+/// the user heard of its answer. In memory only: never written to disk or logged (logs
 /// get counts). Local history keeps working on its own.
 public struct Conversation: Identifiable, Sendable {
     /// How many earlier exchanges go to the brain, newest first: Savi's pick, call 4.
@@ -19,7 +18,7 @@ public struct Conversation: Identifiable, Sendable {
 
     /// Why it ended. Counted in the logs, never with what was said.
     public enum End: String, Sendable, Equatable {
-        case windowPassed, closer, passed, frontApp, dictation, escape, idle, full, failed
+        case windowPassed, passed, frontApp, dictation, escape, idle, full, failed
     }
 
     /// Reserved before answering, so results can arrive in any order.
@@ -34,13 +33,6 @@ public struct Conversation: Identifiable, Sendable {
     public var exchangeCount: Int { completed.count }
     private var completed: [(number: Int, exchange: Exchange)] = []
     private var lastTurn = 0
-    /// The board the last answer left up, for the next to add to.
-    public var board: Visual.Builder?
-    private var boardTurn = 0
-    /// A page from an earlier answer is up.
-    public var page = false
-    /// How loud the user's last turn was at the mic (`FollowUp`).
-    public var userLevel: Float?
     /// Remember neither the window text nor the picture. A chart or video can change
     /// without changing a single Accessibility label.
     private struct ScreenKey: Equatable, Sendable {
@@ -88,16 +80,10 @@ public struct Conversation: Identifiable, Sendable {
         return question
     }
 
-    /// Keeps what was heard and left up, even after interruption, if this is still its conversation.
+    /// Keeps what was heard, even after interruption, if this is still its conversation.
     public mutating func add(_ question: String, _ answer: AssistantTurn.Answer, at time: Double, from turn: Turn) {
         guard id == turn.conversationID else { return }
         active = time
-        // A carried copy from an answer that showed no pieces leaves the existing board alone.
-        if let board = answer.board, answer.boardPieces > 0, turn.number > boardTurn {
-            self.board = board
-            boardTurn = turn.number
-        }
-        if answer.canvas { page = true }
         guard !answer.passed else { return }
         var heard = answer.heard
         if answer.stopped { heard = heard.isEmpty ? "(interrupted)" : heard + " (interrupted)" }

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Settings → Assistant: how Morse does what you ask with the "do it" key. Background mode
-/// leaves you your pointer and keyboard; Drive mode, opt-in, takes them while it works.
+/// leaves you your pointer and keyboard; Drive mode, opt-in, takes them while it works. The
+/// decision model it asks about risky steps is picked here too.
 struct ComputerUseSection: View {
     let model: AppModel
     @AppStorage(DoCoordinator.driveKey, store: AppDefaults.shared) private var drive = false
@@ -10,6 +11,7 @@ struct ComputerUseSection: View {
         VStack(alignment: .leading, spacing: Look.Space.x8) {
             SwitchRow("Drive mode: use my pointer and keyboard", isOn: $drive)
             Text(note).settingsNote()
+            DecisionModelSection(settings: model.providers) { MainWindow.settings.push(.connection($0)) }
         }
     }
 

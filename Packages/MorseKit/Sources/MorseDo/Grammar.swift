@@ -21,6 +21,11 @@ extension AgentCommand {
         switch first.lowercased() {
         case "move": command = try .move(arguments.point())
         case "click":
+            // Models write `click #N` for a listed control: that's pressing it.
+            if let control = arguments.optionalControl() {
+                command = .pressControl(control)
+                break
+            }
             let point = try arguments.point()
             // At most one button and one count, in either order.
             var button: MouseButton?

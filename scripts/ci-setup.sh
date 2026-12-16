@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ci-setup.sh [tool...]: get a GitHub-hosted `xcode-27` runner ready to build Morse.
-# Used by .github/workflows/beta.yml and checks.yml, never on your own Mac.
+# Used by .github/workflows/beta.yml and checks.yml and .github/actions/check-stage, never on
+# your own Mac.
 #
 # 1. Selects the newest release Xcode 27.x installed on the image, by path. The image's
 #    default is often an older minor version. The policy is "27.x, at least 27.1": the

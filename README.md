@@ -105,10 +105,8 @@ file name, Morse pastes what you said instead.
 
 **Ask about the screen.** Off until you pick an assistant. Press ⌥⇧Space and ask; Morse
 reads the window in front, speaks the answer with an on-Mac voice, and can circle or point
-at what it's talking about. Works with your OpenAI or Anthropic key, a local server that
-speaks OpenAI's API, or the Codex, Claude Code or Antigravity CLI you already have signed
-in. It can also walk you through a task one checked step at a time, and hand a coding task
-to Claude Code or Codex for a reviewed one-file edit.
+at what it's talking about. Works with your OpenAI or Anthropic key, your ChatGPT plan, or a
+local server that speaks OpenAI's API.
 
 **Do it.** Hold ⌃⇧Space and say "open gmail" or "reply on my way to this message". Morse
 looks at the screen, asks your assistant's model for the steps and carries each out as it
@@ -220,25 +218,17 @@ Morse runs on other people's models and code:
 - [Cohere Transcribe Nano](https://huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit)
   (Apache-2.0), run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).
-- [Smart Turn](https://github.com/pipecat-ai/smart-turn) v3.2 by Daily (BSD-2-Clause), which
-  hears when a question is finished. It ships in the app with its licence.
-- The voices [Kokoro](https://huggingface.co/FluidInference/kokoro-82m-coreml) and Gradium's
-  Phonon, both Apache-2.0.
+- The voice [Kokoro](https://huggingface.co/FluidInference/kokoro-82m-coreml) (Apache-2.0).
 - [Cua Driver](https://cua.ai/docs/cua-driver) for Control, shipped with its licence.
 - [Sparkle](https://github.com/sparkle-project/Sparkle) for updates,
-  [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) for the key picker,
-  and [ONNX Runtime](https://github.com/microsoft/onnxruntime) for Smart Turn.
+  and [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) for the key picker.
 
 <details>
 <summary>Provider icon sources</summary>
 
-- [Claude Code](https://claude.com/icon.png)
 - [OpenAI API](https://platform.openai.com/favicon-platform.png)
 - [Anthropic](https://anthropic.com/images/icons/favicon-32x32.png)
 - [Gemini](https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png)
-- [Antigravity](https://antigravity.google/assets/image/antigravity-logo.png)
-- [Fish Audio](https://fish.audio/favicon-96x96.png)
-- [Exa](https://exa.ai/apple-touch-icon.png?v=2026-12-01)
 - [Ollama](https://ollama.com/public/icon-64x64.png)
 - [OpenRouter](https://openrouter.ai/favicon/glyph.png)
 - [LM Studio](https://lmstudio.ai/assets/marketing/logo-192x192.png)

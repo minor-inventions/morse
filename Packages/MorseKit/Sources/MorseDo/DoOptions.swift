@@ -14,7 +14,6 @@ public struct DoOptions: Equatable, Sendable {
     }
 
     public var mode: Mode = .dryRun
-    public var dryRun: Bool { mode == .dryRun }
     /// Cua Driver, for `--live`.
     public var cua: String?
     public var task: String

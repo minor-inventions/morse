@@ -18,6 +18,21 @@ struct HistoryFileTests {
         #expect(file.load(now: nine + 120) == recent)
     }
 
+    @Test("Clearing takes the old turn timings beside history; none there is fine, a failure says so")
+    func oldTimings() throws {
+        try file.clearOldTimings()
+        let morse = file.url.deletingLastPathComponent()
+        let timings = morse.appendingPathComponent("turns.jsonl")
+        try FileManager.default.createDirectory(at: morse, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: timings)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: morse.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: morse.path) }
+        #expect(throws: (any Error).self) { try file.clearOldTimings() }
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: morse.path)
+        try file.clearOldTimings()
+        #expect(!FileManager.default.fileExists(atPath: timings.path))
+    }
+
     @Test("No file, or a broken one, is an empty history")
     func missingOrBroken() throws {
         #expect(file.load().entries.isEmpty)

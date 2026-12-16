@@ -104,6 +104,9 @@ import Testing
         #expect(reason("focus #+1") != nil)
         #expect(reason("type #１ \"a\"") != nil)
         #expect(try AgentCommand.parse("click 1 1 x2 right") == .click(PixelPoint(1, 1), button: .right, count: 2))
+        // Models write `click #N` for a listed control: it presses it, and takes nothing more.
+        #expect(try AgentCommand.parse("click #3") == .pressControl(3))
+        #expect(reason("click #3 right") == "too many arguments")
     }
 
     @Test("+ is the = key, alone or held with modifiers")

@@ -123,16 +123,12 @@ extension AppModel {
         // While the assistant answers, a key, a click or Esc stops it. A key then listens for
         // the next question, a click waits for one, and Esc ends the conversation.
         // A local notice plays while idle. A click there still starts dictation.
-        if event == .escape, phase == .idle, guidance.panel.visible {
-            return stopAnswer(ending: true)
-        }
         let answering = phase == .looking || phase == .answering
         if answering || (phase == .idle && activeAnswer != nil) {
             switch event {
             case .down: stopAnswer()
             case .click:
                 stopAnswer()
-                guidance.guide?.retry()
                 if answering { return openWindow() }
             case .escape: return stopAnswer(ending: true)
             default: return  // Leave Escape with the active playback.
@@ -183,7 +179,7 @@ extension AppModel {
             status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
             prepareQuestionIfNeeded()
         }
-        keyMonitor.catchEscape(trigger.isListening || guidance.panel.visible)
+        keyMonitor.catchEscape(trigger.isListening)
         schedule()
         // Hands-free starts and stops while the phase stays "listening".
         showPill()
@@ -199,13 +195,11 @@ extension AppModel {
         start = asks ? .assistantKey : .dictationKey
         log.debug("key: take switched to \(action.rawValue, privacy: .public)")
         if asks {
-            if turn == nil { turn = TurnTimeline() }
             // A private switch still counts if nothing is recording to prepare for (kept as a backstop).
             if !takes.canPrepareQuestion { privacy.refresh() }
             prepareQuestionIfNeeded()
         } else {
             privacy.refresh()
-            dropSpeculation()
             askPointer.cancel()
             discardLook()
             preparedToAnswer = false
@@ -215,7 +209,6 @@ extension AppModel {
         }
         if assistant.spokenQuestionsOnly {
             // Only the dictation may use names from the project or the screen.
-            ahead = nil
             preparedContext?.cancel()
             prepareWords(frontApp)
         }
@@ -223,8 +216,8 @@ extension AppModel {
         showPill()
     }
 
-    /// A question asked hands-free with the key ends when Smart Turn hears it finished;
-    /// tapping again still ends it at once.
+    /// A question asked hands-free with the key ends on a 2 s pause; tapping again still
+    /// ends it at once.
     func prepareQuestionIfNeeded() {
         guard start.asks, takes.canPrepareQuestion else { return }
         prepareToAnswer()

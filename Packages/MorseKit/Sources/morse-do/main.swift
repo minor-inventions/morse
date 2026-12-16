@@ -16,7 +16,7 @@ import MorseModels
 //
 // `--provider openai|anthropic[:model]` (default: openai:gpt-6-luna, or anthropic with only
 // its key set), `--app <name or bundle ID>` to work in a running app that isn't in front,
-// `--turns N` (1 to 20) to look again after a turn without `done` (default 1), `--log <full
+// `--turns N` (1 to 20) to look again after a turn without `done` (default 1 for a dry run, 10 live), `--log <full
 // path>` to add the timings to a file of yours (default: ~/Library/Application Support/Morse/
 // agent-steps.jsonl, moved to .old past 1 MB), `--no-log`.
 // The screen picture, the app's controls and the task go to the planner's provider. Timings
@@ -80,7 +80,7 @@ show("task: \(task)")
 // the first look could see a stale front app. So the run goes in a task on the main actor
 // while the main run loop turns, and the process exits when it's done.
 Task { @MainActor in
-    let marks = await execute(run)
+    let marks = await execute(run) { await live?.input.stop() }
     await live?.input.stop()
 
     var summary = ["observe " + marks.observe.map { "\($0) ms" }.joined(separator: ", ")]

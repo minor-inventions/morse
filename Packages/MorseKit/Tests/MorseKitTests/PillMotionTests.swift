@@ -12,7 +12,6 @@ struct PillMotionTests {
             (.locked(nil), true, .lockNote, .solid),
             (.listening, false, .voice, .solid),
             (.handsFree, false, .voice, .solid),
-            (.followUp, false, .voice, .solid),
             (.working, false, .dots, .solid),
             (.looking, false, .dots, .solid),
             (.answering, false, .speaking, .solid),
@@ -31,7 +30,7 @@ struct PillMotionTests {
     func companion() {
         var stage = PillStage()
         let idle = stage.face.transitionID
-        for pill in [Pill.listening, .handsFree, .answering, .followUp, .answering, .listening, .idle] {
+        for pill in [Pill.listening, .handsFree, .answering, .answering, .listening, .idle] {
             _ = stage.show(pill)
             #expect(stage.face.transitionID == idle)
         }
@@ -47,7 +46,7 @@ struct PillMotionTests {
     func voiceCues() {
         var stage = PillStage()
         for pill in [
-            Pill.idle, .listening, .handsFree, .working, .looking, .answering, .followUp, .answering, .listening,
+            Pill.idle, .listening, .handsFree, .working, .looking, .answering, .answering, .listening,
             .problem(.noSound), .idle,
         ] {
             _ = stage.show(pill)

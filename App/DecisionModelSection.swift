@@ -2,8 +2,8 @@ import MorseDecide
 import MorseModels
 import SwiftUI
 
-/// Settings → Assistant: which model answers Morse's quick checks while it acts (is this
-/// click risky, did that step work) when its own rules can't tell. Uses the OpenAI API key
+/// Settings → Assistant, under the do-it key: which model answers Morse's quick checks while
+/// it acts (is this click risky) when its own rules can't tell. Uses the OpenAI API key
 /// saved under Providers, the same one cleanup and the assistant use.
 struct DecisionModelSection: View {
     let settings: ProviderSettings
@@ -33,7 +33,7 @@ struct DecisionModelSection: View {
     private var note: String {
         switch choice {
         case .off:
-            "While Morse does something for you, its own rules decide which steps could send, delete or pay, and those wait on a countdown."
+            "While Morse does something for you, a step its own rules flag, or can’t judge without a model (keys, a typed return), waits on a countdown."
         case .openAI:
             "While Morse does something for you and its own rules can’t tell whether a step could send, delete or pay, the step, what it acts on and the screen’s picture go to OpenAI. It can add a countdown, never take one away."
         }

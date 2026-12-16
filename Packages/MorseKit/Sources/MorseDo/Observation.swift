@@ -10,14 +10,14 @@ public struct Observation: Sendable {
     public var pid: Int32?
     /// The title of its window, for the safety gate.
     public var window: String?
-    /// The app in front, when it isn't `app`: keys and typing go to it, not to `app`.
+    /// The app in front, when it isn't `app`.
     public var front: String?
     /// The display's picture, or nil when Morse may not capture it.
     public var picture: Picture?
     public var controls: [AppControl]
     /// Why something is missing, for the person running it: "no Screen Recording".
     public var gaps: [String]
-    /// The controls' Accessibility handles, for acting on `#N`. Nil in tests and dry runs.
+    /// The controls' Accessibility handles, for acting on `#N`. Nil without controls.
     public var handles: AppControls.Handles?
 
     /// A JPEG of the display and how its pixels map to the screen: one, so they never disagree.
@@ -56,6 +56,12 @@ public struct Observation: Sendable {
 /// Looks at the screen before each planning turn.
 public protocol Observer: Sendable {
     func observe() async throws -> Observation
+    /// After an `open` ran: later looks are at the app it opened in, in front or not.
+    func follow(_ target: OpenTarget) async
+}
+
+extension Observer {
+    public func follow(_ target: OpenTarget) async {}
 }
 
 public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
@@ -69,6 +75,8 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     case noApp(String)
     /// The user stopped it: a countdown, Esc, or their own input.
     case stopped
+    /// Input was sent but Cua Driver never said it landed: sending it again could do it twice.
+    case inputUnconfirmed
 
     public var description: String {
         switch self {
@@ -79,6 +87,9 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .runaway: "The planner's reply ran past what one turn may hold, so Morse stopped it."
         case .noApp(let name): "No running app is named \(name), so Morse didn't look or send anything."
         case .stopped: "Stopped."
+        case .inputUnconfirmed:
+            "Cua Driver stopped answering after a step was sent, so Morse can't tell whether it happened, "
+                + "and stopped rather than send it again."
         }
     }
 }

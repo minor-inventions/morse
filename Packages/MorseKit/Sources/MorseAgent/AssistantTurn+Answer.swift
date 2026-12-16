@@ -1,12 +1,10 @@
 import Foundation
 import MorseModels
-import MorseOverlay
 
 extension AssistantTurn {
     /// How it went. `text` is the whole answer as spoken, without marks (for history), never logged.
     public struct Answer: Sendable, Equatable {
         public var text = ""
-        public var cues: Set<GuidanceCue> = []
         /// From `start` to the model's first words, and to the first sentence queued to play.
         public var firstText: Duration?
         public var firstAudio: Duration?
@@ -17,45 +15,17 @@ extension AssistantTurn {
         /// or found after their sentence was over. Counts only, for the logs.
         public var marks = 0
         public var droppedMarks = 0
-        /// Board pieces shown and tags dropped (malformed, too many, or the wrong diagram).
-        public var boardPieces = 0
-        public var droppedBoard = 0
-        /// The canvas opened, and how much page it was given.
-        public var canvas = false
-        public var pageCharacters = 0
-        /// Tools the brain called that ran, and ones that didn't. Counts only.
-        public var actions = 0
-        public var refusedActions = 0
         /// The model failed; what's in `text` was still spoken, then the error.
         public var error: AssistantError?
         /// Stopped by the user before the end.
         public var stopped = false
         /// What the user heard, for the conversation: the sentences that started
-        /// playing, each with the board and canvas tags written before it; marks and the
-        /// page's HTML left out. Never logged.
+        /// playing, marks left out. Never logged.
         public var heard = ""
         /// The brain answered only `[[pass]]`: what it heard wasn't for it.
         public var passed = false
-        /// The board as this answer left it, for the next answer to add to.
-        public var board: Visual.Builder?
 
         public init() {}
-    }
-
-    /// What the conversation's last answer left up.
-    public struct Carried: Sendable, Equatable {
-        /// The board that's up, which this answer's pieces add to.
-        public var board: Visual.Builder?
-        /// A page is up: this answer's `[[step n]]` may light it.
-        public var page: Bool
-        /// A conversation holds the pictures: stopping this answer leaves them up.
-        public var keep: Bool
-
-        public init(board: Visual.Builder? = nil, page: Bool = false, keep: Bool = false) {
-            self.board = board
-            self.page = page
-            self.keep = keep
-        }
     }
 
     /// Whether the brain answered only `[[pass]]`: it was told to, when what it

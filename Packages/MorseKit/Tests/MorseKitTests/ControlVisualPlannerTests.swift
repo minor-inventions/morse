@@ -81,7 +81,7 @@ struct ControlVisualPlannerTests {
         struct Client: Assistant {
             let name = "Fixture"
             func answer(_ question: Question) -> AsyncThrowingStream<String, Error> {
-                #expect(question.tools.isEmpty && question.history.isEmpty)
+                #expect(question.available.isEmpty && question.history.isEmpty)
                 #expect(!question.text.contains("Delete account") && !question.text.contains("private-capture"))
                 #expect(question.text.contains("Cantaloupe") && question.text.contains("drag"))
                 let jpeg = AssistantPrompt.picture(question)

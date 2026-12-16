@@ -27,18 +27,6 @@ struct MorseApp: App {
         .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
-
-        WindowGroup("Coding task", id: CodingReview.windowID, for: UUID.self) { $id in
-            if let id, let review = model.codingReviews[id] {
-                CodingReviewView(review: review)
-                    .onDisappear { model.codingReviews[id] = nil }
-            }
-        }
-        .commandsRemoved()
-        .defaultSize(width: 900, height: 640)
-        .windowResizability(.contentMinSize)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
     }
 }
 

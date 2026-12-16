@@ -8,7 +8,6 @@ import SwiftUI
     var filteredAppID: String?
     var selected: RecentDictations.Entry.ID?
     var copied: RecentDictations.Entry.ID?
-    var previewing: RecentDictations.Entry.ID?
     var offset: CGFloat = 0
 }
 
@@ -119,11 +118,9 @@ struct HomeView: View {
         // Dictionary is a page of this window: coming back here reads the file again.
         .task { hasOwnWords = !AppDefaults.dictionary.words.load().entries.isEmpty }
         .task(id: model.assistant.pausedSelection) {
-            guard scope == .questions, !AppDefaults.snapshotting, let choice = model.assistant.pausedSelection else {
+            guard scope == .questions, !AppDefaults.snapshotting, model.assistant.pausedSelection != nil else {
                 return
             }
-            let item = choice.connection.item
-            if item.agent { await model.providers.discover(only: item) }
             await model.library.refresh()
         }
         .task(id: copyRevision) {
@@ -139,9 +136,8 @@ struct HomeView: View {
             Button("Retry") { model.clearHistoryFile() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Some history or turn timings may still be on this Mac.")
+            Text("Some history may still be on this Mac.")
         }
-        .onChange(of: state.selected) { state.previewing = nil }
         #if DEBUG
             .task {
                 if scope == .dictations, let id = model.snapshotHomeAppID {
@@ -264,15 +260,7 @@ struct HomeView: View {
                     HistoryRow(
                         entry: entry, selected: entry.id == state.selected, keyboardFocus: focus == .results,
                         copied: state.copied == entry.id, copy: { copy(entry) },
-                        copyQuestion: { copy(entry, question: true) },
-                        makeBrief: {
-                            focus = nil
-                            if let answer = entry.answer {
-                                model.openCodingReview(entry.text + "\n\n" + answer)
-                            } else {
-                                state.previewing = entry.id
-                            }
-                        }
+                        copyQuestion: { copy(entry, question: true) }
                     )
                     .id(entry.id)
                     .onTapGesture {
@@ -285,17 +273,6 @@ struct HomeView: View {
                         if entry.hasCopyableAnswer {
                             Button("Copy question") { copy(entry, question: true) }
                         }
-                        if let answer = entry.answer {
-                            Button("Review coding task…") { model.openCodingReview(entry.text + "\n\n" + answer) }
-                        }
-                    }
-                    if state.previewing == entry.id, state.selected == entry.id {
-                        BriefPreview(entry: entry, review: model.openCodingReview) {
-                            state.previewing = nil
-                            focus = .results
-                        }
-                        .id("brief")
-                        .onAppear { scroll.scrollTo("brief", anchor: .center) }
                     }
                 }
                 // Without the side column, the tip waits after the first day, never above it.

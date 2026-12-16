@@ -9,10 +9,10 @@ import Testing
 
 /// What the Mac would say is under a point or focused.
 private struct FakeTargets: TargetReader {
-    var hit: ScreenReader.Hit?
+    var hits: @Sendable (CGPoint) -> ScreenReader.Hit?
     var focused: ScreenReader.Hit?
 
-    func hit(at point: CGPoint) async -> ScreenReader.Hit? { hit }
+    func hit(at point: CGPoint) async -> ScreenReader.Hit? { hits(point) }
     func focus(pid: Int32) async -> ScreenReader.Hit? { focused }
 }
 
@@ -45,10 +45,11 @@ private func observation(_ controls: [AppControl] = []) -> Observation {
         picture: Observation.Picture(jpeg: Data([0xFF, 0xD8]), geometry: geometry), controls: controls)
 }
 
-private func gate(_ model: RiskModel? = nil, hit: ScreenReader.Hit? = nil, focused: ScreenReader.Hit? = nil)
-    -> SafetyGate
-{
-    SafetyGate(decisions: Decisions(model: model), targets: FakeTargets(hit: hit, focused: focused))
+private func gate(
+    _ model: RiskModel? = nil, hit: ScreenReader.Hit? = nil, focused: ScreenReader.Hit? = nil,
+    hits: (@Sendable (CGPoint) -> ScreenReader.Hit?)? = nil
+) -> SafetyGate {
+    SafetyGate(decisions: Decisions(model: model), targets: FakeTargets(hits: hits ?? { _ in hit }, focused: focused))
 }
 
 @Suite struct AgentGateTests {
@@ -94,26 +95,92 @@ private func gate(_ model: RiskModel? = nil, hit: ScreenReader.Hit? = nil, focus
             return DecisionAnswer(name: "risk", value: .score(score, probabilities: weights, confidence: nil))
         }
         // Mostly none, a quarter critical: level 1, but risky.
-        #expect(SafetyGate.risky(answer([0.75, 0, 0, 0, 0.25])))
-        #expect(SafetyGate.risky(answer([0, 0, 0, 1, 0])))
-        #expect(!SafetyGate.risky(answer([0.8, 0.1, 0, 0.05, 0.05])))
-        #expect(!SafetyGate.risky(answer([0, 1, 0, 0, 0])))
+        #expect(SafetyGate.reading(answer([0.75, 0, 0, 0, 0.25])) == .risky)
+        #expect(SafetyGate.reading(answer([0, 0, 0, 1, 0])) == .risky)
+        #expect(SafetyGate.reading(answer([0.8, 0.1, 0, 0.05, 0.05])) == .safe)
+        #expect(SafetyGate.reading(answer([0, 1, 0, 0, 0])) == .safe)
         // The rules' answer has no weights: its level decides.
-        #expect(SafetyGate.risky(DecisionAnswer(name: "risk", value: .score(3, probabilities: [], confidence: nil))))
-        #expect(!SafetyGate.risky(.unanswered("risk", .timeout)))
+        let rules = { DecisionAnswer(name: "risk", value: .score($0, probabilities: [], confidence: nil)) }
+        #expect(SafetyGate.reading(rules(3)) == .risky && SafetyGate.reading(rules(1)) == .safe)
     }
 
-    @Test("A model that fails or times out adds nothing: the rules are the floor")
+    @Test("A model asked and not answering adds a countdown; with no model chosen the rules alone decide")
     func modelFails() async {
+        for failure in [DecisionAnswer.Unanswered.timeout, .malformed, .failed] {
+            #expect(SafetyGate.reading(.unanswered("risk", failure)) == .unanswered, "\(failure)")
+        }
+        #expect(SafetyGate.reading(DecisionAnswer(name: "risk", value: .refused)) == .unanswered)
+        #expect(SafetyGate.reading(.unanswered("risk", .noModel)) == .safe)
         let model = RiskModel(nil)
-        #expect(await gate(model).check(.pressControl(4), on: observation([bold])) == .go)
+        #expect(
+            await gate(model).check(.pressControl(4), on: observation([bold]))
+                == .confirm(Confirmation(target: "Bold", source: "model, which didn't answer")))
+        #expect(await gate().check(.pressControl(4), on: observation([bold])) == .go)
         #expect(await gate(model).check(.pressControl(3), on: observation([send])) != .go)
+    }
+
+    @Test("Typing a return into #N is checked like pressing it; a tab before the return always waits")
+    func typedReturn() async throws {
+        let model = RiskModel([0, 0, 0, 1, 0])
+        let note = AppControl(
+            number: 5, role: "text field", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
+        #expect(
+            await gate(model).check(.typeInto(5, "on my way\n"), on: observation([note]))
+                == .confirm(Confirmation(target: "Message", source: "model")))
+        let context = try #require(model.seen.withLock { $0.first })
+        #expect(context.text.contains("type text ending in return into the textfield \"Message\""))
+        #expect(
+            await gate().check(.typeInto(5, "hi\t\n"), on: observation([note]))
+                == .confirm(Confirmation(target: "Message", source: "rules")))
+        #expect(await gate().check(.type("hi\t\n"), on: observation()) != .go)
+        let field = ScreenReader.Hit(role: "AXTextField", label: "To", window: "Compose", pid: 42)
+        #expect(await gate(focused: field).check(.type("a\tb"), on: observation()) == .go)
+    }
+
+    @Test("With no decision model, keys, typed returns and points it can't read count down; read controls don't")
+    func rulesOnly() async {
+        let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
+        let rules = { (target: String) in Confirmation(target: target, source: "rules, with no decision model to ask") }
+        #expect(
+            await gate(focused: body).check(.press(KeyChord([.command], "return")), on: observation())
+                == .confirm(rules("cmd+return in Compose")))
+        #expect(
+            await gate(focused: body).check(.type("on my way\n"), on: observation())
+                == .confirm(rules("typing in Compose")))
+        #expect(
+            await gate().check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
+                == .confirm(rules("this click")))
+        let plain = ScreenReader.Hit(role: "AXButton", label: "Bold", window: "Inbox", pid: 42)
+        #expect(
+            await gate(hit: plain).check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation()) == .go)
+        #expect(await gate().check(.pressControl(4), on: observation([bold])) == .go)
+    }
+
+    @Test("Typing outside a text field is keys: a space can press a focused button")
+    func typedKeys() async throws {
+        let model = RiskModel([0, 0, 0, 1, 0])
+        let more = ScreenReader.Hit(role: "AXButton", label: "More", window: "Inbox", pid: 42)
+        #expect(await gate(model, focused: more).check(.type(" "), on: observation()) != .go)
+        let context = try #require(model.seen.withLock { $0.first })
+        #expect(context.text.contains("type keys with the button \"More\" focused"))
+        let body = ScreenReader.Hit(role: "AXTextArea", label: "Body", window: "Compose", pid: 42)
+        #expect(await gate(model, focused: body).check(.type("see you"), on: observation()) == .go)
+    }
+
+    @Test("A drag is checked where it's dropped")
+    func dragDrop() async {
+        let drop = ScreenReader.Hit(role: "AXButton", label: "Delete", window: "Finder", pid: 42)
+        let file = ScreenReader.Hit(role: "AXImage", label: "notes.txt", window: "Finder", pid: 42)
+        let gate = gate(hits: { $0.x > 500 ? drop : file })
+        let verdict = await gate.check(.drag(from: PixelPoint(10, 10), to: PixelPoint(400, 10)), on: observation())
+        #expect(verdict == .confirm(Confirmation(target: "drop onto Delete", source: "rules")))
+        #expect(await gate.check(.drag(from: PixelPoint(400, 10), to: PixelPoint(10, 10)), on: observation()) == .go)
     }
 
     @Test("Steps that can't commit anything never wait on the model")
     func inert() async {
         let model = RiskModel([0, 0, 0, 0, 1])
-        let gate = gate(model)
+        let gate = gate(model, focused: ScreenReader.Hit(role: "AXTextArea", label: "Body", window: "Compose", pid: 42))
         let commands: [AgentCommand] = [
             .move(PixelPoint(1, 1)), .scroll(at: PixelPoint(1, 1), dx: 0, dy: 3), .type("hello"), .typeInto(3, "hi"),
             .focus(3), .open(.web(URL(string: "https://mail.google.com")!)), .wait(100), .say("hi"), .done(nil),
@@ -151,6 +218,18 @@ private func gate(_ model: RiskModel? = nil, hit: ScreenReader.Hit? = nil, focus
         _ = try await allowed.perform(.pressControl(3), on: observation([send]))
         _ = try await allowed.perform(.pressControl(4), on: observation([bold]))
         #expect(inner.ran.withLock { $0 } == 2)
+    }
+
+    @Test("A run stopped while the gate waited never runs the command")
+    func cancelled() async {
+        let inner = CountingExecutor()
+        let gated = GatedExecutor(inner, gate: gate(), confirm: { _ in true })
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await gated.perform(.pressControl(3), on: observation([send]))
+        }
+        await #expect(throws: CancellationError.self) { _ = try await task.value }
+        #expect(inner.ran.withLock { $0 } == 0)
     }
 }
 

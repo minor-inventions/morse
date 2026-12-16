@@ -1,5 +1,6 @@
-import CoreGraphics
+import AppKit
 import Foundation
+import MorseContext
 import MorseModels
 import Synchronization
 
@@ -17,7 +18,10 @@ public actor CuaInput: InputDriver {
     private var workspace: URL?
     /// Windows the driver has read this session, by window ID, with the bounds it read them at.
     private var read: [Int: CuaFrame] = [:]
+    /// Cuts short a call in flight, from outside the actor, which that call holds.
     private nonisolated let interrupt = Mutex<(@Sendable () -> Void)?>(nil)
+    /// Once stopped, never started again: a late `prepare` can't relaunch the driver.
+    private nonisolated let stopped = Mutex(false)
     static let session = "morse"
     /// Seconds per input call.
     static let timeout: TimeInterval = 4
@@ -30,7 +34,6 @@ public actor CuaInput: InputDriver {
         self.windows = windows
     }
 
-    public nonisolated var name: String { "Background" }
     public nonisolated var reachesBehind: Bool { true }
 
     public func move(to point: CGPoint) async throws {
@@ -40,62 +43,79 @@ public actor CuaInput: InputDriver {
     /// Reads the front window of the app with `pid` ahead of the first click in it, while the
     /// planner is still writing: the driver's first read of a window is the slow part.
     public func prepare(pid: Int32?) async {
-        guard let pid, let window = windows.front(of: pid), read[window.id]?.bounds != window.bounds else { return }
+        guard let pid, let window = windows.front(of: pid), !window.isPrivate,
+            read[window.id]?.bounds != window.bounds
+        else { return }
         try? look(at: window)
     }
 
     public func click(at point: CGPoint, button: MouseButton, count: Int) async throws {
-        let (window, at) = try target(point)
-        try perform(
-            "click", window.arguments(["x": at.x, "y": at.y, "button": button.rawValue, "count": count]), in: window)
+        try perform("click", at: point) { window, frame in
+            let at = try Self.pixel(point, in: frame)
+            return window.arguments(["x": at.x, "y": at.y, "button": button.rawValue, "count": count])
+        }
     }
 
     public func drag(from start: CGPoint, to end: CGPoint) async throws {
-        let (window, from) = try target(start)
-        guard let to = read[window.id]?.pixel(end) else {
-            throw StepRefusal("a drag in Background mode stays inside one window")
-        }
-        try perform(
-            "drag",
-            window.arguments([
+        try perform("drag", at: start) { window, frame in
+            let from = try Self.pixel(start, in: frame)
+            guard let to = frame.pixel(end) else {
+                throw StepRefusal("a drag in Background mode stays inside one window")
+            }
+            return window.arguments([
                 "from_x": from.x, "from_y": from.y, "to_x": to.x, "to_y": to.y, "duration_ms": 250, "steps": 12,
-            ]), in: window)
+            ])
+        }
     }
 
     public func scroll(at point: CGPoint, dx: Int, dy: Int) async throws {
-        let (window, at) = try target(point)
         for (amount, positive, negative) in [(dy, "down", "up"), (dx, "right", "left")] where amount != 0 {
-            try perform(
-                "scroll",
-                window.arguments([
+            try perform("scroll", at: point) { window, frame in
+                let at = try Self.pixel(point, in: frame)
+                return window.arguments([
                     "x": at.x, "y": at.y, "direction": amount > 0 ? positive : negative, "by": "line",
                     "amount": min(50, abs(amount)),
-                ]), in: window)
+                ])
+            }
         }
     }
 
     public func type(_ text: String, pid: Int32?) async throws {
         guard let pid else { throw StepRefusal("no app to type into") }
+        var landed = false
         for piece in DriveInput.pieces(text, longest: 2000) {
-            switch piece {
-            case .key(let name): try await press(KeyChord([], name), pid: pid)
-            case .text(let chunk): try call("type_text", Self.background(["pid": pid, "text": chunk]))
+            do {
+                switch piece {
+                case .key(let name): try await press(KeyChord([], name), pid: pid)
+                case .text(let chunk): try call("type_text", Self.background(["pid": pid, "text": chunk]), posts: true)
+                }
+            } catch let refusal as StepRefusal where landed {
+                // Some of it went in (maybe a return that sent): never typed again whole.
+                throw StepRefusal("Cua Driver did only part of it (\(refusal.reason)): look before doing it again")
             }
+            landed = true
         }
     }
 
     public func press(_ chord: KeyChord, pid: Int32?) async throws {
         guard let pid else { throw StepRefusal("no app to send keys to") }
-        let names = Self.keys(chord)
+        let names = chord.parts
         if names.count == 1 {
-            try call("press_key", Self.background(["pid": pid, "key": names[0]]))
+            try call("press_key", Self.background(["pid": pid, "key": names[0]]), posts: true)
         } else {
-            try call("hotkey", Self.background(["pid": pid, "keys": names]))
+            try call("hotkey", Self.background(["pid": pid, "keys": names]), posts: true)
         }
     }
 
-    public func stop() async {
+    /// Ends the session for good: cuts short a call in flight (which holds the actor), then
+    /// closes the driver and removes its folder.
+    public nonisolated func stop() async {
+        stopped.withLock { $0 = true }
         interrupt.withLock { $0?() }
+        await close()
+    }
+
+    private func close() {
         wire?.pipe.close()
         wire = nil
         read = [:]
@@ -103,13 +123,9 @@ public actor CuaInput: InputDriver {
         workspace = nil
     }
 
-    /// The window under `point` and the point in the driver's picture of it, reading the
-    /// window first when the driver hasn't yet, or it has moved since.
-    private func target(_ point: CGPoint) throws -> (CuaWindowRef, CGPoint) {
-        guard let window = windows.window(at: point) else { throw StepRefusal("there's no window at that point") }
-        if read[window.id]?.bounds != window.bounds { try look(at: window) }
-        guard let at = read[window.id]?.pixel(point) else { throw StepRefusal("that point is outside its window") }
-        return (window, at)
+    static func pixel(_ point: CGPoint, in frame: CuaFrame) throws -> CGPoint {
+        guard let at = frame.pixel(point) else { throw StepRefusal("that point is outside its window") }
+        return at
     }
 
     /// Has the driver read `window`, so it can click in it. Only the picture's size comes back
@@ -128,20 +144,40 @@ public actor CuaInput: InputDriver {
         read[window.id] = CuaFrame(bounds: window.bounds, pixels: CGSize(width: width, height: height))
     }
 
-    /// One pointer action in `window`. When the driver lost its picture of the window (it
-    /// refuses before posting anything), it reads the window again and tries once more.
-    private func perform(_ tool: String, _ arguments: CuaWire.Object, in window: CuaWindowRef) throws {
+    /// One pointer action in the window under `point`, with `arguments` in the driver's picture
+    /// of it, read first when the driver hasn't yet or the window moved since. When the driver
+    /// lost that picture (it refuses before posting anything), it reads the window again and
+    /// tries once more, with the arguments worked out from the new picture.
+    private func perform(
+        _ tool: String, at point: CGPoint, _ arguments: (CuaWindowRef, CuaFrame) throws -> CuaWire.Object
+    ) throws {
+        guard let window = windows.window(at: point), !window.isPrivate else {
+            throw StepRefusal("there's no window Morse may act on at that point")
+        }
+        if read[window.id]?.bounds != window.bounds { try look(at: window) }
         do {
-            try call(tool, arguments)
-        } catch let refusal as CuaRefusal where refusal.code == "screenshot_context_missing" {
+            try call(tool, try arguments(window, try frame(window)), posts: true, retrying: true)
+        } catch let refusal as CuaRefusal where refusal.code == Self.lostPicture {
+            read[window.id] = nil
             try look(at: window)
-            try call(tool, arguments)
+            try call(tool, try arguments(window, try frame(window)), posts: true)
         }
     }
 
+    private func frame(_ window: CuaWindowRef) throws -> CuaFrame {
+        guard let frame = read[window.id] else { throw StepRefusal("Cua Driver couldn't see that window") }
+        return frame
+    }
+
+    static let lostPicture = "screenshot_context_missing"
+
+    /// One call. A refusal (nothing posted) is a `StepRefusal`, but for a lost picture when
+    /// `retrying`, which `perform` handles. Any other failure ends the session; after input
+    /// (`posts`) it ends the run too, since the input may have landed and must not be sent again.
     @discardableResult
     private func call(
-        _ tool: String, _ arguments: CuaWire.Object, timeout: TimeInterval = CuaInput.timeout, image: Bool = false
+        _ tool: String, _ arguments: CuaWire.Object, timeout: TimeInterval = CuaInput.timeout, image: Bool = false,
+        posts: Bool = false, retrying: Bool = false
     ) throws -> CuaWire.Object {
         try Task.checkCancellation()
         do {
@@ -149,36 +185,50 @@ public actor CuaInput: InputDriver {
             arguments["session"] = Self.session
             return try connection(timeout: timeout).call(tool, arguments, image: image)
         } catch let refusal as CuaRefusal {
+            if retrying, refusal.code == Self.lostPicture { throw refusal }
+            // "type_text_incomplete": some of it was typed. The next look shows how much.
+            if refusal.code.hasSuffix("_incomplete") {
+                throw StepRefusal("Cua Driver did only part of it (\(refusal.code)): look before doing it again")
+            }
             throw StepRefusal("Cua Driver refused it (\(refusal.code))")
         } catch let refusal as StepRefusal {
             throw refusal
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            // A lost answer may still have posted the input: the session ends, never resent.
-            wire?.pipe.close()
-            wire = nil
-            read = [:]
+            close()
+            if stopped.withLock({ $0 }) { throw CancellationError() }
+            if posts { throw AgentError.inputUnconfirmed }
             throw StepRefusal("Cua Driver stopped answering")
         }
     }
 
+    /// The live session, started on first use: kept only once the driver proved its version.
     private func connection(timeout: TimeInterval) throws -> CuaWire {
         if let wire {
             try wire.pipe.beginRequest(timeout: timeout)
             return wire
         }
+        guard !stopped.withLock({ $0 }) else { throw CancellationError() }
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         workspace = folder
-        let process = try helper.launch(folder)
-        let new = CuaWire(pipe: try AgentProcess(helper: process, timeout: Self.timeout))
-        interrupt.withLock { $0 = new.pipe.interrupt }
-        wire = new
-        try new.initialize()
-        try new.pipe.beginRequest(timeout: timeout)
-        return new
+        do {
+            let process = try helper.launch(folder)
+            let new = CuaWire(pipe: try AgentProcess(helper: process, timeout: Self.timeout))
+            interrupt.withLock { $0 = new.pipe.interrupt }
+            try new.initialize()
+            try new.pipe.beginRequest(timeout: timeout)
+            wire = new
+            return new
+        } catch let refusal as StepRefusal {
+            close()
+            throw refusal
+        } catch {
+            close()
+            throw StepRefusal("Cua Driver didn't start")
+        }
     }
 
     static func background(_ arguments: CuaWire.Object) -> CuaWire.Object {
@@ -188,13 +238,6 @@ public actor CuaInput: InputDriver {
         return arguments
     }
 
-    /// `cmd+shift+t` as the driver names it: modifiers first.
-    static func keys(_ chord: KeyChord) -> [String] {
-        let names: [KeyChord.Modifier: String] = [
-            .command: "cmd", .control: "ctrl", .option: "option", .shift: "shift", .function: "fn",
-        ]
-        return chord.modifiers.compactMap { names[$0] } + [chord.key]
-    }
 }
 
 /// A window the driver can act in.
@@ -204,14 +247,15 @@ public struct CuaWindowRef: Sendable, Equatable {
     public var id: Int
     /// Global points.
     public var bounds: CGRect
+    /// A password manager's or Morse's: never read, captured or acted on.
+    public var isPrivate: Bool
 
-    public init(pid: Int32, id: Int, bounds: CGRect) {
+    public init(pid: Int32, id: Int, bounds: CGRect, isPrivate: Bool = false) {
         self.pid = pid
         self.id = id
         self.bounds = bounds
+        self.isPrivate = isPrivate
     }
-
-    var target: CuaWire.Object { ["kind": "window", "pid": pid, "window_id": id] }
 
     func arguments(_ more: CuaWire.Object) -> CuaWire.Object {
         CuaInput.background(more.merging(["pid": pid, "window_id": id]) { $1 })
@@ -221,12 +265,11 @@ public struct CuaWindowRef: Sendable, Equatable {
 /// How a window's global points map into the driver's picture of it.
 struct CuaFrame: Equatable {
     var bounds: CGRect
-    /// The picture's size; nil before the driver read it.
-    var pixels: CGSize?
+    var pixels: CGSize
 
     /// `point` in the picture's pixels, or nil outside the window. The far edges are outside.
     func pixel(_ point: CGPoint) -> CGPoint? {
-        guard let pixels, bounds.width > 0, bounds.height > 0, point.x >= bounds.minX, point.y >= bounds.minY,
+        guard bounds.width > 0, bounds.height > 0, point.x >= bounds.minX, point.y >= bounds.minY,
             point.x < bounds.maxX, point.y < bounds.maxY
         else { return nil }
         return CGPoint(
@@ -237,45 +280,65 @@ struct CuaFrame: Equatable {
 
 /// Finds the window under a point, or an app's front window.
 public protocol WindowFinder: Sendable {
+    /// The ordinary window under `point`, what Background mode acts in.
     func window(at point: CGPoint) -> CuaWindowRef?
+    /// Whatever is on top at `point` at any level (a menu, the Dock, a panel), where real
+    /// input lands.
+    func topmost(at point: CGPoint) -> CuaWindowRef?
     func front(of pid: Int32) -> CuaWindowRef?
 }
 
 /// The window server's list, front to back: the first ordinary window (not a menu, the Dock
-/// or Morse's own) that contains the point.
+/// or this process's own) that contains the point. A password manager's or Morse's window
+/// stays in the list, marked private, so nothing reaches the window behind it instead.
 public struct MacWindows: WindowFinder {
     public init() {}
 
     public func window(at point: CGPoint) -> CuaWindowRef? {
-        guard
-            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]]
-        else { return nil }
-        return Self.window(at: point, in: list, ours: getpid())
+        Self.window(at: point, in: Self.list, ours: getpid(), isPrivate: Self.isPrivate)
+    }
+
+    public func topmost(at point: CGPoint) -> CuaWindowRef? {
+        Self.windows(in: Self.list, ours: getpid(), isPrivate: Self.isPrivate, anyLayer: true).first {
+            $0.bounds.contains(point)
+        }
     }
 
     public func front(of pid: Int32) -> CuaWindowRef? {
-        guard
-            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]]
-        else { return nil }
-        return Self.windows(in: list, ours: getpid()).first { $0.pid == pid }
+        Self.windows(in: Self.list, ours: getpid(), isPrivate: Self.isPrivate).first { $0.pid == pid }
     }
 
-    static func window(at point: CGPoint, in list: [[String: Any]], ours: Int32) -> CuaWindowRef? {
-        windows(in: list, ours: ours).first { $0.bounds.contains(point) }
+    private static var list: [[String: Any]] {
+        CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
     }
 
-    /// Ordinary windows, front to back, never Morse's own.
-    static func windows(in list: [[String: Any]], ours: Int32) -> [CuaWindowRef] {
+    static func isPrivate(_ pid: Int32) -> Bool {
+        guard let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier else { return false }
+        return ScreenPrivacy.passwordManagers.contains(id) || ScreenPrivacy.isMorse(id)
+    }
+
+    static func window(
+        at point: CGPoint, in list: [[String: Any]], ours: Int32, isPrivate: (Int32) -> Bool = { _ in false }
+    ) -> CuaWindowRef? {
+        windows(in: list, ours: ours, isPrivate: isPrivate).first { $0.bounds.contains(point) }
+    }
+
+    /// Ordinary windows (or with `anyLayer`, every window), front to back, never this
+    /// process's own (they let clicks through) or a clear or empty one.
+    static func windows(
+        in list: [[String: Any]], ours: Int32, isPrivate: (Int32) -> Bool = { _ in false }, anyLayer: Bool = false
+    ) -> [CuaWindowRef] {
         list.compactMap { info in
-            guard info[kCGWindowLayer as String] as? Int == 0,
+            guard anyLayer || info[kCGWindowLayer as String] as? Int == 0,
                 let pid = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid != ours,
                 let id = info[kCGWindowNumber as String] as? Int,
                 let bounds = info[kCGWindowBounds as String] as? [String: Any],
-                let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary)
+                let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+                // A clear or empty window (a browser's helper) gets no clicks: it isn't one.
+                rect.width > 1, rect.height > 1, (info[kCGWindowAlpha as String] as? Double ?? 1) > 0
             else { return nil }
-            return CuaWindowRef(pid: pid, id: id, bounds: rect)
+            return CuaWindowRef(pid: pid, id: id, bounds: rect, isPrivate: isPrivate(pid))
         }
     }
 }

@@ -42,10 +42,6 @@ struct SettingsView: View {
         } message: {
             Text("Eligible usage in this app uses your ChatGPT plan. Manage usage in your ChatGPT settings.")
         }
-        .task {
-            guard !AppDefaults.snapshotting else { return }
-            await model.providers.discover()
-        }
         .task(id: model.speechModels.active) { await model.library.refresh() }
     }
 

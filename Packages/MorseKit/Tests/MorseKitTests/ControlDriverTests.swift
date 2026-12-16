@@ -14,7 +14,7 @@ struct ControlDriverTests {
             func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
                 #expect(AssistantPrompt.prompt(question) == ControlPlanner.instructions)
                 #expect(AssistantPrompt.said(question) == "fixture task")
-                #expect(question.screen == nil && question.history.isEmpty && question.tools.isEmpty)
+                #expect(question.screen == nil && question.history.isEmpty && question.available.isEmpty)
                 return AsyncThrowingStream { continuation in
                     continuation.yield(#"{"action":"#)
                     continuation.yield(#""stop"}"#)

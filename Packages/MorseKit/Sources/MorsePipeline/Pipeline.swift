@@ -184,37 +184,22 @@ public struct Pipeline: Sendable {
         return NearMisses(names: context.words)
     }
 
-    /// What the speech model hears in `samples` with `context`'s words: `run`'s transcribing
-    /// step alone. A hands-free take can be transcribed this way in the pause, while Morse
-    /// decides whether the user is done, and `run` takes the result as `transcript`.
-    /// The pause is only 0.2 s old then, so 0.3 s of silence is added: Parakeet's last word
-    /// and its punctuation want some quiet after them. With it, the eval sets' sentences had
-    /// 459 word errors in 1,764, against 462 transcribed at the end (research/turn-taking).
-    public func transcribe(_ samples: [Float], context: Context) async throws -> String {
-        let padded = samples + [Float](repeating: 0, count: Int(Self.pausePadding * Double(Audio.sampleRate)))
-        return try await speech.transcribe(padded, words: words(for: context))
-    }
-
     /// What `run` does with a transcript before any handoff or text stage: the engine's own
     /// way of writing made Morse's ("2 minutes" → "two minutes", so every later stage sees
-    /// what Parakeet would have written). A handoff decided early, in the pause, from this
-    /// text is the one `run` would make from the same transcript.
+    /// what Parakeet would have written).
     public func heard(_ said: String, place: Place) -> String {
         speech.style.rules.isEmpty ? said : speech.style.apply(said, in: place).text
     }
 
-    /// Seconds of silence after a transcript made in a pause.
-    public static let pausePadding = 0.3
-
     /// Runs without preparation. The matcher is built on demand when the text stage needs it.
     public func run(
         _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil,
-        handoff: (any Handoff)? = nil, transcript: String? = nil,
+        handoff: (any Handoff)? = nil,
         cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         try await run(
             samples, prepared: PreparedContext(context), mode: mode, trace: trace,
-            handoff: handoff, transcript: transcript, cleaningStarted: cleaningStarted)
+            handoff: handoff, cleaningStarted: cleaningStarted)
     }
 
     /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
@@ -222,11 +207,9 @@ public struct Pipeline: Sendable {
     /// `cleaningStarted` is called once, as the text goes to the cleanup model.
     /// `handoff`: whether the take may be used for something else; a claimed take comes back as
     /// `.handedOff`, straight after transcribing, and goes through no text stage and no cleanup.
-    /// `transcript`: what `transcribe(_:context:)` already heard in these samples (all their
-    /// speech, less some quiet at the end), used in place of transcribing them again.
     public func run(
         _ samples: [Float], prepared: PreparedContext, mode: Mode, trace: Trace? = nil,
-        handoff: (any Handoff)? = nil, transcript: String? = nil,
+        handoff: (any Handoff)? = nil,
         cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         let trace = trace ?? Trace()
@@ -249,12 +232,7 @@ public struct Pipeline: Sendable {
         // AppModel.swift), then rules fix what no list can hold, in code
         // places only ("local host3000" → localhost:3000), then code words
         // ("the speech to text protocol" → SpeechToText), then cleanup.
-        let said: String
-        if let transcript {
-            said = transcript
-        } else {
-            said = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
-        }
+        let said = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
         let heard = self.heard(said, place: context.place)
         if let claimed = handoff?.claim(heard) {
             let outcome: Outcome = claimed.isEmpty ? .skip(.noWords) : .handedOff(claimed)
