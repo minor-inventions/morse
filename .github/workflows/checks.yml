@@ -17,8 +17,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Whether anything but docs changed. Tests and the build skip a change that only touches
-  # Markdown, docs/, skills or .out-of-scope/ (a skipped job counts as passed).
+  # Whether a pull request changes anything but docs. Tests and the build skip one that only
+  # touches Markdown, docs/, skills or .out-of-scope/ (a skipped job counts as passed). A push
+  # to main always runs them: a newer push cancels an older run, so each run on main must
+  # cover the whole tree, and betas ship from it.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -30,14 +32,15 @@ jobs:
           persist-credentials: false
       - id: diff
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "code=true" >>"$GITHUB_OUTPUT"; exit 0
+          if [[ -z $BASE ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null ||
+              [[ -n $(git diff --name-only --no-renames "$BASE...HEAD" -- . ':(exclude)docs' \
+                  ':(exclude).agents' ':(exclude).out-of-scope' ':(exclude,glob)**/*.md') ]]; then
+            echo "code=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "code=false" >>"$GITHUB_OUTPUT"
           fi
-          code=$(git diff --name-only --no-renames "$BASE...HEAD" |
-            grep -vE '\.md$|^docs/|^\.agents/|^\.out-of-scope/' | head -1)
-          echo "code=$([[ -n $code ]] && echo true || echo false)" >>"$GITHUB_OUTPUT"
 
   static:
     runs-on: xcode-27
