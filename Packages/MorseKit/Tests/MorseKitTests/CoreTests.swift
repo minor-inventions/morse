@@ -62,6 +62,28 @@ import Testing
         #expect(Audio.trimmingQuietEnd(clip).count == clip.count)
     }
 
+    @Test("A question keeps a soft last word beyond the ordinary trim point")
+    func questionKeepsSoftLastWord() {
+        // "What changed", a hesitation, a soft "today", then the quiet before the 2 s pause.
+        let prefix = [Float](repeating: 0.1, count: 16_000)
+        let gap = [Float](repeating: 0.001, count: 19_200)
+        let lastWord = [Float](repeating: 0.004, count: 1_600)
+        let quietEnd = [Float](repeating: 0.001, count: 32_000)
+        let clip = prefix + gap + lastWord + quietEnd
+        #expect(Audio.trimmingQuietQuestionEnd(clip).count == 52_800)  // one second of room after "today"
+        #expect(Audio.trimmingQuietEnd(clip).count == 32_000)  // dictation's ordinary trim
+    }
+
+    @Test("A question's soft word in its last 20 ms survives; room noise below silence doesn't count")
+    func questionSoftWordAtTheEnd() {
+        let prefix = [Float](repeating: 0.1, count: Audio.sampleRate)
+        for resumed in [true, false] {
+            let lastWord = [Float](repeating: resumed ? 0.004 : 0.001, count: 160)
+            let clip = prefix + lastWord + [Float](repeating: 0.001, count: Audio.sampleRate)
+            #expect(Audio.trimmingQuietQuestionEnd(clip).count == (resumed ? clip.count : 32_000))
+        }
+    }
+
     @Test("All quiet, or a blocked mic, is left for the pipeline to judge")
     func allQuiet() {
         let zeros = [Float](repeating: 0, count: 130 * Audio.sampleRate)

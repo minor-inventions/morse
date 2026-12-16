@@ -1,6 +1,7 @@
 import Foundation
 import MorseCore
 import MorseModels
+import MorseVoice
 import Observation
 
 /// A download and an assignment are different operations. Two tasks (or speech modes)
@@ -40,7 +41,6 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.qwen): return [Self.own(.qwen)]
         case .text(.apple): return []
         case .voice(.kokoro): return KokoroVoice.pins
-        case .voice(.phonon): return [(.phonon, PhononVoice.folder)]
         }
     }
 
@@ -68,7 +68,6 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.qwen): try await text.download(progress: progress)
         case .text(.apple): throw CleanupError.localUnavailable
         case .voice(.kokoro): try await KokoroVoice.download()
-        case .voice(.phonon): _ = try await PhononVoice.download()
         }
         guard installed else { throw CleanupError.localUnavailable }
     }

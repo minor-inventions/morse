@@ -6,7 +6,7 @@ import Foundation
 public struct Exchange: Sendable, Equatable {
     /// What the user asked, with the screen when it was sent with this question as the newest.
     public var question: String
-    /// What the user heard of the answer, board tags kept, "(interrupted)" when cut off.
+    /// What the user heard of the answer, "(interrupted)" when cut off.
     public var answer: String
 
     public init(question: String, answer: String) {
@@ -21,8 +21,7 @@ extension AssistantPrompt {
     public static let conversation = """
         Earlier messages are the same spoken conversation: the user may follow up on what you \
         said or drew, and an answer marked (interrupted) was cut off where the user stopped \
-        hearing it. When a board from an earlier answer is still up, add to it with the same \
-        ids, or open a new board to replace it. If the user's words plainly aren't meant for \
+        hearing it. If the user's words plainly aren't meant for \
         you, such as talking to someone else or reading aloud, reply with only [[pass]] and \
         Morse will stay quiet.
         """
@@ -42,23 +41,6 @@ extension AssistantPrompt {
     /// The picture to send, unless it went with the last question.
     public static func picture(_ question: Question) -> Data? {
         question.screenUnchanged ? nil : question.screen?.sentPicture
-    }
-
-    /// The tool round as the brain's calls and their results, in Chat Completions' shape
-    /// (an assistant message with `tool_calls`, then one `tool` message per call).
-    public static func toolMessages(_ question: Question) -> [[String: Any]] {
-        guard let round = question.round, !round.calls.isEmpty else { return [] }
-        var assistant: [String: Any] = [
-            "role": "assistant",
-            "tool_calls": round.calls.map {
-                ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": $0.arguments]]
-            },
-        ]
-        assistant["content"] = round.text.isEmpty ? NSNull() : round.text
-        return [assistant]
-            + zip(round.calls, round.results).map { call, result in
-                ["role": "tool", "tool_call_id": call.id, "content": result]
-            }
     }
 
     /// The earlier exchanges as alternating user and assistant messages, with plain text.

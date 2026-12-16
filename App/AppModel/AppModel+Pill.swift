@@ -1,6 +1,7 @@
 import AppKit
 import MorseCore
 import MorsePipeline
+import MorseShell
 import MorseSpeech
 
 /// The pill at the bottom of the screen.

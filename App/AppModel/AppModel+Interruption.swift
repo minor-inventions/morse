@@ -2,6 +2,7 @@ import MorseContext
 import MorseCore
 import MorseInsert
 import MorsePipeline
+import MorseShell
 import MorseSpeech
 
 extension AppModel {
@@ -35,7 +36,6 @@ extension AppModel {
         if let lookup = job.lookup, let ready = await Context.ready(lookup, within: Self.longestContextWait) {
             prepared = ready
         }
-        await waitForClipboard()
         let notice = await local.recoverInterrupted(
             samples, prepared: prepared,
             mayCopy: {

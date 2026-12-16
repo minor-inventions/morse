@@ -43,34 +43,6 @@ struct LiveVoiceTests {
     }
 }
 
-/// Fish Audio over the internet: a first piece's text in → its first audio out,
-/// with the key saved in Settings (or FISH_AUDIO_KEY). A sentence of about 40 bytes a run,
-/// 11 runs: well under a cent. `MORSE_LIVE_VOICE=1 just test --filter FishFirstAudio`.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_LIVE_VOICE"] == "1"))
-struct FishFirstAudioTests {
-    static let pieces = [
-        "That button exports the report,", "Large language models predict the next word,",
-        "The build fails because one test times out.", "Sure, here's the short version:",
-    ]
-
-    @Test func firstAudio() async throws {
-        let env = ProcessInfo.processInfo.environment
-        let key = try #require(env["FISH_AUDIO_KEY"] ?? Keychain().key(for: "fish-audio"), "no Fish Audio key")
-        let voice = FishAudioVoice(key: key, voiceID: FishAudioVoice.defaultVoice)
-        // The first request opens the connection, as the warm-up would.
-        for try await _ in voice.stream("Ready.") { break }
-        var times: [Int] = []
-        for run in 0..<10 {
-            try await Task.sleep(for: .seconds(1))  // timing-ok: live run, opt-in
-            let started = ContinuousClock.now
-            for try await _ in voice.stream(Self.pieces[run % Self.pieces.count]) { break }
-            times.append(started.duration(to: .now).milliseconds)
-        }
-        let sorted = times.sorted()
-        print("fish first audio: median \(sorted[sorted.count / 2]) ms, p90 \(sorted[8]) ms, \(times)")
-    }
-}
-
 /// End of question → first audio, through every stage but the model: a local server
 /// streams a fake answer the way a model does, the OpenAI-compatible adapter reads it, the
 /// sentence cutter finds the first sentence, a voice renders it, and the speaker (muted)
@@ -120,14 +92,6 @@ struct AnswerLatencyTests {
         // A model that starts at once and writes 50 tokens a second: Morse's own share.
         report("kokoro, instant model, 20 ms/token", try await measure(kokoro, first: .zero, gap: .milliseconds(20)))
         report("apple, instant model, 20 ms/token", try await measure(apple, first: .zero, gap: .milliseconds(20)))
-        // Fish Audio's path against a local server that answers at once: Morse's share of
-        // the cloud voice (request, PCM decode, fallback wrapper), not Fish's own time.
-        let fish = try FishAudioVoiceTests.audioServer(pieces: 20, gap: .milliseconds(20))
-        defer { fish.stop() }
-        let fishVoice = FallbackVoice(try await FishAudioVoiceTests.voice(fish), else: kokoro)
-        report(
-            "fish via local server, instant model, 20 ms/token",
-            try await measure(fishVoice, first: .zero, gap: .milliseconds(20)))
         // The same with a model that takes 500 ms to its first word.
         report(
             "kokoro, 500 ms first token", try await measure(kokoro, first: .milliseconds(500), gap: .milliseconds(20)))

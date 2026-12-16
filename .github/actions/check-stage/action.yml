@@ -1,0 +1,100 @@
+name: Check stage
+description: >-
+  Runs one stage of scripts/check.sh (tests or build) on a GitHub-hosted Mac, starting from
+  that stage's newest build of main, so only what changed since then compiles. Never saves:
+  only warm.yml does, from main.
+inputs:
+  stage:
+    description: tests or build
+    required: true
+  rebuild-ours:
+    description: >-
+      "true" compiles our own code from scratch over the restored third-party build, so the
+      build warm.yml saves never carries leftovers of code or resources we removed
+    default: "false"
+outputs:
+  key:
+    description: The key this commit's build saves under (warm.yml)
+    value: ${{ steps.stage.outputs.key }}
+  path:
+    description: What the cache holds
+    value: ${{ steps.stage.outputs.path }}
+runs:
+  using: composite
+  steps:
+    # Everything a stage is, in one place: its tools, its cache and the check.sh command, so
+    # the build warm.yml saves is the build the check makes.
+    - id: stage
+      shell: bash
+      env:
+        STAGE: ${{ inputs.stage }}
+        # What decides our targets; scripts/package-pins.sh, the third-party packages.
+        MANIFESTS: ${{ hashFiles('Packages/MorseKit/Package.swift', 'project.yml') }}
+      run: |
+        case $STAGE in
+          tests)
+            # The build folder keeps SwiftPM's package downloads next to what it built.
+            tools=() check=(tests) built=Packages/MorseKit/.build
+            path=(Packages/MorseKit/.build '~/Library/Caches/org.swift.swiftpm/manifests') ;;
+          build)
+            tools=(xcodegen just) check=(--unsigned build) built=.build/xcode-check-unsigned
+            path=(.build/xcode-check-unsigned .build/xcode/SourcePackages) ;;
+          *) echo "check-stage: unknown stage $STAGE" >&2; exit 2 ;;
+        esac
+        scripts/ci-setup.sh "${tools[@]}"
+        # The Xcode it picked; later steps get it through GITHUB_ENV.
+        xcode=$(DEVELOPER_DIR=$(xcode-select -p) xcodebuild -version | shasum | cut -c1-12)
+        pins=$(scripts/package-pins.sh | cut -c1-16)
+        {
+          echo "key=$STAGE-$xcode-$pins-$MANIFESTS-$GITHUB_SHA"
+          echo "same=$STAGE-$xcode-$pins-$MANIFESTS-"
+          echo "pins=$STAGE-$xcode-$pins-"
+          echo "any=$STAGE-$xcode-"
+          echo "check=${check[*]}"
+          echo "built=$built"
+          echo "path<<EOF"; printf '%s\n' "${path[@]}"; echo EOF
+        } >>"$GITHUB_OUTPUT"
+    # Unchanged files keep the time they had when main's build was saved, so they don't recompile.
+    - shell: bash
+      run: scripts/ci-mtimes.py
+    # The newest build warm.yml saved from main with this Xcode: of the same packages and
+    # targets if there is one, else of the same packages, else any.
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.stage.outputs.path }}
+        key: ${{ steps.stage.outputs.key }}
+        restore-keys: |
+          ${{ steps.stage.outputs.same }}
+          ${{ steps.stage.outputs.pins }}
+          ${{ steps.stage.outputs.any }}
+    # A build of other packages or targets can hold modules this commit doesn't have, which
+    # would let an import pass that a clean build fails. Other packages: build it all again,
+    # keeping only the package downloads. Other targets of ours: build our own code again; it
+    # is all named Morse* or morse-* (targets, modules, bundles, the app).
+    - shell: bash
+      env:
+        BUILT: ${{ steps.stage.outputs.built }}
+        MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
+        SAME: ${{ steps.stage.outputs.same }}
+        PINS: ${{ steps.stage.outputs.pins }}
+        OURS_TOO: ${{ inputs.rebuild-ours }}
+      run: |
+        [[ -d $BUILT ]] || exit 0
+        downloads=(-name checkouts -o -name repositories -o -name artifacts -o -name workspace-state.json)
+        if [[ $MATCHED != "$PINS"* ]]; then
+          echo "check-stage: restored $MATCHED, of other packages; building everything again"
+          find "$BUILT" -mindepth 1 -maxdepth 1 ! \( "${downloads[@]}" \) -exec rm -rf {} +
+        elif [[ $MATCHED != "$SAME"* || $OURS_TOO == true ]]; then
+          echo "check-stage: building our own code again over $MATCHED"
+          find "$BUILT" -mindepth 1 \( "${downloads[@]}" \) -prune -o -iname 'morse*' -prune -exec rm -rf {} +
+        fi
+    # SwiftPM's cached build description names the Metal compiler by a path that changes with
+    # every runner; drop it so it's made again. What was built stays.
+    - if: inputs.stage == 'tests'
+      shell: bash
+      run: find Packages/MorseKit/.build -name '*.xcbuilddata' -prune -exec rm -rf {} + || true
+    - shell: bash
+      env:
+        CHECK: ${{ steps.stage.outputs.check }}
+      run: scripts/check.sh --verbose $CHECK

@@ -37,6 +37,7 @@
 #    agent's context on its own. Every repository path written in backticks in AGENTS.md or
 #    a skill exists, and every doc under docs/ is in docs/README.md's map.
 # 10. No commit on the branch carries a `Co-Authored-By` trailer.
+# 11. Every target of ours is named Morse* or morse-*, so CI can rebuild our own code by name.
 #
 # Tests and Tools/ are skipped, except by rules 7 and 8. Comment lines don't count. A line that must break a rule
 # on purpose can end in `// guard-ok: <why>`; the reason is there for review.
@@ -254,14 +255,29 @@ done < <(git ls-files 'docs/*.md' | grep -vE '^docs/(README|adr/template)\.md$|^
     "put a rule that can be checked in a check, not in AGENTS.md; give a skill disable-model-invocation: true; fix or drop the stale path; add new docs to docs/README.md." \
     "${bad%$'\n'}"
 
-# 10. Co-Authored-By trailers on the branch's commits
-if base=$(git merge-base origin/main HEAD 2>/dev/null); then
+# 10. Co-Authored-By trailers on the branch's commits. In the merge queue the commits past main
+# are GitHub's own squashes, whose message carries its Co-authored-by line; the pull request's
+# commits were checked on the pull request, and a push to it takes it out of the queue.
+if [[ ${GITHUB_EVENT_NAME:-} == merge_group ]]; then
+    echo "guards: commit trailers are checked on the pull request, not on the merge queue's squashes"
+elif base=$(git merge-base origin/main HEAD 2>/dev/null); then
     bad=$(git log --format='%h %s%n%b' "$base..HEAD" | grep -i '^co-authored-by:' || true)
     [[ -n "$bad" ]] && fail "a commit carries a Co-Authored-By trailer." \
         "reword the commit without it (git commit --amend, or git rebase for older ones)." "$bad"
 else
     echo "guards: no origin/main to compare with, so commit trailers weren't checked (git fetch origin)"
 fi
+
+# 11. Every target of ours is named Morse* or morse-*: CI rebuilds our own code by that name
+# (.github/actions/check-stage), so a removed target can't leave a module an import still finds.
+bad=$( {
+    tr -d '\n' <Packages/MorseKit/Package.swift |
+        grep -oE '\.(target|executableTarget|testTarget|macro|plugin|systemLibrary|binaryTarget)\( *name: *"[^"]+"' |
+        sed -E 's/.*"([^"]+)"/Packages\/MorseKit\/Package.swift: \1/'
+    sed -n '/^targets:/,/^[^ #]/p' project.yml | grep -E '^  [A-Za-z0-9_-]+:' | sed -E 's/^  ([^:]+):.*/project.yml: \1/'
+} | grep -vE ': (Morse|morse-)' || true)
+[[ -n "$bad" ]] && fail "a target isn't named Morse* or morse-*." \
+    "name it Morse<Something> (a module) or morse-<something> (a tool)." "$bad"
 
 ((failures)) && exit 1
 exit 0

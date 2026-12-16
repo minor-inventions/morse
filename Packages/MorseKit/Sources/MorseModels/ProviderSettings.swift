@@ -3,33 +3,23 @@ import Observation
 
 /// A settings row. The two shared APIs have exactly one credential each.
 public enum ProviderItem: Hashable, Sendable {
-    case api(CleanupProvider), claudeCode, codex, antigravity, chatGPT(UUID?), local, onDevice, fish, exa
+    case api(CleanupProvider), chatGPT(UUID?), local, onDevice
 
     public var name: String {
         switch self {
         case .api(let provider):
             if provider == .openAI || provider == .anthropic { return provider.name + " API" }
             return provider.name
-        case .codex: return "Codex"
-        case .claudeCode: return "Claude Code"
-        case .antigravity: return "Antigravity"
         case .chatGPT: return "ChatGPT"
         case .local: return "Local server"
         case .onDevice: return "Local"
-        case .fish: return "Fish Audio"
-        case .exa: return "Exa"
         }
     }
-
-    public var agent: Bool { self == .codex || self == .claudeCode || self == .antigravity }
 
     public var cloud: AssistantSettings.Cloud? {
         switch self {
         case .api(.openAI): .openAI
         case .api(.anthropic): .anthropic
-        case .codex: .codex
-        case .claudeCode: .claudeCode
-        case .antigravity: .antigravity
         case .chatGPT: .chatGPT
         default: nil
         }
@@ -41,9 +31,6 @@ extension ProviderConnection {
         switch self {
         case .openAI: .api(.openAI)
         case .anthropic: .api(.anthropic)
-        case .codex: .codex
-        case .claudeCode: .claudeCode
-        case .antigravity: .antigravity
         case .chatGPT(let id): .chatGPT(id)
         case .local: .local
         case .onDevice: .onDevice
@@ -78,10 +65,9 @@ public final class ProviderSettings {
     public let cleanup: CleanupSettings
     public var credentialRevision: Int { assistant.keysChanged + assistant.profileRevision }
     public internal(set) var catalogs: [ProviderConnection: [ProviderModel]] = [:]
-    var issues: [ProviderItem: ProviderIssue] = [:]
+    /// A problem to show beside a provider: "Model unavailable", "Server unavailable".
+    var issues: [ProviderItem: String] = [:]
     let defaults: UserDefaults
-    var discovery: UUID?
-    var detected: [ProviderItem: Presence] = [:]
     private var rejected: Set<String> = []
     var requests: [ProviderItem: UUID] = [:]
 
@@ -99,8 +85,8 @@ public final class ProviderSettings {
 
     public var all: [ProviderItem] {
         let plans: [ProviderItem] = assistant.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
-        return [.claudeCode, .codex, .antigravity] + plans + CleanupProvider.all.map(ProviderItem.api)
-            + [.local, .fish, .exa]
+        return plans + CleanupProvider.all.map(ProviderItem.api)
+            + [.local]
     }
 
     public func profile(_ item: ProviderItem) -> ChatGPTAccount? {
@@ -111,9 +97,6 @@ public final class ProviderSettings {
 
     public func connection(_ item: ProviderItem) -> ProviderConnection? {
         switch item {
-        case .antigravity: return .antigravity
-        case .codex: return .codex
-        case .claudeCode: return .claudeCode
         case .chatGPT(let id?): return .chatGPT(id)
         case .onDevice: return .onDevice
         case .local: return Self.local(assistant.localAddress)
@@ -128,11 +111,13 @@ public final class ProviderSettings {
     func account(_ item: ProviderItem) -> String? {
         switch item {
         case .api(let provider): return cleanup.account(for: provider)
-        case .fish: return FishAudioVoice.account
-        case .exa: return ExaSearch.account
         default: return nil
         }
     }
+
+    /// The Keychain item `item`'s key is saved under, if it has one: what tells whether two
+    /// rows share a key.
+    public func keyAccount(for item: ProviderItem) -> String? { account(item) }
 
     public func hasKey(_ item: ProviderItem) -> Bool {
         _ = assistant.keysChanged
@@ -147,22 +132,20 @@ public final class ProviderSettings {
         if cleanup.enabled && cleanup.source == item {
             tasks.append("Cleanup")
         }
-        if item == .fish && assistant.voice == .fishAudio { tasks.append("Voice") }
         return tasks
     }
 
     public func problem(_ item: ProviderItem, checkingAssistant: Bool = true) -> String? {
-        if detected[item] == .missing { return ProviderIssue.install.message }
         if let key = account(item), rejected.contains(key) { return "Key rejected" }
         if case .chatGPT(let id?) = item {
             switch profile(.chatGPT(id))?.status {
-            case nil, .signedOut, .denied: return ProviderIssue.signIn.message
+            case nil, .signedOut, .denied: return "Sign in again"
             case .limited: return "Plan limit reached"
             case .needsPermission: return "Enable plan access"
             case .ready: break
             }
         }
-        if checkingAssistant, let issue = issues[item] { return issue.message }
+        if checkingAssistant, let issue = issues[item] { return issue }
         if case .api(let provider) = item, provider.editableAddress, cleanup.enabled,
             cleanup.provider == provider, cleanup.server == nil
         {
@@ -186,11 +169,6 @@ public final class ProviderSettings {
         if let problem = problem(item) { return problem }
         if item == .onDevice || (item == .local && assistant.hasLocalChoice) { return "On this Mac" }
         if case .chatGPT(let id?) = item, profile(.chatGPT(id))?.status == .ready { return "Signed in" }
-        if item.agent, let source = connection(item) {
-            if catalogs[source] != nil { return "Signed in" }
-            if detected[item] == .signedIn { return "Signed in on this Mac" }
-            return detected[item] == .installed ? "Installed" : "Uses login on this Mac"
-        }
         if hasKey(item) { return "Key saved" }
         if case .api(let provider) = item, !cleanup.needsKey(for: provider) { return "On this Mac" }
         return "Not connected"
@@ -222,43 +200,15 @@ public final class ProviderSettings {
             if let selected = assistant.selection, selected.connection.requiresCatalog {
                 catalogs[selected.connection]?.removeAll { $0.id == selected.modelID }
             }
-            issues[item] = .other("Model unavailable")
-            if item.agent { assistant.cloudModel = "" }
+            issues[item] = "Model unavailable"
         }
         if item == .local && (error == .unreachable || error == .offline) {
-            issues[item] = .other("Server unavailable")
-        }
-        if case .notSetUp(let message) = error, item.agent, let source = connection(item) {
-            requests[item] = nil
-            catalogs[source] = []
-            let missing: [any AgentSetupError] = [
-                ClaudeCodeError.missing, AntigravityError.missing, CodexError.missing,
-            ]
-            let login: [any AgentSetupError] = [ClaudeCodeError.signIn, AntigravityError.signIn, CodexError.signIn]
-            if missing.contains(where: { $0.localizedDescription == message }) {
-                issues[item] = .install
-            } else if login.contains(where: { $0.localizedDescription == message }) {
-                issues[item] = .signIn
-            } else {
-                issues[item] = .other(message)
-            }
-            // An installed agent losing access releases Ask.
-            assistant.cloudModel = ""
+            issues[item] = "Server unavailable"
         }
     }
 
     public func rejectKey(_ item: ProviderItem) {
         if let key = account(item) { rejected.insert(key) }
-    }
-
-    public func disconnect(_ item: ProviderItem) {
-        guard item.agent, let source = connection(item), let slot = source.slot else { return }
-        requests[item] = nil
-        catalogs[source] = nil
-        issues[item] = nil
-        ignore(item, true)
-        if assistant.selectedItem == item { assistant.brain = .off }
-        assistant.cloudModels[slot] = nil
     }
 
     public func canUse(_ provider: CleanupProvider) -> Bool {
@@ -296,8 +246,6 @@ public final class ProviderSettings {
         case .anthropic: return canUse(.anthropic)
         case .chatGPT:
             guard profile(source.item)?.status == .ready else { return false }
-        case .antigravity, .claudeCode, .codex:
-            guard hasAgentLogin(source.item) else { return false }
         }
         if let models = catalogs[source] { return models.contains { $0.id == choice.modelID } }
         return assistant.model(for: source) == choice.modelID
@@ -316,14 +264,6 @@ public final class ProviderSettings {
         return true
     }
 
-    public func signInToAntigravity() async throws {
-        try await load(.antigravity) {
-            try await assistant.providers.antigravity.signIn()
-            try Task.checkCancellation()
-            return try await assistant.providers.models(for: .antigravity)
-        }
-    }
-
     /// Discovery is explicit. A stale request cannot overwrite a newer catalog or a replaced credential.
     public func load(_ source: ProviderConnection) async throws {
         try await load(source) { try await assistant.providers.models(for: source) }
@@ -338,8 +278,6 @@ public final class ProviderSettings {
             let list = try await fetch()
             try Task.checkCancellation()
             guard requests[item] == token else { throw CancellationError() }
-            ignore(item, false)
-            if item.agent { detected[item] = .signedIn }
             catalogs[source] = list
             guard connection(item) == source else { return }
             // Only a successful account catalog can confirm that a saved model was retired.
@@ -348,7 +286,7 @@ public final class ProviderSettings {
                 && assistant.connection == source && !assistant.cloudModel.isEmpty
                 && !list.contains { $0.id == assistant.cloudModel }
             if removed { assistant.cloudModel = "" }
-            issues[item] = removed ? .other("Model unavailable") : nil
+            issues[item] = removed ? "Model unavailable" : nil
             checkCleanupCatalog(source, list: list)
         } catch {
             guard !Task.isCancelled, requests[item] == token, !(error is CancellationError) else {
@@ -357,14 +295,7 @@ public final class ProviderSettings {
             guard connection(item) == source else { throw error }
             switch error {
             case AssistantError.badKey: rejectKey(item)
-            case CodexError.missing, AntigravityError.missing, ClaudeCodeError.missing:
-                catalogs[source] = []
-                issues[item] = .install
-            case CodexError.signIn, AntigravityError.signIn, ClaudeCodeError.signIn:
-                catalogs[source] = []
-                issues[item] = .signIn
-            case is AgentSetupError: issues[item] = .other(error.localizedDescription)
-            default: issues[item] = .other(item == .local ? "Server unavailable" : "Can’t check right now")
+            default: issues[item] = item == .local ? "Server unavailable" : "Can’t check right now"
             }
             throw error
         }
@@ -377,5 +308,21 @@ public final class ProviderSettings {
         issues[source.item] = nil
         if let slot = source.slot { cleanup.credentialChanged(slot) }
         if profile.status == .signedOut, cleanup.source == source.item { cleanup.enabled = false }
+    }
+}
+
+extension ProviderSettings {
+    public var configured: [ProviderItem] {
+        all.filter { item in
+            if item == .local { return assistant.hasLocalChoice }
+            if item == .onDevice || item == .chatGPT(nil) { return false }
+            if case .chatGPT = item { return true }
+            if case .api(let provider) = item, provider.editableAddress {
+                // Keys are scoped to a host. An optional localhost key doesn't
+                // mean every suggested port on that host is configured.
+                return cleanup.hasServer(provider)
+            }
+            return hasKey(item) || !usedFor(item).isEmpty
+        }
     }
 }

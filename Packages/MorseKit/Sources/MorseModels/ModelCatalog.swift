@@ -13,9 +13,6 @@ extension ModelProviders {
         case .onDevice:
             let model = LocalTextModel.qwen
             return engine(for: model) == nil ? [] : [.init(id: model.rawValue, name: model.name)]
-        case .antigravity: return try await antigravity.models()
-        case .codex: return try await codex.models()
-        case .claudeCode: return try await claudeCode.models()
         case .chatGPT(let id):
             return try await chatGPT.withAccess(to: id) { token in
                 var request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))

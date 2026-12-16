@@ -15,7 +15,6 @@ import Testing
             switch piece {
             case .text(let words): text += words
             case .mark(let mark): marks.append(mark)
-            case .visual, .cue: break
             }
         }
         return (text, marks, parser.dropped)
@@ -151,6 +150,39 @@ import Testing
             run(["That's it. [[circle 2]]"]) == [.init("That's it."), .init("", marks: [Mark(.circle, .element(2))])])
         #expect(run(["That's it [[circle 2]]"]) == [.init("That's it", marks: [Mark(.circle, .element(2))])])
         #expect(run(["[[clear]]"]) == [.init("", marks: [Mark(.clear)])])
+    }
+}
+
+/// Code blocks are never spoken, saved or carried into a follow-up.
+@Suite struct CodeFenceTests {
+    private func spoken(_ chunks: [String]) -> [String] {
+        var cutter = MarkedSentences()
+        return (chunks.flatMap { cutter.add($0) } + cutter.finish()).map(\.text).filter { !$0.isEmpty }
+    }
+
+    @Test("A code block goes, with its language word, however the stream cuts its fences")
+    func splitFences() {
+        let answer = "Run this:\n```swift\nlet x = 1\n```\nThat sets x."
+        for size in 1...8 {
+            var chunks: [String] = []
+            var rest = Substring(answer)
+            while !rest.isEmpty {
+                chunks.append(String(rest.prefix(size)))
+                rest = rest.dropFirst(size)
+            }
+            #expect(spoken(chunks) == ["Run this:", "That sets x."], "chunks of \(size)")
+        }
+    }
+
+    @Test("A block still open when the answer ends is dropped")
+    func unclosed() {
+        #expect(spoken(["Here it is. ```html\n<svg>", "<rect/>"]) == ["Here it is."])
+    }
+
+    @Test("Inline code and a lone backtick stay")
+    func inline() {
+        #expect(spoken(["Use `git pull` first, then ``push``."]) == ["Use `git pull` first, then ``push``."])
+        #expect(spoken(["It ends with `"]) == ["It ends with `"])
     }
 }
 

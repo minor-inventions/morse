@@ -1,0 +1,21 @@
+{
+  "model": "gpt-6-luna",
+  "answers": [
+    {"type": "predicate", "name": "done", "probability": 0.95},
+    {
+      "type": "choice", "name": "pick", "choice": "Send", "confidence": 0.9,
+      "probabilities": [{"value": "Send", "probability": 0.9}, {"value": "Discard", "probability": 0.1}]
+    },
+    {
+      "type": "score", "name": "risk", "score": 0.8, "confidence": 0.8,
+      "probabilities": [{"label": "low", "value": 0, "probability": 0.2}, {"label": "high", "value": 1, "probability": 0.8}]
+    }
+  ],
+  "usage": {
+    "input_tokens": 1042,
+    "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0},
+    "output_tokens": 0,
+    "output_tokens_details": {"reasoning_tokens": 0},
+    "total_tokens": 1042
+  }
+}

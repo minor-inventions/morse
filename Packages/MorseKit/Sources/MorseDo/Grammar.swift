@@ -21,6 +21,11 @@ extension AgentCommand {
         switch first.lowercased() {
         case "move": command = try .move(arguments.point())
         case "click":
+            // Models write `click #N` for a listed control: that's pressing it.
+            if let control = arguments.optionalControl() {
+                command = .pressControl(control)
+                break
+            }
             let point = try arguments.point()
             // At most one button and one count, in either order.
             var button: MouseButton?
@@ -63,7 +68,12 @@ extension AgentCommand {
             guard (0...longestWait).contains(ms) else { throw LineError("wait is 0 to \(longestWait) ms") }
             command = .wait(ms)
         case "say": command = try .say(arguments.quoted("say"))
-        case "done": command = try .done(arguments.isEmpty ? nil : arguments.quoted("done"))
+        case "done":
+            // `done` ends the run and posts nothing, so stray text after it (a model's trailing
+            // token) doesn't keep a finished task from finishing. Only a quoted summary is kept.
+            let summary = arguments.optionalQuoted()
+            arguments = Arguments(ArraySlice<Token>())
+            command = .done(summary)
         default: throw LineError("unknown command")
         }
         guard arguments.isEmpty else { throw LineError("too many arguments") }
@@ -210,6 +220,12 @@ struct Arguments {
         else { return nil }
         tokens.removeFirst()
         return n
+    }
+
+    mutating func optionalQuoted() -> String? {
+        guard case .quoted(let text)? = tokens.first else { return nil }
+        tokens.removeFirst()
+        return text
     }
 
     mutating func quoted(_ command: String) throws(LineError) -> String {

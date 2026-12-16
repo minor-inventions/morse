@@ -4,16 +4,12 @@
 /// closes. Anything that opens with `[[` and doesn't make a valid mark is dropped, not
 /// spoken: an unknown kind, a bad target, or the answer ending first. One that breaks a
 /// line or runs past `longest` characters is thrown away up to its `]]` (at most
-/// `longestSkip` characters). A lone `[` is ordinary text. Board tags (`[[node a "Tokens"]]`)
-/// ride the same way and come out as `.visual`.
+/// `longestSkip` characters). A lone `[` is ordinary text.
 public struct MarkParser: Sendable {
     /// What comes out, in the order it was written.
     public enum Piece: Sendable, Equatable {
         case text(String)
         case mark(Mark)
-        /// A tag for the board (`Visual`).
-        case visual(Visual.Tag)
-        case cue(GuidanceCue)
     }
 
     /// The longest a mark's inside may be before it's treated as broken.
@@ -40,20 +36,11 @@ public struct MarkParser: Sendable {
     /// Marks read, valid or not: for the logs, as counts.
     public private(set) var dropped = 0
 
-    /// Reads a tag's inside into a mark or a board tag, or nil when it's neither. The assistant
-    /// passes its registered show capabilities' readers (`ShowCapabilities.read`).
-    private let read: @Sendable (String) -> Piece?
+    public init() {}
 
-    /// `read`: by default marks, then board and canvas tags.
-    public init(read: @escaping @Sendable (String) -> Piece? = MarkParser.marksAndTags) {
-        self.read = read
-    }
-
-    /// A mark, else a board or canvas tag.
-    @Sendable public static func marksAndTags(_ inside: String) -> Piece? {
-        if let mark = Mark(parsing: inside) { return .mark(mark) }
-        if let cue = GuidanceCue(rawValue: inside) { return .cue(cue) }
-        return Visual.Tag(parsing: inside).map(Piece.visual)
+    /// Reads a tag's inside into a mark, or nil when it isn't one.
+    public static func marks(_ inside: String) -> Piece? {
+        Mark(parsing: inside).map(Piece.mark)
     }
 
     /// More of the answer. Returns the text that's safe to speak and the marks, in order.
@@ -100,7 +87,7 @@ public struct MarkParser: Sendable {
                 case .closing(let inside):
                     if character == "]" {
                         state = .text
-                        if let piece = read(inside) {
+                        if let piece = Self.marks(inside) {
                             flush()
                             pieces.append(piece)
                         } else {

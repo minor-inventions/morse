@@ -1,4 +1,5 @@
 import Foundation
+import MorseContext
 import MorseCore
 
 /// The model can suggest a single bounded next step. No tools, screen coordinates,

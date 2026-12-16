@@ -1,3 +1,4 @@
+import MorseDecide
 import MorseModels
 import MorseSpeech
 import SwiftUI
@@ -12,14 +13,19 @@ struct ConnectionDetail: View {
     @State private var confirm: Change?
     @State private var loading = false
     private enum Change: String {
-        case remove = "Remove key", replace = "Replace key", disconnect = "Disconnect", server = "Change server"
+        case remove = "Remove key", replace = "Replace key", server = "Change server"
     }
 
     private var settings: ProviderSettings { model.providers }
     private var saved: Bool { settings.hasKey(item) }
-    private var uses: [String] {
-        if item == .exa && model.assistantMayAct && saved { return ["Web search"] }
-        return settings.usedFor(item)
+    private var uses: [String] { settings.usedFor(item) + decisionUse }
+    /// Everything this key's replacement or removal would change.
+    private var keyUses: [String] { settings.usingSameKey(as: item) + decisionUse }
+    /// The decision model reads its key from a Keychain item; any row saving into that item is its key.
+    private var decisionUse: [String] {
+        let decisions = DecisionModel.saved(in: AppDefaults.shared).provider?.keyAccount
+        let shared = decisions != nil && settings.keyAccount(for: item) == decisions
+        return shared ? ["Decision model"] : []
     }
     private var attribution: String {
         uses.isEmpty ? "No assignments. Available for \(item.purpose)." : uses.joined(separator: ", ")
@@ -32,16 +38,7 @@ struct ConnectionDetail: View {
                 if item.isServer { Text(settings.title(item)).font(Look.rowTitle) }
                 ConnectionStatus(settings: settings, item: item)
             }
-            if item.agent {
-                AgentAccountField(settings: settings, item: item) {
-                    if MainWindow.settings.startedFromTask { show(item) }
-                }
-                if settings.configured.contains(item) {
-                    Button("Disconnect…", role: .destructive) { confirm = .disconnect }
-                        .settingsLink()
-                        .accessibilityLabel("Disconnect \(item.name)")
-                }
-            } else if item == .local {
+            if item == .local {
                 Button("Server and model…") { MainWindow.settings.push(.editor(.assistant, item)) }.reviewButton()
             } else if case .chatGPT = item {
                 ChatGPTAccountField(model: model, item: item, show: show)
@@ -74,7 +71,7 @@ struct ConnectionDetail: View {
                 get: { confirm != nil }, set: { if !$0 { confirm = nil } }
             ), presenting: confirm
         ) { change in
-            Button(change.rawValue, role: change == .disconnect || change == .remove ? .destructive : nil) {
+            Button(change.rawValue, role: change == .remove ? .destructive : nil) {
                 changeConnection(change)
             }
             Button("Cancel", role: .cancel) {}
@@ -84,14 +81,18 @@ struct ConnectionDetail: View {
     }
 
     private func consequences(_ change: Change) -> String {
-        let affected = change == .replace || change == .remove ? settings.usingSameKey(as: item) : uses
+        // Moving Cleanup's server changes no key, so it never affects the decision model.
+        let affected =
+            switch change {
+            case .replace, .remove: keyUses
+            case .server: settings.usedFor(item)
+            }
         let scope = affected.isEmpty ? "" : "Affects " + affected.joined(separator: ", ") + ". "
         switch change {
         case .server:
             return scope + "Dictations that need cleanup will go to \(address). A saved key for that host will be used."
         case .replace: return scope + "Future requests will use the new key. This can change which account is billed."
         case .remove: return scope + "Morse won’t switch to another account automatically."
-        case .disconnect: return scope + "Morse will forget this model. The agent stays signed in on this Mac."
         }
     }
 
@@ -115,18 +116,12 @@ struct ConnectionDetail: View {
                 }
             }
             if !settings.cleanup.needsKey(for: provider) { Text("A key is optional for this server.").settingsNote() }
-        } else if item == .fish {
-            Text(
-                "Fish Audio receives answer text to speak. Choose a voice in Settings → Voice. If the service fails, this Mac speaks."
-            ).settingsNote()
-        } else if item == .exa {
-            Text("Only search words go to Exa. Without a key, search opens in your browser.").settingsNote()
         }
         if !editingAddress {
             SecureField("API key", text: $key, prompt: Text(saved ? "Paste a replacement key" : "Paste your key"))
             HStack {
                 Button(saved ? "Replace key…" : "Save key") {
-                    if saved || !settings.usingSameKey(as: item).isEmpty {
+                    if saved || !keyUses.isEmpty {
                         confirm = .replace
                     } else {
                         changeConnection(.replace)
@@ -175,9 +170,6 @@ struct ConnectionDetail: View {
                 if change == .replace && MainWindow.settings.startedFromTask {
                     show(item)
                 }
-            case .disconnect:
-                settings.disconnect(item)
-                show(nil)
             }
             message = nil
         } catch {

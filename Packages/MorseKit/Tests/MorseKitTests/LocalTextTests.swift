@@ -161,7 +161,6 @@ import Testing
         #expect(ready.select(choice))
         let reopened = open(true)
         #expect(reopened.assistant.spokenQuestionsOnly)
-        #expect(!reopened.assistant.allowsActionTools)
         #expect(reopened.assistant.selection == choice)
         #expect(reopened.usedFor(.onDevice) == ["Assistant", "Cleanup"])
         let answers = try reopened.assistant.providers.assistant(for: choice).answer(Question(text: "What time?"))

@@ -1,4 +1,5 @@
 import CoreGraphics
+import MorseContext
 import MorseCore
 
 /// Finds the thing among what Accessibility listed: exact frames from macOS. A label's

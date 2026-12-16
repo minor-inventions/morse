@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift")
 VOICES_OUT = os.path.join(ROOT, "Packages/MorseKit/Sources/MorseSpeech/PinnedModel+VoiceHashes.swift")
 # The assistant's voices, written to VOICES_OUT; every other pin goes to OUT.
-VOICES = {"kokoro", "kokoroPronunciation", "phonon"}
+VOICES = {"kokoro", "kokoroPronunciation"}
 MODELS = os.path.expanduser("~/Library/Application Support/FluidAudio/Models")
 # Where Morse keeps the models it downloads itself (MLX).
 MORSE_MODELS = os.path.expanduser("~/Library/Application Support/Morse/Models")
@@ -38,13 +38,6 @@ PINS = [
     # Kokoro's Core ML chain, and the English pronunciation files beside it, from one repo.
     ("kokoro", "FluidInference/kokoro-82m-coreml", "ANE", "kokoro-82m-coreml/ANE", MODELS),
     ("kokoroPronunciation", "FluidInference/kokoro-82m-coreml", "", "kokoro", MODELS),
-    # The second voice on this Mac:
-    # Phonon 31m's pack, one folder of the Pocket TTS repo.
-    ("phonon", "FluidInference/pocket-tts-coreml", "phonon/phonon-31m-en", "pocket-tts/phonon/phonon-31m-en",
-     MODELS),
-    # Morse's echo canceller in conversations on speakers:
-    # LocalVQE v1.2, the 16 ms build only.
-    ("echoCanceller", "FluidInference/localvqe-coreml", "", "localvqe", MODELS),
     ("cohereNano", "mlx-community/cohere-transcribe-2.0-nano-8bit", "", "cohere-transcribe-2.0-nano-8bit",
      MORSE_MODELS),
     ("qwen", "Qwen/Qwen3-1.7B-MLX-4bit", "", "Qwen3-1.7B-MLX-4bit", MORSE_MODELS),

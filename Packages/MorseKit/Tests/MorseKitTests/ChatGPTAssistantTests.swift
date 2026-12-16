@@ -1,4 +1,5 @@
 import Foundation
+import MorseContext
 import MorseCore
 import Synchronization
 import Testing
@@ -61,9 +62,9 @@ import Testing
         let assistant = try providers.assistant(for: ModelSelection(connection: connection, modelID: "z"))
         var question = Question(text: "Where?", screen: Screen(app: "Export", picture: Data([1, 2, 3])))
         question.history = [Exchange(question: "old question", answer: "old reply")]
-        var events: [AssistantEvent] = []
-        for try await event in assistant.events(question) { events.append(event) }
-        #expect(events == [.text("Top "), .text("right.")])
+        var pieces: [String] = []
+        for try await piece in assistant.answer(question) { pieces.append(piece) }
+        #expect(pieces == ["Top ", "right."])
     }
 }
 

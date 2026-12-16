@@ -7,6 +7,29 @@ import Testing
 @Suite struct ProviderSettingsTests {
     private let test = ProviderFixture()
 
+    @Test("Saving a key on the suggested port configures only that preset and leaves cleanup off")
+    func setupOneServer() throws {
+        let fixture = ProviderFixture()
+        try fixture.providers.saveKey("fixture", for: .api(.ollama))
+        let next = fixture.reopen()
+        #expect(next.configured == [.api(.ollama)])
+        #expect(!next.cleanup.enabled)
+    }
+
+    @Test("A loopback port or an optional key on one server does not configure a second server")
+    func optionalServers() throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        let address = settings.cleanup.address(for: .ollama)
+        try #require(settings.selectCleanup(.ollama, model: "local", address: address))
+        #expect(settings.configured == [.api(.ollama)])
+        #expect(settings.usedFor(.api(.lmStudio)).isEmpty)
+        try settings.saveKey("test", for: .api(.ollama))
+        #expect(settings.configured == [.api(.ollama)])
+        #expect(settings.usedFor(.api(.lmStudio)).isEmpty)
+        #expect(fixture.reopen().configured == [.api(.ollama)])
+    }
+
     @Test("Adding and browsing leave the conversation alone. A switch publishes one complete destination.")
     func independentChoices() throws {
         let settings = test.reopen(
@@ -103,54 +126,6 @@ extension ProviderSettingsTests {
 }
 
 extension ProviderSettingsTests {
-    @Test("Checking an agent only makes models available. A late reply cannot undo disconnect.")
-    func agentCheck() async throws {
-        let settings = test.providers
-        let assistant = settings.assistant
-        let agent = ModelSelection(connection: .claudeCode, modelID: "first")
-        let first = ProviderModel(id: "first", name: "First")
-        #expect(!settings.select(agent))
-        #expect(settings.status(.claudeCode) == "Uses login on this Mac")
-        try await settings.load(.claudeCode) { [first] }
-        #expect(!assistant.isOn)
-        #expect(settings.status(.claudeCode) == "Signed in")
-        #expect(settings.select(agent))
-        let revision = assistant.selectionRevision
-        try await settings.load(.claudeCode) { [first] }
-        #expect(assistant.selectionRevision == revision)
-        try await settings.load(.claudeCode) { [ProviderModel(id: "second", name: "Second")] }
-        #expect(!assistant.isOn && assistant.selectionRevision == revision + 1)
-        #expect(!settings.canUse(agent))
-        #expect(settings.problem(.claudeCode) == "Model unavailable")
-        await #expect(throws: CancellationError.self) {
-            try await settings.load(.claudeCode) {
-                settings.disconnect(.claudeCode)
-                return [first]
-            }
-        }
-        #expect(!settings.canUse(agent))
-        #expect(!assistant.isOn && !settings.configured.contains(.claudeCode))
-    }
-
-    @Test("A timeout cannot restore the catalog of a signed-out agent")
-    func signedOutAgent() async throws {
-        let settings = test.providers
-        let choice = ModelSelection(connection: .claudeCode, modelID: "one")
-        let catalog = [ProviderModel(id: "one", name: "One")]
-        try await settings.load(.claudeCode) { catalog }
-        #expect(settings.select(choice))
-        await #expect(throws: ClaudeCodeError.signIn) {
-            try await settings.load(.claudeCode) { throw ClaudeCodeError.signIn }
-        }
-        #expect(settings.problem(.claudeCode) == "Sign in again")
-        await #expect(throws: AssistantError.offline) {
-            try await settings.load(.claudeCode) { throw AssistantError.offline }
-        }
-        #expect(!settings.select(choice))
-        try await settings.load(.claudeCode) { catalog }
-        #expect(settings.select(choice))
-    }
-
     @Test("Profiles use distinct models. Signing out of the inactive plan never chooses a different default.")
     func plans() async throws {
         let fixture = try ChatGPTFixture()
@@ -174,7 +149,7 @@ extension ProviderSettingsTests {
         #expect(settings.select(second))
         #expect(assistant.model(for: first.connection) == "one")
         let restored = test.reopen()
-        #expect(restored.assistant.selection == second && !restored.assistant.allowsActionTools)
+        #expect(restored.assistant.selection == second)
         #expect(restored.assistant.model(for: .openAI) == "paid")
         #expect(restored.assistant.chatGPTIDs == [a.id, b.id])
         #expect(restored.assistant.chatGPTHostID == assistant.chatGPTHostID)
@@ -217,7 +192,6 @@ extension ProviderSettingsTests {
         let first = ModelSelection(connection: .openAI, modelID: "manual")
         let other = ModelSelection(connection: .anthropic, modelID: AssistantSettings.Cloud.anthropic.suggestedModel)
         try settings.saveKey("one", for: .api(.openAI))
-        try settings.saveKey("voice", for: .fish)
         #expect(settings.quickItems.isEmpty)
         #expect(settings.select(first))
         #expect(settings.quickItems.isEmpty)
@@ -228,7 +202,7 @@ extension ProviderSettingsTests {
         #expect(assistant.selection == first)
         #expect(settings.quickSwitch(other, revision: revision, busy: false))
         #expect(!settings.quickSwitch(first, revision: revision, busy: false))
-        #expect(assistant.selection == other && !cleanup.enabled && assistant.voice == .mac)
+        #expect(assistant.selection == other && !cleanup.enabled)
         try settings.saveKey(nil, for: .api(.openAI))
         #expect(settings.quickItems.isEmpty)
         #expect(!settings.quickSwitch(first, revision: assistant.selectionRevision, busy: false))
@@ -253,15 +227,6 @@ extension ProviderSettingsTests {
         }
         #expect(settings.problem(.local) == nil)
         #expect(assistant.selection == selection)
-        try await settings.load(.claudeCode) { [.init(id: "sonnet", name: "Sonnet")] }
-        #expect(settings.quickItems.contains(.claudeCode))
-        var emitted: [ModelSelection?] = []
-        assistant.onSelectionChange = { _ in emitted.append(assistant.selection) }
-        let cloud = ModelSelection(connection: .claudeCode, modelID: "sonnet")
-        #expect(settings.quickSwitch(cloud, revision: assistant.selectionRevision, busy: false))
-        #expect(settings.select(selection))
-        #expect(emitted == [cloud, selection])
-        assistant.onSelectionChange = nil
     }
 
     @Test("An invalid custom cleanup server is visible on its default")

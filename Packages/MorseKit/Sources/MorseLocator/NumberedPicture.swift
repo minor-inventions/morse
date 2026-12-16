@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 import ImageIO
+import MorseContext
 import MorseCore
 import UniformTypeIdentifiers
 

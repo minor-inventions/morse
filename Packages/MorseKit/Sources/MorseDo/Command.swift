@@ -25,6 +25,15 @@ public enum AgentCommand: Sendable, Equatable {
     /// The longest `wait` a line may ask for.
     public static let longestWait = 10_000
 
+    /// Whether it acts on what's on screen: a point, a control or keys. Planned from one
+    /// picture, it means nothing once the screen has changed.
+    public var acts: Bool {
+        switch self {
+        case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
+        case .open, .wait, .say, .done: false
+        }
+    }
+
     /// The command's first word, for timings: never its text or coordinates.
     public var verb: String {
         switch self {
@@ -79,17 +88,20 @@ public struct KeyChord: Sendable, Equatable {
     }
 
     /// `cmd+shift+t`, as the planner writes it.
-    public var written: String {
+    public var written: String { parts.joined(separator: "+") }
+
+    /// `["cmd", "shift", "t"]`: modifiers first, as the planner and Cua Driver name them.
+    public var parts: [String] {
         let names: [Modifier: String] = [
             .command: "cmd", .control: "ctrl", .option: "option", .shift: "shift", .function: "fn",
         ]
-        return (modifiers.compactMap { names[$0] } + [key]).joined(separator: "+")
+        return modifiers.compactMap { names[$0] } + [key]
     }
 }
 
 /// What `open` names.
 public enum OpenTarget: Sendable, Equatable {
-    /// An app (or folder) by name: "Safari", "Downloads".
+    /// An app by name: "Safari". Never a file or a folder: the live `open` refuses paths.
     case app(String)
     /// A web page: written in full, or a bare domain given `https://`.
     case web(URL)

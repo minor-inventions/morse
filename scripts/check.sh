@@ -4,7 +4,8 @@
 # own job, in parallel (.github/workflows/checks.yml).
 #
 #   static  formatting, no audio in git, the network guard, the ADRs, the guards,
-#           Package.resolved, the git hook's and the beta release script's tests
+#           MorseKit's layers, Package.resolved, the git hook's and the beta release
+#           script's tests
 #   tests   MorseKit's unit tests
 #   build   the app, signed with the Apple Development identity (`--unsigned`: not signed),
 #           and its bundled fonts each with their licence
@@ -35,6 +36,9 @@ logs="$root/.build/check"
 mkdir -p "$logs"
 rm -f "$logs/tests.log" "$logs/build.log"
 started=$SECONDS
+# On GitHub's virtual Macs.
+ci=false
+[[ ${GITHUB_ACTIONS:-} == true || ${CI:-} == true ]] && ci=true
 failed=()
 
 strip() { sed -E $'s/\x1b\\[[0-9;]*m//g; s/\x1b\\]8;;[^\x1b]*\x1b\\\\//g'; }
@@ -108,15 +112,22 @@ if wants static; then
     run network-guard ok "" scripts/network-guard.sh
     run adrs adr_summary "" scripts/adr-check.sh
     run guards ok "" scripts/guards.sh
+    run boundaries ok "" scripts/boundaries.py
+    run boundaries-tests ok "" python3 scripts/test-boundaries.py
     run package-resolved ok "" scripts/resolved-guard.sh
     run guardrails ok "" scripts/test-guardrails.sh
+    run checks-scope ok "" scripts/test-checks-scope.sh
+    run ci-mtimes ok "" scripts/test-ci-mtimes.sh
     run beta ok "" scripts/test-beta.sh
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
 if wants tests || wants build; then scripts/seed-packages.sh >/dev/null; fi
 if wants tests; then
+    # CI builds from a cache and never reads the index, so it writes none.
+    index=""
+    [[ $ci == true ]] && index=--disable-index-store
     run tests tests_summary '^✘|: error:|^error:|fatal error|Fatal error' \
-        bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions'
+        bash -c "cd Packages/MorseKit && swift test --force-resolved-versions $index"
 fi
 if wants build; then
     run build ok 'error:|warning:|BUILD FAILED' just "$build_recipe"
@@ -135,7 +146,7 @@ fi
 
 # On CI (GitHub's virtual Macs) some tests skip because they need a real Mac
 # (`.needsRealMac`). Say which, so a skip never goes unnoticed.
-if wants tests && [[ ${GITHUB_ACTIONS:-} == true || ${CI:-} == true ]]; then
+if wants tests && [[ $ci == true ]]; then
     skipped=$(strip <"$logs/tests.log" | grep -E 'skipped: "needs a real Mac' | sed -E 's/^.*Test "([^"]*)" skipped: "needs a real Mac: ([^"]*)".*$/    \1 (\2)/' | sort -u)
     if [[ -n "$skipped" ]]; then
         echo "skipped here, need a real Mac: $(printf '%s\n' "$skipped" | wc -l | tr -d ' ')"

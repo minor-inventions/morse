@@ -25,13 +25,22 @@ just run
 
 The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
 and an unsigned app build, as three jobs at once; a pull request that changes docs alone
-skips the tests and the build. A push to main skips what the pull request it merged already
-passed on the same files (an up-to-date pull request merged as one commit), and the tests and
-build when it changes only docs on top of a commit whose checks passed; anything else runs
-again (`scripts/checks-scope.sh`). Nothing runs before a push. `just test` gives quick feedback while you
-work, and `just check` runs everything CI runs on this Mac, at background priority so it
+skips the tests and the build (`scripts/checks-scope.sh`). A pull request merges through the
+merge queue (`gh pr merge --auto --squash`), which runs every check on exactly the commit that
+will land on main and merges only if they pass; a push to main runs no checks, only the beta
+and the cache warmer below. Nothing runs before a push. `just test` gives quick feedback while
+you work, and `just check` runs everything CI runs on this Mac, at background priority so it
 stays usable (`just check static` for the quick part, `--unsigned` without a signing
 identity).
+
+CI compiles only what a change touched: a push to main that changes code saves a build of the
+tests and the app, with our own code compiled from scratch (`.github/workflows/warm.yml`, not
+a check), and the checks, on a pull request or in the merge queue, start from the newest one,
+with every file's time set by its git history so unchanged code isn't rebuilt
+(`.github/actions/check-stage`, `scripts/ci-mtimes.py`). A change to `Package.swift` or
+`project.yml` builds all of our own code again, which `scripts/guards.sh` keeps named
+`Morse*` or `morse-*`; a change to the third-party packages or the products we use of them
+(`scripts/package-pins.sh`) builds everything again, keeping only the package downloads.
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
 launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
@@ -63,20 +72,6 @@ The stages and their order are in `Packages/MorseKit/Sources/MorsePipeline/Pipel
 Each dictation is traced from key release to ⌘V in `MorseCore/Trace.swift`: span names and
 milliseconds, never text.
 
-## Local dictation trials
-
-These launch variables default to off. Set one to `1` in the app’s launch environment
-to try it. They add no saved preferences.
-
-- `MORSE_LONG_PROMPTS` tries local transcription during pauses. An uncertain join
-  falls back to the full recording. Cleanup still waits until recording ends.
-- `MORSE_STOP_PHRASE` listens for “stop dictation” as a separate final sentence after
-  a tap of the dictation key. It needs a pause and a second local confirmation.
-- `MORSE_OVERLAP` allows one more recording while a complete dictation finishes.
-  Results stay in order. Switching the second recording to Ask waits for the
-  first result. A start while the microphone is draining or Morse is recovering
-  partial text can be ignored.
-
 ## Where things live
 
 - `App/`: the thin Mac app (menu bar, pill, Settings, hotkey). `App/AppModel/` is the
@@ -86,11 +81,22 @@ to try it. They add no saved preferences.
   uses Cua for input and macOS Accessibility to verify the target and result.
   `Tools/control-fixtures/` supplies isolated test windows.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent being rebuilt: the line
-  command grammar and its streaming parser, the planner's turn, the run and the dry run.
-  `just do --dry-run --text "…"` runs it from a terminal; it isn't in the app yet.
+  command grammar and its streaming parser, the planner's turn, the run, the dry run, the
+  live executor (Background mode through Cua Driver, Drive mode with real input, `open`) and
+  the safety gate before it (ADR 0087). `just do --dry-run --text "…"` runs it from a
+  terminal, `--live`/`--drive` carry it out; it isn't in the app yet.
+- `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
+  that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
+  from Accessibility first, then the decision model (its setting is hidden until the agent uses it). `just decide-eval`
+  scores it on `evals/decisions/`. `just do`'s safety gate asks it whether a step is risky;
+  nothing in the app calls it yet.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
-  `Packages/MorseKit/Package.swift` lists them and what depends on what.
-- `evals/`: test sets for `just eval`.
+  `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
+  services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which
+  know nothing about any feature; features (dictation, the assistant), which use services
+  and never each other; and `MorseShell`, which sends each take to dictation or the
+  assistant by how it started. `scripts/boundaries.py` checks the layers in `just check`.
+- `evals/`: test sets for `just eval`, and `evals/decisions/` for `just decide-eval`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the
   checks (`check.sh` and the guards it runs).
 - `docs/`: the plan, decisions and research. Start at [docs/README.md](README.md).
@@ -115,8 +121,7 @@ as if they were on screen.
 your settings (Qwen3 downloads if missing); `qwen3.5-2b`, `gemma4-e4b` or `gemma4-e2b`
 downloads a candidate the app doesn't offer (`docs/research/cleanup-models.md`).
 `just record-evals` records your own voice in one sitting of about 15 minutes: the 30
-dictation prompts (`just eval --mine`), 40 questions for the assistant (for tuning when it
-decides you've finished, `research/turn-taking`) and 10 messy dictations
+dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
 (`just eval --mine messy`). The clips stay in Application Support and never go in the repo.
 
 ## Releases

@@ -4,6 +4,7 @@ import MorseCore
 import MorseLocator
 import MorseOverlay
 import MorsePipeline
+import MorseShell
 
 /// Sample only during one screen-aware question. Moving the mouse never takes a click
 /// away from the user's app. A completed loop gets immediate feedback in Morse's ink.
@@ -70,7 +71,8 @@ final class AskPointer {
 
     var focus: ScreenGesture.Focus? { gesture.focus }
 
-    func focused(_ looking: Task<ScreenReader.Observation?, Never>?, final: Bool = false) -> Task<
+    /// The look with the gesture applied. It owns `looking`: cancelling it cancels the read.
+    func focused(_ looking: Task<ScreenReader.Observation?, Never>?) -> Task<
         ScreenReader.Observation?, Never
     >? {
         guard let looking else { return nil }
@@ -81,8 +83,7 @@ final class AskPointer {
                 look.screen = ScreenFocus.applying(focus, to: look.screen)
                 return look
             } onCancel: {
-                // An early guess borrows the same look. Only the final take owns it.
-                if final { looking.cancel() }
+                looking.cancel()
             }
         }
     }

@@ -15,10 +15,6 @@ public struct MarksCapability: ShowCapability {
 
     public func prompt(_ facts: TurnFacts) -> String { Self.section }
 
-    public func read(_ inside: String) -> MarkParser.Piece? {
-        Mark(parsing: inside).map(MarkParser.Piece.mark)
-    }
-
     /// What the brain is told about marks.
     public static let section = """
         While you speak, you can point at things in that window: Morse draws a mark on the \

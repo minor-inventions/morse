@@ -10,6 +10,7 @@ import MorseKeys
 import MorseModels
 import MorseOverlay
 import MorsePipeline
+import MorseShell
 import MorseSpeech
 import MorseTurnTaking
 import MorseVoice
@@ -59,9 +60,8 @@ final class AppModel {
     /// Opens the main window where it was left. Set the same way; opening Morse again
     /// from Finder, Spotlight or the Dock calls it (`AppDelegate`).
     @ObservationIgnored var openMain: () -> Void = {}
-    @ObservationIgnored var openCodingReview: (String) -> Void = { _ in }
-    var codingReviews: [UUID: CodingReview] = [:]
-    @ObservationIgnored var guidance = GuidanceSession()
+    /// Clears the marks when the user scrolls or clicks: the window under them moved.
+    @ObservationIgnored let scrollWatch = ScrollWatch()
     var status = "Getting ready…"
     /// Dictation and the popover share a week of history, read back at launch.
     var historyClearFailures = 0
@@ -165,19 +165,15 @@ final class AppModel {
     /// Starting the mic can take a few hundred ms. Doing it here, in order,
     /// keeps the main thread free to time key presses.
     let audio = DispatchQueue(label: "fyi.savi.morse.audio")
-    /// Local trial only. Register a released take before closing the mic.
-    @ObservationIgnored var takes = TakeQueue<Recording>(
-        overlap: ProcessInfo.processInfo.environment["MORSE_OVERLAP"] == "1")
+    /// Register a released take before closing the mic.
+    @ObservationIgnored var takes = TakeQueue<Recording>()
     var take: Int { takes.lastID }
-    var clipboardReady: ContinuousClock.Instant?
-    @ObservationIgnored var trialTask: Task<Void, Never>?
-    @ObservationIgnored var paused: PauseDictation?
     var switched = false
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
         var liveTestFeed: (url: URL, gain: Float)?
     #endif
-    /// Context preparation, pause trials and assistant lookups use no cleanup provider.
+    /// Context preparation and assistant lookups use no cleanup provider.
     func pipeline() -> Pipeline? {
         speechModels.engine.map { pipeline(speech: $0) }
     }
@@ -207,6 +203,8 @@ final class AppModel {
     /// the assistant key.
     let askPointer = AskPointer()
     var screen: Task<ScreenReader.Observation?, Never>?
+    /// `screen`'s scroll watch, until an answer takes the look.
+    var lookWatch: ScrollWatch.Token?
     /// The active answer or local notice. Its speaker identifies callbacks from this playback.
     var activeAnswer: (speaker: Speaker, task: Task<Void, Never>)?
     var speaker: Speaker? { activeAnswer?.speaker }
@@ -214,14 +212,7 @@ final class AppModel {
     /// and the marks of the answer being spoken.
     let overlay = OverlayCanvas()
     var marks: MarkStage?
-    /// Where a new picture is drawn: no window until the first piece, and the
-    /// board of the answer being spoken.
-    let boardOverlay = OverlayBoard()
-    var board: BoardStage?
-    /// Where a strong cloud brain's page is shown, and the one being written.
-    let pageOverlay = OverlayPage()
-    var page: PageStage?
-    /// The voice on this Mac the user picked (Kokoro or Phonon) once it's
+    /// The voice on this Mac the user picked (Kokoro) once it's
     /// loaded, and which one it is; Apple's voice until then.
     var localVoice: (voice: any TextToSpeech, pick: LocalVoice)?
     var loadingVoice: Task<Void, Never>?
@@ -230,22 +221,8 @@ final class AppModel {
     /// When a hands-free question is over (`DictationEnd`), and the loop feeding it.
     var dictationEnd: DictationEnd?
     var ending: Task<Void, Never>?
-    /// Hears whether a hands-free question is finished (Smart Turn); loaded with the
-    /// assistant. Nil: those turns end on the 2 s rule.
-    var turnDetector: SmartTurn?
-    /// The recording and pause being judged, with its transcript for a quiet finish.
-    var ahead: AheadTranscript?
     /// The look at the screen and the brain's connection were started early for this turn.
     var preparedToAnswer = false
-    /// This assistant turn's stages, for the one timing line.
-    var turn: TurnTimeline?
-    /// A question sent in pause `pause`, before the turn's end was sure: used if
-    /// the final question is the same, dropped if the user talks on.
-    var speculation:
-        (
-            pause: Int, question: String, focus: ScreenGesture.Focus?,
-            early: Task<(answer: EarlyAnswer, look: ScreenReader.Observation?)?, Never>
-        )?
     /// The assistant's conversation:
     /// earlier questions and what was heard of their answers, in memory only, never logged.
     var conversation: Conversation?

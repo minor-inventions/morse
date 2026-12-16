@@ -111,7 +111,7 @@ extension AppModel {
     /// A key event or time passing, and whose key it was (nil: Esc, the pill, a pause or the
     /// clock, which go to the take under way). The action's trigger decides; then Morse does
     /// what it says.
-    func handle(_ event: Trigger.Event, for action: Action? = nil, endedByVoice: Bool = false) {
+    func handle(_ event: Trigger.Event, for action: Action? = nil) {
         if case .down = event, let action, !listeningKeys.enabled(action) { return }
         if control.visible {
             switch event {
@@ -123,16 +123,12 @@ extension AppModel {
         // While the assistant answers, a key, a click or Esc stops it. A key then listens for
         // the next question, a click waits for one, and Esc ends the conversation.
         // A local notice plays while idle. A click there still starts dictation.
-        if event == .escape, phase == .idle, guidance.panel.visible {
-            return stopAnswer(ending: true)
-        }
         let answering = phase == .looking || phase == .answering
         if answering || (phase == .idle && activeAnswer != nil) {
             switch event {
             case .down: stopAnswer()
             case .click:
                 stopAnswer()
-                guidance.guide?.retry()
                 if answering { return openWindow() }
             case .escape: return stopAnswer(ending: true)
             default: return  // Leave Escape with the active playback.
@@ -175,22 +171,15 @@ extension AppModel {
             switch command {
             case .listen:
                 listen(front: front)
-            case .finish: finish(trimQuiet: handsFree, endedByVoice: endedByVoice)
+            case .finish: finish(trimQuiet: handsFree)
             case .discard: cancel()
             }
         }
         if phase == .listening {
-            // A pill click also enters hands-free. Only a real key release
-            // can arm the stop phrase, never a hold, a click or a switch.
-            if case .up = event, !handsFree, case .handsFree = trigger.state {
-                startTrial(tapped: true)
-            } else if event == .tick, case .holding = trigger.state {
-                startTrial(tapped: false)
-            }
             status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
             prepareQuestionIfNeeded()
         }
-        keyMonitor.catchEscape(trigger.isListening || guidance.panel.visible)
+        keyMonitor.catchEscape(trigger.isListening)
         schedule()
         // Hands-free starts and stops while the phase stays "listening".
         showPill()
@@ -203,17 +192,14 @@ extension AppModel {
         let asks = action == .ask
         guard asks != start.asks, listeningKeys.enabled(action) else { return }
         switched = true
-        discardTrial()
         start = asks ? .assistantKey : .dictationKey
         log.debug("key: take switched to \(action.rawValue, privacy: .public)")
         if asks {
-            if turn == nil { turn = TurnTimeline() }
-            // A private switch still counts when preparation has to wait.
+            // A private switch still counts if nothing is recording to prepare for (kept as a backstop).
             if !takes.canPrepareQuestion { privacy.refresh() }
             prepareQuestionIfNeeded()
         } else {
             privacy.refresh()
-            dropSpeculation()
             askPointer.cancel()
             discardLook()
             preparedToAnswer = false
@@ -223,7 +209,6 @@ extension AppModel {
         }
         if assistant.spokenQuestionsOnly {
             // Only the dictation may use names from the project or the screen.
-            ahead = nil
             preparedContext?.cancel()
             prepareWords(frontApp)
         }
@@ -231,8 +216,8 @@ extension AppModel {
         showPill()
     }
 
-    /// A question asked hands-free with the key ends when Smart Turn hears it finished;
-    /// tapping again still ends it at once.
+    /// A question asked hands-free with the key ends on a 2 s pause; tapping again still
+    /// ends it at once.
     func prepareQuestionIfNeeded() {
         guard start.asks, takes.canPrepareQuestion else { return }
         prepareToAnswer()

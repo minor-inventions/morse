@@ -65,7 +65,7 @@ done
 if [[ "$phase" != dry-run ]]; then
     [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REPOSITORY:-}" == minor-inventions/morse &&
         "${GITHUB_REF:-}" == refs/heads/main && "${GITHUB_SHA:-}" == "$(git rev-parse HEAD)" &&
-        "${GITHUB_EVENT_NAME:-}" =~ ^(workflow_dispatch|workflow_run)$ ]] || fail "Requires a beta on GitHub main"
+        "${GITHUB_EVENT_NAME:-}" =~ ^(workflow_dispatch|push)$ ]] || fail "Requires a beta on GitHub main"
 fi
 [[ "$(git rev-parse --is-shallow-repository)" == false ]] || fail "Release builds need full git history"
 
@@ -170,8 +170,6 @@ codesign "${sign_flags[@]}" --preserve-metadata=entitlements "$sparkle/XPCServic
 codesign "${sign_flags[@]}" "$sparkle/Autoupdate"
 codesign "${sign_flags[@]}" "$sparkle/Updater.app"
 codesign "${sign_flags[@]}" "$app/Contents/Frameworks/Sparkle.framework"
-# With CODE_SIGNING_ALLOWED=NO Xcode leaves ONNX Runtime ad hoc signed.
-codesign "${sign_flags[@]}" "$app/Contents/Frameworks/onnxruntime.framework"
 # The vendor hash was checked again on the copied app before signing.
 # Seal the re-signed helper's digest in the outer signature.
 driver="$app/Contents/Helpers/cua-driver"

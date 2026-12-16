@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Decides whether a merge to main that passed its checks ships as a beta.
+# Decides whether a merge to main, whose checks passed in the merge queue, ships as a beta.
 #
 #   scripts/beta-ship.sh <checked commit> <main> [<number of the newest published beta>]
 #
 # Prints `ship=true` or `ship=false` for $GITHUB_OUTPUT, and why on stderr. It ships when:
 #   - the checked commit is on main;
-#   - no later commit on main changes the app (that one's checks will ship it instead);
+#   - no later commit on main changes the app (that one's beta run will ship it instead);
 #   - something in the app changed since the newest beta. Beta N was built from the
 #     first-parent commit of main with N commits in its history (`git rev-list --count`).
 # Docs, research, skills, evals and other files the app never builds from don't count.
@@ -22,7 +22,7 @@ source=$(git rev-parse --verify "$source^{commit}")
 git merge-base --is-ancestor "$source" "$main" || ship false "${source:0:8} is not on main"
 
 newer=$(git log --first-parent --format=%h "$source..$main" -- "${app[@]}" | tail -1)
-[[ -z "$newer" ]] || ship false "$newer on main changes the app too, so its checks ship the beta"
+[[ -z "$newer" ]] || ship false "$newer on main changes the app too, so its beta run ships it"
 
 [[ -n "$last" ]] || ship true "no beta is published yet"
 [[ "$last" =~ ^[1-9][0-9]*$ ]] || { echo "beta: not a beta number: $last" >&2; exit 1; }

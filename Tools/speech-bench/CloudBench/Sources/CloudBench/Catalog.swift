@@ -144,7 +144,7 @@ public enum Catalog {
 
     public static let voices: [VoiceEntry] = [
         VoiceEntry(
-            id: "fish", account: Accounts.fish, what: "S3 Pro on /v1/tts, latency low (Morse's voice today)",
+            id: "fish", account: Accounts.fish, what: "S3 Pro on /v1/tts, latency low",
             pricing: .text(perMillion: 15), baseline: true, make: { FishVoice(key: $0, base: local(FishVoice.address)) }),
         VoiceEntry(
             id: "fish-openai", account: Accounts.fish, what: "S3 Pro on the OpenAI-shaped /v1/audio/speech",

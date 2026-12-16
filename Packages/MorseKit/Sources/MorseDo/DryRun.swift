@@ -5,9 +5,18 @@ import MorseContext
 public protocol CommandExecutor: Sendable {
     /// Whether it posts input. The dry run doesn't.
     var isLive: Bool { get }
+    /// Whether keys and typing reach the app being worked in even when another is in front.
+    var reachesBehind: Bool { get }
     /// What the command did (or would do), for the person watching. Throws a `StepRefusal`
     /// for one that can't run against `observation`.
-    func perform(_ command: AgentCommand, on observation: Observation) async throws -> String
+    func perform(_ command: AgentCommand, on observation: Sight) async throws -> String
+    /// Called after each look, while the planner writes; it never delays the run.
+    func prepare(_ observation: Sight) async
+}
+
+extension CommandExecutor {
+    public var reachesBehind: Bool { false }
+    public func prepare(_ observation: Sight) async {}
 }
 
 /// Why a command didn't run.
@@ -25,7 +34,7 @@ public struct DryRunExecutor: CommandExecutor {
 
     public var isLive: Bool { false }
 
-    public func perform(_ command: AgentCommand, on observation: Observation) async throws -> String {
+    public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         switch command {
         case .move(let pixel):
             return try "would move the pointer to \(point(pixel, observation))"
@@ -68,13 +77,13 @@ public struct DryRunExecutor: CommandExecutor {
         }
     }
 
-    private func point(_ pixel: PixelPoint, _ observation: Observation) throws -> String {
+    private func point(_ pixel: PixelPoint, _ observation: Sight) throws -> String {
         guard let geometry = observation.geometry else { throw StepRefusal("no picture this turn, so no pixels") }
         guard let point = geometry.point(pixel) else { throw StepRefusal("that point is outside the picture") }
         return "(\(Self.number(point.x)), \(Self.number(point.y))) pt"
     }
 
-    private func control(_ number: Int, _ observation: Observation, typing: Bool = false) throws -> String {
+    private func control(_ number: Int, _ observation: Sight, typing: Bool = false) throws -> String {
         guard let control = observation.control(number) else { throw StepRefusal("there's no control #\(number)") }
         if typing, control.secure { throw StepRefusal("#\(number) is a password field") }
         var text = "#\(number) (\(control.role)"
