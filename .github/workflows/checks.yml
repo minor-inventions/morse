@@ -77,6 +77,7 @@ jobs:
           persist-credentials: false
       - run: scripts/ci-setup.sh
       # Dependencies compile once per Xcode and package pins; our own code rebuilds as it changes.
+      # New pins start from the last build with this Xcode (a reused push to main saves none).
       - id: xcode
         run: echo "version=$(xcodebuild -version | shasum | cut -c1-12)" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -84,6 +85,7 @@ jobs:
           path: |
             Packages/MorseKit/.build
           key: tests-${{ steps.xcode.outputs.version }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
+          restore-keys: tests-${{ steps.xcode.outputs.version }}-
       # The cached build description names the Metal compiler by a path that changes with
       # every runner; drop it so it's made again. What was built stays.
       - run: find Packages/MorseKit/.build -name '*.xcbuilddata' -prune -exec rm -rf {} + || true
@@ -100,6 +102,7 @@ jobs:
           persist-credentials: false
       - run: scripts/ci-setup.sh xcodegen just
       # Dependencies compile once per Xcode and package pins; our own code rebuilds as it changes.
+      # New pins start from the last build with this Xcode (a reused push to main saves none).
       - id: xcode
         run: echo "version=$(xcodebuild -version | shasum | cut -c1-12)" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -108,4 +111,5 @@ jobs:
             .build/xcode-check-unsigned
             .build/xcode/SourcePackages
           key: build-${{ steps.xcode.outputs.version }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
+          restore-keys: build-${{ steps.xcode.outputs.version }}-
       - run: scripts/check.sh --verbose --unsigned build

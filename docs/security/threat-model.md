@@ -429,9 +429,10 @@ manager.
 Only jobs on `main` get the secrets, and `main` takes changes only through pull requests,
 with no bypass. That makes a merge into `main` the way to reach the keys: a PR that changes
 a workflow using `beta-release` gets read for where the secrets go. A beta builds in one job
-with no secrets, which may start from the packages' Release build that earlier betas on
-`main` cached (only runs on `main` can write that cache; the packages' downloaded binaries
-are never cached and are checked against their pinned checksums each time). A second job,
+with no secrets, which may start from the third-party packages' Release build that an
+earlier beta on `main` cached for the same Xcode and package pins (only runs on `main` can
+write that cache, and a pin change, the fix for a bad dependency, starts clean). Our own code
+and the app are never cached. A second job,
 on a fresh machine with no cache, gets the unsigned app as a digest-checked artifact of the
 same run, and the signing secrets. It builds nothing, and takes Sparkle's signing tool from
 Sparkle at the pinned version, checked against its checksum, not from the build machine. Both are GitHub's hosted `xcode-27` runner, a fresh machine for each

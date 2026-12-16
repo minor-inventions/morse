@@ -97,16 +97,15 @@ jobs:
           mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 
-      # The packages' Release build, once per Xcode and package pins (new pins start from the
-      # last one). Our own code always compiles from this checkout: its files are newer than
-      # anything cached. Only betas on main save or read it, and the job that signs never does.
-      # The last step below empties out what must never be cached before it saves.
+      # The packages' Release build, for this exact Xcode and these package pins: a change to
+      # either builds everything once. Our own code and the app are never cached (the last
+      # step prunes them before the cache saves), so they always build from this checkout.
+      # Only betas on main save or read it, and the job that signs never does.
       - name: Restore the packages' Release build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build/xcode-dist
           key: beta-${{ steps.setup.outputs.xcode }}-${{ hashFiles('Packages/MorseKit/Package.resolved', 'project.yml') }}
-          restore-keys: beta-${{ steps.setup.outputs.xcode }}-
 
       - name: Check beta routing and build unsigned
         env:
@@ -121,13 +120,18 @@ jobs:
         with:
           name: unsigned-beta
           path: ${{ runner.temp }}/unsigned.tar
-          retention-days: 1
+          retention-days: 3
           compression-level: 1
 
-      # Never cached: the archive, the logs, and the packages' downloaded binaries (Sparkle among
-      # them), which SwiftPM downloads and checks against their pinned checksums every time.
+      # What the cache keeps: third-party packages only. Everything of ours is named Morse*
+      # (the app, MorseKit's modules and bundles), so a feature or resource we remove can't
+      # linger in a later beta. The scheme's own folder, also named Morse, holds them all.
       - name: Keep only the packages' build for the cache
-        run: rm -rf .build/xcode-dist/Morse.xcarchive .build/xcode-dist/Logs .build/xcode-dist/SourcePackages/artifacts
+        run: |
+          rm -rf .build/xcode-dist/Morse.xcarchive .build/xcode-dist/Logs
+          find .build/xcode-dist/Build -mindepth 1 -name 'Morse*' -not -path '*/ArchiveIntermediates/Morse' \
+            -prune -exec rm -rf {} +
+          du -sh .build/xcode-dist
 
   # Signs what the archive job built, on a fresh machine with no cache and no build tools.
   # Sparkle's signing tool comes from Sparkle itself, checked against its pinned checksum
@@ -136,7 +140,7 @@ jobs:
     needs: archive
     runs-on: xcode-27
     # Signing and two notarizations took 3 minutes; the rest is headroom for a slow Apple.
-    timeout-minutes: 30
+    timeout-minutes: 60
     environment: beta-release
     env:
       VERSION: ${{ needs.archive.outputs.version }}

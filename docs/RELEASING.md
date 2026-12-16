@@ -25,8 +25,9 @@ and both build configurations without accessing signing keys.
 
 Betas build on GitHub's hosted `xcode-27` runner, a standard runner that is free for public
 repositories and a fresh machine for every job. There is nothing to set up or
-keep logged in. One job builds the unsigned app, starting from the packages' Release build
-that the last beta cached, so only our own code compiles; a second job, on a fresh machine
+keep logged in. One job builds the unsigned app, starting from the third-party packages'
+Release build that an earlier beta cached for the same Xcode and package pins (a change to
+either builds everything once), so only our own code compiles; a second job, on a fresh machine
 with no cache, gets that app and the signing secrets, signs, notarizes and publishes
 (`docs/security/threat-model.md`, section 10, says why they're apart).
 

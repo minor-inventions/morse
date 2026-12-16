@@ -38,12 +38,15 @@ fi
 repo=${GITHUB_REPOSITORY:?}
 sha=$(git rev-parse HEAD)
 
-# The pull request this push merged, its runs at the head it merged, and of those the one
-# that checked this exact tree and passed static, tests and build.
-heads=$(gh api "repos/$repo/commits/$sha/pulls" --jq '.[] | select(.merged_at) | .head.sha')
-for head in $heads; do
+# The pull request this push merged into main, its runs at the head it merged, and of those
+# the one that checked this exact tree and passed static, tests and build.
+merged=$(gh api "repos/$repo/commits/$sha/pulls" \
+    --jq '.[] | select(.merged_at and .base.ref == "main") | "\(.number) \(.head.sha)"')
+while read -r number head; do
+    [[ -n $number ]] || continue
     runs=$(gh api "repos/$repo/actions/workflows/checks.yml/runs?head_sha=$head&event=pull_request&status=success" \
-        --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | .id")
+        --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\" and
+                                        any(.pull_requests[]; .number == $number and .base.ref == \"main\")) | .id")
     for id in $runs; do
         recorded=$(gh api "repos/$repo/actions/runs/$id/artifacts?name=checked-tree-$tree" \
             --jq '[.artifacts[] | select(.expired | not)] | length')
@@ -54,7 +57,7 @@ for head in $heads; do
         ((passed == 3)) && scope false false \
             "this tree ($tree) already passed static, tests and build in https://github.com/$repo/actions/runs/$id"
     done
-done
+done <<<"$merged"
 
 parent=$(git rev-parse -q --verify HEAD^ || true)
 if [[ -n $parent ]] && docs_only "$parent" "$parent..HEAD"; then
