@@ -6,7 +6,7 @@ name: Warm caches
 # never gates a merge or a beta. One runs at a time; a burst of pushes warms the last.
 on:
   push:
-    branches: [main, t3/faster-ci-2] # TRY: drop t3/faster-ci-2 before merge
+    branches: [main]
     # The paths scripts/checks-scope.sh counts as docs.
     paths-ignore: ['docs/**', '**/*.md', '.agents/**', '.out-of-scope/**']
 
