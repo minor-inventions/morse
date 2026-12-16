@@ -18,10 +18,11 @@ event=$1 base=${2:-} later=${3:-HEAD}
 docs=(. ':(exclude)docs' ':(exclude).agents' ':(exclude).out-of-scope' ':(exclude,glob)**/*.md')
 
 scope() { echo "code=$1"; echo "checks: $2" >&2; exit 0; }
-# Only docs changed from base to later; an unknown base counts as code.
+# Only docs changed from base to later. An unknown base, or a diff git can't make, counts as code.
 docs_only() {
+    local changed
     [[ -n $base ]] && git cat-file -e "$base^{commit}" 2>/dev/null &&
-        [[ -z $(git diff --name-only --no-renames "$base...$later" -- "${docs[@]}") ]]
+        changed=$(git diff --name-only --no-renames "$base...$later" -- "${docs[@]}") && [[ -z $changed ]]
 }
 
 case $event in

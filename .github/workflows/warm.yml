@@ -36,9 +36,12 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      # Code that reached main since this push has a warm run of its own coming.
+      # Code that reached main since this push has a warm run of its own coming. Checkout sets
+      # origin/main back to this push, so read main as it is now.
       - id: newer
-        run: scripts/checks-scope.sh since "$GITHUB_SHA" origin/main >>"$GITHUB_OUTPUT"
+        run: |
+          git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/latest
+          scripts/checks-scope.sh since "$GITHUB_SHA" origin/latest >>"$GITHUB_OUTPUT"
       - id: stage
         if: steps.newer.outputs.code == 'false'
         uses: ./.github/actions/check-stage

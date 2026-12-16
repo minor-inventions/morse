@@ -31,6 +31,7 @@ change Packages/MorseKit/README.txt
 expect $'code=true\nexit=0' "a non-Markdown file outside docs runs everything" pull_request "$base"
 expect $'code=false\nexit=0' "no code since the commit itself" since "$(git rev-parse HEAD)" HEAD
 expect $'code=true\nexit=0' "code since a commit when code followed it" since "$base" HEAD
+expect $'code=true\nexit=0' "a later commit git doesn't know counts as code" since "$base" no-such-ref
 expect $'exit=2' "an unknown event fails" push
 
 ((fails)) && exit 1
