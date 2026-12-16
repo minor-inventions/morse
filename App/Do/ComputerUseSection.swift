@@ -11,7 +11,7 @@ struct ComputerUseSection: View {
         VStack(alignment: .leading, spacing: Look.Space.x8) {
             SwitchRow("Drive mode: use my pointer and keyboard", isOn: $drive)
             Text(note).settingsNote()
-            DecisionModelSection(settings: model.providers) { MainWindow.settings.push(.connection($0)) }
+            DecisionModelSection(model: model) { MainWindow.settings.push(.connection($0)) }
         }
     }
 

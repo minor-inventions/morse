@@ -5,6 +5,7 @@ import MorseDecide
 import MorseDo
 import MorseKeys
 import MorseModels
+import MorseSpeech
 import Observation
 import os
 
@@ -107,6 +108,9 @@ final class DoCoordinator {
         }
         model.keyMonitor.catchEscape(true)
         session.listening("")
+        // A cold load takes 10–12 s: started while the user talks, it's ready sooner.
+        let local = model.localDecider
+        if DecisionModel.saved(in: AppDefaults.shared) == .local, local.isInstalled { Task { await local.prewarm() } }
         var source: any AudioSource = Microphone()
         #if DEBUG || LIVE_TEST
             // `just live-do`: a recording stands in for the mic.
@@ -148,7 +152,8 @@ final class DoCoordinator {
         if !ScreenPicture.isAllowed { ScreenPicture.askToAllow() }
         let input: any InputDriver = drive ? DriveInput() : (self.input as? CuaInput ?? CuaInput())
         self.input = input
-        let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
+        let decider = DecisionModel.saved(in: AppDefaults.shared)
+            .decider(keys: AppDefaults.providerKeys, local: model.localDecider)
         let gate = SafetyGate(decisions: Decisions(model: decider), targets: MacTargets(topmost: drive))
         session.start(task, released: released) { hooks in
             let mac = MacExecutor(input: input, say: hooks.say)
