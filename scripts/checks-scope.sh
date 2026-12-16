@@ -42,14 +42,14 @@ sha=$(git rev-parse HEAD)
 # in this repository), and of those the one that checked this exact tree and passed static,
 # tests and build. A run's own list of pull requests is empty once they merge, so the branch
 # and commit name the pull request instead.
-merged=$(gh api "repos/$repo/commits/$sha/pulls" \
-    --jq '.[] | select(.merged_at and .base.ref == "main" and .head.repo.full_name == "'"$repo"'") |
+# Values reach jq through the environment, never pasted into a filter.
+merged=$(REPO=$repo gh api "repos/$repo/commits/$sha/pulls" \
+    --jq '.[] | select(.merged_at and .base.ref == "main" and .head.repo.full_name == env.REPO) |
           "\(.head.sha) \(.head.ref)"')
 while read -r head branch; do
     [[ -n $head ]] || continue
-    runs=$(gh api "repos/$repo/actions/workflows/checks.yml/runs?head_sha=$head&event=pull_request&status=success" \
-        --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\" and
-                                        .head_branch == \"$branch\") | .id")
+    runs=$(REPO=$repo BRANCH=$branch gh api "repos/$repo/actions/workflows/checks.yml/runs?head_sha=$head&event=pull_request&status=success" \
+        --jq '.workflow_runs[] | select(.head_repository.full_name == env.REPO and .head_branch == env.BRANCH) | .id')
     for id in $runs; do
         recorded=$(gh api "repos/$repo/actions/runs/$id/artifacts?name=checked-tree-$tree" \
             --jq '[.artifacts[] | select(.expired | not)] | length')
