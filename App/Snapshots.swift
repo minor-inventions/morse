@@ -180,7 +180,34 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                     AppDefaults.shared.set(page.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("home-\(state)\(name).png"))
+                    if state == "said" { await shootSheets(window, into: folder, look: name) }
                 }
+            }
+        }
+
+        /// Home's two paper sheets open: the app filter, its search narrowed to "cl", and the
+        /// shortcut suggestions.
+        private func shootSheets(_ window: NSWindow, into folder: URL, look: String) async {
+            var many = Self.madeUp
+            for (minute, app, id) in [
+                (500, "Claude", "com.anthropic.claudefordesktop"), (505, "ChatGPT", "com.openai.chat"),
+                (510, "Safari", "com.apple.Safari"), (515, "Xcode", "com.apple.dt.Xcode"),
+                (520, "Notes", "com.apple.Notes"), (525, "TextEdit", "com.apple.TextEdit"),
+            ] {
+                let today = Calendar.current.startOfDay(for: .now)
+                many.add("Sounds good.", app: app, bundleID: id, at: today.addingTimeInterval(Double(minute * 60)))
+            }
+            model.showForSnapshot(recent: many)
+            try? await Task.sleep(for: .milliseconds(300))
+            for (shot, title, query) in [
+                ("filter", "Filter by app", nil), ("filter-search", "Filter by app", "cl"),
+                ("keys", "Suggestions for Dictation shortcut", nil),
+            ] as [(String, String, String?)] {
+                let info = query.map { ["query": $0] }
+                NotificationCenter.default.post(name: PaperSheetView.snapshotOpen, object: title, userInfo: info)
+                try? await Task.sleep(for: .milliseconds(400))
+                save(window, to: folder.appendingPathComponent("home-sheet-\(shot)\(look).png"))
+                PaperSheet.shown?.close()
             }
         }
 
@@ -357,23 +384,8 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             return NSApp.windows.lazy.compactMap { find($0.contentView) }.first
         }
 
-        /// `CGWindowListCreateImage` is marked unavailable from macOS 15, but
-        /// still works for an app's own windows without Screen Recording
-        /// permission, which ScreenCaptureKit would need. Debug builds only.
         private func save(_ window: NSWindow, to url: URL) {
-            typealias CreateImage =
-                @convention(c) (CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption) -> Unmanaged<CGImage>?
-            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
-                return log.error("no CGWindowListCreateImage")
-            }
-            let create = unsafeBitCast(symbol, to: CreateImage.self)
-            guard window.windowNumber > 0 else { return log.error("window has no number to capture") }
-            guard
-                let image = create(
-                    .null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.bestResolution]
-                )?.takeRetainedValue()
-            else { return log.error("window capture failed") }
-            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+            if !WindowShot.write(window, to: url) { log.error("window capture failed") }
         }
     }
 

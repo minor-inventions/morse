@@ -5,8 +5,10 @@ a choice. Change a rule only with Savi, in this file.
 
 ## Look
 
-- **Native chrome, Morse's content.** The window, title bar, sidebar, controls, menus,
-  SF Symbols and system materials are the system's own, so Morse behaves like a Mac app.
+- **Native chrome, Morse's content.** The window, title bar, sidebar, controls, action and
+  context menus, SF Symbols and system materials are the system's own, so Morse behaves
+  like a Mac app. Pickers that choose a value use Morse's paper sheet
+  (`docs/design/system.md`, Pickers).
   The brand lives in content: one display line per screen, warm tinted neutrals, one accent
   with one job, the companion. The values are in the round's `tokens.md`
   (`references/taste.md`). No gradients, no glows, no cards with drop shadows, no custom
