@@ -76,8 +76,10 @@ milliseconds, never text.
   `just do --dry-run --text "…"` runs it from a terminal; it isn't in the app yet.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
-  from Accessibility first, then the decision model picked in Settings. `just decide-eval`
-  scores it on `evals/decisions/`; the live loop doesn't call it yet.
+  from Accessibility first, then the decision model picked in Settings (OpenAI, or
+  Perplexity's Decider Flash on the Mac, run by `MorseSpeech/DownloadedDecider.swift`).
+  `just decide-eval` scores it on `evals/decisions/` (`--local` for the model on the Mac); the
+  live loop doesn't call it yet.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which

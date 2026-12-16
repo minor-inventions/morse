@@ -156,6 +156,8 @@ public actor DownloadedDecider: LocalDecisionEngine {
 /// The weights in memory, with what reading a request needs. Used only from
 /// `DownloadedDecider`, one request at a time.
 final class LoadedDecider: @unchecked Sendable {
+    // @unchecked: every property is a constant set in init; the model's arrays are used only
+    // from the `DownloadedDecider` actor, one request at a time.
     let model: Qwen35
     let tokenizer: any Tokenizers.Tokenizer
     let processor: Qwen3VLProcessor

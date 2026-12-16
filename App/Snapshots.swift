@@ -78,17 +78,12 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             model.assistant.voice = .fishAudio
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("settings-assistant-fish.png"))
-            // ChatGPT, then an OpenAI key with actions on, scrolled to the decision model row:
-            // OpenAI, then the model on this Mac.
             let cloud = model.assistant.cloud
             model.assistant.brain = .cloud
-            let shots = [
-                (AssistantSettings.Cloud.chatGPT, "chatgpt", "off"), (.openAI, "decisions", "openAI"),
-                (.openAI, "decisions-local", "local"),
-            ]
-            for (pick, name, decisions) in shots {
+            let decisions = [(AssistantSettings.Cloud.chatGPT, "chatgpt", "off"), (.openAI, "decisions", "openAI")]
+            for (pick, name, decider) in decisions + [(.openAI, "decisions-local", "local")] {
                 AppDefaults.shared.set(pick == .openAI, forKey: "assistantActions")
-                AppDefaults.shared.set(decisions, forKey: "decisionModel")
+                AppDefaults.shared.set(decider, forKey: "decisionModel")
                 model.assistant.cloud = pick
                 try? await Task.sleep(for: .milliseconds(600))
                 if pick == .openAI { await window.snapshotScrollToBottom() }
