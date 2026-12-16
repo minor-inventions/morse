@@ -510,7 +510,9 @@ skips the window entirely. A walkthrough can check one step at the user's reques
   and identity stay in Keychain, one item per registration, even for identical emails.
   Morse copies on one Mac (a local build and the beta) share that item, so they renew an
   account one at a time under a lock file in `~/Library/Application Support/Morse/Locks`
-  (`ChatGPTRenewalLock.swift`). A copy that finds a newer saved token uses it instead of
+  (`ChatGPTRenewalLock.swift`). Signing in again, signing out, and recording or clearing
+  a usage limit take the same lock, so a renewal in the other copy can't save over them.
+  A copy that finds a newer saved token uses it instead of
   renewing again or signing out. One that waits more than 20 s reports ChatGPT unreachable
   and tries again next time, rather than renewing beside the other copy.
   Preferences hold opaque IDs and choices. Browser URLs, tokens and account labels

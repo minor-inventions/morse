@@ -23,6 +23,9 @@ private func renewal(_ request: URLRequest) -> String? {
     return body.contains("refresh_token=renew") ? "renew" : "other"
 }
 
+/// What a copy writes to a saved account besides a renewal.
+enum ChatGPTWrite: Sendable, CaseIterable { case signOut, limit, signInAgain }
+
 /// Two Morse copies on one Mac, such as a local build and the beta, share one Keychain record.
 @Suite struct ChatGPTRenewalTests {
     private let folder = TestFolder()
@@ -137,5 +140,64 @@ private func renewal(_ request: URLRequest) -> String? {
         let app = ChatGPTAccounts(keys: Keychain(service: "morse-tests-\(UUID())"), http: http)
         #expect(app.renewal?.folder == ChatGPTRenewalLock.standard.folder)
         #expect(ChatGPTAccounts(keys: ProviderTestKeys(), http: http).renewal == nil)
+    }
+
+    @Test(
+        "Signing out, a usage limit and signing in again wait while another copy renews",
+        arguments: ChatGPTWrite.allCases)
+    func writesWait(_ write: ChatGPTWrite) async throws {
+        let keys = ProviderTestKeys()
+        let fixture = try ChatGPTFixture()
+        let signIn = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0) })
+        let profile = try await signIn.complete(fixture.attempt, callback: fixture.callback, returning: nil)
+        let returning = try ChatGPTFixture(returning: true)
+        let http = ProviderTestHTTP { request in
+            switch request.url?.path {
+            case "/.well-known/openid-configuration":
+                return (
+                    200,
+                    #"{"issuer":"https://auth.openai.com","revocation_endpoint":"https://auth.openai.com/api/accounts/oauth/revoke"}"#
+                )
+            case "/api/accounts/oauth/revoke": return (200, "")
+            default: return try returning.respond(request)
+            }
+        }
+        let accounts = ChatGPTAccounts(keys: keys, http: http, renewal: ChatGPTRenewalLock(folder: folder.url))
+        let account = "chatgpt.\(profile.id.uuidString)"
+        let before = keys.key(for: account)
+        let held = Mutex(false)
+        let (released, release) = AsyncStream<Void>.makeStream()
+        let other = Task {
+            try await ChatGPTRenewalLock(folder: folder.url).around(profile.id) {
+                held.withLock { $0 = true }
+                for await _ in released { break }
+            }
+        }
+        // timing-ok: polls until the other copy holds the lock.
+        while !held.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
+        let writing = Task {
+            switch write {
+            case .signOut: _ = try await accounts.signOut(profile.id)
+            case .limit:
+                await #expect(throws: ChatGPTError.usageLimit) {
+                    try await accounts.withAccess(to: profile.id) { _ -> Void in throw ChatGPTError.usageLimit }
+                }
+            case .signInAgain:
+                _ = try await accounts.complete(returning.attempt, callback: returning.callback, returning: profile.id)
+            }
+        }
+        // timing-ok: an absence check; the write must wait for the other copy.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(keys.key(for: account) == before)
+        release.yield()
+        release.finish()
+        try await other.value
+        try await writing.value
+        let status = ChatGPTAccounts.savedProfile(profile.id, keys: keys)?.status
+        switch write {
+        case .signOut: #expect(status == .signedOut)
+        case .limit: #expect(status == .limited)
+        case .signInAgain: #expect(status == .ready && keys.key(for: account) != before)
+        }
     }
 }
