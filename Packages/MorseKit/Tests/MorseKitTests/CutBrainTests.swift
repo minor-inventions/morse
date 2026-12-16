@@ -64,6 +64,21 @@ import Testing
         #expect(settings.assistant.cutBrain == "Antigravity" && !settings.assistant.isOn)
     }
 
+    @Test("One the user had turned off stays off, with the line, even with a plan signed in")
+    func pausedStaysOff() async throws {
+        let fixture = try ChatGPTFixture()
+        let http = ProviderTestHTTP { try fixture.respond($0) }
+        let first = test.reopen(http: http)
+        let account = try await first.assistant.providers.chatGPT.complete(
+            fixture.attempt, callback: fixture.callback, returning: nil)
+        #expect(first.assistant.chatGPTIDs == [account.id])
+        test.defaults.set("paused.codex", forKey: "assistantBrain")
+        test.defaults.set("codex", forKey: "assistantCloud")
+        let settings = test.reopen(http: http)
+        #expect(await settings.moveCutBrain(fetch: unexpected))
+        #expect(settings.assistant.cutBrain == "Codex" && !settings.assistant.isOn)
+    }
+
     @Test("Any other saved assistant is left alone")
     func othersUntouched() async {
         save("local")

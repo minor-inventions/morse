@@ -169,8 +169,8 @@ canceller deletes, once, the Fish Audio and Exa keys Morse saved in Keychain and
 and LocalVQE models it downloaded (under `~/Library/Application Support/FluidAudio/Models`).
 It touches nothing else; if a removal fails, it tries again at the next two launches.
 The same launch moves an assistant set to Codex, Claude Code or Antigravity to your ChatGPT
-plan, if one is signed in, with the recommended model. Otherwise Assistant stays off and
-**Settings → Assistant** says that it is no longer supported.
+plan, if one is signed in, with the recommended model. Otherwise, or if you had turned
+Assistant off, it stays off and **Settings → Assistant** says that it is no longer supported.
 
 With Assistant on and at least two assistants configured, click the Morse menu bar
 icon and use **Assistant** below recent dictations to switch. The row is disabled
@@ -373,8 +373,8 @@ It goes online for these, and nothing else:
   requires a separate choice.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
-  account’s model list, as can the one launch that moves a Codex, Claude Code or Antigravity
-  assistant to ChatGPT. Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
+  account’s model list, as can the launch that moves a Codex, Claude Code or Antigravity
+  assistant to ChatGPT (and the next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
 - With OpenAI, ChatGPT or Anthropic, your question

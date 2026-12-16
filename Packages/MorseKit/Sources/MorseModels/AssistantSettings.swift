@@ -85,6 +85,8 @@ public final class AssistantSettings {
     /// The brain the preferences still name if it was one cut on 2026-12-16 (Codex, Claude
     /// Code or Antigravity), until anything else is picked: Settings says why the assistant is off.
     public private(set) var cutBrain: String?
+    /// The user had turned that assistant off: it stays off, with the line.
+    private(set) var cutBrainPaused = false
     static let cutBrains = ["codex": "Codex", "claudeCode": "Claude Code", "antigravity": "Antigravity"]
 
     private enum Keys {
@@ -136,7 +138,9 @@ public final class AssistantSettings {
             ? Brain.cloud : mode.flatMap(Brain.init(rawValue:)) ?? .off
         brain = savedBrain
         cloud = savedCloud
-        cutBrain = mode.flatMap { Self.cutBrains[$0] }
+        let paused = mode?.hasPrefix("paused.") == true
+        cutBrain = mode.flatMap { Self.cutBrains[paused ? String($0.dropFirst("paused.".count)) : $0] }
+        cutBrainPaused = paused && cutBrain != nil
         chatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
         if let id = defaults.string(forKey: Keys.chatGPTID).flatMap(UUID.init(uuidString:)),
             let account = ChatGPTAccounts.savedProfile(id, keys: keys), account.status != .signedOut
