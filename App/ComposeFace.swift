@@ -1,25 +1,33 @@
 import MorseCore
 import SwiftUI
 
-/// The pill, clicked open: a card to write a request in, or dictate one into (the mic, or
-/// the dictation key). Return sends it to the assistant like a spoken one; Esc closes the
-/// card. Right-click clears the chat.
+/// The pill, clicked open: the bottom of the chat's card, a field to write a request in, after
+/// Siri's. Empty, a round mic sits beside the field to dictate one into it (or the dictation
+/// key); with words in it, a round send arrow takes the mic's place inside the field. Return
+/// sends it to the assistant like a spoken one; Esc closes the card. Right-click clears the
+/// chat. No accent color: the caret is white, the arrow dark on a white circle.
 struct ComposeFace: View {
     let compose: Pill.Compose
     @Bindable var model: PillPanel.Model
     @FocusState private var focused: Bool
 
+    private var draft: String { model.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var body: some View {
-        Group {
-            if ChatLook.current == .card {
-                ComposeRow(
-                    field: field, compose: compose,
-                    hasText: !model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                    dictationKey: model.dictationKey, dictate: model.dictate, send: send)
-            } else {
-                stacked
+        HStack(spacing: Look.Space.x8) {
+            HStack(spacing: Look.Space.x8) {
+                field
+                if !draft.isEmpty { sendButton }
             }
+            .padding(.leading, Look.Space.x16)
+            .padding(.trailing, draft.isEmpty ? Look.Space.x16 : Look.Space.x4)
+            .frame(height: ComposeInset.field)
+            .background(Color.white.opacity(0.08), in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            if draft.isEmpty { mic }
         }
+        .padding(.horizontal, Look.Space.x12)
+        .frame(width: ChatCardGlass.width, height: ComposeInset.height)
         .environment(\.colorScheme, .dark)
         .onExitCommand(perform: model.close)
         .onAppear { focused = true }
@@ -30,84 +38,63 @@ struct ComposeFace: View {
         }
     }
 
-    private var stacked: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            field
-            Spacer(minLength: Look.Space.x8)
-            HStack(spacing: Look.Space.x8) {
-                mic
-                Spacer(minLength: 0)
-                sendButton
-            }
-            .font(Look.callout)
-            .lineLimit(1)
-        }
-        .padding(.leading, Look.Space.x20)
-        .padding(.trailing, Look.Space.x16)
-        .padding(.top, Look.Space.x16)
-        .padding(.bottom, Look.Space.x12)
-        .frame(width: CardInset.size.width, height: CardInset.size.height)
-    }
-
     private var field: some View {
         TextField("Message Morse…", text: $model.draft)
             .textFieldStyle(.plain)
             .font(Look.reading)
             .foregroundStyle(Look.capsuleInk)
+            .tint(Look.capsuleInk)
             .focused($focused)
             .onSubmit(send)
             .accessibilityLabel("Message Morse")
     }
 
     private var sendButton: some View {
-        Button("Send ⏎", action: send)
-            .buttonStyle(CardButton(prominent: true))
-            .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        Button(action: send) {
+            Image(systemName: "arrow.up")
+                .font(Look.calloutBold)
+                .foregroundStyle(Look.capsule)
+                .frame(width: ComposeInset.send, height: ComposeInset.send)
+                .background(Look.capsuleInk, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Send")
     }
 
-    /// Dictates into the card, hands-free: click to start, click again to finish. While it
-    /// listens (by the mic or the dictation key), it says so.
+    /// Dictates into the card, hands-free: click to start, click again to finish.
     private var mic: some View {
         Button(action: model.dictate) {
-            HStack(spacing: Look.Space.x6) {
-                Image(systemName: compose == .listening ? "waveform" : "mic.fill")
-                switch compose {
-                case .ready: EmptyView()
-                case .listening: Text("Listening…")
-                case .working: Text("Writing it down…")
-                }
-            }
-            .foregroundStyle(compose == .listening ? Look.recording : Look.capsuleInk.opacity(0.7))
-            .frame(minWidth: Look.hitTarget, minHeight: Look.hitTarget)
-            .contentShape(Rectangle())
+            Image(systemName: micSymbol)
+                .font(Look.callout)
+                .foregroundStyle(compose == .listening ? Look.recording : Look.capsuleInk.opacity(0.85))
+                .frame(width: ComposeInset.field, height: ComposeInset.field)
+                .background(Color.white.opacity(0.08), in: Circle())
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(compose == .listening ? "Finish dictating" : "Dictate")
         .help(model.dictationKey.isEmpty ? "Dictate" : "Dictate (\(model.dictationKey))")
     }
 
+    private var micSymbol: String {
+        switch compose {
+        case .ready: "mic.fill"
+        case .listening: "waveform"
+        case .working: "ellipsis"
+        }
+    }
+
     private func send() {
-        let text = model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        model.send(text)
+        guard !draft.isEmpty else { return }
+        model.send(draft)
     }
 }
 
-private struct CardButton: ButtonStyle {
-    let prominent: Bool
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Look.label)
-            .foregroundStyle(Look.capsuleInk)
-            .padding(.horizontal, Look.Space.x12)
-            .frame(height: CardInset.buttonHeight)
-            .background(
-                prominent ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Color.white.opacity(0.12)), in: Capsule()
-            )
-            .contentShape(Capsule())
-            .brightness(configuration.isPressed ? -0.08 : 0)
-            .opacity(enabled ? 1 : 0.5)
-    }
+/// The composer's sizes: a 36 pt field and mic, a 28 pt send arrow, in a 60 pt row.
+private enum ComposeInset {
+    static let field: CGFloat = 36
+    static let send: CGFloat = 28
+    static let height: CGFloat = 60
 }

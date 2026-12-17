@@ -150,11 +150,11 @@ private struct PillButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Look.label)
-            .foregroundStyle(prominent ? CardInk.prominentInk : Look.capsuleInk)
+            .foregroundStyle(prominent ? Look.capsule : Look.capsuleInk)
             .padding(.horizontal, AssistInset.button)
             .frame(height: 26)
             .background(
-                prominent ? AnyShapeStyle(CardInk.prominentFill) : AnyShapeStyle(Color.white.opacity(0.14)),
+                prominent ? AnyShapeStyle(Look.capsuleInk) : AnyShapeStyle(Color.white.opacity(0.14)),
                 in: Capsule()
             )
             .contentShape(Capsule())
@@ -162,7 +162,7 @@ private struct PillButton: ButtonStyle {
     }
 }
 
-/// Working: a dot that beats once a second, blue (white on the card).
+/// Working: a white dot that beats once a second.
 private struct Beat: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -170,7 +170,7 @@ private struct Beat: View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             Circle()
-                .fill(CardInk.working)
+                .fill(Look.capsuleInk)
                 .frame(width: Look.Space.x8, height: Look.Space.x8)
                 .opacity(reduceMotion ? 1 : 0.675 + 0.325 * cos(t * 2 * .pi))
         }
@@ -188,7 +188,7 @@ private struct Wave: View {
             HStack(spacing: Look.Space.x2) {
                 ForEach(0..<3, id: \.self) { bar in
                     let height = reduceMotion ? 6 : 5.5 + 2.5 * cos(t * 2 * .pi / 0.6 - Double(bar) * 1.6)
-                    Capsule().fill(CardInk.working).frame(width: 2, height: height)
+                    Capsule().fill(Look.capsuleInk).frame(width: 2, height: height)
                 }
             }
             .frame(height: 10)

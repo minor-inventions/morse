@@ -13,7 +13,8 @@ is private to Savi.
 - **Color**: `Look.ink` for text, `Look.quiet` for everything around it, `Look.paper2` for an
   object on the page, `Look.rule` for edges, `Look.hover` and `Look.selected` for rows.
   `Look.accent` is a fill for the one action that moves you forward; as text it's
-  `Look.accentText`. Problems are `Look.danger`, attention `Look.warning`, passed checks
+  `Look.accentText`; the pill and the assistant's card use none, only white on dark glass.
+  Problems are `Look.danger`, attention `Look.warning`, passed checks
   `Look.success`. On Control’s translucent bar, use `Look.controlHint` for secondary
   text. Reserve `Look.recording` for the voice strokes and microphone control.
   Never a hex value or `.red`.

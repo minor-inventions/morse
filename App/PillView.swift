@@ -10,7 +10,6 @@ struct PillView: View {
     let model: PillPanel.Model
     /// The capsule's size as drawn; animates to fit each new face.
     @State private var size = CGSize.zero
-    @Environment(\.solidAssistantControls) private var solid
 
     var body: some View {
         let card: Bool = if case .chat = model.stage.pill { true } else { false }
@@ -18,22 +17,17 @@ struct PillView: View {
             Spacer(minLength: 0)
             VStack(spacing: 0) {
                 if model.showsChat {
-                    // The conversation floats above the card (or the run sent from it), older
-                    // turns fading out at the top.
+                    // The conversation on the card, above the composer (or the run sent from it).
                     ChatBubbles(turns: model.chat, interactive: card)
                         .padding(.bottom, Look.Space.x4)
-                        .transition(
-                            ChatLook.current == .card
-                                ? .cardRise(model.motion) : .opacity.animation(model.motion.content.animation))
+                        .transition(.cardRise(model.motion))
                 }
-                // On the glass card, a run's own pill sits inside the card, off its bottom edge.
-                capsule.padding(.bottom, onCard && !card ? Look.Space.x12 : 0)
+                // A run's own pill sits inside the card, off its bottom edge.
+                capsule.padding(.bottom, model.showsChat && !card ? Look.Space.x12 : 0)
             }
             .background(alignment: .bottom) {
-                // `ChatLook.card`: one glass card holds the conversation and the composer.
-                if onCard {
-                    ChatCardGlass().transition(.cardRise(model.motion))
-                }
+                // One glass card holds the conversation and the composer.
+                if model.showsChat { ChatCardGlass().transition(.cardRise(model.motion)) }
             }
             .padding(.bottom, Pill.shadowRoom)
         }
@@ -45,9 +39,6 @@ struct PillView: View {
             if card { Color.clear.contentShape(Rectangle()).onTapGesture(perform: model.close) }
         }
     }
-
-    /// `ChatLook.card` with the chat up: one glass card behind it and the pill.
-    private var onCard: Bool { model.showsChat && ChatLook.current == .card && !solid }
 
     private var capsule: some View {
         let stage = model.stage

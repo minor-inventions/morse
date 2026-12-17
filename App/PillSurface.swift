@@ -16,8 +16,8 @@ struct PillSurface: View {
     }
 
     var body: some View {
-        // `ChatLook.card`: the open card sits on the chat's glass card, with none of its own.
-        if ChatLook.current == .card, case .chat = stage.pill, !solid { Color.clear } else { material }
+        // The open card is the bottom of the chat's glass card (`ChatCardGlass`), with none of its own.
+        if case .chat = stage.pill { Color.clear } else { material }
     }
 
     @ViewBuilder private var material: some View {

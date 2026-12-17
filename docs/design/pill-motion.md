@@ -112,23 +112,26 @@ fade (150 ms in, 100 ms out, plain ease). No scale, no blur, no gliding bars.
 
 Do it (the do-it key) draws in the same pill, on the same dark capsule, with its own faces
 (`App/AssistFace.swift`; `SharedPill` in MorseShell decides which): one line while it
-listens, works or ends, led by accent-coloured bars (`Look.accentText`), a beating accent
-dot, or a check, warning or stop mark; the step with what Morse said under it; and the countdown with Cancel and Now. Moving
-between them changes shape like any active state. A new step in the same line swaps its
-words in place.
+listens, works or ends, led by white bars, a beating white dot, or a check, warning or stop
+mark; the step with what Morse said under it; and the countdown with Cancel and Now (Now white
+with dark words). Moving between them changes shape like any active state. A new step in the
+same line swaps its words in place.
 
-Clicked with an assistant picked, the faint mark grows into the card (400 × 104 pt, the
-ease-out at 200 ms): the same shape, its ends rounding into 26 pt corners once it's taller
-than a capsule (`PillShape`). The chat fades in above it as separate glass bubbles, one turn per
-request, 24 pt apart. Behind them a haze blurs what's underneath: fully up to the newest
-exchange, then less and less to none at the chat's top, feathered at the sides, so it has no
-edge (`ChatHaze`: three behind-window blurs stacked, the strongest lowest, each under a mask, in
-the Mac's own appearance so a white page doesn't go grey). Older turns fade and blur out (up to
-6 pt) on the same curve (`HazeRamp`), so they and the haze go together; the newest exchange is
-always whole. Reduce Transparency and Increase Contrast leave the haze out and make the bubbles
-solid. A run's steps are small chips that
-fold into one when it ends. A request sent from the card keeps the chat up while it runs. Esc shrinks it back to the mark. A request sent from the card
-changes shape into the assistant's line.
+Clicked with an assistant picked, the pill opens into one card, after the answer card of
+macOS's Siri (`App/ChatCardGlass.swift`): dark Liquid Glass whatever the Mac's appearance,
+400 pt wide with 26 pt corners, lightest at the top and darkest at the bottom. It fades in
+while growing from 96% from its bottom edge, with the face's timing (200 ms in, 100 ms out;
+Reduce Motion: a fade). The capsule draws no glass of its own while the card is open. The
+card's bottom is the composer (`App/ComposeFace.swift`): one capsule field and, while it's
+empty, a round mic beside it; once there are words, a white send arrow takes the mic's place
+inside the field. Above it, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
+request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
+white text on the left, a run's steps as small chips that fold into one when it ends. The
+newest turn sits by the composer; older ones scroll away under the card's top edge, with no
+fade. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
+
+A request sent from the card keeps the card up while it runs, the run's own pill inside it
+12 pt above its bottom edge. Esc or a click beside the card shrinks it back to the mark.
 
 ## Inside the window
 

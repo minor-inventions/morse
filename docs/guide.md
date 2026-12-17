@@ -280,9 +280,10 @@ read aloud with the voice on this Mac; turn off **Speak replies** (Settings → 
 only read it. Esc stops it reading. A request over 30 seconds is dropped, never carried out
 cut short.
 
-**Typing instead.** With an assistant picked, click the pill: it opens into a card, with your
-recent requests, the steps Morse took (folded into one; click to see each) and its replies
-floating above it. A request sent from the card keeps the chat in view while it runs. Type a request and press
+**Typing instead.** With an assistant picked, click the pill: it opens into a glass card
+with a message field at the bottom and, above it, your recent requests, the steps Morse took
+(folded into one; click to see each) and its replies. A request sent from the card keeps the
+card in view while it runs. Type a request and press
 Return, or dictate into the card (its mic, or ⌥Space), and Morse carries it out like a spoken
 one. Esc or a click elsewhere closes the card; right-click it to clear the chat. In the pill a
 failure is one short line; the chat has the whole of it. A request within 10 minutes of the last one is a
@@ -344,7 +345,7 @@ sent to the assistant. Only the do-it key reaches the assistant.
 
 Morse keeps one local history of up to 500 entries from the last 7 days: your dictations, on
 the Dictation page, and your Do it requests, spoken or typed, with the steps Morse took and its
-reply, in the chat above the card. It stays on this Mac.
+reply, in the card's chat. It stays on this Mac.
 Open **History options** (•••, beside the page title) to turn off saving and keep only this
 session in memory. **Clear all Morse history…** clears it, the chat included, along with
 entries hidden by an app filter. These controls only affect Morse’s own history.
