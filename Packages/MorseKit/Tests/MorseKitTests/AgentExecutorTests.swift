@@ -29,11 +29,13 @@ private final class RecordedControls: ControlActing, Sendable {
     let presses: Bool
     let sets: Bool
     let selects: Bool
+    let holds: Bool
 
-    init(presses: Bool = true, sets: Bool = true, selects: Bool = false) {
+    init(presses: Bool = true, sets: Bool = true, selects: Bool = false, holds: Bool = false) {
         self.presses = presses
         self.sets = sets
         self.selects = selects
+        self.holds = holds
     }
 
     func press(_ number: Int, in observation: Sight) async throws -> Bool {
@@ -53,6 +55,11 @@ private final class RecordedControls: ControlActing, Sendable {
     func selectAll(_ number: Int, in observation: Sight) async throws -> Bool {
         calls.withLock { $0.append("select all #\(number)") }
         return selects
+    }
+
+    func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool {
+        calls.withLock { $0.append("read #\(number)") }
+        return holds
     }
 }
 
@@ -215,18 +222,38 @@ private func observation() -> Sight {
         let refusing = RecordedControls(sets: false)
         let keys = RecordedInput()
         _ = try await executor(keys, controls: refusing).perform(.typeInto(5, "Lunch"), on: observation())
-        #expect(refusing.calls.withLock { $0 } == ["set #5 Lunch", "focus #5", "select all #5"])
+        #expect(refusing.calls.withLock { $0 } == ["set #5 Lunch", "focus #5", "read #5", "select all #5"])
         #expect(keys.calls.withLock { $0 } == ["press cmd+a to 42", "type Lunch to 42"])
         // Selected through Accessibility, which works behind other windows, where ⌘A doesn't.
         let selecting = RecordedControls(sets: false, selects: true)
         let typed = RecordedInput()
         _ = try await executor(typed, controls: selecting).perform(.typeInto(5, "Lunch"), on: observation())
-        #expect(selecting.calls.withLock { $0 } == ["set #5 Lunch", "focus #5", "select all #5"])
+        #expect(selecting.calls.withLock { $0 } == ["set #5 Lunch", "focus #5", "read #5", "select all #5"])
         #expect(typed.calls.withLock { $0 } == ["type Lunch to 42"])
+        // A set that landed after its check: typing the same text again would blank the field.
+        let late = RecordedControls(sets: false, holds: true)
+        let untouched = RecordedInput()
+        let effect = try await executor(untouched, controls: late).perform(.typeInto(5, "Lunch"), on: observation())
+        #expect(effect == "set #5 to 5 characters" && untouched.calls.withLock { $0 }.isEmpty)
 
         await #expect(throws: StepRefusal("#6 is a password field: the user types those")) {
             _ = try await executor(input, controls: controls).perform(.typeInto(6, "hunter2"), on: observation())
         }
+    }
+
+    @Test("A set value is read again until it shows: Chrome takes one a few milliseconds late")
+    func settles() async throws {
+        var reads = ["Hi Sam", "Hi Sam", "C U"]
+        let landed = try await AccessibilityControls.settles("C U", tries: 5, every: .zero) {
+            reads.isEmpty ? nil : reads.removeFirst()
+        }
+        #expect(landed && reads.isEmpty)
+        var count = 0
+        let stale = try await AccessibilityControls.settles("C U", tries: 5, every: .zero) {
+            count += 1
+            return "Hi Sam"
+        }
+        #expect(!stale && count == 5)
     }
 
     @Test("open reaches web pages, mail drafts and installed apps, and refuses a path without touching it (W2-F3)")
