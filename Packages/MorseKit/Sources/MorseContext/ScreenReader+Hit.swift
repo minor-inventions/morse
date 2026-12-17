@@ -119,30 +119,31 @@ extension ScreenReader {
         return Hit(role: secure ? kAXSecureTextFieldSubrole : role, label: label, window: window, pid: pid)
     }
 
-    /// The text in the focused field of the app with `pid` when that field sits in its window's
-    /// toolbar, as a browser's address bar does, and not in a web page or a sheet; nil when
-    /// focus is anywhere else. Read up to the window: anything unreadable on the way says nil.
-    public static func addressBar(pid: Int32) -> String? {
-        guard AXIsProcessTrusted(), pid != getpid() else { return nil }
+    /// The address bar of the app with `pid`: the focused field when it sits in its window's
+    /// toolbar, as a browser's address bar does, not in a web page or a sheet. Read up to the
+    /// window; anything unreadable on the way is `unreadable`, never `elsewhere`.
+    public static func addressBar(pid: Int32) -> AddressBar {
+        guard AXIsProcessTrusted(), pid != getpid() else { return .unreadable }
         let app = quick(AXUIElementCreateApplication(pid), within: 0.25)
         guard let focused = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.25) }) else {
-            return nil
+            return .unreadable
         }
         var node: AXUIElement? = focused
         var roles: [String] = []
-        while let current = node, roles.count < Self.deepestBar {
-            guard let (role, secure) = kind(of: current), !secure else { return nil }
+        while let current = node {
+            guard roles.count < Self.deepestBar, let (role, secure) = kind(of: current) else { return .unreadable }
+            if secure { return .elsewhere }
             roles.append(role)
-            if role == kAXWindowRole { break }
-            node = element(current, kAXParentAttribute).map({ quick($0) })
+            node = role == kAXWindowRole ? nil : element(current, kAXParentAttribute).map({ quick($0) })
         }
-        guard inBar(roles) else { return nil }
-        // Untrimmed, and empty only when the field says it holds nothing: unreadable is nil.
+        guard roles.last == kAXWindowRole else { return .unreadable }
+        guard inBar(roles) else { return .elsewhere }
+        // Untrimmed, and empty only when the field says it holds nothing.
         var value: CFTypeRef?
         switch AXUIElementCopyAttributeValue(focused, kAXValueAttribute as CFString, &value) {
-        case .success: return value as? String
-        case .noValue: return ""
-        default: return nil
+        case .success: return (value as? String).map { .holding($0) } ?? .unreadable
+        case .noValue: return .holding("")
+        default: return .unreadable
         }
     }
 
@@ -156,4 +157,14 @@ extension ScreenReader {
         else { return false }
         return roles.contains(kAXToolbarRole) && !roles.contains("AXWebArea") && !roles.contains(kAXSheetRole)
     }
+}
+
+/// What has focus in a browser, as far as its address bar goes.
+public enum AddressBar: Equatable, Sendable {
+    /// The address bar has focus and holds this text, untrimmed.
+    case holding(String)
+    /// Focus is readably somewhere else: a page, a sheet, a password field.
+    case elsewhere
+    /// Accessibility couldn't say, or the app isn't the default browser.
+    case unreadable
 }

@@ -142,9 +142,6 @@ public struct AgentRun: Sendable {
         return .outOfTurns
     }
 
-    /// One reply, each line run as soon as it's whole. A reply the provider cut off (or failed
-    /// partway, with a server or network error) comes back with `cut`: its half-written last
-    /// line never runs.
     /// After an `open` or a `search`, the next look is at what it opened.
     func follow(_ command: AgentCommand) async {
         switch command {
@@ -154,6 +151,9 @@ public struct AgentRun: Sendable {
         }
     }
 
+    /// One reply, each line run as soon as it's whole. A reply the provider cut off (or failed
+    /// partway, with a server or network error) comes back with `cut`: its half-written last
+    /// line never runs.
     private func read(_ request: PlannerTurn, on observation: Sight, state: inout State) async throws -> Reply {
         let turn = state.turn
         state.record(.request) { .requested(turn: turn, at: $0) }
@@ -359,14 +359,16 @@ public struct AgentRun: Sendable {
             }
         }
 
-        /// A quick command, run as the planner's `open` or `search` line would be. False when it
-        /// couldn't open it (no such app): the planner gets the request. A search refused part
-        /// way ends the run, since the planner could repeat what already went in.
+        /// A quick command, run as the planner's line would be. False when it couldn't open it (no
+        /// such app): the planner gets it. A refused search ends the run: what went in stays in.
         mutating func quick(_ command: AgentCommand) async throws -> Bool {
             let text = QuickCommand.line(command)
+            let gate = GateClock()
             do {
-                try await perform(command, line: text, on: Sight(app: nil), gate: GateClock())
-            } catch let refusal as StepRefusal {
+                try await perform(command, line: text, on: Sight(app: nil), gate: gate)
+            } catch {
+                marks(gate, verb: command.verb)
+                guard let refusal = error as? StepRefusal else { throw error }
                 guard case .search = command else { return false }
                 record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                 throw refusal
@@ -376,8 +378,7 @@ public struct AgentRun: Sendable {
             return true
         }
 
-        /// Runs `command` and records it, its time apart from the gate's: `gate`, when there is
-        /// one, says how long its check and countdown held the step.
+        /// Runs `command` and records it, its own time apart from `gate`'s check and countdown.
         func perform(_ command: AgentCommand, line text: String, on observation: Sight, gate: GateClock) async throws {
             let starting = clock.now
             let effect = try await GateClock.$current.withValue(gate) {

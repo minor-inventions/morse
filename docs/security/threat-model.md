@@ -575,13 +575,14 @@ picked, and speaks the streamed answer.
   countdown in the capsule that Esc stops, which ends the request. The model can only add a
   countdown: one that doesn't answer adds it too, and with no decision model a step the rules
   can't clear (keys, a typed return, a point they can't read) counts down. The one exception
-  (`SearchTab.swift`): the Return of a web search goes ahead only when Morse pressed ⌘T in
-  that app earlier in the request with no empty address bar already focused there, typed
-  nothing but the search words since (two or more words of letters, numbers and plain marks:
-  no line break, no dot of any script, colon or slash, nothing an address bar could take for
-  an address), and Accessibility
-  shows the default browser's focused field in its window's toolbar (not in a web area or a
-  sheet) holding just those words. A search types nothing until the new tab's address bar is
+  (`SearchTab.swift`): in a `search` step's own ⌘T, words and Return (never keys the planner
+  writes itself), the Return goes ahead only when Accessibility read, before the ⌘T, that no
+  empty address bar had focus (unreadable counts as not), the words are two or more of
+  letters, numbers and plain marks (no line break, no dot of any script, colon or slash,
+  nothing an address bar could take for an address), and right before the Return
+  Accessibility shows the default browser's focused field in its window's toolbar (not in a
+  web area or a sheet) holding just those words. A focus change in the milliseconds between
+  that read and the key being posted isn't caught, as with any step the gate clears. A search types nothing until the new tab's address bar is
   focused and empty, and an instant search that's refused ends the request. Esc twice stops any
   request, and in Drive mode any input of the user's own (told apart by `morseInputTag`) takes
   over; Drive's keys go only to the app worked in while it's in front, posted to its process so

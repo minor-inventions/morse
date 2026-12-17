@@ -31,13 +31,12 @@ public protocol TargetReader: Sendable {
     func hit(at point: CGPoint) async -> ScreenReader.Hit?
     /// Where keys sent to the app with `pid` go.
     func focus(pid: Int32) async -> ScreenReader.Hit?
-    /// The text in the default browser's address bar when the app with `pid` is that browser
-    /// and its address bar has focus; nil otherwise.
-    func addressBar(pid: Int32) async -> String?
+    /// The default browser's address bar, when the app with `pid` is that browser.
+    func addressBar(pid: Int32) async -> AddressBar
 }
 
 extension TargetReader {
-    public func addressBar(pid: Int32) async -> String? { nil }
+    public func addressBar(pid: Int32) async -> AddressBar { .unreadable }
 }
 
 /// Accessibility on this Mac, through the same window list input uses.
@@ -60,8 +59,8 @@ public struct MacTargets: TargetReader {
 
     public func focus(pid: Int32) async -> ScreenReader.Hit? { ScreenReader.focus(pid: pid) }
 
-    public func addressBar(pid: Int32) async -> String? {
-        guard await MacWorkspace.isDefaultBrowser(pid) else { return nil }
+    public func addressBar(pid: Int32) async -> AddressBar {
+        guard await MacWorkspace.isDefaultBrowser(pid) else { return .unreadable }
         return ScreenReader.addressBar(pid: pid)
     }
 }
@@ -280,8 +279,6 @@ public struct GatedExecutor: CommandExecutor {
     public let gate: SafetyGate
     /// True when the countdown ran out, false when the user stopped it.
     public let confirm: @Sendable (Confirmation) async -> Bool
-    /// The run's own new tab, for the one Return the rules let through (`SearchTab`).
-    let searchTab = SearchTab()
 
     public init(
         _ inner: any CommandExecutor, gate: SafetyGate, confirm: @escaping @Sendable (Confirmation) async -> Bool
@@ -303,56 +300,44 @@ public struct GatedExecutor: CommandExecutor {
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         if case .search(let words) = command, inner.isLive { return try await search(words) }
         let clock = ContinuousClock()
-        // An empty address bar that already had focus can't show that ⌘T opened a tab.
-        var fresh = true
-        if SearchTab.isNewTab(command), let pid = observation.pid {
-            fresh = await gate.targets.addressBar(pid: pid) != ""
-        }
         let checking = clock.now
-        let verdict = await judged(command, on: observation)
+        let verdict = await gate.check(command, on: observation)
         GateClock.current?.checked(clock.now - checking)
-        do {
-            if case .confirm(let confirmation) = verdict {
-                let waiting = clock.now
-                let going = await confirm(confirmation)
-                GateClock.current?.waited(clock.now - waiting)
-                guard going else { throw AgentError.stopped }
-            }
-            // Stopped while the gate or the countdown waited: nothing is posted.
-            try Task.checkCancellation()
-            let effect = try await inner.perform(command, on: observation)
-            searchTab.ran(command, pid: observation.pid, fresh: fresh)
-            return effect
-        } catch {
-            searchTab.reset()
-            throw error
+        if case .confirm(let confirmation) = verdict {
+            let waiting = clock.now
+            let going = await confirm(confirmation)
+            GateClock.current?.waited(clock.now - waiting)
+            guard going else { throw AgentError.stopped }
         }
+        // Stopped while the gate or the countdown waited: nothing is posted.
+        try Task.checkCancellation()
+        return try await inner.perform(command, on: observation)
     }
 
-    /// The gate's verdict, but for the Return of this run's own search: words that can't be
-    /// read as an address, and the address bar holding just them.
-    private func judged(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
-        if let pid = observation.pid, let words = searchTab.ends(command, pid: pid), SearchTab.unmistakable(words),
-            await gate.targets.addressBar(pid: pid) == words
-        {
-            return .go
-        }
-        return await gate.check(command, on: observation)
-    }
-
-    /// A search's steps, each through the gate, in the default browser. The words are typed
-    /// only once the new tab's empty address bar has focus: never onto a page.
+    /// A search's steps in the default browser: ⌘T and the words through the gate, typed only
+    /// once the new tab's empty address bar has focus, never onto a page. Its Return is the one
+    /// step the rules let go without a countdown, under all of `SearchTab`'s conditions;
+    /// otherwise it goes through the gate too. A planner's own ⌘T, typing and Return never get it.
     private func search(_ words: String) async throws -> String {
-        searchTab.reset()
         let browser = try await inner.browser()
         guard let pid = browser.pid else { throw StepRefusal("there's no browser to search in") }
-        let steps = SearchTab.steps(words)
-        _ = try await perform(steps[0], on: browser)
-        guard try await SearchTab.opened(within: .seconds(1), { await gate.targets.addressBar(pid: pid) == "" }) else {
-            searchTab.reset()
+        let (newTab, typing, enter) = SearchTab.steps(words)
+        let before = await gate.targets.addressBar(pid: pid)
+        _ = try await perform(newTab, on: browser)
+        let opened = try await SearchTab.opened(within: .seconds(1)) {
+            await gate.targets.addressBar(pid: pid) == .holding("")
+        }
+        guard opened else {
             throw StepRefusal("the browser didn't open a new tab with its address bar ready, so nothing was typed")
         }
-        for step in steps.dropFirst() { _ = try await perform(step, on: browser) }
+        _ = try await perform(typing, on: browser)
+        let now = await gate.targets.addressBar(pid: pid)
+        if SearchTab.exempt(words, before: before, now: now) {
+            try Task.checkCancellation()
+            _ = try await inner.perform(enter, on: browser)
+        } else {
+            _ = try await perform(enter, on: browser)
+        }
         return "searched in a new tab of \(browser.app ?? "the default browser")"
     }
 }
