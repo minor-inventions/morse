@@ -78,6 +78,16 @@ import Testing
         #expect(!task.contains("Clicking"))
     }
 
+    @Test("Clearing the chat drops what was said to the assistant and keeps the dictations")
+    func clear() {
+        var recent = RecentDictations()
+        recent.add("hello there", app: "Notes", at: now - 600)
+        recent.add("open gmail", app: "", at: now - 60, answer: "Opened Gmail.", steps: ["Opening mail.google.com"])
+        recent.removeAssistant()
+        #expect(recent.entries.map(\.text) == ["hello there"])
+        #expect(Chat.lines(history: recent.entries, now: now).isEmpty)
+    }
+
     @Test("A request long after the last one goes alone")
     func fresh() {
         let entries = history { recent in
