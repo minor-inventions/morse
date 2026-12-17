@@ -118,13 +118,11 @@ extension ChatGPTSessionTests {
         await #expect(throws: ChatGPTError.signIn) { try await settings.providers.models(for: connection) }
         #expect(changed && !settings.isOn && settings.selection == nil)
         #expect(settings.chatGPTID == nil)
-        #expect(settings.accountIssue == .signIn)
+        #expect(settings.chatGPTAccount?.status == .signedOut)
         let restored = test.reopen().assistant
         #expect(!restored.isOn && restored.chatGPTIDs == [profile.id])
         #expect(ChatGPTAccounts.savedProfile(profile.id, keys: test.keys)?.status == .signedOut)
-        #expect(throws: AssistantError.self) { try restored.makeAssistant() }
-        settings.cloud = .openAI
-        #expect(settings.accountIssue == nil)
+        #expect(throws: AssistantError.self) { try restored.makePlanner() }
     }
 
     @Test("Parallel requests renew a rotating grant once and sign-out revokes its replacement")

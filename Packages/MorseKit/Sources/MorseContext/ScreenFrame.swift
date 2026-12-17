@@ -13,6 +13,9 @@ public struct ScreenFrame: Sendable {
     /// The display it shows, in global points (origin at the top left of the main display).
     public let display: CGRect
 
+    /// Whether Morse may capture the screen. Never prompts.
+    public static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
+
     public init(jpeg: Data, pixels: CGSize, display: CGRect) {
         self.jpeg = jpeg
         self.pixels = pixels
@@ -39,7 +42,7 @@ public struct ScreenFrame: Sendable {
     /// The display (as `capture` picks it) as a picture `longestSide` pixels across, and its
     /// place in global points.
     static func shot(showing point: CGPoint?, longestSide: Int, cursor: Bool) async -> (CGImage, CGRect)? {
-        guard ScreenPicture.isAllowed, !Task.isCancelled,
+        guard isAllowed, !Task.isCancelled,
             let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         else { return nil }
         let displays = content.displays

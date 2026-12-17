@@ -5,7 +5,7 @@ import QuartzCore
 /// It never takes a
 /// click, a key or focus, sits above full-screen apps and on every Space, and is seen by
 /// the user's own screenshots and screen sharing like anything else on screen. Morse's
-/// own pictures (`ScreenPicture`) capture only the window asked about, so never this.
+/// own pictures (`ScreenFrame`) leave Morse's windows out, so never this.
 @MainActor
 public final class OverlayCanvas: Canvas {
     private var panels: [CGRect: NSPanel] = [:]

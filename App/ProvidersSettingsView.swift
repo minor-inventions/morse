@@ -93,10 +93,8 @@ struct ProvidersSettingsView: View {
             } label: {
                 Text("Shortcuts").font(Look.rowTitle)
                 Spacer()
-                let dictation = model.listeningKeys.dictation
-                let ask = model.heardAskKeys
+                let dictation = model.activeKeys
                 if let key = dictation.holdKey ?? dictation.tapKey { KeyCap(label: key.label).font(Look.label) }
-                if let key = ask.tapKey ?? ask.holdKey { KeyCap(label: key.label).font(Look.label) }
             }
             SettingsRow {
                 navigation.push(.updates)

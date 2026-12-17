@@ -39,8 +39,8 @@ public enum Leftovers {
     /// most Macs ran the first pass before E2B came.
     public static let replacedTextKey = "replacedTextRemoved"
 
-    /// Qwen3 1.7B's folder, once neither cleanup nor the assistant uses the downloaded model:
-    /// Local models no longer lists it, so nothing else would remove it. While they do use it,
+    /// Qwen3 1.7B's folder, once cleanup doesn't use the downloaded model: Local models no
+    /// longer lists it, so nothing else would remove it. While cleanup does use it,
     /// it stays until Gemma 4 E2B loads, and `DownloadedText` removes it then.
     public static func removeReplacedText(
         inUse: Bool, defaults: UserDefaults, store: URL = CohereSpeech.store, files: FileManager = .default
@@ -61,7 +61,21 @@ public enum Leftovers {
         removeOnce(deciderFolder, key: removedDeciderKey, defaults: defaults, store: store, files: files)
     }
 
-    /// One model folder in `store`, until `key` says it's gone.
+    /// Set once the old Ask assistant's debug snapshots are gone or were never here: screen
+    /// pictures and what was sent, kept only behind a hidden switch. Do it replaced Ask.
+    public static let removedAskDebugKey = "askDebugRemoved"
+    /// `~/Library/Application Support/Morse`, where Ask kept `Debug/`.
+    public static var askFolder: URL {
+        URL.applicationSupportDirectory.appending(path: "Morse", directoryHint: .isDirectory)
+    }
+
+    public static func removeAskDebug(
+        defaults: UserDefaults, folder: URL = askFolder, files: FileManager = .default
+    ) -> Outcome {
+        removeOnce("Debug", key: removedAskDebugKey, defaults: defaults, store: folder, files: files)
+    }
+
+    /// One folder in `store`, until `key` says it's gone.
     private static func removeOnce(
         _ folder: String, key: String, defaults: UserDefaults, store: URL, files: FileManager
     ) -> Outcome {

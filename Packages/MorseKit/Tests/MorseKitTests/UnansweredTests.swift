@@ -18,15 +18,14 @@ import Testing
     @Test func zerosAreTheMic() {
         let heard = TakeLevels([Float](repeating: 0.05, count: rate / 10) + [Float](repeating: 0, count: rate * 3))
         #expect(heard.digitalSilence)
-        #expect(Unanswered.reason(silence: false, levels: heard, nothingSaid: true) == .micSilent)
+        #expect(Unanswered.reason(silence: false, levels: heard) == .micSilent)
     }
 
     @Test func reasons() {
         let quiet = TakeLevels([Float](repeating: 0.001, count: rate * 3))
-        #expect(Unanswered.reason(silence: false, levels: quiet, nothingSaid: true) == .nothingSaid)
-        #expect(Unanswered.reason(silence: true, levels: quiet, nothingSaid: false) == .silence)
-        #expect(Unanswered.reason(silence: false, levels: quiet, nothingSaid: false) == .noWords)
-        #expect(Unanswered.reason(silence: false, levels: nil, nothingSaid: false) == .noWords)
+        #expect(Unanswered.reason(silence: true, levels: quiet) == .silence)
+        #expect(Unanswered.reason(silence: false, levels: quiet) == .noWords)
+        #expect(Unanswered.reason(silence: false, levels: nil) == .noWords)
     }
 
     @Test func summaryHasNumbersOnly() {

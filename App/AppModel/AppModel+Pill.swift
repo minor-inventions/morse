@@ -7,7 +7,7 @@ import MorseSpeech
 /// The pill at the bottom of the screen.
 extension AppModel {
     /// Shows the phase in the pill, and reads the voice level 20 times a second while
-    /// listening or speaking. Each state reads only its own audio source.
+    /// listening. Each state reads only its own audio source.
     func showPill() {
         let shown: Pill.Phase =
             switch phase {
@@ -16,19 +16,16 @@ extension AppModel {
             case .listening: .listening
             case .working: .working
             case .problem: .problem
-            case .looking: .looking
-            case .answering: .answering
             }
         // An idle click always means Dictation. Do not give it another meaning
-        // when only Assistant is on. Keep the meter and Stop for active questions.
+        // when only Assistant is on.
         pill.suspended = doing.visible || (!dictationEnabled && phase == .idle)
-        pill.key = listeningKeys.dictation.tapKey?.label ?? ""
-        pill.asking = phase == .listening && start.asks
+        pill.key = activeKeys.tapKey?.label ?? ""
         pill.show(
             Pill(
                 shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
                 blockedBy: blockedBy, cleaningWith: cleaningWith))
-        if phase == .listening || phase == .answering {
+        if phase == .listening {
             guard levels == nil else { return }
             levels = Task { [weak self] in
                 while !Task.isCancelled {
@@ -36,7 +33,6 @@ extension AppModel {
                     let loudness: Float
                     switch phase {
                     case .listening: loudness = recorder.loudness(lastSeconds: 0.05)
-                    case .answering: loudness = speaker?.playbackLoudness ?? 0
                     default: return
                     }
                     pill.level(Pill.level(loudness))
@@ -67,7 +63,7 @@ extension AppModel {
     /// Which kind of take just started, for VoiceOver: said only while it's running, so
     /// nothing is heard otherwise.
     func announceStart() {
-        let what = start.asks ? "Asking" : "Dictating"
+        let what = "Dictating"
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
             userInfo: [.announcement: what, .priority: NSAccessibilityPriorityLevel.high.rawValue])

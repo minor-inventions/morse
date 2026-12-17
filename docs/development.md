@@ -105,8 +105,8 @@ milliseconds, never text.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which
   know nothing about any feature; features (dictation, the assistant), which use services
-  and never each other; and `MorseShell`, which sends each take to dictation or the
-  assistant by how it started. `scripts/boundaries.py` checks the layers in `just check`.
+  and never each other; and `MorseShell`, the app's own logic: one take at a time and its
+  privacy. `scripts/boundaries.py` checks the layers in `just check`.
 - `evals/`: test sets for `just eval`, `evals/decisions/` for `just decide-eval` and
   `evals/do/` for `just do-suite`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the

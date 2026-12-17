@@ -73,3 +73,39 @@ import Testing
         #expect(Speakable.text("It costs 3 * 4 dollars") == "It costs 3 * 4 dollars")
     }
 }
+
+// The answer's first piece is spoken early.
+
+@Suite struct FirstClauseTests {
+    @Test("The first piece ends at the first comma after five words; the rest are whole sentences")
+    func firstClause() {
+        var cutter = Sentences(firstClause: true)
+        let text =
+            "Large language models predict the next word, one piece at a time, from patterns. They don't look facts up, ever. "
+        var pieces: [String] = []
+        for character in text { pieces += cutter.add(String(character)) }
+        #expect(
+            pieces == [
+                "Large language models predict the next word,", "one piece at a time, from patterns.",
+                "They don't look facts up, ever.",
+            ])
+    }
+
+    @Test("A comma too early (\"Sure, …\") or inside a number doesn't cut it")
+    func tooEarly() {
+        var cutter = Sentences(firstClause: true)
+        var pieces: [String] = []
+        for character in "Sure, it costs about 1,500 dollars a year. " { pieces += cutter.add(String(character)) }
+        #expect(pieces == ["Sure, it costs about 1,500 dollars a year."])
+    }
+
+    @Test("Off, the first sentence waits for its end as before")
+    func off() {
+        var cutter = Sentences()
+        var pieces: [String] = []
+        for character in "Large language models predict the next word, one piece at a time. " {
+            pieces += cutter.add(String(character))
+        }
+        #expect(pieces == ["Large language models predict the next word, one piece at a time."])
+    }
+}

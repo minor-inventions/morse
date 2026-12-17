@@ -66,8 +66,6 @@ final class Once: Sendable {
 /// What to do with a clip: paste some text, or why not.
 public enum Outcome: Sendable, Equatable {
     case paste(String)
-    /// Claimed by a `Handoff`: never pasted, and dictation does nothing more with it.
-    case handedOff(String)
     case skip(Skip)
 }
 
@@ -184,7 +182,7 @@ public struct Pipeline: Sendable {
         return NearMisses(names: context.words)
     }
 
-    /// What `run` does with a transcript before any handoff or text stage: the engine's own
+    /// What `run` does with a transcript before any text stage: the engine's own
     /// way of writing made Morse's ("2 minutes" → "two minutes", so every later stage sees
     /// what Parakeet would have written).
     public func heard(_ said: String, place: Place) -> String {
@@ -194,22 +192,18 @@ public struct Pipeline: Sendable {
     /// Runs without preparation. The matcher is built on demand when the text stage needs it.
     public func run(
         _ samples: [Float], context: Context, mode: Mode, trace: Trace? = nil,
-        handoff: (any Handoff)? = nil,
         cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         try await run(
             samples, prepared: PreparedContext(context), mode: mode, trace: trace,
-            handoff: handoff, cleaningStarted: cleaningStarted)
+            cleaningStarted: cleaningStarted)
     }
 
     /// `samples` are 16 kHz mono. Throws if the speech model fails. `trace`
     /// gets a span for each stage.
     /// `cleaningStarted` is called once, as the text goes to the cleanup model.
-    /// `handoff`: whether the take may be used for something else; a claimed take comes back as
-    /// `.handedOff`, straight after transcribing, and goes through no text stage and no cleanup.
     public func run(
         _ samples: [Float], prepared: PreparedContext, mode: Mode, trace: Trace? = nil,
-        handoff: (any Handoff)? = nil,
         cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         let trace = trace ?? Trace()
@@ -234,10 +228,6 @@ public struct Pipeline: Sendable {
         // ("the speech to text protocol" → SpeechToText), then cleanup.
         let said = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
         let heard = self.heard(said, place: context.place)
-        if let claimed = handoff?.claim(heard) {
-            let outcome: Outcome = claimed.isEmpty ? .skip(.noWords) : .handedOff(claimed)
-            return Dictation(outcome: outcome, took: started.duration(to: .now))
-        }
         let spelled = trace.measure("spelling") { list.revise(heard) }
         let rulesStarted = ContinuousClock.now
         // Real names the model almost heard ("app modal dot switch" → AppModel.swift), from

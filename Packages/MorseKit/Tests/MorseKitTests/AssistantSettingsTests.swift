@@ -9,14 +9,13 @@ import Testing
     private let test = ProviderFixture()
     private var settings: AssistantSettings { test.providers.assistant }
 
-    @Test("Off out of the box, with pictures off: nothing is asked of any model")
+    @Test("Off out of the box: nothing is asked of any model")
     func offByDefault() {
         #expect(settings.brain == .off && !settings.isOn)
-        #expect(!settings.seesPictures)
-        #expect(throws: AssistantError.self) { try settings.makeAssistant() }
+        #expect(throws: AssistantError.self) { try settings.makePlanner() }
     }
 
-    @Test("Turning off the assistant releases Ask, preserves the last model and leaves cleanup alone")
+    @Test("Turning off the assistant stops Do it, preserves the last model and leaves cleanup alone")
     func pauseAndResume() throws {
         let providers = test.providers
         try providers.saveKey("fixture", for: .api(.openAI))
@@ -27,7 +26,7 @@ import Testing
         let revision = settings.selectionRevision
         settings.pause()
         #expect(!settings.isOn && settings.selection == nil && settings.selectionRevision != revision)
-        #expect(throws: AssistantError.self) { try settings.makeAssistant() }
+        #expect(throws: AssistantError.self) { try settings.makePlanner() }
         let reopened = test.reopen()
         #expect(!reopened.assistant.isOn && reopened.assistant.selection == nil)
         #expect(reopened.cleanup.enabled && reopened.cleanup.model == "cleanup")
@@ -70,10 +69,9 @@ import Testing
         try test.providers.saveKey("sk-openai", for: .api(.openAI))
         settings.brain = .cloud
         settings.cloud = .openAI
-        let assistant = try #require(try settings.makeAssistant() as? OpenAICompatibleAssistant)
-        #expect(assistant.key == "sk-openai")
-        #expect(assistant.model == "gpt-6-luna")
-        #expect(assistant.endpoint.absoluteString == "https://api.openai.com/v1/chat/completions")
+        let planner = try #require(try settings.makePlanner() as? ResponsesPlanner)
+        #expect(planner.key == "sk-openai")
+        #expect(planner.model == "gpt-6-luna")
         #expect(test.keys.accounts == ["openai-compatible:api.openai.com"])
     }
 
@@ -82,30 +80,33 @@ import Testing
         try test.providers.saveKey("sk-ant", for: .api(.anthropic))
         settings.brain = .cloud
         settings.cloud = .anthropic
-        let assistant = try #require(try settings.makeAssistant() as? AnthropicAssistant)
-        #expect(assistant.model == "claude-haiku-5-5")
+        let planner = try #require(try settings.makePlanner() as? AnthropicPlanner)
+        #expect(planner.model == "claude-haiku-5-5" && planner.key == "sk-ant")
     }
 
     @Test("A cloud model with no key saved isn't set up, and says so")
     func noKey() {
         settings.brain = .cloud
         #expect(throws: AssistantError.notSetUp("Add a key for the assistant in Settings.")) {
-            try settings.makeAssistant()
+            try settings.makePlanner()
         }
     }
 
-    @Test("On this Mac: no key, and only an address on this Mac is accepted")
-    func local() throws {
+    @Test("A server on this Mac can't plan: Do it says which models can")
+    func local() {
         settings.brain = .local
-        let assistant = try #require(try settings.makeAssistant() as? OpenAICompatibleAssistant)
-        #expect(assistant.key == nil)
-        #expect(assistant.endpoint.absoluteString == "http://127.0.0.1:8080/v1/chat/completions")
-        #expect(assistant.model == AssistantSettings.localModel)
-        #expect(test.keys.accounts.isEmpty)
+        #expect(settings.selection != nil)
+        #expect(
+            throws: AssistantError.notSetUp(
+                "Doing things on your Mac needs ChatGPT, OpenAI or Anthropic as the assistant's model.")
+        ) { try settings.makePlanner() }
+    }
+}
 
-        settings.localAddress = "http://192.168.1.20:8080/v1"
-        #expect(throws: AssistantError.self) { try settings.makeAssistant() }
-        settings.localAddress = "https://example.com/v1"
-        #expect(throws: AssistantError.self) { try settings.makeAssistant() }
+extension ResponsesPlanner {
+    /// The API key it sends, or nil for a ChatGPT plan.
+    var key: String? {
+        if case .key(let key) = access { return key }
+        return nil
     }
 }

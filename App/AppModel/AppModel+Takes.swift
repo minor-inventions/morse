@@ -15,29 +15,23 @@ extension TakePrivacy {
 }
 
 extension AppModel {
-    /// A take's context, route, timing and privacy flags as they were on release: what
+    /// A take's context, timing and privacy flags as they were on release: what
     /// finishes a dictation reads these, never the model's live ones.
     @MainActor
     final class ReleasedTake {
         let id: Int
         let trace = Trace()
-        let start: Route.Start
-        let assistantRevision: Int
         let privacy: TakePrivacy
         var front: FrontApp? { privacy.front }
         let lookup: Task<PreparedContext, Never>?
-        let nothingSaid: Bool
         private let cleanupChoice: (ProviderItem?, String, String)?
         private let credential: Int
         private(set) var withheldCleanup = false
 
         init(_ model: AppModel) {
             id = model.take
-            start = model.start
-            assistantRevision = model.assistant.selectionRevision
             privacy = model.privacy
             lookup = model.preparedContext
-            nothingSaid = model.dictationEnd.map { $0.lastSpeech == nil } ?? false
             let settings = model.cleanup
             cleanupChoice = settings.enabled ? (settings.source, settings.model, settings.address) : nil
             credential = settings.credentialRevision
@@ -121,34 +115,5 @@ extension AppModel {
             return job.maySend(cleanup)
         }
         return TakeCleanup(provider: cleanup.makeCleanup(allowed: allowed), allowed: allowed)
-    }
-}
-
-extension AppModel {
-    /// Escape, silence and failed takes must release the detached read and its result.
-    func discardLook() {
-        scrollWatch.stop(lookWatch)
-        lookWatch = nil
-        screen?.cancel()
-        screen = nil
-    }
-
-    /// Changing the destination ends the old conversation, including any speculative
-    /// request and captured window. A released question also checks its original choice.
-    func assistantSelectionChanged() {
-        let listening = phase == .listening && start.asks
-        let answering = phase == .looking || phase == .answering
-        if listening {
-            cancel()
-        } else if answering {
-            stopAnswer(ending: true)
-        } else {
-            endConversation(.escape)
-        }
-        discardLook()
-        if listening || answering, let issue = assistant.accountIssue {
-            status = issue.localizedDescription
-            say(status)
-        }
     }
 }

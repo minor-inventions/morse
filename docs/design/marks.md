@@ -1,14 +1,16 @@
 # The assistant's marks
 
-While Morse answers out loud it can point at what it's talking about in the window it read:
-a ring, a pointer, a highlight, an underline, an arrow with a few words, or a note beside
-something. This is how they look and move. Code:
-`Packages/MorseKit/Sources/MorseOverlay/` (`DrawnMark.swift` draws, `MarkStyle.swift`
-holds the look and the timings, `Drawing.swift` decides when). Film: `just marks-film <folder>`.
+Ask, which answered questions about the screen out loud, pointed at what it was talking about
+in the window it read: a ring, a pointer, a highlight, an underline, an arrow with a few words,
+or a note beside something. Ask was removed once Do it replaced it; the marks stay for a guide
+mode. This is how they look and move. Code: `Packages/MorseKit/Sources/MorseOverlay/`
+(`DrawnMark.swift` draws, `MarkStyle.swift` holds the look and the timings, `Drawing.swift`
+decides when, `Placement.swift` keeps them in their window and away from passwords). The
+film tool (`just marks-film`) and the locator that found what a mark named went with Ask.
 
 ## The look, and why this one
 
-Three looks were drawn on the same window (`just marks-film <folder> --looks`, plus the
+Three looks were drawn on the same window (with the film tool, plus the
 research prototype's render):
 
 | Look | What it is | Verdict |
@@ -71,21 +73,6 @@ the user has looked.
   lands a beat before it's named: what people do when they point.
 - One mark per sentence. A new one replaces the last (the old one leaves as the new one
   enters).
-- Marks normally leave 3 s after Morse stops speaking. Scrolling or clicking clears stale
-  ink. Esc stops an active answer and ends its conversation.
-- An intentional loop during an Ask takes priority over selected text, then
-  the resting pointer.
+- Marks normally leave 3 s after Morse stops speaking.
 - Before each one, Morse reads the window's frame again: moved, the mark moves with it;
   resized or closed, or another app in front, or a password showing, nothing is drawn.
-
-## The film
-
-`just marks-film <folder>` draws a mock document window, runs scripted answers through the
-real parser, sentence cutter, checks and stage, and poses the app's own mark layers frame by
-frame at 30 fps on the same curves. Each sentence lasts its length at 15 characters a
-second. The line under the window says what's being spoken; it's there for review only, the
-app shows no captions. Scenes: where's Settings (ring), how to export (pointer, highlight,
-note), share (arrow, underline), stopped with Esc, Reduce Motion, a table cell found by
-reading the picture (`read-off-the-picture`), and a thing that isn't there, so nothing is
-drawn (`not-sure-no-mark`). The answers use the description marks
-(`[[circle "Settings button"]]`) and go through the real locator.

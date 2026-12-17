@@ -7,9 +7,6 @@ extension KeyboardShortcuts.Name {
     /// Each action's one key, or its hold key when there are two.
     static let dictate = Self("dictate")
     static let dictateTap = Self("dictateTap")
-    /// The assistant's keys, registered only while an assistant model is picked.
-    static let ask = Self("ask")
-    static let askTap = Self("askTap")
     static let controlMac = Self("controlMac")
     /// Esc, registered only while Morse is listening, so it doesn't also
     /// reach the app in front.
@@ -20,12 +17,10 @@ extension KeyboardShortcuts.Name {
         switch (action, role) {
         case (.dictate, .tap): .dictateTap
         case (.dictate, _): .dictate
-        case (.ask, .tap): .askTap
-        case (.ask, _): .ask
         }
     }
 
-    static let actionKeys: [Self] = [.dictate, .dictateTap, .ask, .askTap]
+    static let actionKeys: [Self] = [.dictate, .dictateTap]
 }
 
 /// Watches for each action's keys anywhere on the Mac and reports them as `Trigger`
