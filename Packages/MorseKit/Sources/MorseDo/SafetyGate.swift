@@ -22,7 +22,13 @@ public struct Confirmation: Sendable, Equatable {
     /// What the button authorizes. Never carry the text being typed.
     public enum Action: Sendable, Equatable {
         case named, press, click
-        case type(withReturn: Bool), typeInto(withReturn: Bool), replace(withReturn: Bool)
+        case type(Keys), typeInto(Keys), replace(Keys)
+    }
+    public enum Keys: Sendable {
+        case plain, returnKey, tabSpace, tabReturn
+        init(returns: Bool, tabs: Bool) {
+            self = tabs ? (returns ? .tabReturn : .tabSpace) : (returns ? .returnKey : .plain)
+        }
     }
     public var action: Action
 
@@ -218,7 +224,8 @@ public struct SafetyGate: Sendable {
                 ? "replace the text\(returns ? ", typing text ending in return," : "") in"
                 : "type text ending in return into"
             var reach = Self.control(control, number, observation, step: step)
-            reach.action = replaces ? .replace(withReturn: returns) : .typeInto(withReturn: returns)
+            let keys = Confirmation.Keys(returns: returns, tabs: tabs)
+            reach.action = replaces ? .replace(keys) : .typeInto(keys)
             reach.always = tabs
             reach.judged = false
             return reach
@@ -238,14 +245,16 @@ public struct SafetyGate: Sendable {
             // After select-all in a draft, typing replaces the whole draft.
             var replaces = false
             if Self.editable(focus), let pid = observation.pid { replaces = await targets.replacing(pid: pid) }
-            guard returns || Self.tabsAway(text) || !Self.editable(focus) || replaces else { return nil }
+            let tabs = Self.tabsAway(text)
+            guard returns || tabs || !Self.editable(focus) || replaces else { return nil }
             let typing = returns ? "type text ending in return" : "type keys"
             var reach = keys(replaces ? "replace all the selected text: " + typing : typing, at: focus, observation)
-            reach.action = replaces ? .replace(withReturn: returns) : .type(withReturn: returns)
+            let keys = Confirmation.Keys(returns: returns, tabs: tabs)
+            reach.action = replaces ? .replace(keys) : .type(keys)
             if replaces {
                 reach.name = focus.map { $0.label.isEmpty ? $0.window : $0.label } ?? reach.name
             }
-            reach.always = Self.tabsAway(text)
+            reach.always = tabs
             return reach
         case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done:
             return nil

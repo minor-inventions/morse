@@ -119,7 +119,9 @@ changes shape like any active state. A new step in the same line swaps its words
 The action button names the target and its app when known. It fills from left to right
 over 3 seconds, with dark text across the white fill and the gray track. With Reduce Motion
 on, it stays white and shows the seconds left. In Background mode, click it to act
-immediately. In Drive, a click stops the task. An outlined round × beside the action
+early. If the pill's action appears under the pointer, it ignores clicks for the first
+350 ms so a click meant for the app underneath can't confirm the action. In Drive, a
+click stops the task. An outlined round × beside the action
 cancels it, as does Esc. The session controls the timing and
 the circle on the target stays in place.
 

@@ -165,13 +165,20 @@ struct Countdown: View {
             .accessibilityLabel(text)
             .accessibilityValue(remaining == 1 ? "1 second left" : "\(remaining) seconds left")
             .accessibilityHint("Act now")
-            // A click aimed at a draft must not confirm the action that replaced it.
-            // Cancel, Esc and the countdown itself never wait.
-            .disabled(inChat && model.replacingTyping && !settled)
-            .task {
-                guard inChat, model.replacingTyping else { return }
-                do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
-                settled = true
+            // Measure once when the action appears. Later pointer moves and ticks don't rearm it.
+            .disabled(!settled)
+            .background {
+                GeometryReader { button in
+                    Color.clear.task {
+                        let delay = SharedPill.countdownDelay(
+                            inChat: inChat, replacingTyping: model.replacingTyping, action: button.frame(in: .global),
+                            pointer: model.pointerInWindow(), panelHeight: PillPanel.size.height)
+                        if delay > .zero {
+                            do { try await Task.sleep(for: delay) } catch { return }
+                        }
+                        settled = true
+                    }
+                }
             }
         }
         .buttonStyle(.plain)

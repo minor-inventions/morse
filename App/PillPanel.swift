@@ -31,6 +31,7 @@ final class PillPanel {
         @ObservationIgnored var dismiss: () -> Void = {}
         @ObservationIgnored var cancel: () -> Void = {}
         @ObservationIgnored var now: () -> Void = {}
+        @ObservationIgnored var pointerInWindow: () -> CGPoint = { .zero }
         @ObservationIgnored var replacingTyping = false
         var reduceOverride: Bool?
         /// Clicking the idle pill opens the chat, rather than starting dictation.
@@ -60,8 +61,7 @@ final class PillPanel {
         @ObservationIgnored var dictate: () -> Void = {}
     }
 
-    /// Room around the pill for its shadow. The window is this much bigger than
-    /// the largest pill, and the pill sits at its bottom center, with room above for the chat.
+    /// The pill sits at the bottom center with room for its shadow and the chat above it.
     static let size = CGSize(width: 520, height: 500)
     /// The pill's own room: tall enough for the card, and for a problem that takes two lines.
     static let room: CGFloat = 112
@@ -209,9 +209,9 @@ final class PillPanel {
         // Clicks go to whatever is under the panel, except while the pointer is over the pill.
         panel.ignoresMouseEvents = true
         let host = PillHost(rootView: PillView(model: model))
-        // Once the pill takes the mouse, pointer moves over it come here instead of
-        // to the monitors below, so hover still turns off when the pointer leaves.
+        // The host tracks moves over the pill while the panel takes clicks.
         host.onPointer = { [weak self] in self?.pointerMoved() }
+        model.pointerInWindow = { [weak panel] in panel?.mouseLocationOutsideOfEventStream ?? .zero }
         model.drawnChanged = { [weak self] in self?.pointerMoved() }
         panel.contentView = host
         place()
