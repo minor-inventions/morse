@@ -14,6 +14,9 @@ public actor DownloadedText: LocalTextEngine {
     /// Weights these replace: used until `weights` are downloaded, and removed once those load,
     /// so cleanup keeps working while the new ones download.
     private nonisolated let replacing: TextWeights?
+    /// Whether loading the new weights deletes the old ones. Off for the eval and test runs,
+    /// which leave the Mac's models as they found them.
+    private nonisolated let removesReplaced: Bool
     /// Files reach their full size before the download has checked them: until it has, a
     /// request uses the old weights.
     private nonisolated let downloading = Mutex(false)
@@ -21,14 +24,20 @@ public actor DownloadedText: LocalTextEngine {
     private var unload: Task<Void, Never>?
     private var active = 0
 
-    public init(store: URL = CohereSpeech.store, weights: TextWeights = .standard, replacing: TextWeights? = nil) {
+    public init(
+        store: URL = CohereSpeech.store, weights: TextWeights = .standard, replacing: TextWeights? = nil,
+        removesReplaced: Bool = false
+    ) {
         self.store = store
         self.weights = weights
         self.replacing = replacing
+        self.removesReplaced = removesReplaced
     }
 
     /// The app's: Gemma 4 E2B, or Qwen3 1.7B on a Mac that downloaded it before E2B.
-    public static func app() -> DownloadedText { DownloadedText(replacing: .qwen3) }
+    public static func app(removesReplaced: Bool) -> DownloadedText {
+        DownloadedText(replacing: .qwen3, removesReplaced: removesReplaced)
+    }
 
     private nonisolated func folder(_ weights: TextWeights) -> URL {
         store.appending(path: weights.pinned.folder, directoryHint: .isDirectory)
@@ -76,7 +85,7 @@ public actor DownloadedText: LocalTextEngine {
         let id = UUID()
         let preferred = weights
         let choices = choices
-        let retired = replacing.map { folder($0) }
+        let retired = removesReplaced ? replacing.map { folder($0) } : nil
         let task = Task.detached { [weak self] in
             // The new weights first, the old ones if the new won't open: weights that check
             // out but don't load never leave the Mac without cleanup. Once the new ones open,

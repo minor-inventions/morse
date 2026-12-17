@@ -233,7 +233,8 @@ final class AppModel {
     var followUp: Task<Void, Never>?
 
     init() {
-        let text = DownloadedText.app()
+        let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
+        let text = DownloadedText.app(removesReplaced: !testing)
         library = LocalLibrary(text: text)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
