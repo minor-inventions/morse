@@ -1,0 +1,45 @@
+import Foundation
+
+/// Home's numbers, from the daily counts: how fast you talk, this week against the one
+/// before, and code names spelled right. A week is today and the 6 days before it.
+public struct InsightsSummary: Equatable, Sendable {
+    /// Words this week.
+    public let thisWeek: Int
+    /// Words in the 7 days before this week.
+    public let lastWeek: Int
+    /// From this week's recordings; nil under `timedAtLeast` of them.
+    public let wordsPerMinute: Int?
+    /// Changes the code-words stage made this week.
+    public let codeNames: Int
+    /// The first day counted is today.
+    public let startedToday: Bool
+
+    /// The least recording time the speed is worked out from: less says little.
+    public static let timedAtLeast: Double = 120
+
+    /// Nil when nothing was dictated in the last 7 days.
+    public init?(_ totals: DailyTotals, now: Date = .now, calendar: Calendar = .current) {
+        let today = calendar.startOfDay(for: now)
+        func back(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: today) ?? today }
+        let week = totals.days(from: back(6), through: today, calendar: calendar)
+        guard !week.isEmpty else { return nil }
+        thisWeek = week.reduce(0) { $0 + $1.words }
+        let seconds = week.reduce(0) { $0 + $1.seconds }
+        let timedWords = week.reduce(0) { $0 + $1.timedWords }
+        wordsPerMinute = seconds < Self.timedAtLeast ? nil : Int((Double(timedWords) / seconds * 60).rounded())
+        codeNames = week.reduce(0) { $0 + $1.codeNames }
+        startedToday = totals.days.first?.date == DailyTotals.key(today, calendar: calendar)
+        lastWeek = totals.days(from: back(13), through: back(7), calendar: calendar).reduce(0) { $0 + $1.words }
+    }
+
+    /// Under this week's words: "words this week, up 18%".
+    public var weekLabel: String {
+        if startedToday { return thisWeek == 1 ? "word today" : "words today" }
+        let noun = thisWeek == 1 ? "word this week" : "words this week"
+        guard lastWeek > 0 else { return noun }
+        let change = Int((Double(thisWeek - lastWeek) / Double(lastWeek) * 100).rounded())
+        if change > 0 { return "\(noun), up \(change)%" }
+        if change < 0 { return "\(noun), down \(-change)%" }
+        return "\(noun), the same as the week before"
+    }
+}
