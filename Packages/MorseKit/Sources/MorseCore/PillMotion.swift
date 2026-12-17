@@ -27,6 +27,8 @@ extension Pill {
         case caption
         /// The assistant's countdown, with Cancel and Now.
         case countdown
+        /// The card to write a request in.
+        case compose
 
         /// Faces that move the same companion in place share a view between states.
         public var transitionID: Face {
@@ -57,6 +59,7 @@ extension Pill {
         case .problem: .problem
         case .hint: .hint
         case .download: .download
+        case .chat: .compose
         case .assistant(.saying): .caption
         case .assistant(.confirming): .countdown
         case .assistant: .strip

@@ -289,7 +289,13 @@ The words show in the pill at the bottom of the screen, the one dictation uses, 
 them, then each step as Morse takes it. What Morse says about the request is written there and
 read aloud with the voice on this Mac; turn off **Speak replies** (Settings → Assistant) to
 only read it. Esc stops it reading. A request over 30 seconds is dropped, never carried out
-cut short. Change the key in **Settings → Shortcuts**.
+cut short.
+
+**Typing instead.** With an assistant picked, click the pill: it opens into a card, with your
+recent requests, the steps Morse took and its replies floating above it. Type a request and press
+Return, or press ⌥Space to dictate into the card, and Morse carries it out like a spoken one.
+Esc or a click elsewhere closes the card. A request within 10 minutes of the last one is a
+follow-up ("now send it"): see Privacy for what goes with it. Change the key in **Settings → Shortcuts**.
 
 How it works: when you let go, Morse looks at the screen (a picture of the whole display and
 the controls of the app it works in, numbered: the app in front, or the one it just opened)
@@ -337,9 +343,11 @@ voice is never kept. The dictation key always dictates: what you say with it is 
 sent to the assistant, even when it sounds like a question. Only the assistant's key asks.
 
 Dictation and Assistant share one local history of up to 500 entries from the last 7 days.
+Do it requests are in it too, spoken or typed, with the steps Morse took and its reply: the
+chat above the card shows them, and it stays on this Mac like the rest.
 Open **History options** (•••, beside the page title) on either page to turn off saving and keep only this
-session in memory. **Clear all Morse history…** clears both pages, including entries hidden by
-an app filter. These controls only affect Morse’s own history.
+session in memory. **Clear all Morse history…** clears both pages and the chat, including
+entries hidden by an app filter. These controls only affect Morse’s own history.
 Nothing typed into a password field is
 kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
@@ -360,7 +368,9 @@ It goes online for these, and nothing else:
   gets what you asked, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
   controls (their names, values and places; a password field's place only, never its name or
-  contents) and the steps taken so far, once per look, only while the request runs. Morse
+  contents) and the steps taken so far, once per look, only while the request runs. A request
+  within 10 minutes of the one before also carries the earlier requests of that conversation
+  (up to 3) and Morse's replies to them, as text: never their steps or screens. Morse
   looks only after you let go of the key, never between requests, and sends nothing while a
   password field is focused, secure typing is on or a password manager is in front.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.

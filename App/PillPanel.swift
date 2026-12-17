@@ -1,12 +1,13 @@
 import AppKit
 import MorseCore
+import MorseShell
 import Observation
 import SwiftUI
 
 /// The pill at the bottom center of the screen you're working on. A borderless
-/// panel that floats over every app, full-screen ones too, and never becomes key,
-/// so the paste still lands in the app you were in. `Pill` decides what it shows
-/// and where; this only draws it.
+/// panel that floats over every app, full-screen ones too, and becomes key only while
+/// the card is open to type in, so a paste still lands in the app you were in. `Pill`
+/// decides what it shows and where; this only draws it.
 @MainActor
 final class PillPanel {
     /// What the view draws. Changed only through this class.
@@ -33,15 +34,27 @@ final class PillPanel {
         /// The assistant's countdown: Cancel, and Now.
         @ObservationIgnored var cancel: () -> Void = {}
         @ObservationIgnored var now: () -> Void = {}
+        /// Clicking the idle pill opens the chat, rather than starting dictation.
+        var opensChat = false
+        /// The chat above the card, oldest first.
+        var chat: [Chat.Line] = []
+        /// What's written in the card.
+        var draft = ""
+        /// The keys the card names: the assistant's (hold to say it) and dictation's.
+        var assistantKey = ""
+        var dictationKey = ""
+        @ObservationIgnored var send: (String) -> Void = { _ in }
+        @ObservationIgnored var close: () -> Void = {}
     }
 
     /// Room around the pill for its shadow. The window is this much bigger than
-    /// the largest pill, and the pill sits at its bottom center.
-    /// Tall enough for a problem that takes two lines.
-    static let size = CGSize(width: 520, height: 72)
+    /// the largest pill, and the pill sits at its bottom center, with room above for the chat.
+    static let size = CGSize(width: 520, height: 440)
+    /// The pill's own room: tall enough for the card, and for a problem that takes two lines.
+    static let room: CGFloat = 100
 
     private let model = Model()
-    private let panel: NSPanel
+    private let panel: PillWindow
     var suspended = false {
         didSet {
             guard suspended != oldValue else { return }
@@ -93,6 +106,45 @@ final class PillPanel {
         set { model.now = newValue }
     }
 
+    /// The card: send what's written, or close it (Esc, its Esc button, or a click elsewhere).
+    var onSend: (String) -> Void {
+        get { model.send }
+        set { model.send = newValue }
+    }
+    var onClose: () -> Void {
+        get { model.close }
+        set { model.close = newValue }
+    }
+
+    /// Clicking the idle pill opens the chat: hovering says so.
+    var opensChat: Bool {
+        get { model.opensChat }
+        set { if model.opensChat != newValue { model.opensChat = newValue } }
+    }
+
+    /// The chat above the card.
+    var chat: [Chat.Line] {
+        get { model.chat }
+        set { if model.chat != newValue { model.chat = newValue } }
+    }
+
+    /// The keys the card names.
+    func keys(assistant: String, dictation: String) {
+        if model.assistantKey != assistant { model.assistantKey = assistant }
+        if model.dictationKey != dictation { model.dictationKey = dictation }
+    }
+
+    /// ⌥Space while the card is open: the words go into it, after what's there.
+    func write(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let before = model.draft.trimmingCharacters(in: .whitespaces)
+        model.draft = before.isEmpty ? text : before + " " + text
+    }
+
+    /// Clears the card once its request is sent.
+    func clearDraft() { model.draft = "" }
+
     /// The key that starts and stops hands-free, shown when hovering.
     var key: String {
         get { model.key }
@@ -106,7 +158,7 @@ final class PillPanel {
     }
 
     init() {
-        panel = NSPanel(
+        panel = PillWindow(
             contentRect: CGRect(origin: .zero, size: Self.size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isFloatingPanel = true
@@ -137,6 +189,15 @@ final class PillPanel {
             MainActor.assumeIsolated { self?.place() }
         }
         observers = [
+            // A click in another app takes the keyboard back: the card closes.
+            center.addObserver(
+                forName: NSWindow.didResignKeyNotification, object: panel, queue: .main,
+                using: { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        guard let self, self.panel.takesKeys else { return }
+                        self.model.close()
+                    }
+                }),
             center.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: replace),
             workspace.addObserver(
@@ -180,7 +241,21 @@ final class PillPanel {
         apply(move, stage)
         if stage.landed { settleLater() }
         place()
+        let composing: Bool = if case .chat = pill { true } else { false }
+        takeKeys(composing)
         pointerMoved()
+    }
+
+    /// The card takes the keyboard while it's open, without making Morse the active app;
+    /// closed, the keyboard goes back to the app in front.
+    private func takeKeys(_ on: Bool) {
+        guard on != panel.takesKeys else { return }
+        panel.takesKeys = on
+        if on {
+            panel.makeKey()
+        } else {
+            panel.resignKey()
+        }
     }
 
     /// The text was just pasted: the next change to idle keeps the dark capsule a moment,
@@ -261,6 +336,12 @@ final class PillPanel {
         #endif
         setHovering(over)
     }
+}
+
+/// The pill's window: never key, but while the card is open.
+private final class PillWindow: NSPanel {
+    var takesKeys = false
+    override var canBecomeKey: Bool { takesKeys }
 }
 
 /// Hosts the pill. Takes the first click, so the pill works without Morse being

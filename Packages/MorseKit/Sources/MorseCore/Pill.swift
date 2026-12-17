@@ -28,9 +28,15 @@ public enum Pill: Equatable, Sendable {
     case hint(String)
     /// First run: the speech model is downloading, or being made ready after it.
     case download(Download)
+    /// Clicked with the assistant on: the pill opens into a card to type (or dictate) a
+    /// request, with the chat above it.
+    case chat(Compose)
     /// The assistant at work (the do-it key), in the same pill: what it hears, does and says,
     /// and the step it's about to take.
     case assistant(Assist)
+
+    /// What the card's dictation is doing: ⌥Space writes into the card while it's open.
+    public enum Compose: Equatable, Sendable { case ready, listening, working }
 
     /// What the assistant's session shows. MorseShell decides it from the session.
     public enum Assist: Equatable, Sendable {
@@ -119,15 +125,16 @@ public enum Pill: Equatable, Sendable {
     /// Room between the panel's bottom edge and the pill, for its shadow.
     public static let shadowRoom: CGFloat = 8
 
-    /// Where the pill takes clicks inside its panel: the pill as drawn, and only in
-    /// states with something to click (the idle line and the hint start talking, hands-free finishes,
-    /// a problem has its fix and ✕, a countdown its Cancel and Now). The faint idle line counts as at
-    /// least 100 by 30, so it's easy to hit. Everywhere else, clicks reach what's underneath.
+    /// Where the pill takes clicks inside its panel: the pill as drawn, and only in states
+    /// with something to click (the idle line and the hint start talking, hands-free
+    /// finishes, a problem has its fix and ✕, a countdown its Cancel and Now, the card is
+    /// typed in). The faint idle line counts as at least 100 by 30, so it's easy to hit.
+    /// Everywhere else, clicks reach what's underneath.
     public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize) -> CGRect? {
         var size = drawn
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
-        case .handsFree, .problem, .hint, .assistant(.confirming): break
+        case .handsFree, .problem, .hint, .assistant(.confirming), .chat: break
         case .listening, .working, .cleaning, .download, .looking, .answering, .assistant: return nil
         }
         return CGRect(

@@ -75,7 +75,7 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 | From → to | What you see | Move |
 |---|---|---|
 | idle → listening (key held) | the faint mark darkens and grows into the voice bars | grow |
-| idle → hands-free (clicking the pill) | the same size as a hold | grow |
+| idle → hands-free (clicking the pill, with no assistant picked) | the same size as a hold | grow |
 | listening → hands-free (a quick tap: let go) | the bars and the companion stay in place | no resize |
 | listening or hands-free → working (let go, or finish) | the bars fade to the companion with three dots as the capsule narrows | change shape |
 | working → cleaning (cleanup slower than 1.5 s) | the dots stay; the capsule widens for the model's name | change shape |
@@ -123,9 +123,17 @@ mark; the step with what Morse said under it; and the countdown with Cancel and 
 between them changes shape like any active state. A new step in the same line swaps its
 words in place.
 
+Clicked with an assistant picked, the faint mark grows into the card (400 × 92 pt, the
+ease-out at 200 ms): the same shape, its ends rounding into 26 pt corners once it's taller
+than a capsule (`PillShape`). The chat fades in above it as separate glass bubbles, the
+oldest fading out at the top. Esc shrinks it back to the mark. A request sent from the card
+changes shape into the assistant's line.
+
 ## Inside the window
 
-- The panel is a fixed 520 × 72 pt and never resizes; only the capsule drawn in it does.
+- The panel is a fixed 520 × 440 pt and never resizes; only the capsule drawn in it does.
+  The pill has the bottom 100 pt; the chat floats in the room above it, and the panel takes
+  clicks only where the pill is (`Pill.clickArea`), so the rest passes through.
   That avoids resizing a window in step with its content, which AppKit does badly.
 - The panel moves to the screen with keyboard focus at once, without animating. Its origin
   is rounded to whole points.

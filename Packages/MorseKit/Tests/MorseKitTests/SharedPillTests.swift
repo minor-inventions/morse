@@ -40,6 +40,23 @@ import Testing
         #expect(SharedPill.shown(dictation: .idle, session: session) == .assistant(assist))
     }
 
+    @Test("The open card holds the pill, with dictation inside it, until a request takes over")
+    func chat() {
+        #expect(SharedPill.shown(dictation: .idle, session: Session(.idle), chatOpen: true) == .chat(.ready))
+        #expect(SharedPill.shown(dictation: .listening, session: Session(.idle), chatOpen: true) == .chat(.listening))
+        #expect(SharedPill.shown(dictation: .working, session: Session(.idle), chatOpen: true) == .chat(.working))
+        #expect(
+            SharedPill.shown(dictation: .problem(.noSound), session: Session(.idle), chatOpen: true)
+                == .problem(.noSound))
+        #expect(
+            SharedPill.shown(dictation: .idle, session: Session(.listening("")), chatOpen: true)
+                == .assistant(.listening("")))
+        let card = Pill.chat(.ready)
+        #expect(card.face(hovering: false) == .compose)
+        let panel = CGRect(x: 0, y: 0, width: 520, height: 420)
+        #expect(Pill.clickArea(card, panel: panel, drawn: CGSize(width: 400, height: 92)) != nil)
+    }
+
     @Test("After one Esc the pill says the next one stops, in place of the step or what was said")
     func escapeArmed() {
         for phase in [AgentSession.Phase.thinking("go"), .acting("Clicking")] {

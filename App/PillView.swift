@@ -12,8 +12,15 @@ struct PillView: View {
     @State private var size = CGSize.zero
 
     var body: some View {
+        let chat: Bool = if case .chat = model.stage.pill { true } else { false }
         VStack(spacing: 0) {
             Spacer(minLength: 0)
+            if chat {
+                // The conversation floats above the card, older bubbles fading out at the top.
+                ChatBubbles(lines: model.chat)
+                    .padding(.bottom, Look.Space.x12)
+                    .transition(.opacity.animation(model.motion.content.animation))
+            }
             capsule.padding(.bottom, Pill.shadowRoom)
         }
         .font(Look.body)
@@ -39,10 +46,9 @@ struct PillView: View {
                         .transition(.pillFace(model.motion))
                 }
                 .frame(
-                    width: PillPanel.size.width - 20, height: PillPanel.size.height - Pill.shadowRoom,
-                    alignment: .bottom)
+                    width: PillPanel.size.width - 20, height: PillPanel.room, alignment: .bottom)
             }
-            .clipShape(Capsule())
+            .clipShape(PillShape())
             .background(PillSurface(stage: stage))
     }
 
@@ -74,7 +80,7 @@ private struct PillFace: View {
             VoiceFace(model: model, face: face, pill: pill, bright: bright)
         case .key:
             Button(action: model.click) {
-                Text(model.key)
+                Text(model.opensChat ? "Message Morse" : model.key)
                     .font(Look.callout)
                     .foregroundStyle(.white.opacity(0.9))
                     .padding(.horizontal, PillInset.text)
@@ -82,7 +88,7 @@ private struct PillFace: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Talk to Morse")
+            .accessibilityLabel(model.opensChat ? "Message Morse" : "Talk to Morse")
         case .lock:
             Image(systemName: "lock.fill")
                 .font(Look.caption)
@@ -140,6 +146,8 @@ private struct PillFace: View {
             if case .download(let download) = pill { DownloadFace(download: download) }
         case .strip, .caption, .countdown:
             if case .assistant(let assist) = pill { AssistFace(assist: assist, model: model) }
+        case .compose:
+            if case .chat(let compose) = pill { ComposeFace(compose: compose, model: model) }
         }
     }
 
