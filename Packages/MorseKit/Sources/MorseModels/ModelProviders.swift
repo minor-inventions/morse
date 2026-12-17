@@ -1,20 +1,17 @@
 import Foundation
 
 /// A destination, independent of the job using it. API key connections use the same
-/// fixed Keychain slots as cleanup. A local connection can only reach this Mac.
+/// fixed Keychain slots as cleanup.
 public enum ProviderConnection: Hashable, Sendable {
     case openAI
     case anthropic
     case chatGPT(UUID)
-    case local(URL), onDevice
 
     public var name: String {
         switch self {
         case .openAI: CleanupProvider.openAI.name
         case .anthropic: CleanupProvider.anthropic.name
         case .chatGPT: "ChatGPT"
-        case .local: "the server on this Mac"
-        case .onDevice: "Local"
         }
     }
 
@@ -22,7 +19,7 @@ public enum ProviderConnection: Hashable, Sendable {
         switch self {
         case .openAI: CleanupSettings.account(for: .openAIChat, server: OpenAICompatibleCleanup.openAI)
         case .anthropic: CleanupSettings.account(for: .anthropicMessages, server: nil)
-        case .onDevice, .local, .chatGPT: nil
+        case .chatGPT: nil
         }
     }
 
@@ -30,23 +27,8 @@ public enum ProviderConnection: Hashable, Sendable {
     var requiresCatalog: Bool {
         switch self {
         case .chatGPT: true
-        case .openAI, .anthropic, .local, .onDevice: false
+        case .openAI, .anthropic: false
         }
-    }
-
-    static func localURL(_ address: String) -> URL? {
-        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)), isLocalServer(url)
-        else { return nil }
-        return url
-    }
-
-    static func isLocalServer(_ url: URL) -> Bool {
-        ["http", "https"].contains(url.scheme?.lowercased() ?? "") && CleanupSettings.isThisMac(url)
-            && url.user == nil && url.password == nil && url.query == nil && url.fragment == nil
-    }
-
-    static func validateLocal(_ url: URL) throws {
-        guard isLocalServer(url) else { throw AssistantError.notSetUp("The assistant's server must be on this Mac.") }
     }
 }
 

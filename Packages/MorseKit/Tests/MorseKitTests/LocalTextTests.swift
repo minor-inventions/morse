@@ -164,16 +164,14 @@ import Testing
         #expect(store.keys.accounts.isEmpty)
     }
 
-    @Test("Local text is reusable across jobs, works without a server, and never switches itself on")
+    @Test("Local text works without a server and never switches itself on")
     func separateChoices() async throws {
         let store = ProviderFixture()
         func open(_ installed: Bool) -> ProviderSettings {
             ProviderSettings(defaults: store.defaults, keys: store.keys, localText: Engine(isInstalled: installed))
         }
-        let choice = ModelSelection(connection: .onDevice, modelID: LocalTextModel.downloaded.rawValue)
         let empty = open(false)
         #expect(!empty.selectLocalCleanup(.downloaded))
-        #expect(!empty.select(choice))
         let ready = open(true)
         #expect(!ready.assistant.isOn && !ready.cleanup.enabled)
         #expect(!ready.usesDownloadedText)
@@ -183,10 +181,8 @@ import Testing
         let local = try #require(ready.cleanup.forDictation)
         #expect(!local.allowsBackup)
         #expect(try await local.clean("um move it") == "Move it.")
-        #expect(ready.select(choice))
         let reopened = open(true)
-        #expect(reopened.assistant.selection == choice)
-        #expect(reopened.usedFor(.onDevice) == ["Assistant", "Cleanup"])
+        #expect(reopened.usedFor(.onDevice) == ["Cleanup"])
         let missing = open(false)
         let unavailable = try #require(missing.cleanup.forDictation)
         await #expect(throws: CleanupError.localUnavailable) { try await unavailable.clean("test") }

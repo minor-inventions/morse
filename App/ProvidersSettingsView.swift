@@ -213,11 +213,7 @@ struct AddProvider: View {
             Text(title).font(Look.section).accessibilityAddTraits(.isHeader)
             ForEach(items, id: \.self) { item in
                 ProviderRow(settings: model.providers, item: item, detail: detail(item)) {
-                    if item == .local {
-                        navigation.push(.editor(.assistant, .local))
-                    } else {
-                        navigation.push(.connection(item))
-                    }
+                    navigation.push(.connection(item))
                 }
             }
         }
@@ -241,7 +237,7 @@ extension View {
 extension ProviderItem {
     var isServer: Bool {
         if case .api(let provider) = self { return provider.editableAddress }
-        return self == .local
+        return false
     }
 
     var purpose: String {

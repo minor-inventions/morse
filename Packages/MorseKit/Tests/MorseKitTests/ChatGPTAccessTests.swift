@@ -68,10 +68,6 @@ import Testing
                 ?? .off
         }
         #expect(legacyBrain() == .off)
-        settings.brain = .local
-        #expect(legacyBrain() == .local)
-        settings.brain = .cloud
-        #expect(legacyBrain() == .off)
         let restored = test.reopen().assistant
         #expect(!restored.isOn && restored.selection == nil)
         settings.cloud = .openAI

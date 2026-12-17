@@ -211,8 +211,8 @@ Neither needs Ollama or LM Studio. If cleanup
 still uses Qwen3 1.7B from an earlier Morse, Morse downloads Gemma 4 E2B in
 the background when it starts, keeps using Qwen3 until E2B opens, then deletes Qwen3. A
 failed download tries again at the next two launches; cancel it in Local models and it
-won't start by itself again. Either way, Local models can still download it. If neither
-uses Qwen3, Morse deletes it once.
+won't start by itself again. Either way, Local models can still download it. If cleanup
+no longer uses Qwen3, Morse deletes it once.
 Local cleanup can leave spoken corrections in place. If an edit drops the
 replacement or rewrites the sentence, Morse keeps the original dictation.
 
@@ -246,8 +246,9 @@ A direct correction like “Old.swift, no, New.swift” can keep just the replac
 
 **Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
 your ChatGPT plan, or OpenAI or Anthropic with an API key (the same keys as cleanup):
-[Do it](#do-it) plans with it. Servers on your Mac are listed too, but can't plan yet; the
-downloaded models on Local don't take this job. Voice and dictation cleanup keep their own settings.
+[Do it](#do-it) plans with it. Those are the only choices: a server on your Mac or the
+downloaded model can't plan, and an assistant an earlier Morse had set to either is off until
+you pick one. Voice and dictation cleanup keep their own settings.
 
 **Use your ChatGPT plan without an API key.** Open **Settings → Cleanup**, click
 **Continue with ChatGPT** and approve plan access in your browser. Choose one of

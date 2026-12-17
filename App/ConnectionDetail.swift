@@ -38,9 +38,7 @@ struct ConnectionDetail: View {
                 if item.isServer { Text(settings.title(item)).font(Look.rowTitle) }
                 ConnectionStatus(settings: settings, item: item)
             }
-            if item == .local {
-                Button("Server and model…") { MainWindow.settings.push(.editor(.assistant, item)) }.reviewButton()
-            } else if case .chatGPT = item {
+            if case .chatGPT = item {
                 ChatGPTAccountField(model: model, item: item, show: show)
             } else {
                 keyEditor

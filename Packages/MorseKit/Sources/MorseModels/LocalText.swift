@@ -3,7 +3,7 @@ import FoundationModels
 import MorseCore
 import Synchronization
 
-/// Both jobs share the downloaded weights, never a session, history or permissions.
+/// The text model on this Mac that cleanup runs on.
 public protocol LocalTextEngine: Sendable {
     var isInstalled: Bool { get }
     func prewarm() async
