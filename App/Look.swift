@@ -39,7 +39,14 @@ enum Look {
     /// A warmer, slightly stronger selection on glass than on paper.
     static let selectedPage = color(
         Tone(0x362616, 0.085), Tone(0xFFFFFF, 0.135), Tone(0x21201E, 0.16), Tone(0xF2F1EE, 0.18))
-    /// A picker's paper sheet: the page's paper, a step lighter in dark (`PaperSheet`).
+    /// A picker's sheet is glass with this much paper behind its rows, enough to read over
+    /// any page while the window behind still shows through (`PaperSurface`).
+    enum Glass {
+        static let lightTint = 0.5
+        static let darkTint = 0.6
+    }
+    /// A picker's solid sheet with Reduce Transparency or Increase Contrast: the page's
+    /// paper, a step lighter in dark (`PaperSheet`).
     static let sheet = color(Tone(0xFBFAF8), Tone(0x2B2A28), Tone(0xFBFAF8), Tone(0x353431))
     /// The one shadow inside the window: a paper sheet floating over the page. None with
     /// Increase Contrast, where the solid edge does the work.

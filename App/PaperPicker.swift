@@ -77,18 +77,59 @@ struct PaperTrigger<Content: View>: View {
     }
 }
 
-/// The sheet's float, drawn in its own click-through window behind the sheet.
+/// The sheet's float, drawn in its own click-through window behind the sheet. Under glass
+/// only the shadow is drawn: the sheet's middle is cut out so the glass shows what's behind.
 struct PaperShadow: View {
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.solidAssistantControls) private var solid
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Look.Radius.md)
+        let shape = RoundedRectangle(cornerRadius: Look.Radius.md)
+        shape
             .fill(Look.sheet)
             .shadow(
                 color: contrast == .increased ? .clear : Look.Float.color, radius: Look.Float.radius,
                 y: Look.Float.y
             )
             .padding(Look.Float.room)
+            .mask {
+                if solid {
+                    Rectangle()
+                } else {
+                    Rectangle().overlay { shape.padding(Look.Float.room).blendMode(.destinationOut) }
+                        .compositingGroup()
+                }
+            }
+    }
+}
+
+/// A picker sheet's surface: Liquid Glass with a paper tint, so it matches the system's menus
+/// and still reads over any page. Solid paper with Reduce Transparency or Increase Contrast.
+struct PaperSurface: ViewModifier {
+    @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.pixelLength) private var pixel
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Look.Radius.md)
+        if solid {
+            content
+                .background(Look.sheet, in: shape)
+                .overlay { shape.strokeBorder(Look.rule, lineWidth: pixel).allowsHitTesting(false) }
+                .clipShape(shape)
+        } else if #available(macOS 26, *) {
+            content
+                .clipShape(shape)
+                .background(Look.paper.opacity(scheme == .dark ? Look.Glass.darkTint : Look.Glass.lightTint), in: shape)
+                .glassEffect(.regular, in: shape)
+                .environment(\.appearsActive, true)
+        } else {
+            content
+                .clipShape(shape)
+                .background(Look.paper.opacity(scheme == .dark ? Look.Glass.darkTint : Look.Glass.lightTint), in: shape)
+                .background(.regularMaterial, in: shape)
+                .overlay { shape.strokeBorder(Look.rule, lineWidth: pixel).allowsHitTesting(false) }
+        }
     }
 }
 
@@ -110,17 +151,15 @@ struct PaperSheetView: View {
     @FocusState private var searching: Bool
     @AccessibilityFocusState private var spoken: String?
     @Environment(\.pixelLength) private var pixel
+    @Environment(\.solidAssistantControls) private var solid
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Look.Radius.md)
         VStack(spacing: 0) {
             if model.list.showsSearch { field }
             list
         }
         .frame(width: width)
-        .background(Look.sheet, in: shape)
-        .overlay { shape.strokeBorder(Look.rule, lineWidth: pixel).allowsHitTesting(false) }
-        .clipShape(shape)
+        .modifier(PaperSurface())
         .fixedSize()
         .onGeometryChange(for: CGSize.self) {
             $0.size
@@ -208,7 +247,8 @@ struct PaperSheetView: View {
         .padding(.horizontal, Look.Row.inset)
         .frame(height: Look.Row.compact)
         .background(
-            row.id == model.list.highlighted ? Look.selected : Color.clear, in: .rect(cornerRadius: Look.Radius.sm)
+            row.id == model.list.highlighted ? (solid ? Look.selected : Look.selectedPage) : Color.clear,
+            in: .rect(cornerRadius: Look.Radius.sm)
         )
         .contentShape(.rect)
         .onHover { if $0 { model.list.highlight(row.id) } }

@@ -57,20 +57,25 @@ is private to Savi.
   uses AppKit's `NSSwitch` because SwiftUI's own switch outside a grouped form takes no
   keyboard focus. `just snapshots` draws each window in light, dark and both with Increase
   Contrast (`-contrast`, `-contrast-dark`).
-- **Pickers**: a control that chooses a value (Dictation's app filter, a shortcut's
-  suggestions) opens a paper sheet with `PaperPicker` (`App/PaperPicker.swift`,
-  `App/PaperSheet.swift`, logic in `MorseCore/PickList.swift`). Its trigger names the value
-  (the app's icon and name, a key cap) with a quiet chevron after it. The sheet is
-  `Look.sheet` with a one-pixel `Look.rule` edge and `Look.Float`'s shadow (none with
-  Increase Contrast), 10 pt corners, 4 pt padding, 28 pt rows with 6 pt corners and no
-  headers. Choices keep their order; the current one has a ✓, and one row at a time is
-  shaded with `Look.selected`, by pointer or arrow keys. Actions sit below a hairline in
+- **Pickers**: a control in the window that chooses a value (Dictation's app filter, a
+  shortcut's suggestions, a provider's model list) opens a sheet with `PaperPicker`
+  (`App/PaperPicker.swift`, `App/PaperSheet.swift`, logic in `MorseCore/PickList.swift`).
+  Its trigger names the value (the app's icon and name, a key cap) with a quiet `chevron.down`
+  after it. The sheet is Liquid Glass like the system's menus, with `Look.paper` behind the
+  rows (`Look.Glass`) so they read over any page, and `Look.Float`'s shadow (`PaperSurface`).
+  With Reduce Transparency or Increase Contrast it's solid `Look.sheet` with a one-pixel
+  `Look.rule` edge (and no shadow with Increase Contrast). 10 pt corners, 4 pt padding,
+  28 pt rows with 6 pt corners and no headers. Choices keep their order; the current one has
+  a ✓, and one row at a time is shaded (`Look.selectedPage` on glass, `Look.selected` on
+  solid), by pointer or arrow keys. Actions sit below a hairline in
   ink. More than seven choices adds a search field that has focus on open; typing matches
   the start of words. Return picks, Esc clears the search and then closes, a letter jumps
   when there's no search, and a click elsewhere or switching apps closes it. It opens below
   the trigger, or above when there's no room, and lines up with the trigger's leading edge,
   or its trailing edge when the trigger ends a row. It never animates. Menus of actions
-  (the ⋯ buttons) and right-click menus stay the system's own.
+  (the ⋯ buttons, Use defaults, the Control bar's commands) and right-click menus stay the
+  system's own, and so does the menu bar popover's Assistant switch: a sheet that takes the
+  keyboard would close the popover. Its row still ends in a quiet `chevron.down`.
 - **Space**: `Look.Space.x2` … `x32` (2, 4, 6, 8, 12, 16, 20, 24, 32). Menu-like rows use
   `Look.Row.inset` (10) and `Look.Row.compact` (28); rows with a subtitle
   `Look.Row.regular` (44).
