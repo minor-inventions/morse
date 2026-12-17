@@ -45,6 +45,7 @@ struct HomeView: View {
                     hasEntries && scope == .dictations
                     && space.size.width - 2 * inset - Look.panelWidth >= HomeColumn.minPageWidth
                 let week = wide ? WeekSummary(model.recent.entries, calendar: calendar) : nil
+                let insights = wide ? InsightsSummary(model.totals, calendar: calendar) : nil
                 let tip = tips.tip
                 let place = HomeTips.place(
                     hasEntries: hasEntries, columnShown: wide, searching: app != nil)
@@ -104,7 +105,7 @@ struct HomeView: View {
                     if wide {
                         // Beside the history, behind a hairline, like an inspector.
                         VerticalHairline().padding(.top, Look.titleRow)
-                        HomeWeek(summary: week) {
+                        HomeInsightColumn(insights: insights, week: week) {
                             if let tip, place == .column { tipView(tip, place: .column) }
                         }
                         .padding(.top, Look.pageBand - Look.Space.x2)

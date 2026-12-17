@@ -43,6 +43,13 @@ struct StatusView: View {
                 list
                 Hairline().padding(.vertical, 6)
             }
+            // Kept in memory since the counts last changed: opening the popover counts nothing.
+            if let insights = model.insights {
+                PopoverInsightRow(insights: insights) {
+                    MainWindow.open(with: openWindow, at: PopoverInsightRow.page)
+                }
+                Hairline().padding(.vertical, 6)
+            }
             AssistantSwitchRow(model: model)
             MenuItem("Open Morse") { MainWindow.open(with: openWindow, at: .home) }
             MenuItem("Settings…", shortcut: "⌘,") { MainWindow.openSettings(with: openWindow) }
@@ -61,7 +68,10 @@ struct StatusView: View {
         // The popover keeps its state between openings: start each one on the list.
         // Reset on closing, so the next opening is measured with what it shows.
         .onDisappear(perform: reset)
-        .onAppear(perform: reset)
+        .onAppear {
+            reset()
+            model.refreshInsightsForToday()
+        }
         #if DEBUG
             .task { pickForSnapshot() }
         #endif

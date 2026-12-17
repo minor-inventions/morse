@@ -158,7 +158,15 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 **Browse dictations.** Open **Dictation** to see dictations grouped by day.
 Choose an app from **All apps** beside the title. In a narrow window, click
 the filter icon. Choose **All apps** again to include dictations with no
-app identifier. Widen the window to see your totals for the last seven days.
+app identifier. Widen the window to see how you're doing beside the list: your words a
+minute (after 2 minutes of talking in the last 7 days), this week's words against the 7 days
+before, code names Morse spelled right, and the apps you dictated into most this week.
+Under the numbers, every day since you started is written as Morse code, one line per
+7 days ending today: a light day (under 600 words) is a dot, a heavier day a longer dash,
+a day off a gap. Today's mark is red. Nothing in the column moves.
+The menu bar popover shows this week's line too, beside your words a minute (or, before 2
+minutes of talking, today's words). Click it to open Dictation. It isn't there until you've
+dictated this week.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 In **Assistant**, this copies the answer if available. Right-click for **Copy question**.
@@ -317,11 +325,8 @@ request stops, and Morse reopens once it's on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
 
 **Decision model.** Settings → Assistant → **Decision model** answers the checks Morse's rules
-can't settle while it acts: None, OpenAI (using the OpenAI API key saved under Providers), or On
-this Mac, which runs Perplexity's open Decider Flash on your Mac with no key after a one-time
-9.1 GB download (also under Settings → Local models). On this Mac is offered only on a Mac with
-24 GB of memory or more, since the model peaks near 18 GB; its first check after a while loads
-it, which Morse starts as soon as you press the do-it key. It can add a countdown, never take one away; when it refuses, takes over 3 seconds or answers
+can't settle while it acts: None, or OpenAI (using the OpenAI API key saved under Providers).
+It can add a countdown, never take one away; when it refuses, takes over 3 seconds or answers
 badly, the step counts down. With None, a step the rules can't judge (a key like Return or a
 letter outside a text field, a typed return, a point or control without a name Accessibility
 can read) counts down. `just decide-eval` scores the rules and the model on a labelled set
@@ -338,6 +343,9 @@ Dictation and Assistant share one local history of up to 500 entries from the la
 Open **History options** (•••, beside the page title) on either page to turn off saving and keep only this
 session in memory. **Clear all Morse history…** clears both pages, including entries hidden by
 an app filter. These controls only affect Morse’s own history.
+For the numbers beside Dictation, Morse also keeps a small file of daily counts
+(`totals.json`): dates and numbers only, never what you said. It follows the same switch:
+clearing history deletes it, and with saving off the numbers last only until Morse quits.
 Nothing typed into a password field is
 kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
@@ -350,9 +358,8 @@ on this Mac only, or clears it if it was marked as a password too. A newer copy 
 
 It goes online for these, and nothing else:
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup or the assistant
-  still uses Qwen3, which it replaces), the Kokoro voice and the decision model
-  (Perplexity's Decider Flash), each from a fixed version on Hugging Face, checked against
-  hashes built into Morse.
+  still uses Qwen3, which it replaces) and the Kokoro voice, each from a fixed version on
+  Hugging Face, checked against hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - While a request you made with the do-it key runs ([Do it](#do-it)), the assistant's model
   gets what you asked, a picture of the whole display (password managers and Morse's own
@@ -384,10 +391,10 @@ It goes online for these, and nothing else:
   finished, failed or was stopped, on your Mac.
 - The decision model you chose (Settings → Assistant → **Decision model**; None by default):
   while a do-it request runs, when Morse's own rules can't tell whether a step could send,
-  delete or pay, that model gets the step, what it acts on (its role and label, and the
-  window's title) and the same picture of the screen. Nothing about a password manager's or
+  delete or pay, that model gets the step, what it acts on (its role and label, the app's
+  name and the window's title) and the same picture of the screen. Nothing about a password manager's or
   Morse's own windows goes to it, nothing goes otherwise, and with None nothing goes at all.
-  With On this Mac, all of it stays on your Mac. The OpenAI key (saved under Providers) and
+  The OpenAI key (saved under Providers) and
   what you say never reach logs.
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,

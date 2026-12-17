@@ -26,6 +26,10 @@ enum Look {
     static let quiet = color(Tone(0x6C6964), Tone(0xA6A39D), Tone(0x4A4742), Tone(0xD8D5CF))
     /// Slightly stronger contrast against the desktop tint behind a window.
     static let windowHint = color(Tone(0x514F4C), Tone(0xD0CFCC), Tone(0x4A4742), Tone(0xD8D5CF))
+    /// One job: today, on the tape (spec #251). Never for errors.
+    static let now = color(Tone(0xD63F26), Tone(0xFF5A3D))
+    /// The tape's other days: ink, dimmed in dark so the numbers stay crisper than the marks.
+    static let tapeMark = color(Tone(0x21201E), Tone(0xD6D2CA), Tone(0x0E0D0B), Tone(0xFFFFFF))
     static let windowLink = color(Tone(0x233F7B), Tone(0xBDCEFF), Tone(0x223A70), Tone(0xB4C6EE))
     /// Hairlines and edges. Solid with Increase Contrast.
     static let rule = color(Tone(0x21201E, 0.10), Tone(0xF2F1EE, 0.10), Tone(0x4A4742), Tone(0xD8D5CF))
@@ -142,6 +146,27 @@ enum Look {
     static let callout = TypeStyle(.callout, 12)
     static let calloutBold = TypeStyle(.callout, 12, .bold)
     static let caption = TypeStyle(.caption, 10, .semibold)
+
+    /// Insights is set in SF Mono like a printout (spec #251): Home's column on a 12 × 18 grid.
+    enum Print {
+        static let row: CGFloat = 18
+        static let speed = Font.system(size: 48, weight: .semibold, design: .monospaced)
+        static let number = Font.system(size: 24, weight: .medium, design: .monospaced)
+        static let label = Font.system(size: 12, design: .monospaced)
+        static let labelStrong = Font.system(size: 12, weight: .medium, design: .monospaced)
+        /// The tape on half the text grid: a cell is half a character, a line half a row.
+        enum Tape {
+            static let cell: CGFloat = 3.6
+            static let line: CGFloat = row / 2
+            static let thickness: CGFloat = 3
+            /// The companion after this week's line: 2 cells on, 5 cells wide, looking back.
+            static let companionGap = 2
+            static let companionCells = 5
+            /// The menu bar's strip: this week's line in the popover, as the board draws it.
+            static let stripCell: CGFloat = 3
+            static let stripLine: CGFloat = 16
+        }
+    }
 
     // MARK: Space, corners and sizes
 

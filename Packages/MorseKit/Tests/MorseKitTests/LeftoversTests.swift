@@ -1,4 +1,5 @@
 import Foundation
+import MorseDecide
 import MorseModels
 import Testing
 
@@ -48,6 +49,21 @@ import Testing
         }
     }
 
+    @Test("Decider Flash goes once, and only its own folder; a saved On this Mac reads as None")
+    func removesDecider() throws {
+        try withDefaults { defaults in
+            try make(Leftovers.deciderFolder)
+            try make(TextWeights.standard.pinned.folder)
+            #expect(Leftovers.removeDecider(defaults: defaults, store: models) == .init(removed: 1, complete: true))
+            #expect(!exists(Leftovers.deciderFolder) && exists(TextWeights.standard.pinned.folder))
+            try make(Leftovers.deciderFolder)
+            #expect(Leftovers.removeDecider(defaults: defaults, store: models) == .init())
+            #expect(exists(Leftovers.deciderFolder))
+            defaults.set("local", forKey: DecisionModel.key)
+            #expect(DecisionModel.saved(in: defaults) == .off)
+        }
+    }
+
     @Test("Removes the Fish Audio and Exa keys and the Phonon and LocalVQE models, and nothing else")
     func removesOnlyLeftovers() throws {
         let keys = ProviderTestKeys()
@@ -85,6 +101,19 @@ import Testing
             at: models.appendingPathComponent("pocket-tts"), withDestinationURL: elsewhere)
         #expect(Leftovers.remove(keys: ProviderTestKeys(), models: models) == .init(removed: 0, complete: true))
         #expect(FileManager.default.fileExists(atPath: pack.path))
+    }
+
+    @Test("A model store that is itself a symbolic link (a shared library) is left alone")
+    func linkedStore() throws {
+        try withDefaults { defaults in
+            let shared = folder.url.appendingPathComponent("Shared", isDirectory: true)
+            let decider = shared.appendingPathComponent(Leftovers.deciderFolder, isDirectory: true)
+            try FileManager.default.createDirectory(at: decider, withIntermediateDirectories: true)
+            let linked = folder.url.appendingPathComponent("Linked", isDirectory: true)
+            try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: shared)
+            #expect(Leftovers.removeDecider(defaults: defaults, store: linked).removed == 0)
+            #expect(FileManager.default.fileExists(atPath: decider.path))
+        }
     }
 
     @Test("Done once it works; a failure is tried at later launches, at most three")

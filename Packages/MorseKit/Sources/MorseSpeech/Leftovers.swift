@@ -45,9 +45,29 @@ public enum Leftovers {
     public static func removeReplacedText(
         inUse: Bool, defaults: UserDefaults, store: URL = CohereSpeech.store, files: FileManager = .default
     ) -> Outcome {
+        guard !inUse else { return Outcome() }
+        return removeOnce(
+            TextWeights.qwen3.pinned.folder, key: replacedTextKey, defaults: defaults, store: store, files: files)
+    }
+
+    /// Set once Perplexity's Decider Flash, the decision model on this Mac cut on 2026-12-17, is
+    /// gone or was never here. Nothing uses it any more.
+    public static let removedDeciderKey = "deciderRemoved"
+    static let deciderFolder = "pplx-decider-flash-v1.3"
+
+    public static func removeDecider(
+        defaults: UserDefaults, store: URL = CohereSpeech.store, files: FileManager = .default
+    ) -> Outcome {
+        removeOnce(deciderFolder, key: removedDeciderKey, defaults: defaults, store: store, files: files)
+    }
+
+    /// One model folder in `store`, until `key` says it's gone.
+    private static func removeOnce(
+        _ folder: String, key: String, defaults: UserDefaults, store: URL, files: FileManager
+    ) -> Outcome {
         var outcome = Outcome()
-        guard !inUse, !defaults.bool(forKey: replacedTextKey) else { return outcome }
-        let url = store.appendingPathComponent(TextWeights.qwen3.pinned.folder, isDirectory: true)
+        guard !defaults.bool(forKey: key) else { return outcome }
+        let url = store.appendingPathComponent(folder, isDirectory: true)
         if exists(url, below: store, files: files) {
             do {
                 try files.removeItem(at: url)
@@ -56,7 +76,7 @@ public enum Leftovers {
                 outcome.complete = false
             }
         }
-        if outcome.complete { defaults.set(true, forKey: replacedTextKey) }
+        if outcome.complete { defaults.set(true, forKey: key) }
         return outcome
     }
 
@@ -101,15 +121,18 @@ public enum Leftovers {
     }
 
     /// Present, and reached only through real folders: a symbolic link anywhere below
-    /// `models` (pointing at another disk, say) is left alone.
+    /// `models`, or `models` (or the folder it's in) being one, pointing at a model library
+    /// shared with other apps, say, is left alone.
     private static func exists(_ url: URL, below models: URL, files: FileManager) -> Bool {
+        func isFolder(_ path: URL) -> Bool {
+            (try? files.attributesOfItem(atPath: path.path)[.type] as? FileAttributeType) == .typeDirectory
+        }
+        guard isFolder(models.deletingLastPathComponent()), isFolder(models) else { return false }
         let parts = url.pathComponents.dropFirst(models.pathComponents.count)
         var path = models
         for part in parts {
             path.appendPathComponent(part)
-            guard let type = try? files.attributesOfItem(atPath: path.path)[.type] as? FileAttributeType,
-                type == .typeDirectory
-            else { return false }
+            guard isFolder(path) else { return false }
         }
         return !parts.isEmpty
     }
