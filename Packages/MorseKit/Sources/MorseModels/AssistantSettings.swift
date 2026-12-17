@@ -54,8 +54,15 @@ public final class AssistantSettings {
     public private(set) var chatGPTAccount: ChatGPTAccount? {
         didSet { saveChoice(chatGPTID?.uuidString, for: Keys.chatGPTID) }
     }
-    public private(set) var chatGPTIDs: [UUID] {
-        didSet { defaults.set(chatGPTIDs.map(\.uuidString), forKey: Keys.chatGPTIDs) }
+    /// The ChatGPT accounts whose sign-in is still in the Keychain. An account whose item is gone
+    /// (deleted, a reset keychain, preferences copied without it) can't sign in again: its ID
+    /// stays saved, unlisted.
+    public var chatGPTIDs: [UUID] {
+        _ = profileRevision
+        return savedChatGPTIDs.filter { keys.contains(ChatGPTAccounts.account($0)) }
+    }
+    private var savedChatGPTIDs: [UUID] {
+        didSet { defaults.set(savedChatGPTIDs.map(\.uuidString), forKey: Keys.chatGPTIDs) }
     }
     /// API key providers keep their old slots. Each ChatGPT registration gets its own.
     var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
@@ -120,7 +127,7 @@ public final class AssistantSettings {
         let cut = mode.flatMap { AssistantSettings.cutBrains[paused ? String($0.dropFirst("paused.".count)) : $0] }
         cutBrain = cut
         cutBrainPaused = paused && cut != nil
-        chatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
+        savedChatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
         if let id = defaults.string(forKey: Keys.chatGPTID).flatMap(UUID.init(uuidString:)),
             let account = ChatGPTAccounts.savedProfile(id, keys: keys), account.status != .signedOut
         {
@@ -158,7 +165,7 @@ public final class AssistantSettings {
     }
 
     private func remember(_ account: ChatGPTAccount) {
-        if !chatGPTIDs.contains(account.id) { chatGPTIDs.append(account.id) }
+        if !savedChatGPTIDs.contains(account.id) { savedChatGPTIDs.append(account.id) }
     }
 
     private var modelSlot: String? {

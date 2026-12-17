@@ -261,7 +261,9 @@ plan or credits and never falls back to a paid API key. If Morse pauses at a
 limit, Settings says **Usage limit reached**: check **Manage usage** and choose
 **Resume** once you have usage available.
 You can add another workspace with **Add provider…**. Signing out clears that
-account’s tokens from Morse and leaves the ChatGPT app and Codex signed in.
+account’s tokens from Morse and leaves the ChatGPT app and Codex signed in. An account
+whose sign-in is gone from your Keychain drops off the list, and a task that used it asks
+you to choose a model; continue with ChatGPT again or pick another account.
 
 ## Do it
 
