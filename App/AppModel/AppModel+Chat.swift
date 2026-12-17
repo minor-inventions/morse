@@ -16,6 +16,7 @@ extension AppModel {
     }
 
     func openChat() {
+        pruneHistory()
         chatOpen = true
         showPill()
     }
@@ -31,7 +32,6 @@ extension AppModel {
     func clearChat() {
         recent.removeAssistant()
         if keepHistory { saveHistory() }
-        log.info("chat cleared")
         showPill()
     }
 

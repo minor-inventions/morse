@@ -13,18 +13,22 @@ public enum Chat {
         public let day: String?
         public let request: String
         public let steps: [String]
+        public let fullTyping: [Int: String]
+        public let driving: Bool
         /// Nil while it runs.
         public let reply: String?
         /// Under way: its steps show one by one as they happen. Once it ends they fold into
         /// one chip, but for the steps a countdown let through, which stay in sight.
         public let live: Bool
+        private let progress: AgentSession.ChatProgress?
         /// When the reply asks the user to choose: the answers, as buttons under it. Only on
         /// the newest turn, while nothing runs; a click sends the choice as the next request.
         public let choices: [String]
 
         public init(
             id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false,
-            choices: [String] = []
+            progress: AgentSession.ChatProgress? = nil, choices: [String] = [],
+            fullTyping: [Int: String] = [:], driving: Bool = false
         ) {
             self.id = id
             self.day = day
@@ -32,21 +36,88 @@ public enum Chat {
             self.steps = steps
             self.reply = reply
             self.live = live
+            self.progress = progress
             self.choices = choices
+            self.fullTyping = fullTyping
+            self.driving = driving
+        }
+
+        /// Only the newest turn follows the pill. The saved answer can be fuller than its
+        /// one-line ending, especially when a task fails.
+        public func message(during pill: Pill?) -> Message? {
+            if case .assistant(.ended(_, let summary, _)) = pill {
+                let answer = reply ?? summary
+                return Message(text: answer.allSatisfy(\.isWhitespace) ? "Done" : answer, state: .ended)
+            }
+            if let reply { return Message(text: reply, state: .saved) }
+            guard live, case .assistant(let assist) = pill else { return nil }
+            switch assist {
+            case .working(let fallback), .saying(let fallback, _, _):
+                switch progress {
+                case .typing(let step):
+                    return Message(text: step, state: .working, typingIndex: steps.indices.last)
+                case .step(let step): return Message(text: step, state: .working)
+                case .caption(let words): return Message(text: words, state: .saying)
+                case nil: return Message(text: fallback, state: .working)
+                }
+            case .confirming(let target, let remaining, let action):
+                let text = Pill.Assist.countdown(target: target, remaining: remaining, action: action)
+                return Message(text: text, state: .countdown)
+            case .listening, .ended: return nil
+            }
+        }
+
+        /// Don't mark the current step as done just above itself. Keep the safety record
+        /// visible even while the step is going ahead.
+        public func chips(above message: Message?) -> ArraySlice<String> {
+            if live, message?.state == .working, let last = steps.last, progress != nil || last == message?.text,
+                !StepWords.isGoingAhead(last)
+            {
+                return steps.dropLast()
+            }
+            return steps[...]
         }
 
         /// The steps that waited on a countdown and went ahead ("Going ahead: Send").
         public var risky: [String] { steps.filter(StepWords.isGoingAhead) }
     }
 
+    /// One row throughout a request, from the first step to the reply in history.
+    public struct Message: Equatable, Sendable {
+        public enum State: Equatable, Sendable {
+            case working, saying, countdown, ended, saved
+        }
+
+        public let text: String
+        public let state: State
+        public private(set) var typingIndex: Int? = nil
+        public var inProgress: Bool { state == .working || state == .saying }
+    }
+
     /// The request under way, for the chat while it runs.
     public struct Live: Equatable, Sendable {
+        public let id: Int
         public var request: String
         public var steps: [String]
+        public private(set) var fullTyping: [Int: String] = [:]
+        public var driving = false
+        /// The last step or caption, in run order.
+        public var progress: AgentSession.ChatProgress?
 
-        public init(request: String, steps: [String]) {
+        public mutating func record(_ preview: String, progress: AgentSession.ChatProgress?) {
+            if case .typing(let full) = progress {
+                fullTyping[steps.count] = full
+            } else if steps.last == preview {
+                return
+            }
+            steps.append(preview)
+        }
+
+        public init(id: Int, request: String, steps: [String], progress: AgentSession.ChatProgress? = nil) {
+            self.id = id
             self.request = request
             self.steps = steps
+            self.progress = progress
         }
     }
 
@@ -87,11 +158,14 @@ public enum Chat {
             turns.append(
                 Turn(
                     id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
-                    reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }, choices: offered ?? []))
+                    reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }, choices: offered ?? [],
+                    fullTyping: entry.fullTyping ?? [:]))
         }
         if let live {
             turns.append(
-                Turn(id: "live", day: label(for: now), request: live.request, steps: live.steps, reply: nil, live: true)
+                Turn(
+                    id: "\(live.id)", day: label(for: now), request: live.request, steps: live.steps, reply: nil,
+                    live: true, progress: live.progress, fullTyping: live.fullTyping, driving: live.driving)
             )
         }
         return turns

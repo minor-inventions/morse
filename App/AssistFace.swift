@@ -120,25 +120,38 @@ private struct Caption: View {
 
 /// The seconds before a step that could send, delete or pay. The same countdown shows at
 /// what it acts on.
-private struct Countdown: View {
+struct Countdown: View {
     let text: String
     let model: PillPanel.Model
+    var inChat = false
+    @State private var settled = false
 
     var body: some View {
         HStack(spacing: AssistInset.countdownGap) {
             Text(text)
                 .font(Look.bodyMedium, tabular: true)
-                .lineLimit(1)
+                .lineLimit(inChat ? 2 : 1)
                 .truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Look.Space.x6) {
                 Button("Cancel", action: model.cancel).buttonStyle(PillButton(prominent: false))
-                Button("Now", action: model.now).buttonStyle(PillButton(prominent: true))
+                Button("Now", action: model.now)
+                    .buttonStyle(PillButton(prominent: true))
+                    // A click already aimed at a draft must not confirm the action that
+                    // replaced it. Cancel, Esc and the countdown itself never wait.
+                    .disabled(inChat && model.replacingTyping && !settled)
+                    .task {
+                        guard inChat, model.replacingTyping else { return }
+                        do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+                        settled = true
+                    }
             }
             .fixedSize()
         }
-        .padding(.leading, AssistInset.text)
-        .padding(.trailing, Look.Space.x6)
-        .frame(height: 40)
+        .padding(.leading, inChat ? 0 : AssistInset.text)
+        .padding(.trailing, inChat ? 0 : Look.Space.x6)
+        .frame(minHeight: inChat ? nil : 40)
+        .foregroundStyle(Look.capsuleInk)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(text)
         .accessibilityHint("Esc also cancels")

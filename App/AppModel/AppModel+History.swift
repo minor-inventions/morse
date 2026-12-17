@@ -4,11 +4,36 @@ import MorseCore
 /// The last week of what you said, on this Mac, and
 /// click-to-fix.
 extension AppModel {
+    /// The app can stay open for weeks without another request. Only the oldest entry
+    /// needs a wake-up. Pruning changes recent and schedules the next one.
+    func scheduleHistoryExpiry() {
+        historyExpiry?.cancel()
+        guard !AppDefaults.snapshotting, let expiry = recent.nextExpiry else { return }
+        historyExpiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow))) } catch { return }
+            guard let self else { return }
+            pruneHistory()
+            if pill.showsChat { showPill() }
+        }
+    }
+
+    func pruneHistory() {
+        let count = recent.entries.count
+        recent.prune(now: .now)
+        if historyUpdateFailures > 0 {
+            syncHistoryFiles()  // Retry from the current list, preserving newer entries.
+        } else if keepHistory && recent.entries.count < count {
+            saveHistory()
+        }
+    }
+
     /// Clear all Morse history: empties the list and deletes the file.
     func clearHistory() {
-        recent = RecentDictations()
+        recent.removeAll()
+        if chatFollowsRun && doing.showsEnding { doing.dismissEnding() }
+        if pill.showsChat { showPill() }
         totals = DailyTotals()
-        clearHistoryFile()
+        syncHistoryFiles()
     }
 
     /// Writes the list as it is now. A few milliseconds, after the paste.
@@ -16,6 +41,8 @@ extension AppModel {
         do {
             try history.save(recent)
         } catch {
+            // Even an append can evict the oldest entry from the file.
+            historyUpdateFailures += 1
             log.error("couldn't save history: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -45,7 +72,7 @@ extension AppModel {
         }
     }
 
-    func clearHistoryFile() {
+    func syncHistoryFiles() {
         do {
             // A retry may come after another dictation. Keep new entries on disk.
             if keepHistory && !recent.entries.isEmpty {
@@ -59,11 +86,11 @@ extension AppModel {
                 try totalsFile.clear()
             }
             try history.clearOldTimings()
-            historyClearFailures = 0
-            log.info("history cleared")
+            historyUpdateFailures = 0
+            log.info("history files updated")
         } catch {
-            historyClearFailures += 1
-            log.error("couldn't clear history: \(error.localizedDescription, privacy: .public)")
+            historyUpdateFailures += 1
+            log.error("couldn't update history: \(error.localizedDescription, privacy: .public)")
         }
     }
 

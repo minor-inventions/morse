@@ -32,10 +32,19 @@ final class PillPanel {
         /// The assistant's countdown: Cancel, and Now.
         @ObservationIgnored var cancel: () -> Void = {}
         @ObservationIgnored var now: () -> Void = {}
+        @ObservationIgnored var replacingTyping = false
         /// Clicking the idle pill opens the chat, rather than starting dictation.
         var opensChat = false
         /// The chat above the card, oldest first.
         var chat: [Chat.Turn] = []
+        var expansion = Chat.Expansion()
+        var canExpand: Bool {
+            if case .assistant(.confirming) = stage.pill { return false }
+            return chat.last?.driving != true
+        }
+        @ObservationIgnored var typingAreas: [CGRect] = [] {
+            didSet { drawnChanged() }
+        }
         /// The chat shows: the card is open, or a request sent from it runs.
         var showsChat = false
         /// What's written in the card.
@@ -138,11 +147,22 @@ final class PillPanel {
     /// The chat above the card.
     var chat: [Chat.Turn] {
         get { model.chat }
-        set { if model.chat != newValue { model.chat = newValue } }
+        set {
+            guard model.chat != newValue else { return }
+            model.expansion.update(from: model.chat, to: newValue)
+            model.chat = newValue
+        }
     }
     var showsChat: Bool {
         get { model.showsChat }
-        set { if model.showsChat != newValue { model.showsChat = newValue } }
+        set {
+            guard model.showsChat != newValue else { return }
+            model.showsChat = newValue
+            if !newValue {
+                model.typingAreas = []
+                chat = []
+            }
+        }
     }
 
     /// The dictation key, for the mic's tooltip.
@@ -173,8 +193,6 @@ final class PillPanel {
         get { model.key }
         set { if model.key != newValue { model.key = newValue } }
     }
-
-    /// The listening action for VoiceOver.
 
     init() {
         panel = PillWindow(
@@ -251,6 +269,9 @@ final class PillPanel {
         let landed = landNext && pill == .idle
         landNext = false
         guard pill != model.stage.pill else { return }
+        if model.canExpand, case .assistant(.confirming) = pill {
+            model.replacingTyping = model.showsChat && !model.typingAreas.isEmpty && !panel.ignoresMouseEvents
+        }
         let wasListening = model.stage.face == .voice
         if !wasListening && pill.face(hovering: false) == .voice {
             model.levels = model.levels.map { _ in 0 }
@@ -321,6 +342,7 @@ final class PillPanel {
     #if DEBUG
         /// For `MORSE_SNAPSHOTS`: the panel, to capture it.
         var window: NSPanel { panel }
+        func expandForSnapshot(_ step: Chat.StepID?) { model.expansion = Chat.Expansion(open: step) }
         /// For `MORSE_SNAPSHOTS`: draw the hover state, whatever the pointer does.
         func hover(_ on: Bool) {
             hoverOverride = on ? true : nil
@@ -354,13 +376,19 @@ final class PillPanel {
         if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 
-    /// The pill takes the mouse only where it can be clicked: the idle line (to start
-    /// talking), hands-free (to finish), a problem, and the assistant's countdown.
-    /// Everywhere else, clicks pass through.
+    /// Take clicks only on the active pill or the visible part of a cut typing step.
     private func pointerMoved() {
         guard !suspended else { return }
         let area = Pill.clickArea(model.stage.pill, panel: panel.frame, drawn: model.drawn)
-        let over = area?.contains(NSEvent.mouseLocation) ?? false
+        let mouse = NSEvent.mouseLocation
+        var over = area?.contains(mouse) ?? false
+        if model.showsChat, model.canExpand, case .assistant = model.stage.pill {
+            let point = CGPoint(
+                x: mouse.x - panel.frame.midX + ChatCardGlass.width / 2,
+                y: panel.frame.minY + Pill.shadowRoom + CardInset.chatHeight - mouse.y)
+            let viewport = CGRect(x: 0, y: 0, width: ChatCardGlass.width, height: CardInset.chatHeight)
+            if viewport.contains(point), model.typingAreas.contains(where: { $0.contains(point) }) { over = true }
+        }
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
         #if DEBUG
             if hoverOverride != nil { return }

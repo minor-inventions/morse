@@ -9,7 +9,7 @@
 #    signed beta). It prints the one it picked.
 # 2. Installs the tools named (`xcodegen`, `just`) from Homebrew.
 # 3. Downloads the Metal toolchain if that Xcode doesn't have it (MLX needs it), unless
-#    `--no-metal`: a job that compiles nothing (the static checks, signing) skips its ~840 MB.
+#    `--no-metal`: jobs that don't build MLX (the static checks, signing) skip its ~840 MB.
 set -euo pipefail
 
 metal=true

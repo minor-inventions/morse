@@ -1,13 +1,13 @@
 import Foundation
+import MorseCore
 
-/// A step as the user reads it in the pill: never coordinates, and only as much of what's
-/// typed as fits.
+/// The pill uses short previews. The chat can show a complete step.
 public enum StepWords {
     /// The step a countdown let through: kept in sight in the chat after the run.
     public static func goingAhead(_ target: String) -> String { "Going ahead: \(target)" }
     public static func isGoingAhead(_ step: String) -> Bool { step.hasPrefix("Going ahead: ") }
 
-    public static func describe(_ command: AgentCommand, _ observation: Sight?) -> String {
+    public static func describe(_ command: AgentCommand, _ observation: Sight?, preview: Bool = true) -> String {
         switch command {
         case .open(.web(let url)): "Opening \(url.host ?? "the page")"
         case .open(.mail): "Starting an email"
@@ -16,20 +16,20 @@ public enum StepWords {
         case .move: "Pointing"
         case .drag: "Dragging"
         case .scroll: "Scrolling"
-        case .type(let text), .typeInto(_, let text): "Typing “\(short(text))”"
+        case .type(let text), .typeInto(_, let text): "Typing “\(preview ? line(text, true) : text)”"
         case .press(let chord): "Pressing \(chord.written)"
         case .pressControl(let number):
-            observation?.control(number)?.label.map { "Pressing “\(short($0))”" } ?? "Pressing a button"
+            observation?.control(number)?.label.map { "Pressing “\(line($0, preview))”" } ?? "Pressing a button"
         case .focus: "Choosing a field"
         case .wait: "Waiting for the screen"
         case .say(let text), .ask(let text, _): text
-        case .show(let mark): mark.described(observation)
+        case .show(let mark): mark.described(observation, preview: preview)
         case .done: "Done"
         }
     }
 
-    static func short(_ text: String) -> String {
+    static func line(_ text: String, _ preview: Bool) -> String {
         let line = text.replacingOccurrences(of: "\n", with: " ")
-        return line.count <= 32 ? line : String(line.prefix(31)) + "…"
+        return !preview || line.count <= 32 ? line : String(line.prefix(31)) + "…"
     }
 }
