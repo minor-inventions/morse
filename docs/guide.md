@@ -277,8 +277,9 @@ per line: open an app or a web address, click, type, press a key or a numbered c
 scroll, wait, say something, done. Each line runs as soon as it's written; a web address opens
 in a new tab, not over the page you have in front. After a step that changes the screen, Morse
 waits for the screen to settle (at most 1.5 s) and looks again, up to 10 times per request; a
-reply that comes back empty or cut off before anything ran is asked again once more. The planner is the
-assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
+reply that comes back empty or cut off is asked again once more. When the planner sends nothing
+again after steps ran, the request ends as failed ("The planner stopped replying"), never as
+done. The planner is the assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
 key. A local model can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google

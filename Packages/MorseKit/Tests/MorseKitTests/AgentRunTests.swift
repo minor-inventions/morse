@@ -288,7 +288,7 @@ final class Events: Sendable {
         #expect(asked.count == 2 && asked[1].text.contains("your reply had no command"))
     }
 
-    @Test("An empty reply after earlier steps is asked again once, then finishes the run")
+    @Test("An empty reply after earlier steps is asked again once; a second fails the run, never finishes it")
     func emptyLater() async throws {
         let replies = Mutex(["open gmail.com\n", "", ""])
         let planner = ScriptedPlanner { _ in
@@ -300,9 +300,10 @@ final class Events: Sendable {
         }
         let run = AgentRun(
             task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor(), turns: 3)
-        #expect(try await run.run { _ in } == .done(nil))
+        await #expect(throws: AgentError.plannerStopped) { try await run.run { _ in } }
         let asked = planner.asked.withLock { $0 }
         #expect(asked.count == 3 && asked[2].text.contains("your reply was empty"))
+        #expect(AgentError.plannerStopped.description.hasPrefix("The planner stopped replying"))
     }
 
     @Test("An empty reply after steps that were only refused isn't a finish")

@@ -116,9 +116,11 @@ public struct AgentRun: Sendable {
             state.record(.reply) { [turn] in .replyEnded(turn: turn, at: $0) }
             let tally = reply.tally
             // After steps that ran, a reply with no lines means there's nothing left to do; one
-            // with no text at all is the provider failing, so it's asked again once first.
+            // with no text at all is the provider failing, so it's asked again once, and a second
+            // fails the run: an unfinished task never ends as finished.
             if reply.cut == nil, tally.lines == 0, state.performed > 0 {
-                guard tally.text == 0, !reasked else { return .done(nil) }
+                guard tally.text == 0 else { return .done(nil) }
+                guard !reasked else { throw AgentError.plannerStopped }
                 state.remember("(your reply was empty: write done if the task is complete)")
                 reasked = true
                 turn -= 1
