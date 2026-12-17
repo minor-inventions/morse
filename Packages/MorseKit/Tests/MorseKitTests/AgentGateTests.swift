@@ -167,6 +167,21 @@ private func gate(
         #expect(await gate().check(.pressControl(6), on: observation([icon])) == .confirm(rules("#6")))
     }
 
+    @Test("A click under a page's or group's name isn't cleared by it; the rules still read it")
+    func containers() async {
+        let click = AgentCommand.click(PixelPoint(10, 10), button: .left, count: 1)
+        // Chrome's page area under a Send button its tree no longer lists, named after the page.
+        let page = ScreenReader.Hit(role: "AXWebArea", label: "Draft: thanks", window: "Mail", pid: 42, own: false)
+        #expect(
+            await gate(hit: page).check(click, on: observation())
+                == .confirm(Confirmation(target: "this click", source: "rules, with no decision model to ask")))
+        let group = ScreenReader.Hit(role: "AXGroup", label: "Send", window: "Mail", pid: 42, own: false)
+        #expect(
+            await gate(hit: group).check(click, on: observation())
+                == .confirm(Confirmation(target: "this click", source: "rules")))
+        #expect(await gate(RiskModel([1, 0, 0, 0, 0]), hit: page).check(click, on: observation()) == .go)
+    }
+
     @Test("A tab and then a space, or a plain letter outside a text field, can press or fire a shortcut")
     func shortcuts() async {
         let note = AppControl(
