@@ -29,8 +29,7 @@ final class ReadBack: Sendable {
     /// Before a step that acts: a refusal when the text typed last isn't in the field that has
     /// focus. A field still catching up gets one more read, 150 ms later.
     func check(before command: AgentCommand, reading targets: any TargetReader) async throws {
-        guard command.acts, let (pid, text) = typed.withLock({ typed in defer { typed = nil }; return typed })
-        else { return }
+        guard command.acts, let (pid, text) = take() else { return }
         for attempt in 0..<2 {
             guard let value = await targets.text(pid: pid), !Self.holds(value, text) else { return }
             if attempt == 0 { try await Task.sleep(for: .milliseconds(150)) }  // timing-ok: a field catching up
@@ -41,6 +40,14 @@ final class ReadBack: Sendable {
     /// Text with no line break or tab, which act on their own.
     static func plainly(_ text: String) -> Bool {
         !text.contains(where: { $0.isNewline || $0 == "\t" })
+    }
+
+    /// The typing still to check, taken so it's checked once.
+    private func take() -> (pid: Int32, text: String)? {
+        typed.withLock { typed in
+            defer { typed = nil }
+            return typed
+        }
     }
 
     /// Whether `value` holds `text`, with case, runs of spaces and curly quotes set aside:
