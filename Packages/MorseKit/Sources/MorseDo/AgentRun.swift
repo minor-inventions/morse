@@ -207,10 +207,11 @@ public struct AgentRun: Sendable {
         }
 
         /// The gate's check and countdown for a step, when it had them.
-        func marks(_ gate: GateClock, verb: String) {
+        /// Stamped `at` the step's end when it ran, so they never read later than the step.
+        func marks(_ gate: GateClock, verb: String, at: Int? = nil) {
             let (check, countdown) = gate.times
-            if let check { mark(.gate, verb: verb, took: Self.ms(check)) }
-            if let countdown { mark(.countdown, verb: verb, took: Self.ms(countdown)) }
+            if let check { mark(.gate, verb: verb, took: Self.ms(check), at: at) }
+            if let countdown { mark(.countdown, verb: verb, took: Self.ms(countdown), at: at) }
         }
 
         /// Keeps a timing that has no event of its own.
@@ -252,7 +253,7 @@ public struct AgentRun: Sendable {
                     }
                     // Measured before any timing is written, so a slow disk doesn't count.
                     let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
-                    marks(gate, verb: command.verb)
+                    marks(gate, verb: command.verb, at: finished)
                     record(.command, verb: command.verb, took: took, at: finished) {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
