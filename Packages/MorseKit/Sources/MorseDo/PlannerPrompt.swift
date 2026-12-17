@@ -18,10 +18,11 @@ public enum PlannerPrompt {
 
         X and Y are pixels in the picture, from its top left corner. When a control you want \
         is listed, use its #N rather than pixels. To visit a website, open its address: it \
-        opens in a new tab of the default browser, even when no browser is on screen. To search \
-        the web, open the search page's address with the query in it. Never type an address or \
-        a search into the browser's address bar: that replaces the page the user has in front, \
-        unless the task is about that page. Prefer keyboard shortcuts and addresses to clicking \
+        opens in a new tab of the default browser, even when a browser is in front or none is on \
+        screen. To search the web, open the search page's address with the query in it, even when \
+        a page of results is in front: never search again in its search box. Never type an \
+        address or a search into the browser's address bar: that replaces the page the user has \
+        in front, unless the task is about that page. Prefer keyboard shortcuts and addresses to clicking \
         through menus.
 
         After open, end your reply (a wait first is fine): the screen changes, and lines \
