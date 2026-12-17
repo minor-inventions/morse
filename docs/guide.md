@@ -288,9 +288,9 @@ gmail" opens Gmail in your browser; "reply on my way to this message" clicks, ty
 The words show in a capsule at the bottom of the screen as you say them, then each step as
 Morse takes it. A request over 30 seconds is dropped, never carried out cut short. Change the key in **Settings → Shortcuts**.
 
-How it works: when you let go, Morse looks at the screen (a picture of the whole display and
-the controls of the app it works in, numbered: the app in front, or the one it just opened)
-and asks the planner, which writes one command
+How it works: Morse looks at the screen (a picture of the whole display and the controls of
+the app it works in, numbered: the app in front, or the one it just opened) while you talk,
+and when you let go it asks the planner, which writes one command
 per line: open an app or a web address, click, type, press a key or a numbered control,
 scroll, wait, say something, done. Each line runs as soon as it's written. After a step that
 changes the screen, Morse looks again, up to 10 times per request. The planner is the
@@ -357,8 +357,10 @@ It goes online for these, and nothing else:
   windows left out), the names of the app it works in and the app in front, that app's
   controls (their names, values and places; a password field's place only, never its name or
   contents) and the steps taken so far, once per look, only while the request runs. Morse
-  looks only after you let go of the key, never between requests, and sends nothing while a
-  password field is focused, secure typing is on or a password manager is in front.
+  starts its first look when you press the key, so the first step doesn't wait for it, and
+  sends it only once you let go; if no request comes of it, the look is dropped. It never
+  looks between requests, and sends nothing while a password field is focused, secure typing
+  is on or a password manager is in front.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
   account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
@@ -369,9 +371,9 @@ It goes online for these, and nothing else:
   and the window's text, including the selected target, plus the picture if you
   allowed it, go to that provider. Follow-ups include earlier questions
   and answers as text, never earlier screens.
-- With an OpenAI or Anthropic API key, once Morse knows a question is coming (the assistant
-  key), one empty request to that provider's address opens the
-  connection early. It carries no key, question, screen or cookie, and goes even if you
+- Once Morse knows a request is coming (the assistant key with an OpenAI or Anthropic API key,
+  or the do-it key with any planner, your ChatGPT plan included), one empty request to that
+  provider's address opens the connection early. It carries no key, question, screen or cookie, and goes even if you
   then don't ask.
 - `just do`, the developer command for the same agent, sends the same to the planner you
   pick: OpenAI or Anthropic with your API key, or your ChatGPT plan. A dry run clicks and
