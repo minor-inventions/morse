@@ -63,7 +63,7 @@ private func planner(_ replies: [String]) -> ScriptedPlanner {
     func meant() throws {
         #expect(AgentCommand.meant("#39") && AgentCommand.meant("Click #2 now") && AgentCommand.meant("type hi"))
         #expect(!AgentCommand.meant("Sure! Here's the plan:") && !AgentCommand.meant("   ") && !AgentCommand.meant(""))
-        // Every command the grammar reads is a name `meant` knows.
+        // Every name `meant` knows is a command the grammar reads.
         for name in AgentCommand.names {
             do {
                 _ = try AgentCommand.parse(name)
@@ -75,7 +75,8 @@ private func planner(_ replies: [String]) -> ScriptedPlanner {
 
     @Test("A quick command's line reads back as the same command, quotes and backslashes too")
     func quickLine() throws {
-        for target in [OpenTarget.app("Bob's \"Editor\" \\ 2"), .web(try #require(URL(string: "https://example.com/a")))] {
+        let page = try #require(URL(string: "https://example.com/a"))
+        for target in [OpenTarget.app("Bob's \"Editor\" \\ 2"), .web(page)] {
             #expect(try AgentCommand.parse(QuickCommand.line(target)) == .open(target))
         }
     }
