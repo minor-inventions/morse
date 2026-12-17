@@ -13,12 +13,14 @@ struct PillView: View {
 
     var body: some View {
         let card: Bool = if case .chat = model.stage.pill { true } else { false }
+        // Answers take a click only while the card waits for a request, never mid-dictation.
+        let ready: Bool = if case .chat(.ready) = model.stage.pill { true } else { false }
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             VStack(spacing: 0) {
                 if model.showsChat {
                     // The conversation on the card, above the composer (or the run sent from it).
-                    ChatBubbles(turns: model.chat, interactive: card, choose: model.send)
+                    ChatBubbles(turns: model.chat, interactive: card, answering: ready, choose: model.answer)
                         .padding(.bottom, Look.Space.x4)
                         .transition(.cardRise(model.motion))
                 }

@@ -29,6 +29,8 @@ public enum AgentCommand: Sendable, Equatable {
     public static let longestWait = 10_000
     /// The most choices `ask` may offer.
     public static let mostChoices = 4
+    /// The longest choice, in characters: it shows whole on its button.
+    public static let longestChoice = 60
 
     /// Whether it acts on what's on screen: a point, a control or keys. Planned from one
     /// picture, it means nothing once the screen has changed.

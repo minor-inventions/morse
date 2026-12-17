@@ -82,7 +82,8 @@ public enum Chat {
         let kept = history.filter(\.isAssistant).prefix(live == nil ? shown : shown - 1).reversed()
         let newest = history.first(where: \.isAssistant)?.id
         for entry in kept {
-            let offered = live == nil && entry.id == newest && entry.id == choices?.entry ? choices?.answers : nil
+            let current = live == nil && entry.id == newest && entry.id == choices?.entry && answerable(entry, now: now)
+            let offered = current ? choices?.answers : nil
             turns.append(
                 Turn(
                     id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
@@ -94,6 +95,12 @@ public enum Chat {
             )
         }
         return turns
+    }
+
+    /// Whether a question's answers may still be clicked: while an answer would go as a
+    /// follow-up, with the question. Past `followUpWindow` the planner would get the answer alone.
+    public static func answerable(_ asked: RecentDictations.Entry, now: Date) -> Bool {
+        now.timeIntervalSince(asked.date) <= followUpWindow
     }
 
     static func label(_ day: Date, now: Date, calendar: Calendar) -> String {

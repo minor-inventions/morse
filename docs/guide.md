@@ -292,7 +292,7 @@ Return, or dictate into the card (its mic, or ⌥Space), and Morse carries it ou
 one. Esc or a click elsewhere closes the card; right-click it to clear the chat. In the pill a
 failure is one short line; the chat has the whole of it. When Morse needs you to choose (two
 people named Priya, say), it asks, and the card shows the answers it found as buttons under the
-question: click one, or type or say your answer. A request within 10 minutes of the last one is a
+question: click one (they stay for 10 minutes, like a follow-up), or type or say your answer. A request within 10 minutes of the last one is a
 follow-up ("now send it"): see Privacy for what goes with it. Change the key in **Settings → Shortcuts**.
 
 How it works: Morse looks at the screen (a picture of the whole display and the controls of

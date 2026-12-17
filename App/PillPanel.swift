@@ -43,6 +43,8 @@ final class PillPanel {
         /// The dictation key, named in the mic's tooltip.
         var dictationKey = ""
         @ObservationIgnored var send: (String) -> Void = { _ in }
+        /// One of a question's answers, clicked.
+        @ObservationIgnored var answer: (String) -> Void = { _ in }
         @ObservationIgnored var close: () -> Void = {}
         @ObservationIgnored var clearChat: () -> Void = {}
         /// The card's mic: dictation into the card, hands-free.
@@ -112,6 +114,10 @@ final class PillPanel {
     var onSend: (String) -> Void {
         get { model.send }
         set { model.send = newValue }
+    }
+    var onAnswer: (String) -> Void {
+        get { model.answer }
+        set { model.answer = newValue }
     }
     var onClose: () -> Void {
         get { model.close }

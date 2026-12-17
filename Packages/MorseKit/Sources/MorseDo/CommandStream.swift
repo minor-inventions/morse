@@ -11,8 +11,8 @@ public enum PlannedLine: Sendable, Equatable {
 ///
 /// Text after the last newline waits: `finish()` reads it only once the provider said the
 /// reply ended. A reply cut off mid-line never runs its last, half-written line.
-/// Blank lines and Markdown code fences are skipped; `done` ends the reply, and whatever
-/// follows it is ignored.
+/// Blank lines and Markdown code fences are skipped; `done` and `ask` end the reply, and
+/// whatever follows them is ignored.
 public struct CommandStream: Sendable {
     private var pending = ""
     public private(set) var isDone = false
@@ -46,7 +46,11 @@ public struct CommandStream: Sendable {
         guard !line.isEmpty, !line.hasPrefix("```") else { return nil }
         do {
             let command = try AgentCommand.parse(line)
-            if case .done = command { isDone = true }
+            // `done` and `ask` end the reply: nothing after them is read.
+            switch command {
+            case .done, .ask: isDone = true
+            default: break
+            }
             return .command(command, line: line)
         } catch {
             return .unreadable(line: line, error)

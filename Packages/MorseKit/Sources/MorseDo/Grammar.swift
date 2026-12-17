@@ -70,15 +70,7 @@ extension AgentCommand {
         case "say": command = try .say(arguments.quoted("say"))
         case "ask":
             let question = try arguments.quoted("ask")
-            var choices: [String] = []
-            while let choice = arguments.optionalQuoted() { choices.append(choice) }
-            guard choices.count <= AgentCommand.mostChoices else {
-                throw LineError("ask offers at most \(AgentCommand.mostChoices) choices")
-            }
-            guard !question.isEmpty, choices.allSatisfy({ !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else {
-                throw LineError("ask needs a question, and each choice needs words")
-            }
-            command = .ask(question, choices: choices)
+            command = try Self.ask(question: question, &arguments)
         case "done":
             // `done` ends the run and posts nothing, so stray text after it (a model's trailing
             // token) doesn't keep a finished task from finishing. Only a quoted summary is kept.
@@ -92,6 +84,25 @@ extension AgentCommand {
         }
         guard arguments.isEmpty else { throw LineError("too many arguments") }
         return command
+    }
+
+    /// `ask "question" ["choice"…]`. A choice is sent as the user's next request when clicked,
+    /// so it must show whole on its button: one short line, no two alike.
+    private static func ask(question: String, _ arguments: inout Arguments) throws(LineError) -> AgentCommand {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty else { throw LineError("ask needs a question") }
+        var choices: [String] = []
+        while let written = arguments.optionalQuoted() {
+            let choice = written.trimmingCharacters(in: .whitespaces)
+            guard !choice.isEmpty, !choice.contains(where: \.isNewline), choice.count <= AgentCommand.longestChoice
+            else { throw LineError("each choice is one line of at most \(AgentCommand.longestChoice) characters") }
+            guard !choices.contains(choice) else { throw LineError("each choice is different") }
+            choices.append(choice)
+        }
+        guard choices.count <= AgentCommand.mostChoices else {
+            throw LineError("ask offers at most \(AgentCommand.mostChoices) choices")
+        }
+        return .ask(question, choices: choices)
     }
 
     /// Whether a line that couldn't be read was meant as a step: it starts with a command's name

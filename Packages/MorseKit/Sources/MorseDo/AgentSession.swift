@@ -147,7 +147,9 @@ public final class AgentSession {
                     case .observed(let seen, _, _, _): observation = seen
                     case .ran(let command, _, _, _):
                         if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
+                        // `done` and `ask` end the run: their words are its reply, not a step.
                         if case .done = command { continue }
+                        if case .ask = command { continue }
                         // A step that ran before the countdown, read late, never covers it.
                         if case .confirming = phase { continue }
                         phase = .acting(StepWords.describe(command, observation))

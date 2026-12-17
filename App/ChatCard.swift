@@ -10,8 +10,10 @@ import SwiftUI
 /// top edge.
 struct ChatBubbles: View {
     let turns: [Chat.Turn]
-    /// The card is open: a folded run's chip opens on click, and a question's answers show.
+    /// The card is open: a folded run's chip opens on click.
     let interactive: Bool
+    /// The card waits for a request: a question's answers show, to click.
+    let answering: Bool
     /// An answer clicked: sent as the next request, as if typed.
     let choose: (String) -> Void
     @State private var unfolded: Set<String> = []
@@ -21,7 +23,7 @@ struct ChatBubbles: View {
             VStack(spacing: Look.Space.x24) {
                 ForEach(turns, id: \.id) { turn in
                     TurnView(
-                        turn: turn, unfolded: unfolded.contains(turn.id), answers: interactive ? turn.choices : [],
+                        turn: turn, unfolded: unfolded.contains(turn.id), answers: answering ? turn.choices : [],
                         choose: choose
                     ) {
                         if unfolded.contains(turn.id) { unfolded.remove(turn.id) } else { unfolded.insert(turn.id) }
@@ -119,8 +121,9 @@ private struct Chip: View {
     }
 }
 
-/// A question's answers, one button each, in a row that wraps: neutral like the composer's
-/// field, no accent color. A click sends the answer as the next request.
+/// A question's answers, one button each, in a row (a column when they don't fit): neutral like
+/// the composer's field, no accent color. Each shows whole, as it's sent: a click sends it as the
+/// next request.
 private struct Answers: View {
     let answers: [String]
     let choose: (String) -> Void
@@ -140,7 +143,8 @@ private struct Answers: View {
                 Text(answer)
                     .font(Look.reading)
                     .foregroundStyle(Look.capsuleInk)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Look.Space.x12)
                     .padding(.vertical, Look.Space.x6)
                     .background(Color.white.opacity(0.08), in: Capsule())

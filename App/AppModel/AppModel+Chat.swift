@@ -36,12 +36,25 @@ extension AppModel {
     }
 
     /// Return in the card: the request goes to the assistant, and the card closes so the
-    /// keyboard is the app's again.
-    func sendChat(_ text: String) {
+    /// keyboard is the app's again. Not while a take is under way: the card stays, so a
+    /// dictation still lands in it.
+    func sendChat(_ text: String, answering: Bool = false) {
+        guard doing.takesRequests else { return }
         closeChat()
         pill.clearDraft()
         chatFollowsRun = true
-        doing.send(text)
+        doing.send(text, answering: answering)
         showPill()
+    }
+
+    /// One of the answers to Morse's last question, clicked: sent as that answer (with the
+    /// conversation, never as a quick command like "open gmail"), while the question is still
+    /// within a follow-up's reach. After that the buttons are gone and a click does nothing.
+    func answerChat(_ text: String) {
+        guard let choices = doing.choices, choices.answers.contains(text),
+            let asked = recent.entries.first(where: { $0.id == choices.entry }),
+            Chat.answerable(asked, now: .now)
+        else { return showPill() }
+        sendChat(text, answering: true)
     }
 }
