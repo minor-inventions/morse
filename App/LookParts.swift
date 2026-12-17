@@ -325,6 +325,7 @@ struct KeySurface: ViewModifier {
 struct MorseButtonStyle: ButtonStyle {
     let primary: Bool
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.pixelLength) private var pixel
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -334,7 +335,7 @@ struct MorseButtonStyle: ButtonStyle {
             .padding(.vertical, Look.Space.x6)
             .background(primary ? Look.accent : Look.hover, in: Capsule())
             .overlay {
-                if !primary { Capsule().strokeBorder(Look.rule).allowsHitTesting(false) }
+                if !primary { Capsule().strokeBorder(Look.rule, lineWidth: pixel).allowsHitTesting(false) }
             }
             .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Capsule())
