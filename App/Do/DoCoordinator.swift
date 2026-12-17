@@ -153,7 +153,7 @@ final class DoCoordinator {
             return "Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings."
         }
         drive = AppDefaults.shared.bool(forKey: Self.driveKey)
-        if !drive, !CuaHelper.bundled.verified {
+        if !drive, !CuaHelper.bundledVerified {
             return "Background mode needs Morse's Cua Driver helper: turn on Drive mode instead."
         }
         guard AXIsProcessTrusted() else {
