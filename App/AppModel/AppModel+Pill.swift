@@ -32,7 +32,8 @@ extension AppModel {
         if chatFollowsRun, !doing.visible { chatFollowsRun = false }
         pill.showsChat = chatOpen || chatFollowsRun
         if pill.showsChat {
-            pill.chat = Chat.turns(history: recent.entries, live: chatFollowsRun ? doing.live : nil)
+            pill.chat = Chat.turns(
+                history: recent.entries, live: chatFollowsRun ? doing.live : nil, choices: doing.choices)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
         pill.show(SharedPill.shown(dictation: dictation, session: doing.shown, chatOpen: chatOpen))

@@ -133,6 +133,9 @@ public struct MacExecutor: CommandExecutor {
             show(pointing)
             if case .control(let number) = mark.target { return "\(pointing.effect) #\(number)" }
             return "\(pointing.effect) a spot"
+        case .ask(let question, _):
+            say(question)
+            return "asked"
         case .done(let summary):
             if let summary { say(summary) }
             return "finished"

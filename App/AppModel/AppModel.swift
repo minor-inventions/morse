@@ -224,6 +224,7 @@ final class AppModel {
         Task { await prepare() }
         pill.onClick = { [weak self] in self?.pillClicked() }
         pill.onSend = { [weak self] text in self?.sendChat(text) }
+        pill.onAnswer = { [weak self] text in self?.answerChat(text) }
         pill.onClose = { [weak self] in self?.closeChat() }
         pill.onClearChat = { [weak self] in self?.clearChat() }
         pill.onDictate = { [weak self] in self?.handle(.click) }

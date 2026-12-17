@@ -22,17 +22,24 @@ public enum AgentCommand: Sendable, Equatable {
     case say(String)
     /// Guide mode: a mark on screen showing the user where, with no input posted.
     case show(GuideMark)
+    /// A question only the user can answer, with the choices to offer as buttons (none for an
+    /// open question). Like `done`, it ends the run: the answer comes as the next request.
+    case ask(String, choices: [String])
     case done(String?)
 
     /// The longest `wait` a line may ask for.
     public static let longestWait = 10_000
+    /// The most choices `ask` may offer.
+    public static let mostChoices = 4
+    /// The longest choice, in characters: it shows whole on its button.
+    public static let longestChoice = 60
 
     /// Whether it acts on what's on screen: a point, a control or keys. Planned from one
     /// picture, it means nothing once the screen has changed.
     public var acts: Bool {
         switch self {
         case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
-        case .open, .wait, .say, .show, .done: false
+        case .open, .wait, .say, .show, .ask, .done: false
         }
     }
 
@@ -58,6 +65,7 @@ public enum AgentCommand: Sendable, Equatable {
         case .wait: "wait"
         case .say: "say"
         case .show: "show"
+        case .ask: "ask"
         case .done: "done"
         }
     }
