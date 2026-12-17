@@ -24,11 +24,12 @@ struct PillView: View {
                         .padding(.bottom, Look.Space.x4)
                         .transition(.opacity.animation(model.motion.content.animation))
                 }
-                capsule
+                // On the glass card, a run's own pill sits inside the card, off its bottom edge.
+                capsule.padding(.bottom, onCard && !card ? Look.Space.x12 : 0)
             }
             .background(alignment: .bottom) {
                 // `ChatLook.card`: one glass card holds the conversation and the composer.
-                if model.showsChat, ChatLook.current == .card, !solid {
+                if onCard {
                     ChatCardGlass().transition(.opacity.animation(model.motion.content.animation))
                 }
             }
@@ -42,6 +43,9 @@ struct PillView: View {
             if card { Color.clear.contentShape(Rectangle()).onTapGesture(perform: model.close) }
         }
     }
+
+    /// `ChatLook.card` with the chat up: one glass card behind it and the pill.
+    private var onCard: Bool { model.showsChat && ChatLook.current == .card && !solid }
 
     private var capsule: some View {
         let stage = model.stage
