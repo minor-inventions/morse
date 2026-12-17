@@ -18,7 +18,7 @@ struct HomeView: View {
     @State private var position = ScrollPosition()
     private let scope = HistorySearch.Scope.dictations
     @State private var copyRevision = 0
-    @State private var showingClearFailure = false
+    @State private var showingHistoryFailure = false
     @State private var confirmingClear = false
     @State private var confirmingStopKeeping = false
     @State private var hasOwnWords = true
@@ -121,14 +121,14 @@ struct HomeView: View {
             state.copied = nil
         }
         .onDisappear { state.copied = nil }
-        .onChange(of: model.historyClearFailures, initial: true) { _, failures in
-            showingClearFailure = failures > 0
+        .onChange(of: model.historyUpdateFailures, initial: true) { _, failures in
+            showingHistoryFailure = failures > 0
         }
-        .alert("Morse couldn’t clear the history files", isPresented: $showingClearFailure) {
-            Button("Retry") { model.clearHistoryFile() }
+        .alert("Morse couldn’t update local history", isPresented: $showingHistoryFailure) {
+            Button("Retry") { model.syncHistoryFiles() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Some history may still be on this Mac.")
+            Text("Recent changes may be missing or old entries may still be on this Mac.")
         }
         #if DEBUG
             .task {
@@ -199,7 +199,7 @@ struct HomeView: View {
     }
 
     private var historyControls: some View {
-        let canClear = !model.recent.entries.isEmpty || model.historyClearFailures > 0
+        let canClear = !model.recent.entries.isEmpty || model.historyUpdateFailures > 0
         let rows =
             [PickList.Row.choice(id: "keep", name: "Keep history for 7 days")]
             + (canClear ? [.action(id: "clear", name: "Clear all Morse history…")] : [])

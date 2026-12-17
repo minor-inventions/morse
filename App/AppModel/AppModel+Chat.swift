@@ -31,7 +31,7 @@ extension AppModel {
     /// The card's Clear: the chat goes, from memory and from the history file; dictations stay.
     func clearChat() {
         recent.removeAssistant()
-        if keepHistory { saveHistory(removing: true) }
+        if keepHistory { saveHistory() }
         showPill()
     }
 

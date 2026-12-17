@@ -20,10 +20,10 @@ extension AppModel {
     func pruneHistory() {
         let count = recent.entries.count
         recent.prune(now: .now)
-        if historyClearFailures > 0 {
-            clearHistoryFile()  // Retry from the current list, preserving newer entries.
+        if historyUpdateFailures > 0 {
+            syncHistoryFiles()  // Retry from the current list, preserving newer entries.
         } else if keepHistory && recent.entries.count < count {
-            saveHistory(removing: true)
+            saveHistory()
         }
     }
 
@@ -33,15 +33,16 @@ extension AppModel {
         if chatFollowsRun && doing.showsEnding { doing.dismissEnding() }
         if pill.showsChat { showPill() }
         totals = DailyTotals()
-        clearHistoryFile()
+        syncHistoryFiles()
     }
 
     /// Writes the list as it is now. A few milliseconds, after the paste.
-    func saveHistory(removing: Bool = false) {
+    func saveHistory() {
         do {
             try history.save(recent)
         } catch {
-            if removing { historyClearFailures += 1 }
+            // Even an append can evict the oldest entry from the file.
+            historyUpdateFailures += 1
             log.error("couldn't save history: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -71,7 +72,7 @@ extension AppModel {
         }
     }
 
-    func clearHistoryFile() {
+    func syncHistoryFiles() {
         do {
             // A retry may come after another dictation. Keep new entries on disk.
             if keepHistory && !recent.entries.isEmpty {
@@ -85,11 +86,11 @@ extension AppModel {
                 try totalsFile.clear()
             }
             try history.clearOldTimings()
-            historyClearFailures = 0
-            log.info("history cleared")
+            historyUpdateFailures = 0
+            log.info("history files updated")
         } catch {
-            historyClearFailures += 1
-            log.error("couldn't clear history: \(error.localizedDescription, privacy: .public)")
+            historyUpdateFailures += 1
+            log.error("couldn't update history: \(error.localizedDescription, privacy: .public)")
         }
     }
 

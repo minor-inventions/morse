@@ -85,6 +85,41 @@ struct HistoryFileTests {
         #expect(file.load(now: nine + RecentDictations.maxAge + 1).entries.map(\.text) == ["Keep this"])
     }
 
+    @Test("Retrying a failed 501st write removes the evicted draft and preserves all newer entries")
+    func retryEviction() throws {
+        var recent = RecentDictations()
+        recent.add("Reply", app: "Mail", at: nine, steps: ["Typing “A…”"], fullTyping: [0: "Typing “A private tail”"])
+        for i in 1..<RecentDictations.limit { recent.add("Note", app: "Notes", at: nine + Double(i)) }
+        let now = nine + Double(RecentDictations.limit)
+        try file.save(recent, now: now)
+        recent.add("Newest", app: "Notes", at: now)
+        try expectWriteFailure {
+            try file.save(recent, now: now)
+        }
+        #expect(try String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
+        try file.save(recent, now: now)
+        #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
+        #expect(file.load(now: now).entries == recent.entries)
+    }
+
+    @Test("After a failed deletion a fresh history file can clear the draft without loading it")
+    func retryDisabled() throws {
+        var recent = RecentDictations()
+        recent.add("Reply", app: "Mail", at: nine, steps: ["Typing “A…”"], fullTyping: [0: "Typing “A private tail”"])
+        try file.save(recent, now: nine)
+        try expectWriteFailure { try file.clear() }
+        #expect(try String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
+        try HistoryFile(url: file.url).clear()
+        #expect(!FileManager.default.fileExists(atPath: file.url.path))
+    }
+
+    private func expectWriteFailure(_ write: () throws -> Void) throws {
+        let path = file.url.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path) }
+        #expect(throws: (any Error).self) { try write() }
+    }
+
     @Test("Clearing takes the old turn timings beside history; none there is fine, a failure says so")
     func oldTimings() throws {
         try file.clearOldTimings()
@@ -92,10 +127,7 @@ struct HistoryFileTests {
         let timings = morse.appendingPathComponent("turns.jsonl")
         try FileManager.default.createDirectory(at: morse, withIntermediateDirectories: true)
         try Data("{}".utf8).write(to: timings)
-        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: morse.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: morse.path) }
-        #expect(throws: (any Error).self) { try file.clearOldTimings() }
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: morse.path)
+        try expectWriteFailure { try file.clearOldTimings() }
         try file.clearOldTimings()
         #expect(!FileManager.default.fileExists(atPath: timings.path))
     }

@@ -57,7 +57,7 @@ final class AppModel {
     @ObservationIgnored var removingLeftovers = false
     var status = "Getting ready…"
     /// Dictation and the popover share a week of history, read back at launch.
-    var historyClearFailures = 0
+    var historyUpdateFailures = 0
     @ObservationIgnored var historyExpiry: Task<Void, Never>?
     var recent = RecentDictations() {
         didSet { scheduleHistoryExpiry() }
@@ -95,7 +95,7 @@ final class AppModel {
                 saveHistory()
                 saveTotals()
             } else {
-                clearHistoryFile()
+                syncHistoryFiles()
             }
         }
     }
@@ -212,8 +212,11 @@ final class AppModel {
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
         if keepHistory {
-            recent = history.load { historyClearFailures += 1 }
+            recent = history.load { historyUpdateFailures += 1 }
             loadTotals()
+        } else if !testing {
+            // The switch survives a failed deletion. Retry without reading any history.
+            syncHistoryFiles()
         }
         scheduleHistoryExpiry()
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
