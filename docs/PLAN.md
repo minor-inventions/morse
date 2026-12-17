@@ -133,7 +133,7 @@ Every thinking part is a slot behind one small interface, picked by the user per
 | Slot | Local (no key) | Cloud options (user's own key) |
 |---|---|---|
 | Speech to text | Parakeet (FluidAudio), Cohere Nano (MLX), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
-| Language model, per job: cleanup, answers, agent | Apple Intelligence, downloaded Gemma 4 E2B or a local server | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
+| Language model, per job: cleanup, agent | Cleanup: Apple Intelligence, downloaded Gemma 4 E2B or a local server. Agent: none yet | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
 | Text to speech | Kokoro, Apple voices | ElevenLabs, Cartesia, OpenAI |
 | Vision / computer use | Same as the language model | Same |
 
