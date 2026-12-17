@@ -303,6 +303,11 @@ public struct GatedExecutor: CommandExecutor {
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         if case .search(let words) = command, inner.isLive { return try await search(words) }
         let clock = ContinuousClock()
+        // An empty address bar that already had focus can't show that ⌘T opened a tab.
+        var fresh = true
+        if SearchTab.isNewTab(command), let pid = observation.pid {
+            fresh = await gate.targets.addressBar(pid: pid) != ""
+        }
         let checking = clock.now
         let verdict = await judged(command, on: observation)
         GateClock.current?.checked(clock.now - checking)
@@ -316,7 +321,7 @@ public struct GatedExecutor: CommandExecutor {
             // Stopped while the gate or the countdown waited: nothing is posted.
             try Task.checkCancellation()
             let effect = try await inner.perform(command, on: observation)
-            searchTab.ran(command, pid: observation.pid)
+            searchTab.ran(command, pid: observation.pid, fresh: fresh)
             return effect
         } catch {
             searchTab.reset()

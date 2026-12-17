@@ -335,19 +335,9 @@ public struct AgentRun: Sendable {
                     remember(text + " (held back: \(reason); look at the new picture first)")
                     return .lookAgain
                 }
-                let starting = clock.now
-                // The gate, when there is one, says how long it and its countdown held the step.
                 let gate = GateClock()
                 do {
-                    let effect = try await GateClock.$current.withValue(gate) {
-                        try await run.executor.perform(command, on: observation)
-                    }
-                    // Measured before any timing is written, so a slow disk doesn't count.
-                    let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
-                    marks(gate, verb: command.verb, at: finished)
-                    record(.command, verb: command.verb, took: took, at: finished) {
-                        .ran(command, line: text, effect: effect, at: $0)
-                    }
+                    try await perform(command, line: text, on: observation, gate: gate)
                     remember(run.executor.isLive ? text : text + " (dry run: not performed)")
                     if run.executor.isLive { await run.follow(command) }
                 } catch let refusal as StepRefusal {
@@ -374,11 +364,8 @@ public struct AgentRun: Sendable {
         /// way ends the run, since the planner could repeat what already went in.
         mutating func quick(_ command: AgentCommand) async throws -> Bool {
             let text = QuickCommand.line(command)
-            let starting = clock.now
             do {
-                let effect = try await run.executor.perform(command, on: Sight(app: nil))
-                let took = Self.ms(clock.now - starting)
-                record(.command, verb: command.verb, took: took) { .ran(command, line: text, effect: effect, at: $0) }
+                try await perform(command, line: text, on: Sight(app: nil), gate: GateClock())
             } catch let refusal as StepRefusal {
                 guard case .search = command else { return false }
                 record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
@@ -387,6 +374,21 @@ public struct AgentRun: Sendable {
             performed += 1
             if run.executor.isLive { await run.follow(command) }
             return true
+        }
+
+        /// Runs `command` and records it, its time apart from the gate's: `gate`, when there is
+        /// one, says how long its check and countdown held the step.
+        func perform(_ command: AgentCommand, line text: String, on observation: Sight, gate: GateClock) async throws {
+            let starting = clock.now
+            let effect = try await GateClock.$current.withValue(gate) {
+                try await run.executor.perform(command, on: observation)
+            }
+            // Measured before any timing is written, so a slow disk doesn't count.
+            let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
+            marks(gate, verb: command.verb, at: finished)
+            record(.command, verb: command.verb, took: took, at: finished) {
+                .ran(command, line: text, effect: effect, at: $0)
+            }
         }
 
         mutating func remember(_ step: String) {

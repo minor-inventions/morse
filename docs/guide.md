@@ -354,10 +354,11 @@ badly, the step counts down. With None, a step the rules can't judge (a key like
 letter outside a text field, a typed return, a point or control without a name of its own
 Accessibility can read, not just a page's, group's, list's or row's around it) counts down.
 One exception in the rules: the Return that runs a web search goes ahead when Morse opened
-that tab itself with ⌘T in the same request, typed only the search words since (none that
-could be read as an address, like `example.com`), and the default browser's address bar still
-has focus and holds just those words; anything else counts down as usual. Morse types the
-words only once the new tab's empty address bar has focus.
+that tab itself with ⌘T in the same request (when an empty address bar didn't already have
+focus), typed only the search words since (two or more words of letters and numbers, nothing
+that could be read as an address, like `example.com` or `localhost`), and the default
+browser's address bar still has focus and holds just those words; anything else counts down
+as usual. Morse types the words only once the new tab's empty address bar has focus.
 `just decide-eval` scores the rules and the model on a labelled set (`evals/decisions/`).
 
 ## Privacy

@@ -137,7 +137,13 @@ extension ScreenReader {
             node = element(current, kAXParentAttribute).map({ quick($0) })
         }
         guard inBar(roles) else { return nil }
-        return string(focused, kAXValueAttribute) ?? ""
+        // Untrimmed, and empty only when the field says it holds nothing: unreadable is nil.
+        var value: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(focused, kAXValueAttribute as CFString, &value) {
+        case .success: return value as? String
+        case .noValue: return ""
+        default: return nil
+        }
     }
 
     /// How far above the focused field its window may be.

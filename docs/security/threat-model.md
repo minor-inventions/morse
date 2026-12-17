@@ -576,8 +576,10 @@ picked, and speaks the streamed answer.
   countdown: one that doesn't answer adds it too, and with no decision model a step the rules
   can't clear (keys, a typed return, a point they can't read) counts down. The one exception
   (`SearchTab.swift`): the Return of a web search goes ahead only when Morse pressed ⌘T in
-  that app earlier in the request, typed nothing but the search words since (no line break,
-  nothing with `.`, `:` or `/` an address bar could take for an address), and Accessibility
+  that app earlier in the request with no empty address bar already focused there, typed
+  nothing but the search words since (two or more words of letters, numbers and plain marks:
+  no line break, no dot of any script, colon or slash, nothing an address bar could take for
+  an address), and Accessibility
   shows the default browser's focused field in its window's toolbar (not in a web area or a
   sheet) holding just those words. A search types nothing until the new tab's address bar is
   focused and empty, and an instant search that's refused ends the request. Esc twice stops any

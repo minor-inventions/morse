@@ -150,6 +150,7 @@ public final class GateClock: Sendable {
         return (check ?? .zero) + (countdown ?? .zero)
     }
 
-    func checked(_ took: Duration) { measured.withLock { $0.check = took } }
-    func waited(_ took: Duration) { measured.withLock { $0.countdown = took } }
+    /// Added up: a search's steps each go through the gate.
+    func checked(_ took: Duration) { measured.withLock { $0.check = ($0.check ?? .zero) + took } }
+    func waited(_ took: Duration) { measured.withLock { $0.countdown = ($0.countdown ?? .zero) + took } }
 }

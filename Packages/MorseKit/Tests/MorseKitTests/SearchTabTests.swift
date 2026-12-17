@@ -16,9 +16,10 @@ private final class Browser: Sendable {
     /// What the bar's autocomplete adds to typed words.
     let completes: String
 
-    init(focuses: Bool = true, completes: String = "") {
+    init(focuses: Bool = true, completes: String = "", bar: String? = nil) {
         self.focuses = focuses
         self.completes = completes
+        self.bar.withLock { $0 = bar }
     }
 }
 
@@ -131,20 +132,29 @@ private let newTab = AgentCommand.press(KeyChord([.command], "t"))
         let executor = gated(steps, countdowns)
         await #expect(throws: StepRefusal.self) { try await executor.perform(.search("pizza"), on: Sight(app: nil)) }
         #expect(steps.done.withLock { $0 } == ["press cmd+t @7"])
-        for step in [newTab, .type("pizza"), enter] { _ = try await executor.perform(step, on: chrome) }
+        for step in [newTab, .type("best pizza"), enter] { _ = try await executor.perform(step, on: chrome) }
         #expect(countdowns.count == 1)
     }
 
     @Test("When the address bar holds more than the words, such as an autocompleted address, the Return counts down")
     func completed() async throws {
         let countdowns = Countdowns()
-        _ = try await gated(Steps(Browser(completes: ".com")), countdowns).perform(.search("pizza"), on: chrome)
+        _ = try await gated(Steps(Browser(completes: ".com")), countdowns).perform(.search("best pizza"), on: chrome)
         #expect(countdowns.count == 1)
     }
 
-    @Test("Words that could be an address keep the countdown")
+    @Test("When an empty address bar had focus before ⌘T, nothing shows the tab is new: the Return counts down")
+    func notNew() async throws {
+        let steps = Steps(Browser(bar: ""))
+        let countdowns = Countdowns()
+        _ = try await gated(steps, countdowns).perform(.search("best pizza"), on: chrome)
+        #expect(steps.done.withLock { $0 }.count == 3)
+        #expect(countdowns.count == 1)
+    }
+
+    @Test("Words that could be an address, or one word, keep the countdown")
     func addressLike() async throws {
-        for words in ["example.com", "localhost:3000", "a/b"] {
+        for words in ["example.com", "localhost:3000", "a/b", "example\u{3002}com", "example\u{FF0E}com", "localhost"] {
             let countdowns = Countdowns()
             _ = try await gated(Steps(), countdowns).perform(.search(words), on: chrome)
             #expect(countdowns.count == 1, "\(words)")
@@ -154,8 +164,9 @@ private let newTab = AgentCommand.press(KeyChord([.command], "t"))
     @Test("Anything but the search words since ⌘T, and the Return counts down")
     func notJustWords() async throws {
         for between: [AgentCommand] in [
-            [.type("pizza\t")], [.type("pizza"), .type(" near me")], [.type("pizza"), .press(KeyChord([], "down"))],
-            [.press(KeyChord([], "down")), .type("pizza")], [],
+            [.type("best pizza\t")], [.type("best pizza"), .type(" near me")],
+            [.type("best pizza"), .press(KeyChord([], "down"))],
+            [.press(KeyChord([], "down")), .type("best pizza")], [],
         ] {
             let countdowns = Countdowns()
             let executor = gated(Steps(), countdowns)
@@ -165,7 +176,7 @@ private let newTab = AgentCommand.press(KeyChord([.command], "t"))
         // A line separator types a return: that step counts down itself, then the Return does too.
         let countdowns = Countdowns()
         let executor = gated(Steps(), countdowns)
-        for step in [newTab, .type("pizza\u{2028}"), enter] { _ = try await executor.perform(step, on: chrome) }
+        for step in [newTab, .type("best pizza\u{2028}"), enter] { _ = try await executor.perform(step, on: chrome) }
         #expect(countdowns.count == 2)
         #expect(!SearchTab.words("pizza\n") && !SearchTab.words("pizza\u{2028}") && !SearchTab.words("a\u{2029}b"))
         #expect(!SearchTab.words("   ") && SearchTab.words("c++ tutorials"))
@@ -174,8 +185,8 @@ private let newTab = AgentCommand.press(KeyChord([.command], "t"))
     @Test("A step that fails ends it: the next Return counts down")
     func failed() async throws {
         let countdowns = Countdowns()
-        let executor = gated(Steps(refusing: "type pizza"), countdowns)
-        await #expect(throws: StepRefusal("refused")) { try await executor.perform(.search("pizza"), on: chrome) }
+        let executor = gated(Steps(refusing: "type best pizza"), countdowns)
+        await #expect(throws: StepRefusal("refused")) { try await executor.perform(.search("best pizza"), on: chrome) }
         _ = try await executor.perform(enter, on: chrome)
         #expect(countdowns.count == 1)
     }
@@ -185,8 +196,8 @@ private let newTab = AgentCommand.press(KeyChord([.command], "t"))
         let countdowns = Countdowns()
         let executor = gated(Steps(hasBrowser: false), countdowns)
         _ = try await executor.perform(newTab, on: chrome)
-        _ = try await executor.perform(.type("pizza"), on: chrome)
-        await #expect(throws: StepRefusal.self) { try await executor.perform(.search("pizza"), on: chrome) }
+        _ = try await executor.perform(.type("best pizza"), on: chrome)
+        await #expect(throws: StepRefusal.self) { try await executor.perform(.search("best pizza"), on: chrome) }
         _ = try await executor.perform(enter, on: chrome)
         #expect(countdowns.count == 1)
     }
