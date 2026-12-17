@@ -32,6 +32,8 @@
 //               cleanup gate sends to the model picked in Settings, for the cleanup path.
 //               Needs cleanup on in Settings; costs a fraction of a cent.
 //   --idle N    after the runs, measures Morse sitting idle for N seconds: CPU, wakeups, energy.
+//   --pause N   waits N seconds before each cleanup run: past 90 s, a local cleanup model has
+//               let its weights go, so each run measures it loading again.
 //   --json      also writes the numbers as JSON, for `just scoreboard`. Also reported:
 //               cold start (launch → model ready, from Morse's log) and memory, idle
 //               and at its peak while dictating.
@@ -60,6 +62,7 @@ var targetName = "TextEdit"
 var openPath: String?
 var cleanup = false
 var idleSeconds = 0
+var pauseSeconds = 0
 var jsonPath: String?
 var arguments = CommandLine.arguments.dropFirst().makeIterator()
 while let argument = arguments.next() {
@@ -78,6 +81,7 @@ while let argument = arguments.next() {
     case "--open": openPath = arguments.next().map { URL(fileURLWithPath: $0).path }
     case "--cleanup": cleanup = true
     case "--idle": idleSeconds = Int(arguments.next() ?? "") ?? 60
+    case "--pause": pauseSeconds = Int(arguments.next() ?? "") ?? 95
     case "--json": jsonPath = arguments.next()
     default:
         if app == nil && argument.hasSuffix(".app") {
@@ -262,6 +266,10 @@ for (group, mode, gain, groupClips) in plan {
     print("\n— \(group) —")
     for run in 0..<runs {
         let clip = groupClips[run % groupClips.count]
+        if pauseSeconds > 0, groupClips.first?.sentence ?? 0 >= sentences.count {
+            print("(waiting \(pauseSeconds) s)")
+            sleep(ms: pauseSeconds * 1000)
+        }
         clearPage()
         // Something of "the user's" on the clipboard: a dictation replaces it; a password, never.
         NSPasteboard.general.clearContents()

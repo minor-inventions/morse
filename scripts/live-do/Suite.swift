@@ -105,7 +105,8 @@ enum Trace {
             case "observe":
                 let gaps = (line["gaps"] as? [String] ?? []).joined(separator: "; ")
                 Swift.print(
-                    "    +\(at) looked at \(line["app"] as? String ?? "no app"), \(line["controls"] as? Int ?? 0) controls"
+                    "    +\(at) looked at \(line["app"] as? String ?? "no app"), "
+                        + "\(line["controls"] as? Int ?? 0) controls"
                         + (gaps.isEmpty ? "" : " (missing: \(gaps))"))
             case "ran", "refused", "unreadable":
                 Swift.print("    +\(at) \(step): \(line["line"] as? String ?? "") → \(line["result"] as? String ?? "")")
@@ -155,24 +156,22 @@ struct Suite {
     }
 
     /// Runs every task `runs` times; true when every run passed.
-    func run(runs: Int, only: Set<String>?, decider: String?, json: String?) -> Bool {
+    func run(runs: Int, only: Set<String>?, decider: String?, drive: Bool, json: String?) -> Bool {
         let tasks = load().filter { only?.contains($0.id) ?? true }
         let bundle = Bundle(path: app)?.bundleIdentifier ?? "fyi.savi.morse.dev"
-        let before = shell("/usr/bin/defaults", ["read", bundle, "decisionModel"])
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if let decider { shell("/usr/bin/defaults", ["write", bundle, "decisionModel", decider]) }
+        let settings = Settings(bundle: bundle)
+        let before = settings.read("decisionModel")
+        if let decider { settings.write("decisionModel", "-string", decider) }
+        let wasDriving = settings.read("doDriveMode")
+        if drive { settings.write("doDriveMode", "-bool", "true") }
         defer {
-            if decider != nil {
-                if before.isEmpty || before.contains("does not exist") {
-                    shell("/usr/bin/defaults", ["delete", bundle, "decisionModel"])
-                } else {
-                    shell("/usr/bin/defaults", ["write", bundle, "decisionModel", before])
-                }
-            }
+            if decider != nil { settings.put("decisionModel", back: before, type: "-string") }
+            if drive { settings.put("doDriveMode", back: wasDriving, type: "-bool") }
         }
-        let used = decider ?? (before.isEmpty || before.contains("does not exist") ? "off" : before)
+        let used = decider ?? before ?? "off"
+        let mode = drive ? "Drive" : (wasDriving == "1" ? "Drive" : "Background")
         launch(app)
-        print("Suite: \(tasks.count) tasks × \(runs) runs, decision model: \(used)")
+        print("Suite: \(tasks.count) tasks × \(runs) runs, decision model: \(used), \(mode) mode")
 
         var results: [(task: Task, ok: Bool, row: Timings.Row)] = []
         var opened = 0
@@ -180,7 +179,8 @@ struct Suite {
         for task in tasks {
             for attempt in 1...runs {
                 if let page = task.page {
-                    let url = URL(fileURLWithPath: page, relativeTo: URL(fileURLWithPath: path).deletingLastPathComponent())
+                    let here = URL(fileURLWithPath: path).deletingLastPathComponent()
+                    let url = URL(fileURLWithPath: page, relativeTo: here)
                     shell("/usr/bin/open", [url.path])
                     opened += 1
                     sleep(ms: 2500)
@@ -195,14 +195,17 @@ struct Suite {
                 let ending = outcome.ending.map { $0.replacingOccurrences(of: "request ended: ", with: "") }
                 var why: [String] = []
                 if !outcome.played { why.append("Morse listened to the mic, not the recording") }
-                if !(ending ?? "").hasPrefix(task.expect) { why.append("ended \(ending ?? "never"), not \(task.expect)") }
+                if !(ending ?? "").hasPrefix(task.expect) {
+                    why.append("ended \(ending ?? "never"), not \(task.expect)")
+                }
                 let title = outcome.title ?? ""
                 if !task.title.isEmpty, !task.title.contains(where: { title.localizedCaseInsensitiveContains($0) }) {
                     why.append("the window says \"\(title)\"")
                 }
                 opened += Trace.opened(outcome.trace)
                 let ok = why.isEmpty
-                print("\(task.id) \(attempt)/\(runs): \(ok ? "ok" : "FAIL (\(why.joined(separator: "; ")))") · \(row.written)")
+                let verdict = ok ? "ok" : "FAIL (\(why.joined(separator: "; ")))"
+                print("\(task.id) \(attempt)/\(runs): \(verdict) · \(row.written)")
                 if !ok { Trace.print(outcome.trace) }
                 results.append((task, ok, row))
                 records.append(
@@ -223,14 +226,35 @@ struct Suite {
             print("| \(task.id) | \(passed)/\(mine.count) | " + medians.joined(separator: " | ") + " |")
         }
         let planners = Set(results.map { $0.row.planner }.filter { !$0.isEmpty })
-        print("\nMedians of the runs that passed, in ms from key release. Planner: \(planners.sorted().joined(separator: ", ")); decision model: \(used).")
+        print(
+            "\nMedians of the runs that passed, in ms from key release. Planner: "
+                + "\(planners.sorted().joined(separator: ", ")); decision model: \(used); \(mode) mode.")
         print("Pages this suite opened in the browser (still open): \(opened).")
         if let json {
-            let out: [String: Any] = ["decider": used, "planners": planners.sorted(), "runs": records]
+            let out: [String: Any] = ["decider": used, "mode": mode, "planners": planners.sorted(), "runs": records]
             if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) {
                 FileManager.default.createFile(atPath: json, contents: data)
             }
         }
         return results.allSatisfy { $0.ok }
+    }
+}
+
+/// Morse's preferences, changed for a suite and put back after.
+struct Settings {
+    let bundle: String
+
+    /// The value, or nil when it isn't set.
+    func read(_ key: String) -> String? {
+        let value = shell("/usr/bin/defaults", ["read", bundle, key]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty || value.contains("does not exist") ? nil : value
+    }
+
+    func write(_ key: String, _ type: String, _ value: String) {
+        shell("/usr/bin/defaults", ["write", bundle, key, type, value])
+    }
+
+    func put(_ key: String, back value: String?, type: String) {
+        if let value { write(key, type, value) } else { shell("/usr/bin/defaults", ["delete", bundle, key]) }
     }
 }
