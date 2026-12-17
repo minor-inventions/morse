@@ -61,7 +61,7 @@ struct UpdateSettings: View {
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             Text(status.stayNote).font(Look.callout)
             Link("Download Stable", destination: Updates.stableDownload).font(Look.callout)
-                .foregroundStyle(Look.windowLink)
+                .foregroundStyle(Look.windowLink).underline()
                 .accessibilityLabel("Download Stable, opens in browser")
         }
         .padding(.horizontal, Look.Space.x12).padding(.vertical, Look.Space.x8)

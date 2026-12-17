@@ -225,8 +225,7 @@ private struct SetupButton: View {
     var body: some View {
         if primary {
             Button(title, action: action)
-                .buttonStyle(.borderedProminent)
-                .tint(Look.accent)
+                .buttonStyle(AccentButtonStyle())
         } else {
             Button(title, action: action)
         }

@@ -26,7 +26,7 @@ struct ProvidersSettingsView: View {
                 } label: { open in
                     PaperTrigger(open: open) {
                         HStack(spacing: Look.Space.x8) {
-                            Text("Use defaults")
+                            Text("Use defaults").underline()
                             Image(systemName: "chevron.down").font(Look.caption)
                         }.font(Look.bodyMedium).foregroundStyle(Look.windowLink)
                     }
@@ -230,7 +230,7 @@ struct AddProvider: View {
 
 extension View {
     func settingsLink() -> some View {
-        buttonStyle(.plain).foregroundStyle(Look.windowLink).frame(minHeight: Look.hitTarget)
+        buttonStyle(.plain).foregroundStyle(Look.windowLink).underline().frame(minHeight: Look.hitTarget)
     }
 }
 
