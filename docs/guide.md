@@ -294,7 +294,8 @@ only read it. Esc stops it reading. A request over 30 seconds is dropped, never 
 cut short.
 
 **Typing instead.** With an assistant picked, click the pill: it opens into a card, with your
-recent requests, the steps Morse took and its replies floating above it. Type a request and press
+recent requests, the steps Morse took (folded into one; click to see each) and its replies
+floating above it. A request sent from the card keeps the chat in view while it runs. Type a request and press
 Return, or dictate into the card (its mic, or ⌥Space), and Morse carries it out like a spoken
 one. Esc or a click elsewhere closes the card; right-click it to clear the chat. In the pill a
 failure is one short line; the chat has the whole of it. A request within 10 minutes of the last one is a

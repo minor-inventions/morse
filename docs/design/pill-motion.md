@@ -123,17 +123,19 @@ dot, or a check, warning or stop mark; the step with what Morse said under it; a
 between them changes shape like any active state. A new step in the same line swaps its
 words in place.
 
-Clicked with an assistant picked, the faint mark grows into the card (400 × 92 pt, the
+Clicked with an assistant picked, the faint mark grows into the card (400 × 104 pt, the
 ease-out at 200 ms): the same shape, its ends rounding into 26 pt corners once it's taller
-than a capsule (`PillShape`). The chat fades in above it as separate glass bubbles, the
-oldest fading out at the top. Esc shrinks it back to the mark. A request sent from the card
+than a capsule (`PillShape`). The chat fades in above it as separate glass bubbles, one turn per
+request, 24 pt apart, the oldest fading out at the top. A run's steps are small chips that
+fold into one when it ends. A request sent from the card keeps the chat up while it runs. Esc shrinks it back to the mark. A request sent from the card
 changes shape into the assistant's line.
 
 ## Inside the window
 
-- The panel is a fixed 520 × 440 pt and never resizes; only the capsule drawn in it does.
-  The pill has the bottom 100 pt; the chat floats in the room above it, and the panel takes
-  clicks only where the pill is (`Pill.clickArea`), so the rest passes through.
+- The panel is a fixed 520 × 500 pt and never resizes; only the capsule drawn in it does.
+  The pill has the bottom 112 pt; the chat floats in the room above it. The panel takes
+  clicks only where the pill is (`Pill.clickArea`), so the rest passes through, except
+  while the card is open, when a click beside it closes it.
   That avoids resizing a window in step with its content, which AppKit does badly.
 - The panel moves to the screen with keyboard focus at once, without animating. Its origin
   is rounded to whole points.
