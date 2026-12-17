@@ -50,6 +50,48 @@ import Testing
             ("I was going to, we should review it.", "We should review it.", true),
             ("Do not send it, no, send it after lunch.", "Send it after lunch.", false),
             ("Don't erase. Send it Tuesday, no Wednesday.", "Don't erase. Send it Wednesday.", true),
+            // "Scratch that" drops the whole clause; folding "book it" into what was kept is a rewrite.
+            ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book it for Tuesday.", true),
+            ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book the flight for Tuesday.", false),
+            ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book the flight for Monday.", false),
+            ("Don't send it Monday. Scratch that, don't send it Tuesday.", "Send it Tuesday.", false),
+            ("Don't delete the logs. Scratch that, delete the logs.", "Don't delete the logs.", false),
+            ("Don't, uh, delete the logs. Scratch that, delete the logs.", "Don't delete the logs.", false),
+            ("Invite Ann and Carl. Scratch that, invite Carl alone.", "Invite Carl alone.", true),
+            ("Invite Ann and Carl. Scratch that, invite Carl alone.", "Invite Ann and Carl alone.", false),
+            ("Pay Ann and Bob 50 dollars. Scratch that, pay them 40.", "Pay Ann 40.", false),
+            ("Pay Ann and Bob 50 dollars. Strike that, 40.", "Pay Ann 40.", false),
+            ("Send the invoice for 500 dollars to Bob. Strike that, to Ann.", "Send to Ann.", false),
+            // The last marker decides.
+            ("Tell him no. Meet at 3, no, 4.", "Meet at 3, no, 4.", false),
+            ("I told Ann no, she signed it.", "She signed it.", false),
+            ("Don't delete the logs, no wait, delete the logs.", "Don't delete the logs.", false),
+            ("Tell him no. Wait, send the report.", "Send the report.", false),
+            ("Cancel the deploy. I mean, we are ready.", "We are ready.", false),
+            ("We can't afford to start over right now.", "Right now.", false),
+            // A "don't" said again or left before the replacement keeps nothing reversed.
+            ("Don't delete the logs. Strike that, delete the logs.", "Don't delete the logs.", false),
+            ("Do not send it, no, send it after lunch.", "Do not send it after lunch.", false),
+            ("Don't merge it, no, revert it.", "Don't revert it.", false),
+            ("Don't ever merge it, no, revert it.", "Don't ever revert it.", false),
+            ("Do not really merge it, no, revert it.", "Do not really revert it.", false),
+            ("Don't ever call Sarah, I mean Priya.", "Don't ever call Priya.", true),
+            ("Vote no on the bill, I mean the motion.", "Vote no on the motion.", true),
+            // A substitution drops no more words than the correction says before its first pause.
+            ("Send it to Sarah. I mean Priya, she owns that page.", "Priya, she owns that page.", false),
+            ("Send it to Sarah, I mean, uh, Priya.", "Send it to Priya.", true),
+            ("Call me at six, wait, make it, uh, seven.", "Call me at seven.", true),
+            ("Pay Bob 50, wait, it's it's 40.", "Pay 40.", false),
+            ("Email the team, I mean email the client.", "Email the client.", true),
+            // "she" after "I mean Priya," reads as starting again, so the reply falls back to what was said.
+            ("Send it to Sarah. I mean Priya, she owns that page.", "Send it to Priya, she owns that page.", false),
+            ("Delete the logs. I mean scratch that, we need them.", "Delete the logs. We need them.", false),
+            ("He got mad. I meant well, he misunderstood.", "He got well, he misunderstood.", false),
+            ("Cancel the deploy. I mean uh, we are ready.", "We are ready.", false),
+            // "Never mind" is a whole-clause take-back too; saying the same words again changes nothing.
+            ("Don't delete the logs. Never mind, delete the logs.", "Don't delete the logs.", false),
+            ("Pay Ann and Bob 50 dollars. Never mind, 40.", "Pay Ann 40.", false),
+            ("Delete the logs. Scratch that, delete the logs.", "Delete the logs.", false),
         ])
     func content(_ said: String, _ proposed: String, _ safe: Bool) {
         #expect(CleanupGate.keepsLocalContent(from: said, to: proposed) == safe)
