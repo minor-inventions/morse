@@ -90,8 +90,9 @@ _live-test-here *args: build
 
 # Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
 # mic and holds ⌃⇧Space, then prints key release → first step and how it ended, failing unless
-# it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc. Runs
-# here, on what's on screen. Header of scripts/live-do/main.swift.
+# it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc, and
+# `--drive` runs it in Drive mode, for this launch only. Runs here, on what's on screen. Header
+# of scripts/live-do/main.swift.
 live-do request *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" "{{request}}" {{flags}}
 
