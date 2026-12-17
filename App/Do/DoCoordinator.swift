@@ -7,6 +7,7 @@ import MorseDo
 import MorseKeys
 import MorseModels
 import MorseOverlay
+import MorseShell
 import MorseSpeech
 import MorseVoice
 import Observation
