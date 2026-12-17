@@ -98,12 +98,20 @@ or current app as private for the rest of the take. If the target changes or
 becomes unknown while the take is private, Morse discards the text even if
 you switch back.
 
-If Accessibility is switched on for Morse but it still says it needs it, that switch was
-given to a different copy of Morse (one built on this Mac, or an older download): macOS
-remembers which copy each switch is for. Click Allow…: Morse clears its own old entry and
-asks again, and macOS adds Morse to the list once more for you to switch on. Screen
-Recording works the same way when you turn pictures on. Run Morse from Applications, not
-from the downloaded disk image: there it can't keep a permission, and Allow… says so.
+When Morse opens Accessibility or Screen Recording in System Settings, a small panel sits
+under the window with Morse as a row like the list's own: drag it up into the list, then
+switch it on. The panel follows the window and goes away by itself once the permission is on
+(✕ closes it). Screen Recording takes effect only in a new Morse, so Morse reopens itself
+once nothing is in progress; your settings stay as they were. The microphone has no list to
+drag into: macOS asks the first time, and if you turned it off, the panel just says to
+switch Morse on.
+
+If a switch is on but Morse still says it needs the permission, the switch was given to a
+different copy of Morse (one built on this Mac, or an older download): macOS remembers which
+copy each switch is for. Morse clears its own old entry before opening the page, so dragging
+it in again fixes it. If it couldn't, the panel says to remove Morse with − first. Run Morse
+from Applications, not from the downloaded disk image: there it can't keep a permission, and
+Allow… says so.
 
 ## Your words
 

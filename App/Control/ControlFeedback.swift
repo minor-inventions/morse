@@ -11,7 +11,7 @@ extension ControlCoordinator {
     }
 
     func allowPictures(_ on: Bool) -> Bool {
-        guard !on || ScreenPicture.isAllowed || ScreenPicture.askToAllow() else {
+        guard !on || ScreenPicture.isAllowed || model?.openScreenRecording() == true else {
             display.usesPictures = false
             desktop.pictures = false
             if visible {

@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import MorseContext
 import MorseCore
 import MorseInsert
 import MorseSpeech
@@ -10,12 +11,11 @@ extension AppModel {
     /// Preferences key: macOS's own Accessibility dialog has been shown for pasting.
     static let askedForAccessibilityKey = "askedForAccessibility"
 
-    /// The first paste without Accessibility shows macOS's dialog, once ever. After
-    /// that the pill's Allow… opens the page, without a dialog on every dictation.
+    /// The first paste without Accessibility opens the page with the drag panel, once ever.
+    /// After that the pill's Allow… does, without opening Settings on every dictation.
     func askForAccessibilityOnce() {
         guard !AppDefaults.shared.bool(forKey: Self.askedForAccessibilityKey) else { return }
-        AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
-        _ = Inserter.isAllowed(prompt: true)
+        openAccessibility()
     }
 
     /// At launch: someone who has never dictated, and never seen setup, gets it once.
@@ -57,8 +57,11 @@ extension AppModel {
     /// differently (another Mac's certificate, an ad-hoc signature) shows up here first.
     private func logGrants() {
         let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized ? "allowed" : "not allowed"
-        let paste = Inserter.isAllowed(prompt: false) ? "allowed" : "not allowed"
-        log.notice("launch: microphone \(mic, privacy: .public), accessibility \(paste, privacy: .public)")
+        let grants = Inserter.grants
+        let paste = grants.trusted && grants.postEvents ? "allowed" : "not allowed"
+        log.notice(
+            "launch: microphone \(mic, privacy: .public), accessibility \(paste, privacy: .public) (trusted \(grants.trusted, privacy: .public), keys \(grants.postEvents, privacy: .public))"
+        )
     }
 
     /// The microphone as the setup screen shows it.
@@ -75,30 +78,82 @@ extension AppModel {
         _ = await AVCaptureDevice.requestAccess(for: .audio)
     }
 
-    /// Setup's Open Accessibility, and the pill's Allow…. Not allowed yet: forget Morse's own
-    /// row first, since one switched on for a Morse signed differently (a development build)
-    /// keeps saying no however often it's switched. Then macOS's own dialog, which adds a row
-    /// for this build and opens the page. False when it said something else instead.
+    /// Setup's Open Accessibility, and the pill's Allow…: the page, with Morse's icon beside
+    /// it to drag into the list. False when it said something else instead.
     @discardableResult
     func openAccessibility() -> Bool {
         AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey)
         if Inserter.isAllowed(prompt: false) {
-            NSWorkspace.shared.open(Problem.Fix.accessibility.url!)
+            NSWorkspace.shared.open(PrivacyPage.accessibility.url)
             return true
         }
         if PrivacyEntry.isTranslocated(Bundle.main.bundlePath) {
             fail(.notInApplications)
             return false
         }
-        let forgot = PrivacyEntry.forget(.accessibility, bundleID: Bundle.main.bundleIdentifier)
-        log.notice("accessibility: asking again, old row forgotten: \(forgot, privacy: .public)")
-        _ = Inserter.isAllowed(prompt: true)
+        showPrivacyPage(.accessibility) { Inserter.isAllowed(prompt: false) }
         return true
     }
 
-    /// The microphone page, when it was turned off.
+    /// Screen Recording, for pictures and Control: the page and the drag panel. True if
+    /// it's already allowed.
+    @discardableResult
+    func openScreenRecording() -> Bool {
+        if ScreenPicture.isAllowed { return true }
+        showPrivacyPage(.screenRecording, granted: { ScreenPicture.isAllowed }) { [weak self] in
+            self?.reopenWhenIdle()
+        }
+        return false
+    }
+
+    /// Screen Recording takes effect only in a new Morse. Once nothing is in progress (a take,
+    /// an answer or a Control task finishes first), Morse quits and opens itself again.
+    /// Settings are already saved; macOS's own Quit & Reopen does the same if it comes first.
+    func reopenWhenIdle() {
+        guard !AppDefaults.snapshotting else { return }
+        Task { [weak self] in
+            while let self, ![.idle, .problem, .loading].contains(phase) || control.visible {
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            guard let self else { return }
+            log.notice("reopening so Screen Recording takes effect")
+            let path = Bundle.main.bundlePath
+            let reopen = Process()
+            reopen.executableURL = URL(fileURLWithPath: "/bin/sh")
+            // Waits for this Morse to be gone, then opens the same copy again. `open` hands its
+            // environment to the new copy: drop the test hook's, or it reopens forever.
+            reopen.arguments = [
+                "-c",
+                "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.1; done; exec /usr/bin/env -u MORSE_TEST_REOPEN /usr/bin/open \"$0\"",
+                path,
+            ]
+            do {
+                try reopen.run()
+            } catch {
+                return log.error("couldn't reopen: \(error.localizedDescription, privacy: .public)")
+            }
+            NSApp.terminate(nil)
+        }
+    }
+
+    /// The microphone page, when it was turned off: no drag there, only the switch.
     func openMicSettings() {
-        NSWorkspace.shared.open(Problem.Fix.microphone.url!)
+        showPrivacyPage(.microphone) { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
+    }
+
+    /// Opens `page` with the panel beside System Settings, until `granted`. Morse's own old row
+    /// in that list goes first: one switched on for a Morse signed differently (a development
+    /// build) keeps saying no however often it's switched (`PrivacyEntry`).
+    private func showPrivacyPage(
+        _ page: PrivacyPage, granted: @escaping @MainActor () -> Bool, then: (@MainActor () -> Void)? = nil
+    ) {
+        var forgot = true
+        if let list = page.list {
+            forgot = PrivacyEntry.forget(list, bundleID: Bundle.main.bundleIdentifier)
+            log.notice("\(list.rawValue, privacy: .public): old row forgotten: \(forgot, privacy: .public)")
+        }
+        NSWorkspace.shared.open(page.url)
+        privacyHelper.show(page, line: page.line(forgotOld: forgot), granted: granted, then: then)
     }
 
     /// The key to hold, for the first-run hint ("Hold ⌥Space and talk"); nil once the

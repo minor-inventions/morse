@@ -150,6 +150,8 @@ final class AppModel {
     let control = ControlCoordinator()
     /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
     let pill = PillPanel()
+    /// The panel beside System Settings while a permission is asked for.
+    let privacyHelper = PrivacyHelper()
     /// Feeds the pill's voice level while listening or speaking.
     var levels: Task<Void, Never>?
     /// Each action's own hold-and-tap state machine. The keys of one never reach the other's.
@@ -260,6 +262,9 @@ final class AppModel {
         watchDownload()
         #if DEBUG || LIVE_TEST
             watchLiveTest()
+        #endif
+        #if DEBUG
+            testReopen()
         #endif
     }
 
