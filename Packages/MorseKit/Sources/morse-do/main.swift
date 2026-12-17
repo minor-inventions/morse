@@ -18,8 +18,8 @@ import MorseModels
 // `--provider openai|anthropic[:model]` (default: openai:gpt-6-luna, or anthropic with only
 // its key set), `--app <name or bundle ID>` to work in a running app that isn't in front,
 // `--turns N` (1 to 20) to look again after a turn without `done` (default 1 for a dry run, 10 live), `--log <full
-// path>` to add the timings to a file of yours (default: ~/Library/Application Support/Morse/
-// agent-steps.jsonl, moved to .old past 1 MB), `--no-log`.
+// path>` to add the timings to a file of yours (default: agent-steps.jsonl in ~/Library/Application
+// Support/Morse Dev, or Morse until Morse Dev has run here; moved to .old past 1 MB), `--no-log`.
 // The screen picture, the app's controls and the task go to the planner's provider. Timings
 // keep names and milliseconds only.
 

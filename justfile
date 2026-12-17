@@ -260,7 +260,7 @@ record-evals *args:
 # asks OpenAI Decisions. `--provider openai|anthropic[:model]` (OPENAI_API_KEY,
 # ANTHROPIC_API_KEY) or `chatgpt:<model>` (Morse's ChatGPT sign-in), `--app <name>`, `--turns
 # N`. Needs Screen Recording and Accessibility for the terminal. Step timings, never words:
-# ~/Library/Application Support/Morse/agent-steps.jsonl.
+# agent-steps.jsonl in ~/Library/Application Support/Morse Dev (Morse until Morse Dev has run here).
 [positional-arguments]
 do *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet morse-do "$@"

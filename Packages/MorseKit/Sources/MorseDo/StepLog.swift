@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// One timed step of an agent run, as kept on this Mac: names and milliseconds only. Never
 /// the task, a command's text or coordinates, or anything read off the screen.
@@ -67,9 +68,10 @@ public struct StepLog: Sendable {
         self.owned = owned
     }
 
-    /// `~/Library/Application Support/Morse/agent-steps.jsonl`.
+    /// `agent-steps.jsonl` in this app's own folder: `~/Library/Application Support/Morse`, or
+    /// `…/Morse Dev` for a build made on this Mac (`AppIdentity`).
     public static let standard = StepLog(
-        url: URL.applicationSupportDirectory.appendingPathComponent("Morse/agent-steps.jsonl"), owned: true)
+        url: AppIdentity.current.folder.appendingPathComponent("agent-steps.jsonl"), owned: true)
 
     static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
