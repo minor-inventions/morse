@@ -46,6 +46,26 @@ struct TotalsFileTests {
             ])
     }
 
+    @Test("A file from an older or newer build still loads, so months of counts aren't replaced by history's week")
+    func otherBuilds() throws {
+        let older = #"[{"date":"2027-01-14","words":12,"dictations":2,"seconds":5.5}]"#
+        let newer =
+            #"[{"date":"2027-01-15","words":3,"dictations":1,"seconds":1,"timedWords":3,"codeNames":0,"apps":{},"later":7}]"#
+        for (json, date) in [(older, "2027-01-14"), (newer, "2027-01-15")] {
+            try FileManager.default.createDirectory(
+                at: file.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(json.utf8).write(to: file.url)
+            let loaded = try #require(file.load())
+            #expect(loaded.days.map { $0.date } == [date])
+        }
+        let loaded = try #require(
+            try? JSONDecoder().decode(DailyTotals.self, from: Data(older.utf8)))
+        #expect(loaded.days[0].words == 12)
+        #expect(loaded.days[0].timedWords == 0)
+        #expect(loaded.days[0].codeNames == 0)
+        #expect(loaded.days[0].apps.isEmpty)
+    }
+
     @Test("Clearing deletes the file; already gone is fine")
     func clear() throws {
         var totals = DailyTotals()

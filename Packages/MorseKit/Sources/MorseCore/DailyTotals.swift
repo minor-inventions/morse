@@ -23,6 +23,19 @@ public struct DailyTotals: Codable, Equatable, Sendable {
         init(date: String) {
             self.date = date
         }
+
+        /// A count an older build didn't write reads as 0, so a file from another build still
+        /// loads: one that didn't would be replaced by history's week, losing every day before it.
+        public init(from decoder: any Decoder) throws {
+            let saved = try decoder.container(keyedBy: CodingKeys.self)
+            date = try saved.decode(String.self, forKey: .date)
+            words = try saved.decodeIfPresent(Int.self, forKey: .words) ?? 0
+            dictations = try saved.decodeIfPresent(Int.self, forKey: .dictations) ?? 0
+            seconds = try saved.decodeIfPresent(Double.self, forKey: .seconds) ?? 0
+            timedWords = try saved.decodeIfPresent(Int.self, forKey: .timedWords) ?? 0
+            codeNames = try saved.decodeIfPresent(Int.self, forKey: .codeNames) ?? 0
+            apps = try saved.decodeIfPresent([String: Int].self, forKey: .apps) ?? [:]
+        }
     }
 
     /// One dictation as it's counted: its text only for the number of words, never kept.
