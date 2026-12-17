@@ -19,7 +19,8 @@ struct ComposeFace: View {
                 .onSubmit(send)
                 .accessibilityLabel("Message Morse")
             Spacer(minLength: Look.Space.x8)
-            HStack(spacing: Look.Space.x12) {
+            // One line: the row is tight at 400 pt, and a hint that wraps pushes the buttons.
+            HStack(spacing: Look.Space.x8) {
                 if !model.assistantKey.isEmpty {
                     Label("Hold \(model.assistantKey)", systemImage: "mic.fill")
                         .accessibilityLabel("Or hold \(model.assistantKey) and say it")
@@ -36,6 +37,7 @@ struct ComposeFace: View {
             .font(Look.callout)
             .foregroundStyle(Look.capsuleInk.opacity(0.6))
             .labelStyle(.titleAndIcon)
+            .lineLimit(1)
         }
         .padding(.leading, CardInset.leading)
         .padding(.trailing, Look.Space.x12)
