@@ -2,13 +2,17 @@ import Foundation
 import MLX
 import MLXLLM
 import MLXLMCommon
+import MorseCore
 import MorseModels
 import Synchronization
 import Tokenizers
 
 /// One set of verified weights. Each request prepares its own context. No Hub downloads
 /// or token lookups during inference. When idle the Mac gets its memory back.
+/// The first load in a launch checks every file's SHA-256; a reload after idle trusts
+/// files that haven't been touched since (`FileStamp`).
 public actor DownloadedText: LocalTextEngine {
+    private static let log = Log.make("cleanup")
     private nonisolated let store: URL
     private nonisolated let weights: TextWeights
     /// Weights these replace: used until `weights` are downloaded, and removed once those load,
@@ -23,6 +27,12 @@ public actor DownloadedText: LocalTextEngine {
     private var loading: (id: UUID, task: Task<ModelContainer, any Error>)?
     private var unload: Task<Void, Never>?
     private var active = 0
+    /// The weights are open, readable without waiting on the actor.
+    private nonisolated let open = Mutex(false)
+    /// The model has written since it loaded, so the GPU's first run is behind it.
+    private var warmed = false
+    /// Each folder's files as last checked in full, by path inside it.
+    private nonisolated let checked = Mutex<[URL: [String: FileStamp]]>([:])
 
     public init(
         store: URL = CohereSpeech.store, weights: TextWeights = .standard, replacing: TextWeights? = nil,
@@ -53,15 +63,27 @@ public actor DownloadedText: LocalTextEngine {
 
     public nonisolated var isInstalled: Bool { current != nil }
 
+    public nonisolated var isReady: Bool { open.withLock { $0 } }
+
     /// Only the replaced weights are here: the new ones still need downloading.
     public nonisolated var needsReplacing: Bool { replacing != nil && current == replacing }
 
+    /// Loads the weights, then writes one token so the first dictation doesn't pay for
+    /// the GPU's first run either.
     public func prewarm() async {
         guard isInstalled, !Task.isCancelled else { return }
         unload?.cancel()
         active += 1
         defer { releaseWhenIdle() }
-        _ = try? await container()
+        guard let model = try? await container(), !warmed, !Task.isCancelled else { return }
+        warmed = true
+        do {
+            let input = try await model.prepare(input: UserInput(chat: [.user("Hi")]))
+            let parameters = GenerateParameters(maxTokens: 1, temperature: 0)
+            for await _ in try await model.generate(input: input, parameters: parameters) {}
+        } catch {
+            warmed = false
+        }
     }
 
     public nonisolated func download(progress: @escaping @Sendable (Double) -> Void) async throws {
@@ -92,11 +114,19 @@ public actor DownloadedText: LocalTextEngine {
             // the old ones go; nothing else is loading them, as there's one load at a time.
             for (weights, directory) in choices {
                 do {
-                    try weights.pinned.verify(directory, model: weights.name)
+                    let started = ContinuousClock.now
+                    let hashed = try self?.check(weights, in: directory) ?? true
+                    if self == nil { try weights.pinned.verify(directory, model: weights.name) }
+                    let checkTook = started.duration(to: .now)
                     MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
                     let model = try await LLMModelFactory.shared.loadContainer(
                         from: directory, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
                     if weights == preferred, let retired { try? FileManager.default.removeItem(at: retired) }
+                    // Names and milliseconds only: how long a reload takes, and whether it hashed.
+                    Self.log.info(
+                        "\(weights.name, privacy: .public) opened in \(started.duration(to: .now).milliseconds, privacy: .public) ms, files \(hashed ? "hashed" : "unchanged", privacy: .public) in \(checkTook.milliseconds, privacy: .public) ms"
+                    )
+                    await self?.opened(id)
                     return model
                 } catch {
                     continue
@@ -109,8 +139,25 @@ public actor DownloadedText: LocalTextEngine {
         return task
     }
 
+    /// Every file's SHA-256 on the first load in a launch, or when any file was swapped or
+    /// written since; otherwise the files are the ones already checked. Whether it hashed.
+    private nonisolated func check(_ weights: TextWeights, in directory: URL) throws -> Bool {
+        let stamps = FileStamp.files(in: directory)
+        if !stamps.isEmpty, checked.withLock({ $0[directory] }) == stamps { return false }
+        try weights.pinned.verify(directory, model: weights.name)
+        checked.withLock { $0[directory] = stamps }
+        return true
+    }
+
+    /// Only the load still wanted counts: one let go while it ran (idle) changes nothing.
+    private func opened(_ id: UUID) {
+        if loading?.id == id { open.withLock { $0 = true } }
+    }
+
     private func failed(_ id: UUID) {
-        if loading?.id == id { loading = nil }
+        guard loading?.id == id else { return }
+        loading = nil
+        open.withLock { $0 = false }
     }
 
     public func generate(
@@ -153,8 +200,36 @@ public actor DownloadedText: LocalTextEngine {
 
     private func releaseWeights() {
         guard active == 0, !Task.isCancelled else { return }
+        open.withLock { $0 = false }
+        warmed = false
         loading = nil
         MLX.Memory.clearCache()
+    }
+}
+
+/// Which file this is and when it last changed: unchanged ones needn't be hashed again.
+/// The change time moves whenever the contents or the dates are set, and only the system
+/// clock could put it back, so a file rewritten in place (even with its old size and
+/// modification date restored) or swapped for another is hashed again.
+struct FileStamp: Equatable, Sendable {
+    let device: Int64
+    let inode: UInt64
+    let size: Int64
+    let modified: [Int]
+    let changed: [Int]
+
+    /// Every model file in `directory`, by path inside it. Empty when one can't be read.
+    static func files(in directory: URL) -> [String: FileStamp] {
+        var stamps: [String: FileStamp] = [:]
+        for path in PinnedModel.modelFiles(in: directory) {
+            var info = stat()
+            guard lstat(directory.appendingPathComponent(path).path, &info) == 0 else { return [:] }
+            stamps[path] = FileStamp(
+                device: Int64(info.st_dev), inode: UInt64(info.st_ino), size: Int64(info.st_size),
+                modified: [info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec],
+                changed: [info.st_ctimespec.tv_sec, info.st_ctimespec.tv_nsec])
+        }
+        return stamps
     }
 }
 

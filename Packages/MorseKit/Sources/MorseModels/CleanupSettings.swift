@@ -224,11 +224,14 @@ public final class CleanupSettings {
     }
 
     /// Prepare only the already-installed engine. No audio, transcript, key or request.
-    public func prewarmLocal() async {
+    /// Whether one is now ready.
+    @discardableResult
+    public func prewarmLocal() async -> Bool {
         guard enabled, source == .onDevice, let model = LocalTextModel(rawValue: model),
             let engine = providers.engine(for: model)
-        else { return }
+        else { return false }
         await engine.prewarm()
+        return engine.isReady
     }
 
     /// The cleanup engine for the current choices, reading the key from the

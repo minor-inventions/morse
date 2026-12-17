@@ -251,7 +251,9 @@ the Parakeet repos were fetched at `main`, which anyone with write access to the
 FluidInference org on Hugging Face can change. Now every download comes from the pinned
 commit (`ModelRegistry.revisionOverrides`), the registry is set to `https://huggingface.co`
 in code so `REGISTRY_URL` and `MODEL_REGISTRY_URL` can't move it, and every file is checked
-against Morse's SHA-256s before the model loads, on every load. A mismatch loads nothing,
+against Morse's SHA-256s before the model loads, on every load. (The downloaded cleanup
+model is hashed on its first load in a launch; reopening it after idle in the same launch
+checks that no file was swapped or written since, by inode and change time.) A mismatch loads nothing,
 deletes the folder and says so in the pill. Tests: `PinnedModelTests`, and the opt-in
 `PinnedDownloadTests` (a real download from the pin). `HF_TOKEN` from the environment is
 still sent to Hugging Face if set.
@@ -269,8 +271,9 @@ still sent to Hugging Face if set.
 - **A redirected registry.** Needed control of the environment Morse launches with. Now
   ignored: the registry is set in code.
 - **Tampering on disk.** Another app running as the user can change the model files. It's
-  caught at the next load, since every load checks the hashes, but that app could as well
-  change Morse itself.
+  caught at the next load, since every load checks the hashes (or, for the cleanup model
+  reopened in the same launch, that no file's change time moved, which writing to it or
+  resetting its dates always does), but that app could as well change Morse itself.
 
 **What it sends.** One https request per file to Hugging Face, with the user's IP address.
 No dictation, no settings.
