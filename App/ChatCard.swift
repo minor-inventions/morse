@@ -95,22 +95,28 @@ private struct CardButton: ButtonStyle {
 
 /// The conversation above the card: one turn per request, with room between turns; your
 /// words on the right, Morse's on the left, and the steps it took as small chips that fold
-/// into one once the run ends (but for any step a countdown let through). The oldest fade
-/// out at the top. Nothing sits behind the column: each bubble is dark enough to read on its
-/// own, over a white page or a dark terminal.
+/// into one once the run ends (but for any step a countdown let through). Older turns fade
+/// and blur out toward the top, never the newest; behind them a haze (`ChatHaze`) blurs
+/// what's underneath, all of it at the bottom and less and less up to where they've gone.
 struct ChatBubbles: View {
     let turns: [Chat.Turn]
     /// The card is open: a folded run's chip opens on click.
     let interactive: Bool
     @State private var unfolded: Set<String> = []
+    @Environment(\.solidAssistantControls) private var solid
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             VStack(spacing: Look.Space.x24) {
-                ForEach(turns) { turn in
+                ForEach(Array(turns.enumerated()), id: \.element.id) { index, turn in
                     TurnView(turn: turn, unfolded: unfolded.contains(turn.id)) {
                         if unfolded.contains(turn.id) { unfolded.remove(turn.id) } else { unfolded.insert(turn.id) }
+                    }
+                    // Worked out at layout from where the turn sits, so nothing redraws per frame.
+                    .visualEffect { [newest = index == turns.count - 1] content, place in
+                        let gone = newest ? 0 : CardInset.gone(top: place.frame(in: .named(CardInset.space)).minY)
+                        return content.opacity(1 - gone).blur(radius: gone * CardInset.fadeBlur)
                     }
                 }
             }
@@ -119,19 +125,30 @@ struct ChatBubbles: View {
             .padding(.vertical, Look.Space.x16)
         }
         .frame(width: CardInset.chatWidth, height: CardInset.chatHeight, alignment: .bottom)
-        // The top fades out, so the conversation reads as going back in time. The mask reaches
-        // past the sides and under the card, so the bubbles' shadows run out softly there
-        // rather than stopping at a line.
+        .coordinateSpace(.named(CardInset.space))
+        // Whatever reaches past the top (a long newest turn) goes softly, not at a line. The
+        // mask reaches past the sides and under the card, so the bubbles' shadows run out
+        // softly there too.
         .mask {
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0),
-                    .init(color: .black, location: CardInset.fade / CardInset.chatHeight),
+                    .init(color: .black, location: CardInset.edge / CardInset.chatHeight),
                 ], startPoint: .top,
                 endPoint: .bottom
             )
             .padding(.horizontal, -CardInset.shadowRoom)
             .padding(.bottom, -CardInset.shadowRoom)
+        }
+        .background(alignment: .top) {
+            if !solid {
+                // From the chat's top down past the card, as wide as the panel.
+                let size = CGSize(width: PillPanel.size.width, height: CardInset.chatHeight + CardInset.hazeBelow)
+                ChatHaze(size: size, full: CardInset.hazeFull)
+                    .frame(width: size.width, height: size.height)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .environment(\.colorScheme, .dark)
         .allowsHitTesting(interactive)
@@ -271,8 +288,25 @@ private enum CardInset {
     /// The card's width and room on either side for the bubbles' shadows.
     static let chatWidth: CGFloat = 448
     static let chatHeight: CGFloat = 360
-    /// The top of the chat that fades out: only the oldest turns, never the newest request.
-    static let fade: CGFloat = 64
+    /// The top of the chat where older turns fade and blur out, all the way at its top edge.
+    static let fade: CGFloat = 120
+    /// How blurred a turn is once it has gone.
+    static let fadeBlur: CGFloat = 6
+    /// A soft edge at the very top, for a newest turn too tall to fit.
+    static let edge: CGFloat = 24
+    /// Where the haze behind the chat is at its strongest, from the chat's top: past the fade,
+    /// so turns and haze go together.
+    static let hazeFull: CGFloat = 240
+    /// How far the haze runs below the chat: under the card, to the panel's bottom.
+    static let hazeBelow: CGFloat = 4 + 104 + Pill.shadowRoom
+    static let space = "chat"
+
+    /// How far gone a turn whose top is `top` points below the chat's: 0 below the fade, 1 at
+    /// the top edge or above it, eased in between.
+    static func gone(top: CGFloat) -> CGFloat {
+        let t = min(max(1 - top / fade, 0), 1)
+        return t * t * (3 - 2 * t)
+    }
     static let bubbleWidth: CGFloat = 280
     static let bubbleRadius: CGFloat = 18
     /// How far the fade's mask runs past the column, so no shadow is cut: as far as the
