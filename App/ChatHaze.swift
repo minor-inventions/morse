@@ -140,6 +140,18 @@ private struct HazeBlur: NSViewRepresentable {
 
 final class HazeView: NSVisualEffectView {
     var shape: HazeMask?
+    private var watch: NSKeyValueObservation?
+
+    /// Follows the Mac switching between light and dark while the chat is up.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        watch =
+            window == nil
+            ? nil
+            : NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.appearance = HazeLayer.appearance }
+            }
+    }
 }
 
 /// One blur's shape: how much of it shows at each point. Up from nothing at `start` to all of it
