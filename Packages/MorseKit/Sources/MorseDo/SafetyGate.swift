@@ -231,8 +231,9 @@ public struct SafetyGate: Sendable {
         return text[tab...].contains { $0.isNewline || $0 == " " }
     }
 
+    /// What a click presses, by its own name: a page or group around the point names nothing.
     static func label(_ hit: ScreenReader.Hit?) -> String? {
-        guard let label = hit?.label, !label.isEmpty else { return nil }
+        guard let label = hit?.label, !label.isEmpty, hit?.own == true else { return nil }
         return label
     }
 
