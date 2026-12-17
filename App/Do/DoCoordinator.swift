@@ -105,9 +105,16 @@ final class DoCoordinator {
         case nil: return
         case .listen:
             log.info("key down")
-            listen()
-            // Nothing to listen with, or nothing it may do: the take ends with the press.
-            if !mic.recording { _ = take.drop() }
+            let refused = listen()
+            guard !mic.recording else { return }
+            // Nothing to listen with, or nothing it may do: the take ends with the press, and
+            // an earlier take still being transcribed goes with it.
+            _ = take.drop()
+            mic.cancel()
+            if let refused {
+                session.couldNotStart(refused)
+                model?.keyMonitor.catchEscape(holdsEscape)
+            }
         case .finish(let held):
             log.info("key up: held \(Int((held / .milliseconds(1)).rounded()), privacy: .public) ms")
             mic.finish()
@@ -122,40 +129,42 @@ final class DoCoordinator {
         }
     }
 
-    private func listen() {
-        guard let model, model.phase != .listening, model.phase != .working else { return }
+    /// Turns the mic on for a new take, or says why it can't (nil and no mic: dictation or
+    /// the assistant has it).
+    private func listen() -> String? {
+        guard let model, model.phase != .listening, model.phase != .working else { return nil }
         if session.phase.isRunning { session.stop("Stopped for a new request") }
         if model.activeAnswer != nil || model.phase == .answering || model.phase == .looking {
             model.stopAnswer(ending: true)
         }
         guard let engine = model.speechModels.engine else {
-            return session.couldNotStart("The speech model isn't ready yet.")
+            return "The speech model isn't ready yet."
         }
         guard model.micAccess == .allowed else {
             if model.micAccess == .notAsked { Task { await model.askForMic() } }
-            return session.couldNotStart("Morse needs the microphone: allow it in System Settings.")
+            return "Morse needs the microphone: allow it in System Settings."
         }
         // What can't work is said before the user speaks, not after.
         do {
             planner = try model.assistant.makePlanner()
         } catch let error as AssistantError {
-            return session.couldNotStart(error.spoken(provider: model.assistant.cloud.name))
+            return error.spoken(provider: model.assistant.cloud.name)
         } catch {
-            return session.couldNotStart("Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings.")
+            return "Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings."
         }
         drive = AppDefaults.shared.bool(forKey: Self.driveKey)
         if !drive, !CuaHelper.bundled.verified {
-            return session.couldNotStart("Background mode needs Morse's Cua Driver helper: turn on Drive mode instead.")
+            return "Background mode needs Morse's Cua Driver helper: turn on Drive mode instead."
         }
         guard AXIsProcessTrusted() else {
-            return session.couldNotStart("Morse needs Accessibility to act: allow it in System Settings.")
+            return "Morse needs Accessibility to act: allow it in System Settings."
         }
         // Asked once, before the first request, so no run overlaps macOS's dialog. Without it
         // the planner works from the app's controls.
         if !ScreenPicture.isAllowed, !AppDefaults.shared.bool(forKey: Self.askedScreenKey) {
             AppDefaults.shared.set(true, forKey: Self.askedScreenKey)
             ScreenPicture.askToAllow()
-            return session.couldNotStart("Allow Screen Recording so Morse can see the screen, then try again.")
+            return "Allow Screen Recording so Morse can see the screen, then try again."
         }
         session.listening("")
         // A cold load takes 10–12 s: started while the user talks, it's ready sooner.
@@ -176,6 +185,7 @@ final class DoCoordinator {
             case .tooLong: follow(take.tooLong())
             }
         }
+        return nil
     }
 
     private func start(_ task: String, released: ContinuousClock.Instant) {
