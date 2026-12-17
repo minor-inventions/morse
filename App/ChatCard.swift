@@ -124,7 +124,10 @@ struct ChatBubbles: View {
         // rather than stopping at a line.
         .mask {
             LinearGradient(
-                stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .top,
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: CardInset.fade / CardInset.chatHeight),
+                ], startPoint: .top,
                 endPoint: .bottom
             )
             .padding(.horizontal, -CardInset.shadowRoom)
@@ -148,7 +151,7 @@ private struct TurnView: View {
             if let day = turn.day {
                 Text(day)
                     .font(Look.detailLabel)
-                    .foregroundStyle(Look.capsuleInk.opacity(0.75))
+                    .foregroundStyle(Look.capsuleInk.opacity(0.85))
                     .padding(.horizontal, Look.Space.x8)
                     .padding(.vertical, Look.Space.x2)
                     .pillGlass(in: Capsule(), quiet: true)
@@ -199,7 +202,7 @@ private struct Chip: View {
                 .foregroundStyle(risky ? Look.warning : Look.success)
         }
         .font(Look.detailLabel)
-        .foregroundStyle(Look.capsuleInk.opacity(0.72))
+        .foregroundStyle(Look.capsuleInk.opacity(0.85))
         .lineLimit(1)
         .padding(.horizontal, Look.Space.x8)
         .padding(.vertical, Look.Space.x4)
@@ -249,7 +252,7 @@ private struct PillGlass<S: InsettableShape>: ViewModifier {
             content.background(Look.capsule, in: shape)
         } else if #available(macOS 26, *) {
             content
-                .background(Color.black.opacity(quiet ? 0.5 : 0.78), in: shape.inset(by: 1))
+                .background(Color.black.opacity(quiet ? 0.64 : 0.78), in: shape.inset(by: 1))
                 .glassEffect(.regular, in: shape)
                 .environment(\.appearsActive, true)
         } else {
@@ -268,6 +271,8 @@ private enum CardInset {
     /// The card's width and room on either side for the bubbles' shadows.
     static let chatWidth: CGFloat = 448
     static let chatHeight: CGFloat = 360
+    /// The top of the chat that fades out: only the oldest turns, never the newest request.
+    static let fade: CGFloat = 64
     static let bubbleWidth: CGFloat = 280
     static let bubbleRadius: CGFloat = 18
     /// How far the fade's mask runs past the column, so no shadow is cut: as far as the
