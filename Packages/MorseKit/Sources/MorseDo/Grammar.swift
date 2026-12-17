@@ -76,7 +76,7 @@ extension AgentCommand {
             command = .done(summary)
         default:
             // `#39` alone: a control with its command left out. Never guessed.
-            if first.hasPrefix("#") { throw LineError("a line starts with its command, as in click #N") }
+            if Self.control(first) { throw LineError("a line starts with its command, as in click #N") }
             throw LineError("unknown command")
         }
         guard arguments.isEmpty else { throw LineError("too many arguments") }
@@ -84,10 +84,16 @@ extension AgentCommand {
     }
 
     /// Whether a line that couldn't be read was meant as a step: it starts with a command's name
-    /// or a control's number (`#39`, its command left out), not with prose.
+    /// (`click#39` too) or a control's number (`#39`, its command left out), not with prose or
+    /// a Markdown heading.
     static func meant(_ line: String) -> Bool {
         guard let first = line.split(whereSeparator: \.isWhitespace).first?.lowercased() else { return false }
-        return names.contains(first) || first.hasPrefix("#")
+        return control(first) || names.contains { first == $0 || first.hasPrefix($0 + "#") }
+    }
+
+    /// `#` and a digit: a control's number.
+    static func control(_ word: some StringProtocol) -> Bool {
+        word.hasPrefix("#") && word.dropFirst().first.map { $0.isASCII && $0.isNumber } == true
     }
 
     /// Every command `parse` reads.

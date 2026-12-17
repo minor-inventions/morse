@@ -32,6 +32,7 @@ private func planner(_ replies: [String]) -> ScriptedPlanner {
         // A control with its command left out, and a stray word after a click.
         for (first, reason) in [
             ("#2", "a line starts with its command, as in click #N"), ("click #2 now", "too many arguments"),
+            ("click#2", "unknown command"),
         ] {
             let executor = Live()
             let events = Events()
@@ -62,7 +63,11 @@ private func planner(_ replies: [String]) -> ScriptedPlanner {
     @Test("A line is a step that went wrong when it starts with a command or a control's number")
     func meant() throws {
         #expect(AgentCommand.meant("#39") && AgentCommand.meant("Click #2 now") && AgentCommand.meant("type hi"))
+        #expect(AgentCommand.meant("click#39") && AgentCommand.meant("focus#3"))
         #expect(!AgentCommand.meant("Sure! Here's the plan:") && !AgentCommand.meant("   ") && !AgentCommand.meant(""))
+        // A Markdown heading is prose.
+        #expect(!AgentCommand.meant("# Plan") && !AgentCommand.meant("#Plan") && !AgentCommand.meant("clicking"))
+        #expect(throws: LineError("unknown command")) { try AgentCommand.parse("# Plan") }
         // Every name `meant` knows is a command the grammar reads.
         for name in AgentCommand.names {
             do {
