@@ -1,10 +1,13 @@
 import Foundation
 
 /// Home's numbers, from the daily counts: how fast you talk, this week against the one
-/// before, and code names spelled right. A week is today and the 6 days before it.
+/// before, code names spelled right, and every day since the first as Morse tape. A week is
+/// today and the 6 days before it.
 public struct InsightsSummary: Equatable, Sendable {
     /// Words this week.
     public let thisWeek: Int
+    /// Words today.
+    public let today: Int
     /// Words in the 7 days before this week.
     public let lastWeek: Int
     /// From this week's recordings; nil under `timedAtLeast` of them.
@@ -13,6 +16,13 @@ public struct InsightsSummary: Equatable, Sendable {
     public let codeNames: Int
     /// The first day counted is today.
     public let startedToday: Bool
+    /// Every day since counting began.
+    public let tape: Tape
+    /// The first day with words: where the tape starts.
+    public let since: Date
+    /// Every word since then, and the days they were said on.
+    public let totalWords: Int
+    public let talkedDays: Int
 
     /// The least recording time the speed is worked out from: less says little.
     public static let timedAtLeast: Double = 120
@@ -24,12 +34,17 @@ public struct InsightsSummary: Equatable, Sendable {
         let week = totals.days(from: back(6), through: today, calendar: calendar)
         guard !week.isEmpty else { return nil }
         thisWeek = week.reduce(0) { $0 + $1.words }
+        self.today = week.last { $0.date == DailyTotals.key(today, calendar: calendar) }?.words ?? 0
         let seconds = week.reduce(0) { $0 + $1.seconds }
         let timedWords = week.reduce(0) { $0 + $1.timedWords }
         wordsPerMinute = seconds < Self.timedAtLeast ? nil : Int((Double(timedWords) / seconds * 60).rounded())
         codeNames = week.reduce(0) { $0 + $1.codeNames }
         startedToday = totals.days.first?.date == DailyTotals.key(today, calendar: calendar)
         lastWeek = totals.days(from: back(13), through: back(7), calendar: calendar).reduce(0) { $0 + $1.words }
+        tape = Tape(totals, today: today, calendar: calendar)
+        since = totals.firstTalked.flatMap { DailyTotals.date($0.date, calendar: calendar) } ?? today
+        totalWords = totals.days.reduce(0) { $0 + $1.words }
+        talkedDays = totals.days.count { $0.words > 0 }
     }
 
     /// Under this week's words: "words this week, up 18%".
@@ -41,5 +56,13 @@ public struct InsightsSummary: Equatable, Sendable {
         if change > 0 { return "\(noun), up \(change)%" }
         if change < 0 { return "\(noun), down \(-change)%" }
         return "\(noun), the same as the week before"
+    }
+
+    /// The menu bar's line beside this week's tape: "152 words a minute", or under 2 minutes
+    /// of talking, "212 words today" (this week's words when there are none today).
+    public func glance(locale: Locale = .current) -> String {
+        if let wordsPerMinute { return "\(wordsPerMinute.formatted(.number.locale(locale))) words a minute" }
+        let (count, when) = today > 0 ? (today, "today") : (thisWeek, "this week")
+        return "\(count.formatted(.number.locale(locale))) \(count == 1 ? "word" : "words") \(when)"
     }
 }

@@ -100,4 +100,21 @@ struct InsightsSummaryTests {
         if last > 0 { totals.add(said(last), at: now - 8 * day, calendar: calendar) }
         #expect(try #require(InsightsSummary(totals, now: now, calendar: calendar)).weekLabel == label)
     }
+
+    @Test(
+        "The menu bar's line: words a minute, or under 2 minutes of talking, today's words",
+        arguments: [
+            (today: 212, todaySeconds: 80.0, earlier: 0, label: "212 words today"),
+            (today: 1, todaySeconds: 1.0, earlier: 0, label: "1 word today"),
+            (today: 304, todaySeconds: 120.0, earlier: 0, label: "152 words a minute"),
+            // Nothing yet today and too little to time: this week's words.
+            (today: 0, todaySeconds: 0.0, earlier: 1_480, label: "1,480 words this week"),
+        ])
+    func glance(today: Int, todaySeconds: Double, earlier: Int, label: String) throws {
+        var totals = DailyTotals()
+        if today > 0 { totals.add(said(today, seconds: todaySeconds), at: now - 60, calendar: calendar) }
+        if earlier > 0 { totals.add(said(earlier), at: now - 2 * day, calendar: calendar) }
+        let summary = try #require(InsightsSummary(totals, now: now, calendar: calendar))
+        #expect(summary.glance(locale: Locale(identifier: "en_US")) == label)
+    }
 }

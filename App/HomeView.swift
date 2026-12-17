@@ -41,7 +41,6 @@ struct HomeView: View {
                 // History's own numbers beside it, when the page is wide enough for both.
                 let wide =
                     hasEntries && space.size.width - 2 * inset - Look.panelWidth >= HomeColumn.minPageWidth
-                let week = wide ? WeekSummary(model.recent.entries, calendar: calendar) : nil
                 let insights = wide ? InsightsSummary(model.totals, calendar: calendar) : nil
                 let tip = tips.tip
                 let place = HomeTips.place(
@@ -98,7 +97,7 @@ struct HomeView: View {
                     if wide {
                         // Beside the history, behind a hairline, like an inspector.
                         VerticalHairline().padding(.top, Look.titleRow)
-                        HomeInsightColumn(insights: insights, week: week) {
+                        HomeInsightColumn(insights: insights, openInsights: openInsights) {
                             if let tip, place == .column { tipView(tip, place: .column) }
                         }
                         .padding(.top, Look.pageBand - Look.Space.x2)
@@ -143,6 +142,10 @@ struct HomeView: View {
                 }
             }
         #endif
+    }
+
+    private func openInsights() {
+        AppDefaults.shared.set(MainView.Page.insights.rawValue, forKey: MainWindow.pageKey)
     }
 
     private func copy(_ entry: RecentDictations.Entry) {

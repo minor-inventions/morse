@@ -11,7 +11,7 @@ stands; update it in the PR that changes it.
 
 - **Swift and MIT:** decided, so the two **needs Savi** marks below are
   settled.
-- **Mac interface.** Dictation, Dictionary and Settings share a glass window.
+- **Mac interface.** Dictation, Dictionary, Insights and Settings share a glass window.
   Dictation has a shortcut editor and an on/off switch.
   Morse bundles Allo for its interface and dictations.
 - **Week 1, the Swift rebuild:** shipped (#2). GitHub Actions ships a beta after each merge that changes

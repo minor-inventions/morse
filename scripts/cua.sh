@@ -56,13 +56,32 @@ prepare)
 embed)
     helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
     resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+    # Only what differs is copied, so an unchanged build leaves a signed app's seal alone.
+    put() { # mode, file, folder
+        local target="$3/$(basename "$2")"
+        if [[ -L "$target" ]] || ! cmp -s "$2" "$target" || [[ $(stat -f %Lp "$target") != "$1" ]]; then
+            install -m "$1" "$2" "$3"
+        fi
+    }
     if [[ -f "$prepared/cua-driver" ]]; then
         check_bundle "$prepared"
         mkdir -p "$helper" "$resources"
-        install -m 755 "$prepared/cua-driver" "$helper"
-        install -m 644 "$prepared/Cua-LICENSE.md" "$prepared/Cua-NOTICES.md" "$resources"
+        put 755 "$prepared/cua-driver" "$helper"
+        put 644 "$prepared/Cua-LICENSE.md" "$resources"
+        put 644 "$prepared/Cua-NOTICES.md" "$resources"
     else
         rm -f "$helper/cua-driver" "$resources/Cua-LICENSE.md" "$resources/Cua-NOTICES.md"
+    fi
+    # Xcode signs the app after this step only when its own inputs changed, so a driver
+    # changed here, or a signing that failed, would leave an earlier build's seal broken and
+    # macOS no longer knowing the app (its Keychain items and grants follow the signature).
+    # A sealed app whose seal doesn't hold is signed again, as Xcode would. A clean build's
+    # app has no seal yet: Xcode signs it next.
+    app="$TARGET_BUILD_DIR/${WRAPPER_NAME:-}"
+    if [[ ${CODE_SIGNING_ALLOWED:-NO} == YES && -n ${EXPANDED_CODE_SIGN_IDENTITY:-} && -n ${WRAPPER_NAME:-} &&
+        -f "$app/Contents/_CodeSignature/CodeResources" ]] && ! codesign --verify --strict "$app" 2>/dev/null; then
+        codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none \
+            --preserve-metadata=identifier,entitlements,requirements,flags,runtime "$app"
     fi
     ;;
 *) exit 2 ;;

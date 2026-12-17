@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The main window: Dictation, Dictionary and Settings, or setup on the first launch.
+/// The main window: Dictation, Dictionary, Insights and Settings, or setup on the first launch.
 struct MainView: View {
     let model: AppModel
     let updates: Updates
@@ -40,6 +40,7 @@ struct MainView: View {
             switch page {
             case .home: HomeView(model: model, state: home)
             case .settings: SettingsView(model: model, updates: updates)
+            case .insights: InsightsView(model: model)
             case .words:
                 GeometryReader { space in
                     let inset = Look.inset(for: space.size.width)

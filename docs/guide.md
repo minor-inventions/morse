@@ -15,8 +15,8 @@ the menu bar. The dot beside it changes to sound bars while Morse listens, three
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
-Choose **Open Morse** from the menu bar. The sidebar has three tabs for
-Dictation, Dictionary and Settings.
+Choose **Open Morse** from the menu bar. The sidebar has four tabs for
+Dictation, Dictionary, Insights and Settings.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
 again from Applications or Spotlight and the same window comes up.
 Press **⌘,** or choose **Settings…** in the menu bar to open Settings in the same
@@ -153,7 +153,20 @@ Choose an app from **All apps** beside the title. In a narrow window, click
 the filter icon. Choose **All apps** again to include dictations with no
 app identifier. Widen the window to see how you're doing beside the list: your words a
 minute (after 2 minutes of talking in the last 7 days), this week's words against the 7 days
-before, code names Morse spelled right, and the apps you dictated into most this week.
+before, and code names Morse spelled right.
+Under the numbers, every day since you started is written as Morse code, one line per
+7 days ending today: a light day (under 600 words) is a dot, a heavier day a longer dash,
+a day off a gap. Today's mark is red. Nothing in the column moves.
+The menu bar popover shows this week's line too, beside your words a minute (or, before 2
+minutes of talking, today's words). Click it to open Insights. It isn't there until you've
+dictated this week.
+
+**Insights.** Click **Insights ›** under the column, or **Insights** in the sidebar, for the
+whole printout: words a minute and how much of your speech they were measured from, this
+week's words, dictations, code names and words taught in the Dictionary, every week of tape
+with its first day and its words, and the apps you dictated into most this week. Point at a
+day for its words and dictations. In dark mode the page is a terminal. It reads the daily
+counts file; it never goes back through your history.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 When you dictate, the dot beside Morse’s face opens into seven
@@ -283,7 +296,7 @@ Dictation keeps one local history of up to 500 entries from the last 7 days.
 Open **History options** (•••, beside the page title) to turn off saving and keep only this
 session in memory. **Clear all Morse history…** clears it, including entries hidden by
 an app filter. These controls only affect Morse’s own history.
-For the numbers beside Dictation, Morse also keeps a small file of daily counts
+For the numbers beside Dictation and on Insights, Morse also keeps a small file of daily counts
 (`totals.json`): dates and numbers only, never what you said. It follows the same switch:
 clearing history deletes it, and with saving off the numbers last only until Morse quits.
 Nothing typed into a password field is

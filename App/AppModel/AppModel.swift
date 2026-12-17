@@ -66,7 +66,16 @@ final class AppModel {
         : .standard
     /// How much was dictated each day, past history's week: counts only, kept and cleared
     /// with history (`TotalsFile`).
-    var totals = DailyTotals()
+    var totals = DailyTotals() {
+        didSet { rebuildInsights() }
+    }
+    /// Built from `totals` when they change, so the popover opens without counting.
+    private(set) var insights: InsightsSummary?
+    private(set) var insightsBuilt = Date.distantPast
+    func rebuildInsights() {
+        insights = InsightsSummary(totals)
+        insightsBuilt = .now
+    }
     let totalsFile: TotalsFile =
         AppDefaults.snapshotting
         ? TotalsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-totals.json"))
@@ -270,6 +279,8 @@ final class AppModel {
         /// Sample dictations and the selected row for snapshots.
         @ObservationIgnored var snapshotHomeSelection: Int?
         @ObservationIgnored var snapshotHomeAppID: String?
+        /// Snapshots only: the Insights page's day under the pointer (board frame P1).
+        var snapshotInsightsDay: Date?
         /// Snapshots only: the popover row to start on, and whether it shows as copied
         /// or opens to fix a word.
         @ObservationIgnored var snapshotPopoverRow: (index: Int, copied: Bool, fixing: Bool)?

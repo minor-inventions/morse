@@ -8,19 +8,26 @@ enum HomeColumn {
 
 }
 
-/// Dictation’s right column: how the habit is going, from the daily counts on this Mac,
-/// then the apps talked into most this week, from history.
+/// Dictation’s right column: how the habit is going, from the daily counts on this Mac, and
+/// the way to the Insights page, which has the rest (apps this week among it).
 struct HomeInsightColumn<Tip: View>: View {
     let insights: InsightsSummary?
-    let week: WeekSummary?
+    let openInsights: () -> Void
     /// At the column's foot, below the numbers.
     @ViewBuilder let tip: Tip
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Look.Print.row) {
-                if let insights { numbers(insights) }
-                if let week, !week.apps.isEmpty { apps(week) }
+                if let insights {
+                    numbers(insights)
+                    Button("Insights ›", action: openInsights)
+                        .buttonStyle(.plain)
+                        .font(Look.Print.labelStrong)
+                        .frame(minHeight: Look.hitTarget)
+                        .accessibilityLabel("Insights")
+                        .help("Open Insights")
+                }
                 if insights != nil {
                     Text("These numbers stay on this Mac. Clearing Morse history clears them.")
                         .font(Look.Print.label)
@@ -59,6 +66,32 @@ struct HomeInsightColumn<Tip: View>: View {
         if insights.codeNames > 0 {
             number(insights.codeNames, insights.codeNames == 1 ? "code name spelled right" : "code names spelled right")
         }
+        days(insights)
+    }
+
+    /// Every day since the first, as Morse tape.
+    private func days(_ insights: InsightsSummary) -> some View {
+        let since = insights.startedToday ? "Since today" : "Since \(insights.since.formatted(Self.sinceFormat))"
+        let words = insights.totalWords == 1 ? "word" : "words"
+        let days = insights.talkedDays == 1 ? "day" : "days"
+        let total = "\(insights.totalWords.formatted()) \(words) on \(insights.talkedDays.formatted()) \(days)"
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(since).font(Look.Print.labelStrong).frame(height: Look.Print.row)
+            InsightTape(tape: insights.tape)
+            if !insights.startedToday {
+                Text(total).font(Look.Print.label).foregroundStyle(Look.windowHint)
+                    .frame(height: Look.Print.row).padding(.top, Look.Print.row)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(insights.startedToday ? since : "\(since), \(total)")
+    }
+
+    /// "1 Sep" in any language: the tape's printout voice puts the day first (spec #251).
+    private static var sinceFormat: Date.VerbatimFormatStyle {
+        Date.VerbatimFormatStyle(
+            format: "\(day: .defaultDigits) \(month: .abbreviated)", locale: .current, timeZone: .current,
+            calendar: .current)
     }
 
     private func number(_ value: Int, _ label: String) -> some View {
@@ -67,25 +100,5 @@ struct HomeInsightColumn<Tip: View>: View {
             Text(label).font(Look.Print.label).foregroundStyle(Look.windowHint).frame(minHeight: Look.Print.row)
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private func apps(_ week: WeekSummary) -> some View {
-        VStack(alignment: .leading, spacing: Look.Space.x8) {
-            Text("Top apps").font(Look.sectionLabel).foregroundStyle(Look.windowHint)
-                .accessibilityAddTraits(.isHeader)
-            Grid(alignment: .leading, horizontalSpacing: Look.Space.x8, verticalSpacing: Look.Space.x6) {
-                ForEach(week.apps, id: \.name) { app in
-                    GridRow {
-                        Text(app.name).lineLimit(1).truncationMode(.middle)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(app.count, format: .number)
-                            .font(Look.callout, tabular: true)
-                            .foregroundStyle(Look.windowHint)
-                            .gridColumnAlignment(.trailing)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
     }
 }
