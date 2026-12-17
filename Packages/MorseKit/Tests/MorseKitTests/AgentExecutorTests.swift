@@ -256,6 +256,17 @@ private func observation() -> Sight {
         #expect(!stale && count == 5)
     }
 
+    @Test("Opening checks for a live composer at each step")
+    @MainActor func activation() {
+        let composing = Mutex(false)
+        let workspace = MacWorkspace { !composing.withLock { $0 } }
+        #expect(workspace.configuration().activates)
+        composing.withLock { $0 = true }
+        #expect(!workspace.configuration().activates)
+        composing.withLock { $0 = false }
+        #expect(workspace.configuration().activates)
+    }
+
     @Test("open reaches web pages, mail drafts and installed apps, and refuses a path without touching it (W2-F3)")
     func open() async throws {
         let safari = URL(fileURLWithPath: "/Applications/Safari.app")

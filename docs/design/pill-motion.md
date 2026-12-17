@@ -126,13 +126,14 @@ card's bottom is the composer (`App/ComposeFace.swift`): one capsule field and, 
 empty, a round mic beside it; once there are words, a white send arrow takes the mic's place
 inside the field. Above it, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
 request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
-white text on the left, a run's steps as small chips that fold into one when it ends. The
+white text on the left, steps as small chips that fold by message when a run ends. The
 newest turn sits by the composer; older ones scroll away under the card's top edge, with no
 fade. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
 
 A request sent from the card keeps it up. In Background mode the composer stays
 below the live row until you click away. The task continues in the pill, which
-reopens the card on click. Each correction sits above the steps that follow it.
+reopens the card on click except during a countdown. Each correction sits above
+the steps that follow it.
 The last row shows the step or what Morse says
 in the same type and position as a reply, 8 pt below the steps. The softer text shimmers
 gently while Morse works and stays still with Reduce Motion. It wraps to two lines and

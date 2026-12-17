@@ -22,7 +22,7 @@ extension AppModel {
             takes.remove(take)
             return trigger.reset()
         }
-        chatTake = chatOpen ? Chat.Draft.Destination(run: doing.session.runningID) : nil
+        chatTake = chatOpen ? pill.draft.recording(during: doing.session.runningID) : nil
         if chatOpen { doing.quiet() }
         phase = .listening
         lookUpContext(front)

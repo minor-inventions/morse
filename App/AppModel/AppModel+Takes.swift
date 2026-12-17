@@ -21,7 +21,7 @@ extension AppModel {
     final class ReleasedTake {
         let id: Int
         let trace = Trace()
-        let chat: Chat.Draft.Destination?
+        let chat: Chat.Draft.Recording?
         let privacy: TakePrivacy
         var front: FrontApp? { privacy.front }
         let lookup: Task<PreparedContext, Never>?
@@ -111,7 +111,7 @@ private struct TakeCleanup: Cleanup {
 extension AppModel {
     func cleanupForTake(_ job: ReleasedTake) -> (any Cleanup)? {
         // A correction is between the user and the running planner.
-        if case .reply = job.chat { return nil }
+        if job.chat?.skipsCleanup == true { return nil }
         guard job.maySend(cleanup) else { return nil }
         let allowed: @MainActor @Sendable () -> Bool = { [weak self] in
             guard let self, isCurrent(job) else { return false }

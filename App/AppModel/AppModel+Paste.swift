@@ -46,8 +46,8 @@ extension AppModel {
         guard isCurrent(job) else { return }
         let trace = job.trace
         // A card recording always stays in the draft, even if the panel lost focus.
-        if let destination = job.chat {
-            pill.write(text, to: destination)
+        if let recording = job.chat {
+            pill.write(text, from: recording)
             trace.finish()
             showResult(status: summary)
             dictated()

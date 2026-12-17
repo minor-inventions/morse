@@ -19,7 +19,7 @@ public enum Chat {
         /// Nil while it runs.
         public let reply: String?
         /// Under way: its steps show one by one as they happen. Once it ends they fold into
-        /// one chip, but for the steps a countdown let through, which stay in sight.
+        /// one chip per message, with steps a countdown let through still in sight.
         public let live: Bool
         private let progress: AgentSession.ChatProgress?
         /// When the reply asks the user to choose: the answers, as buttons under it. Only on
@@ -133,7 +133,7 @@ public enum Chat {
         public mutating func record(_ preview: String, progress: AgentSession.ChatProgress?) {
             if case .typing(let full) = progress {
                 fullTyping[steps.count] = full
-            } else if steps.last == preview {
+            } else if steps.last == preview, corrections.last?.afterSteps != steps.count {
                 return
             }
             steps.append(preview)

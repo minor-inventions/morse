@@ -294,12 +294,16 @@ answer leaves the pill; Esc or a new request clears it at once.
 **Typing instead.** With an assistant picked, click the pill: it opens into a glass card
 with a message field at the bottom and, above it, your recent requests, the steps Morse took
 (folded between messages, click to see each) and its replies. A request sent from the card
-keeps the card in view until you click away. The last message shows what Morse is doing or saying in softer
+keeps the card in view until you click away or another app takes focus. The last message shows what Morse is doing or saying in softer
 text. Its reply appears in the same place in white.
 
-**Reply while Morse works.** In Background mode the message field stays open. For a task
+**Reply while Morse works.** In Background mode the message field stays open. While
+the card is open, Morse asks apps it opens along the way to stay in the background.
+A direct command like “Open Gmail” still brings the app forward. For a task
 started with the do-it key, click the working pill to open the card. If you click away,
-Morse keeps working in the pill. Click it to reopen the card. Type or dictate a
+Morse keeps working in the pill. Click it to reopen the card. During a countdown
+the pill only offers **Cancel** and **Now**. Press Esc or click **Cancel** to stop
+the pending action if the card is closed. With the card open, type or dictate a
 correction like “Use the 2 pm one” and press Return. Morse finishes the action already
 under way, skips the rest of that plan and looks again with your correction. Sending a
 reply during a countdown cancels the pending action. A replacement action gets the

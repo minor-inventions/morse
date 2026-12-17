@@ -13,6 +13,18 @@ extension Chat {
             }
         }
 
+        public struct Recording: Sendable {
+            fileprivate let destination: Destination
+            public let skipsCleanup: Bool
+        }
+
+        /// Capture the destination before recognition starts. Dictating more into an
+        /// existing draft cannot move it to a different task.
+        public func recording(during run: UUID?) -> Recording {
+            let target = text.isEmpty ? Destination(run: run) : destination
+            return Recording(destination: target, skipsCleanup: run != nil || target != .newRequest || late)
+        }
+
         public private(set) var text = ""
         public private(set) var destination = Destination.newRequest
         public private(set) var late = false
@@ -30,13 +42,12 @@ extension Chat {
 
         /// A recording keeps the destination it had when the mic opened, even if the
         /// card lost focus before transcription finished.
-        public mutating func append(_ words: String, from source: Destination) {
+        public mutating func append(_ words: String, from recording: Recording) {
             let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !words.isEmpty else { return }
             let before = text.trimmingCharacters(in: .whitespaces)
-            // The user can type after the run ends but before its transcript arrives.
-            // Never let those keystrokes turn a pending reply into a new request.
-            if before.isEmpty || destination == .newRequest { destination = source }
+            // A previous recording can already have filled the draft while this one waited.
+            if before.isEmpty || destination == .newRequest { destination = recording.destination }
             text = before.isEmpty ? words : before + " " + words
         }
 

@@ -26,9 +26,12 @@ import Testing
     func dictated() {
         var draft = Chat.Draft()
         let id = UUID()
-        draft.append("use Outlook", from: .reply(id))
+        let first = draft.recording(during: id)
+        let second = draft.recording(during: nil)
+        #expect(first.skipsCleanup && !second.skipsCleanup)
+        draft.append("use Outlook", from: first)
         #expect(draft.destination == .reply(id))
-        draft.append("not Mail", from: .newRequest)
+        draft.append("not Mail", from: second)
         #expect(draft.text == "use Outlook not Mail")
         #expect(draft.destination == .reply(id))
     }
@@ -37,10 +40,43 @@ import Testing
     func delayedRecording() {
         let id = UUID()
         var draft = Chat.Draft()
+        let recording = draft.recording(during: id)
         draft.edit("Please", during: nil)
-        draft.append("use Outlook", from: .reply(id))
+        draft.append("use Outlook", from: recording)
         #expect(draft.destination == .reply(id))
         #expect(draft.text == "Please use Outlook")
+    }
+
+    @Test("Dictating into an older draft never moves it to another run", arguments: [true, false])
+    func olderDraft(late: Bool) {
+        var draft = Chat.Draft()
+        draft.edit("Another flight", during: late ? UUID() : nil)
+        if late { draft.tooLate() }
+        let next = UUID()
+        let recording = draft.recording(during: next)
+        #expect(recording.skipsCleanup)
+        draft.append("on Friday", from: recording)
+        #expect(draft.text == "Another flight on Friday")
+        #expect(draft.destination == .newRequest)
+        #expect(draft.late == late)
+        draft.edit("", during: next)
+        draft.append("use Outlook", from: draft.recording(during: next))
+        #expect(draft.destination == .reply(next))
+    }
+
+    @Test("The same step can happen on both sides of a correction")
+    func repeated() throws {
+        var live = Chat.Live(id: 1, request: "Pick a flight", steps: ["Clicking"])
+        live.correct("The other one")
+        live.progress = .step("Clicking")
+        live.record("Clicking", progress: live.progress)
+        let turn = try #require(Chat.turns(history: [], live: live).last)
+        let message = turn.message(during: .assistant(.working("Clicking")))
+        #expect(turn.segments(above: message).map { Array($0.steps) } == [["Clicking"], []])
+        var recent = RecentDictations()
+        recent.add(live.request, app: "", answer: "Picked", steps: live.steps, corrections: live.corrections)
+        let saved = try #require(Chat.turns(history: recent.entries).last)
+        #expect(saved.segments(above: nil).map { Array($0.steps) } == [["Clicking"], ["Clicking"]])
     }
 
     @Test("A live task keeps the composer and its mic while the countdown stays in the transcript")

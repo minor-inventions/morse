@@ -319,16 +319,14 @@ final class DoCoordinator {
         guide.end()
         choices = nil
         record = (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
-        // A follow-up carries the conversation so far; the pill and history show only the
-        // request. One Morse opens by itself ("open gmail") needs no conversation; an answer to
-        // its question always does, even one that reads like "open gmail".
+        // Answers to questions always carry the conversation, even "open gmail".
         let quick = !answering && QuickCommand.target(task) != nil
         let asked = quick ? task : Chat.task(task, history: model.recent.entries)
+        let opener = model.opener(quick: quick)
         let trace = liveTrace()
         let observer: any Observer = lookAhead ?? MacObserver()
         lookAhead = nil
         session.start(task, released: released) { hooks in
-            // What the planner says is written in the pill and read aloud.
             let say: @Sendable (String) -> Void = { [weak self] text in
                 hooks.say(text)
                 Task { @MainActor in self?.said(text) }
@@ -336,7 +334,7 @@ final class DoCoordinator {
             return AgentRun(
                 task: asked, planner: planner, observer: observer,
                 executor: GatedExecutor.onMac(
-                    input: input, decider: decider, confirm: hooks.confirm, say: say, show: hooks.show),
+                    input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show),
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: !answering)
         }

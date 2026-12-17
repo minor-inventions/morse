@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The conversation on the card: one turn per request, with room between turns; your words
 /// on the right as light pills, Morse's on the left as plain text, and the steps it took as
-/// small chips that fold into one once the run ends (but for any step a countdown let through).
+/// small chips grouped by message once the run ends (except steps a countdown let through).
 /// The newest turn sits at the bottom, by the composer; older ones scroll away under the card's
 /// top edge.
 struct ChatBubbles: View {
@@ -83,7 +83,7 @@ private struct TurnView: View {
         }
     }
 
-    /// Live, each step as it happens. Ended, one chip for all of them (click to unfold), and
+    /// Live, each step as it happens. Ended, one chip per group (click to unfold), and
     /// any step a countdown let through on its own line, so it stays in sight.
     @ViewBuilder private func steps(_ segment: Chat.Turn.Segment) -> some View {
         let chips = segment.steps

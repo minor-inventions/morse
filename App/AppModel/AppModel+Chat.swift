@@ -1,3 +1,4 @@
+import MorseDo
 import MorseShell
 
 /// The chat: clicking the pill with the assistant on opens it into a card. Typed or dictated
@@ -15,6 +16,16 @@ extension AppModel {
         if doing.showsEnding { doing.dismissEnding() }
         if phase == .idle, !doing.visible, assistant.isOn { return openChat() }
         handle(.click)
+    }
+
+    /// A Background step mustn't send the next keystrokes to the app it opens.
+    /// A direct "open" still brings the app forward unless a reply has begun.
+    func opener(quick: Bool) -> Opener {
+        let workspace = MacWorkspace { [weak self] in
+            guard let self, chatOpen, !doing.drive else { return true }
+            return quick && pill.draft.text.isEmpty && phase != .listening && phase != .working
+        }
+        return Opener(workspace: workspace)
     }
 
     func openChat() {
@@ -50,7 +61,7 @@ extension AppModel {
     /// Never fall through to a new request on a late send.
     func sendChat(_ text: String, answering: Bool = false) {
         guard chatOpen, doing.takesRequests else { return }
-        switch pill.draftDestination {
+        switch pill.draft.destination {
         case .reply(let id):
             guard doing.reply(text, to: id) else { return pill.tooLate() }
             pill.clearDraft()
