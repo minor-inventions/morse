@@ -226,6 +226,16 @@ enum CardVoices: String {
     var morseInk: Color { self == .light ? Look.capsuleInk : Look.tapeMark }
 }
 
+/// The card has no blue (Sree): on it the run's working dot and bars are white, and a
+/// button you'd press is white with dark words, like the send arrow. Other looks keep the
+/// accent.
+enum CardInk {
+    private static var card: Bool { ChatLook.current == .card }
+    static var working: Color { card ? Look.capsuleInk : Look.accentText }
+    static var prominentFill: Color { card ? Look.capsuleInk : Look.accent }
+    static var prominentInk: Color { card ? Look.capsule : Look.capsuleInk }
+}
+
 @MainActor extension AnyTransition {
     /// `ChatLook.card` coming and going, as Siri's answer card does: fading in while it grows a
     /// little from the edge it's anchored to, here the bottom, where the pill is. Reduce
