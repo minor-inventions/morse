@@ -51,6 +51,9 @@ extension AppModel {
     #endif
 
     #if DEBUG
-        func showForSnapshot(recent: RecentDictations) { self.recent = recent }
+        func showForSnapshot(recent: RecentDictations, totals: DailyTotals = DailyTotals()) {
+            self.recent = recent
+            self.totals = totals
+        }
     #endif
 }

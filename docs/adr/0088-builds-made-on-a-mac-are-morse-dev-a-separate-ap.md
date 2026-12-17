@@ -25,7 +25,7 @@ To macOS the two are separate apps, so each keeps its own grants, preferences
 history and words (`~/Library/Application Support/Morse Dev`). Keys stay apart on purpose:
 reading Morse's items would make macOS ask for the other signature, and a ChatGPT refresh
 token works once, so two copies sharing one could sign each other out. On its first start
-Morse Dev copies Morse's settings, history and words, but not its keys: Settings asks for
+Morse Dev copies Morse's settings, history (with its daily counts) and words, but not its keys: Settings asks for
 those again. Downloaded models (`Morse/Models`, `FluidAudio/`), recordings for evals and the
 assistant's debug files stay in the shared folder, because they are large or are read by
 the repo's tools rather than by an app. The log subsystem stays `fyi.savi.morse` for both,

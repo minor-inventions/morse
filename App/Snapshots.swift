@@ -161,9 +161,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         }
 
         private func shootHome(_ window: NSWindow, into folder: URL) async {
-            let real = model.recent
+            let real = (model.recent, model.totals)
             defer {
-                model.showForSnapshot(recent: real)
+                model.showForSnapshot(recent: real.0, totals: real.1)
                 model.snapshotHomeSelection = nil
                 model.snapshotHomeAppID = nil
                 NSApp.appearance = nil
@@ -172,11 +172,13 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             made.add("Which file sets the colors?", app: "Xcode", answer: "Open Look.swift in the App folder.")
             for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
-                for (state, recent) in [
-                    ("empty", RecentDictations()), ("said", made), ("filtered", made), ("answer", made),
+                for (state, recent, totals) in [
+                    ("empty", RecentDictations(), DailyTotals()), ("first-day", made, Self.firstDayTotals),
+                    ("said", made, Self.madeUpTotals), ("filtered", made, Self.madeUpTotals),
+                    ("answer", made, Self.madeUpTotals),
                 ] {
                     model.snapshotHomeAppID = state == "filtered" ? "com.mitchellh.ghostty" : nil
-                    model.showForSnapshot(recent: recent)
+                    model.showForSnapshot(recent: recent, totals: totals)
                     model.snapshotHomeSelection = state == "said" || state == "answer" ? 0 : nil
                     AppDefaults.shared.set(MainView.Page.words.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(300))
@@ -213,6 +215,35 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 save(window, to: folder.appendingPathComponent("home-sheet-\(shot)\(look).png"))
                 PaperSheet.shown?.close()
             }
+        }
+
+        /// Board frame H1's numbers: 152 words a minute, 9,480 words this week (up 18% from
+        /// 8,034), 318 code names spelled right.
+        static var madeUpTotals: DailyTotals {
+            var totals = DailyTotals()
+            let today = Calendar.current.startOfDay(for: .now).addingTimeInterval(9 * 3600)
+            let thisWeek = [(0, 1100, 40), (1, 1500, 50), (2, 1700, 60), (4, 2100, 70), (5, 1580, 48), (6, 1500, 50)]
+            let lastWeek = [(7, 1200, 0), (8, 1300, 0), (9, 1134, 0), (10, 1500, 0), (11, 1400, 0), (12, 1500, 0)]
+            for (daysAgo, words, codeNames) in thisWeek + lastWeek {
+                totals.add(
+                    madeUpDictation(words: words, seconds: Double(words) * 60 / 152, codeNames: codeNames),
+                    at: Calendar.current.date(byAdding: .day, value: -daysAgo, to: today) ?? today)
+            }
+            return totals
+        }
+
+        /// Board frame H3: the first day, 212 words in under 2 minutes of talking.
+        static var firstDayTotals: DailyTotals {
+            var totals = DailyTotals()
+            totals.add(madeUpDictation(words: 212, seconds: 80, codeNames: 0))
+            return totals
+        }
+
+        private static func madeUpDictation(words: Int, seconds: Double, codeNames: Int) -> DailyTotals.Dictation {
+            DailyTotals.Dictation(
+                text: Array(repeating: "word", count: words).joined(separator: " "), seconds: seconds,
+                changes: (0..<codeNames).map { Change(source: "code-files", range: $0..<($0 + 1)) },
+                bundleID: "com.mitchellh.ghostty", secureInput: false, passwordField: false)
         }
 
         static var madeUp: RecentDictations {

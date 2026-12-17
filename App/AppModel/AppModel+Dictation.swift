@@ -238,7 +238,7 @@ extension AppModel {
                 ask(question)
             case .paste(let text):
                 paste(
-                    text, seconds: Double(samples.count) / Double(Audio.sampleRate), job: job,
+                    text, samples: samples, changes: result.changes, job: job,
                     cleanup: !job.withheldCleanup && job.sameDestination(cleanup) ? result.cleanup : nil,
                     by: pipeline.cleanup?.name,
                     backupSent: result.cleanupBackupSent,

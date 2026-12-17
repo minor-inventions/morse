@@ -73,6 +73,13 @@ final class AppModel {
         AppDefaults.snapshotting
         ? HistoryFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-history.json"))
         : .standard
+    /// How much was dictated each day, past history's week: counts only, kept and cleared
+    /// with history (`TotalsFile`).
+    var totals = DailyTotals()
+    let totalsFile: TotalsFile =
+        AppDefaults.snapshotting
+        ? TotalsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-totals.json"))
+        : .standard
     /// Preferences key for the history switch.
     static let historyKey = "keepHistory"
     /// History retention is independent of the Dictation and Assistant switches.
@@ -81,7 +88,12 @@ final class AppModel {
         didSet {
             guard keepHistory != oldValue else { return }
             AppDefaults.shared.set(keepHistory, forKey: Self.historyKey)
-            if keepHistory { saveHistory() } else { clearHistoryFile() }
+            if keepHistory {
+                saveHistory()
+                saveTotals()
+            } else {
+                clearHistoryFile()
+            }
         }
     }
     /// At key-down and through the last effect, even after a switch to Ask.
@@ -245,7 +257,10 @@ final class AppModel {
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
         dictateTrigger = Trigger(.oneKey(lone: false))
         askTrigger = Trigger(.oneKey(lone: false))
-        if keepHistory { recent = history.load() }
+        if keepHistory {
+            recent = history.load()
+            loadTotals()
+        }
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         control.model = self
         keyMonitor.onControl = { [weak self] down in self?.control.key(down: down) }

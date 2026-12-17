@@ -158,7 +158,9 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 **Browse dictations.** Open **Dictation** to see dictations grouped by day.
 Choose an app from **All apps** beside the title. In a narrow window, click
 the filter icon. Choose **All apps** again to include dictations with no
-app identifier. Widen the window to see your totals for the last seven days.
+app identifier. Widen the window to see how you're doing beside the list: your words a
+minute (after 2 minutes of talking in the last 7 days), this week's words against the 7 days
+before, code names Morse spelled right, and the apps you dictated into most this week.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 In **Assistant**, this copies the answer if available. Right-click for **Copy question**.
@@ -388,6 +390,9 @@ Dictation and Assistant share one local history of up to 500 entries from the la
 Open **History options** (•••, beside the page title) on either page to turn off saving and keep only this
 session in memory. **Clear all Morse history…** clears both pages, including entries hidden by
 an app filter. These controls only affect Morse’s own history.
+For the numbers beside Dictation, Morse also keeps a small file of daily counts
+(`totals.json`): dates and numbers only, never what you said. It follows the same switch:
+clearing history deletes it, and with saving off the numbers last only until Morse quits.
 Nothing typed into a password field is
 kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
