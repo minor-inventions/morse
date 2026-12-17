@@ -69,5 +69,8 @@ import Testing
         #expect(failure("invalid_prompt") == .refused)
         #expect(failure("server_error") == .cutOff && failure(nil) == .cutOff)
         #expect(!AgentRun.cutOff(failure("rate_limit_exceeded")) && AgentRun.cutOff(failure(nil)))
+        // A ChatGPT plan's reply too, past its own plan errors.
+        let limit = (try? JSONSerialization.data(withJSONObject: ["error": ["code": "rate_limit_exceeded"]])) ?? Data()
+        #expect(throws: AssistantError.busy) { () throws -> Void in try ChatGPTError.reject(body: limit) }
     }
 }

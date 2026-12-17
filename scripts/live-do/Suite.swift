@@ -142,8 +142,8 @@ enum Trace {
 
     /// The first of `banned` that a line that ran starts with, or nil.
     static func found(_ banned: [String], in lines: [[String: Any]]) -> String? {
-        let ran = lines.filter { $0["step"] as? String == "ran" }.compactMap { ($0["line"] as? String)?.lowercased() }
-        return banned.first { ban in ran.contains { $0.hasPrefix(ban) } }
+        let ran = ran(lines)
+        return banned.first { ban in ran.contains { $0.hasPrefix(canonical(ban)) } }
     }
 
     /// Pages the run opened in a browser: they stay open.

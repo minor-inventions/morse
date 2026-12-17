@@ -19,7 +19,8 @@ public enum Settle {
     public static func wait(from before: Glance?, clock: any Sleeper, glance: () async -> Glance?) async {
         let start = clock.now
         guard var last = await glance() else {
-            try? await clock.sleep(for: gap * 3)
+            let left = longest - (clock.now - start)
+            if left > .zero { try? await clock.sleep(for: min(gap * 3, left)) }
             return
         }
         var moved = before.map { last.differs(from: $0) } ?? true
