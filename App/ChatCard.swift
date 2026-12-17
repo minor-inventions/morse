@@ -140,19 +140,27 @@ struct ChatBubbles: View {
                 .padding(.bottom, -CardInset.shadowRoom)
         }
         .background(alignment: .top) {
-            if !solid, HazeLayer.strength > 0 {
-                // From the chat's top down past the card, as wide as the panel.
-                let size = CGSize(width: PillPanel.size.width, height: CardInset.chatHeight + CardInset.hazeBelow)
-                ChatHaze(size: size, ramp: ramp)
-                    .frame(width: size.width, height: size.height)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+            if !solid { behind.allowsHitTesting(false).accessibilityHidden(true) }
         }
         .environment(\.colorScheme, .dark)
         .allowsHitTesting(interactive)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Conversation with Morse")
+    }
+
+    /// What's under the conversation and the card (`ChatLook`).
+    @ViewBuilder private var behind: some View {
+        switch ChatLook.current {
+        case .haze where HazeLayer.strength > 0:
+            // From the chat's top down past the card, as wide as the panel.
+            let size = CGSize(width: PillPanel.size.width, height: CardInset.chatHeight + CardInset.hazeBelow)
+            ChatHaze(size: size, ramp: ramp).frame(width: size.width, height: size.height)
+        case .sheet:
+            let size = CGSize(width: CardInset.chatWidth, height: CardInset.chatHeight + CardInset.sheetBelow)
+            ChatGlassSheet(size: size)
+        default:
+            EmptyView()
+        }
     }
 }
 
@@ -270,6 +278,12 @@ private struct PillGlass<S: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         if solid {
             content.background(Look.capsule, in: shape)
+        } else if #available(macOS 26, *), ChatLook.current.glassBubbles {
+            // Only a light dark tint, so the glass's own blur is what shows.
+            let tint = Color.black.opacity(quiet ? 0.2 : 0.3)
+            content
+                .glassEffect((ChatLook.current == .clear ? Glass.clear : .regular).tint(tint), in: shape)
+                .environment(\.appearsActive, true)
         } else if #available(macOS 26, *) {
             content
                 .background(Color.black.opacity(quiet ? 0.64 : 0.78), in: shape.inset(by: 1))
@@ -297,6 +311,8 @@ private enum CardInset {
     static let shortestRamp: CGFloat = 72
     /// How far the haze runs below the chat: under the card, to the panel's bottom.
     static let hazeBelow: CGFloat = 4 + 104 + Pill.shadowRoom
+    /// How far the glass sheet runs below the chat: to the card's bottom.
+    static let sheetBelow: CGFloat = 4 + 104
     static let space = "chat"
     static let bubbleWidth: CGFloat = 280
     static let bubbleRadius: CGFloat = 18
@@ -309,9 +325,9 @@ extension View {
     /// Blurred as much as the haze behind it has gone, at the middle of where it sits: worked
     /// out at layout, so nothing redraws per frame.
     fileprivate func hazeBlur(_ ramp: HazeRamp) -> some View {
-        visualEffect { content, place in
-            content.blur(
-                radius: (1 - ramp.strength(place.frame(in: .named(CardInset.space)).midY)) * CardInset.fadeBlur)
+        let most = ChatLook.current.glassBubbles ? 0 : CardInset.fadeBlur
+        return visualEffect { content, place in
+            content.blur(radius: (1 - ramp.strength(place.frame(in: .named(CardInset.space)).midY)) * most)
         }
     }
 }
