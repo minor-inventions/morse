@@ -118,8 +118,8 @@ listening bars and clears the halo without swapping out the companion.
 
 Do it (the do-it key) draws in the same pill, on the same dark capsule, with its own faces
 (`App/AssistFace.swift`; `SharedPill` in MorseShell decides which): one line while it
-listens, works or ends, led by blue bars, a beating blue dot, or a check, warning or stop
-mark; the step with what Morse said under it; and the countdown with Cancel and Now. Moving
+listens, works or ends, led by accent-coloured bars (`Look.accentText`), a beating accent
+dot, or a check, warning or stop mark; the step with what Morse said under it; and the countdown with Cancel and Now. Moving
 between them changes shape like any active state. A new step in the same line swaps its
 words in place.
 
