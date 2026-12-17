@@ -2,6 +2,10 @@
 # Work only on a throwaway bundle. This needs a previously prepared driver.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ ! -f .build/cua/cua-driver ]]; then
+    echo "No prepared Cua Driver in this worktree: run just prepare-cua first." >&2
+    exit 1
+fi
 scratch=$(mktemp -d "$PWD/.build/test-cua.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 export TARGET_BUILD_DIR="$scratch"
