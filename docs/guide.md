@@ -35,14 +35,25 @@ Parakeet Multilingual (about 630 MB), and Morse's rules for how it writes number
 
 ## Beta updates
 
-Open **Settings → Updates** and turn on **Get beta updates**.
-If you don’t see that option, download `Morse.dmg` from the newest entry marked
-**Pre-release** on the [releases page](https://github.com/minor-inventions/morse-releases/releases).
-If none is listed, stay on stable until a beta is available.
-Quit Morse, open the disk image and drag Morse to Applications. Choose **Replace** if asked.
-Open **Settings → Updates** and turn on **Get beta updates**.
-Choose **Check for Updates…** in the menu bar to check right away. Turning beta updates off keeps your
-current build until a newer stable release is available.
+Open **Settings → Updates** and pick **Beta**. Morse checks right away and offers the newest
+beta. The page shows the build you're on, like **0.4.0 (286)**, and the Updates row in
+Settings says which channel you follow: **0.4.0 (286) · Beta**.
+
+If you don't see the choice, your copy was built on your Mac, or it's older than this page.
+Download `Morse.dmg` from the newest entry marked **Pre-release** on the
+[releases page](https://github.com/minor-inventions/morse-releases/releases), quit Morse,
+open the disk image and drag Morse to Applications (choose **Replace** if asked). Then pick
+**Beta** in **Settings → Updates**.
+
+**Going back to Stable.** Pick **Stable**. Morse can't install an older version over a newer
+one, so you stay on the beta you have until a newer stable release comes out, and the page
+says so. To go back now, use **Download Stable** there and install it over the beta. A stable
+build older than your beta keeps your words, keys and permissions, but:
+
+- Cleanup set to on-device or ChatGPT stops cleaning until you update again (your text still
+  pastes).
+- Cohere Nano or Parakeet Ultra is replaced by Parakeet Clean.
+- Assistant answers in your history are dropped the next time the older build saves history.
 
 ## Switches and shortcuts
 
@@ -87,12 +98,20 @@ or current app as private for the rest of the take. If the target changes or
 becomes unknown while the take is private, Morse discards the text even if
 you switch back.
 
-If Accessibility is switched on for Morse but it still says it needs it, that switch was
-given to a different copy of Morse (one built on this Mac, or an older download): macOS
-remembers which copy each switch is for. Click Allow…: Morse clears its own old entry and
-asks again, and macOS adds Morse to the list once more for you to switch on. Screen
-Recording works the same way when you turn pictures on. Run Morse from Applications, not
-from the downloaded disk image: there it can't keep a permission, and Allow… says so.
+When Morse opens Accessibility or Screen Recording in System Settings, a small panel sits
+under the window with Morse as a row like the list's own: drag it up into the list, then
+switch it on. The panel follows the window and goes away by itself once the permission is on
+(✕ closes it). Screen Recording takes effect only in a new Morse, so Morse reopens itself
+once nothing is in progress; your settings stay as they were. The microphone has no list to
+drag into: macOS asks the first time, and if you turned it off, the panel just says to
+switch Morse on.
+
+If a switch is on but Morse still says it needs the permission, the switch was given to a
+different copy of Morse (one built on this Mac, or an older download): macOS remembers which
+copy each switch is for. Morse clears its own old entry before opening the page, so dragging
+it in again fixes it. If it couldn't, the panel says to remove Morse with − first. Run Morse
+from Applications, not from the downloaded disk image: there it can't keep a permission, and
+Allow… says so.
 
 ## Your words
 
@@ -286,8 +305,8 @@ without moving your pointer or taking your keyboard, except Esc, which stops Mor
 works. **Drive mode** (Settings → Assistant)
 moves your pointer and types as you would, for apps that ignore background input; touching
 the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
-Screen Recording, which Morse asks for the first time you hold the key; that first request
-stops so you can answer. Building from source? Run
+Screen Recording, which Morse opens in System Settings the first time you hold the key; that
+request stops, and Morse reopens once it's on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
 
 **Decision model.** Settings → Assistant → **Decision model** answers the checks Morse's rules

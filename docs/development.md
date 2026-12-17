@@ -49,7 +49,9 @@ Apple Development identity. Use the same identity across builds to keep macOS Mi
 and Accessibility grants. A downloaded release (Developer ID) and your build (Apple
 Development) share the bundle id but not the signature, so macOS's switch belongs to
 whichever was granted last; the other finds it on but not its own. Allow… clears Morse's
-own entry and asks again (`PrivacyEntry`), which takes the switch from the other copy. Debug builds transcribe 2–4× slower, so for daily use run
+own entry and opens the page with the drag panel (`PrivacyEntry`, `PrivacyHelper`), which
+takes the switch from the other copy. `MORSE_SNAPSHOT_PRIVACY=1 just snapshots <folder>`
+opens Screen Recording for real and pictures the panel beside System Settings. Debug builds transcribe 2–4× slower, so for daily use run
 `just install`, which puts a Release build in /Applications.
 
 `just` lists every recipe, and each one's comment in the `justfile` says what it does and

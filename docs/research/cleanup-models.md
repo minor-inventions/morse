@@ -114,3 +114,60 @@ Qwen3.5 2B changed no words in any reply they pasted, only capitals and punctuat
 word accuracy did not move. The local check threw out four replies that matched the
 expected text exactly (`scratch-that` from Apple and both Gemmas, and E4B's `i-mean`). The
 meaning guard rejected nothing for any model, and the prose set never reached a model.
+
+## With the fixed check
+
+The local check (`CleanupGate.keepsLocalContent`) was then tightened. It accepts no reply the
+old check rejected; each change only rejects more:
+
+- A reply that drops only words the correction says again is never a change.
+- A "don't" is kept out when it would reverse the replacement: kept from a clause taken back
+  with "scratch that" or "never mind", kept before a correction that says the same words
+  again ("send it, no, send it later"), or left just before the replacement, with at most
+  words like "ever" or "really" between ("don't ever merge it, no, revert it"). It counts
+  from the sentence's start, so "Don't, uh," is caught too.
+- "Scratch that" or "never mind" drops the whole clause; anything less is a substitution,
+  which may drop no more words than the correction says before its first pause.
+
+Review of earlier versions found replies they wrongly accepted ("Pay Ann and Bob 50
+dollars. Scratch that, pay them 40." → "Pay Ann 40.", "Delete the logs. I mean scratch
+that, we need them." → "Delete the logs. We need them."), so two loosenings were dropped:
+folding a restated opening into what was kept ("Book it for Tuesday." pastes for
+`scratch-that`, "Book the flight for Tuesday." doesn't), and reading "Sarah. I mean
+Priya, she owns that page" as a correction rather than a sentence begun again at "she"
+(the right `i-mean` reply still falls back to what was said).
+
+All five re-run 2026-12-16 with the check at 2316b63, the same way except for one timed
+pass per model: the load average was 4–6 across the timed passes. Peak memory is in GB of
+10⁹ bytes.
+
+| Model | Download | Sent | Pasted | Meaning guard | Unusable | Accuracy before → after | Cleanup median / p95 | `prose.json` | Peak memory |
+|---|---|---|---|---|---|---|---|---|---|
+| Apple Intelligence | built in | 14 of 40 | 5 | 0 | 9 | 65.4% → 72.3% | 621 / 699 ms | 0 of 15 sent, unchanged | 0.49 GB (model not counted) |
+| Qwen3 1.7B (Morse) | 0.93 GB | 14 of 40 | 14 | 0 | 0 | 65.4% → 65.4% | 504 / 1,050 ms | 0 of 15 sent, unchanged | 1.99 GB |
+| Qwen3.5 2B | 1.74 GB | 14 of 40 | 11 | 0 | 3 | 65.4% → 65.4% | 567 / 615 ms | 0 of 15 sent, unchanged | 2.12 GB |
+| Gemma 4 E4B | 5.18 GB | 14 of 40 | 10 | 0 | 4 | 65.4% → 76.1% | 1,561 / 1,692 ms | 0 of 15 sent, unchanged | 5.33 GB |
+| Gemma 4 E2B | 3.58 GB | 14 of 40 | 10 | 0 | 4 | 65.4% → 76.1% | 804 / 1,508 ms | 0 of 15 sent, unchanged | 3.72 GB |
+
+| Prompt (as heard) | Apple | Qwen3 | Qwen3.5 | Gemma 4 E4B | Gemma 4 E2B |
+|---|---|---|---|---|---|
+| tuesday-no | ✗ dropped only "No" (rejected) | ✗ | ✗ | ✓ | ✓ |
+| scratch-that | right, rejected | ✗ | ✗ | right, rejected | right, rejected |
+| false-start | ✓ | ✗ | ✗ | ✓ | ✓ |
+| i-mean | ✗ "send it to Priya." (rejected) | ✗ | ✗ | right, rejected | ✗ "Send it to Sarah. Priya owns that page." (rejected) |
+| actually-correction | ✓ | ✗ | ✗ | ✓ | ✓ |
+| sorry-correction | ✗ "open the red folder open the blue folder" (rejected) | ✗ | ✗ | ✓ | ✓ |
+| or-rather | ✗ dropped only "rather" (rejected) | ✗ | ✗ | ✗ | ✗ dropped only "rather" (rejected) |
+| wait | ✓ | ✗ | ✗ | ✓ | ✓ |
+| never-mind | ✗ "can you check the logs I found it" (rejected) | ✗ | ✗ kept "Can you check the logs?" (rejected) | ✗ | ✗ |
+
+What changed: on this set, nothing. Every model pasted and rejected the same replies as under
+the old check, so word accuracy is where it was (Apple 72.3%, both Gemmas 76.1%). The only
+difference is `long-clean`, which both Gemmas now answered within 4 s: E4B's rewrite (it
+corrected "Chern" to "churn") was rejected and E2B's, which only added a capital, pasted. The
+four right replies the old check threw out are still thrown out: "Book the flight for
+Tuesday." for `scratch-that` from Apple, E4B and E2B, and E4B's "Send it to Priya. She owns
+that page." for `i-mean`. No wrong reply pastes: each pasted reply is either the expected
+text or what was said with only capitals and punctuation changed. An untimed pass with a
+temporary print (not committed) showed the same rejected replies. What the tightening rejects
+that the old check let through is not on this set; it is in `LocalTextTests`.

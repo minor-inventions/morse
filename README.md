@@ -49,8 +49,8 @@ brew install --cask minor-inventions/tap/morse
 
 You need macOS 15 (Sequoia) or later on Apple Silicon. On first launch Morse downloads its
 speech model (Parakeet Clean, about 440 MB) and walks you through setup. It checks for
-updates about once a day and asks before installing one. To get betas, turn on **Get beta
-updates** under **Settings → Updates** ([how](docs/guide.md#beta-updates)).
+updates about once a day and asks before installing one. To get betas, pick **Beta**
+under **Settings → Updates** ([how](docs/guide.md#beta-updates)).
 
 Setup asks for two permissions:
 
