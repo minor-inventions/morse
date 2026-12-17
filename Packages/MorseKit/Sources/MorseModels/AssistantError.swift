@@ -22,7 +22,7 @@ public enum AssistantError: Error, Sendable, Equatable {
         case .planAccess, .planLimit, .localUnavailable: self = .notSetUp(error.message(provider: "Cleanup"))
         case .noKey: self = .notSetUp("Add a key for the assistant in Settings.")
         case .noModel: self = .notSetUp("Pick a model for the assistant in Settings.")
-        case .badAddress: self = .notSetUp("The assistant's server address doesn't look right.")
+        case .badAddress: self = .notSetUp("Check the assistant's provider in Settings.")
         case .badKey: self = .badKey
         case .badModel: self = .badModel
         case .busy: self = .busy

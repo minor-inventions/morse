@@ -106,6 +106,7 @@ import Testing
         #expect(throws: AssistantError.self) { try reopened.makePlanner() }
         #expect(test.defaults.string(forKey: "assistantBrain") == saved)
         #expect(test.defaults.string(forKey: "assistantLocalModel") == "qwen")
+        #expect(test.defaults.string(forKey: "assistantLocalAddress") == "http://127.0.0.1:8080/v1")
     }
 }
 

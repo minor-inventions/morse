@@ -139,6 +139,11 @@ private final class Ran: CommandExecutor, Sendable {
         #expect(throws: AssistantError.self) {
             try providers.planner(for: ModelSelection(connection: .openAI, modelID: " "))
         }
+        let anthropic = ModelSelection(connection: .anthropic, modelID: "claude-test")
+        #expect(throws: AssistantError.self) { try providers.planner(for: anthropic) }
+        try keys.setKey("sk-ant", for: try #require(CleanupProvider.anthropic.keyAccount))
+        _ = try providers.planner(for: anthropic)
+        _ = try providers.planner(for: ModelSelection(connection: .chatGPT(UUID()), modelID: "gpt-test"))
     }
 
     @Test("A planner failure or a run out of turns ends in words, never a stuck session")
