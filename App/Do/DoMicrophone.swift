@@ -109,7 +109,8 @@ final class DoMicrophone {
         generation = UUID()
         partials?.cancel()
         partials = nil
-        // An earlier take's transcription stops too: its words would be dropped anyway.
+        // An earlier take's transcription is cancelled too, so its words are dropped; the
+        // speech model may still finish the work it started.
         final?.cancel()
         final = nil
         if let (recorder, queue) = capture {

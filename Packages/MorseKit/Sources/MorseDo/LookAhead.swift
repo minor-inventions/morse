@@ -26,13 +26,26 @@ public final class LookAhead: Observer {
             return task
         }
         guard let early else { return try await observer.observe() }
-        let sight = try await withTaskCancellationHandler {
-            try await early.value
-        } onCancel: {
-            early.cancel()
+        let sight: Sight
+        do {
+            sight = try await withTaskCancellationHandler {
+                try await early.value
+            } onCancel: {
+                early.cancel()
+            }
+        } catch {
+            // Stopped: nothing more. Failed (a password manager closed while the user talked,
+            // say): a look now may well work, as it would have at key up.
+            try Task.checkCancellation()
+            return try await observer.observe()
         }
         try await observer.check()
         return sight
+    }
+
+    deinit {
+        // A run stopped before its first look never took this one.
+        cancel()
     }
 
     public func follow(_ target: OpenTarget) async {
