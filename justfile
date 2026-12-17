@@ -89,10 +89,19 @@ _live-test-here *args: build
 # Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
 # mic and holds ⌃⇧Space, then prints key release → first step and how it ended, failing unless
 # it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc. Runs
-# here, on what's on screen. Header of scripts/live-do.swift.
-live-do request *flags: build
-    swiftc -o .build/live-do scripts/live-do.swift
+# here, on what's on screen. Header of scripts/live-do/main.swift.
+live-do request *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" "{{request}}" {{flags}}
+
+# Do it's task suite (evals/do/suite.json), live like live-do: each task `--runs N` times (3),
+# then a table of passes and each phase from key release (transcript, observe, first planner
+# byte, first line, gate, the step) as medians. `--only gmail,reply`, `--decider off|openAI`,
+# `--json <file>`. Opens pages in the default browser; uses the planner picked in Settings.
+do-suite *flags: build _live-do
+    scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json {{flags}}
+
+_live-do:
+    swiftc -o .build/live-do scripts/live-do/*.swift
 
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).

@@ -1,0 +1,82 @@
+// Live Do it test, no voice needed: `just live-do "open gmail"`, or the task suite with
+// `just do-suite`.
+//
+// Relaunches the Debug build of Morse with MORSE_LIVE_TEST=1, has `say` record the request,
+// names that recording for Morse to play in place of the mic, holds ⌃⇧Space (Do it's
+// standard key) while it plays and lets go when it ends. Everything after the key is the
+// real app: push-to-talk, the planner, the safety gate and the steps on screen.
+//
+// One request prints key release → first step and how it ended, from Morse's own log (names
+// and milliseconds only), and fails unless Morse played the recording and the request ended
+// as expected: `--expect finished` (the default), `failed` or `stopped`. `--escape` presses
+// Esc once a countdown starts, to stop a send, and expects `stopped`.
+//
+// `--suite <file>` (evals/do/suite.json) runs each task there `--runs N` times (3), checks
+// how it ended and the front window's title, and prints a table: each phase from key release
+// (transcript, observe, first planner byte, first line, gate, the first step itself) as the
+// median over the runs, from agent-steps.jsonl. `--only id,id` picks tasks; `--decider off|openAI`
+// sets Morse's decision model for the run (put back after); `--json <file>` also writes every
+// run. A failed run prints its trace: the planner's lines and what came of each (LiveTrace),
+// kept only until read.
+//
+// Runs on what's on screen: a task opens pages in the default browser, which stay open.
+// Needs: Accessibility for whatever runs this (to press the keys), Morse's Do it key left at
+// ⌃⇧Space, and Morse's own Microphone, Accessibility and Screen Recording grants.
+//
+// Usage: swiftc -o .build/live-do scripts/live-do/*.swift, then
+//        .build/live-do <Morse.app> "<request>" [--escape] [--expect ENDING] [--wait SECONDS]
+//        .build/live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--json FILE]
+import AppKit
+
+var args = Array(CommandLine.arguments.dropFirst())
+let escape = args.contains("--escape")
+args.removeAll { $0 == "--escape" }
+/// The value after `flag`, taken out of the arguments.
+func option(_ flag: String) -> String? {
+    guard let at = args.firstIndex(of: flag), at + 1 < args.count else { return nil }
+    defer { args.removeSubrange(at...(at + 1)) }
+    return args[at + 1]
+}
+let wait = option("--wait").flatMap(Int.init) ?? 90
+let suitePath = option("--suite")
+let runs = option("--runs").flatMap(Int.init) ?? 3
+let only = option("--only").map { Set($0.split(separator: ",").map(String.init)) }
+let decider = option("--decider")
+let jsonPath = option("--json")
+let expected = option("--expect") ?? (escape ? "stopped" : "finished")
+
+guard AXIsProcessTrusted() else {
+    print("This needs Accessibility (to press ⌃⇧Space and Esc) for the app running it.")
+    exit(1)
+}
+
+if let suitePath {
+    guard args.count == 1 else {
+        print("usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--json FILE]")
+        exit(2)
+    }
+    let suite = Suite(path: suitePath, app: args[0])
+    exit(suite.run(runs: max(1, runs), only: only, decider: decider, json: jsonPath) ? 0 : 1)
+}
+
+guard args.count == 2, ["finished", "failed", "stopped"].contains(expected) else {
+    print("usage: live-do <Morse.app> \"<request>\" [--escape] [--expect finished|failed|stopped] [--wait SECONDS]")
+    exit(2)
+}
+let (app, request) = (args[0], args[1])
+launch(app)
+let outcome = try say(request, escape: escape, wait: wait)
+for line in morseLog(containing: "key up: held", since: outcome.started) { print(line) }
+for line in morseLog(containing: "key release to first step", since: outcome.started) { print(line) }
+if let run = Timings.runs(of: app, since: outcome.started).first { print(Timings.Row(run).written) }
+if escape, !outcome.escaped { print("No countdown started.") }
+print(outcome.ending ?? "The request didn't end within \(wait) s.")
+guard outcome.played else {
+    print("FAIL: Morse didn't play the recording (it listened to the mic).")
+    exit(1)
+}
+guard let ending = outcome.ending, ending.contains("request ended: \(expected)") else {
+    Trace.print(outcome.trace)
+    print("FAIL: expected the request to end \(expected).")
+    exit(1)
+}

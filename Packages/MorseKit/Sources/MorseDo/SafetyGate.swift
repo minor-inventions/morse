@@ -283,8 +283,15 @@ public struct GatedExecutor: CommandExecutor {
     }
 
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
-        if case .confirm(let confirmation) = await gate.check(command, on: observation) {
-            guard await confirm(confirmation) else { throw AgentError.stopped }
+        let clock = ContinuousClock()
+        let checking = clock.now
+        let verdict = await gate.check(command, on: observation)
+        GateClock.current?.checked(clock.now - checking)
+        if case .confirm(let confirmation) = verdict {
+            let waiting = clock.now
+            let going = await confirm(confirmation)
+            GateClock.current?.waited(clock.now - waiting)
+            guard going else { throw AgentError.stopped }
         }
         // Stopped while the gate or the countdown waited: nothing is posted.
         try Task.checkCancellation()
