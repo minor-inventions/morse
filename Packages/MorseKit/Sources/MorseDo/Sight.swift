@@ -59,10 +59,13 @@ public protocol Observer: Sendable {
     func observe() async throws -> Sight
     /// After an `open` ran: later looks are at the app it opened in, in front or not.
     func follow(_ target: OpenTarget) async
+    /// After steps ran on what `seen` showed: waits for the screen to settle before the next look.
+    func settle(after seen: Sight) async
 }
 
 extension Observer {
     public func follow(_ target: OpenTarget) async {}
+    public func settle(after seen: Sight) async {}
 }
 
 public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
