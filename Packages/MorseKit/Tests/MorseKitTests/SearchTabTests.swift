@@ -155,13 +155,18 @@ private let newTab = AgentCommand.press(KeyChord([.command], "t"))
     func notJustWords() async throws {
         for between: [AgentCommand] in [
             [.type("pizza\t")], [.type("pizza"), .type(" near me")], [.type("pizza"), .press(KeyChord([], "down"))],
-            [.press(KeyChord([], "down")), .type("pizza")], [.type("pizza\u{2028}")], [],
+            [.press(KeyChord([], "down")), .type("pizza")], [],
         ] {
             let countdowns = Countdowns()
             let executor = gated(Steps(), countdowns)
             for step in [newTab] + between + [enter] { _ = try await executor.perform(step, on: chrome) }
             #expect(countdowns.count == 1, "\(between)")
         }
+        // A line separator types a return: that step counts down itself, then the Return does too.
+        let countdowns = Countdowns()
+        let executor = gated(Steps(), countdowns)
+        for step in [newTab, .type("pizza\u{2028}"), enter] { _ = try await executor.perform(step, on: chrome) }
+        #expect(countdowns.count == 2)
         #expect(!SearchTab.words("pizza\n") && !SearchTab.words("pizza\u{2028}") && !SearchTab.words("a\u{2029}b"))
         #expect(!SearchTab.words("   ") && SearchTab.words("c++ tutorials"))
     }
