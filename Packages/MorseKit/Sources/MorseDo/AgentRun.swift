@@ -96,8 +96,15 @@ public struct AgentRun: Sendable {
             if case .finished(let summary) = reply.outcome { return .done(summary) }
             state.record(.reply) { [turn] in .replyEnded(turn: turn, at: $0) }
             let tally = reply.tally
-            // After steps that ran, an empty reply means there's nothing left to do.
-            if reply.cut == nil, tally.lines == 0, state.performed > 0 { return .done(nil) }
+            // After steps that ran, a reply with no lines means there's nothing left to do; one
+            // with no text at all is the provider failing, so it's asked again once first.
+            if reply.cut == nil, tally.lines == 0, state.performed > 0 {
+                guard tally.text == 0, !reasked else { return .done(nil) }
+                state.remember("(your reply was empty: write done if the task is complete)")
+                reasked = true
+                turn -= 1
+                continue
+            }
             if let cut = reply.cut {
                 // Steps already ran: the next look shows where things are.
                 guard tally.performed > 0 || !reasked else { throw cut }
