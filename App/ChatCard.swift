@@ -144,7 +144,7 @@ struct ChatBubbles: View {
             if !solid {
                 // From the chat's top down past the card, as wide as the panel.
                 let size = CGSize(width: PillPanel.size.width, height: CardInset.chatHeight + CardInset.hazeBelow)
-                ChatHaze(size: size, full: CardInset.hazeFull)
+                ChatHaze(size: size)
                     .frame(width: size.width, height: size.height)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -294,9 +294,6 @@ private enum CardInset {
     static let fadeBlur: CGFloat = 6
     /// A soft edge at the very top, for a newest turn too tall to fit.
     static let edge: CGFloat = 24
-    /// Where the haze behind the chat is at its strongest, from the chat's top: past the fade,
-    /// so turns and haze go together.
-    static let hazeFull: CGFloat = 240
     /// How far the haze runs below the chat: under the card, to the panel's bottom.
     static let hazeBelow: CGFloat = 4 + 104 + Pill.shadowRoom
     static let space = "chat"
