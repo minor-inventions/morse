@@ -106,7 +106,7 @@ struct DoPillView: View {
         case .listening(let heard): heard.isEmpty ? "Listening…" : heard
         case .thinking(let task): task
         case .acting(let step): step
-        case .confirming(let countdown): "About to press “\(countdown.target)”"
+        case .confirming(let countdown): "About to \(countdown.action) “\(countdown.target)”"
         case .finished(let summary): summary ?? "Done"
         case .failed(let why): why
         case .stopped(let why): why

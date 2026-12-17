@@ -39,10 +39,13 @@ public final class AgentSession {
         public var target: String
         /// Whole seconds left.
         public var remaining: Int
+        /// What happens to `target`: "press", or "replace the text in".
+        public var action: String
 
-        public init(target: String, remaining: Int) {
+        public init(target: String, remaining: Int, action: String = "press") {
             self.target = target
             self.remaining = remaining
+            self.action = action
         }
     }
 
@@ -227,7 +230,8 @@ public final class AgentSession {
     private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
         for remaining in stride(from: Self.countdown, to: 0, by: -1) {
             guard current == run, phase.isRunning else { return false }
-            phase = .confirming(Countdown(target: confirmation.target, remaining: remaining))
+            let countdown = Countdown(target: confirmation.target, remaining: remaining, action: confirmation.action)
+            phase = .confirming(countdown)
             do { try await clock.sleep(for: .seconds(1)) } catch { return false }
         }
         guard current == run, case .confirming = phase else { return false }

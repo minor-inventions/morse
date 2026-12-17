@@ -11,9 +11,11 @@ import Testing
 private struct FakeTargets: TargetReader {
     var hits: @Sendable (CGPoint) -> ScreenReader.Hit?
     var focused: ScreenReader.Hit?
+    var selectsAll = false
 
     func hit(at point: CGPoint) async -> ScreenReader.Hit? { hits(point) }
     func focus(pid: Int32) async -> ScreenReader.Hit? { focused }
+    func replacing(pid: Int32) async -> Bool { selectsAll }
 }
 
 /// A decision model that answers risk with fixed level weights, and counts its calls.
@@ -47,9 +49,11 @@ private func observation(_ controls: [AppControl] = []) -> Sight {
 
 private func gate(
     _ model: RiskModel? = nil, hit: ScreenReader.Hit? = nil, focused: ScreenReader.Hit? = nil,
-    hits: (@Sendable (CGPoint) -> ScreenReader.Hit?)? = nil
+    hits: (@Sendable (CGPoint) -> ScreenReader.Hit?)? = nil, selectsAll: Bool = false
 ) -> SafetyGate {
-    SafetyGate(decisions: Decisions(model: model), targets: FakeTargets(hits: hits ?? { _ in hit }, focused: focused))
+    SafetyGate(
+        decisions: Decisions(model: model),
+        targets: FakeTargets(hits: hits ?? { _ in hit }, focused: focused, selectsAll: selectsAll))
 }
 
 @Suite struct AgentGateTests {
@@ -139,7 +143,8 @@ private func gate(
 
     @Test("Typing into a multi-line field that holds text replaces it, so it's checked; a single-line one isn't")
     func replacing() async throws {
-        let rules = Confirmation(target: "replace Message", source: "rules, with no decision model to ask")
+        let rules = Confirmation(
+            target: "Message", source: "rules, with no decision model to ask", action: "replace the text in")
         let draft = AppControl(
             number: 5, role: "text area", label: "Message", value: "Hi Sam, thanks for lunch.",
             frame: CGRect(x: 0, y: 0, width: 9, height: 9))
@@ -148,6 +153,10 @@ private func gate(
         #expect(await gate(model).check(.typeInto(5, "see you Friday"), on: observation([draft])) == .go)
         let context = try #require(model.seen.withLock { $0.first })
         #expect(context.text.contains("replace the text in the textarea \"Message\""))
+        // A return typed over the draft is still named to the model: the fallback types real keys.
+        _ = await gate(model).check(.typeInto(5, "thanks\n"), on: observation([draft]))
+        let both = try #require(model.seen.withLock { $0.last })
+        #expect(both.text.contains("replace the text, typing text ending in return, in the textarea"))
         let empty = AppControl(
             number: 5, role: "text area", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
         #expect(await gate().check(.typeInto(5, "see you Friday"), on: observation([empty])) == .go)
@@ -155,6 +164,15 @@ private func gate(
             number: 5, role: "text field", label: "Subject", value: "Lunch",
             frame: CGRect(x: 0, y: 0, width: 9, height: 9))
         #expect(await gate().check(.typeInto(5, "Friday"), on: observation([subject])) == .go)
+        // The planner's own select-all, then typing, replaces the draft too; typing into it doesn't.
+        let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
+        #expect(
+            await gate(focused: body, selectsAll: true).check(.type("thanks"), on: observation())
+                == .confirm(
+                    Confirmation(
+                        target: "Message Body", source: "rules, with no decision model to ask",
+                        action: "replace the text in")))
+        #expect(await gate(focused: body).check(.type("thanks"), on: observation()) == .go)
     }
 
     @Test("With no decision model, keys, typed returns and points it can't read count down; read controls don't")
