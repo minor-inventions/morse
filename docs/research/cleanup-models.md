@@ -184,5 +184,10 @@ in the background (up to three launches if it fails) and deletes Qwen3 when E2B 
 The cost is the first cleanup after 90 s idle, when the weights load again and every file's
 hash is checked. Measured 2026-12-16 on the same M1 Pro (load average 6.6–8.9), the eval's
 prewarm, three runs each with the files already downloaded: Qwen3 0.79, 0.76 and 0.80 s,
-Gemma 4 E2B 2.85, 2.62 and 2.68 s. Loading starts when dictation starts, so a short
-dictation after a pause can paste about 2 s later than it did with Qwen3.
+Gemma 4 E2B 2.85, 2.62 and 2.68 s. Loading starts when dictation starts, so speaking hides
+part of it. With nothing hidden (the eval with its prewarm skipped, `tuesday-no` in a fresh
+process, five runs each, load average 8–10), the cleanup took a median 1,302 ms with Qwen3
+and 3,440 ms with E2B (3,430–3,870 ms), inside the 4 s Morse gives cleanup before it pastes
+what was said. E2B corrected the dictation every time and Qwen3 never did. Key release →
+paste in the app wasn't measured: for a dictation of about 2 s after a pause, E2B should paste
+roughly 1 s later than Qwen3, and about 0.3 s later once loaded.
