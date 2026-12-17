@@ -25,6 +25,13 @@ public protocol Planner: Sendable {
     /// The provider's model id.
     var model: String { get }
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error>
+    /// Opens the connection the first turn will ride (`Warmup`), while the user is still
+    /// talking: no key, request or screen goes with it. How long it took, or nil.
+    func warm() async -> Duration?
+}
+
+extension Planner {
+    public func warm() async -> Duration? { nil }
 }
 
 /// The planners Morse has, each a thin client of one provider's streaming API.
@@ -94,6 +101,11 @@ struct ResponsesPlanner: Planner {
         return "OpenAI"
     }
 
+    /// A ChatGPT plan's turns go to the same address as a key's.
+    func warm() async -> Duration? {
+        await Warmup.connect(to: OpenAICompatibleCleanup.openAI, http: http)
+    }
+
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
         AsyncThrowingStream { output in
             let reading = Task {
@@ -148,8 +160,21 @@ struct ResponsesPlanner: Planner {
     }
 
     /// An API key's errors: the usual status mapping, never the server's text.
+    /// An error event in the middle of a reply: a quota or rate limit is busy and a refusal
+    /// is a refusal, never worth asking again; a server error, or none named, is a cut-off.
+    static func streamFailure(_ body: Data) -> AssistantError {
+        let event = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+        let response = event?["response"] as? [String: Any] ?? event
+        let error = response?["error"] as? [String: Any] ?? response
+        switch error?["code"] as? String {
+        case nil, "server_error": return .cutOff
+        case "rate_limit_exceeded", "insufficient_quota": return .busy
+        default: return .refused
+        }
+    }
+
     static func rejectKeyed(status: Int?, body: Data) throws -> Never {
-        guard let status else { throw AssistantError.cutOff }
+        guard let status else { throw streamFailure(body) }
         do {
             try URLSession.check(status, body, refine: { _, _ in nil })
         } catch let error as CleanupError {
@@ -165,6 +190,10 @@ struct AnthropicPlanner: Planner {
     let http: any HTTP
 
     var provider: String { "Anthropic" }
+
+    func warm() async -> Duration? {
+        await Warmup.connect(to: AnthropicCleanup.endpoint, http: http)
+    }
 
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
         http.streamText(

@@ -25,8 +25,8 @@ struct ShareCardTests {
             secureInput: false, passwordField: false)
     }
 
-    private func card(_ totals: DailyTotals) -> ShareCard.Printout? {
-        ShareCard(totals, now: now, calendar: calendar)?.printout(calendar: calendar, locale: locale)
+    private func card(_ totals: DailyTotals, _ style: ShareCard.Style = .terminal) -> ShareCard.Printout? {
+        ShareCard(totals, now: now, calendar: calendar)?.printout(style, calendar: calendar, locale: locale)
     }
 
     @Test("The card prints the board's copy: range with an en dash and year, speed, the week, code names, since")
@@ -99,6 +99,40 @@ struct ShareCardTests {
         #expect(printout.facts == [ShareCard.Fact(number: "1", text: "code name spelled right")])
         #expect(printout.talked == "on 2 days")
         #expect(ShareCard(DailyTotals(), now: now, calendar: calendar) == nil)
+    }
+
+    @Test("The Paper card prints P8's copy from the same numbers: its title, the time measured, since in full")
+    func paperCopy() throws {
+        var totals = DailyTotals()
+        totals.add(said(1000), at: now - 30 * day, calendar: calendar)  // Wed 16 Dec, the first day
+        totals.add(said(1000), at: now - 7 * day, calendar: calendar)
+        // 3,742 s of speech this week: 62 min 22 s.
+        totals.add(said(9480, seconds: 3742, codeNames: 318), at: now - day, calendar: calendar)
+        let terminal = try #require(card(totals))
+        let paper = try #require(card(totals, .paper))
+        #expect(paper.title == "How fast I talk to my Mac")
+        #expect(paper.range == terminal.range)
+        #expect(paper.hero == terminal.hero)
+        #expect(paper.heroLabel == "words a minute")
+        #expect(paper.measured == "Measured from 62 min 22 s of my speech.")
+        #expect(paper.facts == terminal.facts)
+        #expect(paper.total == "11,480 words")
+        #expect(paper.since == "since 16 December,")
+        #expect(paper.talked == "on 3 days")
+        #expect(terminal.title == "% morse stats")
+    }
+
+    @Test("Under a minute the Paper card counts seconds only, and without a speed its title doesn't promise one")
+    func paperShortAndNoSpeed() throws {
+        var totals = DailyTotals()
+        totals.add(said(212, seconds: 80), at: now, calendar: calendar)
+        let paper = try #require(card(totals, .paper))
+        #expect(paper.title == "What I said to my Mac")
+        #expect(paper.measured == nil)
+        #expect(paper.heroLabel == "words this week")
+        #expect(ShareCard.measured(seconds: 45) == "Measured from 45 s of my speech.")
+        #expect(ShareCard.measured(seconds: 120) == "Measured from 2 min 0 s of my speech.")
+        #expect(ShareCard.measured(seconds: 3742.4) == "Measured from 62 min 22 s of my speech.")
     }
 
     @Test("Without code names the card leaves their line out rather than print a 0")

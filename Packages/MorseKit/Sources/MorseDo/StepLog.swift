@@ -25,6 +25,8 @@ public struct StepTiming: Codable, Sendable, Equatable {
         /// The key went up and the take was transcribed: the run starts. Only when the run
         /// knows when the key went up, and then every `at` counts from the key's release.
         case transcribed
+        /// Waiting for the screen to settle after steps, before the next look; `took` is the wait.
+        case settle
         /// Frame and controls read.
         case observe
         /// The planner request sent.

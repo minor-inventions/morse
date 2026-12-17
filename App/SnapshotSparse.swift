@@ -5,7 +5,7 @@ import SwiftUI
     import MorseCore
 
     /// Debug only. Insights with little data (#278), every new user's first week: the page, Home,
-    /// the menu bar popover and the share card, light and dark, as `sparse-<state>[-<surface>][-dark].png`.
+    /// the menu bar popover and both share cards, light and dark, as `sparse-<state>[-<surface>][-dark].png`.
     /// `first-week` is Savi's own counts on 16 Dec: 3,853 words over 4 days, 38 s of it timed.
     extension SnapshotDriver {
         /// One day: words, dictations, and how many of its words were timed over how many seconds.
@@ -75,8 +75,10 @@ import SwiftUI
             }
             for state in Self.sparseStates {
                 let base = folder.appendingPathComponent("sparse-\(state.name)")
-                if let card = ShareCard(state.totals), let png = ShareImage.png(card) {
-                    try? png.write(to: URL(fileURLWithPath: base.path + "-card.png"))
+                for (name, style) in [("", ShareCard.Style.terminal), ("-paper", .paper)] {
+                    if let card = ShareCard(state.totals), let png = ShareImage.png(card, style: style) {
+                        try? png.write(to: URL(fileURLWithPath: base.path + "-card\(name).png"))
+                    }
                 }
                 for (dark, appearance) in [("", NSAppearance.Name.aqua), ("-dark", .darkAqua)] {
                     NSApp.appearance = NSAppearance(named: appearance)

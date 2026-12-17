@@ -88,6 +88,12 @@ public enum AppControls {
         return controls
     }
 
+    /// `element`'s label now, as a read would give it: nil for a secure field or none.
+    public static func label(of element: AXUIElement) -> String? {
+        guard let (role, secure) = ScreenReader.kind(of: element), !secure else { return nil }
+        return control(element, role: role, number: 0)?.label
+    }
+
     private static func control(_ element: AXUIElement, role: String, number: Int) -> AppControl? {
         let keys = [
             kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,

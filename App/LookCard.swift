@@ -52,16 +52,54 @@ extension Look.Print {
         static let footMark: CGFloat = 39
         static let gap: CGFloat = 12
 
-        /// The sheet: the preview at 46%, and its buttons.
+        /// The sheet: two thumbnails at 1/8 with their names, the preview at 46%, its buttons.
         static let preview = CGSize(width: 552, height: 290)
         static let previewRadius: CGFloat = 8
+        static let thumb = CGSize(width: 150, height: 79)
+        static let thumbRadius: CGFloat = 6
+        static let thumbGap: CGFloat = 28
+        static let thumbLabelGap: CGFloat = 7
+        /// The selected thumbnail's ring: a 2-point gap, then 3 points of accent.
+        static let ringGap: CGFloat = 2
+        static let ring: CGFloat = 3
+        static let previewTop: CGFloat = 18
         static let sheetWidth: CGFloat = 600
         static let privacy = Font.system(size: 12)
+        static let thumbName = Font.system(size: 12)
+        static let thumbNameOn = Font.system(size: 12, weight: .semibold)
 
-        private static func fixed(_ hex: Int, _ alpha: CGFloat = 1) -> Color {
+        static func fixed(_ hex: Int, _ alpha: CGFloat = 1) -> Color {
             Color(
                 .sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
                 blue: Double(hex & 0xFF) / 255, opacity: alpha)
         }
+    }
+
+    /// The Paper card (board P8): paper and ink whatever the Mac's appearance, SF Pro for the
+    /// words and SF Pro Rounded for the speed. Grid, tape and foot are the Terminal card's.
+    enum Paper {
+        static let ground = Card.fixed(0xFBFAF8)
+        static let ink = Card.fixed(0x21201E)
+        static let quiet = Card.fixed(0x6C6964)
+        static let mark = Card.fixed(0x21201E)
+        static let now = Card.fixed(0xD63F26)
+        static let hairline = Card.fixed(0x21201E, 0.10)
+        static let text = Font.system(size: 20)
+        static let strong = Font.system(size: 20, weight: .semibold)
+        static let link = Font.system(size: 20, weight: .medium)
+        static let hero = Font.system(size: 236, weight: .heavy, design: .rounded)
+        /// The rounded figures and label sit tight, as drawn: matched to P8 by eye.
+        static let heroTracking: CGFloat = -13.6
+        /// This week's words in the speed's place: 6 digits fit left of the tape at 140, on the
+        /// same baseline.
+        static let heroWords = Font.system(size: 140, weight: .heavy, design: .rounded)
+        static let heroWordsTracking: CGFloat = -8, heroWordsTop: CGFloat = 146, heroWordsNudge: CGFloat = -12
+        static let subhead = Font.system(size: 40, weight: .bold, design: .rounded)
+        static let subheadTracking: CGFloat = -0.6
+        static let heroTop: CGFloat = 73
+        static let heroNudge: CGFloat = -20
+        static let subheadTop: CGFloat = 318
+        static let subheadHeight: CGFloat = 48
+        static let measuredTop: CGFloat = 376
     }
 }

@@ -183,10 +183,13 @@ On the day your total passes 100,000 words (then 250,000, 500,000 and each milli
 page prints "crossed 100,000 today" on its own line above the companion, which looks up at
 it once. The next day it's gone. Morse never sends a notification about it.
 
-**Share…** at the bottom of Insights shows the card you'd post: your words a minute, this
-week's words and code names (once there are some), and your tape since you started, with what Morse is and where to
-get it. **Copy Image** (or Return) puts it on the clipboard as a 1200 × 630 picture; **Save
-Image…** saves the same PNG. Esc closes it. It isn't there in a week you haven't dictated.
+**Share…** at the bottom of Insights, or beside "Insights ›" on Dictation, shows the card
+you'd post: your words a minute, this week's words and code names (once there are some), and your tape since you
+started, with what Morse is and where to get it. Pick **Terminal** or **Paper** at the top
+(← and → switch). **Copy Image** (or Return) puts it on the clipboard as a 1200 × 630
+picture; **Save Image…** saves the same PNG; **Share** opens the Mac's share menu (Messages,
+Mail, AirDrop and the rest, with Copy Image and Save Image… at the top). Esc closes it. It
+isn't there in a week you haven't dictated.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 In **Assistant**, this copies the answer if available. Right-click for **Copy question**.
@@ -316,12 +319,14 @@ gmail" opens Gmail in your browser; "reply on my way to this message" clicks, ty
 The words show in a capsule at the bottom of the screen as you say them, then each step as
 Morse takes it. A request over 30 seconds is dropped, never carried out cut short. Change the key in **Settings → Shortcuts**.
 
-How it works: when you let go, Morse looks at the screen (a picture of the whole display and
-the controls of the app it works in, numbered: the app in front, or the one it just opened)
-and asks the planner, which writes one command
+How it works: Morse looks at the screen (a picture of the whole display and the controls of
+the app it works in, numbered: the app in front, or the one it just opened) while you talk,
+and when you let go it asks the planner, which writes one command
 per line: open an app or a web address, click, type, press a key or a numbered control,
-scroll, wait, say something, done. Each line runs as soon as it's written. After a step that
-changes the screen, Morse looks again, up to 10 times per request. The planner is the
+scroll, wait, say something, done. Each line runs as soon as it's written; a web address opens
+in a new tab, not over the page you have in front. After a step that changes the screen, Morse
+waits for the screen to settle (at most 1.5 s) and looks again, up to 10 times per request; a
+reply that comes back empty or cut off before anything ran is asked again once more. The planner is the
 assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
 key. A local model can't plan these yet.
 
@@ -364,8 +369,9 @@ an app filter. These controls only affect Morse’s own history.
 For the numbers beside Dictation and on Insights, Morse also keeps a small file of daily counts
 (`totals.json`): dates and numbers only, never what you said. It follows the same switch:
 clearing history deletes it, and with saving off the numbers last only until Morse quits.
-The share card is drawn on your Mac from those numbers alone: never what you said, app names
-or file names. It goes nowhere until you paste it or save it.
+The share cards are drawn on your Mac from those numbers alone: never what you said, app
+names or file names. A card goes nowhere until you paste it or save it, or pick a target in
+the share menu, which sends the picture only to the target you pick.
 Nothing typed into a password field is
 kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
@@ -386,8 +392,10 @@ It goes online for these, and nothing else:
   windows left out), the names of the app it works in and the app in front, that app's
   controls (their names, values and places; a password field's place only, never its name or
   contents) and the steps taken so far, once per look, only while the request runs. Morse
-  looks only after you let go of the key, never between requests, and sends nothing while a
-  password field is focused, secure typing is on or a password manager is in front.
+  starts its first look when you press the key, so the first step doesn't wait for it, and
+  sends it only once you let go; if no request comes of it, the look is dropped. It never
+  looks between requests, and sends nothing while a password field is focused, secure typing
+  is on or a password manager is in front.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
   account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
@@ -398,9 +406,9 @@ It goes online for these, and nothing else:
   and the window's text, including the selected target, plus the picture if you
   allowed it, go to that provider. Follow-ups include earlier questions
   and answers as text, never earlier screens.
-- With an OpenAI or Anthropic API key, once Morse knows a question is coming (the assistant
-  key), one empty request to that provider's address opens the
-  connection early. It carries no key, question, screen or cookie, and goes even if you
+- Once Morse knows a request is coming (the assistant key with an OpenAI or Anthropic API key,
+  or the do-it key with any planner, your ChatGPT plan included), one empty request to that
+  provider's address opens the connection early. It carries no key, question, screen or cookie, and goes even if you
   then don't ask.
 - `just do`, the developer command for the same agent, sends the same to the planner you
   pick: OpenAI or Anthropic with your API key, or your ChatGPT plan. A dry run clicks and

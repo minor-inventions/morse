@@ -1,5 +1,5 @@
 {
-  "about": "Do it's task suite (`just do-suite`): each request is said to Morse Dev with `say` in place of the mic. A run passes when Morse played the recording, the request ended as `expect`ed (finished by default; `escape` presses Esc once a countdown starts, expects stopped and fails without a countdown), each of `ran` ran as a line of its own (by its start) and the front window's title then holds one of `title` (case aside). `page` opens a file from this folder in the suite's own browser window first, and the request is said only once it's in front. Pages here send nothing anywhere. The escape task checks Morse's own Esc (twice stops a request) never catches the Esc keys it sends: it should finish.",
+  "about": "Do it's task suite (`just do-suite`): each request is said to Morse Dev with `say` in place of the mic. A run passes when Morse played the recording, the request ended as `expect`ed (finished by default; `escape` presses Esc once a countdown starts, expects stopped and fails without a countdown), each of `ran` ran as a line of its own (by its start), none of `never` ran (a typed address replaces the user's page) and the front window's title then holds one of `title` (case aside). `page` opens a file from this folder in the suite's own browser window first, and the request is said only once it's in front. Pages here send nothing anywhere. The escape task checks Morse's own Esc (twice stops a request) never catches the Esc keys it sends: it should finish.",
   "tasks": [
     {
       "id": "gmail",
@@ -13,6 +13,9 @@
       "say": "search for the best pizza in Chicago in the browser",
       "title": [
         "pizza"
+      ],
+      "never": [
+        "press cmd+l"
       ]
     },
     {
@@ -21,6 +24,9 @@
       "title": [
         "Tokyo",
         "Flights"
+      ],
+      "never": [
+        "press cmd+l"
       ]
     },
     {
@@ -29,6 +35,9 @@
       "title": [
         "Example Domains",
         "IANA"
+      ],
+      "never": [
+        "press cmd+l"
       ]
     },
     {

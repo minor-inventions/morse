@@ -12,6 +12,8 @@ enum HomeColumn {
 /// the way to the Insights page, which has the rest (apps this week among it).
 struct HomeInsightColumn<Tip: View>: View {
     let insights: InsightsSummary?
+    /// The daily counts the share card is made from.
+    let totals: DailyTotals
     let openInsights: () -> Void
     /// At the column's foot, below the numbers.
     @ViewBuilder let tip: Tip
@@ -21,12 +23,16 @@ struct HomeInsightColumn<Tip: View>: View {
             VStack(alignment: .leading, spacing: Look.Print.row) {
                 if let insights {
                     numbers(insights)
-                    Button("Insights ›", action: openInsights)
-                        .buttonStyle(.plain)
-                        .font(Look.Print.labelStrong)
-                        .frame(minHeight: Look.hitTarget)
-                        .accessibilityLabel("Insights")
-                        .help("Open Insights")
+                    HStack {
+                        Button("Insights ›", action: openInsights)
+                            .buttonStyle(.plain)
+                            .font(Look.Print.labelStrong)
+                            .frame(minHeight: Look.hitTarget)
+                            .accessibilityLabel("Insights")
+                            .help("Open Insights")
+                        Spacer(minLength: Look.Space.x12)
+                        InsightsShareButton(totals: totals)
+                    }
                 }
                 if insights != nil {
                     Text("These numbers stay on this Mac. Clearing Morse history clears them.")
