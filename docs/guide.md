@@ -277,9 +277,10 @@ per line: open an app or a web address, click, type, press a key or a numbered c
 scroll, wait, say something, done. Each line runs as soon as it's written; a web address opens
 in a new tab, not over the page you have in front. A line Morse can't read is skipped, never
 guessed at; when it was meant as a step (a command with something wrong, or `#39` with its
-command left out), the clicks, typing and keys after it wait for the next look. After a step that changes the screen, Morse
-waits for the screen to settle (at most 1.5 s) and looks again, up to 10 times per request; a
-reply that comes back empty or cut off before anything ran is asked again, once per request.
+command left out), the clicks, typing and keys after it wait for the next look. After a step
+that changes the screen, Morse waits for the screen to settle (at most 1.5 s) and looks again,
+up to 10 times per request; a reply that comes back empty or cut off before anything ran is
+asked again, once per request.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
