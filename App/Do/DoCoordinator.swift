@@ -30,6 +30,9 @@ final class DoCoordinator {
     /// The ending last shown: it stays in the pill while it's still being read aloud.
     @ObservationIgnored private var ending = AgentSession.Phase.idle
     @ObservationIgnored private var lastSaid: String?
+    /// The answers Morse's last question (`ask`) offers, for the chat's buttons, until the
+    /// next request.
+    private(set) var choices: Chat.Choices?
     /// The request under way, the steps shown for it, and the app in front when it began:
     /// for the chat's history once it ends.
     @ObservationIgnored private var record: (request: String, steps: [String], front: FrontApp?)?
@@ -219,8 +222,15 @@ final class DoCoordinator {
     }
 
     /// A request typed (or dictated) into the chat's card: carried out like a spoken one.
-    func send(_ text: String) {
-        guard let model, take.state == .idle, model.phase != .listening, model.phase != .working else { return }
+    /// No take is under way: a typed request or an answer can start.
+    var takesRequests: Bool {
+        guard let model else { return false }
+        return take.state == .idle && model.phase != .listening && model.phase != .working
+    }
+
+    /// A typed request, or with `answering` a click on one of the answers to Morse's question.
+    func send(_ text: String, answering: Bool = false) {
+        guard let model, takesRequests else { return }
         clearForRequest(model)
         if let refused = ready(model) {
             // Typed, it's a request the chat keeps, with the whole reason.
@@ -229,7 +239,7 @@ final class DoCoordinator {
             return refresh()
         }
         log.info("typed request")
-        start(text, released: .now)
+        start(text, released: .now, answering: answering)
     }
 
     /// A new request: what Morse was saying or doing stops, and the chat's card closes.
@@ -273,7 +283,7 @@ final class DoCoordinator {
         return nil
     }
 
-    private func start(_ task: String, released: ContinuousClock.Instant) {
+    private func start(_ task: String, released: ContinuousClock.Instant, answering: Bool = false) {
         guard let model, let planner else { return }
         let input: any InputDriver
         if drive {
@@ -285,10 +295,13 @@ final class DoCoordinator {
         }
         let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
         lastSaid = nil
+        choices = nil
         record = (task, [], FrontApp.current())
         // A follow-up carries the conversation so far; the pill and history show only the
-        // request. One Morse opens by itself ("open gmail") needs no conversation.
-        let asked = QuickCommand.target(task) == nil ? Chat.task(task, history: model.recent.entries) : task
+        // request. One Morse opens by itself ("open gmail") needs no conversation; an answer to
+        // its question always does, even one that reads like "open gmail".
+        let quick = !answering && QuickCommand.target(task) != nil
+        let asked = quick ? task : Chat.task(task, history: model.recent.entries)
         let trace = liveTrace()
         let observer: any Observer = lookAhead ?? MacObserver()
         lookAhead = nil
@@ -301,7 +314,8 @@ final class DoCoordinator {
             return AgentRun(
                 task: asked, planner: planner, observer: observer,
                 executor: GatedExecutor.onMac(input: input, decider: decider, confirm: hooks.confirm, say: say),
-                turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace)
+                turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
+                quick: !answering)
         }
     }
 
@@ -327,6 +341,9 @@ final class DoCoordinator {
             ending = phase
             if let summary, summary != lastSaid { speak(summary) }
             remember(reply: summary ?? "Done")
+            if !session.choices.isEmpty, let entry = model?.recent.entries.first?.id {
+                choices = Chat.Choices(entry: entry, answers: session.choices)
+            }
         case .failed(let why):
             ending = phase
             speak(session.failureDetail ?? why)

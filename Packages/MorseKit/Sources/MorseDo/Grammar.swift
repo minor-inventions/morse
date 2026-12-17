@@ -68,6 +68,9 @@ extension AgentCommand {
             guard (0...longestWait).contains(ms) else { throw LineError("wait is 0 to \(longestWait) ms") }
             command = .wait(ms)
         case "say": command = try .say(arguments.quoted("say"))
+        case "ask":
+            let question = try arguments.quoted("ask")
+            command = try Self.ask(question: question, &arguments)
         case "done":
             // `done` ends the run and posts nothing, so stray text after it (a model's trailing
             // token) doesn't keep a finished task from finishing. Only a quoted summary is kept.
@@ -81,6 +84,25 @@ extension AgentCommand {
         }
         guard arguments.isEmpty else { throw LineError("too many arguments") }
         return command
+    }
+
+    /// `ask "question" ["choice"…]`. A choice is sent as the user's next request when clicked,
+    /// so it must show whole on its button: one short line, no two alike.
+    private static func ask(question: String, _ arguments: inout Arguments) throws(LineError) -> AgentCommand {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty else { throw LineError("ask needs a question") }
+        var choices: [String] = []
+        while let written = arguments.optionalQuoted() {
+            let choice = written.trimmingCharacters(in: .whitespaces)
+            guard !choice.isEmpty, !choice.contains(where: \.isNewline), choice.count <= AgentCommand.longestChoice
+            else { throw LineError("each choice is one line of at most \(AgentCommand.longestChoice) characters") }
+            guard !choices.contains(choice) else { throw LineError("each choice is different") }
+            choices.append(choice)
+        }
+        guard choices.count <= AgentCommand.mostChoices else {
+            throw LineError("ask offers at most \(AgentCommand.mostChoices) choices")
+        }
+        return .ask(question, choices: choices)
     }
 
     /// Whether a line that couldn't be read was meant as a step: it starts with a command's name
@@ -98,7 +120,8 @@ extension AgentCommand {
 
     /// Every command `parse` reads.
     static let names: Set<String> = [
-        "move", "click", "double", "drag", "scroll", "type", "press", "key", "focus", "open", "wait", "say", "done",
+        "move", "click", "double", "drag", "scroll", "type", "press", "key", "focus", "open", "wait", "say", "ask",
+        "done",
     ]
 }
 

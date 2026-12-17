@@ -18,9 +18,13 @@ public enum Chat {
         /// Under way: its steps show one by one as they happen. Once it ends they fold into
         /// one chip, but for the steps a countdown let through, which stay in sight.
         public let live: Bool
+        /// When the reply asks the user to choose: the answers, as buttons under it. Only on
+        /// the newest turn, while nothing runs; a click sends the choice as the next request.
+        public let choices: [String]
 
         public init(
-            id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false
+            id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false,
+            choices: [String] = []
         ) {
             self.id = id
             self.day = day
@@ -28,6 +32,7 @@ public enum Chat {
             self.steps = steps
             self.reply = reply
             self.live = live
+            self.choices = choices
         }
 
         /// The steps that waited on a countdown and went ahead ("Going ahead: Send").
@@ -48,10 +53,23 @@ public enum Chat {
     /// The most turns shown: fewer, with room, rather than many squeezed in.
     public static let shown = 6
 
+    /// The answers Morse's last question offers, and the history entry it was the reply of. Kept
+    /// in memory only: after a relaunch the question reads as text, answered by typing.
+    public struct Choices: Equatable, Sendable {
+        public var entry: Int
+        public var answers: [String]
+
+        public init(entry: Int, answers: [String]) {
+            self.entry = entry
+            self.answers = answers
+        }
+    }
+
     /// Oldest first: the newest `shown` exchanges in `history` (newest first, as kept), then
-    /// the one under way.
+    /// the one under way. `choices` go on their entry's turn when it's the newest and nothing runs.
     public static func turns(
-        history: [RecentDictations.Entry], live: Live? = nil, now: Date = .now, calendar: Calendar = .current
+        history: [RecentDictations.Entry], live: Live? = nil, choices: Choices? = nil, now: Date = .now,
+        calendar: Calendar = .current
     ) -> [Turn] {
         var turns: [Turn] = []
         var day: Date?
@@ -62,11 +80,14 @@ public enum Chat {
             return Self.label(start, now: now, calendar: calendar)
         }
         let kept = history.filter(\.isAssistant).prefix(live == nil ? shown : shown - 1).reversed()
+        let newest = history.first(where: \.isAssistant)?.id
         for entry in kept {
+            let current = live == nil && entry.id == newest && entry.id == choices?.entry && answerable(entry, now: now)
+            let offered = current ? choices?.answers : nil
             turns.append(
                 Turn(
                     id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
-                    reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }))
+                    reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }, choices: offered ?? []))
         }
         if let live {
             turns.append(
@@ -74,6 +95,12 @@ public enum Chat {
             )
         }
         return turns
+    }
+
+    /// Whether a question's answers may still be clicked: while an answer would go as a
+    /// follow-up, with the question. Past `followUpWindow` the planner would get the answer alone.
+    public static func answerable(_ asked: RecentDictations.Entry, now: Date) -> Bool {
+        now.timeIntervalSince(asked.date) <= followUpWindow
     }
 
     static func label(_ day: Date, now: Date, calendar: Calendar) -> String {

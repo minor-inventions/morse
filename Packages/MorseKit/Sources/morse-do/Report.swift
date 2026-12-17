@@ -78,6 +78,9 @@ func execute(_ run: AgentRun, cleanup: @Sendable () async -> Void) async -> Mark
         }
         switch ending {
         case .done: show("done.")
+        case .asked(_, let choices):
+            let offered = choices.count == 1 ? "1 choice" : "\(choices.count) choices"
+            show(choices.isEmpty ? "asked." : "asked, offering \(offered).")
         case .outOfTurns:
             show(
                 "stopped after \(run.turns) turn\(run.turns == 1 ? "" : "s") without done"

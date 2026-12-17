@@ -56,6 +56,8 @@ public struct AgentRun: Sendable {
     public enum Ending: Sendable, Equatable {
         /// The planner wrote `done`.
         case done(String?)
+        /// The planner wrote `ask`: a question for the user, with any choices to offer.
+        case asked(String, choices: [String])
         /// Every turn was used without a `done`.
         case outOfTurns
     }
@@ -113,6 +115,7 @@ public struct AgentRun: Sendable {
             let reply = try await read(request, on: observation, state: &state)
             acted = reply.tally.performed > 0 && executor.isLive ? observation : nil
             if case .finished(let summary) = reply.outcome { return .done(summary) }
+            if case .asked(let question, let choices) = reply.outcome { return .asked(question, choices: choices) }
             state.record(.reply) { [turn] in .replyEnded(turn: turn, at: $0) }
             let tally = reply.tally
             // After steps that ran, a reply with no lines means there's nothing left to do; one
@@ -216,6 +219,8 @@ public struct AgentRun: Sendable {
         case next
         /// `done`: the task is complete.
         case finished(String?)
+        /// `ask`: the run waits on the user's answer, which comes as the next request.
+        case asked(String, [String])
         /// A refused step, or a `done` the run doesn't believe yet: stop reading the reply and
         /// look again.
         case lookAgain
@@ -241,6 +246,7 @@ public struct AgentRun: Sendable {
         func held(_ command: AgentCommand) -> String? {
             if command.acts { return stale }
             if case .done = command { return doubt }
+            if case .ask = command { return doubt }
             return nil
         }
 
@@ -359,6 +365,7 @@ public struct AgentRun: Sendable {
                 tally.performed += 1
                 tally.ran(command, live: run.executor.isLive)
                 if case .done(let summary) = command { return .finished(summary) }
+                if case .ask(let question, let choices) = command { return .asked(question, choices) }
                 return .next
             }
         }

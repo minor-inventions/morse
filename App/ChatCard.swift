@@ -12,13 +12,20 @@ struct ChatBubbles: View {
     let turns: [Chat.Turn]
     /// The card is open: a folded run's chip opens on click.
     let interactive: Bool
+    /// The card waits for a request: a question's answers show, to click.
+    let answering: Bool
+    /// An answer clicked: sent as the next request, as if typed.
+    let choose: (String) -> Void
     @State private var unfolded: Set<String> = []
 
     var body: some View {
         ScrollView {
             VStack(spacing: Look.Space.x24) {
                 ForEach(turns, id: \.id) { turn in
-                    TurnView(turn: turn, unfolded: unfolded.contains(turn.id)) {
+                    TurnView(
+                        turn: turn, unfolded: unfolded.contains(turn.id), answers: answering ? turn.choices : [],
+                        choose: choose
+                    ) {
                         if unfolded.contains(turn.id) { unfolded.remove(turn.id) } else { unfolded.insert(turn.id) }
                     }
                 }
@@ -37,10 +44,13 @@ struct ChatBubbles: View {
     }
 }
 
-/// One request: its day's label where the day changes, what you asked, the steps, the reply.
+/// One request: its day's label where the day changes, what you asked, the steps, the reply,
+/// and when the reply is a question, its answers to click.
 private struct TurnView: View {
     let turn: Chat.Turn
     let unfolded: Bool
+    let answers: [String]
+    let choose: (String) -> Void
     let toggle: () -> Void
 
     var body: some View {
@@ -59,6 +69,10 @@ private struct TurnView: View {
             steps.frame(maxWidth: .infinity, alignment: .leading)
             if let reply = turn.reply {
                 Bubble(text: reply, morse: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !answers.isEmpty {
+                Answers(answers: answers, choose: choose)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -104,6 +118,44 @@ private struct Chip: View {
         .padding(.horizontal, Look.Space.x8)
         .padding(.vertical, Look.Space.x4)
         .chipFill()
+    }
+}
+
+/// A question's answers, one button each, in a row (a column when they don't fit): neutral like
+/// the composer's field, no accent color. Each shows whole, as it's sent: a click sends it as the
+/// next request.
+private struct Answers: View {
+    let answers: [String]
+    let choose: (String) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Look.Space.x8) { buttons }
+            VStack(alignment: .leading, spacing: Look.Space.x8) { buttons }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Answers")
+    }
+
+    @ViewBuilder private var buttons: some View {
+        ForEach(answers, id: \.self) { answer in
+            Button {
+                choose(answer)
+            } label: {
+                Text(answer)
+                    .font(Look.reading)
+                    .foregroundStyle(Look.capsuleInk)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Look.Space.x12)
+                    .padding(.vertical, Look.Space.x6)
+                    .background(Color.white.opacity(0.08), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Sends this answer")
+        }
     }
 }
 
