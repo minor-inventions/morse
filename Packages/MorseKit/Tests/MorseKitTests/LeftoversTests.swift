@@ -1,4 +1,5 @@
 import Foundation
+import MorseDecide
 import MorseModels
 import Testing
 
@@ -45,6 +46,21 @@ import Testing
             try make(qwen)
             #expect(Leftovers.removeReplacedText(inUse: false, defaults: defaults, store: models) == .init())
             #expect(exists(qwen))
+        }
+    }
+
+    @Test("Decider Flash goes once, and only its own folder; a saved On this Mac reads as None")
+    func removesDecider() throws {
+        try withDefaults { defaults in
+            try make(Leftovers.deciderFolder)
+            try make(TextWeights.standard.pinned.folder)
+            #expect(Leftovers.removeDecider(defaults: defaults, store: models) == .init(removed: 1, complete: true))
+            #expect(!exists(Leftovers.deciderFolder) && exists(TextWeights.standard.pinned.folder))
+            try make(Leftovers.deciderFolder)
+            #expect(Leftovers.removeDecider(defaults: defaults, store: models) == .init())
+            #expect(exists(Leftovers.deciderFolder))
+            defaults.set("local", forKey: DecisionModel.key)
+            #expect(DecisionModel.saved(in: defaults) == .off)
         }
     }
 

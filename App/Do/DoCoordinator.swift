@@ -90,13 +90,11 @@ final class DoCoordinator {
         session.stop("Stopped: the settings changed")
     }
 
-    /// Quitting: stop the task and the driver, and let a local decision pass finish on the
-    /// GPU first, since exiting under it crashes.
+    /// Quitting: stop the task and the driver.
     func stop() async {
         follow(take.drop())
         session.dismiss()
         await cua?.stop()
-        await model?.localDecider.drain()
     }
 
     /// Does what the take says next.
@@ -167,9 +165,6 @@ final class DoCoordinator {
             return "Allow Screen Recording so Morse can see the screen, then try again."
         }
         session.listening("")
-        // A cold load takes 10–12 s: started while the user talks, it's ready sooner.
-        let local = model.localDecider
-        if DecisionModel.saved(in: AppDefaults.shared) == .local, local.isInstalled { Task { await local.prewarm() } }
         var source: any AudioSource = Microphone()
         #if DEBUG || LIVE_TEST
             if let played = model.takeLiveTestFeed() {
@@ -198,8 +193,7 @@ final class DoCoordinator {
             cua = background
             input = background
         }
-        let decider = DecisionModel.saved(in: AppDefaults.shared)
-            .decider(keys: AppDefaults.providerKeys, local: model.localDecider)
+        let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
         session.start(task, released: released) { hooks in
             AgentRun(
                 task: task, planner: planner, observer: MacObserver(),

@@ -42,8 +42,6 @@ PINS = [
     ("cohereNano", "mlx-community/cohere-transcribe-2.0-nano-8bit", "", "cohere-transcribe-2.0-nano-8bit",
      MORSE_MODELS),
     ("gemma4Small", "mlx-community/gemma-4-e2b-it-4bit", "", "gemma-4-e2b-it-4bit", MORSE_MODELS),
-    # The assistant's decision model on this Mac: Perplexity's own release, the files it runs.
-    ("decider", "perplexity-ai/pplx-decider-flash-v1.3", "", "pplx-decider-flash-v1.3", MORSE_MODELS),
 ]
 HF = "https://huggingface.co"
 
