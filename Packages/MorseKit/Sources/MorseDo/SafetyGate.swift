@@ -19,13 +19,17 @@ public struct Confirmation: Sendable, Equatable {
     public var source: String
     /// Where it is on screen (global points, top left), when known: the countdown shows there too.
     public var place: CGRect?
-    /// What happens to `target`: "press", or "replace the text in".
-    public var action: String
+    /// What the button authorizes. Never carry the text being typed.
+    public enum Action: Sendable, Equatable {
+        case named, press, click
+        case type(withReturn: Bool), typeInto(withReturn: Bool), replace(withReturn: Bool)
+    }
+    public var action: Action
 
     /// The app the gate found at the target, for display only.
     public var app: String
 
-    public init(target: String, source: String, place: CGRect? = nil, action: String = "press", app: String = "") {
+    public init(target: String, source: String, place: CGRect? = nil, action: Action = .named, app: String = "") {
         self.target = target
         self.source = source
         self.place = place
@@ -155,8 +159,7 @@ public struct SafetyGate: Sendable {
         var facts: ControlFacts
         /// For the pill: "Send".
         var name: String
-        /// For the pill: what happens to `name`.
-        var action = "press"
+        var action: Confirmation.Action = .named
         /// For the decision model: "press the button "Send"".
         var step: String
         /// Waits on the countdown without asking: what it reaches can't be read in time.
@@ -181,9 +184,11 @@ public struct SafetyGate: Sendable {
             guard let point = observation.geometry?.point(pixel) else { return nil }
             let hit = await targets.hit(at: point)
             let what = hit.map { Self.describe($0.role, $0.label) } ?? "a point on screen"
+            let label = Self.label(hit)
             return Reach(
-                facts: facts(hit, observation), name: Self.label(hit) ?? "this click", step: "\(command.verb) \(what)",
-                judged: Self.label(hit) != nil, place: Self.spot(point), unknownPoint: hit == nil)
+                facts: facts(hit, observation), name: label ?? "this click", action: label == nil ? .click : .named,
+                step: "\(command.verb) \(what)", judged: label != nil, place: Self.spot(point), unknownPoint: hit == nil
+            )
         case .drag(let from, let to):
             // Where it's dropped decides what a drag does: onto the Trash, into a folder.
             guard let start = observation.geometry?.point(from), let end = observation.geometry?.point(to) else {
@@ -213,7 +218,7 @@ public struct SafetyGate: Sendable {
                 ? "replace the text\(returns ? ", typing text ending in return," : "") in"
                 : "type text ending in return into"
             var reach = Self.control(control, number, observation, step: step)
-            if replaces { reach.action = "replace the text in" }
+            reach.action = replaces ? .replace(withReturn: returns) : .typeInto(withReturn: returns)
             reach.always = tabs
             reach.judged = false
             return reach
@@ -222,7 +227,9 @@ public struct SafetyGate: Sendable {
             let focus = await focus(observation)
             let letter = chord.modifiers.isEmpty && chord.key.count == 1 && !Self.editable(focus)
             guard Self.commits(chord) || letter else { return nil }
-            return keys("press \(chord.written)", at: focus, observation)
+            var reach = keys("press \(chord.written)", at: focus, observation)
+            reach.action = .press
+            return reach
         case .type(let text):
             // Outside a text field, typed letters are keys: a space presses a button, a
             // letter fires a web page's shortcut.
@@ -234,8 +241,8 @@ public struct SafetyGate: Sendable {
             guard returns || Self.tabsAway(text) || !Self.editable(focus) || replaces else { return nil }
             let typing = returns ? "type text ending in return" : "type keys"
             var reach = keys(replaces ? "replace all the selected text: " + typing : typing, at: focus, observation)
+            reach.action = replaces ? .replace(withReturn: returns) : .type(withReturn: returns)
             if replaces {
-                reach.action = "replace the text in"
                 reach.name = focus.map { $0.label.isEmpty ? $0.window : $0.label } ?? reach.name
             }
             reach.always = Self.tabsAway(text)
@@ -260,9 +267,10 @@ public struct SafetyGate: Sendable {
         let role = control.secure ? kAXSecureTextFieldSubrole : AppControls.role(named: control.role)
         let facts = ControlFacts(
             role: role, label: control.label ?? "", window: observation.window ?? "", app: observation.app ?? "")
+        let unnamed = facts.label.isEmpty
         return Reach(
-            facts: facts, name: control.label ?? "#\(number)", step: "\(step) " + describe(role, control.label ?? ""),
-            judged: !(control.label ?? "").isEmpty, place: control.frame)
+            facts: facts, name: unnamed ? "#\(number)" : facts.label, action: unnamed ? .press : .named,
+            step: "\(step) " + describe(role, facts.label), judged: !unnamed, place: control.frame)
     }
 
     private func focus(_ observation: Sight) async -> ScreenReader.Hit? {

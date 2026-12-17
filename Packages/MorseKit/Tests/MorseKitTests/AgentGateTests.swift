@@ -145,12 +145,12 @@ private func gate(
             number: 5, role: "text field", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
         #expect(
             await gate(model).check(.typeInto(5, "on my way\n"), on: observation([note]))
-                == .confirm(Confirmation(target: "Message", source: "model")))
+                == .confirm(Confirmation(target: "Message", source: "model", action: .typeInto(withReturn: true))))
         let context = try #require(model.seen.withLock { $0.first })
         #expect(context.text.contains("type text ending in return into the textfield \"Message\""))
         #expect(
             await gate().check(.typeInto(5, "hi\t\n"), on: observation([note]))
-                == .confirm(Confirmation(target: "Message", source: "rules")))
+                == .confirm(Confirmation(target: "Message", source: "rules", action: .typeInto(withReturn: true))))
         #expect(await gate().check(.type("hi\t\n"), on: observation()) != .go)
         let field = ScreenReader.Hit(role: "AXTextField", label: "To", window: "Compose", pid: 42)
         #expect(await gate(focused: field).check(.type("a\tb"), on: observation()) == .go)
@@ -159,7 +159,7 @@ private func gate(
     @Test("Typing into a multi-line field that holds text replaces it, so it's checked; a single-line one isn't")
     func replacing() async throws {
         let rules = Confirmation(
-            target: "Message", source: "rules, with no decision model to ask", action: "replace the text in")
+            target: "Message", source: "rules, with no decision model to ask", action: .replace(withReturn: false))
         let draft = AppControl(
             number: 5, role: "text area", label: "Message", value: "Hi Sam, thanks for lunch.",
             frame: CGRect(x: 0, y: 0, width: 9, height: 9))
@@ -186,23 +186,25 @@ private func gate(
                 == .confirm(
                     Confirmation(
                         target: "Message Body", source: "rules, with no decision model to ask",
-                        action: "replace the text in")))
+                        action: .replace(withReturn: false))))
         #expect(await gate(focused: body).check(.type("thanks"), on: observation()) == .go)
     }
 
     @Test("With no decision model, keys, typed returns and points it can't read count down; read controls don't")
     func rulesOnly() async {
         let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
-        let rules = { (target: String) in Confirmation(target: target, source: "rules, with no decision model to ask") }
+        func rules(_ target: String, _ action: Confirmation.Action) -> Confirmation {
+            Confirmation(target: target, source: "rules, with no decision model to ask", action: action)
+        }
         #expect(
             await gate(focused: body).check(.press(KeyChord([.command], "return")), on: observation())
-                == .confirm(rules("cmd+return in Compose")))
+                == .confirm(rules("cmd+return in Compose", .press)))
         #expect(
             await gate(focused: body).check(.type("on my way\n"), on: observation())
-                == .confirm(rules("typing in Compose")))
+                == .confirm(rules("typing in Compose", .type(withReturn: true))))
         #expect(
             await gate().check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
-                == .confirm(rules("this click")))
+                == .confirm(rules("this click", .click)))
         let plain = ScreenReader.Hit(role: "AXButton", label: "Bold", window: "Inbox", pid: 42)
         #expect(
             await gate(hit: plain).check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation()) == .go)
@@ -210,14 +212,16 @@ private func gate(
         // A typed return, and anything without a name to read, needs the model too.
         let note = AppControl(
             number: 5, role: "text field", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
-        #expect(await gate().check(.typeInto(5, "on my way\n"), on: observation([note])) == .confirm(rules("Message")))
+        #expect(
+            await gate().check(.typeInto(5, "on my way\n"), on: observation([note]))
+                == .confirm(rules("Message", .typeInto(withReturn: true))))
         let unnamed = ScreenReader.Hit(role: "AXButton", label: "", window: "Inbox", pid: 42)
         #expect(
             await gate(hit: unnamed).check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
-                == .confirm(rules("this click")))
+                == .confirm(rules("this click", .click)))
         let icon = AppControl(
             number: 6, role: "button", label: nil, value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
-        #expect(await gate().check(.pressControl(6), on: observation([icon])) == .confirm(rules("#6")))
+        #expect(await gate().check(.pressControl(6), on: observation([icon])) == .confirm(rules("#6", .press)))
     }
 
     @Test("A click under a page's or group's name isn't cleared by it; the rules still read it")
@@ -227,11 +231,12 @@ private func gate(
         let page = ScreenReader.Hit(role: "AXWebArea", label: "Draft: thanks", window: "Mail", pid: 42, own: false)
         #expect(
             await gate(hit: page).check(click, on: observation())
-                == .confirm(Confirmation(target: "this click", source: "rules, with no decision model to ask")))
+                == .confirm(
+                    Confirmation(target: "this click", source: "rules, with no decision model to ask", action: .click)))
         let group = ScreenReader.Hit(role: "AXGroup", label: "Send", window: "Mail", pid: 42, own: false)
         #expect(
             await gate(hit: group).check(click, on: observation())
-                == .confirm(Confirmation(target: "this click", source: "rules")))
+                == .confirm(Confirmation(target: "this click", source: "rules", action: .click)))
         #expect(await gate(RiskModel([1, 0, 0, 0, 0]), hit: page).check(click, on: observation()) == .go)
     }
 
@@ -241,7 +246,7 @@ private func gate(
             number: 5, role: "text field", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
         #expect(
             await gate().check(.typeInto(5, "ok\t "), on: observation([note]))
-                == .confirm(Confirmation(target: "Message", source: "rules")))
+                == .confirm(Confirmation(target: "Message", source: "rules", action: .typeInto(withReturn: false))))
         let field = ScreenReader.Hit(role: "AXTextField", label: "To", window: "Compose", pid: 42)
         #expect(await gate(focused: field).check(.type("ok\t "), on: observation()) != .go)
         #expect(await gate(focused: field).check(.press(KeyChord([], "e")), on: observation()) == .go)
@@ -294,7 +299,7 @@ private func gate(
         let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
         let gate = gate(model, focused: body)
         let verdict = await gate.check(.press(KeyChord([.command], "return")), on: observation())
-        #expect(verdict == .confirm(Confirmation(target: "cmd+return in Compose", source: "model")))
+        #expect(verdict == .confirm(Confirmation(target: "cmd+return in Compose", source: "model", action: .press)))
         #expect(await gate.check(.type("on my way\n"), on: observation()) != .go)
         #expect(SafetyGate.commits(KeyChord([], "return")) && SafetyGate.commits(KeyChord([.command], "delete")))
         #expect(!SafetyGate.commits(KeyChord([], "down")) && !SafetyGate.commits(KeyChord([.command], "c")))

@@ -67,9 +67,18 @@ public enum SharedPill {
             return .saying(step: step, words: said, speaking: session.speaking)
         case .confirming(let countdown):
             // Use only what the gate identified, never the planner's caption.
-            let action = countdown.action
             let target = countdown.target
-            let label = action == "press" ? target : "\(action.prefix(1).uppercased())\(action.dropFirst()) “\(target)”"
+            let label: String
+            switch countdown.action {
+            case .named: label = target
+            case .press: label = "Press \(target)"
+            case .click: label = "Click marked point"
+            case .type(let returns): label = returns ? "Type with Return" : "Type keys"
+            case .typeInto(let returns):
+                label = returns ? "Type with Return in “\(target)”" : "Type into “\(target)”"
+            case .replace(let returns):
+                label = returns ? "Replace text (includes Return) in “\(target)”" : "Replace the text in “\(target)”"
+            }
             let app = countdown.app.isEmpty ? "" : " in \(countdown.app)"
             return .confirming(label: label + app, remaining: countdown.remaining)
         case .finished(let summary):

@@ -332,8 +332,9 @@ row of the chat. The button names the action and, when known, the app (for examp
 Mail**). It fills from left to right over 3 seconds. With Reduce Motion on, it shows the
 seconds left instead. Morse also circles what it's about to press on screen.
 
-Press Esc or click **×** to cancel. Click the action button to go ahead at once, or wait
-for the countdown to finish. In Drive mode, moving the mouse stops the task.
+Press Esc or click **×** to cancel. In Background mode, click the action button to go
+ahead at once. In Drive mode, wait for the countdown to finish. Moving the mouse or
+clicking stops the task.
 Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse refuses to

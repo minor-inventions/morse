@@ -42,13 +42,14 @@ public final class AgentSession {
         /// Where the target is on screen (global points, top left), when known: the
         /// countdown shows there as well as in the pill.
         public var place: CGRect?
-        /// What happens to `target`: "press", or "replace the text in".
-        public var action: String
+        public var action: Confirmation.Action
 
         /// The app that owns the target, when known.
         public var app: String
 
-        public init(target: String, remaining: Int, place: CGRect? = nil, action: String = "press", app: String = "") {
+        public init(
+            target: String, remaining: Int, place: CGRect? = nil, action: Confirmation.Action = .named, app: String = ""
+        ) {
             self.target = target
             self.remaining = remaining
             self.place = place

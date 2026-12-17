@@ -41,7 +41,7 @@ import Testing
             ),
             (Session(.confirming(.init(target: "Send", remaining: 2))), .confirming(label: "Send", remaining: 2)),
             (
-                Session(.confirming(.init(target: "Notes", remaining: 2, action: "replace the text in"))),
+                Session(.confirming(.init(target: "Notes", remaining: 2, action: .replace(withReturn: false)))),
                 .confirming(label: "Replace the text in “Notes”", remaining: 2)
             ),
             (Session(.finished("Sent."), speaking: true), .ended(.done, "Sent.", speaking: true)),
@@ -58,10 +58,32 @@ import Testing
         let send = Session(.confirming(.init(target: "Send", remaining: 3, app: "Gmail")), said: "Delete")
         #expect(SharedPill.assist(send) == .confirming(label: "Send in Gmail", remaining: 3))
         let replace = Session(
-            .confirming(.init(target: "Body", remaining: 2, action: "replace the text in", app: "Mail")))
+            .confirming(.init(target: "Body", remaining: 2, action: .replace(withReturn: false), app: "Mail")))
         #expect(SharedPill.assist(replace) == .confirming(label: "Replace the text in “Body” in Mail", remaining: 2))
         let unknown = Session(.confirming(.init(target: "Send", remaining: 1)))
         #expect(SharedPill.assist(unknown) == .confirming(label: "Send", remaining: 1))
+        let icon = Session(.confirming(.init(target: "#6", remaining: 2, action: .press, app: "Mail")))
+        #expect(SharedPill.assist(icon) == .confirming(label: "Press #6 in Mail", remaining: 2))
+        let point = Session(.confirming(.init(target: "this click", remaining: 2, action: .click)))
+        #expect(SharedPill.assist(point) == .confirming(label: "Click marked point", remaining: 2))
+    }
+
+    @Test("The button tells you about Return without showing the typed text")
+    func typedReturn() async {
+        let field = AppControl(
+            number: 5, role: "text field", label: "Message", value: nil, frame: .zero)
+        let gate = SafetyGate(decisions: Decisions(model: nil))
+        let seen = Sight(app: "Mail", controls: [field])
+        guard case .confirm(let step) = await gate.check(.typeInto(5, "draft\n"), on: seen) else {
+            Issue.record("Missing countdown")
+            return
+        }
+        let session = Session(.confirming(.init(target: step.target, remaining: 2, action: step.action, app: step.app)))
+        let pill = SharedPill.shown(dictation: .idle, session: session)
+        let label = "Type with Return in “Message” in Mail"
+        #expect(pill == .assistant(.confirming(label: label, remaining: 2)))
+        let turn = Chat.Turn(id: "1", request: "Reply", steps: [], reply: nil, live: true)
+        #expect(turn.message(during: pill)?.text == label)
     }
 
     @MainActor @Test("The fill follows each tick and never runs ahead of the session")
