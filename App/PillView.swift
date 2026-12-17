@@ -138,6 +138,8 @@ private struct PillFace: View {
             .accessibilityHint("Click to talk to Morse")
         case .download:
             if case .download(let download) = pill { DownloadFace(download: download) }
+        case .strip, .caption, .countdown:
+            if case .assistant(let assist) = pill { AssistFace(assist: assist, model: model) }
         }
     }
 

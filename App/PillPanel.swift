@@ -30,6 +30,9 @@ final class PillPanel {
         @ObservationIgnored var click: () -> Void = {}
         @ObservationIgnored var fix: () -> Void = {}
         @ObservationIgnored var dismiss: () -> Void = {}
+        /// The assistant's countdown: Cancel, and Now.
+        @ObservationIgnored var cancel: () -> Void = {}
+        @ObservationIgnored var now: () -> Void = {}
     }
 
     /// Room around the pill for its shadow. The window is this much bigger than
@@ -52,6 +55,11 @@ final class PillPanel {
             }
         }
     }
+    /// Left out of screen captures: while Drive mode works, so its real clicks can land under
+    /// the pill (`MacWindows.topmost` counts Morse's windows as private, but for those).
+    var hiddenFromCaptures = false {
+        didSet { panel.sharingType = hiddenFromCaptures ? .none : .readOnly }
+    }
     private var observers: [NSObjectProtocol] = []
     private var mouse: [Any] = []
     /// The next change to idle is because the text was just pasted.
@@ -73,6 +81,16 @@ final class PillPanel {
     var onDismiss: () -> Void {
         get { model.dismiss }
         set { model.dismiss = newValue }
+    }
+
+    /// The assistant's countdown: Cancel stops the step, Now takes it at once.
+    var onCancel: () -> Void {
+        get { model.cancel }
+        set { model.cancel = newValue }
+    }
+    var onNow: () -> Void {
+        get { model.now }
+        set { model.now = newValue }
     }
 
     /// The key that starts and stops hands-free, shown when hovering.
@@ -231,7 +249,8 @@ final class PillPanel {
     }
 
     /// The pill takes the mouse only where it can be clicked: the idle line (to start
-    /// talking) and hands-free (to finish). Everywhere else, clicks pass through.
+    /// talking), hands-free (to finish), a problem, and the assistant's countdown.
+    /// Everywhere else, clicks pass through.
     private func pointerMoved() {
         guard !suspended else { return }
         let area = Pill.clickArea(model.stage.pill, panel: panel.frame, drawn: model.drawn)

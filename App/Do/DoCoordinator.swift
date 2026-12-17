@@ -6,25 +6,41 @@ import MorseDecide
 import MorseDo
 import MorseKeys
 import MorseModels
+import MorseOverlay
 import MorseSpeech
+import MorseVoice
 import Observation
 import os
 
 /// ⌃⇧Space: hold it, say what you want done, let go, and Morse does it on screen. The mic
 /// is on only while the key is held, and the screen is looked at only while the task runs.
+/// The session shows in the pill dictation uses (`SharedPill`); what Morse says there is also
+/// read aloud, unless Speak replies is off.
 @MainActor
 @Observable
 final class DoCoordinator {
     let session = AgentSession()
     @ObservationIgnored weak var model: AppModel?
-    @ObservationIgnored private lazy var panel = DoPanel(session: session)
+    /// Morse is reading its words aloud.
+    private(set) var speaking = false
+    /// The ending last shown: it stays in the pill while it's still being read aloud.
+    @ObservationIgnored private var ending = AgentSession.Phase.idle
+    @ObservationIgnored private var speaker: Speaker?
+    /// The line being read, then the next: one at a time, in order.
+    @ObservationIgnored private var reading: Task<Void, Never>?
+    @ObservationIgnored private var latest = UUID()
+    @ObservationIgnored private var lastSaid: String?
+    /// The countdown's ring on screen, at what it's about to act on.
+    @ObservationIgnored private let marks = OverlayCanvas()
+    @ObservationIgnored private var marked: CGRect?
     @ObservationIgnored private let mic = DoMicrophone()
     @ObservationIgnored private var take = PushToTalk()
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
     @ObservationIgnored private var cua: CuaInput?
     /// The request's planner and mode, settled when the key goes down.
     @ObservationIgnored private var planner: (any Planner)?
-    @ObservationIgnored private var drive = false
+    /// Drive mode, for the request under way.
+    @ObservationIgnored private(set) var drive = false
     @ObservationIgnored private var takeover: [Any] = []
     @ObservationIgnored private var loggedFirst = false
     @ObservationIgnored private let log = Log.make("do")
@@ -35,6 +51,9 @@ final class DoCoordinator {
     static let keyPreference = "controlShortcut"
     /// Drive mode: the real pointer and keyboard, instead of Background mode.
     static let driveKey = "doDriveMode"
+    /// Speak replies: what Morse says is read aloud as well as written. On unless turned off.
+    static let speakKey = "doSpeaksReplies"
+    static var speaksReplies: Bool { AppDefaults.shared.object(forKey: speakKey) as? Bool ?? true }
 
     var shortcut: Shortcut? {
         didSet {
@@ -46,19 +65,49 @@ final class DoCoordinator {
     /// The key's name for Settings and the menu, when it's heard.
     private(set) var keyLabel = ""
 
-    /// The capsule's window, while it shows: for snapshots.
-    var panelWindow: NSWindow? { panel.isVisible ? panel.window : nil }
+    /// What the pill shows for the session: its phase, or the ending while that's still
+    /// being read aloud.
+    var shown: SharedPill.Session {
+        let phase = session.phase == .idle && speaking ? ending : session.phase
+        return SharedPill.Session(phase, said: session.said, escapeArmed: session.escapeArmed, speaking: speaking)
+    }
 
-    /// Shown: listening, working, or the ending.
-    var visible: Bool { session.phase != .idle }
+    /// In the pill: listening, working, or the ending.
+    var visible: Bool { shown.phase != .idle }
 
-    /// Esc is Morse's only while it listens or works; over an ending it's the user's again.
-    var holdsEscape: Bool { take.state != .idle || session.phase.isRunning }
+    /// Esc is Morse's while it listens, works or speaks; over a silent ending it's the user's
+    /// again.
+    var holdsEscape: Bool { take.state != .idle || session.phase.isRunning || speaking }
 
     init() {
         let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
         session.onChange = { [weak self] phase in self?.changed(phase) }
+        watch()
+    }
+
+    /// What was said, the armed Esc and the voice change the pill too, not only the phase.
+    private func watch() {
+        withObservationTracking {
+            _ = session.said
+            _ = session.escapeArmed
+            _ = speaking
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.refresh()
+                self?.watch()
+            }
+        }
+    }
+
+    /// The pill, and whether Esc is caught, as the session is now.
+    private func refresh() {
+        model?.showPill()
+        if holdsEscape {
+            model?.keyMonitor.catchEscape(true)
+        } else if take.state == .idle {
+            model?.keyMonitor.catchEscape(false)
+        }
     }
 
     func key(down: Bool) {
@@ -74,12 +123,23 @@ final class DoCoordinator {
     func escape() {
         if let drop = take.drop() { return follow(drop) }
         if session.phase.isRunning { return session.escape() }
+        quiet()
         session.dismiss()
     }
+
+    /// The countdown's Cancel: stops the step it counts down to.
+    func cancelCountdown() {
+        guard case .confirming = session.phase else { return }
+        session.escape()
+    }
+
+    /// The countdown's Now: the step goes ahead without waiting.
+    func goNow() { session.goNow() }
 
     /// Dictation is starting: it gets the mic and the screen.
     func yield() {
         follow(take.drop())
+        quiet()
         session.dismiss()
     }
 
@@ -94,6 +154,7 @@ final class DoCoordinator {
     /// GPU first, since exiting under it crashes.
     func stop() async {
         follow(take.drop())
+        quiet()
         session.dismiss()
         await cua?.stop()
         await model?.localDecider.drain()
@@ -133,6 +194,7 @@ final class DoCoordinator {
     /// the assistant has it).
     private func listen() -> String? {
         guard let model, model.phase != .listening, model.phase != .working else { return nil }
+        quiet()
         if session.phase.isRunning { session.stop("Stopped for a new request") }
         if model.activeAnswer != nil || model.phase == .answering || model.phase == .looking {
             model.stopAnswer(ending: true)
@@ -200,22 +262,76 @@ final class DoCoordinator {
         }
         let decider = DecisionModel.saved(in: AppDefaults.shared)
             .decider(keys: AppDefaults.providerKeys, local: model.localDecider)
+        lastSaid = nil
         session.start(task, released: released) { hooks in
-            AgentRun(
+            // What the planner says is written in the pill and read aloud.
+            let say: @Sendable (String) -> Void = { [weak self] text in
+                hooks.say(text)
+                Task { @MainActor in self?.said(text) }
+            }
+            return AgentRun(
                 task: task, planner: planner, observer: MacObserver(),
-                executor: GatedExecutor.onMac(input: input, decider: decider, confirm: hooks.confirm, say: hooks.say),
+                executor: GatedExecutor.onMac(input: input, decider: decider, confirm: hooks.confirm, say: say),
                 turns: DoOptions.liveTurns, log: StepLog.standard)
         }
     }
 
-    private func changed(_ phase: AgentSession.Phase) {
-        model?.showPill()
-        if phase == .idle { panel.hide() } else { panel.show() }
-        if holdsEscape {
-            model?.keyMonitor.catchEscape(true)
-        } else if take.state == .idle {
-            model?.keyMonitor.catchEscape(false)
+    private func said(_ text: String) {
+        guard session.phase.isRunning else { return }
+        lastSaid = text
+        speak(text)
+    }
+
+    /// Reads `line` aloud with the voice on this Mac, after whatever it's reading now. Nothing
+    /// leaves the Mac for it.
+    private func speak(_ line: String) {
+        guard let model, Self.speaksReplies, !line.isEmpty, !AppDefaults.snapshotting else { return }
+        let speaker = self.speaker ?? Speaker()
+        self.speaker = speaker
+        speaking = true
+        let voice = model.macVoice
+        let before = reading
+        let id = UUID()
+        latest = id
+        reading = Task { [weak self] in
+            await before?.value
+            guard !Task.isCancelled, self?.speaker === speaker else { return }
+            if let audio = try? await voice.speak(line), !Task.isCancelled, self?.speaker === speaker {
+                try? await speaker.play(audio)
+                await speaker.drain()
+            }
+            // Done speaking once the newest line has played.
+            guard let self, !Task.isCancelled, self.speaker === speaker, latest == id else { return }
+            self.speaker = nil
+            speaking = false
         }
+    }
+
+    /// Stops reading aloud at once.
+    private func quiet() {
+        reading?.cancel()
+        reading = nil
+        let speaker = self.speaker
+        self.speaker = nil
+        speaking = false
+        if let speaker { Task { await speaker.stop() } }
+    }
+
+    private func changed(_ phase: AgentSession.Phase) {
+        switch phase {
+        case .finished(let summary):
+            ending = phase
+            if let summary, summary != lastSaid { speak(summary) }
+        case .failed(let why):
+            ending = phase
+            speak(why)
+        case .stopped:
+            ending = phase
+            quiet()
+        default: break
+        }
+        refresh()
+        mark(phase)
         if phase.isRunning { watchForTakeover() } else { stopWatching() }
         // Milliseconds and outcomes only, never what was said or done; kept (notice), so a
         // request can be read back after the fact.
@@ -234,6 +350,15 @@ final class DoCoordinator {
         case .listening: loggedFirst = false
         case .idle, .thinking: break
         }
+    }
+
+    /// The countdown on screen too: a ring at what it's about to act on, while it counts.
+    private func mark(_ phase: AgentSession.Phase) {
+        var place: CGRect?
+        if case .confirming(let countdown) = phase { place = countdown.place }
+        guard place != marked else { return }
+        marked = place
+        if let place { marks.draw([Placed(.circle, place)]) } else { marks.fade() }
     }
 
     /// Drive mode shares the pointer and keyboard: the user's own movement, click, scroll or

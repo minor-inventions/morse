@@ -39,11 +39,18 @@ public final class AgentSession {
         public var target: String
         /// Whole seconds left.
         public var remaining: Int
+        /// Where the target is on screen (global points, top left), when known: the
+        /// countdown shows there as well as in the pill.
+        public var place: CGRect?
 
-        public init(target: String, remaining: Int) {
+        public init(target: String, remaining: Int, place: CGRect? = nil) {
             self.target = target
             self.remaining = remaining
+            self.place = place
         }
+
+        /// The same countdown at the same second. Where it shows is only for drawing.
+        public static func == (a: Self, b: Self) -> Bool { a.target == b.target && a.remaining == b.remaining }
     }
 
     public private(set) var phase: Phase = .idle {
@@ -71,6 +78,9 @@ public final class AgentSession {
     private var work: Task<Void, Never>?
     private var ending: Task<Void, Never>?
     private var disarm: Task<Void, Never>?
+    /// The countdown's current second, and whether "Now" cut it short.
+    private var tick: Task<Void, any Error>?
+    private var hurried = false
     private var escaped: ContinuousClock.Instant?
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
@@ -213,6 +223,8 @@ public final class AgentSession {
         current = UUID()
         work?.cancel()
         work = nil
+        tick?.cancel()
+        tick = nil
         disarm?.cancel()
         escaped = nil
         escapeArmed = false
@@ -223,13 +235,36 @@ public final class AgentSession {
         said = text
     }
 
-    /// The countdown: `countdown` seconds, one tick a second. False when stopped meanwhile.
+    /// "Now", during a countdown: the step goes ahead at once.
+    public func goNow() {
+        guard case .confirming = phase else { return }
+        hurried = true
+        tick?.cancel()
+    }
+
+    /// The countdown: `countdown` seconds, one tick a second, unless "Now" ends it sooner.
+    /// False when stopped meanwhile.
     private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
+        hurried = false
         for remaining in stride(from: Self.countdown, to: 0, by: -1) {
             guard current == run, phase.isRunning else { return false }
-            phase = .confirming(Countdown(target: confirmation.target, remaining: remaining))
-            do { try await clock.sleep(for: .seconds(1)) } catch { return false }
+            phase = .confirming(
+                Countdown(target: confirmation.target, remaining: remaining, place: confirmation.place))
+            // Its own task, so "Now" can end this second without stopping the run.
+            let second = Task { [clock] in try await clock.sleep(for: .seconds(1)) }
+            tick = second
+            do {
+                try await withTaskCancellationHandler {
+                    try await second.value
+                } onCancel: {
+                    second.cancel()
+                }
+            } catch {
+                guard hurried, current == run else { return false }
+            }
+            if hurried { break }
         }
+        tick = nil
         guard current == run, case .confirming = phase else { return false }
         phase = .acting("Going ahead: \(confirmation.target)")
         return true

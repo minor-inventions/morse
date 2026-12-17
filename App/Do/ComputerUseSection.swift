@@ -2,15 +2,20 @@ import SwiftUI
 
 /// Settings → Assistant: how Morse does what you ask with the "do it" key. Background mode
 /// leaves you your pointer and keyboard; Drive mode, opt-in, takes them while it works. The
-/// decision model it asks about risky steps is picked here too.
+/// decision model it asks about risky steps, and whether its replies are read aloud, are
+/// picked here too.
 struct ComputerUseSection: View {
     let model: AppModel
     @AppStorage(DoCoordinator.driveKey, store: AppDefaults.shared) private var drive = false
+    @AppStorage(DoCoordinator.speakKey, store: AppDefaults.shared) private var speak = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x8) {
             SwitchRow("Drive mode: use my pointer and keyboard", isOn: $drive)
             Text(note).settingsNote()
+            SwitchRow("Speak replies", isOn: $speak)
+            Text("What Morse says while it works is always written in the pill; this reads it aloud too, on this Mac.")
+                .settingsNote()
             DecisionModelSection(model: model) { MainWindow.settings.push(.connection($0)) }
         }
     }

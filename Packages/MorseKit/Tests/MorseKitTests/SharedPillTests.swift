@@ -1,0 +1,113 @@
+import CoreGraphics
+import Foundation
+import MorseContext
+import MorseCore
+import MorseDecide
+import Testing
+
+@testable import MorseDo
+@testable import MorseShell
+
+/// One pill for dictation and the assistant: the assistant's session while it shows anything.
+@Suite struct SharedPillTests {
+    typealias Session = SharedPill.Session
+
+    @Test("An idle session leaves the pill to dictation, whatever dictation shows")
+    func idleLeavesDictation() {
+        for dictation in [Pill.idle, .listening, .working, .problem(.noSound), .hint("⌥Space")] {
+            #expect(SharedPill.shown(dictation: dictation, session: Session(.idle)) == dictation)
+        }
+    }
+
+    @Test(
+        "Each phase of the session has its face in the pill",
+        arguments: [
+            (Session(.listening("")), Pill.Assist.listening("")),
+            (Session(.listening("open gmail")), .listening("open gmail")),
+            (Session(.thinking("open gmail")), .working("Working on it…")),
+            (Session(.acting("Opening mail.google.com")), .working("Opening mail.google.com")),
+            (
+                Session(.acting("Typing “hi”"), said: "I wrote hi.", speaking: true),
+                .saying(step: "Typing “hi”", words: "I wrote hi.", speaking: true)
+            ),
+            (Session(.confirming(.init(target: "Send", remaining: 2))), .confirming(target: "Send", remaining: 2)),
+            (Session(.finished("Sent."), speaking: true), .ended(.done, "Sent.", speaking: true)),
+            (Session(.finished(nil)), .ended(.done, "Done", speaking: false)),
+            (Session(.failed("No planner")), .ended(.failed, "No planner", speaking: false)),
+            (Session(.stopped("You took over"), speaking: true), .ended(.stopped, "You took over", speaking: false)),
+        ])
+    func faces(session: Session, assist: Pill.Assist) {
+        #expect(SharedPill.shown(dictation: .idle, session: session) == .assistant(assist))
+    }
+
+    @Test("After one Esc the pill says the next one stops, in place of the step or what was said")
+    func escapeArmed() {
+        for phase in [AgentSession.Phase.thinking("go"), .acting("Clicking")] {
+            #expect(
+                SharedPill.assist(Session(phase, said: "On it", escapeArmed: true)) == .working("Esc again to stop"))
+        }
+    }
+
+    @Test("The assistant's faces: one line, a caption, or the countdown, which alone takes clicks")
+    func assistFaces() {
+        let panel = CGRect(x: 0, y: 0, width: 520, height: 72)
+        let drawn = CGSize(width: 300, height: 40)
+        #expect(Pill.assistant(.working("Clicking")).face(hovering: false) == .strip)
+        #expect(Pill.assistant(.ended(.done, "Done", speaking: false)).face(hovering: false) == .strip)
+        #expect(Pill.assistant(.saying(step: "a", words: "b", speaking: false)).face(hovering: false) == .caption)
+        let countdown = Pill.assistant(.confirming(target: "Send", remaining: 3))
+        #expect(countdown.face(hovering: false) == .countdown)
+        #expect(countdown.surface(hovering: false) == .solid)
+        #expect(Pill.clickArea(countdown, panel: panel, drawn: drawn)?.size == drawn)
+        #expect(Pill.clickArea(.assistant(.working("Clicking")), panel: panel, drawn: drawn) == nil)
+        #expect(Pill.Assist.countdown(target: "Send", remaining: 3) == "“Send” in 3")
+    }
+}
+
+/// The countdown also shows on screen, at what it's about to act on.
+@Suite struct CountdownPlaceTests {
+    private struct Under: TargetReader {
+        var label: String
+        func hit(at point: CGPoint) async -> ScreenReader.Hit? {
+            ScreenReader.Hit(role: "AXButton", label: label, window: "New Message", pid: 42)
+        }
+        func focus(pid: Int32) async -> ScreenReader.Hit? { nil }
+    }
+
+    private let send = AppControl(
+        number: 3, role: "button", label: "Send", value: nil, frame: CGRect(x: 10, y: 10, width: 60, height: 20))
+    private var seen: Sight {
+        Sight(
+            app: "Mail", pid: 42, window: "New Message",
+            picture: Sight.Picture(
+                jpeg: Data([0xFF, 0xD8]),
+                geometry: FrameGeometry(
+                    pixels: CGSize(width: 1000, height: 500), display: CGRect(x: 0, y: 0, width: 2000, height: 1000))),
+            controls: [send])
+    }
+
+    private func place(_ command: AgentCommand) async -> CGRect? {
+        let gate = SafetyGate(decisions: Decisions(model: nil), targets: Under(label: "Send"))
+        guard case .confirm(let confirmation) = await gate.check(command, on: seen) else { return nil }
+        return confirmation.place
+    }
+
+    @Test("A control's countdown sits on the control; a click's on the point it clicks")
+    func places() async {
+        #expect(await place(.pressControl(3)) == send.frame)
+        // Pixel (100, 100) of a 1000-wide picture of a 2000-point display is point (200, 200).
+        #expect(
+            await place(.click(PixelPoint(100, 100), button: .left, count: 1))
+                == SafetyGate.spot(CGPoint(x: 200, y: 200)))
+    }
+
+    @Test("Where it shows never makes two countdowns differ")
+    func equality() {
+        #expect(
+            Confirmation(target: "Send", source: "rules", place: .zero) == Confirmation(target: "Send", source: "rules")
+        )
+        #expect(
+            AgentSession.Countdown(target: "Send", remaining: 3, place: .zero)
+                == AgentSession.Countdown(target: "Send", remaining: 3))
+    }
+}

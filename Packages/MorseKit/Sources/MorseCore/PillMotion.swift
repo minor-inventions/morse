@@ -21,6 +21,12 @@ extension Pill {
         /// A chat bubble beside the companion for the duration of a spoken answer.
         case speaking
         case problem, hint, download
+        /// The assistant's one line: listening, working, or how it ended.
+        case strip
+        /// The assistant's step with what it said under it.
+        case caption
+        /// The assistant's countdown, with Cancel and Now.
+        case countdown
 
         /// Faces that move the same companion in place share a view between states.
         public var transitionID: Face {
@@ -51,6 +57,9 @@ extension Pill {
         case .problem: .problem
         case .hint: .hint
         case .download: .download
+        case .assistant(.saying): .caption
+        case .assistant(.confirming): .countdown
+        case .assistant: .strip
         }
     }
 

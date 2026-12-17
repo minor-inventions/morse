@@ -21,13 +21,15 @@ extension AppModel {
             }
         // An idle click always means Dictation. Do not give it another meaning
         // when only Assistant is on. Keep the meter and Stop for active questions.
-        pill.suspended = doing.visible || (!dictationEnabled && phase == .idle)
+        // The assistant's session shows in the same pill (`SharedPill`).
+        pill.suspended = !doing.visible && !dictationEnabled && phase == .idle
+        pill.hiddenFromCaptures = doing.visible && doing.drive && !AppDefaults.snapshotting
         pill.key = listeningKeys.dictation.tapKey?.label ?? ""
         pill.asking = phase == .listening && start.asks
-        pill.show(
-            Pill(
-                shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
-                blockedBy: blockedBy, cleaningWith: cleaningWith))
+        let dictation = Pill(
+            shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
+            blockedBy: blockedBy, cleaningWith: cleaningWith)
+        pill.show(SharedPill.shown(dictation: dictation, session: doing.shown))
         if phase == .listening || phase == .answering {
             guard levels == nil else { return }
             levels = Task { [weak self] in

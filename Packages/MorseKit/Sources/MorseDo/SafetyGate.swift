@@ -17,11 +17,17 @@ public struct Confirmation: Sendable, Equatable {
     public var target: String
     /// Who flagged it: "rules", or the decision model.
     public var source: String
+    /// Where it is on screen (global points, top left), when known: the countdown shows there too.
+    public var place: CGRect?
 
-    public init(target: String, source: String) {
+    public init(target: String, source: String, place: CGRect? = nil) {
         self.target = target
         self.source = source
+        self.place = place
     }
+
+    /// The same step, flagged the same way. Where it shows is only for drawing.
+    public static func == (a: Self, b: Self) -> Bool { a.target == b.target && a.source == b.source }
 }
 
 /// Reads what a command would act on, at the moment it would run.
@@ -78,7 +84,7 @@ public struct SafetyGate: Sendable {
 
     public func check(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
         guard let reach = await reach(command, on: observation) else { return .go }
-        if reach.always { return .confirm(Confirmation(target: reach.name, source: "rules")) }
+        if reach.always { return .confirm(Confirmation(target: reach.name, source: "rules", place: reach.place)) }
         let context = DecisionContext(
             text: "The assistant is about to \(reach.step) in \(reach.facts.app.isEmpty ? "an app" : reach.facts.app)"
                 + (reach.facts.window.isEmpty ? "." : ", window \"\(reach.facts.window)\"."),
@@ -86,14 +92,16 @@ public struct SafetyGate: Sendable {
             target: reach.facts)
         guard let answer = await decisions.decide([.risk], in: context).first else { return .go }
         if answer.value == .unanswered(.noModel), !reach.judged {
-            return .confirm(Confirmation(target: reach.name, source: "rules, with no decision model to ask"))
+            return .confirm(
+                Confirmation(target: reach.name, source: "rules, with no decision model to ask", place: reach.place))
         }
         switch Self.reading(answer) {
         case .safe: return .go
-        case .risky: return .confirm(Confirmation(target: reach.name, source: answer.source))
+        case .risky: return .confirm(Confirmation(target: reach.name, source: answer.source, place: reach.place))
         case .unanswered:
             let model = answer.source.isEmpty ? "the decision model" : answer.source
-            return .confirm(Confirmation(target: reach.name, source: "\(model), which didn't answer"))
+            return .confirm(
+                Confirmation(target: reach.name, source: "\(model), which didn't answer", place: reach.place))
         }
     }
 
@@ -126,6 +134,13 @@ public struct SafetyGate: Sendable {
         /// The rules can clear it alone: a control with a name they read. Keys, typing and
         /// unnamed or unreadable targets need a model to go ahead without a countdown.
         var judged = true
+        /// Where it is, for the countdown on screen: nil for keys, which land wherever focus is.
+        var place: CGRect?
+    }
+
+    /// A spot the size of a fingertip around `point`.
+    static func spot(_ point: CGPoint) -> CGRect {
+        CGRect(x: point.x - 16, y: point.y - 16, width: 32, height: 32)
     }
 
     func reach(_ command: AgentCommand, on observation: Sight) async -> Reach? {
@@ -136,7 +151,7 @@ public struct SafetyGate: Sendable {
             let what = hit.map { Self.describe($0.role, $0.label) } ?? "a point on screen"
             return Reach(
                 facts: facts(hit, observation), name: Self.label(hit) ?? "this click", step: "\(command.verb) \(what)",
-                judged: Self.label(hit) != nil)
+                judged: Self.label(hit) != nil, place: Self.spot(point))
         case .drag(let from, let to):
             // Where it's dropped decides what a drag does: onto the Trash, into a folder.
             guard let start = observation.geometry?.point(from), let end = observation.geometry?.point(to) else {
@@ -148,7 +163,7 @@ public struct SafetyGate: Sendable {
             let onto = target.map { Self.describe($0.role, $0.label) } ?? "another point"
             return Reach(
                 facts: facts(target, observation), name: "drop onto " + (Self.label(target) ?? "this point"),
-                step: "drag \(what) onto \(onto)", judged: Self.label(target) != nil)
+                step: "drag \(what) onto \(onto)", judged: Self.label(target) != nil, place: Self.spot(end))
         case .pressControl(let number):
             guard let control = observation.control(number) else { return nil }
             return Self.control(control, number, observation, step: "press")
@@ -198,7 +213,7 @@ public struct SafetyGate: Sendable {
             role: role, label: control.label ?? "", window: observation.window ?? "", app: observation.app ?? "")
         return Reach(
             facts: facts, name: control.label ?? "#\(number)", step: "\(step) " + describe(role, control.label ?? ""),
-            judged: !(control.label ?? "").isEmpty)
+            judged: !(control.label ?? "").isEmpty, place: control.frame)
     }
 
     private func focus(_ observation: Sight) async -> ScreenReader.Hit? {

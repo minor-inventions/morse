@@ -264,6 +264,8 @@ final class AppModel {
         pill.onClick = { [weak self] in self?.handle(.click) }
         pill.onFix = { [weak self] in self?.fixProblem() }
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
+        pill.onCancel = { [weak self] in self?.doing.cancelCountdown() }
+        pill.onNow = { [weak self] in self?.doing.goNow() }
         watchSecureInput()
         watchDownload()
         #if DEBUG || LIVE_TEST

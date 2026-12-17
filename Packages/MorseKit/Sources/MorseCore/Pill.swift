@@ -28,6 +28,29 @@ public enum Pill: Equatable, Sendable {
     case hint(String)
     /// First run: the speech model is downloading, or being made ready after it.
     case download(Download)
+    /// The assistant at work (the do-it key), in the same pill: what it hears, does and says,
+    /// and the step it's about to take.
+    case assistant(Assist)
+
+    /// What the assistant's session shows. MorseShell decides it from the session.
+    public enum Assist: Equatable, Sendable {
+        /// The key is held: what's been heard so far, "" before the first words.
+        case listening(String)
+        /// What it's doing now, as one line: "Opening mail.google.com".
+        case working(String)
+        /// It said something while working: the step, and its words, read aloud while
+        /// `speaking`.
+        case saying(step: String, words: String, speaking: Bool)
+        /// About to act on `target` in `remaining` seconds, unless stopped.
+        case confirming(target: String, remaining: Int)
+        /// It ended: how, and the words for it, read aloud while `speaking`.
+        case ended(Ending, String, speaking: Bool)
+
+        public enum Ending: Sendable { case done, failed, stopped }
+
+        /// What the countdown says: "“Send” in 3".
+        public static func countdown(target: String, remaining: Int) -> String { "“\(target)” in \(remaining)" }
+    }
 
     public enum Download: Equatable, Sendable {
         /// 0...1 of the whole first-time setup.
@@ -98,14 +121,14 @@ public enum Pill: Equatable, Sendable {
 
     /// Where the pill takes clicks inside its panel: the pill as drawn, and only in
     /// states with something to click (the idle line and the hint start talking, hands-free finishes,
-    /// a problem has its fix and ✕). The faint idle line counts as at
+    /// a problem has its fix and ✕, a countdown its Cancel and Now). The faint idle line counts as at
     /// least 100 by 30, so it's easy to hit. Everywhere else, clicks reach what's underneath.
     public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize) -> CGRect? {
         var size = drawn
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
-        case .handsFree, .problem, .hint: break
-        case .listening, .working, .cleaning, .download, .looking, .answering: return nil
+        case .handsFree, .problem, .hint, .assistant(.confirming): break
+        case .listening, .working, .cleaning, .download, .looking, .answering, .assistant: return nil
         }
         return CGRect(
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)

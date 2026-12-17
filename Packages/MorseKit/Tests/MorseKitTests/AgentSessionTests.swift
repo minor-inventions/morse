@@ -79,6 +79,20 @@ private final class Ran: CommandExecutor, Sendable {
         #expect(ran.lines.withLock { $0 } == ["press", "done"])
     }
 
+    @Test("Now during the countdown runs the step at once, and the countdown says where it is")
+    func now() async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        let ran = Ran()
+        session.start("send it", released: clock.now) { run(["press #3\n", "done\n"], executor: ran, hooks: $0) }
+        try await until({ session.phase == .confirming(.init(target: "Send", remaining: 3)) }, "countdown")
+        if case .confirming(let countdown) = session.phase { #expect(countdown.place == send.frame) }
+        try await clock.waitForTimers()
+        session.goNow()
+        try await until({ session.phase == .finished(nil) }, "finished without the clock moving")
+        #expect(ran.lines.withLock { $0 } == ["press", "done"])
+    }
+
     @Test("Esc during the countdown stops it: the send never runs")
     func escapeCountdown() async throws {
         let clock = ManualClock()

@@ -307,7 +307,8 @@ public protocol WindowFinder: Sendable {
 /// or this process's own) that contains the point. A password manager's or Morse's window
 /// stays in the list, marked private, so nothing reaches the window behind it instead. On top
 /// (`topmost`, where Drive's real clicks land) this process's own windows count too, as
-/// private, all but those kept out of captures (the capsule, which takes no clicks).
+/// private, all but those kept out of captures (the pill while Drive mode works, which
+/// passes clicks through).
 public struct MacWindows: WindowFinder {
     public init() {}
 

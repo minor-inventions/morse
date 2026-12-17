@@ -1,33 +1,32 @@
 #if DEBUG
-    import AppKit
     import MorseDo
+    import MorseShell
 
     extension DoCoordinator {
-        /// Each state of the do-it capsule, for `just snapshots`: shown with no run behind it,
-        /// each handed to `save` with the panel's window, then cleared.
-        func snapshotStates(_ save: (String, NSWindow) async -> Void) async {
-            let states: [(String, AgentSession.Phase, String?)] = [
-                ("listening", .listening("open gmail and reply on my way to Sam"), nil),
-                ("thinking", .thinking("open gmail and reply on my way to Sam"), nil),
-                ("acting", .acting("Typing “on my way”"), "Replying to Sam"),
-                ("countdown", .confirming(.init(target: "Send", remaining: 3)), nil),
-                (
-                    "countdown-long",
+        /// Each state the assistant shows in the pill, for `just snapshots`, with no run behind it.
+        static let snapshotSessions: [(String, SharedPill.Session)] = [
+            ("listening", .init(.listening(""))),
+            ("listening-words", .init(.listening("open gmail and reply on my way to Sam"))),
+            ("thinking", .init(.thinking("open gmail and reply on my way to Sam"))),
+            ("acting", .init(.acting("Opening mail.google.com"))),
+            ("escape", .init(.acting("Typing “on my way”"), escapeArmed: true)),
+            (
+                "saying",
+                .init(
+                    .acting("Typing “on my way”"), said: "I wrote “On my way!” to Sam. Sending in 3 seconds.",
+                    speaking: true)
+            ),
+            ("countdown", .init(.confirming(.init(target: "Send", remaining: 3)))),
+            (
+                "countdown-long",
+                .init(
                     .confirming(
-                        .init(target: "Delete all 214 conversations in the Archive folder permanently", remaining: 2)),
-                    nil
-                ),
-                ("failed-long", .failed(AgentError.privateScreen.description), nil),
-                ("done", .finished("Replied to Sam"), nil),
-                ("failed", .failed("Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings."), nil),
-                ("stopped", .stopped("Stopped before Send"), nil),
-            ]
-            for (name, phase, said) in states {
-                session.preview(phase, said: said)
-                try? await Task.sleep(for: .milliseconds(400))
-                if let window = panelWindow { await save("do-\(name)", window) }
-            }
-            session.dismiss()
-        }
+                        .init(target: "Delete all 214 conversations in the Archive folder permanently", remaining: 2)))
+            ),
+            ("done", .init(.finished("Replied to Sam"), speaking: true)),
+            ("failed", .init(.failed("Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings."))),
+            ("failed-long", .init(.failed(AgentError.privateScreen.description))),
+            ("stopped", .init(.stopped("Stopped before Send"))),
+        ]
     }
 #endif

@@ -285,8 +285,11 @@ comma. Ask answers and points; it doesn't open apps, search the web or type into
 
 Hold **⌃⇧Space**, say what you want done, and let go: Morse does it on your Mac. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks, types and sends.
-The words show in a capsule at the bottom of the screen as you say them, then each step as
-Morse takes it. A request over 30 seconds is dropped, never carried out cut short. Change the key in **Settings → Shortcuts**.
+The words show in the pill at the bottom of the screen, the one dictation uses, as you say
+them, then each step as Morse takes it. What Morse says about the request is written there and
+read aloud with the voice on this Mac; turn off **Speak replies** (Settings → Assistant) to
+only read it. Esc stops it reading. A request over 30 seconds is dropped, never carried out
+cut short. Change the key in **Settings → Shortcuts**.
 
 How it works: when you let go, Morse looks at the screen (a picture of the whole display and
 the controls of the app it works in, numbered: the app in front, or the one it just opened)
@@ -297,8 +300,9 @@ changes the screen, Morse looks again, up to 10 times per request. The planner i
 assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
 key. A local model can't plan these yet.
 
-**Before it sends, deletes or pays**, Morse counts down 3 seconds in the capsule. Press Esc to
-stop it. Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
+**Before it sends, deletes or pays**, Morse counts down 3 seconds in the pill and circles what
+it's about to press on screen. Press Esc or **Cancel** to stop it, or **Now** to go ahead at once
+(in Drive mode, moving the mouse stops it instead). Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse refuses to
 type into a password field, and tells the planner never to type a password, a card number or a

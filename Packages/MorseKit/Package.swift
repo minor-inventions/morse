@@ -81,8 +81,9 @@ let package = Package(
         .target(
             name: "MorsePipeline",
             dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseCodeWords"]),
-        // Routes each take to dictation or the assistant, by how it started.
-        .target(name: "MorseShell", dependencies: ["MorseCore", "MorseContext", "MorsePipeline"]),
+        // Routes each take to dictation or the assistant, by how it started, and decides what
+        // the one pill they share shows.
+        .target(name: "MorseShell", dependencies: ["MorseCore", "MorseContext", "MorseDo", "MorsePipeline"]),
         // The end of a spoken turn.
         .target(name: "MorseTurnTaking", dependencies: ["MorseCore"]),
         // The assistant's voice and glue.

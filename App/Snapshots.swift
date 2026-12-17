@@ -5,6 +5,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
     import MorseCore
     import MorseKeys
     import MorseModels
+    import MorseShell
     import MorseSpeech
     import os
 
@@ -131,10 +132,17 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             save(locked, to: folder.appendingPathComponent("pill-locked-hover.png"))
             model.snapshotHover(false)
             model.snapshotPillDone()
-            // The do-it capsule in each state.
-            await model.doing.snapshotStates { name, panel in
-                save(panel, to: folder.appendingPathComponent("\(name).png"))
+            // The assistant's states in the same pill, light and dark.
+            for (look, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
+                NSApp.appearance = appearance
+                for (name, session) in DoCoordinator.snapshotSessions {
+                    let panel = model.snapshotPill(SharedPill.shown(dictation: .idle, session: session), level: 0.6)
+                    try? await Task.sleep(for: .milliseconds(400))
+                    save(panel, to: folder.appendingPathComponent("pill-do-\(name)\(look).png"))
+                }
             }
+            NSApp.appearance = nil
+            model.snapshotPillDone()
 
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LISTEN"] != nil {
                 main.close()
