@@ -18,7 +18,7 @@ downloads its speech model (Parakeet Clean, about 440 MB) and walks you through 
 macOS then compiles the model for your Mac's Neural Engine: about a minute and a half
 on an M1 Pro. It compiles it again after a macOS update, or after it clears caches to free
 space on a nearly full disk, and the pill says "Preparing the speech model" until you can
-dictate. An update to Morse doesn't, unless it changes the speech model.
+dictate. Updating Morse usually doesn't repeat this step.
 Choose **Open Morse** from the menu bar. The sidebar has four tabs for
 Dictation, Dictionary, Insights and Settings.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
