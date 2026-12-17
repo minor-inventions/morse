@@ -45,7 +45,17 @@ struct ChatGlassSheet: View {
     static let below: CGFloat = 24
 
     var body: some View {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), Self.rim {
+            // Fallback, should the mask keep the glass from drawing: a glass sheet with
+            // rounded top corners and its own rim, just inside the panel's sides.
+            let shape = UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+            Color.clear
+                .frame(width: size.width - 2 * Self.rimInset, height: size.height + Self.below)
+                .glassEffect(.regular, in: shape)
+                .environment(\.appearsActive, true)
+                .environment(\.colorScheme, Self.scheme)
+                .frame(width: size.width)
+        } else if #available(macOS 26, *) {
             let height = size.height + Self.below
             Color.clear
                 .frame(width: size.width, height: height)
@@ -68,6 +78,16 @@ struct ChatGlassSheet: View {
             stops: [.init(color: .clear, location: 0), .init(color: .black, location: part)] + end,
             startPoint: from, endPoint: to)
     }
+
+    /// Debug runs ask for the fallback with MORSE_SHEET_EDGE=rim.
+    private static var rim: Bool {
+        #if DEBUG
+            return ProcessInfo.processInfo.environment["MORSE_SHEET_EDGE"] == "rim"
+        #else
+            return false
+        #endif
+    }
+    private static let rimInset: CGFloat = 12
 
     @MainActor private static var scheme: ColorScheme {
         HazeLayer.appearance?.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
