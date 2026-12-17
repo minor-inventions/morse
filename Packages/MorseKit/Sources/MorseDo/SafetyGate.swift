@@ -314,15 +314,13 @@ public struct GatedExecutor: CommandExecutor {
         return try await inner.perform(command, on: observation)
     }
 
-    /// A search's steps in the default browser: ⌘T and the words through the gate, typed only
-    /// once the new tab's empty address bar has focus, never onto a page. Its Return is the one
-    /// step the rules let go without a countdown, under all of `SearchTab`'s conditions;
-    /// otherwise it goes through the gate too. A planner's own ⌘T, typing and Return never get it.
+    /// A search's steps in the default browser, each through the gate: ⌘T, then the words,
+    /// typed only once the new tab's empty address bar has focus (never onto a page), then
+    /// Return, which counts down as any Return the gate can't clear does.
     private func search(_ words: String) async throws -> String {
         let browser = try await inner.browser()
         guard let pid = browser.pid else { throw StepRefusal("there's no browser to search in") }
         let (newTab, typing, enter) = SearchTab.steps(words)
-        let before = await gate.targets.addressBar(pid: pid)
         _ = try await perform(newTab, on: browser)
         let opened = try await SearchTab.opened(within: .seconds(1)) {
             await gate.targets.addressBar(pid: pid) == .holding("")
@@ -331,13 +329,7 @@ public struct GatedExecutor: CommandExecutor {
             throw StepRefusal("the browser didn't open a new tab with its address bar ready, so nothing was typed")
         }
         _ = try await perform(typing, on: browser)
-        let now = await gate.targets.addressBar(pid: pid)
-        if SearchTab.exempt(words, before: before, now: now) {
-            try Task.checkCancellation()
-            _ = try await inner.perform(enter, on: browser)
-        } else {
-            _ = try await perform(enter, on: browser)
-        }
+        _ = try await perform(enter, on: browser)
         return "searched in a new tab of \(browser.app ?? "the default browser")"
     }
 }

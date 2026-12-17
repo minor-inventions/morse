@@ -32,6 +32,9 @@ private func web(_ address: String) -> AgentCommand { .open(.web(URL(string: add
         #expect(QuickCommand.command("search google for best pizza") == google)
         #expect(QuickCommand.command("search for best pizza on google") == google)
         #expect(QuickCommand.command("search the web for best pizza on google") == google)
+        // Its line reads back as the same search, quotes and backslashes too.
+        let quoted = AgentCommand.search("\"best pizza\" in c:\\")
+        #expect(try AgentCommand.parse(QuickCommand.line(quoted)) == quoted)
         let plus = web("https://www.google.com/search?q=c%2B%2B%20tutorials")
         #expect(QuickCommand.command("google C++ tutorials") == plus)
         // A plain search could mean the app in front.

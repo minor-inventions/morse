@@ -12,13 +12,10 @@ private final class Browser: Sendable {
     let bar: Mutex<AddressBar>
     /// Whether ⌘T puts focus in a new tab's empty address bar.
     let focuses: Bool
-    /// What the bar's autocomplete adds to typed words.
-    let completes: String
 
-    init(focuses: Bool = true, completes: String = "", bar: AddressBar = .elsewhere) {
+    init(focuses: Bool = true) {
         self.focuses = focuses
-        self.completes = completes
-        self.bar = Mutex(bar)
+        bar = Mutex(.elsewhere)
     }
 }
 
@@ -57,7 +54,7 @@ private final class Steps: CommandExecutor, Sendable {
         app.bar.withLock { bar in
             switch command {
             case .press(let chord) where chord.written == "cmd+t": if app.focuses { bar = .holding("") }
-            case .type(let text): if case .holding(let held) = bar { bar = .holding(held + text + app.completes) }
+            case .type(let text): if case .holding(let held) = bar { bar = .holding(held + text) }
             case .press(let chord) where chord.written == "return": bar = .elsewhere
             default: break
             }
@@ -81,35 +78,17 @@ private func gated(_ inner: Steps, _ countdowns: Countdowns) -> GatedExecutor {
     }
 }
 
-/// How many countdowns a search for `words` gets.
-private func counted(searching words: String, in browser: Browser = Browser()) async throws -> Int {
-    let countdowns = Countdowns()
-    _ = try await gated(Steps(browser), countdowns).perform(.search(words), on: Sight(app: nil))
-    return countdowns.count
-}
-
 private let chrome = Sight(app: "Chrome", pid: 7)
 
 @Suite struct SearchTabTests {
-    @Test("A search is ⌘T, the words and Return in the default browser, and that Return doesn't count down")
+    @Test("A search is ⌘T, the words and Return in the default browser; the Return counts down as any does")
     func search() async throws {
         let steps = Steps()
         let countdowns = Countdowns()
         let effect = try await gated(steps, countdowns).perform(.search("best pizza"), on: Sight(app: nil))
         #expect(steps.done.withLock { $0 } == ["press cmd+t @7", "type best pizza @7", "press return @7"])
-        #expect(countdowns.count == 0)
-        #expect(effect == "searched in a new tab of Chrome")
-        // Before ⌘T, the address bar may have had focus with an address in it.
-        #expect(try await counted(searching: "best pizza", in: Browser(bar: .holding("https://a.com"))) == 0)
-    }
-
-    @Test("A planner writing ⌘T, the words and Return itself gets the countdown")
-    func plannerSteps() async throws {
-        let countdowns = Countdowns()
-        let executor = gated(Steps(), countdowns)
-        let (newTab, typing, enter) = SearchTab.steps("best pizza")
-        for step in [newTab, typing, enter] { _ = try await executor.perform(step, on: chrome) }
         #expect(countdowns.count == 1)
+        #expect(effect == "searched in a new tab of Chrome")
     }
 
     @Test("With focus anywhere but the new tab's empty address bar after ⌘T, nothing is typed")
@@ -121,26 +100,13 @@ private let chrome = Sight(app: "Chrome", pid: 7)
         #expect(steps.done.withLock { $0 } == ["press cmd+t @7"])
     }
 
-    @Test("Without a reading that no empty address bar had focus before ⌘T, the Return counts down")
-    func notNew() async throws {
-        #expect(try await counted(searching: "best pizza", in: Browser(bar: .holding(""))) == 1)
-        #expect(try await counted(searching: "best pizza", in: Browser(bar: .unreadable)) == 1)
-    }
-
-    @Test("When the address bar holds more than the words, such as an autocompleted address, the Return counts down")
-    func completed() async throws {
-        #expect(try await counted(searching: "best pizza", in: Browser(completes: ".com")) == 1)
-    }
-
-    @Test("Words that could be an address, or one word, keep the countdown")
-    func addressLike() async throws {
-        for words in [
-            "example.com", "localhost:3000", "a/b", "example\u{3002}com", "example\u{FF0E}com", "localhost",
-            "localhost ", " localhost", "1234 ", "best  pizza", "best - pizza",
-        ] {
-            #expect(try await counted(searching: words) == 1, "\(words)")
+    @Test("A reading that comes back after the deadline doesn't count")
+    func late() async throws {
+        let opened = try await SearchTab.opened(within: .milliseconds(100)) {
+            try? await Task.sleep(for: .milliseconds(200))  // timing-ok: a reading slower than the deadline
+            return true
         }
-        #expect(SearchTab.unmistakable("c++ tutorials") && SearchTab.unmistakable("what's the weather in Paris?"))
+        #expect(!opened)
     }
 
     @Test("A search takes words only: no line break of any kind, tab or other control character")

@@ -41,9 +41,9 @@ public enum QuickCommand {
     /// The line the planner would have written, for the log and the trace.
     static func line(_ command: AgentCommand) -> String {
         switch command {
-        case .open(.app(let name)): "open \"\(name)\""
-        case .open(.web(let url)), .open(.mail(let url)): "open \"\(url.absoluteString)\""
-        case .search(let words): "search \"\(words)\""
+        case .open(.app(let name)): "open " + PlannerPrompt.quoted(name)
+        case .open(.web(let url)), .open(.mail(let url)): "open " + PlannerPrompt.quoted(url.absoluteString)
+        case .search(let words): "search " + PlannerPrompt.quoted(words)
         default: command.verb
         }
     }
