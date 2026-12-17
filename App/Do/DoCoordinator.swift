@@ -194,12 +194,26 @@ final class DoCoordinator {
             input = background
         }
         let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
+        let trace = liveTrace()
         session.start(task, released: released) { hooks in
             AgentRun(
                 task: task, planner: planner, observer: MacObserver(),
                 executor: GatedExecutor.onMac(input: input, decider: decider, confirm: hooks.confirm, say: hooks.say),
-                turns: DoOptions.liveTurns, log: StepLog.standard)
+                turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace)
         }
+    }
+
+    /// `just live-do` launches Morse with MORSE_LIVE_TRACE naming a file in its own temporary
+    /// folder, for each request's steps in words (`LiveTrace`). Debug and live-test builds only.
+    private func liveTrace() -> LiveTrace? {
+        #if DEBUG || LIVE_TEST
+            let environment = ProcessInfo.processInfo.environment
+            guard environment["MORSE_LIVE_TEST"] == "1", let path = environment["MORSE_LIVE_TRACE"], !path.isEmpty
+            else { return nil }
+            return LiveTrace(url: URL(fileURLWithPath: path))
+        #else
+            return nil
+        #endif
     }
 
     private func changed(_ phase: AgentSession.Phase) {

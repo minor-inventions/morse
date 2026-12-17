@@ -1,0 +1,53 @@
+{
+  "about": "Do it's task suite (`just do-suite`): each request is said to Morse Dev with `say` in place of the mic. A run passes when Morse played the recording, the request ended as `expect`ed (finished by default; `escape` presses Esc once a countdown starts, expects stopped and fails without a countdown), each of `ran` ran as a line of its own (by its start) and the front window's title then holds one of `title` (case aside). `page` opens a file from this folder in the suite's own browser window first, and the request is said only once it's in front. Pages here send nothing anywhere. The escape task checks Morse's own Esc (twice stops a request) never catches the Esc keys it sends: it should finish.",
+  "tasks": [
+    {
+      "id": "gmail",
+      "say": "open gmail",
+      "title": [
+        "Gmail"
+      ]
+    },
+    {
+      "id": "search",
+      "say": "search for the best pizza in Chicago in the browser",
+      "title": [
+        "pizza"
+      ]
+    },
+    {
+      "id": "flights",
+      "say": "find flights to Tokyo",
+      "title": [
+        "Tokyo",
+        "Flights"
+      ]
+    },
+    {
+      "id": "click",
+      "say": "open example.com and click the more information link",
+      "title": [
+        "Example Domains",
+        "IANA"
+      ]
+    },
+    {
+      "id": "reply",
+      "page": "pages/email.html",
+      "say": "reply to this email saying thanks, see you Friday",
+      "escape": true,
+      "title": [
+        "Draft: thanks"
+      ]
+    },
+    {
+      "id": "escape",
+      "say": "press the escape key twice",
+      "title": [],
+      "ran": [
+        "press esc",
+        "press esc"
+      ]
+    }
+  ]
+}

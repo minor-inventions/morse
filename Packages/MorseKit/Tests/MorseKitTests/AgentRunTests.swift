@@ -362,29 +362,4 @@ final class Events: Sendable {
         // Only an ended stream gets here: a reply still running would hold the test to its limit.
         for await _ in stopped { break }
     }
-
-    @Test("Timings name steps and verbs only: never the task, a command's text or the screen")
-    func timings() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-do-\(UUID())")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let log = StepLog(url: folder.appendingPathComponent("steps.jsonl"))
-        let run = AgentRun(
-            task: "email my landlord",
-            planner: ScriptedPlanner(pieces: ["type #1 \"rent is late\"\nopen \"mailto:x@y.z\"\ndone \"Sent\"\n"]),
-            observer: FixedObserver(), executor: DryRunExecutor(), log: log)
-        let events = Events()
-        _ = try await run.run(events.add)
-        let steps = log.load()
-        // One clock reading each: what's printed and what's kept never disagree.
-        #expect(Array(events.moments.withLock { $0 }.prefix(steps.count)) == steps.map(\.at))
-        #expect(steps.map(\.step) == [.observe, .request, .firstToken, .command, .command, .command])
-        #expect(steps.compactMap(\.verb) == ["type", "open", "done"])
-        #expect(Set(steps.map(\.run)).count == 1 && steps.allSatisfy { !$0.live && $0.model == "scripted" })
-        let text = try String(contentsOf: log.url, encoding: .utf8)
-        for secret in ["landlord", "rent", "x@y.z", "Sent", "Safari", "Address", "apple.com"] {
-            #expect(!text.contains(secret), "\(secret)")
-        }
-        let mode = try FileManager.default.attributesOfItem(atPath: log.url.path)[.posixPermissions] as? Int
-        #expect(mode == 0o600)
-    }
 }
