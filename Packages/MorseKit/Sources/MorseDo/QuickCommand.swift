@@ -25,7 +25,12 @@ public enum QuickCommand {
         guard !name.isEmpty, !name.contains(" and "), !name.contains(" then ") else { return nil }
         if !app, let site = sites[name] { return .web(URL(string: site)!) }
         // `Safari.app` and `tax.pdf` are names on this Mac, never websites: the planner gets them.
-        if !app, OpenTarget.isDomain(name), let url = URL(string: "https://\(name)") { return .web(url) }
+        // A bare host only: the request was lowercased, and a path or query keeps its case.
+        if !app, OpenTarget.isDomain(name), !name.contains("/"), !name.contains("?"),
+            let url = URL(string: "https://\(name)")
+        {
+            return .web(url)
+        }
         // A name of at most three words could be an app; the opener checks it's installed.
         guard name.split(separator: " ").count <= 3, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == " " })
         else { return nil }
@@ -55,12 +60,24 @@ public enum QuickCommand {
         "chatgpt": "https://chatgpt.com", "outlook": "https://outlook.live.com",
     ]
 
+    /// "google photos …" is Google Photos, not a search for photos.
+    static let googleProducts: Set<String> = [
+        "drive", "docs", "sheets", "slides", "forms", "photos", "keep", "meet", "calendar", "maps", "mail", "chat",
+        "contacts", "voice", "news", "play", "translate", "flights", "home", "fit", "pay", "wallet", "classroom",
+        "sites", "earth", "lens", "assistant", "gemini", "one", "tasks",
+    ]
+
     /// "search the web for X", "search google for X", "search for X in the browser",
     /// "google X": a web search, on Google. A plain "search for X" could mean the app in front,
     /// and "google drive, find my tax returns" or a search with more to do after it is more than
     /// a search, so those go to the planner.
     static func search(_ text: String) -> OpenTarget? {
-        if sites.keys.contains(where: { $0.hasPrefix("google ") && text.hasPrefix($0) }) { return nil }
+        if text.hasPrefix("google "),
+            let product = text.split(separator: " ").dropFirst().first?.trimmingCharacters(in: .punctuationCharacters),
+            googleProducts.contains(product)
+        {
+            return nil
+        }
         var query: Substring?
         for prefix in ["search the web for ", "search google for ", "search online for ", "google "]
         where text.hasPrefix(prefix) {

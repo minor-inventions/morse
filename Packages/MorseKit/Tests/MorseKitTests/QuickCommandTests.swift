@@ -31,6 +31,7 @@ import Testing
         for request in [
             "search the web for pizza then text Ana the address", "google drive, find my tax returns",
             "google drive find my tax returns", "search the web for pizza, then call them",
+            "google photos find my passport", "google keep add milk", "google meet with Ana at 3",
         ] {
             #expect(QuickCommand.target(request) == nil, "\(request)")
         }
@@ -40,6 +41,8 @@ import Testing
     func notWebsites() {
         #expect(QuickCommand.target("open Safari.app") == nil)
         #expect(QuickCommand.target("open my tax.pdf") == nil)
+        // A path or a query would lose its case: the planner writes it as said.
+        #expect(QuickCommand.target("go to example.com/AbC?foo=XYZ") == nil)
     }
 
     @Test("Anything more than one open goes to the planner")
