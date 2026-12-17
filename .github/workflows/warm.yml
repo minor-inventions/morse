@@ -9,7 +9,7 @@ name: Warm caches
 # checks would build those from scratch until one comes.
 on:
   push:
-    branches: [main, t3/faster-ci-11]
+    branches: [main]
     # The paths scripts/checks-scope.sh counts as docs.
     paths-ignore: ['docs/**', '**/*.md', '.agents/**', '.out-of-scope/**']
 
@@ -48,7 +48,7 @@ jobs:
         with:
           stage: ${{ matrix.stage }}
           rebuild-ours: "true"
-          skip-if-warm: "true" # TRIAL: drop before merge
+          skip-if-warm: ${{ steps.newer.outputs.code }}
       - if: steps.stage.outputs.ran == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
