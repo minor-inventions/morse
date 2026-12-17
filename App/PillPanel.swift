@@ -253,8 +253,19 @@ final class PillPanel {
         panel.takesKeys = on
         if on {
             panel.makeKey()
+            focusField()
         } else {
             panel.resignKey()
+        }
+    }
+
+    /// The card's text field takes the keyboard. SwiftUI's focus doesn't reach a field in a
+    /// panel that's key while another app stays active, so it's set here, once the card is
+    /// in the panel (the next turn of the main loop).
+    private func focusField() {
+        DispatchQueue.main.async { [panel] in
+            guard panel.takesKeys, let field = panel.contentView?.firstSubview(of: NSTextField.self) else { return }
+            panel.makeFirstResponder(field)
         }
     }
 
@@ -335,6 +346,16 @@ final class PillPanel {
             if hoverOverride != nil { return }
         #endif
         setHovering(over)
+    }
+}
+
+extension NSView {
+    /// The first view of `type` below this one, depth first.
+    fileprivate func firstSubview<T: NSView>(of type: T.Type) -> T? {
+        for view in subviews {
+            if let match = view as? T ?? view.firstSubview(of: type) { return match }
+        }
+        return nil
     }
 }
 
