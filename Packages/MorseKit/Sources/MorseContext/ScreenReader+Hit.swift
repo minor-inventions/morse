@@ -13,12 +13,17 @@ extension ScreenReader {
         /// The title of its window.
         public var window: String
         public var pid: Int32
+        /// The label names what's clicked (the control, or the button it's in), not a page, window
+        /// or group around it: Chrome's page area is named after the page, whatever is under the
+        /// point.
+        public var own: Bool
 
-        public init(role: String, label: String, window: String, pid: Int32) {
+        public init(role: String, label: String, window: String, pid: Int32, own: Bool = true) {
             self.role = role
             self.label = label
             self.window = window
             self.pid = pid
+            self.own = own
         }
     }
 
@@ -38,20 +43,28 @@ extension ScreenReader {
         // An icon or text inside a button is what's hit, but the button is what's pressed:
         // its role and name are what the rules need.
         var hit = Hit(role: role, label: name(of: found, role: role) ?? "", window: window, pid: pid)
+        var named = role
         var node = element(found, kAXParentAttribute).map({ quick($0) })
         for _ in 0..<3 where !pressable.contains(hit.role) {
             guard let current = node, let (role, secure) = kind(of: current) else { break }
             if secure { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }
             if pressable.contains(role) {
                 hit.role = role
-                if let name = name(of: current, role: role) { hit.label = name }
+                if let name = name(of: current, role: role) { (hit.label, named) = (name, role) }
             } else if hit.label.isEmpty, let name = name(of: current, role: role) {
-                hit.label = name
+                (hit.label, named) = (name, role)
             }
             node = element(current, kAXParentAttribute).map({ quick($0) })
         }
+        hit.own = !containers.contains(named)
         return hit
     }
+
+    /// Roles that hold others: their name says where a click is, not what it presses.
+    public static let containers: Set<String> = [
+        kAXApplicationRole, kAXWindowRole, kAXSheetRole, "AXWebArea", kAXScrollAreaRole, kAXSplitGroupRole,
+        kAXLayoutAreaRole, kAXGroupRole, kAXUnknownRole,
+    ]
 
     /// Roles a click presses, whatever inside them it lands on.
     static let pressable: Set<String> = ["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton"]
