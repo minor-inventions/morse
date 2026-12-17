@@ -28,6 +28,7 @@ struct ComposeFace: View {
                     .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .font(Look.callout)
+            .lineLimit(1)
         }
         .padding(.leading, Look.Space.x20)
         .padding(.trailing, Look.Space.x16)

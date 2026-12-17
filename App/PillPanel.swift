@@ -278,8 +278,19 @@ final class PillPanel {
         panel.takesKeys = on
         if on {
             panel.makeKey()
+            focusField()
         } else {
             panel.resignKey()
+        }
+    }
+
+    /// The card's text field takes the keyboard. SwiftUI's focus doesn't reach a field in a
+    /// panel that's key while another app stays active, so it's set here, once the card is
+    /// in the panel (the next turn of the main loop).
+    private func focusField() {
+        DispatchQueue.main.async { [panel] in
+            guard panel.takesKeys, let field = panel.contentView?.firstSubview(of: NSTextField.self) else { return }
+            panel.makeFirstResponder(field)
         }
     }
 
@@ -360,41 +371,5 @@ final class PillPanel {
             if hoverOverride != nil { return }
         #endif
         setHovering(over)
-    }
-}
-
-/// The pill's window: never key, but while the card is open.
-private final class PillWindow: NSPanel {
-    var takesKeys = false
-    override var canBecomeKey: Bool { takesKeys }
-}
-
-/// Hosts the pill. Takes the first click, so the pill works without Morse being
-/// the active app (and without becoming it), and reports pointer moves over the
-/// panel even while another app is active.
-private final class PillHost<Content: View>: NSHostingView<Content> {
-    var onPointer: () -> Void = {}
-    private var pointerArea: NSTrackingArea?
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        // Only ours: SwiftUI keeps its own tracking areas on this view.
-        if let pointerArea { removeTrackingArea(pointerArea) }
-        let area = NSTrackingArea(
-            rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .mouseEnteredAndExited], owner: self)
-        addTrackingArea(area)
-        pointerArea = area
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        super.mouseMoved(with: event)
-        onPointer()
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        super.mouseExited(with: event)
-        onPointer()
     }
 }
