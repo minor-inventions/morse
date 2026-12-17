@@ -56,7 +56,6 @@ extension ProviderItem {
         case .onDevice: task != .assistant
         case .api(.openAI), .api(.anthropic), .chatGPT: task == .cleanup || task == .assistant
         case .api: task == .cleanup
-        case .local: task == .assistant
         }
     }
 }

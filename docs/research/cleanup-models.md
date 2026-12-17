@@ -188,6 +188,23 @@ Gemma 4 E2B 2.85, 2.62 and 2.68 s. Loading starts when dictation starts, so spea
 part of it. With nothing hidden (the eval with its prewarm skipped, `tuesday-no` in a fresh
 process, five runs each, load average 8–10), the cleanup took a median 1,302 ms with Qwen3
 and 3,440 ms with E2B (3,430–3,870 ms), inside the 4 s Morse gives cleanup before it pastes
-what was said. E2B corrected the dictation every time and Qwen3 never did. Key release →
-paste in the app wasn't measured: for a dictation of about 2 s after a pause, E2B should paste
-roughly 1 s later than Qwen3, and about 0.3 s later once loaded.
+what was said. E2B corrected the dictation every time and Qwen3 never did.
+
+Key release → paste in the app, measured 2026-12-17 at 84b263e on the same M1 Pro (macOS
+27.2.1, load average about 2.5–5.5 while dictating) with `just live-test --cleanup`, the
+correction "let's meet on Tuesday, no, on Wednesday at ten" as the sentence the cleanup gate
+sends. Each run launches Morse, so a run that waits 95 s first still makes the first call
+after a launch:
+
+| Cleanup | Calls | Cleanup span | Key release → paste | Text |
+|---|---|---|---|---|
+| None (gate didn't send) | – | – | 216–401 ms | – |
+| Gemma 4 E2B, loaded | 6 | 1,530–1,578 ms | 1,793–1,907 ms | corrected every time |
+| E2B, first call after a launch (3 of them after 95 s idle) | 4 | 1,520–1,913 ms | 1,776–2,229 ms | corrected every time |
+| E2B, first call after a launch, another run | 1 | 4,180 ms | 4,433 ms | the 4 s limit: pasted as said |
+| Apple Intelligence | 7 | 666–830 ms | 920–1,131 ms | never corrected; some punctuation |
+
+The slowest of those four first calls took 335 ms longer to clean and 322 ms longer to paste
+than the slowest loaded call. The weights' file was 100% resident in the file cache (`mincore`)
+after one of the four; the cache wasn't checked for the others, or for the one first call that
+didn't finish inside the limit.

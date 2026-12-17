@@ -152,8 +152,10 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 Choose an app from **All apps** beside the title. In a narrow window, click
 the filter icon. Choose **All apps** again to include dictations with no
 app identifier. Widen the window to see how you're doing beside the list: your words a
-minute (after 2 minutes of talking in the last 7 days), this week's words against the 7 days
-before, and code names Morse spelled right.
+minute (after 2 minutes of timed talking in the last 7 days), this week's words against the 7 days
+before, and code names Morse spelled right (left out while there are none). Before there's a
+speed, this week's words come first, with "Speed shows after 2 min of talking" and how much
+is timed so far ("· 38 s so far"): words filled in from history have no timing.
 Under the numbers, every day since you started is written as Morse code, one line per
 7 days ending today: a light day (under 600 words) is a dot, a heavier day a longer dash,
 a day off a gap. Today's mark is red. Nothing in the column moves.
@@ -164,15 +166,20 @@ dictated this week.
 **Insights.** Click **Insights ›** under the column, or **Insights** in the sidebar, for the
 whole printout: words a minute and how much of your speech they were measured from, this
 week's words, dictations, code names and words taught in the Dictionary, every week of tape
-with its first day and its words, and the apps you dictated into most this week. Point at a
-day for its words and dictations. In dark mode the page is a terminal. It reads the daily
-counts file; it never goes back through your history.
+with its first day and its words, and "Dictations by app" this week. Point at a
+day for its words and dictations. It sits on the window's own background, light or dark, set in
+SF Mono. Before there's a speed, the big number is this week's words, with when the speed shows;
+the week's words aren't repeated in a Words line, and its "first week" (or change against the
+week before) follows the dates.
+A line with nothing in it (no code names, no words taught) is left out rather than printed as
+0, and in your first 7 days the week reads "first week". The privacy line and **Share…** follow
+the printout. It reads the daily counts file; it never goes back through your history.
 On the day your total passes 100,000 words (then 250,000, 500,000 and each million), the
 page prints "crossed 100,000 today" on its own line above the companion, which looks up at
 it once. The next day it's gone. Morse never sends a notification about it.
 
 **Share…** at the bottom of Insights, or beside "Insights ›" on Dictation, shows the card
-you'd post: your words a minute, this week's words and code names, and your tape since you
+you'd post: your words a minute, this week's words and code names (once there are some), and your tape since you
 started, with what Morse is and where to get it. Pick **Terminal** or **Paper** at the top
 (← and → switch). **Copy Image** (or Return) puts it on the clipboard as a 1200 × 630
 picture; **Save Image…** saves the same PNG; **Share** opens the Mac's share menu (Messages,
@@ -204,8 +211,13 @@ Neither needs Ollama or LM Studio. If cleanup
 still uses Qwen3 1.7B from an earlier Morse, Morse downloads Gemma 4 E2B in
 the background when it starts, keeps using Qwen3 until E2B opens, then deletes Qwen3. A
 failed download tries again at the next two launches; cancel it in Local models and it
-won't start by itself again. Either way, Local models can still download it. If neither
-uses Qwen3, Morse deletes it once.
+won't start by itself again. Either way, Local models can still download it. If cleanup
+no longer uses Qwen3, Morse deletes it once.
+When Gemma 4 E2B is your cleanup model, Morse opens it in the background as it starts
+(about 4 s on an M1 Pro, checking every file against Morse's hashes) and lets it go after
+90 s without a dictation; open, it uses about 2.5 GB of memory. Pressing your shortcut
+opens it again while you talk, in about 1.4 s, so even a short dictation after a pause
+rarely waits for it.
 Local cleanup can leave spoken corrections in place. If an edit drops the
 replacement or rewrites the sentence, Morse keeps the original dictation.
 
@@ -239,8 +251,9 @@ A direct correction like “Old.swift, no, New.swift” can keep just the replac
 
 **Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
 your ChatGPT plan, or OpenAI or Anthropic with an API key (the same keys as cleanup):
-[Do it](#do-it) plans with it. Servers on your Mac are listed too, but can't plan yet; the
-downloaded models on Local don't take this job. Voice and dictation cleanup keep their own settings.
+[Do it](#do-it) plans with it. Those are the only choices: a server on your Mac or the
+downloaded model can't plan, and an assistant an earlier Morse had set to either is off until
+you pick one. Voice and dictation cleanup keep their own settings.
 
 **Use your ChatGPT plan without an API key.** Open **Settings → Cleanup**, click
 **Continue with ChatGPT** and approve plan access in your browser. Choose one of
@@ -253,7 +266,9 @@ plan or credits and never falls back to a paid API key. If Morse pauses at a
 limit, Settings says **Usage limit reached**: check **Manage usage** and choose
 **Resume** once you have usage available.
 You can add another workspace with **Add provider…**. Signing out clears that
-account’s tokens from Morse and leaves the ChatGPT app and Codex signed in.
+account’s tokens from Morse and leaves the ChatGPT app and Codex signed in. An account
+whose sign-in is gone from your Keychain drops off the list, and a task that used it asks
+you to choose a model; continue with ChatGPT again or pick another account.
 
 ## Do it
 
@@ -278,10 +293,15 @@ the app it works in, numbered: the app in front, or the one it just opened) whil
 and when you let go it asks the planner, which writes one command
 per line: open an app or a web address, click, type, press a key or a numbered control,
 scroll, wait, say something, done. Each line runs as soon as it's written; a web address opens
-in a new tab, not over the page you have in front. After a step that changes the screen, Morse
-waits for the screen to settle (at most 1.5 s) and looks again, up to 10 times per request; a
-reply that comes back empty or cut off before anything ran is asked again once more. The planner is the
-assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
+in a new tab, not over the page you have in front. A line Morse can't read is skipped, never
+guessed at; when it was meant as a step (a command with something wrong, or `#39` with its
+command left out), the clicks, typing and keys after it wait for the next look. After a step
+that changes the screen, Morse waits for the screen to settle (at most 1.5 s) and looks again,
+up to 10 times per request; a reply that comes back empty or cut off before anything ran is
+asked again, once per request.
+After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
+stopped replying"), never as done, since the task may or may not have finished. The planner is
+the assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
 key. A local model can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
@@ -293,7 +313,9 @@ it's about to press on screen. Press Esc or **Cancel** to stop it, or **Now** to
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse refuses to
 type into a password field, and tells the planner never to type a password, a card number or a
-one-time code but to ask you.
+one-time code but to ask you. After typing, Morse checks the field that has focus when
+Accessibility can read it (never a password field): if what it typed is missing, it stops and
+looks again before its next step.
 
 **Background or Drive.** By default Morse works in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step

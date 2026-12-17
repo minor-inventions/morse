@@ -18,7 +18,6 @@ import Testing
         #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
         #expect(settings.items(for: .speech) == [.onDevice])
         #expect(!settings.items(for: .cleanup).contains(.api(.ollama)))
-        #expect(!settings.items(for: .assistant).contains(.local))
         // Do it can't plan with the downloaded model, so the assistant never offers it.
         #expect(!settings.items(for: .assistant).contains(.onDevice))
         #expect(settings.options(.onDevice, for: .assistant).isEmpty)
@@ -31,7 +30,7 @@ import Testing
         #expect(settings.addable(for: .speech).isEmpty)
         #expect(settings.addable(for: .voice).isEmpty)
         #expect(settings.addable(for: .cleanup).contains(.api(.openAI)))
-        #expect(settings.addable(for: .assistant).contains(.local))
+        #expect(Set(settings.addable(for: .assistant)) == [.chatGPT(nil), .api(.openAI), .api(.anthropic)])
         #expect(!settings.addable(for: nil).contains(.onDevice))
     }
 
@@ -121,7 +120,8 @@ import Testing
         let settings = fixture.providers
         settings.cleanup.use(.onDevice, model: LocalTextModel.downloaded.rawValue)
         #expect(settings.problem(for: .cleanup) == "Download Gemma 4 E2B")
-        #expect(settings.problem(for: .assistant) != nil)
+        // The on-device assistant was cut: the saved choice reads as off, with nothing to fix.
+        #expect(settings.problem(for: .assistant) == nil)
         #expect(settings.problem(for: .voice) == nil)
         #expect(settings.problem(for: .speech) == nil)
         let auth = try ChatGPTFixture()

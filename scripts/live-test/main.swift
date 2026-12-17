@@ -28,9 +28,8 @@
 //   --speakers  plays the sentences out loud with `afplay` for the real mic to hear,
 //               instead of feeding them to Morse. Needs a quiet room: the mic hears
 //               anyone talking too.
-//   --cleanup   adds a held group of messy sentences (a repeat, a correction) that the
-//               cleanup gate sends to the model picked in Settings, for the cleanup path.
-//               Needs cleanup on in Settings; costs a fraction of a cent.
+//   --cleanup   adds a held group of messy sentences (a repeat, corrections) that the cleanup
+//               gate sends to the model picked in Settings. Needs cleanup on; costs under a cent.
 //   --idle N    after the runs, measures Morse sitting idle for N seconds: CPU, wakeups, energy.
 //   --pause N   waits N seconds before each cleanup run: past 90 s, a local cleanup model has
 //               let its weights go, so each run measures it loading again.
@@ -47,10 +46,13 @@ var sentences: [(say: String, ending: String)] = [
     ("I'll be there in five minutes, add a dash of salt", "salt"),
 ]
 let voices = ["Samantha", "Daniel"]
-// Each has something for the cleanup gate to send: a repeat, a correction.
+// Each has something for the cleanup gate to send. Parakeet often drops a repeat itself: most are corrections.
 let messy: [(say: String, ending: String)] = [
     ("I think we should we should ship the fix on Friday", "friday"),
     ("let's meet on Tuesday, no, on Wednesday at ten", "ten|10"),
+    ("send the draft to Priya, no, to Marcus before lunch", "lunch"),
+    ("the call moved to three, make that four thirty", "thirty|4:30"),
+    ("book the room for Monday, I meant Thursday morning", "morning"),
 ]
 
 var runs = 10
@@ -121,13 +123,26 @@ func shell(_ path: String, _ args: [String]) -> String {
 
 func sleep(ms: Int) { usleep(useconds_t(max(0, ms) * 1000)) }
 
+/// Quits `process` and waits until it has exited: `open` would otherwise bring back the copy
+/// still quitting, with its own build and settings. Gives up after 10 s.
+func quit(_ process: String) {
+    shell("/usr/bin/pkill", ["-x", process])
+    let by = Date().addingTimeInterval(10)
+    while !shell("/usr/bin/pgrep", ["-x", process]).isEmpty {
+        guard Date() < by else {
+            print("\(process) didn't quit within 10 s. Quit it and run again.")
+            exit(1)
+        }
+        sleep(ms: 100)
+    }
+}
+
 // Morse, in live-test mode. Secure input stops cleanup, so check that first.
 if cleanup, let holder = secureInputHolder() {
     print("\(holder) has secure input on (a password field?), so Morse won't clean anything up. Close it and run again.")
     exit(1)
 }
-shell("/usr/bin/pkill", ["-x", AppUnderTest(app).process])
-sleep(ms: 1000)
+quit(AppUnderTest(app).process)
 let launched = Date()
 shell("/usr/bin/open", ["--env", "MORSE_LIVE_TEST=1", app])
 
@@ -325,6 +340,7 @@ for (group, mode, gain, groupClips) in plan {
         results.append(Result(group: group, kept: kept, ms: ms, clipboardRight: clipboardRight))
         let clipboardNote = isSecure ? ", clipboard not put back" : ", dictation not left on the clipboard"
         print("\(kept ? "✓" : "✗") \(ms.map { "\($0) ms" } ?? "nothing pasted")\(clipboardRight ? "" : clipboardNote)  \(landed)")
+        if ms == nil { print(missNote()) }
     }
 }
 let peakFootprint = megabytes(peak.value)

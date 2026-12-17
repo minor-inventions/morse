@@ -120,7 +120,6 @@ extension ProviderSettingsTests {
         #expect(!settings.canUse(.other))
         try settings.saveKey("second", for: .api(.other))
         #expect(!settings.selectCleanup(.other, model: "model", address: original))
-        #expect(ProviderSettings.local(original) == nil)
         #expect(!cleanup.enabled && assistant.selection == nil)
     }
 }
@@ -214,21 +213,6 @@ extension ProviderSettingsTests {
 }
 
 extension ProviderSettingsTests {
-    @Test("Draft server discovery never changes the working server’s status")
-    func serverDraft() async throws {
-        let settings = test.providers
-        let assistant = settings.assistant
-        let original = try #require(settings.connection(.local))
-        let selection = ModelSelection(connection: original, modelID: "first")
-        #expect(settings.select(selection))
-        let draft = try #require(ProviderSettings.local("http://localhost:11434/v1"))
-        await #expect(throws: AssistantError.offline) {
-            try await settings.load(draft) { throw AssistantError.offline }
-        }
-        #expect(settings.problem(.local) == nil)
-        #expect(assistant.selection == selection)
-    }
-
     @Test("An invalid custom cleanup server is visible on its default")
     func invalidServer() {
         let settings = test.providers
@@ -254,5 +238,28 @@ extension ProviderSettingsTests {
         cleanup.provider = .openAI
         #expect(cleanup.credentialRevision != revision)
         #expect(cleanup.model == "editor" && settings.hasKey(.api(.openAI)))
+    }
+}
+
+extension ProviderSettingsTests {
+    /// Morse Dev copies the release's preferences on its first start but has its own Keychain, and a
+    /// user can delete an item in Keychain Access: neither leaves a sign-in to renew.
+    @Test("An account whose Keychain item is gone isn't listed or offered to sign in again, and comes back with it")
+    func missingSignIn() async throws {
+        let fixture = try ChatGPTFixture()
+        let settings = test.reopen(http: ProviderTestHTTP { try fixture.respond($0) })
+        let accounts = settings.assistant.providers.chatGPT
+        let a = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
+        let b = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
+        let item = try #require(test.keys.key(for: ChatGPTAccounts.account(b.id)))
+        try test.keys.setKey(nil, for: ChatGPTAccounts.account(b.id))
+        #expect(settings.assistant.chatGPTIDs == [a.id])
+        #expect(settings.problem(.chatGPT(b.id)) == "Choose a model")
+        let restored = test.reopen()
+        #expect(restored.assistant.chatGPTIDs == [a.id])
+        #expect(restored.all.filter { $0.cloud == .chatGPT } == [.chatGPT(a.id), .chatGPT(nil)])
+        try test.keys.setKey(item, for: ChatGPTAccounts.account(b.id))
+        #expect(settings.assistant.chatGPTIDs == [a.id, b.id])
+        #expect(test.reopen().assistant.chatGPTIDs == [a.id, b.id])
     }
 }

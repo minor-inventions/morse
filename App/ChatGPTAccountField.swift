@@ -154,9 +154,8 @@ struct ChatGPTAccountField: View {
     }
 
     private var restoration: String {
-        guard let source = settings.connection(item) else { return "" }
-        let choice = ModelSelection(connection: source, modelID: settings.assistant.cloudModel)
-        var notes = resumesAssistant ? [model.access(for: choice)] : []
+        guard settings.connection(item) != nil else { return "" }
+        var notes = resumesAssistant ? [AppModel.doItAccess] : []
         if resumesCleanup {
             notes.append("Dictations that need cleanup will go to OpenAI using this ChatGPT plan or credits.")
         }

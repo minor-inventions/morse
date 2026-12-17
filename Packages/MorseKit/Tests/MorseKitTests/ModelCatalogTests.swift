@@ -4,25 +4,6 @@ import Testing
 @testable import MorseModels
 
 @Suite struct ModelCatalogTests {
-    @Test("Local model choices refuse remote hosts, embedded credentials and query strings before contacting a server")
-    func localOnly() async throws {
-        let providers = ModelProviders(
-            keys: ProviderTestKeys(),
-            http: ProviderTestHTTP { _ in
-                Issue.record("A rejected connection opened a request")
-                throw URLError(.badURL)
-            })
-        for address in [
-            "https://example.com/v1", "http://192.168.1.2:8080", "http://localhost@remote.example/v1",
-            "http://user:pass@127.0.0.1", "http://localhost/v1?token=key", "file://localhost/tmp",
-        ] {
-            let connection = ProviderConnection.local(try #require(URL(string: address)))
-            let selection = ModelSelection(connection: connection, modelID: "writer")
-            #expect(throws: AssistantError.self) { try providers.planner(for: selection) }
-            await #expect(throws: AssistantError.self) { try await providers.models(for: connection) }
-        }
-    }
-
     @Test("Model pickers contact only the requested server with its own credentials and no question")
     func discover() async throws {
         let keys = ProviderTestKeys()
@@ -44,46 +25,24 @@ import Testing
                 #expect(apiKey == "anthropic" && bearer == nil)
                 #expect(request.value(forHTTPHeaderField: "anthropic-version") != nil)
                 return (200, #"{"data":[{"id":"claude-x","display_name":"Claude X"}]}"#)
-            case "http://127.0.0.1:8080/v1/models":
-                #expect(apiKey == nil && bearer == nil)
-                return (200, #"{"data":[{"id":"local-vl"}]}"#)
             default: throw URLError(.badURL)
             }
         }
         let providers = ModelProviders(keys: keys, http: http)
         #expect(try await providers.models(for: .openAI).map(\.id) == ["gpt-6-luna"])
         #expect(try await providers.models(for: .anthropic).map(\.name) == ["Claude X"])
-        let local = ProviderConnection.local(URL(string: "http://127.0.0.1:8080/v1/")!)
-        #expect(try await providers.models(for: local).map(\.id) == ["local-vl"])
     }
 
     @Test("Catalog errors distinguish an interrupted request from a provider failure")
     func interrupted() async throws {
-        let server = ProviderConnection.local(URL(string: "http://127.0.0.1:8080/v1")!)
-        let cancelled = ModelProviders(http: ProviderTestHTTP { _ in throw URLError(.cancelled) })
-        await #expect(throws: CancellationError.self) { try await cancelled.models(for: server) }
+        let keys = ProviderTestKeys()
+        try keys.setKey("openai", for: "openai-compatible:api.openai.com")
+        let cancelled = ModelProviders(keys: keys, http: ProviderTestHTTP { _ in throw URLError(.cancelled) })
+        await #expect(throws: CancellationError.self) { try await cancelled.models(for: .openAI) }
         let failures: [(Int, AssistantError)] = [(401, .badKey), (500, .server(500)), (200, .cutOff)]
         for (status, error) in failures {
-            let providers = ModelProviders(http: ProviderTestHTTP { _ in (status, "malformed response") })
-            await #expect(throws: error) { try await providers.models(for: server) }
+            let providers = ModelProviders(keys: keys, http: ProviderTestHTTP { _ in (status, "malformed response") })
+            await #expect(throws: error) { try await providers.models(for: .openAI) }
         }
-    }
-
-    @MainActor
-    @Test("A rejected local address cannot put a pasted credential in preferences")
-    func localPreferences() {
-        let test = ProviderFixture()
-        let settings = test.reopen().assistant
-        settings.brain = .local
-        for address in ["http://user:private-key@127.0.0.1", "http://localhost/v1?token=private-key"] {
-            settings.localAddress = address
-            #expect(settings.connection == nil)
-            #expect(!test.defaults.dictionaryRepresentation().values.contains { "\($0)".contains("private-key") })
-            let restored = test.reopen().assistant
-            #expect(restored.connection == nil)
-        }
-        settings.localAddress = "http://127.0.0.1:11434/v1"
-        let restored = test.reopen().assistant
-        #expect(restored.localAddress == "http://127.0.0.1:11434/v1")
     }
 }

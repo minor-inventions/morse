@@ -3,7 +3,7 @@ import Observation
 
 /// A settings row. The two shared APIs have exactly one credential each.
 public enum ProviderItem: Hashable, Sendable {
-    case api(CleanupProvider), chatGPT(UUID?), local, onDevice
+    case api(CleanupProvider), chatGPT(UUID?), onDevice
 
     public var name: String {
         switch self {
@@ -11,7 +11,6 @@ public enum ProviderItem: Hashable, Sendable {
             if provider == .openAI || provider == .anthropic { return provider.name + " API" }
             return provider.name
         case .chatGPT: return "ChatGPT"
-        case .local: return "Local server"
         case .onDevice: return "Local"
         }
     }
@@ -32,14 +31,20 @@ extension ProviderConnection {
         case .openAI: .api(.openAI)
         case .anthropic: .api(.anthropic)
         case .chatGPT(let id): .chatGPT(id)
-        case .local: .local
-        case .onDevice: .onDevice
         }
     }
 
-    var slot: String? {
+    var cloud: AssistantSettings.Cloud {
+        switch self {
+        case .openAI: .openAI
+        case .anthropic: .anthropic
+        case .chatGPT: .chatGPT
+        }
+    }
+
+    var slot: String {
         if case .chatGPT(let id) = self { return "chatGPT.\(id.uuidString)" }
-        return item.cloud?.rawValue
+        return cloud.rawValue
     }
 }
 
@@ -53,15 +58,11 @@ extension ProviderSettings {
 
 extension AssistantSettings {
     public func model(for connection: ProviderConnection) -> String {
-        if connection == .onDevice { return LocalTextModel.downloaded.rawValue }
-        guard let slot = connection.slot else { return localModel }
-        return cloudModels[slot] ?? connection.item.cloud?.suggestedModel ?? ""
+        cloudModels[connection.slot] ?? connection.cloud.suggestedModel
     }
 
     public var selectedItem: ProviderItem? {
         if brain == .off { return nil }
-        if brain == .local { return .local }
-        if brain == .onDevice { return .onDevice }
         return connection?.item ?? chatGPTID.map { .chatGPT($0) }
     }
 }
@@ -73,7 +74,7 @@ public final class ProviderSettings {
     public let cleanup: CleanupSettings
     public var credentialRevision: Int { assistant.keysChanged + assistant.profileRevision }
     public internal(set) var catalogs: [ProviderConnection: [ProviderModel]] = [:]
-    /// A problem to show beside a provider: "Model unavailable", "Server unavailable".
+    /// A problem to show beside a provider: "Model unavailable", "Can’t check right now".
     var issues: [ProviderItem: String] = [:]
     let defaults: UserDefaults
     private var rejected: Set<String> = []
@@ -94,7 +95,6 @@ public final class ProviderSettings {
     public var all: [ProviderItem] {
         let plans: [ProviderItem] = assistant.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
         return plans + CleanupProvider.all.map(ProviderItem.api)
-            + [.local]
     }
 
     public func profile(_ item: ProviderItem) -> ChatGPTAccount? {
@@ -106,14 +106,8 @@ public final class ProviderSettings {
     public func connection(_ item: ProviderItem) -> ProviderConnection? {
         switch item {
         case .chatGPT(let id?): return .chatGPT(id)
-        case .onDevice: return .onDevice
-        case .local: return Self.local(assistant.localAddress)
         default: return item.cloud?.apiConnection
         }
-    }
-
-    public static func local(_ address: String) -> ProviderConnection? {
-        ProviderConnection.localURL(address).map(ProviderConnection.local)
     }
 
     func account(_ item: ProviderItem) -> String? {
@@ -147,7 +141,9 @@ public final class ProviderSettings {
         if let key = account(item), rejected.contains(key) { return "Key rejected" }
         if case .chatGPT(let id?) = item {
             switch profile(.chatGPT(id))?.status {
-            case nil, .signedOut, .denied: return "Sign in again"
+            // With its Keychain item gone, the account can't sign in again: another one can take over.
+            case nil: return "Choose a model"
+            case .signedOut, .denied: return "Sign in again"
             case .limited: return "Plan limit reached"
             case .needsPermission: return "Enable plan access"
             case .ready: break
@@ -159,7 +155,6 @@ public final class ProviderSettings {
         {
             return "Server unavailable"
         }
-        if item == .local && assistant.brain == .local && connection(item) == nil { return "Server unavailable" }
         if checkingAssistant && item == assistant.selectedItem && assistant.selection == nil { return "Choose a model" }
         if checkingAssistant, let source = connection(item), source.requiresCatalog, let models = catalogs[source],
             !assistant.model(for: source).isEmpty, !models.contains(where: { $0.id == assistant.model(for: source) })
@@ -175,7 +170,7 @@ public final class ProviderSettings {
 
     public func status(_ item: ProviderItem) -> String {
         if let problem = problem(item) { return problem }
-        if item == .onDevice || (item == .local && assistant.hasLocalChoice) { return "On this Mac" }
+        if item == .onDevice { return "On this Mac" }
         if case .chatGPT(let id?) = item, profile(.chatGPT(id))?.status == .ready { return "Signed in" }
         if hasKey(item) { return "Key saved" }
         if case .api(let provider) = item, !cleanup.needsKey(for: provider) { return "On this Mac" }
@@ -231,10 +226,6 @@ public final class ProviderSettings {
         let source = choice.connection
         guard !choice.modelID.isEmpty else { return false }
         switch source {
-        case .local(let url): return ProviderConnection.isLocalServer(url)
-        case .onDevice:
-            return LocalTextModel(rawValue: choice.modelID) == .downloaded
-                && assistant.providers.engine(for: .downloaded) != nil
         case .openAI: return canUse(.openAI)
         case .anthropic: return canUse(.anthropic)
         case .chatGPT:
@@ -252,7 +243,7 @@ public final class ProviderSettings {
             let item = choice.connection.item
             let account = profile(item)
             if case .chatGPT = item, account?.status != .ready { return false }
-            assistant.apply(choice, cloud: item.cloud, profile: account)
+            assistant.apply(choice, profile: account)
         }
         return true
     }
@@ -288,7 +279,7 @@ public final class ProviderSettings {
             guard connection(item) == source else { throw error }
             switch error {
             case AssistantError.badKey: rejectKey(item)
-            default: issues[item] = item == .local ? "Server unavailable" : "Can’t check right now"
+            default: issues[item] = "Can’t check right now"
             }
             throw error
         }
@@ -299,7 +290,7 @@ public final class ProviderSettings {
         requests[source.item] = nil
         catalogs[source] = nil
         issues[source.item] = nil
-        if let slot = source.slot { cleanup.credentialChanged(slot) }
+        cleanup.credentialChanged(source.slot)
         if profile.status == .signedOut, cleanup.source == source.item { cleanup.enabled = false }
     }
 }
@@ -307,7 +298,6 @@ public final class ProviderSettings {
 extension ProviderSettings {
     public var configured: [ProviderItem] {
         all.filter { item in
-            if item == .local { return assistant.hasLocalChoice }
             if item == .onDevice || item == .chatGPT(nil) { return false }
             if case .chatGPT = item { return true }
             if case .api(let provider) = item, provider.editableAddress {

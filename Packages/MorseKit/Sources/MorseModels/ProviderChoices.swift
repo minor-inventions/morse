@@ -14,8 +14,7 @@ extension ProviderSettings {
     /// A successful check can offer a catalog before the first model is chosen. A list of models on one account still counts as one choice.
     public var quickItems: [ProviderItem] {
         guard assistant.isOn, let current = assistant.selection else { return [] }
-        let ready = (all + [.onDevice]).filter { item in
-            if item == .local && !assistant.hasLocalChoice { return false }
+        let ready = all.filter { item in
             guard let source = connection(item) else { return false }
             let id = catalogs[source]?.first?.id ?? assistant.model(for: source)
             return canUse(ModelSelection(connection: source, modelID: id))

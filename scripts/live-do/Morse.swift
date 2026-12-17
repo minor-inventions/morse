@@ -66,13 +66,26 @@ func record(_ request: String) throws -> (URL, Double) {
 /// The Morse process live-do launched, quit by `finish()`.
 nonisolated(unsafe) var launchedProcess: String?
 
+/// Quits `process` and waits until it has exited: `open` would otherwise bring back the copy
+/// still quitting, with its own build and settings. Gives up after 10 s.
+func quit(_ process: String) {
+    shell("/usr/bin/pkill", ["-x", process])
+    let by = Date().addingTimeInterval(10)
+    while !shell("/usr/bin/pgrep", ["-x", process]).isEmpty {
+        guard Date() < by else {
+            print("\(process) didn't quit within 10 s. Quit it and run again.")
+            exit(1)
+        }
+        sleep(ms: 100)
+    }
+}
+
 /// Morse, relaunched in live-test mode with the trace on, once its speech model is ready.
 /// Builds made here are Morse Dev (ADR 0088): the process is named from the bundle. `settings`
 /// ("-decisionModel", "openAI") hold for this launch only, as arguments: nothing is saved.
 func launch(_ app: String, settings: [String] = []) {
     let process = Bundle(path: app)?.object(forInfoDictionaryKey: "CFBundleExecutable") as? String ?? "Morse Dev"
-    shell("/usr/bin/pkill", ["-x", process])
-    sleep(ms: 1000)
+    quit(process)
     launchedProcess = process
     let launched = Date()
     shell(

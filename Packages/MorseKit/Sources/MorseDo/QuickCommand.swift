@@ -40,8 +40,8 @@ public enum QuickCommand {
     /// The line the planner would have written, for the log and the trace.
     static func line(_ target: OpenTarget) -> String {
         switch target {
-        case .app(let name): "open \"\(name)\""
-        case .web(let url), .mail(let url): "open \"\(url.absoluteString)\""
+        case .app(let name): "open " + PlannerPrompt.quoted(name)
+        case .web(let url), .mail(let url): "open " + PlannerPrompt.quoted(url.absoluteString)
         }
     }
 

@@ -266,12 +266,26 @@ final class AppModel {
             status = "Ready. \(howTo)"
             checkKeyAccess()
             loadVoice()
+            if !AppDefaults.snapshotting { warmCleanup() }
             // Snapshot and live-test runs leave the Mac's models as they found them.
             if !AppDefaults.snapshotting, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" {
                 library.replaceDownloadedText(inUse: providers.usesDownloadedText, defaults: AppDefaults.shared)
             }
         } else {
             fail(speechModels.failedCheck ? .modelDidntMatch : .modelFailed, detail: speechModels.failure)
+        }
+    }
+
+    /// The cleanup model on this Mac, when it's the one picked, loads now rather than on the
+    /// first dictation, which would otherwise wait for it.
+    private func warmCleanup() {
+        Task {
+            let started = ContinuousClock.now
+            guard await cleanup.prewarmLocal() else { return }
+            let sinceLaunch = Launch.milliseconds().map { "\($0) ms" } ?? "unknown"
+            log.info(
+                "cleanup model warm: \(sinceLaunch, privacy: .public) after launch, in \(started.duration(to: .now).milliseconds) ms"
+            )
         }
     }
 

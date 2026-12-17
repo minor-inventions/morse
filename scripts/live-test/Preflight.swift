@@ -21,6 +21,20 @@ func secureInputHolder() -> String? {
     return name ?? pid.map { "process \($0)" } ?? "an unknown app"
 }
 
+/// When nothing landed: what was in front and which modifiers the keyboard state holds, since
+/// a ⌘V that arrives with another modifier (⌥⌘V) is a different command and only beeps. On the
+/// MacBook Pro on 2026-12-17, TextEdit beeped at Morse's ⌘V for over an hour and the cause was
+/// gone before it could be read; this reads it next time.
+func missNote() -> String {
+    let flags = CGEventSource.flagsState(.hidSystemState)
+    let names: [(CGEventFlags, String)] = [
+        (.maskCommand, "⌘"), (.maskAlternate, "⌥"), (.maskShift, "⇧"), (.maskControl, "⌃"), (.maskSecondaryFn, "fn"),
+    ]
+    let held = names.filter { flags.contains($0.0) }.map(\.1).joined()
+    let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"
+    return "  (\(front) in front; modifiers held: \(held.isEmpty ? "none" : held))"
+}
+
 /// Closes TextEdit's window for our own page without saving, so no "Save?" sheet is left
 /// behind. Any other TextEdit window is left alone.
 func closeOwnPage(_ target: Target) {

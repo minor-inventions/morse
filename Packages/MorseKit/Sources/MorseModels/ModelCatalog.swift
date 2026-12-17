@@ -10,9 +10,6 @@ extension ModelProviders {
     public func models(for connection: ProviderConnection) async throws -> [ProviderModel] {
         var request: URLRequest
         switch connection {
-        case .onDevice:
-            let model = LocalTextModel.downloaded
-            return engine(for: model) == nil ? [] : [.init(id: model.rawValue, name: model.name)]
         case .chatGPT(let id):
             return try await chatGPT.withAccess(to: id) { token in
                 var request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))
@@ -28,9 +25,6 @@ extension ModelProviders {
             request = URLRequest(url: catalog.appending(queryItems: [.init(name: "limit", value: "1000")]))
             request.setValue(try apiKey(for: connection), forHTTPHeaderField: "x-api-key")
             request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        case .local(let server):
-            try ProviderConnection.validateLocal(server)
-            request = URLRequest(url: server.appending(path: "models"))
         }
         return try await fetch(request, for: connection)
     }

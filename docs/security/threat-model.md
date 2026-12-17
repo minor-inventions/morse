@@ -237,7 +237,7 @@ SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingConten
 FluidAudio). Morse also pins each repo to one commit and checks every file
 against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`, and
 the voice's in `PinnedModel+VoiceHashes.swift`: Kokoro).
-The Gemma 4 E2B download (on request, or by itself where cleanup or the assistant still
+The Gemma 4 E2B download (on request, or by itself where cleanup still
 uses Qwen3) uses the same checks. Morse verifies the six files
 from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release, at a
 pinned commit (`PinnedModel+Hashes.swift`) before loading them from disk, and checks Qwen3 1.7B,
@@ -251,7 +251,9 @@ the Parakeet repos were fetched at `main`, which anyone with write access to the
 FluidInference org on Hugging Face can change. Now every download comes from the pinned
 commit (`ModelRegistry.revisionOverrides`), the registry is set to `https://huggingface.co`
 in code so `REGISTRY_URL` and `MODEL_REGISTRY_URL` can't move it, and every file is checked
-against Morse's SHA-256s before the model loads, on every load. A mismatch loads nothing,
+against Morse's SHA-256s before the model loads, on every load. (The downloaded cleanup
+model is hashed on its first load in a launch; reopening it after idle in the same launch
+checks that no file was swapped or written since, by inode and change time.) A mismatch loads nothing,
 deletes the folder and says so in the pill. Tests: `PinnedModelTests`, and the opt-in
 `PinnedDownloadTests` (a real download from the pin). `HF_TOKEN` from the environment is
 still sent to Hugging Face if set.
@@ -269,8 +271,9 @@ still sent to Hugging Face if set.
 - **A redirected registry.** Needed control of the environment Morse launches with. Now
   ignored: the registry is set in code.
 - **Tampering on disk.** Another app running as the user can change the model files. It's
-  caught at the next load, since every load checks the hashes, but that app could as well
-  change Morse itself.
+  caught at the next load, since every load checks the hashes (or, for the cleanup model
+  reopened in the same launch, that no file's change time moved, which writing to it or
+  resetting its dates always does), but that app could as well change Morse itself.
 
 **What it sends.** One https request per file to Hugging Face, with the user's IP address.
 No dictation, no settings.
@@ -491,9 +494,8 @@ key they set) records a request; Morse then looks at the screen and acts on the 
 
 **Risks.**
 - *Keys and redirects.* OpenAI and Anthropic API keys reuse cleanup's Keychain items.
-  Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. A local
-  server must use a loopback address and gets no credentials. Loading models uses only
-  the chosen connection and sends no request or screen.
+  Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. Loading
+  models uses only the chosen connection and sends no request or screen.
 - *ChatGPT sign-in*. A temporary listener
   bound to IPv4 loopback receives the browser redirect. A different local app could
   try to inject a callback. Morse checks the request target, host and random state,

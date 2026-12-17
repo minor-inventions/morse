@@ -3,22 +3,19 @@ import MorseCore
 import MorseVoice
 import Observation
 
-/// What the user picked for the assistant in Settings: off, a cloud model, or a server on
-/// this Mac, and the voice. Off out of the box.
+/// What the user picked for the assistant in Settings: off or a cloud model, and the voice.
+/// Off out of the box.
 /// Preferences hold choices and opaque account IDs. Keys and ChatGPT credentials live in Keychain.
 @MainActor
 @Observable
 public final class AssistantSettings {
-    /// Which model the assistant uses.
+    /// Which model the assistant uses. A saved choice this build doesn't know, such as the
+    /// server on this Mac or the downloaded model that earlier builds offered, reads as off.
     public enum Brain: String, CaseIterable, Sendable {
         /// No assistant: Do it is off.
         case off
         /// A cloud provider, with window context only when supported.
         case cloud
-        /// A server on this Mac that speaks OpenAI's API: nothing leaves the Mac.
-        case local
-        /// Downloaded text model. No server or implicit connection.
-        case onDevice
     }
 
     /// The cloud providers with an assistant adapter.
@@ -51,29 +48,24 @@ public final class AssistantSettings {
         }
     }
 
-    /// The local server's usual address and model: `mlx_vlm.server` serving the model the
-    /// research measured (Qwen3-VL-4B, 4-bit: 2.5 s to the first word with a screenshot on
-    /// an M4 Pro). LM Studio (port 1234) and Ollama (11434) work by changing them.
-    public static let localAddress = "http://127.0.0.1:8080/v1"
-    public static let localModel = "mlx-community/Qwen3-VL-4B-Instruct-4bit"
-
     public var brain: Brain { didSet { saveDestination() } }
     public var cloud: Cloud { didSet { saveDestination() } }
     public var chatGPTID: UUID? { chatGPTAccount?.status == .signedOut ? nil : chatGPTAccount?.id }
     public private(set) var chatGPTAccount: ChatGPTAccount? {
         didSet { saveChoice(chatGPTID?.uuidString, for: Keys.chatGPTID) }
     }
-    public private(set) var chatGPTIDs: [UUID] {
-        didSet { defaults.set(chatGPTIDs.map(\.uuidString), forKey: Keys.chatGPTIDs) }
+    /// The ChatGPT accounts whose sign-in is still in the Keychain. An account whose item is gone
+    /// (deleted, a reset keychain, preferences copied without it) can't sign in again: its ID
+    /// stays saved, unlisted.
+    public var chatGPTIDs: [UUID] {
+        _ = profileRevision
+        return savedChatGPTIDs.filter { keys.contains(ChatGPTAccounts.account($0)) }
+    }
+    private var savedChatGPTIDs: [UUID] {
+        didSet { defaults.set(savedChatGPTIDs.map(\.uuidString), forKey: Keys.chatGPTIDs) }
     }
     /// API key providers keep their old slots. Each ChatGPT registration gets its own.
     var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
-    public var localAddress: String {
-        // Keep invalid edits in the field, never in preferences. An empty address also
-        // prevents a restart from silently switching back to the default server.
-        didSet { saveChoice(localServer?.absoluteString ?? "", for: Keys.address) }
-    }
-    public var localModel: String { didSet { saveChoice(localModel, for: Keys.localModel) } }
     /// Which voice speaks the assistant's replies, on this Mac: Kokoro.
     public var localVoice: LocalVoice { didSet { defaults.set(localVoice.rawValue, forKey: Keys.localVoice) } }
     /// Bumped when a key is saved, so views asking `hasKey` update.
@@ -92,8 +84,6 @@ public final class AssistantSettings {
         static let chatGPTID = "assistantChatGPTID"
         static let chatGPTIDs = "assistantChatGPTIDs"
         static let hostID = "chatGPTHostID"
-        static let address = "assistantLocalAddress"
-        static let localModel = "assistantLocalModel"
         static let localVoice = "assistantLocalVoice"
     }
 
@@ -137,15 +127,13 @@ public final class AssistantSettings {
         let cut = mode.flatMap { AssistantSettings.cutBrains[paused ? String($0.dropFirst("paused.".count)) : $0] }
         cutBrain = cut
         cutBrainPaused = paused && cut != nil
-        chatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
+        savedChatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
         if let id = defaults.string(forKey: Keys.chatGPTID).flatMap(UUID.init(uuidString:)),
             let account = ChatGPTAccounts.savedProfile(id, keys: keys), account.status != .signedOut
         {
             chatGPTAccount = account
         }
         cloudModels = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
-        localAddress = defaults.string(forKey: Keys.address) ?? Self.localAddress
-        localModel = defaults.string(forKey: Keys.localModel) ?? Self.localModel
         localVoice = defaults.string(forKey: Keys.localVoice).flatMap(LocalVoice.init(rawValue:)) ?? .kokoro
         updateSelection()
     }
@@ -177,7 +165,7 @@ public final class AssistantSettings {
     }
 
     private func remember(_ account: ChatGPTAccount) {
-        if !chatGPTIDs.contains(account.id) { chatGPTIDs.append(account.id) }
+        if !savedChatGPTIDs.contains(account.id) { savedChatGPTIDs.append(account.id) }
     }
 
     private var modelSlot: String? {
@@ -222,17 +210,8 @@ public final class AssistantSettings {
                 return .chatGPT(chatGPTAccount.id)
             }
             return cloud.apiConnection
-        case .onDevice: return localText?.isInstalled == true ? .onDevice : nil
-        case .local: return localServer.map(ProviderConnection.local)
         }
     }
-
-    /// A suggested localhost URL is not evidence that the user has configured a server.
-    var hasLocalChoice: Bool {
-        brain == .local || defaults.string(forKey: Keys.localModel) != nil
-    }
-
-    private var localServer: URL? { ProviderConnection.localURL(localAddress) }
 
     public private(set) var selection: ModelSelection?
     public private(set) var isOn = false
@@ -243,21 +222,13 @@ public final class AssistantSettings {
     var profileRevision = 0
     @ObservationIgnored private var applying = false
 
-    /// Publish the destination, account and model together, even when leaving local mode.
-    func apply(_ choice: ModelSelection, cloud provider: Cloud?, profile: ChatGPTAccount?) {
+    /// Publish the provider, account and model together.
+    func apply(_ choice: ModelSelection, profile: ChatGPTAccount?) {
         applying = true
-        if let provider {
-            if let profile { chatGPTAccount = profile }
-            cloud = provider
-            cloudModel = choice.modelID
-            brain = .cloud
-        } else if choice.connection == .onDevice {
-            brain = .onDevice
-        } else if case .local(let url) = choice.connection {
-            localAddress = url.absoluteString
-            localModel = choice.modelID
-            brain = .local
-        }
+        if let profile { chatGPTAccount = profile }
+        cloud = choice.connection.cloud
+        cloudModel = choice.modelID
+        brain = .cloud
         applying = false
         updateSelection()
     }
@@ -277,8 +248,8 @@ public final class AssistantSettings {
             if connection.requiresCatalog, model.modelID.isEmpty { return nil }
             return model
         }
-        let enabled =
-            brain == .onDevice || (brain == .cloud && cloud.apiConnection == nil) ? choice != nil : brain != .off
+        // A ChatGPT account is on only once it has a model; an API key provider is on when picked.
+        let enabled = brain == .cloud && (cloud.apiConnection != nil || choice != nil)
         let activationChanged = enabled != isOn
         guard activationChanged || selection != choice else { return }
         selection = choice

@@ -7,29 +7,34 @@ import SwiftUI
 struct InsightsTapeBlock: View {
     let readout: InsightsPage
     let roomy: Bool
+    /// The page's width in cells.
+    let columns: Int
     @Binding var hovered: Date?
     let appName: (String) -> String
 
     private typealias Page = Look.Print.Page
 
     var body: some View {
-        // The key stacks beside the apps while they're taller than the tape; under a long
-        // tape it's one line.
-        let stacked = readout.lines.count + 1 < readout.apps.count + 2
+        let under = columns - Page.tape
+        // Under a tape longer than the apps, the key runs below both (board P1); beside a
+        // short tape it fits the room the apps leave, shortened if it must.
+        let below = readout.apps.isEmpty || readout.lines.count >= readout.apps.count + 1
+        let beside = InsightsPage.key(room: under - (readout.apps.isEmpty ? 0 : Page.apps + 2))
         VStack(alignment: .leading, spacing: 0) {
             if roomy {
                 HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         lines
-                        if stacked { key(stacked: true) }
+                        if !below { key(beside) }
                     }
                     Spacer(minLength: cells(2))
-                    apps
+                    if !readout.apps.isEmpty { apps }
                 }
-                if !stacked { key(stacked: false) }
+                if below { key(InsightsPage.key(room: under)) }
             } else {
+                // Too narrow to indent the key under the marks: it starts at the margin.
                 lines
-                key(stacked: true)
+                key(InsightsPage.key(room: columns), indent: false)
                 if !readout.apps.isEmpty {
                     gap
                     apps
@@ -110,16 +115,9 @@ struct InsightsTapeBlock: View {
     private var apps: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !readout.apps.isEmpty {
-                HStack(spacing: Page.cell) {
-                    Text("Apps").font(Page.strong)
-                    Text("this week").foregroundStyle(Page.quiet)
-                }
-                .frame(height: Page.row)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                Text("dictations").foregroundStyle(Page.quiet)
-                    .frame(width: cells(Page.apps), height: Page.row, alignment: .trailing)
-                    .accessibilityHidden(true)
+                Text("Dictations by app").font(Page.strong)
+                    .frame(height: Page.row)
+                    .accessibilityAddTraits(.isHeader)
                 ForEach(readout.apps, id: \.bundleID) { app in
                     HStack(spacing: 0) {
                         Text(appName(app.bundleID)).foregroundStyle(Page.quiet).lineLimit(1)
@@ -135,9 +133,10 @@ struct InsightsTapeBlock: View {
         .frame(width: cells(Page.apps), alignment: .leading)
     }
 
-    /// What a dot, a dash and a gap mean: one line under a long tape, else one item a line.
-    @ViewBuilder private func key(stacked: Bool) -> some View {
-        let items = InsightsPage.key.map { item in
+    /// What a dot, a dash and a gap mean: one line where it fits, else one item a line.
+    @ViewBuilder private func key(_ key: InsightsPage.Key, indent: Bool = true) -> some View {
+        let stacked = !key.oneRow
+        let items = key.items.map { item in
             HStack(spacing: 0) {
                 TapeLine(marks: item.marks, scale: .page, color: Page.quiet)
                     .frame(width: stacked ? cells(Page.legend) : nil, alignment: .leading)
@@ -150,11 +149,11 @@ struct InsightsTapeBlock: View {
             if stacked {
                 VStack(alignment: .leading, spacing: 0) { ForEach(items.indices, id: \.self) { items[$0] } }
             } else {
-                HStack(spacing: cells(4)) { ForEach(items.indices, id: \.self) { items[$0] } }
+                HStack(spacing: cells(InsightsPage.Key.spacing)) { ForEach(items.indices, id: \.self) { items[$0] } }
             }
         }
         .padding(.top, Page.row)
-        .padding(.leading, cells(Page.tape))
+        .padding(.leading, indent ? cells(Page.tape) : 0)
         .accessibilityElement(children: .combine)
     }
 

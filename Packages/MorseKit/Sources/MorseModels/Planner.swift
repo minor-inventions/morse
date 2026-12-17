@@ -62,7 +62,7 @@ extension ModelProviders {
 
 extension ModelProviders {
     /// The computer-use planner for the assistant's model: a ChatGPT plan, or OpenAI or
-    /// Anthropic with the user's key. Throws `AssistantError.notSetUp` for any other.
+    /// Anthropic with the user's key.
     public func planner(for selection: ModelSelection) throws -> any Planner {
         let model = selection.modelID
         guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
@@ -71,9 +71,6 @@ extension ModelProviders {
         case .openAI: return Planners.openAI(model: model, key: try apiKey(for: selection.connection), http: http)
         case .anthropic:
             return Planners.anthropic(model: model, key: try apiKey(for: selection.connection), http: http)
-        default:
-            throw AssistantError.notSetUp(
-                "Doing things on your Mac needs ChatGPT, OpenAI or Anthropic as the assistant's model.")
         }
     }
 }

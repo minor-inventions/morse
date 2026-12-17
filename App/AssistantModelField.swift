@@ -14,9 +14,7 @@ struct AssistantModelField: View {
     @State private var loading = false
     @State private var message: String?
 
-    private var source: ProviderConnection? {
-        item == .local ? ProviderSettings.local(address) : settings.connection(item)
-    }
+    private var source: ProviderConnection? { settings.connection(item) }
 
     private var draft: ProviderChoice? {
         let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -32,10 +30,6 @@ struct AssistantModelField: View {
                 Text(task.rawValue + " model").font(Look.groupLabel)
             } icon: {
                 ProviderMark(item: item)
-            }
-            if item == .local {
-                TextField("Server", text: $address, prompt: Text(AssistantSettings.localAddress))
-                Text("Use an OpenAI-compatible server on this Mac, such as Ollama or LM Studio.").settingsNote()
             }
             TextField("Model ID", text: $model)
             if let source, task == .assistant {
@@ -84,22 +78,13 @@ struct AssistantModelField: View {
             if task == .cleanup, case .api(let provider) = item {
                 model = settings.cleanup.model(for: provider)
                 address = settings.cleanup.address(for: provider)
-            } else {
-                address = settings.assistant.localAddress
-                if let source { model = settings.assistant.model(for: source) }
+            } else if let source {
+                model = settings.assistant.model(for: source)
             }
-            if let previous {
-                model = previous.id
-                if case .assistant(let selection) = previous, case .local(let url) = selection.connection {
-                    address = url.absoluteString
-                }
-            }
+            if let previous { model = previous.id }
         }
         .onChange(of: message) { _, value in
             if let value { AccessibilityNotification.Announcement(value).post() }
-        }
-        .onChange(of: address) {
-            loading = false; message = nil
         }
     }
 }
