@@ -33,6 +33,8 @@ jobs:
           public_key=$(sed -n 's/^ *MORSE_UPDATE_PUBLIC_KEY: *"\(.*\)"$/\1/p' project.yml)
           # release.sh's version for 0.4.0-beta.9001: its build is the commit count, then .1
           short=0.4.0 build="$(git rev-list --count HEAD).1"
+          scripts/cua.sh ensure
+          xcodegen generate --quiet
           echo "the same version as release.sh's: $short ($build)"
           start=$(date +%s)
           xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
