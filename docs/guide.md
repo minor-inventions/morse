@@ -35,14 +35,25 @@ Parakeet Multilingual (about 630 MB), and Morse's rules for how it writes number
 
 ## Beta updates
 
-Open **Settings → Updates** and turn on **Get beta updates**.
-If you don’t see that option, download `Morse.dmg` from the newest entry marked
-**Pre-release** on the [releases page](https://github.com/minor-inventions/morse-releases/releases).
-If none is listed, stay on stable until a beta is available.
-Quit Morse, open the disk image and drag Morse to Applications. Choose **Replace** if asked.
-Open **Settings → Updates** and turn on **Get beta updates**.
-Choose **Check for Updates…** in the menu bar to check right away. Turning beta updates off keeps your
-current build until a newer stable release is available.
+Open **Settings → Updates** and pick **Beta**. Morse checks right away and offers the newest
+beta. The page shows the build you're on, like **0.4.0 (286)**, and the Updates row in
+Settings says which channel you follow: **0.4.0 (286) · Beta**.
+
+If you don't see the choice, your copy was built on your Mac, or it's older than this page.
+Download `Morse.dmg` from the newest entry marked **Pre-release** on the
+[releases page](https://github.com/minor-inventions/morse-releases/releases), quit Morse,
+open the disk image and drag Morse to Applications (choose **Replace** if asked). Then pick
+**Beta** in **Settings → Updates**.
+
+**Going back to Stable.** Pick **Stable**. Morse can't install an older version over a newer
+one, so you stay on the beta you have until a newer stable release comes out, and the page
+says so. To go back now, use **Download Stable** there and install it over the beta. A stable
+build older than your beta keeps your words, keys and permissions, but:
+
+- Cleanup set to on-device or ChatGPT stops cleaning until you update again (your text still
+  pastes).
+- Cohere Nano or Parakeet Ultra is replaced by Parakeet Clean.
+- Assistant answers in your history are dropped the next time the older build saves history.
 
 ## Switches and shortcuts
 
@@ -178,6 +189,14 @@ replacement or rewrites the sentence, Morse keeps the original dictation.
 account, an API key or a server. Ollama and LM Studio are optional server presets.
 Keys stay in Keychain. Open a provider to see which tasks would be affected by
 replacing or removing a key. Morse never changes the paying account on its own.
+The first launch after the update that removed Fish Audio, Exa, Phonon and the echo
+canceller deletes, once, the Fish Audio and Exa keys Morse saved in Keychain and the Phonon
+and LocalVQE models it downloaded (under `~/Library/Application Support/FluidAudio/Models`).
+It touches nothing else; if a removal fails, it tries again at the next two launches.
+An assistant set to Codex, which used OpenAI, moves at that launch to the ChatGPT plan you
+signed in to in Morse, with the recommended model. One set to Claude Code or Antigravity
+stays off, as does Codex without a ChatGPT plan or with Assistant turned off, and
+**Settings → Assistant** says that it is no longer supported, so you choose what's next.
 
 With Assistant on and at least two assistants configured, click the Morse menu bar
 icon and use **Assistant** below recent dictations to switch. The row is disabled
@@ -384,7 +403,8 @@ It goes online for these, and nothing else:
   requires a separate choice.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
-  account’s model list. Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
+  account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
+  next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
 - With OpenAI, ChatGPT or Anthropic, your question

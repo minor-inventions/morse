@@ -29,24 +29,9 @@
             return contentView.map(scrollViews) ?? []
         }
 
-        /// `CGWindowListCreateImage` is marked unavailable from macOS 15, but
-        /// still works for an app's own windows without Screen Recording
-        /// permission, which ScreenCaptureKit would need. Debug builds only.
+        /// This window as a PNG, with an open paper sheet drawn over it (`WindowShot`).
         func snapshotSave(to url: URL) {
-            let log = Log.make("snapshots")
-            typealias CreateImage =
-                @convention(c) (CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption) -> Unmanaged<CGImage>?
-            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
-                return log.error("no CGWindowListCreateImage")
-            }
-            let create = unsafeBitCast(symbol, to: CreateImage.self)
-            guard windowNumber > 0 else { return log.error("window has no number to capture") }
-            guard
-                let image = create(
-                    .null, .optionIncludingWindow, CGWindowID(windowNumber), [.bestResolution]
-                )?.takeRetainedValue()
-            else { return log.error("window capture failed") }
-            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+            if !WindowShot.write(self, to: url) { Log.make("snapshots").error("window capture failed") }
         }
     }
 

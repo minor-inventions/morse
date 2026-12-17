@@ -63,18 +63,7 @@ struct ModelPicker: View {
         let description = detail(choice)
         let selected = choice == model.current(task)
         let missing = choice.asset.flatMap { model.ready($0) ? nil : $0 }
-        let label = HStack(spacing: Look.Space.x12) {
-            Image(systemName: selected ? "circle.inset.filled" : "circle")
-                .font(Look.reading).foregroundStyle(selected ? Look.ink : Look.windowHint)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Look.Space.x2) {
-                Text(title).font(Look.rowTitle)
-                if !description.isEmpty { Text(description).font(Look.callout).foregroundStyle(Look.windowHint) }
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(minHeight: description.isEmpty ? Look.Row.regular : Look.titleRow)
-        .contentShape(.rect)
+        let label = RadioLabel(title: title, detail: description, selected: selected)
         return VStack(spacing: 0) {
             HStack(spacing: Look.Space.x8) {
                 if selected || missing != nil || isLoading(choice) {

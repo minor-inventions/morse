@@ -1,5 +1,5 @@
 ---
-code: [scripts/release.sh, scripts/promote.sh, scripts/beta_publish.py, Packages/MorseKit/Sources/MorseCore/UpdateFeed.swift, App/Updates.swift, project.yml]
+code: [scripts/release.sh, scripts/promote.sh, scripts/beta_publish.py, Packages/MorseKit/Sources/MorseCore/UpdateFeed.swift, Packages/MorseKit/Sources/MorseCore/UpdateStatus.swift, App/Updates.swift, App/UpdateSettings.swift, project.yml]
 ---
 
 # 84. Updates come from one GitHub feed, signed with a key every copy trusts

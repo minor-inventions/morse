@@ -181,26 +181,30 @@ struct HomeView: View {
     }
 
     private func appFilter(_ apps: [HistorySearch.App], selected: HistorySearch.App?, compact: Bool) -> some View {
-        Menu {
-            Picker("Filter by app", selection: $state.filteredAppID) {
-                Text("All apps").tag(String?.none)
-                ForEach(apps) { app in Text(app.name).tag(Optional(app.id)) }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            if compact && selected == nil {
-                Label("Filter by app", systemImage: "line.3.horizontal.decrease.circle").labelStyle(.iconOnly)
-            } else {
-                HStack(spacing: Look.Space.x6) {
-                    Image(systemName: "chevron.down").font(Look.callout)
-                    Text(selected?.name ?? "All apps")
-                        .font(Look.bodyMedium).lineLimit(1).truncationMode(.middle)
+        // "" stands for All apps: a bundle ID is never empty.
+        let rows = [PickList.Row.choice(id: "", name: "All apps")] + apps.map { .choice(id: $0.id, name: $0.name) }
+        return PaperPicker(
+            title: "Filter by app", rows: rows, current: selected?.id ?? "",
+            faces: { .app(bundleID: $0.id.isEmpty ? nil : $0.id) },
+            search: PaperSearch(prompt: "Search apps", noun: "apps"), edge: .trailing
+        ) { pick in
+            if case .choice(let id) = pick { state.filteredAppID = id.isEmpty ? nil : id }
+        } label: { open in
+            PaperTrigger(open: open) {
+                if compact && selected == nil {
+                    Label("Filter by app", systemImage: "line.3.horizontal.decrease.circle").labelStyle(.iconOnly)
+                } else {
+                    HStack(spacing: Look.Space.x6) {
+                        if let selected { AppIcon(bundleID: selected.id) }
+                        Text(selected?.name ?? "All apps")
+                            .font(Look.bodyMedium).lineLimit(1).truncationMode(.middle)
+                        Image(systemName: "chevron.down").font(Look.caption).foregroundStyle(Look.quiet)
+                    }
+                    .foregroundStyle(Look.ink)
+                    .fixedSize(horizontal: selected == nil, vertical: true)
                 }
-                .fixedSize(horizontal: selected == nil, vertical: true)
             }
         }
-        .menuIndicator(.hidden)
-        .frame(minHeight: Look.Row.compact)
         .accessibilityLabel("Filter by app")
         .accessibilityValue(selected?.name ?? "All apps")
         .help(selected.map { "Filter by app: \($0.name)" } ?? "Filter by app")

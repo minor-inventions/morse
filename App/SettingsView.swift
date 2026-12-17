@@ -61,7 +61,7 @@ struct SettingsView: View {
                     if let screen = navigation.screen {
                         detail(screen)
                     } else {
-                        ProvidersSettingsView(model: model, short: short)
+                        ProvidersSettingsView(model: model, updates: updates, short: short)
                     }
                 }
                 .padding(.bottom, Look.Space.x32)
@@ -86,33 +86,6 @@ struct SettingsView: View {
                 navigation.push(.review(choice))
             }
         }
-    }
-}
-
-private struct UpdateSettings: View {
-    let updates: Updates
-    @AppStorage(UpdateFeed.betaUpdatesKey, store: AppDefaults.shared) private var beta = false
-    var body: some View {
-        HStack {
-            Text(SettingsView.version).font(Look.body, tabular: true).textSelection(.enabled)
-            Spacer()
-            if updates.isAvailable {
-                Button("Check for Updates…") { updates.checkNow() }.reviewButton()
-            }
-        }
-        if updates.hasBeta && updates.isAvailable {
-            Hairline()
-            Toggle("Get beta updates", isOn: $beta).toggleStyle(.checkbox)
-        } else if !updates.isAvailable {
-            Text("This build has no update feed.").settingsNote()
-        }
-    }
-}
-
-extension SettingsView {
-    static var version: String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        return "Morse " + version
     }
 }
 

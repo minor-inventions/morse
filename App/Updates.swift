@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import Observation
 import Sparkle
 
 /// Morse updating itself, through Sparkle. The only file that imports it.
@@ -7,30 +8,72 @@ import Sparkle
 /// Only release builds have an update feed (`SUFeedURL`); everyday builds
 /// (`just run`, `just install`) leave it empty, so they never check and show no update
 /// item. What a check sends, and how often: the privacy list in docs/guide.md.
-@MainActor
+@MainActor @Observable
 final class Updates: NSObject, SPUUpdaterDelegate {
-    private let feed: UpdateFeed
-    private let defaults: UserDefaults
-    private var controller: SPUStandardUpdaterController?
+    /// The newest stable release, opened in the browser. Morse never fetches it.
+    static let stableDownload = URL(
+        string: "https://github.com/minor-inventions/morse-releases/releases/latest")!  // network-ok: browser link
+
+    @ObservationIgnored private let feed: UpdateFeed
+    @ObservationIgnored private let bundle: Bundle
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var controller: SPUStandardUpdaterController?
+    private(set) var beta: Bool
+    private(set) var check: UpdateCheck = .idle(last: nil)
+    private var leftBetaAt: String?
 
     init(bundle: Bundle = .main, defaults: UserDefaults = AppDefaults.shared) {
         feed = UpdateFeed(
             url: bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String,
             betaURL: bundle.object(forInfoDictionaryKey: "MorseBetaUpdateFeed") as? String,
             publicKey: bundle.object(forInfoDictionaryKey: "SUPublicEDKey") as? String)
+        self.bundle = bundle
         self.defaults = defaults
+        beta = defaults.bool(forKey: UpdateFeed.betaUpdatesKey)
+        leftBetaAt = defaults.string(forKey: UpdateFeed.leftBetaAtKey)
         super.init()
         if feed.isConfigured {
             controller = SPUStandardUpdaterController(
                 startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
+            check = .idle(last: controller?.updater.lastUpdateCheckDate)
         }
+        #if DEBUG
+            Self.current = self
+        #endif
     }
 
     /// Whether this build can update itself: it has a feed and a public key to check against.
-    var isAvailable: Bool { controller != nil }
-    var hasBeta: Bool { feed.hasBeta }
+    var isAvailable: Bool { controller != nil || hasSnapshot }
+    var hasBeta: Bool { feed.hasBeta || hasSnapshot }
 
-    private var betaEnabled: Bool { hasBeta && defaults.bool(forKey: UpdateFeed.betaUpdatesKey) }
+    var status: UpdateStatus {
+        #if DEBUG
+            if let snapshot { return snapshot.status }
+        #endif
+        return UpdateStatus(
+            feed: feed, shortVersion: bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+            build: build, beta: beta, leftBetaAt: leftBetaAt)
+    }
+
+    private var build: String? { bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String }
+    private var betaEnabled: Bool { feed.hasBeta && beta }
+
+    /// Follows Stable or Beta. Leaving the beta remembers this build, so the page can say
+    /// it stays until a newer stable release; joining it checks right away.
+    func choose(_ channel: UpdateChannel) {
+        guard feed.hasBeta, (channel == .beta) != beta else { return }
+        beta = channel == .beta
+        if beta {
+            leftBetaAt = nil
+            defaults.set(build, forKey: UpdateFeed.joinedBetaAtKey)
+        } else {
+            leftBetaAt = UpdateStatus.leavingBeta(
+                build: build, joinedAt: defaults.string(forKey: UpdateFeed.joinedBetaAtKey))
+        }
+        defaults.set(beta, forKey: UpdateFeed.betaUpdatesKey)
+        defaults.set(leftBetaAt, forKey: UpdateFeed.leftBetaAtKey)
+        if beta { checkNow() }
+    }
 
     func feedURLString(for updater: SPUUpdater) -> String? {
         feed.selectedURL(betaEnabled: betaEnabled)
@@ -40,8 +83,35 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         betaEnabled ? ["beta"] : []
     }
 
-    /// Asks the feed now and shows what it found, even "You're up to date".
-    func checkNow() {
-        controller?.checkForUpdates(nil)
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        let error = error as NSError?
+        check =
+            UpdateCheck.failed(domain: error?.domain, code: error?.code ?? 0)
+            ? .failed : .idle(last: updater.lastUpdateCheckDate)
     }
+
+    /// Found an update: Sparkle's window takes over, so the page stops saying "Checking…".
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        check = .idle(last: updater.lastUpdateCheckDate)
+    }
+
+    /// Asks the feed now and shows what it found, even "You're up to date". During a
+    /// session already running, Sparkle brings its window forward instead.
+    func checkNow() {
+        guard let controller else { return }
+        if controller.updater.canCheckForUpdates { check = .checking }
+        controller.checkForUpdates(nil)
+    }
+
+    #if DEBUG
+        /// Snapshots only: the app's instance, and a release's state to show in a build
+        /// that has no feed.
+        static weak var current: Updates?
+        var snapshot: (status: UpdateStatus, check: UpdateCheck)? {
+            didSet { if let snapshot { check = snapshot.check } }
+        }
+        private var hasSnapshot: Bool { snapshot != nil }
+    #else
+        private var hasSnapshot: Bool { false }
+    #endif
 }
