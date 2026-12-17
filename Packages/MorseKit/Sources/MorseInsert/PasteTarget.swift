@@ -17,6 +17,13 @@ public struct PasteTarget: Sendable {
         secret = secureInput || passwordField
     }
 
+    /// The front app's process, or nil for one that takes no paste. macOS names loginwindow as
+    /// the front app when no app is active, such as just after unlocking or when a window shows
+    /// in front without its app being activated: a ⌘V sent there lands nowhere.
+    public static func frontPID(_ pid: Int32?, bundleID: String?) -> Int32? {
+        bundleID == "com.apple.loginwindow" ? nil : pid
+    }
+
     public func decision(frontPID: Int32?, allowed: Bool) -> Decision {
         guard allowed else { return secret ? .discard(.privatePasteNotAllowed) : .copy(.pasteNotAllowed) }
         guard let pid, pid > 0, let frontPID, frontPID > 0 else {

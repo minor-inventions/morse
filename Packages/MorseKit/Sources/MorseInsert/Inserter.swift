@@ -45,7 +45,9 @@ public enum Inserter {
     private static var pending: (saved: [[NSPasteboard.PasteboardType: Data]], restore: Task<Void, Never>)?
 
     private static func check(_ target: PasteTarget, allowed: Bool) -> PasteTarget.Decision {
-        target.decision(frontPID: NSWorkspace.shared.frontmostApplication?.processIdentifier, allowed: allowed)
+        let front = NSWorkspace.shared.frontmostApplication
+        let pid = PasteTarget.frontPID(front?.processIdentifier, bundleID: front?.bundleIdentifier)
+        return target.decision(frontPID: pid, allowed: allowed)
     }
 
     /// Check before touching the clipboard, then again when sending ⌘V. Reading a

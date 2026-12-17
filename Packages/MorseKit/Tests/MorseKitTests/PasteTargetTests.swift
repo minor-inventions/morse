@@ -47,4 +47,16 @@ struct PasteTargetTests {
         #expect(Problem.privatePasteNotAllowed.fix?.action == .accessibility)
         #expect(Problem.privatePasteNotAllowed.message == "Nothing copied or pasted. Morse needs Accessibility.")
     }
+
+    @Test("loginwindow in front (no app active) takes no paste: ordinary text is copied, private text discarded")
+    func loginwindow() {
+        let front = PasteTarget.frontPID(88, bundleID: "com.apple.loginwindow")
+        #expect(front == nil)
+        #expect(PasteTarget.frontPID(41, bundleID: "com.apple.TextEdit") == 41)
+        // Even when loginwindow was also "in front" at key-down, so the two processes match.
+        let ordinary = PasteTarget(pid: 88, secureInput: false, passwordField: false)
+        #expect(ordinary.decision(frontPID: front, allowed: true) == .copy(.pasteAppUnknown))
+        let secret = PasteTarget(pid: 88, secureInput: true, passwordField: false)
+        #expect(secret.decision(frontPID: front, allowed: true) == .discard(.privatePasteStopped))
+    }
 }
