@@ -100,6 +100,18 @@ private let chrome = Sight(app: "Chrome", pid: 7)
         #expect(steps.done.withLock { $0 } == ["press cmd+t @7"])
     }
 
+    @Test("When focus leaves the address bar during the Return's countdown, the Return isn't pressed")
+    func leftDuringCountdown() async throws {
+        let steps = Steps()
+        let gate = SafetyGate(decisions: Decisions(model: nil), targets: BrowserTargets(browser: steps.app))
+        let executor = GatedExecutor(steps, gate: gate) { _ in
+            steps.app.bar.withLock { $0 = .elsewhere }
+            return true
+        }
+        await #expect(throws: StepRefusal.self) { try await executor.perform(.search("best pizza"), on: chrome) }
+        #expect(steps.done.withLock { $0 } == ["press cmd+t @7", "type best pizza @7"])
+    }
+
     @Test("A reading that comes back after the deadline doesn't count")
     func late() async throws {
         let opened = try await SearchTab.opened(within: .milliseconds(100)) {

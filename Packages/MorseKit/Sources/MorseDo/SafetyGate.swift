@@ -299,6 +299,12 @@ public struct GatedExecutor: CommandExecutor {
 
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         if case .search(let words) = command, inner.isLive { return try await search(words) }
+        try await pass(command, on: observation)
+        return try await inner.perform(command, on: observation)
+    }
+
+    /// Returns once the gate lets `command` go: at once, or after its countdown ran out.
+    private func pass(_ command: AgentCommand, on observation: Sight) async throws {
         let clock = ContinuousClock()
         let checking = clock.now
         let verdict = await gate.check(command, on: observation)
@@ -311,12 +317,12 @@ public struct GatedExecutor: CommandExecutor {
         }
         // Stopped while the gate or the countdown waited: nothing is posted.
         try Task.checkCancellation()
-        return try await inner.perform(command, on: observation)
     }
 
     /// A search's steps in the default browser, each through the gate: ⌘T, then the words,
     /// typed only once the new tab's empty address bar has focus (never onto a page), then
-    /// Return, which counts down as any Return the gate can't clear does.
+    /// Return, which counts down as any Return the gate can't clear does, and goes only if the
+    /// address bar still has focus after it: a countdown is time enough to switch tabs.
     private func search(_ words: String) async throws -> String {
         let browser = try await inner.browser()
         guard let pid = browser.pid else { throw StepRefusal("there's no browser to search in") }
@@ -329,7 +335,11 @@ public struct GatedExecutor: CommandExecutor {
             throw StepRefusal("the browser didn't open a new tab with its address bar ready, so nothing was typed")
         }
         _ = try await perform(typing, on: browser)
-        _ = try await perform(enter, on: browser)
+        try await pass(enter, on: browser)
+        guard case .holding = await gate.targets.addressBar(pid: pid) else {
+            throw StepRefusal("focus left the address bar before Return, so the search wasn't run")
+        }
+        _ = try await inner.perform(enter, on: browser)
         return "searched in a new tab of \(browser.app ?? "the default browser")"
     }
 }

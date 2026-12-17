@@ -20,7 +20,7 @@ private func web(_ address: String) -> AgentCommand { .open(.web(URL(string: add
     }
 
     @Test("A web search goes to the browser's own search engine; Google only when the user names it")
-    func searches() {
+    func searches() throws {
         // No engine named: the browser's own, in a new tab.
         let pizza = AgentCommand.search("the best pizza in chicago")
         #expect(QuickCommand.command("Search for the best pizza in Chicago in the browser") == pizza)
