@@ -235,10 +235,10 @@ against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`,
 the voice's in `PinnedModel+VoiceHashes.swift`: Kokoro).
 The optional Gemma 4 E2B download uses the same checks. Morse verifies the six files
 from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release, at a
-pinned commit (`TextWeights.swift`) before loading them from disk. Qwen3 1.7B, which it
-replaces, is checked the same way while a Mac still has it, and deleted once E2B is verified. So does the optional decision
-model (about 9.1 GB, only on request): nine files of Perplexity's own release,
-`perplexity-ai/pplx-decider-flash-v1.3` at a pinned commit (`PinnedModel+Hashes.swift`), whose
+pinned commit (`TextWeights.swift`) before loading them from disk, and checks Qwen3 1.7B,
+which it replaces, the same way until E2B has loaded and Qwen3 is deleted. The optional
+decision model (about 9.1 GB, only on request) is checked the same way: nine files of
+Perplexity's own release, `perplexity-ai/pplx-decider-flash-v1.3` at a pinned commit (`PinnedModel+Hashes.swift`), whose
 shard hashes also match the release's own manifest. It reads the screen's picture and text on
 the Mac and sends nothing anywhere. Apple Intelligence
 uses the system model. Neither local text engine sends text to a remote server.

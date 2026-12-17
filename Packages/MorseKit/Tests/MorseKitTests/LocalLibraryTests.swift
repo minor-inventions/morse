@@ -65,14 +65,28 @@ import Testing
         #expect(!DownloadedText(store: folder.url, weights: .qwen3).needsReplacing)
     }
 
-    @Test("Only a Mac with just Qwen3 downloads Gemma 4 E2B at launch")
+    @Test("A Mac cleaning with Qwen3 downloads Gemma 4 E2B at launch until it lands or is cancelled")
     func replaceDownloadedText() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)"))
         let library = LocalLibrary(replacing: { true }) { asset, _ in #expect(asset == .text(.downloaded)) }
-        let job = try #require(library.replaceDownloadedText())
+        #expect(library.replaceDownloadedText(inUse: false, defaults: defaults) == nil)
+        let job = try #require(library.replaceDownloadedText(inUse: true, defaults: defaults))
         await job.value
         #expect(library.ready.contains(.text(.downloaded)))
         let current = LocalLibrary(replacing: { false }) { _, _ in Issue.record("Downloaded without Qwen3") }
-        #expect(current.replaceDownloadedText() == nil)
+        #expect(current.replaceDownloadedText(inUse: true, defaults: defaults) == nil)
+
+        let failing = LocalLibrary(replacing: { true }) { _, _ in throw URLError(.notConnectedToInternet) }
+        await failing.replaceDownloadedText(inUse: true, defaults: defaults)?.value
+        #expect(!defaults.bool(forKey: LocalLibrary.keepReplaced))
+        let cancelled = LocalLibrary(replacing: { true }) { _, _ in
+            try await Task.sleep(for: .seconds(60))
+        }
+        let pending = try #require(cancelled.replaceDownloadedText(inUse: true, defaults: defaults))
+        cancelled.cancel()
+        await pending.value
+        #expect(defaults.bool(forKey: LocalLibrary.keepReplaced))
+        #expect(cancelled.replaceDownloadedText(inUse: true, defaults: defaults) == nil)
     }
 
     /// Files of the pinned sizes, without their bytes: enough for `isPresent`, never for loading.

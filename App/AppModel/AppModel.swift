@@ -284,7 +284,7 @@ final class AppModel {
             status = "Ready. \(howTo)"
             checkKeyAccess()
             useAssistant()
-            library.replaceDownloadedText()
+            library.replaceDownloadedText(inUse: providers.usesDownloadedText, defaults: AppDefaults.shared)
         } else {
             fail(speechModels.failedCheck ? .modelDidntMatch : .modelFailed, detail: speechModels.failure)
         }

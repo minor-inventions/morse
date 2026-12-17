@@ -173,9 +173,11 @@ Connecting a provider or downloading a model leaves your choices alone.
 **Local** is always available. You can download speech models, voices and a
 text model here, or next to the task that uses them. Apple Intelligence handles
 cleanup where macOS makes it available. Gemma 4 E2B (about 3.6 GB) handles cleanup
-and spoken questions without screen access. Neither needs Ollama or LM Studio. If you
-downloaded Qwen3 1.7B with an earlier Morse, Morse downloads Gemma 4 E2B once in the
-background and keeps using Qwen3 until it's ready, then deletes Qwen3.
+and spoken questions without screen access. Neither needs Ollama or LM Studio. If cleanup
+or the assistant still uses Qwen3 1.7B from an earlier Morse, Morse downloads Gemma 4 E2B in
+the background when it starts, keeps using Qwen3 until E2B opens, then deletes Qwen3. A
+failed download tries again next launch; cancel it in Local models and it won't start by
+itself again.
 Local cleanup can leave spoken corrections in place. If an edit drops the
 replacement or rewrites the sentence, Morse keeps the original dictation.
 
@@ -388,8 +390,8 @@ Universal Clipboard. After a private paste Morse restores the previous clipboard
 on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
 
 It goes online for these, and nothing else:
-- Downloading models: the speech models, Gemma 4 E2B (once by itself if you'd downloaded
-  Qwen3, which it replaces), the Kokoro voice and the decision model
+- Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup or the assistant
+  still uses Qwen3, which it replaces), the Kokoro voice and the decision model
   (Perplexity's Decider Flash), each from a fixed version on Hugging Face, checked against
   hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.

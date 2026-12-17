@@ -43,6 +43,15 @@ extension ProviderConnection {
     }
 }
 
+extension ProviderSettings {
+    /// Cleanup or the assistant runs on the downloaded model.
+    public var usesDownloadedText: Bool {
+        let cleansLocally = cleanup.enabled && cleanup.source == .onDevice
+        return (cleansLocally && LocalTextModel(rawValue: cleanup.model) == .downloaded)
+            || assistant.selectedItem == .onDevice
+    }
+}
+
 extension AssistantSettings {
     public func model(for connection: ProviderConnection) -> String {
         if connection == .onDevice { return LocalTextModel.downloaded.rawValue }

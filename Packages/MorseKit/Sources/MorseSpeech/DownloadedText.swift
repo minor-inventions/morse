@@ -10,8 +10,8 @@ import Tokenizers
 public actor DownloadedText: LocalTextEngine {
     private nonisolated let store: URL
     private nonisolated let weights: TextWeights
-    /// Weights these replace: used only until `weights` are downloaded, then removed, so
-    /// cleanup keeps working while the new ones download.
+    /// Weights these replace: used until `weights` are downloaded, and removed once those load,
+    /// so cleanup keeps working while the new ones download.
     private nonisolated let replacing: TextWeights?
     private var loading: (id: UUID, task: Task<ModelContainer, any Error>)?
     private var unload: Task<Void, Never>?
@@ -56,11 +56,10 @@ public actor DownloadedText: LocalTextEngine {
         await replaced()
     }
 
-    /// The new weights are verified: the next request loads them, and the old ones go.
+    /// The new weights are verified: the next request loads them, and the old ones go once
+    /// they have.
     private func replaced() {
-        guard let replacing else { return }
-        loading = nil
-        try? FileManager.default.removeItem(at: folder(replacing))
+        if replacing != nil { loading = nil }
     }
 
     private func container() async throws -> ModelContainer {
@@ -72,21 +71,26 @@ public actor DownloadedText: LocalTextEngine {
     func load() -> Task<ModelContainer, any Error> {
         if let loading { return loading.task }
         let id = UUID()
-        let weights = current
-        let directory = weights.map { folder($0) }
+        let preferred = weights
+        let choices = [weights, replacing].compactMap { $0 }.map { ($0, folder($0)) }
+        let retired = replacing.map { folder($0) }
         let task = Task.detached { [weak self] in
-            do {
-                guard let weights, let directory, weights.pinned.isPresent(in: directory) else {
-                    throw CleanupError.localUnavailable
+            // The new weights first, the old ones if the new won't open: weights that check
+            // out but don't load never leave the Mac without cleanup.
+            for (weights, directory) in choices where weights.pinned.isPresent(in: directory) {
+                do {
+                    try weights.pinned.verify(directory, model: weights.name)
+                    MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
+                    let model = try await LLMModelFactory.shared.loadContainer(
+                        from: directory, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
+                    if weights == preferred, let retired { try? FileManager.default.removeItem(at: retired) }
+                    return model
+                } catch {
+                    continue
                 }
-                try weights.pinned.verify(directory, model: weights.name)
-                MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
-                return try await LLMModelFactory.shared.loadContainer(
-                    from: directory, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
-            } catch {
-                await self?.failed(id)
-                throw CleanupError.localUnavailable
             }
+            await self?.failed(id)
+            throw CleanupError.localUnavailable
         }
         loading = (id, task)
         return task
