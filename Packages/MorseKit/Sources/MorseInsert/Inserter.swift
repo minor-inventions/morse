@@ -159,7 +159,7 @@ public enum Inserter {
     /// What the ⌘V carried, for `just live-test` when nothing lands: key code, flags, the
     /// character the layout gives that key (never anything the user said) and the keyboard's
     /// own modifiers. TextEdit once beeped at Morse's ⌘V for hours while a probe's pasted.
-    private static func sent(_ event: CGEvent, to pid: Int32) -> String {
+    static func sent(_ event: CGEvent, to pid: Int32) -> String {
         var length = 0
         var characters = [UniChar](repeating: 0, count: 4)
         event.keyboardGetUnicodeString(
