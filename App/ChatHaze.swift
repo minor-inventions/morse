@@ -62,7 +62,7 @@ struct HazeLayer {
     }
 
     /// The Mac's own appearance, unless a Debug run asks for one (MORSE_HAZE_LOOK=dark|light).
-    static var appearance: NSAppearance? {
+    @MainActor static var appearance: NSAppearance? {
         #if DEBUG
             switch ProcessInfo.processInfo.environment["MORSE_HAZE_LOOK"] {
             case "dark": return NSAppearance(named: .darkAqua)
