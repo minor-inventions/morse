@@ -157,6 +157,12 @@ struct LocalCleanup: Cleanup {
             Book for 8.
             <transcript>book from 6 to 8</transcript>
             Book from 6 to 8.
+            <transcript>ship it to Ana no to Ben today</transcript>
+            Ship it to Ben today.
+            <transcript>the review is at two make that three thirty</transcript>
+            The review is at three thirty.
+            <transcript>pick the green one actually the yellow one please</transcript>
+            Pick the yellow one please.
             """
     }
 

@@ -50,9 +50,22 @@ import Testing
             ("I was going to, we should review it.", "We should review it.", true),
             ("Do not send it, no, send it after lunch.", "Send it after lunch.", false),
             ("Don't erase. Send it Tuesday, no Wednesday.", "Don't erase. Send it Wednesday.", true),
-            // "Scratch that" drops the whole clause; folding "book it" into what was kept is a rewrite.
+            // "Scratch that" drops the whole clause; "it" may stand for all of what it took back, no less.
             ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book it for Tuesday.", true),
-            ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book the flight for Tuesday.", false),
+            ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book the flight for Tuesday.", true),
+            ("Book the flight for Monday. Scratch that, book it for Tuesday.", "Book the for Tuesday.", false),
+            ("Book the flight for Monday. Scratch that, book it for Tuesday.", "Book for Tuesday.", false),
+            (
+                "Email Ann and Bob about lunch. Never mind, email them about dinner.",
+                "Email Ann and Bob about dinner.", true
+            ),
+            ("Pay Ann and Bob 50 dollars. Scratch that, pay them 40.", "Pay Ann and Bob 40.", false),
+            ("Give Ann the keys. Scratch that, give it to Bob.", "Give Ann the keys to Bob.", false),
+            (
+                "Don't book the flight for Monday. Scratch that, book it for Tuesday.",
+                "Don't book the flight for Tuesday.", false
+            ),
+            ("Book the flight for Monday, I mean book it for Tuesday.", "Book the flight for Tuesday.", false),
             ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book the flight for Monday.", false),
             ("Don't send it Monday. Scratch that, don't send it Tuesday.", "Send it Tuesday.", false),
             ("Don't delete the logs. Scratch that, delete the logs.", "Don't delete the logs.", false),
