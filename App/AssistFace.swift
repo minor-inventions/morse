@@ -21,6 +21,11 @@ struct AssistFace: View {
                 Countdown(text: Pill.Assist.countdown(target: target, remaining: remaining), model: model)
             case .ended(let ending, let text, let speaking):
                 Strip(lead: Strip.Lead(ending), text: text, speaking: speaking)
+                    // Clicked, it opens the chat, where the request and its reply are kept.
+                    .contentShape(Capsule())
+                    .onTapGesture(perform: model.click)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint("Opens the chat")
             }
         }
         .foregroundStyle(Look.capsuleInk)

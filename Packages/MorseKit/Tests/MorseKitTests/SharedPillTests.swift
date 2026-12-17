@@ -88,6 +88,8 @@ import Testing
         #expect(countdown.surface(hovering: false) == .solid)
         #expect(Pill.clickArea(countdown, panel: panel, drawn: drawn)?.size == drawn)
         #expect(Pill.clickArea(.assistant(.working("Clicking")), panel: panel, drawn: drawn) == nil)
+        // An ending opens the chat on click.
+        #expect(Pill.clickArea(.assistant(.ended(.done, "Done", speaking: true)), panel: panel, drawn: drawn) != nil)
         #expect(Pill.Assist.countdown(target: "Send", remaining: 3) == "“Send” in 3")
     }
 }

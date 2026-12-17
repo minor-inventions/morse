@@ -133,6 +133,20 @@ final class DoCoordinator {
         session.dismiss()
     }
 
+    /// A request's ending is in the pill (being read aloud, or lingering).
+    var showsEnding: Bool {
+        switch shown.phase {
+        case .finished, .failed, .stopped: take.state == .idle
+        default: false
+        }
+    }
+
+    /// The ending gives way at once (a click on it opens the chat).
+    func dismissEnding() {
+        quiet()
+        session.dismiss()
+    }
+
     /// The countdown's Cancel: stops the step it counts down to.
     func cancelCountdown() {
         guard case .confirming = session.phase else { return }

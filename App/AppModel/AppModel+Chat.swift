@@ -9,6 +9,8 @@ extension AppModel {
     /// finishing it, stopping an answer).
     func pillClicked() {
         guard !chatOpen else { return }
+        // A request that just ended: its line gives way to the chat, where it's kept.
+        if doing.showsEnding { doing.dismissEnding() }
         if phase == .idle, !doing.visible, activeAnswer == nil, assistant.isOn { return openChat() }
         handle(.click)
     }
