@@ -145,7 +145,7 @@ public final class LocalLibrary {
 
     /// A Mac still cleaning with Qwen3 1.7B, the model Gemma 4 E2B replaced, downloads E2B
     /// in the background; Qwen3 keeps working until E2B loads, then it's removed. Only while
-    /// cleanup or the assistant uses it. A failed try waits for the next launch, for up to
+    /// cleanup uses it. A failed try waits for the next launch, for up to
     /// `replaceTries` launches (a full disk or a metered connection would fail every time); a
     /// Cancel stops it for good. Local models can still download it either way.
     @discardableResult

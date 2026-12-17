@@ -64,6 +64,19 @@ import Testing
         }
     }
 
+    @Test("The old assistant's debug snapshots go once, and nothing else in Morse's folder")
+    func removesAskDebug() throws {
+        try withDefaults { defaults in
+            try make("Debug/turn-1", file: "picture.jpg")
+            try make("Logs")
+            #expect(Leftovers.removeAskDebug(defaults: defaults, folder: models) == .init(removed: 1, complete: true))
+            #expect(!exists("Debug") && exists("Logs"))
+            try make("Debug")
+            #expect(Leftovers.removeAskDebug(defaults: defaults, folder: models) == .init())
+            #expect(exists("Debug"))
+        }
+    }
+
     @Test("Removes the Fish Audio and Exa keys and the Phonon and LocalVQE models, and nothing else")
     func removesOnlyLeftovers() throws {
         let keys = ProviderTestKeys()

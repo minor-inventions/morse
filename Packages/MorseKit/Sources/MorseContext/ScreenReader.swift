@@ -2,128 +2,16 @@ import AppKit
 import ApplicationServices
 import MorseCore
 
-/// Reads the front window through Accessibility, which Morse already holds for pasting:
-/// no new permission.
-/// One look per assistant question, started when the question starts, held in memory for
-/// that one turn. Never a secure field's value, anywhere in the tree.
+/// Reads apps' windows and controls through Accessibility, which Morse already holds for
+/// pasting: no new permission. Never a secure field's value.
 public enum ScreenReader {
-    /// Roles whose text is the window's content, read from their value.
-    static let textRoles: Set<String> = ["AXStaticText", "AXTextField", "AXTextArea", "AXHeading", "AXLink", "AXCell"]
-    /// Roles that only group others: walked through, not listed.
+    /// Roles that only group others: a click's hit never names what it presses by one of these.
     static let containers: Set<String> = [
         "AXGroup", "AXScrollArea", "AXSplitGroup", "AXLayoutArea", "AXUnknown", "AXList", "AXRow", "AXColumn",
         "AXTable", "AXOutline", "AXWebArea", "AXTabGroup", "AXToolbar",
     ]
 
-    public struct Window: @unchecked Sendable {
-        // @unchecked: private immutable AX handle used only with CFEqual. Every lookup makes its own handle.
-        public let pid: Int32
-        private let element: AXUIElement
-
-        fileprivate init(pid: Int32, element: AXUIElement) {
-            self.pid = pid
-            self.element = element
-        }
-
-        fileprivate func matches(_ candidate: AXUIElement) -> Bool { CFEqual(element, candidate) }
-
-        @MainActor private var currentElement: AXUIElement? {
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-                let current = ScreenReader.focusedWindow(pid: pid), matches(current)
-            else { return nil }
-            return current
-        }
-
-        @MainActor public var isCurrent: Bool { currentElement != nil }
-
-        @MainActor public func isCurrent(at frame: CGRect) -> Bool {
-            guard let current = currentElement else { return false }
-            return ScreenReader.frame(of: current) == frame
-        }
-
-        /// A menu or floating panel may cover the rectangle without changing focus.
-        /// Ask for the window owning the topmost element at the actual event.
-        @MainActor public func owns(_ point: CGPoint) -> Bool {
-            guard let current = currentElement, ScreenReader.frame(of: current)?.contains(point) == true else {
-                return false
-            }
-            let desktop = AXUIElementCreateSystemWide()
-            AXUIElementSetMessagingTimeout(desktop, 0.05)
-            var hit: AXUIElement?
-            guard AXUIElementCopyElementAtPosition(desktop, Float(point.x), Float(point.y), &hit) == .success,
-                let hit
-            else { return false }
-            if matches(hit) { return true }
-            guard let owner = ScreenReader.element(hit, kAXWindowAttribute) else { return false }
-            return matches(owner)
-        }
-    }
-
-    public struct Observation: Sendable {
-        public var screen: Screen
-        public let window: Window
-    }
-
-    /// Walk the front window breadth-first up to the time, element and character limits.
-    /// Run off the main thread. Without Accessibility or a matching window this returns nil.
-    /// Bind the screen to the actual AX handle we walked: looking up the window again when
-    /// speech ends could silently draw marks on a different document.
-    public static func observe(
-        _ front: FrontApp, deadline limit: Duration = Screen.Limits.walk, includeSelection: Bool = false
-    ) -> Observation? {
-        // Never Morse's own windows.
-        guard let pid = front.pid, pid != getpid(), AXIsProcessTrusted() else { return nil }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.05)
-        guard let window = element(app, kAXFocusedWindowAttribute) ?? element(app, kAXMainWindowAttribute) else {
-            return nil
-        }
-        let ends = ContinuousClock.now.advanced(by: limit)
-        var screen = Screen(app: front.name, title: string(window, kAXTitleAttribute), window: frame(of: window))
-        if includeSelection, ContinuousClock.now < ends { screen.selection = selection(in: app, window: window) }
-        var queue = [window]
-        var characters = 0
-        while !queue.isEmpty {
-            guard !Task.isCancelled else { return nil }
-            guard ContinuousClock.now < ends, screen.elements.count < Screen.Limits.elements,
-                characters < Screen.Limits.characters
-            else {
-                screen.cut = true
-                break
-            }
-            let element = queue.removeFirst()
-            // Check before reading any content. Never visit a secure field's children.
-            guard let (role, secure) = kind(of: element) else {
-                screen.cut = true
-                continue
-            }
-            if let label = secure ? Screen.Element.passwordLabel : label(of: element, role: role) {
-                screen.elements.append(
-                    Screen.Element(
-                        id: screen.elements.count + 1, role: String(role.dropFirst(2)), label: label,
-                        frame: frame(of: element) ?? .zero))
-                characters += label.count
-            }
-            if !secure { queue += children(of: element) }
-        }
-        let limited = screen.limited()
-        return Observation(screen: limited, window: Window(pid: pid, element: window))
-    }
-
-    /// The label of a non-secure element, or nil for one that only holds others.
-    private static func label(of element: AXUIElement, role: String) -> String? {
-        let title = string(element, kAXTitleAttribute) ?? ""
-        let description = string(element, kAXDescriptionAttribute) ?? ""
-        let value = textRoles.contains(role) ? string(element, kAXValueAttribute) ?? "" : ""
-        let parts = [title, description, value].filter { !$0.isEmpty }
-        if parts.isEmpty || (containers.contains(role) && value.isEmpty && title.isEmpty) { return nil }
-        // "Save" twice (title and description) is said once.
-        var seen: [String] = []
-        for part in parts where !seen.contains(part) { seen.append(part) }
-        return seen.joined(separator: " — ")
-    }
-
-    /// Where the front window of the app with `pid` is now, for marks to follow it.
+    /// Where the front window of the app with `pid` is now.
     /// One Accessibility read; nil when there's no window or no Accessibility.
     public static func windowFrame(pid: Int32) -> CGRect? {
         focusedWindow(pid: pid).flatMap { frame(of: $0) }

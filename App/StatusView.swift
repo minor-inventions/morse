@@ -18,10 +18,13 @@ struct StatusView: View {
     @State private var fixing: RecentDictations.Entry?
     @FocusState private var focused: Bool
 
-    /// Enough to find what you just said. History and Assistant show the last week.
+    /// Enough to find what you just said. History shows the last week.
     static let shown = 6
 
-    private var entries: [RecentDictations.Entry] { Array(model.recent.entries.prefix(Self.shown)) }
+    /// Dictations only: an earlier Morse's Ask kept questions and answers in the same history.
+    private var entries: [RecentDictations.Entry] {
+        Array(model.recent.entries.lazy.filter { $0.answer == nil }.prefix(Self.shown))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

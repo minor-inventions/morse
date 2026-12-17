@@ -1,7 +1,7 @@
 import MorseContext
 
-/// One privacy decision shared by the recording, any early question and the
-/// released job. Leaving a password field or switching routes can't undo it.
+/// One privacy decision shared by the recording and the released job. Leaving a password
+/// field can't undo it.
 @MainActor
 public final class TakePrivacy {
     public let front: FrontApp?
@@ -9,12 +9,10 @@ public final class TakePrivacy {
     public private(set) var secureInput = false
     public var secret: Bool { passwordField || secureInput }
     public private(set) var pastePID: Int32?
-    public private(set) var privateScreen: Bool
 
     public init(front: FrontApp?) {
         self.front = front
         pastePID = front?.pid
-        privateScreen = ScreenPrivacy.verdict(front: front, secureInput: false, passwordField: false) == .privateScreen
     }
 
     public func check(current: FrontApp?, passwordField: Bool, secureInput: (FrontApp?) -> Bool) -> Bool {
@@ -24,11 +22,6 @@ public final class TakePrivacy {
         }
         // Returning to the original app can't authorize a password spoken elsewhere.
         if secret, current?.pid != front?.pid { pastePID = nil }
-        // An unlocked password manager rules out Ask even without a secure field.
-        privateScreen =
-            privateScreen
-            || ScreenPrivacy.verdict(front: current, secureInput: self.secureInput, passwordField: self.passwordField)
-                == .privateScreen
         return secret
     }
 }
@@ -46,8 +39,6 @@ public struct TakeQueue<Job> {
     public private(set) var recording: Int?
     public private(set) var processing: Int?
     public var isEmpty: Bool { recording == nil && released == nil }
-    /// A question is prepared (a screen read, an early answer) only while it records.
-    public var canPrepareQuestion: Bool { recording != nil }
 
     public init() {}
 

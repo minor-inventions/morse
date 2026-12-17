@@ -1,10 +1,7 @@
 import CoreGraphics
-import MorseContext
-import MorseCore
-import MorseLocator
 
-/// A mark checked against what Morse saw and turned into a place on screen. Never somewhere
-/// the `Locator` wasn't sure of, an element with no size, or anywhere near a password field.
+/// A mark checked against what Morse saw and turned into a place on screen. Never an element
+/// with no size, outside its window, or anywhere near a password field.
 public struct Placed: Sendable, Equatable {
     public var kind: Mark.Kind
     /// What the mark is drawn around: global points, top-left origin of the main display,
@@ -23,20 +20,14 @@ public struct Placed: Sendable, Equatable {
     }
 }
 
-/// Where marks may go for one turn: the elements, picture and text of the screen the
-/// model saw, and the locator that finds what each mark names.
+/// Where marks may go: inside the window they belong to, away from password fields, and
+/// with arrows and labels clear of what's beside their target. Global points, top-left
+/// origin of the main display, as Accessibility gives them.
 public struct Placement: Sendable {
     /// What a mark becomes.
     public enum Result: Sendable, Equatable {
         case draw(Placed)
         case clear
-    }
-
-    /// One mark's trip through the locator and the checks, for the debug snapshot.
-    public struct Trace: Sendable, Equatable {
-        public var mark: Mark
-        public var located: Locator.Result
-        public var result: Result?
     }
 
     /// How close a mark may come to a password field: the room a ring, pointer or label
@@ -45,48 +36,33 @@ public struct Placement: Sendable {
     /// How far around a target to look for things an arrow mustn't cover.
     static let nearby: CGFloat = 160
 
-    public let scene: Scene
-    public let locator: Locator
-    /// Every password field's frame, from the same look.
+    /// The window the marks belong to; nil or empty when unknown.
+    public let window: CGRect?
+    /// Every password field's frame on screen.
     let secrets: [CGRect]
+    /// What else is on screen: controls and lines of text.
+    let others: [CGRect]
 
-    public init(scene: Scene, locator: Locator = .standard) {
-        self.scene = scene
-        self.locator = locator
-        secrets = scene.screen.elements.filter(\.isPasswordField).map(\.frame).filter { !$0.isEmpty }
+    public init(window: CGRect?, secrets: [CGRect] = [], others: [CGRect] = []) {
+        self.window = window
+        self.secrets = secrets.filter { !$0.isEmpty }
+        self.others = others
     }
 
-    /// Without text read off the picture: Accessibility and spots only.
-    public init(screen: Screen, locator: Locator = .standard) {
-        self.init(scene: Scene(screen: screen), locator: locator)
-    }
-
-    /// The mark's place, or nil when it mustn't be drawn.
-    public func place(_ mark: Mark) async -> Result? {
-        await trace(mark).result
-    }
-
-    /// The mark's place, and how it was found.
-    public func trace(_ mark: Mark) async -> Trace {
-        if mark.kind == .clear { return Trace(mark: mark, located: .init(), result: .clear) }
-        guard let target = mark.target else { return Trace(mark: mark, located: .init(), result: nil) }
+    /// `mark` drawn on `rect`, what its target was found at; nil when it mustn't be drawn.
+    public func place(_ mark: Mark, on rect: CGRect?) -> Result? {
+        if mark.kind == .clear { return .clear }
         // A spot has no edges to hug: only marks that point.
-        if case .pixel = target, ![.point, .circle, .arrow, .label].contains(mark.kind) {
-            return Trace(mark: mark, located: .init(), result: nil)
-        }
-        let located = await locator.locate(target.reference, in: scene)
-        guard let found = located.found, let rect = check(found.rect) else {
-            return Trace(mark: mark, located: located, result: nil)
-        }
-        return Trace(
-            mark: mark, located: located, result: .draw(Placed(mark.kind, rect, text: mark.text, avoid: avoid(rect))))
+        if case .pixel = mark.target, ![.point, .circle, .arrow, .label].contains(mark.kind) { return nil }
+        guard let rect, let checked = check(rect) else { return nil }
+        return .draw(Placed(mark.kind, checked, text: mark.text, avoid: avoid(checked)))
     }
 
     /// A rect a mark may be drawn on: sized, in the window, clear of passwords.
     func check(_ found: CGRect) -> CGRect? {
         let rect = found.standardized
         guard rect.width >= 1, rect.height >= 1, rect.origin.x.isFinite, rect.origin.y.isFinite else { return nil }
-        if let window = scene.screen.window, !window.isEmpty {
+        if let window, !window.isEmpty {
             guard window.intersects(rect) else { return nil }
         }
         let reach = rect.insetBy(dx: -Self.keepAway, dy: -Self.keepAway)
@@ -98,8 +74,7 @@ public struct Placement: Sendable {
     /// what holds it or what it holds.
     func avoid(_ rect: CGRect) -> [CGRect] {
         let area = rect.insetBy(dx: -Self.nearby, dy: -Self.nearby)
-        let frames = scene.screen.elements.map { $0.frame.standardized } + scene.lines.map(\.rect)
-        return frames.filter { frame in
+        return others.map(\.standardized).filter { frame in
             frame.width >= 1 && frame.height >= 1 && area.intersects(frame) && !frame.contains(rect)
                 && !rect.contains(frame) && !Self.samePlace(frame, rect)
         }

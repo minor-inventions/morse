@@ -2,10 +2,10 @@ import Foundation
 
 extension HTTP {
     /// Posts `body` asking for a streamed reply and yields the reply's text as it arrives,
-    /// for the assistant, which speaks each sentence as soon as it's whole. Unlike
-    /// cleanup's `postStreaming`, a long answer is fine and half an answer is still worth
-    /// saying, so text is passed on at once and a reply cut off after some of it throws
-    /// `.cutOff` only at the end. Never logs bodies: they hold the question and the screen.
+    /// for Do it's planner, which acts on each command line as soon as it's whole. Unlike
+    /// cleanup's `postStreaming`, text is passed on at once, and a reply cut off after some
+    /// of it throws `.cutOff` only at the end. Never logs bodies: they hold the request and
+    /// the screen.
     ///
     /// `event` reads each server-sent event's JSON; `whole` reads a reply sent all at once
     /// (some local servers ignore `stream`). Cancelling the task reading the stream cancels

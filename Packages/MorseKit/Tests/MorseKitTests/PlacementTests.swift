@@ -1,128 +1,61 @@
-import AppKit
 import CoreGraphics
-import MorseContext
 import Testing
 
-@testable import MorseCore
-@testable import MorseLocator
 @testable import MorseOverlay
 
-/// Marks are only drawn on what Morse actually showed the model, and never near a password.
+/// Marks are drawn only on a real place in their window, and never near a password.
 @Suite struct PlacementTests {
     static let window = CGRect(x: 100, y: 80, width: 800, height: 600)
+    static let share = CGRect(x: 700, y: 100, width: 60, height: 24)
+    static let password = CGRect(x: 300, y: 400, width: 200, height: 24)
+    static let signIn = CGRect(x: 300, y: 440, width: 80, height: 24)
+    static let placement = Placement(window: window, secrets: [password])
 
-    static func screen(picture: Data? = nil) -> Screen {
-        Screen(
-            app: "Pages", window: window,
-            elements: [
-                Screen.Element(
-                    id: 1, role: "Button", label: "Share", frame: CGRect(x: 700, y: 100, width: 60, height: 24)),
-                Screen.Element(id: 2, role: "Button", label: "Hidden", frame: .zero),
-                Screen.Element(
-                    id: 3, role: "StaticText", label: "Elsewhere", frame: CGRect(x: 2000, y: 900, width: 50, height: 20)
-                ),
-                Screen.Element(
-                    id: 4, role: "SecureTextField", label: "(password field)",
-                    frame: CGRect(x: 300, y: 400, width: 200, height: 24)),
-                Screen.Element(
-                    id: 5, role: "Button", label: "Sign in", frame: CGRect(x: 300, y: 440, width: 80, height: 24)),
-                Screen.Element(
-                    id: 6, role: "StaticText", label: "Total", frame: CGRect(x: 120, y: 600, width: 90, height: 18)),
-            ], picture: picture)
-    }
-
-    /// A blank JPEG `width` × `height` pixels.
-    static func jpeg(width: Int, height: Int) -> Data {
-        let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-        context.setFillColor(gray: 1, alpha: 1)
-        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        return NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .jpeg, properties: [:])!
-    }
-
-    @Test("An element Morse showed is drawn where Accessibility said it is")
-    func element() async {
-        let placement = Placement(screen: Self.screen())
-        #expect(
-            await placement.place(Mark(.circle, .element(1)))
-                == .draw(Placed(.circle, CGRect(x: 700, y: 100, width: 60, height: 24))))
-        guard case .draw(let label) = await placement.place(Mark(.label, .element(6), text: "Here")) else {
+    @Test("A place in the window is drawn on as it is; clear clears")
+    func drawn() {
+        #expect(Self.placement.place(Mark(.circle, .element(1)), on: Self.share) == .draw(Placed(.circle, Self.share)))
+        guard case .draw(let label) = Self.placement.place(Mark(.label, .element(6), text: "Here"), on: Self.share)
+        else {
             Issue.record("label not drawn")
             return
         }
-        #expect(label.rect == CGRect(x: 120, y: 600, width: 90, height: 18) && label.text == "Here")
-        #expect(await placement.place(Mark(.clear)) == .clear)
-    }
-
-    @Test("A thing named the way it shows on screen is found and drawn on its real frame")
-    func described() async {
-        let placement = Placement(screen: Self.screen())
-        #expect(
-            await placement.place(Mark(.circle, .described("Share button", element: nil)))
-                == .draw(Placed(.circle, CGRect(x: 700, y: 100, width: 60, height: 24))))
-        #expect(await placement.place(Mark(.circle, .described("Print button", element: nil))) == nil)
+        #expect(label.text == "Here")
+        #expect(Self.placement.place(Mark(.clear), on: nil) == .clear)
     }
 
     @Test(
-        "Numbers Morse didn't show, elements with no size, or outside the window draw nothing",
-        arguments: [0, 2, 3, 7, 300, Int.max])
-    func outOfRange(_ id: Int) async {
-        #expect(await Placement(screen: Self.screen()).place(Mark(.point, .element(id))) == nil)
+        "Nothing found, no size, outside the window or not a number draws nothing",
+        arguments: [
+            nil, CGRect.zero, CGRect(x: 2000, y: 900, width: 50, height: 20),
+            CGRect(x: CGFloat.infinity, y: 0, width: 10, height: 10),
+        ])
+    func nothing(_ rect: CGRect?) {
+        #expect(Self.placement.place(Mark(.point, .element(1)), on: rect) == nil)
     }
 
-    @Test(
-        "A secure role or a redacted label excludes a field and protects the area around it",
-        arguments: [("SecureTextField", "Account"), ("TextField", "(password field)")])
-    func passwords(role: String, label: String) async throws {
-        var screen = Self.screen()
-        let index = try #require(screen.elements.firstIndex { $0.id == 4 })
-        screen.elements[index].role = role
-        screen.elements[index].label = label
-        let placement = Placement(screen: screen)
-        #expect(!NumberedPicture.elements(of: screen).contains { $0.id == 4 })
-        #expect(!placement.scene.elements.contains { $0.id == 4 })
-        #expect(await placement.place(Mark(.circle, .element(4))) == nil)
-        #expect(await placement.place(Mark(.point, .element(5))) == nil)  // 16 pt under the password field
-        #expect(await placement.place(Mark(.point, .described("Sign in", element: nil))) == nil)
-        #expect(await placement.place(Mark(.circle, .described(label, element: nil))) == nil)
-        #expect(await placement.place(Mark(.point, .pixel(x: 1, y: 1))) == nil)  // no picture anyway
+    @Test("A password field and the room around it are never drawn on")
+    func passwords() {
+        #expect(Self.placement.place(Mark(.circle, .element(4)), on: Self.password) == nil)
+        #expect(Self.placement.place(Mark(.point, .element(5)), on: Self.signIn) == nil)  // 16 pt under it
     }
 
-    @Test("v2's pixel spots snap to the thing under them, or draw nothing")
-    func pixels() async {
-        let picture = Self.jpeg(width: 1600, height: 1200)  // 2 px per point of the 800 × 600 window
-        let placement = Placement(screen: Self.screen(picture: picture))
-        // On the Share button (points 700–760, 100–124): its frame, not a spot.
-        #expect(
-            await placement.place(Mark(.point, .pixel(x: 1250, y: 60)))
-                == .draw(Placed(.point, CGRect(x: 700, y: 100, width: 60, height: 24))))
-        // On nothing, outside the picture: nothing.
-        #expect(await placement.place(Mark(.point, .pixel(x: 400, y: 300))) == nil)
-        #expect(await placement.place(Mark(.point, .pixel(x: 1600, y: 10))) == nil)
-        // A highlight or underline needs edges the brain named.
-        #expect(await placement.place(Mark(.highlight, .pixel(x: 1250, y: 60))) == nil)
-        // On the button under the password field: no.
-        #expect(await placement.place(Mark(.circle, .pixel(x: 480, y: 744))) == nil)
-        // The brain is no longer told the picture's size: it shouldn't count pixels.
-        #expect(!Self.screen(picture: picture).described.contains("pixels"))
+    @Test("A spot only takes marks that point; a highlight or underline needs edges")
+    func spots() {
+        let spot = Mark(.point, .pixel(x: 1250, y: 60))
+        #expect(Self.placement.place(spot, on: Self.share) == .draw(Placed(.point, Self.share)))
+        #expect(Self.placement.place(Mark(.highlight, .pixel(x: 1250, y: 60)), on: Self.share) == nil)
     }
 
     @Test("Arrows and labels are told what's beside the target, not what holds it")
-    func avoid() async {
-        var screen = Self.screen()
-        screen.elements.append(
-            Screen.Element(
-                id: 7, role: "StaticText", label: "Share with", frame: CGRect(x: 620, y: 100, width: 70, height: 24)))
-        screen.elements.append(
-            Screen.Element(id: 8, role: "Toolbar", label: "Tools", frame: CGRect(x: 100, y: 90, width: 800, height: 44))
-        )
-        let result = await Placement(screen: screen).place(Mark(.arrow, .element(1), text: "here"))
-        guard case .draw(let placed) = result else {
+    func avoid() {
+        let beside = CGRect(x: 620, y: 100, width: 70, height: 24)
+        let toolbar = CGRect(x: 100, y: 90, width: 800, height: 44)
+        let placement = Placement(window: Self.window, others: [Self.share, beside, toolbar])
+        guard case .draw(let placed) = placement.place(Mark(.arrow, .element(1), text: "here"), on: Self.share) else {
             Issue.record("not drawn")
             return
         }
-        #expect(placed.avoid == [CGRect(x: 620, y: 100, width: 70, height: 24)])
+        #expect(placed.avoid == [beside])
     }
 
     @Test("A mark follows its window if it moved, and is dropped if it changed size or went away")

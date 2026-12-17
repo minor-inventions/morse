@@ -13,7 +13,6 @@ struct ProviderModelMenu<Content: View>: View {
 
     var body: some View {
         Menu {
-            Text("Switching ends the current conversation")
             ForEach(items, id: \.self) { item in
                 Section(settings.title(item)) {
                     ForEach(settings.options(item, for: .assistant), id: \.id) { choice in

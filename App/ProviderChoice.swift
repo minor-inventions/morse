@@ -1,10 +1,9 @@
-import MorseAgent
 import MorseCore
 import MorseModels
 import MorseSpeech
 import SwiftUI
 
-/// The preview and the final confirmation use the same model and permissions as the next question.
+/// The preview and the final confirmation use the same model and permissions as the next request.
 struct SelectionReview: Equatable {
     let choice: ProviderChoice
     let previous: ProviderChoice
@@ -29,16 +28,9 @@ struct SelectionReview: Equatable {
                 lines.append(model.access(for: selected))
                 switch selected.connection {
                 case .openAI, .anthropic: lines.append("Usage is billed to this API key.")
-                case .chatGPT: lines.append("Answers use this account’s plan or credits.")
+                case .chatGPT: lines.append("Requests use this account’s plan or credits.")
                 case .local, .onDevice: break
                 }
-                if !assistant.isOn {
-                    lines += model.activationNotes
-                } else {
-                    lines.append("This ends the current conversation.")
-                }
-            } else if assistant.selection != selected {
-                lines.append("Changing the model ends the current conversation.")
             }
         case .cleanup(let provider, _, let address):
             if !model.cleanup.enabled || model.cleanup.provider != provider || model.cleanup.address != address {
@@ -60,20 +52,13 @@ struct SelectionReview: Equatable {
 }
 
 extension AppModel {
-    var activationNotes: [String] {
-        var notes: [String] = []
-        let keys = Set([askKeys.holdKey?.label, askKeys.tapKey?.label].compactMap { $0 })
-        if !keys.isEmpty { notes.append("Morse will listen for \(keys.sorted().joined(separator: " and ")).") }
-        return notes
-    }
-
+    /// What Do it sends to `choice`, for the review before it's used.
     func access(for choice: ModelSelection) -> String {
-        if choice.connection == .onDevice {
-            return "Your questions and recent conversation stay on this Mac. The model cannot see your screen."
+        switch choice.connection {
+        case .chatGPT, .openAI, .anthropic:
+            "While a request runs, sends what you asked, a picture of the screen and the app’s controls."
+        case .local, .onDevice: "Doing things on your Mac needs ChatGPT, OpenAI or Anthropic."
         }
-        if case .local = choice.connection { return "Your question and window context stay on this Mac." }
-        let window = assistant.seesPictures ? "window text and a window picture" : "window text. Pictures stay off"
-        return "Sends your question, recent conversation and \(window)."
     }
 
     func current(_ task: ProviderTask) -> ProviderChoice {
@@ -94,7 +79,7 @@ extension AppModel {
         case .voice(let voice):
             if assistant.localVoice != voice {
                 assistant.localVoice = voice
-                if assistant.isOn { useAssistant() }
+                loadVoice()
             }
         case .off(.assistant): assistant.pause()
         case .off(.cleanup): cleanup.enabled = false

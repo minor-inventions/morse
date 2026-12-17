@@ -156,7 +156,7 @@ import Testing
         #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
     }
 
-    @Test("Both text jobs share a single verified download. A download alone leaves preferences alone")
+    @Test("The text model is one verified download. A download alone leaves preferences alone")
     func downloads() async throws {
         let fixture = ProviderFixture()
         let settings = fixture.providers
@@ -166,7 +166,7 @@ import Testing
             progress(0.2)
         }
         let list = settings.recommended(from: .onDevice, appleAvailable: false)
-        #expect(list.compactMap(\.asset) == [.speech(.clean), .text(.downloaded), .text(.downloaded), .voice(.kokoro)])
+        #expect(list.compactMap(\.asset) == [.speech(.clean), .text(.downloaded), .voice(.kokoro)])
         #expect(LocalAsset.text(.downloaded).bytes == 3_582_866_859)
         #expect(LocalAsset.text(.apple).bytes == 0)
         #expect(ProviderChoice.speech(.ultra).asset == ProviderChoice.speech(.multilingual).asset)

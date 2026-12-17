@@ -1,7 +1,5 @@
 import Testing
 
-@testable import MorseAgent
-@testable import MorseLocator
 @testable import MorseOverlay
 
 /// The drawing protocol as the model writes it.
@@ -100,92 +98,6 @@ import Testing
     }
 }
 
-@Suite struct MarkedSentencesTests {
-    private func run(_ chunks: [String]) -> [MarkedSentences.Sentence] {
-        var cutter = MarkedSentences()
-        return chunks.flatMap { cutter.add($0) } + cutter.finish()
-    }
-
-    @Test("Each mark goes with the sentence of the words after it")
-    func perSentence() {
-        let sentences = run([
-            "Settings is in the top right. [[circle 4]]Click the gear. Then ",
-            "choose [[arrow 9 \"Export\"]]Export as PDF.",
-        ])
-        #expect(
-            sentences == [
-                .init("Settings is in the top right."),
-                .init("Click the gear.", marks: [Mark(.circle, .element(4))]),
-                .init("Then choose Export as PDF.", marks: [Mark(.arrow, .element(9), text: "Export")]),
-            ])
-    }
-
-    @Test("A mark right after a full stop belongs to the next sentence, not the one that ended")
-    func afterFullStop() {
-        let sentences = run(["It's open.[[point 2]] The button ", "is blue."])
-        #expect(sentences.map(\.marks) == [[], [Mark(.point, .element(2))]])
-    }
-
-    @Test("Markup never reaches the voice, however the stream is cut")
-    func neverSpoken() {
-        let answer =
-            #"Open the File menu [[circle 3]]. Then [[arrow 12 "then Export"]]pick Export, and [[highlight 18]]this row. [[clear]]Done."#
-        for size in 1...12 {
-            var chunks: [String] = []
-            var rest = Substring(answer)
-            while !rest.isEmpty {
-                chunks.append(String(rest.prefix(size)))
-                rest = rest.dropFirst(size)
-            }
-            let sentences = run(chunks)
-            #expect(sentences.allSatisfy { !$0.text.contains("[") && !$0.text.contains("]") }, "chunks of \(size)")
-            #expect(sentences.map(\.text) == ["Open the File menu.", "Then pick Export, and this row.", "Done."])
-            #expect(sentences.flatMap(\.marks).count == 4)
-        }
-    }
-
-    @Test("Marks after the last word come out on their own, to be drawn at once")
-    func trailing() {
-        #expect(
-            run(["That's it. [[circle 2]]"]) == [.init("That's it."), .init("", marks: [Mark(.circle, .element(2))])])
-        #expect(run(["That's it [[circle 2]]"]) == [.init("That's it", marks: [Mark(.circle, .element(2))])])
-        #expect(run(["[[clear]]"]) == [.init("", marks: [Mark(.clear)])])
-    }
-}
-
-/// Code blocks are never spoken, saved or carried into a follow-up.
-@Suite struct CodeFenceTests {
-    private func spoken(_ chunks: [String]) -> [String] {
-        var cutter = MarkedSentences()
-        return (chunks.flatMap { cutter.add($0) } + cutter.finish()).map(\.text).filter { !$0.isEmpty }
-    }
-
-    @Test("A code block goes, with its language word, however the stream cuts its fences")
-    func splitFences() {
-        let answer = "Run this:\n```swift\nlet x = 1\n```\nThat sets x."
-        for size in 1...8 {
-            var chunks: [String] = []
-            var rest = Substring(answer)
-            while !rest.isEmpty {
-                chunks.append(String(rest.prefix(size)))
-                rest = rest.dropFirst(size)
-            }
-            #expect(spoken(chunks) == ["Run this:", "That sets x."], "chunks of \(size)")
-        }
-    }
-
-    @Test("A block still open when the answer ends is dropped")
-    func unclosed() {
-        #expect(spoken(["Here it is. ```html\n<svg>", "<rect/>"]) == ["Here it is."])
-    }
-
-    @Test("Inline code and a lone backtick stay")
-    func inline() {
-        #expect(spoken(["Use `git pull` first, then ``push``."]) == ["Use `git pull` first, then ``push``."])
-        #expect(spoken(["It ends with `"]) == ["It ends with `"])
-    }
-}
-
 /// Marks name things the way they show on screen.
 @Suite struct DescribedMarkTests {
     @Test(
@@ -225,7 +137,7 @@ import Testing
         #expect(Mark(parsing: body) == nil)
     }
 
-    @Test("A description is cut to a sane length, and turns into a reference for the locator")
+    @Test("A description is cut to a sane length")
     func reference() {
         let long = String(repeating: "word ", count: 60)
         let mark = Mark(parsing: "circle \"\(long)\"")
@@ -234,6 +146,5 @@ import Testing
             return
         }
         #expect(text.count == Mark.longestDescription)
-        #expect(Mark.Target.described("Export", element: 3).reference == Reference("Export", element: 3))
     }
 }

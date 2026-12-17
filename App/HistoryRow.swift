@@ -1,13 +1,6 @@
 import MorseCore
 import SwiftUI
 
-extension RecentDictations.Entry {
-    var copyLabel: String {
-        if answer == nil { return "Copy dictation" }
-        return hasCopyableAnswer ? "Copy answer" : "Copy question"
-    }
-}
-
 /// One dictation: when, what you said, and where it went.
 struct HistoryRow: View {
     let entry: RecentDictations.Entry
@@ -15,19 +8,13 @@ struct HistoryRow: View {
     let keyboardFocus: Bool
     let copied: Bool
     let copy: () -> Void
-    let copyQuestion: () -> Void
 
     @State private var hovered = false
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x4) {
-            if let answer = entry.answer {
-                transcript(entry.text, style: Look.readingMedium)
-                transcript(answer)
-            } else {
-                transcript(entry.text)
-            }
+            transcript(entry.text)
             meta
         }
         .padding(.horizontal, Look.Space.x12)
@@ -46,8 +33,7 @@ struct HistoryRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityActions {
-            Button(entry.copyLabel, action: copy)
-            if entry.hasCopyableAnswer { Button("Copy question", action: copyQuestion) }
+            Button("Copy dictation", action: copy)
         }
     }
 
@@ -64,9 +50,9 @@ struct HistoryRow: View {
                 .font(Look.callout, tabular: true).fixedSize()
             Spacer(minLength: 0)
             Button(action: copy) {
-                actionLabel(copied ? "Copied" : entry.copyLabel, symbol: copied ? "checkmark" : "doc.on.doc")
+                actionLabel(copied ? "Copied" : "Copy dictation", symbol: copied ? "checkmark" : "doc.on.doc")
             }
-            .help(entry.copyLabel + " (⌘C)")
+            .help("Copy dictation (⌘C)")
             .keyboardShortcut(selected && keyboardFocus ? KeyboardShortcut("c", modifiers: .command) : nil)
             .opacity(selected || hovered || copied ? 1 : 0)
             .disabled(!selected && !hovered)

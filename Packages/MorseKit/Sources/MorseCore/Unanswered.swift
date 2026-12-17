@@ -1,10 +1,8 @@
 import Foundation
 
-/// Why a take ended with nothing pasted and nothing asked, for the log: a reason and
+/// Why a take ended with nothing pasted, for the log: a reason and
 /// levels, never what was said.
 public enum Unanswered: String, Sendable {
-    /// `DictationEnd` heard nothing loud within `firstWordWithin`.
-    case nothingSaid = "nothing said"
     /// Too short, or too quiet all through, to transcribe.
     case silence = "too quiet to transcribe"
     /// Transcribed, but no words came out.
@@ -12,11 +10,9 @@ public enum Unanswered: String, Sendable {
     /// The mic sent exact zeros: muted, or a device that stopped without saying so.
     case micSilent = "the mic sent digital silence"
 
-    /// The reason for a skipped take: digital silence wins, then nothing
-    /// said within the wait, then what the pipeline said.
-    public static func reason(silence: Bool, levels: TakeLevels?, nothingSaid: Bool) -> Unanswered {
+    /// The reason for a skipped take: digital silence wins, then what the pipeline said.
+    public static func reason(silence: Bool, levels: TakeLevels?) -> Unanswered {
         if levels?.digitalSilence == true { return .micSilent }
-        if nothingSaid { return .nothingSaid }
         return silence ? .silence : .noWords
     }
 }

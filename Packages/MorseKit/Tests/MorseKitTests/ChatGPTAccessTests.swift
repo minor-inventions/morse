@@ -76,9 +76,7 @@ import Testing
         #expect(!restored.isOn && restored.selection == nil)
         settings.cloud = .openAI
         #expect(legacyBrain() == .cloud)
-        #expect(
-            try test.reopen().assistant.makeAssistant()
-                is OpenAICompatibleAssistant)
+        #expect(try test.reopen().assistant.makePlanner() is ResponsesPlanner)
     }
 
     @Test("A confirmed denial stops plan requests even after restart", arguments: [true, false])
@@ -104,13 +102,13 @@ import Testing
                 try await settings.providers.models(for: connection)
             }
         } else {
-            let assistant = try settings.makeAssistant()
+            let planner = try settings.makePlanner()
             await #expect(throws: AssistantError.notSetUp(ChatGPTError.permission.localizedDescription)) {
-                for try await _ in assistant.answer(Question(text: "Ask")) {}
+                for try await _ in planner.plan(PlannerTurn(instructions: "Plan.", text: "Open Mail", frame: nil)) {}
             }
         }
         #expect(!settings.isOn && settings.selection == nil)
-        #expect(settings.accountIssue == .permission)
+        #expect(settings.chatGPTAccount.map { [.needsPermission, .denied].contains($0.status) } == true)
         let restored = test.reopen(http: http).assistant
         #expect(!restored.isOn && restored.chatGPTID == account.id)
         await #expect(throws: ChatGPTError.permission) {

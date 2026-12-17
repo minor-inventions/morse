@@ -52,7 +52,8 @@ public enum ProviderChoice: Equatable, Sendable {
 extension ProviderItem {
     public func supports(_ task: ProviderTask) -> Bool {
         switch self {
-        case .onDevice: true
+        // Do it can't plan with a model on this Mac.
+        case .onDevice: task != .assistant
         case .api(.openAI), .api(.anthropic), .chatGPT: task == .cleanup || task == .assistant
         case .api: task == .cleanup
         case .local: task == .assistant
@@ -96,7 +97,8 @@ extension ProviderSettings {
         let plans = items.filter { $0.cloud == .chatGPT && profile($0)?.status == .ready }
         let remaining = items.filter { !plans.contains($0) && $0 != .onDevice }
         let ready = remaining.filter { $0.cloud != .chatGPT && !options($0, for: task).isEmpty && problem($0) == nil }
-        let available = localReady ? [.onDevice] + ready : ready + [.onDevice]
+        let local: [ProviderItem] = items.contains(.onDevice) ? [.onDevice] : []
+        let available = localReady ? local + ready : ready + local
         return plans + available + remaining.filter { !ready.contains($0) }
     }
 
@@ -173,8 +175,7 @@ extension ProviderSettings {
         if item == .onDevice {
             switch task {
             case .speech: return SpeechModel.all.map(ProviderChoice.speech)
-            case .assistant:
-                return [.assistant(.init(connection: .onDevice, modelID: LocalTextModel.downloaded.rawValue))]
+            case .assistant: return []
             case .cleanup:
                 return LocalTextModel.appleAvailable
                     ? [.localCleanup(.apple), .localCleanup(.downloaded)] : [.localCleanup(.downloaded)]
@@ -206,8 +207,7 @@ extension ProviderSettings {
     ) -> [ProviderChoice] {
         if item == .onDevice {
             return [
-                .speech(.standard), .localCleanup(appleAvailable ? .apple : .downloaded),
-                .assistant(.init(connection: .onDevice, modelID: LocalTextModel.downloaded.rawValue)), .voice(.kokoro),
+                .speech(.standard), .localCleanup(appleAvailable ? .apple : .downloaded), .voice(.kokoro),
             ]
         }
         // A successful API catalog constrains recommendations. An explicit

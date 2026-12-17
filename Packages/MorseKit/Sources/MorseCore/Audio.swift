@@ -31,28 +31,6 @@ public enum Audio {
     /// the way through is returned as is, for the pipeline to judge (a blocked
     /// mic, or nobody talking).
     public static func trimmingQuietEnd(_ samples: [Float]) -> [Float] {
-        trimmingQuietEnd(samples, keepingThrough: 0)
-    }
-
-    /// `trimmingQuietEnd`, for a spoken question: a short, soft last word after a hesitation
-    /// ("… today") can be lost in the clip-relative 100 ms check, so speech is also found
-    /// 20 ms at a time against `silence`, from the end, and kept with its second of room.
-    public static func trimmingQuietQuestionEnd(_ samples: [Float]) -> [Float] {
-        trimmingQuietEnd(samples, keepingThrough: lastSound(in: samples) ?? 0)
-    }
-
-    /// The end of the last 20 ms at or above `silence`, or nil if there's none.
-    public static func lastSound(in samples: [Float]) -> Int? {
-        let frame = sampleRate / 50
-        guard !samples.isEmpty else { return nil }
-        for start in stride(from: (samples.count - 1) / frame * frame, through: 0, by: -frame) {
-            let end = min(start + frame, samples.count)
-            if loudness(Array(samples[start..<end])) >= silence { return end }
-        }
-        return nil
-    }
-
-    private static func trimmingQuietEnd(_ samples: [Float], keepingThrough sampleEnd: Int) -> [Float] {
         let frame = sampleRate / 10
         let levels = stride(from: 0, to: samples.count, by: frame).map { start in
             loudness(Array(samples[start..<min(samples.count, start + frame)]))
@@ -60,8 +38,7 @@ public enum Audio {
         guard let loudest = levels.max(), loudest >= silence else { return samples }
         let sound = min(quiet, max(silence, loudest * 0.05))
         guard let last = levels.lastIndex(where: { $0 >= sound }) else { return samples }
-        let speechEnd = max((last + 1) * frame, min(sampleEnd, samples.count))
-        return Array(samples[..<min(samples.count, speechEnd + sampleRate)])
+        return Array(samples[..<min(samples.count, (last + 1) * frame + sampleRate)])
     }
 
     /// How long the user spoke: the clip without the quiet before the first sound and after
