@@ -12,8 +12,8 @@ import Testing
         let settings = fixture.providers
         #expect(
             settings.recommended(from: .onDevice, appleAvailable: false) == [
-                .speech(.clean), .localCleanup(.qwen),
-                .assistant(.init(connection: .onDevice, modelID: LocalTextModel.qwen.rawValue)), .voice(.kokoro),
+                .speech(.clean), .localCleanup(.downloaded),
+                .assistant(.init(connection: .onDevice, modelID: LocalTextModel.downloaded.rawValue)), .voice(.kokoro),
             ])
         #expect(settings.recommended(from: .onDevice, appleAvailable: true)[1] == .localCleanup(.apple))
         #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
@@ -117,8 +117,8 @@ import Testing
         let fixture = ProviderFixture()
         fixture.defaults.set("onDevice", forKey: "assistantBrain")
         let settings = fixture.providers
-        settings.cleanup.use(.onDevice, model: LocalTextModel.qwen.rawValue)
-        #expect(settings.problem(for: .cleanup) == "Download Qwen3 1.7B")
+        settings.cleanup.use(.onDevice, model: LocalTextModel.downloaded.rawValue)
+        #expect(settings.problem(for: .cleanup) == "Download Gemma 4 E2B")
         #expect(settings.problem(for: .assistant) != nil)
         #expect(settings.problem(for: .voice) == nil)
         #expect(settings.problem(for: .speech) == nil)

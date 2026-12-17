@@ -235,7 +235,8 @@ final class AppModel {
     var followUp: Task<Void, Never>?
 
     init() {
-        let text = DownloadedText()
+        let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
+        let text = DownloadedText.app(removesReplaced: !testing)
         library = LocalLibrary(text: text)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
@@ -289,6 +290,10 @@ final class AppModel {
             status = "Ready. \(howTo)"
             checkKeyAccess()
             useAssistant()
+            // Snapshot and live-test runs leave the Mac's models as they found them.
+            if !AppDefaults.snapshotting, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" {
+                library.replaceDownloadedText(inUse: providers.usesDownloadedText, defaults: AppDefaults.shared)
+            }
         } else {
             fail(speechModels.failedCheck ? .modelDidntMatch : .modelFailed, detail: speechModels.failure)
         }

@@ -15,12 +15,22 @@ public protocol LocalTextEngine: Sendable {
 
 public enum LocalTextModel: String, CaseIterable, Sendable {
     case apple = "apple-intelligence"
-    case qwen = "qwen3-1.7b-4bit"
+    /// Gemma 4 E2B, which Morse downloads (`DownloadedText`).
+    case downloaded = "gemma-4-e2b-it-4bit"
+
+    /// Settings saved while Qwen3 1.7B was the downloaded model still name it.
+    public init?(rawValue: String) {
+        switch rawValue {
+        case "apple-intelligence": self = .apple
+        case "gemma-4-e2b-it-4bit", "qwen3-1.7b-4bit": self = .downloaded
+        default: return nil
+        }
+    }
 
     public var name: String {
         switch self {
         case .apple: "Apple Intelligence"
-        case .qwen: "Qwen3 1.7B"
+        case .downloaded: "Gemma 4 E2B"
         }
     }
 
@@ -43,7 +53,7 @@ extension ModelProviders {
         return LocalCleanup(model: model, engine: engine)
     }
 
-    /// Downloaded weights by name, cleaning exactly as the app's Qwen3 choice does (its
+    /// Downloaded weights by name, cleaning exactly as the app's downloaded model does (its
     /// instructions, examples and checks), so `just eval` can compare candidates with it.
     package static func preparedCandidateCleanup(name: String, engine: any LocalTextEngine) async -> any Cleanup {
         await engine.prewarm()
@@ -53,7 +63,7 @@ extension ModelProviders {
     func engine(for model: LocalTextModel) -> (any LocalTextEngine)? {
         switch model {
         case .apple: return appleText?.isInstalled == true ? appleText : nil
-        case .qwen: return localText?.isInstalled == true ? localText : nil
+        case .downloaded: return localText?.isInstalled == true ? localText : nil
         }
     }
 }
@@ -108,7 +118,7 @@ struct LocalCleanup: Cleanup {
     let examples: Bool
 
     init(model: LocalTextModel, engine: any LocalTextEngine) {
-        self.init(name: model.name, engine: engine, examples: model == .qwen)
+        self.init(name: model.name, engine: engine, examples: model == .downloaded)
     }
 
     init(name: String, engine: any LocalTextEngine, examples: Bool) {

@@ -35,6 +35,31 @@ public enum Leftovers {
         public var complete = true
     }
 
+    /// Set once Qwen3 1.7B, which Gemma 4 E2B replaced, is gone or was never here. Its own flag:
+    /// most Macs ran the first pass before E2B came.
+    public static let replacedTextKey = "replacedTextRemoved"
+
+    /// Qwen3 1.7B's folder, once neither cleanup nor the assistant uses the downloaded model:
+    /// Local models no longer lists it, so nothing else would remove it. While they do use it,
+    /// it stays until Gemma 4 E2B loads, and `DownloadedText` removes it then.
+    public static func removeReplacedText(
+        inUse: Bool, defaults: UserDefaults, store: URL = CohereSpeech.store, files: FileManager = .default
+    ) -> Outcome {
+        var outcome = Outcome()
+        guard !inUse, !defaults.bool(forKey: replacedTextKey) else { return outcome }
+        let url = store.appendingPathComponent(TextWeights.qwen3.pinned.folder, isDirectory: true)
+        if exists(url, below: store, files: files) {
+            do {
+                try files.removeItem(at: url)
+                outcome.removed = 1
+            } catch {
+                outcome.complete = false
+            }
+        }
+        if outcome.complete { defaults.set(true, forKey: replacedTextKey) }
+        return outcome
+    }
+
     /// Whether this launch should try.
     public static func due(_ defaults: UserDefaults) -> Bool {
         !defaults.bool(forKey: doneKey) && defaults.integer(forKey: attemptsKey) < maxAttempts
