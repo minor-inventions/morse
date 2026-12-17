@@ -146,6 +146,34 @@ private struct NoPosting: InputDriver {
         #expect(ran.lines.withLock { $0 } == ["press", "done"])
     }
 
+    @Test("A reply during a countdown drops the old Send and gates the new Send from three again")
+    func replyDuringCountdown() async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        let ran = Ran()
+        let planner = ScriptedPlanner(pieces: ["press #3\ndone\n"])
+        session.start("send it") { hooks in
+            let gate = SafetyGate(decisions: Decisions(model: nil), targets: MacTargets())
+            return AgentRun(
+                task: "send it", planner: planner, observer: FixedObserver(seen),
+                executor: GatedExecutor(ran, gate: gate, confirm: hooks.confirm))
+        }
+        try await clock.waitForTimers()
+        clock.advance(by: .seconds(1))
+        try await until { session.phase == .confirming(.init(target: "Send", remaining: 2)) }
+        let id = try #require(session.runningID)
+        #expect(session.reply("send it from Outlook", to: id))
+        try await until {
+            planner.asked.withLock { $0.count } == 2
+                && session.phase == .confirming(.init(target: "Send", remaining: 3))
+        }
+        #expect(planner.asked.withLock { $0.last?.corrections } == ["send it from Outlook"])
+        #expect(ran.lines.withLock { $0.isEmpty })
+        session.escape()
+        #expect(session.phase == .stopped("Stopped before Send"))
+        #expect(ran.lines.withLock { $0.isEmpty })
+    }
+
     @Test("Esc during the countdown stops it: the send never runs")
     func escapeCountdown() async throws {
         let clock = ManualClock()

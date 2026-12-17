@@ -57,3 +57,37 @@ public struct CommandStream: Sendable {
         }
     }
 }
+
+/// One reply's lines so far.
+struct ReplyTally {
+    var lines = 0
+    var commands = 0
+    /// Commands that ran.
+    var performed = 0
+    /// UTF-8 bytes received.
+    var text = 0
+    /// Why a `done` can't be believed without a look: a line before it couldn't be read,
+    /// or a wait came before it (so the planner meant to see the result).
+    var doubt: String?
+    /// Why a step that acts can't run on the picture it was planned from: a live `open`
+    /// changed the screen and the app in front, or a step before it couldn't be read (it may
+    /// have been the click that puts focus where the typing goes).
+    var stale: String?
+
+    /// Why `command` must wait for a new look, or nil when it can run now.
+    func held(_ command: AgentCommand) -> String? {
+        if command.looks { return stale }
+        if case .done = command { return doubt }
+        if case .ask = command { return doubt }
+        return nil
+    }
+
+    /// What a step that ran says about the lines after it.
+    mutating func ran(_ command: AgentCommand, live: Bool) {
+        switch command {
+        case .wait: doubt = doubt ?? "it came after a wait"
+        case .open where live: stale = "open changed the screen"
+        default: break
+        }
+    }
+}

@@ -321,7 +321,7 @@ public struct SafetyGate: Sendable {
 }
 
 /// Runs each command only once the gate lets it: a risky one waits on `confirm`, the countdown.
-/// Stopping the countdown stops the whole run.
+/// Esc stops the whole run. A correction instead drops the step before it posts input.
 public struct GatedExecutor: CommandExecutor {
     public let inner: any CommandExecutor
     public let gate: SafetyGate
@@ -362,10 +362,11 @@ public struct GatedExecutor: CommandExecutor {
             let waiting = clock.now
             let going = await confirm(confirmation)
             GateClock.current?.waited(clock.now - waiting)
-            guard going else { throw AgentError.stopped }
+            if !going, RunReplies.current?.pending != true { throw AgentError.stopped }
         }
         // Stopped while the gate or the countdown waited: nothing is posted.
         try Task.checkCancellation()
+        if RunReplies.current?.pending == true { throw StepRefusal("the user changed the request") }
         let effect = try await inner.perform(command, on: observation)
         readBack.ran(command, pid: observation.pid, effect: effect)
         return effect

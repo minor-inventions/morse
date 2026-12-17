@@ -97,6 +97,22 @@ public final class AgentSession {
     private var escaped: ContinuousClock.Instant?
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
+    private var replies: RunReplies?
+
+    /// Bind the draft to the run it was started in, including while dictation finishes.
+    public var runningID: UUID? { phase.isRunning ? current : nil }
+
+    /// False if the task finished or was replaced. Keep the draft in that case.
+    public func reply(_ text: String, to id: UUID) -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, runningID == id, let replies else { return false }
+        guard replies.submit(text) else { return false }
+        if case .confirming = phase {
+            tick?.cancel()
+            phase = .thinking(text)
+        }
+        return true
+    }
 
     public init(clock: any Sleeper = RealSleeper()) {
         self.clock = clock
@@ -130,6 +146,8 @@ public final class AgentSession {
         ending?.cancel()
         let id = UUID()
         current = id
+        let replies = RunReplies()
+        self.replies = replies
         said = nil
         choices = []
         firstAction = nil
@@ -164,7 +182,10 @@ public final class AgentSession {
             }
             let result: Result<AgentRun.Ending, any Error>
             do {
-                result = .success(try await run.run { sink.yield($0) })
+                result = .success(
+                    try await RunReplies.$current.withValue(replies) {
+                        try await run.run { sink.yield($0) }
+                    })
             } catch {
                 result = .failure(error)
             }
@@ -245,6 +266,7 @@ public final class AgentSession {
 
     private func stopRun() {
         current = UUID()
+        replies = nil
         work?.cancel()
         work = nil
         tick?.cancel()
@@ -277,11 +299,12 @@ public final class AgentSession {
     private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
         hurried = false
         for remaining in stride(from: Self.countdown, to: 0, by: -1) {
-            guard current == run, phase.isRunning else { return false }
+            guard current == run, phase.isRunning, replies?.pending != true else { return false }
             phase = .confirming(
                 Countdown(
                     target: confirmation.target, remaining: remaining, place: confirmation.place,
                     action: confirmation.action))
+            guard replies?.pending != true else { return false }
             // Its own task, so "Now" can end this second without stopping the run.
             let second = Task { [clock] in try await clock.sleep(for: .seconds(1)) }
             tick = second
@@ -305,6 +328,7 @@ public final class AgentSession {
     private func finish(_ result: Result<AgentRun.Ending, any Error>, run: UUID) {
         guard current == run else { return }
         work = nil
+        replies = nil
         if case .failure(let error) = result { failure = Self.kind(error) }
         // The pill gets one short line; the chat, the whole of it.
         switch result {
@@ -352,39 +376,5 @@ public final class AgentSession {
             if case .listening = phase { return }
             phase = .idle
         }
-    }
-}
-
-/// A step as the user reads it in the pill: never coordinates, and only as much of what's
-/// typed as fits.
-public enum StepWords {
-    /// The step a countdown let through: kept in sight in the chat after the run.
-    public static func goingAhead(_ target: String) -> String { "Going ahead: \(target)" }
-    public static func isGoingAhead(_ step: String) -> Bool { step.hasPrefix("Going ahead: ") }
-
-    public static func describe(_ command: AgentCommand, _ observation: Sight?) -> String {
-        switch command {
-        case .open(.web(let url)): "Opening \(url.host ?? "the page")"
-        case .open(.mail): "Starting an email"
-        case .open(.app(let name)): "Opening \(name)"
-        case .click, .double: "Clicking"
-        case .move: "Pointing"
-        case .drag: "Dragging"
-        case .scroll: "Scrolling"
-        case .type(let text), .typeInto(_, let text): "Typing “\(short(text))”"
-        case .press(let chord): "Pressing \(chord.written)"
-        case .pressControl(let number):
-            observation?.control(number)?.label.map { "Pressing “\(short($0))”" } ?? "Pressing a button"
-        case .focus: "Choosing a field"
-        case .wait: "Waiting for the screen"
-        case .say(let text), .ask(let text, _): text
-        case .show(let mark): mark.described(observation)
-        case .done: "Done"
-        }
-    }
-
-    static func short(_ text: String) -> String {
-        let line = text.replacingOccurrences(of: "\n", with: " ")
-        return line.count <= 32 ? line : String(line.prefix(31)) + "…"
     }
 }

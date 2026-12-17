@@ -1,0 +1,167 @@
+import Foundation
+import MorseModels
+import Synchronization
+import Testing
+
+@testable import MorseDo
+
+@MainActor
+@Suite struct AgentReplyTests {
+    /// Hold the first command in flight until the user has sent both replies.
+    private final class Paused: CommandExecutor {
+        let clock = ManualClock()
+        let ran = Mutex<[AgentCommand]>([])
+        let paused: AgentCommand
+        var isLive: Bool { true }
+
+        init(_ paused: AgentCommand = .focus(1)) { self.paused = paused }
+
+        func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
+            if paused == command { try await clock.sleep(for: .seconds(1)) }
+            ran.withLock { $0.append(command) }
+            return "ran"
+        }
+    }
+
+    @Test("A correction waits for the current action, drops the buffered plan and keeps both user turns")
+    func duringAction() async throws {
+        let session = AgentSession(clock: ManualClock())
+        let observer = FixedObserver()
+        let executor = Paused()
+        let planner = ScriptedPlanner { turn in
+            AsyncThrowingStream { output in
+                output.yield(turn.corrections.isEmpty ? "focus #1\npress return\ndone\n" : "done \"Updated\"\n")
+                output.finish()
+            }
+        }
+        session.start("pick a flight") { _ in
+            AgentRun(task: "pick a flight", planner: planner, observer: observer, executor: executor)
+        }
+        let id = try #require(session.runningID)
+        try await executor.clock.waitForTimers()
+        #expect(session.reply("use the 2pm one", to: id))
+        #expect(session.reply("window seat", to: id))
+        #expect(planner.asked.withLock { $0.count } == 1)
+        executor.clock.advance(by: .seconds(1))
+        try await finished(session)
+        #expect(session.phase == .finished("Updated"))
+        #expect(executor.ran.withLock { $0 } == [.focus(1), .done("Updated")])
+        #expect(observer.looks.withLock { $0 } == 2)
+        let turns = planner.asked.withLock { $0 }
+        #expect(turns.map(\.corrections) == [[], ["use the 2pm one", "window seat"]])
+        #expect(turns.last?.text.contains("turn 1: focus #1") == true)
+        #expect(turns.last?.text.contains("pick a flight") == true)
+    }
+
+    @Test("Once Morse is giving the answer, a late reply stays a draft even if another run starts")
+    func finishing() async throws {
+        let session = AgentSession(clock: ManualClock())
+        let executor = Paused(.done("Booked"))
+        let planner = ScriptedPlanner(pieces: ["done \"Booked\"\n"])
+        session.start("book") { _ in
+            AgentRun(task: "book", planner: planner, observer: FixedObserver(), executor: executor)
+        }
+        let id = try #require(session.runningID)
+        try await executor.clock.waitForTimers()
+        #expect(!session.reply("use the later flight", to: id))
+        executor.clock.advance(by: .seconds(1))
+        try await finished(session)
+        #expect(session.phase == .finished("Booked"))
+        #expect(!session.reply("too late", to: id))
+        session.start("next") { _ in
+            AgentRun(task: "next", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
+        }
+        #expect(!session.reply("old draft", to: id))
+        try await finished(session)
+        #expect(planner.asked.withLock { $0.map(\.corrections) } == [[], []])
+    }
+
+    @Test("A reply wakes a stalled planner without waiting for another token")
+    func whileThinking() async throws {
+        let session = AgentSession(clock: ManualClock())
+        let (stalled, writer) = AsyncThrowingStream<String, any Error>.makeStream()
+        defer { writer.finish() }
+        let planner = ScriptedPlanner { turn in
+            if turn.corrections.isEmpty { return stalled }
+            return AsyncThrowingStream { output in
+                output.yield("done \"Replanned\"")
+                output.finish()
+            }
+        }
+        session.start("find the draft") { _ in
+            AgentRun(task: "find the draft", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
+        }
+        let id = try #require(session.runningID)
+        for _ in 0..<500 where planner.asked.withLock({ $0.isEmpty }) {
+            try await Task.sleep(for: .milliseconds(5))  // timing-ok: capped wait for the first request
+        }
+        try #require(planner.asked.withLock { $0.count } == 1)
+        #expect(session.reply("use Outlook", to: id))
+        try await finished(session)
+        #expect(session.phase == .finished("Replanned"))
+        #expect(planner.asked.withLock { $0.last?.corrections } == ["use Outlook"])
+    }
+
+    @Test("Esc twice stops a run with a pending correction and the next run starts clean")
+    func escape() async throws {
+        let executor = Paused()
+        let session = AgentSession(clock: ManualClock())
+        let planner = ScriptedPlanner(pieces: ["focus #1\npress return\ndone\n"])
+        session.start("pick") { _ in
+            AgentRun(task: "pick", planner: planner, observer: FixedObserver(), executor: executor)
+        }
+        try await executor.clock.waitForTimers()
+        let id = try #require(session.runningID)
+        #expect(session.reply("change seats", to: id))
+        session.escape()
+        #expect(session.escapeArmed)
+        session.escape()
+        #expect(session.phase == .stopped("Stopped"))
+        session.start("next") { _ in
+            AgentRun(task: "next", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
+        }
+        try await finished(session)
+        #expect(executor.ran.withLock { $0.isEmpty })
+        #expect(planner.asked.withLock { $0.map(\.corrections) } == [[], []])
+    }
+
+    @Test("A correction to a quick open carries forward, with no correction text in the timing log")
+    func quick() async throws {
+        let session = AgentSession(clock: ManualClock())
+        let target = try #require(QuickCommand.target("open gmail"))
+        let executor = Paused(.open(target))
+        let log = StepLog(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: log.url) }
+        let planner = ScriptedPlanner { turn in
+            AsyncThrowingStream { output in
+                output.yield(turn.text.contains("wait 50") ? "done \"Use Outlook\"" : "wait 50")
+                output.finish()
+            }
+        }
+        session.start("open gmail") { _ in
+            AgentRun(
+                task: "open gmail", planner: planner, observer: FixedObserver(), executor: executor,
+                turns: 2, log: log)
+        }
+        try await executor.clock.waitForTimers()
+        let id = try #require(session.runningID)
+        #expect(!session.reply("   ", to: id))
+        #expect(session.reply("Use Outlook", to: id))
+        executor.clock.advance(by: .seconds(1))
+        try await finished(session)
+        let turns = planner.asked.withLock { $0 }
+        #expect(turns.map(\.corrections) == [["Use Outlook"], ["Use Outlook"]])
+        #expect(turns.first?.text.contains("mail.google.com") == true)
+        #expect(session.phase == .finished("Use Outlook"))
+        #expect(log.load().last?.step == .ended)
+        let timings = try String(contentsOf: log.url, encoding: .utf8)
+        #expect(!timings.contains("Outlook"))
+    }
+
+    private func finished(_ session: AgentSession) async throws {
+        for _ in 0..<500 where session.phase.isRunning {
+            try await Task.sleep(for: .milliseconds(5))  // timing-ok: capped wait for session events
+        }
+        try #require(!session.phase.isRunning)
+    }
+}
