@@ -125,6 +125,9 @@ public struct MacExecutor: CommandExecutor {
         case .say(let text):
             say(text)
             return "said it"
+        case .ask(let question, _):
+            say(question)
+            return "asked"
         case .done(let summary):
             if let summary { say(summary) }
             return "finished"

@@ -18,7 +18,7 @@ struct PillView: View {
             VStack(spacing: 0) {
                 if model.showsChat {
                     // The conversation on the card, above the composer (or the run sent from it).
-                    ChatBubbles(turns: model.chat, interactive: card)
+                    ChatBubbles(turns: model.chat, interactive: card, choose: model.send)
                         .padding(.bottom, Look.Space.x4)
                         .transition(.cardRise(model.motion))
                 }

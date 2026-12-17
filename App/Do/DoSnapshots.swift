@@ -62,8 +62,18 @@
                 for (name, shown, running) in [
                     ("chat", Pill.chat(.ready), false), ("chat-dictating", .chat(.listening), false),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
+                    ("chat-asks", Pill.chat(.ready), false),
                 ] {
-                    pill.chat = Chat.turns(history: recent.entries, live: running ? live : nil)
+                    // A question with its answers as buttons, drawn only, like the rest.
+                    var history = recent
+                    var offered: Chat.Choices?
+                    if name == "chat-asks" {
+                        history.add("Email Priya the notes", app: "", at: .now, answer: "Which Priya?", steps: [])
+                        offered = history.entries.first.map {
+                            Chat.Choices(entry: $0.id, answers: ["Priya Raman", "Priya Shah"])
+                        }
+                    }
+                    pill.chat = Chat.turns(history: history.entries, live: running ? live : nil, choices: offered)
                     let panel = snapshotPill(shown, level: 0.6)
                     try? await Task.sleep(for: .milliseconds(500))
                     save(panel, "pill-\(name)\(look)")

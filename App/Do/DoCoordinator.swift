@@ -30,6 +30,9 @@ final class DoCoordinator {
     /// The ending last shown: it stays in the pill while it's still being read aloud.
     @ObservationIgnored private var ending = AgentSession.Phase.idle
     @ObservationIgnored private var lastSaid: String?
+    /// The answers Morse's last question (`ask`) offers, for the chat's buttons, until the
+    /// next request.
+    private(set) var choices: Chat.Choices?
     /// The request under way, the steps shown for it, and the app in front when it began:
     /// for the chat's history once it ends.
     @ObservationIgnored private var record: (request: String, steps: [String], front: FrontApp?)?
@@ -285,6 +288,7 @@ final class DoCoordinator {
         }
         let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
         lastSaid = nil
+        choices = nil
         record = (task, [], FrontApp.current())
         // A follow-up carries the conversation so far; the pill and history show only the
         // request. One Morse opens by itself ("open gmail") needs no conversation.
@@ -327,6 +331,9 @@ final class DoCoordinator {
             ending = phase
             if let summary, summary != lastSaid { speak(summary) }
             remember(reply: summary ?? "Done")
+            if !session.choices.isEmpty, let entry = model?.recent.entries.first?.id {
+                choices = Chat.Choices(entry: entry, answers: session.choices)
+            }
         case .failed(let why):
             ending = phase
             speak(session.failureDetail ?? why)

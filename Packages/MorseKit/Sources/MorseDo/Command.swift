@@ -20,17 +20,22 @@ public enum AgentCommand: Sendable, Equatable {
     /// Milliseconds, at most `AgentCommand.longestWait`.
     case wait(Int)
     case say(String)
+    /// A question only the user can answer, with the choices to offer as buttons (none for an
+    /// open question). Like `done`, it ends the run: the answer comes as the next request.
+    case ask(String, choices: [String])
     case done(String?)
 
     /// The longest `wait` a line may ask for.
     public static let longestWait = 10_000
+    /// The most choices `ask` may offer.
+    public static let mostChoices = 4
 
     /// Whether it acts on what's on screen: a point, a control or keys. Planned from one
     /// picture, it means nothing once the screen has changed.
     public var acts: Bool {
         switch self {
         case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
-        case .open, .wait, .say, .done: false
+        case .open, .wait, .say, .ask, .done: false
         }
     }
 
@@ -48,6 +53,7 @@ public enum AgentCommand: Sendable, Equatable {
         case .open: "open"
         case .wait: "wait"
         case .say: "say"
+        case .ask: "ask"
         case .done: "done"
         }
     }

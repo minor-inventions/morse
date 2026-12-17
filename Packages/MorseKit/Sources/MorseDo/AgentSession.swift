@@ -63,6 +63,9 @@ public final class AgentSession {
     }
     /// The planner's latest `say`, shown under the step.
     public private(set) var said: String?
+    /// When the run ended on `ask`: the answers to offer as buttons (none for an open
+    /// question). The question itself is `.finished`'s text.
+    public private(set) var choices: [String] = []
     /// Whether one Esc came within `escapeWindow`: the next one stops.
     public private(set) var escapeArmed = false
     /// From the key's release (`start`'s `released`) to the first step carried out.
@@ -124,6 +127,7 @@ public final class AgentSession {
         let id = UUID()
         current = id
         said = nil
+        choices = []
         firstAction = nil
         failure = nil
         failureDetail = nil
@@ -215,10 +219,11 @@ public final class AgentSession {
     }
 
     /// Shows `phase` with no run behind it: for the app's snapshots of each state.
-    public func preview(_ phase: Phase, said: String? = nil, escapeArmed: Bool = false) {
+    public func preview(_ phase: Phase, said: String? = nil, escapeArmed: Bool = false, choices: [String] = []) {
         stopRun()
         ending?.cancel()
         self.said = said
+        self.choices = choices
         self.escapeArmed = escapeArmed
         self.phase = phase
     }
@@ -290,6 +295,9 @@ public final class AgentSession {
         // The pill gets one short line; the chat, the whole of it.
         switch result {
         case .success(.done(let summary)): end(.finished(summary ?? said))
+        case .success(.asked(let question, let offered)):
+            choices = offered
+            end(.finished(question))
         case .success(.outOfTurns):
             failureDetail = "Morse couldn't finish it. Try saying it another way."
             end(.failed("Morse couldn't finish it"))
@@ -355,7 +363,7 @@ public enum StepWords {
             observation?.control(number)?.label.map { "Pressing “\(short($0))”" } ?? "Pressing a button"
         case .focus: "Choosing a field"
         case .wait: "Waiting for the screen"
-        case .say(let text): text
+        case .say(let text), .ask(let text, _): text
         case .done: "Done"
         }
     }

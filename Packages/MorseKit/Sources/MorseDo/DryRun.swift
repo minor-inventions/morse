@@ -72,6 +72,8 @@ public struct DryRunExecutor: CommandExecutor {
             return "would wait \(ms) ms"
         case .say(let text):
             return "would show: \(text)"
+        case .ask(let question, let choices):
+            return "would ask: \(question)" + (choices.isEmpty ? "" : " (choices: \(choices.joined(separator: ", ")))")
         case .done(let summary):
             return summary.map { "finished: \($0)" } ?? "finished"
         }

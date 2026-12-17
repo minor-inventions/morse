@@ -68,6 +68,17 @@ extension AgentCommand {
             guard (0...longestWait).contains(ms) else { throw LineError("wait is 0 to \(longestWait) ms") }
             command = .wait(ms)
         case "say": command = try .say(arguments.quoted("say"))
+        case "ask":
+            let question = try arguments.quoted("ask")
+            var choices: [String] = []
+            while let choice = arguments.optionalQuoted() { choices.append(choice) }
+            guard choices.count <= AgentCommand.mostChoices else {
+                throw LineError("ask offers at most \(AgentCommand.mostChoices) choices")
+            }
+            guard !question.isEmpty, choices.allSatisfy({ !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else {
+                throw LineError("ask needs a question, and each choice needs words")
+            }
+            command = .ask(question, choices: choices)
         case "done":
             // `done` ends the run and posts nothing, so stray text after it (a model's trailing
             // token) doesn't keep a finished task from finishing. Only a quoted summary is kept.
@@ -98,7 +109,8 @@ extension AgentCommand {
 
     /// Every command `parse` reads.
     static let names: Set<String> = [
-        "move", "click", "double", "drag", "scroll", "type", "press", "key", "focus", "open", "wait", "say", "done",
+        "move", "click", "double", "drag", "scroll", "type", "press", "key", "focus", "open", "wait", "say", "ask",
+        "done",
     ]
 }
 

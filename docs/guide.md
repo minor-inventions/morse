@@ -290,14 +290,16 @@ with a message field at the bottom and, above it, your recent requests, the step
 card in view while it runs. Type a request and press
 Return, or dictate into the card (its mic, or ⌥Space), and Morse carries it out like a spoken
 one. Esc or a click elsewhere closes the card; right-click it to clear the chat. In the pill a
-failure is one short line; the chat has the whole of it. A request within 10 minutes of the last one is a
+failure is one short line; the chat has the whole of it. When Morse needs you to choose (two
+people named Priya, say), it asks, and the card shows the answers it found as buttons under the
+question: click one, or type or say your answer. A request within 10 minutes of the last one is a
 follow-up ("now send it"): see Privacy for what goes with it. Change the key in **Settings → Shortcuts**.
 
 How it works: Morse looks at the screen (a picture of the whole display and the controls of
 the app it works in, numbered: the app in front, or the one it just opened) while you talk,
 and when you let go it asks the planner, which writes one command
 per line: open an app or a web address, click, type, press a key or a numbered control,
-scroll, wait, say something, done. Each line runs as soon as it's written; a web address opens
+scroll, wait, say something, ask you something, done. Each line runs as soon as it's written; a web address opens
 in a new tab, not over the page you have in front. A line Morse can't read is skipped, never
 guessed at; when it was meant as a step (a command with something wrong, or `#39` with its
 command left out), the clicks, typing and keys after it wait for the next look. After a step
