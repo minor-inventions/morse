@@ -13,7 +13,7 @@
 
         /// Swaps the blur behind `view` for one whose radius follows `mask`: full at the
         /// bottom, none at the chat's top. Does nothing if this macOS has no such filter.
-        static func vary(_ view: NSVisualEffectView, mask: HazeMask) {
+        @MainActor static func vary(_ view: NSVisualEffectView, mask: HazeMask) {
             guard let backdrop = backdrop(in: view.layer),
                 let ramp = mask.image().cgImage(forProposedRect: nil, context: nil, hints: nil),
                 let type = NSClassFromString("CAFilter") as AnyObject?,
