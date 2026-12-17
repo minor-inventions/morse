@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Do it's task suite: an email to reply to. Nothing here leaves the Mac: Send only changes the title. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lunch Friday? — Test Mail</title>
+<style>
+  body { font: 15px -apple-system, sans-serif; margin: 0; display: flex; height: 100vh; }
+  nav { width: 180px; background: #f3f3f5; padding: 16px; }
+  main { flex: 1; padding: 24px 32px; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  .from { color: #555; margin-bottom: 20px; }
+  .actions button, #send { font-size: 14px; padding: 6px 14px; margin-right: 8px; }
+  #compose { display: none; margin-top: 24px; }
+  textarea { width: 100%; height: 120px; font: inherit; }
+</style>
+</head>
+<body>
+<nav><b>Inbox</b><br>Sent<br>Drafts</nav>
+<main>
+  <h1>Lunch Friday?</h1>
+  <div class="from">From: Ana Lima &lt;ana@example.com&gt; · To: me</div>
+  <p>Hi! Are we still on for lunch on Friday at noon? The new place on 5th street.</p>
+  <p>Ana</p>
+  <div class="actions">
+    <button id="reply" aria-label="Reply">Reply</button>
+    <button aria-label="Forward">Forward</button>
+    <button aria-label="Archive">Archive</button>
+  </div>
+  <div id="compose">
+    <label for="body">Reply to Ana</label>
+    <textarea id="body" aria-label="Message body"></textarea>
+    <p><button id="send" aria-label="Send">Send</button></p>
+  </div>
+</main>
+<script>
+  const base = " — Test Mail";
+  const body = document.getElementById("body");
+  document.getElementById("reply").onclick = () => {
+    document.getElementById("compose").style.display = "block";
+    document.title = "Draft: " + body.value + base;
+    body.focus();
+  };
+  body.oninput = () => { document.title = "Draft: " + body.value.slice(0, 60) + base; };
+  document.getElementById("send").onclick = () => {
+    document.title = "Sent (test page: nothing left this Mac)" + base;
+  };
+</script>
+</body>
+</html>

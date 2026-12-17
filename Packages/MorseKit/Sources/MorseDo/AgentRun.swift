@@ -12,6 +12,10 @@ public struct AgentRun: Sendable {
     /// Planning turns at most, each with a fresh look.
     public let turns: Int
     public let log: StepLog?
+    /// When the key went up, if the run came from one: timings count from it.
+    public let released: ContinuousClock.Instant?
+    /// `just live-do`'s record of each step in words; nil everywhere else.
+    public let trace: LiveTrace?
     /// Recent steps the planner is reminded of.
     static let remembered = 20
     /// Lines one reply may hold before the run stops it: a turn is a handful of commands,
@@ -22,7 +26,7 @@ public struct AgentRun: Sendable {
 
     public init(
         task: String, planner: any Planner, observer: any Observer, executor: any CommandExecutor, turns: Int = 1,
-        log: StepLog? = nil
+        log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil
     ) {
         self.task = task
         self.planner = planner
@@ -30,9 +34,12 @@ public struct AgentRun: Sendable {
         self.executor = executor
         self.turns = max(1, turns)
         self.log = log
+        self.released = released
+        self.trace = trace
     }
 
-    /// What happened, as it happens. `at` and `took` are milliseconds, `at` after the run started.
+    /// What happened, as it happens. `at` and `took` are milliseconds, `at` after the run started
+    /// (or after `released`).
     public enum Event: Sendable {
         case observed(Sight, turn: Int, at: Int, took: Int)
         case requested(turn: Int, at: Int)
@@ -52,6 +59,18 @@ public struct AgentRun: Sendable {
 
     public func run(_ report: @escaping @Sendable (Event) -> Void) async throws -> Ending {
         var state = State(run: self, report: report)
+        do {
+            let ending = try await run(&state)
+            state.mark(.ended)
+            return ending
+        } catch {
+            state.mark(.ended)
+            throw error
+        }
+    }
+
+    private func run(_ state: inout State) async throws -> Ending {
+        if released != nil { state.mark(.transcribed) }
         for turn in 1...turns {
             try Task.checkCancellation()
             state.turn = turn
@@ -70,6 +89,7 @@ public struct AgentRun: Sendable {
             state.record(.request) { .requested(turn: turn, at: $0) }
             var lines = CommandStream()
             var started = false
+            var lined = false
             var tally = Tally()
             var outcome = Outcome.next
             reading: for try await text in planner.plan(request) {
@@ -81,6 +101,10 @@ public struct AgentRun: Sendable {
                     state.record(.firstToken) { .firstText(turn: turn, at: $0) }
                 }
                 for line in lines.feed(text) {
+                    if !lined {
+                        lined = true
+                        state.mark(.firstLine)
+                    }
                     outcome = try await state.handle(line, on: observation, tally: &tally)
                     if outcome != .next { break reading }
                 }
@@ -88,6 +112,10 @@ public struct AgentRun: Sendable {
             // The planner said its reply is complete: a last line without a newline counts.
             if outcome == .next {
                 for line in lines.finish() {
+                    if !lined {
+                        lined = true
+                        state.mark(.firstLine)
+                    }
                     outcome = try await state.handle(line, on: observation, tally: &tally)
                     if outcome != .next { break }
                 }
@@ -158,7 +186,7 @@ public struct AgentRun: Sendable {
         init(run: AgentRun, report: @escaping @Sendable (Event) -> Void) {
             self.run = run
             self.report = report
-            started = ContinuousClock.now
+            started = run.released ?? ContinuousClock.now
         }
 
         var at: Int { Self.ms(clock.now - started) }
@@ -167,13 +195,30 @@ public struct AgentRun: Sendable {
             Int((duration / .milliseconds(1)).rounded())
         }
 
-        /// Reports the event and keeps its timing, both stamped with the same moment.
-        func record(_ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, _ event: (Int) -> Event) {
-            let at = self.at
-            report(event(at))
+        /// Reports the event and keeps its timing, both stamped with the same moment: `at`, or now.
+        func record(
+            _ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, at: Int? = nil, _ event: (Int) -> Event
+        ) {
+            let at = at ?? self.at
+            let happened = event(at)
+            report(happened)
+            run.trace?.add(happened)
+            mark(step, verb: verb, took: took, at: at)
+        }
+
+        /// The gate's check and countdown for a step, when it had them.
+        /// Stamped `at` the step's end when it ran, so they never read later than the step.
+        func marks(_ gate: GateClock, verb: String, at: Int? = nil) {
+            let (check, countdown) = gate.times
+            if let check { mark(.gate, verb: verb, took: Self.ms(check), at: at) }
+            if let countdown { mark(.countdown, verb: verb, took: Self.ms(countdown), at: at) }
+        }
+
+        /// Keeps a timing that has no event of its own.
+        func mark(_ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, at: Int? = nil) {
             let timing = StepTiming(
                 run: id, date: date, provider: run.planner.provider, model: run.planner.model,
-                live: run.executor.isLive, turn: turn, step: step, verb: verb, at: at, took: took)
+                live: run.executor.isLive, turn: turn, step: step, verb: verb, at: at ?? self.at, took: took)
             // Timings never stop a run.
             try? run.log?.add(timing)
         }
@@ -200,19 +245,30 @@ public struct AgentRun: Sendable {
                     return .lookAgain
                 }
                 let starting = clock.now
+                // The gate, when there is one, says how long it and its countdown held the step.
+                let gate = GateClock()
                 do {
-                    let effect = try await run.executor.perform(command, on: observation)
-                    let took = Self.ms(clock.now - starting)
-                    record(.command, verb: command.verb, took: took) {
+                    let effect = try await GateClock.$current.withValue(gate) {
+                        try await run.executor.perform(command, on: observation)
+                    }
+                    // Measured before any timing is written, so a slow disk doesn't count.
+                    let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
+                    marks(gate, verb: command.verb, at: finished)
+                    record(.command, verb: command.verb, took: took, at: finished) {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
                     remember(run.executor.isLive ? text : text + " (dry run: not performed)")
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
+                    marks(gate, verb: command.verb)
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (refused: \(refusal.reason))")
                     // The lines after it may count on it (a focus, then typing): look again.
                     return .lookAgain
+                } catch {
+                    // Esc during the countdown: the gate's times still count.
+                    marks(gate, verb: command.verb)
+                    throw error
                 }
                 performed += 1
                 tally.ran(command, live: run.executor.isLive)

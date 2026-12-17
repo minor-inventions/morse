@@ -1,6 +1,7 @@
 # Design system
 
-Morse shares design tokens in `App/Look.swift` and components in `App/LookParts.swift`.
+Morse shares design tokens in `App/Look.swift` (the share card's fixed terminal look in
+`App/LookCard.swift`) and components in `App/LookParts.swift`.
 The window
 and typeface decisions update the
 original design system.

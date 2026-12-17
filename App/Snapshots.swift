@@ -97,6 +97,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             Look.snapshotLook(contrast: false, dark: nil)
             await shootHome(main, into: folder)
             await shootInsights(main, into: folder)
+            await shootShare(main, into: folder)
             await shootSetup(main, into: folder)
             await shootPopovers(into: folder)
 

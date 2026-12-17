@@ -167,6 +167,14 @@ week's words, dictations, code names and words taught in the Dictionary, every w
 with its first day and its words, and the apps you dictated into most this week. Point at a
 day for its words and dictations. In dark mode the page is a terminal. It reads the daily
 counts file; it never goes back through your history.
+On the day your total passes 100,000 words (then 250,000, 500,000 and each million), the
+page prints "crossed 100,000 today" on its own line above the companion, which looks up at
+it once. The next day it's gone. Morse never sends a notification about it.
+
+**Share…** at the bottom of Insights shows the card you'd post: your words a minute, this
+week's words and code names, and your tape since you started, with what Morse is and where to
+get it. **Copy Image** (or Return) puts it on the clipboard as a 1200 × 630 picture; **Save
+Image…** saves the same PNG. Esc closes it. It isn't there in a week you haven't dictated.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 When you dictate, the dot beside Morse’s face opens into seven
@@ -281,9 +289,9 @@ request stops, and Morse reopens once it's on. Building from source? Run
 can't settle while it acts: None, or OpenAI (using the OpenAI API key saved under Providers).
 It can add a countdown, never take one away; when it refuses, takes over 3 seconds or answers
 badly, the step counts down. With None, a step the rules can't judge (a key like Return or a
-letter outside a text field, a typed return, a point or control without a name Accessibility
-can read) counts down. `just decide-eval` scores the rules and the model on a labelled set
-(`evals/decisions/`).
+letter outside a text field, a typed return, a point or control without a name of its own
+Accessibility can read, not just a page's, group's, list's or row's around it) counts down.
+`just decide-eval` scores the rules and the model on a labelled set (`evals/decisions/`).
 
 ## Privacy
 
@@ -299,6 +307,8 @@ an app filter. These controls only affect Morse’s own history.
 For the numbers beside Dictation and on Insights, Morse also keeps a small file of daily counts
 (`totals.json`): dates and numbers only, never what you said. It follows the same switch:
 clearing history deletes it, and with saving off the numbers last only until Morse quits.
+The share card is drawn on your Mac from those numbers alone: never what you said, app names
+or file names. It goes nowhere until you paste it or save it.
 Nothing typed into a password field is
 kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you

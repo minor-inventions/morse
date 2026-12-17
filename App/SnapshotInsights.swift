@@ -4,9 +4,10 @@ import SwiftUI
     import AppKit
     import MorseCore
 
-    /// Debug only. The Insights page in board frames P1–P4 (spec #251): `insights-said`
+    /// Debug only. The Insights page in board frames P1–P5 (spec #251): `insights-said`
     /// (pointing at the day 8 days back, P1), `insights-said-dark` (P2), `insights-first-week`
-    /// (P3) and `insights-empty` (P4). The real counts are put back after.
+    /// (P3), `insights-empty` (P4) and `insights-milestone` (P5, the day the total passes
+    /// 100,000). The real counts are put back after.
     extension SnapshotDriver {
         func shootInsights(_ window: NSWindow, into folder: URL) async {
             let real = (model.recent, model.totals)
@@ -27,6 +28,7 @@ import SwiftUI
                 ("said-dark", NSAppearance(named: .darkAqua), Self.madeUpTotals, nil),
                 ("first-week", NSAppearance(named: .aqua), Self.firstWeekTotals, nil),
                 ("empty", NSAppearance(named: .aqua), DailyTotals(), nil),
+                ("milestone", NSAppearance(named: .aqua), Self.milestoneTotals, nil),
             ] {
                 NSApp.appearance = appearance
                 model.showForSnapshot(recent: state == "empty" ? RecentDictations() : made, totals: totals)

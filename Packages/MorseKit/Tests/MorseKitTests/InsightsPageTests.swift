@@ -136,4 +136,33 @@ struct InsightsPageTests {
         #expect(wide.lines.last?.days.first?.mark.cells == 10)
         #expect(page(totals).lines.last?.days.first?.mark.cells == 6)
     }
+
+    @Test("The milestone shows only on the day the running total passes it")
+    func milestone() {
+        var totals = DailyTotals()
+        totals.add(said(99_500), at: now - 3 * day, calendar: calendar)
+        #expect(page(totals).milestone == nil)
+        // Today takes it from 99,500 to 100,200: crossed today.
+        totals.add(said(700), at: now - 60, calendar: calendar)
+        #expect(page(totals).milestone == "100,000")
+        // The day after, with more words, the moment's gone.
+        let tomorrow = InsightsPage(totals, taught: 0, now: now + day, calendar: calendar, locale: locale)
+        #expect(tomorrow.milestone == nil)
+        var more = totals
+        more.add(said(300), at: now + day, calendar: calendar)
+        #expect(InsightsPage(more, taught: 0, now: now + day, calendar: calendar, locale: locale).milestone == nil)
+    }
+
+    @Test("A day that jumps past two milestones shows the bigger one; then each million")
+    func milestoneJump() {
+        var totals = DailyTotals()
+        totals.add(said(240_000), at: now - 2 * day, calendar: calendar)
+        totals.add(said(270_000), at: now - 60, calendar: calendar)
+        #expect(page(totals).milestone == "500,000")
+        #expect(InsightsPage.milestone(before: 950_000, after: 1_000_000) == 1_000_000)
+        #expect(InsightsPage.milestone(before: 1_000_000, after: 1_999_999) == nil)
+        #expect(InsightsPage.milestone(before: 1_999_999, after: 3_100_000) == 3_000_000)
+        #expect(InsightsPage.milestone(before: 0, after: 99_999) == nil)
+        #expect(InsightsPage.milestone(before: 99_999, after: 100_000) == 100_000)
+    }
 }
