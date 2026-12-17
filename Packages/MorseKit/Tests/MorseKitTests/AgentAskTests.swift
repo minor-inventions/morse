@@ -128,7 +128,8 @@ import Testing
         #expect(turns.map(\.choices) == [[], ["Priya Raman", "Priya Shah"]])
         // A request under way: the question's buttons go.
         let live = Chat.turns(
-            history: recent.entries, live: Chat.Live(request: "Priya Raman", steps: []), choices: offered, now: now)
+            history: recent.entries, live: Chat.Live(id: recent.nextID, request: "Priya Raman", steps: []),
+            choices: offered, now: now)
         #expect(live.allSatisfy { $0.choices.isEmpty })
         // Choices for an older turn never show on it.
         let older = Chat.Choices(entry: recent.entries.last!.id, answers: ["Yes"])

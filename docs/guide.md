@@ -294,9 +294,11 @@ answer leaves the pill; Esc or a new request clears it at once.
 **Typing instead.** With an assistant picked, click the pill: it opens into a glass card
 with a message field at the bottom and, above it, your recent requests, the steps Morse took
 (folded into one; click to see each) and its replies. A request sent from the card keeps the
-card in view while it runs. Type a request and press
-Return, or dictate into the card (its mic, or ⌥Space), and Morse carries it out like a spoken
-one. Esc or a click elsewhere closes the card; right-click it to clear the chat. In the pill a
+card in view while it runs. A pulsing dot marks what Morse is doing or saying at the bottom
+of the conversation. Its reply appears in the same place. Click it to write a follow-up.
+Type a request and press Return, or dictate into the card (its mic, or ⌥Space), and Morse
+carries it out like a spoken one. While composing, Esc or a click elsewhere closes the card.
+Right-click it to clear the chat. In the pill a
 failure is one short line; the chat has the whole of it. When Morse needs you to choose (two
 people named Priya, say), it asks, and the card shows the answers it found as buttons under the
 question: click one (they stay for 10 minutes, like a follow-up), or type or say your answer. A request within 10 minutes of the last one is a
@@ -321,8 +323,9 @@ key. A local model can't plan these yet. A request that only opens something ("o
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
 in your browser; with a password showing, nothing opens.
 
-**Before it sends, deletes or pays**, Morse counts down 3 seconds in the pill and circles what
-it's about to press on screen. Press Esc or **Cancel** to stop it, or **Now** to go ahead at once
+**Before it sends, deletes or pays**, Morse counts down 3 seconds in the pill or the
+last row of the chat and circles what it's about to press on screen. Press Esc or **Cancel**
+to stop it, or **Now** to go ahead at once
 (in Drive mode, moving the mouse stops it instead). Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse refuses to

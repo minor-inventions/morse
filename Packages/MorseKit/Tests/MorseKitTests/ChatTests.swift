@@ -48,11 +48,46 @@ import Testing
             recent.add("open gmail", app: "", at: now - 60, answer: "Opened Gmail.", steps: [])
         }
         let turns = Chat.turns(
-            history: entries, live: Chat.Live(request: "find Priya's email", steps: ["Clicking"]), now: now,
+            history: entries, live: Chat.Live(id: 2, request: "find Priya's email", steps: ["Clicking"]), now: now,
             calendar: calendar)
         #expect(turns.map(\.request) == ["open gmail", "find Priya's email"])
         #expect(turns.last?.live == true && turns.last?.reply == nil && turns.last?.steps == ["Clicking"])
         #expect(turns.last?.day == nil)
+    }
+
+    @Test("The live request keeps its identity as the reply arrives, even after clearing the chat")
+    func finishInPlace() {
+        var recent = RecentDictations()
+        recent.add("previous", app: "", at: now - 60, answer: "Done", steps: [])
+        recent.removeAssistant()
+        let live = Chat.Live(id: recent.nextID, request: "send it", steps: ["Clicking"])
+        let running = Chat.turns(history: recent.entries, live: live, now: now)
+        recent.add("send it", app: "", at: now, answer: "Sent.", steps: ["Clicking"])
+        let done = Chat.turns(history: recent.entries, now: now)
+        #expect(running.map(\.id) == done.map(\.id))
+        #expect(done.map(\.reply) == ["Sent."])
+    }
+
+    @Test("The last row follows the step, speech, Esc and countdown, then keeps the full reply")
+    func message() throws {
+        let live = Chat.Live(id: 1, request: "send", steps: ["Clicking"])
+        let turn = try #require(Chat.turns(history: [], live: live).last)
+        let step = turn.message(during: .assistant(.working("Clicking")))
+        #expect(step?.text == "Clicking")
+        #expect(turn.chips(above: step).isEmpty)
+        let said = Pill.assistant(.saying(step: "Clicking", words: "Ready", speaking: false))
+        #expect(turn.message(during: said)?.text == "Ready")
+        #expect(turn.chips(above: turn.message(during: said)) == ["Clicking"])
+        #expect(turn.message(during: .assistant(.working("Esc again to stop")))?.text == "Esc again to stop")
+        let countdown = Pill.assistant(.confirming(target: "Send", remaining: 2))
+        #expect(turn.message(during: countdown)?.state == .countdown)
+        #expect(turn.message(during: countdown)?.text == "“Send” in 2")
+        let entries = history { $0.add("send", app: "", at: now, answer: "The full reason.", steps: []) }
+        let saved = try #require(Chat.turns(history: entries).last)
+        let failure = saved.message(during: .assistant(.ended(.failed, "Short reason", speaking: false)))
+        #expect(failure?.text == "The full reason.")
+        #expect(failure?.state == .ended(.failed))
+        #expect(saved.message(during: nil)?.state == .saved)
     }
 
     @Test("An empty history is an empty chat; only the newest exchanges show, with room")

@@ -75,6 +75,8 @@ public struct RecentDictations: Sendable, Equatable {
 
     public private(set) var entries: [Entry] = []
     private var count = 0
+    /// The live chat turn has this identity before its answer goes into history.
+    public var nextID: Int { count + 1 }
 
     public init() {}
 
@@ -91,7 +93,7 @@ public struct RecentDictations: Sendable, Equatable {
         _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil,
         steps: [String]? = nil
     ) {
-        count += 1
+        count = nextID
         entries.insert(
             Entry(id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps), at: 0)
         prune(now: date)

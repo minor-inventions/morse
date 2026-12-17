@@ -54,22 +54,28 @@
                     save(panel, "pill-do-\(name)\(look)")
                 }
                 showForSnapshot(recent: Self.snapshotChat)
-                // Long words, so the shot shows the run's pill staying inside the card.
+                // Follow one request from its first step through a two-line message to the saved reply.
                 let midrun = SharedPill.Session(
                     .acting("Typing “see you at 1”"),
                     said: "I'm writing to Priya that you'll be there at 1, then I'll send it from Gmail.")
                 let live = Chat.Live(
-                    request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
+                    id: recent.nextID, request: "Tell Priya I'll be there at 1",
+                    steps: ["Opening mail.google.com", "Clicking", "Typing “see you at 1”"])
                 pill.dictationKey = "⌥Space"
                 pill.showsChat = true
                 for (name, shown, running) in [
                     ("chat", Pill.chat(.ready), false), ("chat-dictating", .chat(.listening), false),
+                    ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
+                    ("chat-countdown", .assistant(.confirming(target: "Send", remaining: 3)), true),
+                    ("chat-finished", .assistant(.ended(.done, "Sent to Priya.", speaking: false)), false),
                     ("chat-asks", Pill.chat(.ready), false),
                 ] {
-                    // A question with its answers as buttons, drawn only, like the rest.
                     var history = recent
                     var offered: Chat.Choices?
+                    if case .assistant(.ended(_, let reply, _)) = shown {
+                        history.add(live.request, app: "Mail", answer: reply, steps: live.steps + ["Going ahead: Send"])
+                    }
                     if name == "chat-asks" {
                         history.add("Email Priya the notes", app: "", at: .now, answer: "Which Priya?", steps: [])
                         offered = history.entries.first.map {
@@ -165,11 +171,13 @@
             if name == "chat" || name == "chat-midrun" {
                 // The made-up conversation is drawn only, never put in history.
                 let running = name == "chat-midrun"
+                let history = Self.stageChat
                 let live = Chat.Live(
-                    request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
+                    id: history.nextID, request: "Tell Priya I'll be there at 1",
+                    steps: ["Opening mail.google.com", "Clicking"])
                 pill.dictationKey = "⌥Space"
                 pill.showsChat = true
-                pill.chat = Chat.turns(history: Self.stageChat.entries, live: running ? live : nil)
+                pill.chat = Chat.turns(history: history.entries, live: running ? live : nil)
                 let shown =
                     running ? SharedPill.shown(dictation: .idle, session: .init(.acting("Clicking"))) : .chat(.ready)
                 _ = snapshotPill(shown, level: 0.6)

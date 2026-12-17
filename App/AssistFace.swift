@@ -120,25 +120,28 @@ private struct Caption: View {
 
 /// The seconds before a step that could send, delete or pay. The same countdown shows at
 /// what it acts on.
-private struct Countdown: View {
+struct Countdown: View {
     let text: String
     let model: PillPanel.Model
+    var inChat = false
 
     var body: some View {
         HStack(spacing: AssistInset.countdownGap) {
             Text(text)
                 .font(Look.bodyMedium, tabular: true)
-                .lineLimit(1)
+                .lineLimit(inChat ? 2 : 1)
                 .truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Look.Space.x6) {
                 Button("Cancel", action: model.cancel).buttonStyle(PillButton(prominent: false))
                 Button("Now", action: model.now).buttonStyle(PillButton(prominent: true))
             }
             .fixedSize()
         }
-        .padding(.leading, AssistInset.text)
-        .padding(.trailing, Look.Space.x6)
-        .frame(height: 40)
+        .padding(.leading, inChat ? 0 : AssistInset.text)
+        .padding(.trailing, inChat ? 0 : Look.Space.x6)
+        .frame(minHeight: inChat ? nil : 40)
+        .foregroundStyle(Look.capsuleInk)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(text)
         .accessibilityHint("Esc also cancels")
@@ -164,7 +167,7 @@ private struct PillButton: ButtonStyle {
 }
 
 /// Working: a white dot that beats once a second.
-private struct Beat: View {
+struct Beat: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {

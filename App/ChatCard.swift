@@ -9,22 +9,20 @@ import SwiftUI
 /// The newest turn sits at the bottom, by the composer; older ones scroll away under the card's
 /// top edge.
 struct ChatBubbles: View {
-    let turns: [Chat.Turn]
-    /// The card is open: a folded run's chip opens on click.
-    let interactive: Bool
+    let model: PillPanel.Model
+    let composing: Bool
     /// The card waits for a request: a question's answers show, to click.
     let answering: Bool
-    /// An answer clicked: sent as the next request, as if typed.
-    let choose: (String) -> Void
     @State private var unfolded: Set<String> = []
 
     var body: some View {
         ScrollView {
             VStack(spacing: Look.Space.x24) {
-                ForEach(turns, id: \.id) { turn in
+                ForEach(model.chat) { turn in
+                    let current = turn.id == model.chat.last?.id ? model.stage.pill : nil
                     TurnView(
                         turn: turn, unfolded: unfolded.contains(turn.id), answers: answering ? turn.choices : [],
-                        choose: choose
+                        message: turn.message(during: current), model: model
                     ) {
                         if unfolded.contains(turn.id) { unfolded.remove(turn.id) } else { unfolded.insert(turn.id) }
                     }
@@ -38,7 +36,9 @@ struct ChatBubbles: View {
         .scrollIndicators(.never)
         .frame(width: ChatCardGlass.width, height: CardInset.chatHeight)
         .environment(\.colorScheme, .dark)
-        .allowsHitTesting(interactive)
+        // Start each new request at the bottom, even after reading older history.
+        .id(model.chat.last?.id)
+        .scrollDisabled(!composing)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Conversation with Morse")
     }
@@ -50,7 +50,8 @@ private struct TurnView: View {
     let turn: Chat.Turn
     let unfolded: Bool
     let answers: [String]
-    let choose: (String) -> Void
+    let message: Chat.Message?
+    let model: PillPanel.Model
     let toggle: () -> Void
 
     var body: some View {
@@ -64,15 +65,12 @@ private struct TurnView: View {
                     .chipFill()
                     .padding(.bottom, Look.Space.x8)
             }
-            Bubble(text: turn.request, morse: false)
+            Request(text: turn.request)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             steps.frame(maxWidth: .infinity, alignment: .leading)
-            if let reply = turn.reply {
-                Bubble(text: reply, morse: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            if let message { MessageRow(message: message, model: model) }
             if !answers.isEmpty {
-                Answers(answers: answers, choose: choose)
+                Answers(answers: answers, choose: model.answer)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -83,7 +81,7 @@ private struct TurnView: View {
     @ViewBuilder private var steps: some View {
         if turn.live || unfolded || turn.steps.count == 1 {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
-                ForEach(Array(turn.steps.enumerated()), id: \.offset) { _, step in
+                ForEach(Array(turn.chips(above: message).enumerated()), id: \.offset) { _, step in
                     Chip(text: step, risky: StepWords.isGoingAhead(step))
                 }
             }
@@ -159,27 +157,81 @@ private struct Answers: View {
     }
 }
 
-/// What you asked, as a light pill, or what Morse replied, as plain text.
-private struct Bubble: View {
+/// What you asked, as a light pill.
+private struct Request: View {
     let text: String
-    let morse: Bool
 
     var body: some View {
-        if morse {
-            Text(text)
-                .font(Look.reading)
-                .foregroundStyle(CardVoices.morseInk)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            Text(text)
-                .font(Look.reading)
-                .foregroundStyle(CardVoices.yourInk)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Look.Space.x12)
-                .padding(.vertical, Look.Space.x6)
-                .background(CardVoices.yourFill, in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
-                .frame(maxWidth: CardInset.bubbleWidth, alignment: .trailing)
+        Text(text)
+            .font(Look.reading)
+            .foregroundStyle(CardVoices.yourInk)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Look.Space.x12)
+            .padding(.vertical, Look.Space.x6)
+            .background(CardVoices.yourFill, in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
+            .frame(maxWidth: CardInset.bubbleWidth, alignment: .trailing)
+    }
+}
+
+/// The newest row takes the place of the run strip. Keep the text on the same margin
+/// when the dot goes away and the answer arrives.
+private struct MessageRow: View {
+    let message: Chat.Message
+    let model: PillPanel.Model
+
+    var body: some View {
+        Group {
+            if message.state == .countdown {
+                Countdown(text: message.text, model: model, inChat: true)
+            } else {
+                words
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The panel passes clicks through everywhere except the countdown and the ending.
+        // Both sit immediately above the transcript's bottom inset.
+        .onGeometryChange(for: CGSize?.self) { geometry in
+            message.state == .saved ? nil : geometry.size
+        } action: { size in
+            guard let size, model.showsChat, case .assistant = model.stage.pill else { return }
+            model.drawn = CGSize(width: size.width, height: min(CardInset.chatHeight, size.height + Look.Space.x16))
+        }
+    }
+
+    private var words: some View {
+        let working = message.state == .working
+        let ended: Bool = if case .ended = message.state { true } else { false }
+        // Measure at most two lines while running, then show the latest whole lines
+        // without a truncation mark. VoiceOver and the saved answer get all the words.
+        return Text(message.text)
+            .lineLimit(working ? 2 : nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .bottomLeading) {
+                Text(message.text).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(Look.reading)
+            .foregroundStyle(CardVoices.morseInk)
+            .clipped()
+            .overlay(alignment: .topLeading) {
+                mark.font(Look.detailLabel).offset(x: -Look.Space.x12, y: Look.Space.x6)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { if ended { model.click() } }
+            .allowsHitTesting(ended)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(working ? "Morse is working: \(message.text)" : message.text)
+            .accessibilityAddTraits(ended ? .isButton : [])
+            .accessibilityHint(ended ? "Opens the chat" : "")
+    }
+
+    @ViewBuilder private var mark: some View {
+        switch message.state {
+        case .working: Beat()
+        case .ended(.failed): Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Look.danger)
+        case .ended(.stopped): Image(systemName: "stop.circle.fill").foregroundStyle(Look.capsuleInk)
+        default: EmptyView()
         }
     }
 }

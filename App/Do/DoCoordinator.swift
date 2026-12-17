@@ -83,7 +83,10 @@ final class DoCoordinator {
     }
 
     /// The request under way and its steps so far, for the chat.
-    var live: Chat.Live? { record.map { Chat.Live(request: $0.request, steps: $0.steps) } }
+    var live: Chat.Live? {
+        guard let model, let record else { return nil }
+        return Chat.Live(id: model.recent.nextID, request: record.request, steps: record.steps)
+    }
 
     /// In the pill: listening, working, or the ending.
     var visible: Bool { shown.phase != .idle }

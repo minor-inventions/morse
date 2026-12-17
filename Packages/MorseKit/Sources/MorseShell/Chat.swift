@@ -35,16 +35,59 @@ public enum Chat {
             self.choices = choices
         }
 
+        /// Only the newest turn follows the pill. The saved answer can be fuller than its
+        /// one-line ending, especially when a task fails.
+        public func message(during pill: Pill?) -> Message? {
+            if let reply {
+                if case .assistant(.ended(let ending, _, _)) = pill {
+                    return Message(text: reply, state: .ended(ending))
+                }
+                return Message(text: reply, state: .saved)
+            }
+            guard live, case .assistant(let assist) = pill else { return nil }
+            switch assist {
+            case .working(let step): return Message(text: step, state: .working)
+            case .saying(_, let words, _): return Message(text: words, state: .working)
+            case .confirming(let target, let remaining, let action):
+                let text = Pill.Assist.countdown(target: target, remaining: remaining, action: action)
+                return Message(text: text, state: .countdown)
+            case .listening, .ended: return nil
+            }
+        }
+
+        /// Don't mark the current step as done just above itself. Keep the safety record
+        /// visible even while the step is going ahead.
+        public func chips(above message: Message?) -> ArraySlice<String> {
+            if live, message?.state == .working, let last = steps.last, last == message?.text,
+                !StepWords.isGoingAhead(last)
+            {
+                return steps.dropLast()
+            }
+            return steps[...]
+        }
+
         /// The steps that waited on a countdown and went ahead ("Going ahead: Send").
         public var risky: [String] { steps.filter(StepWords.isGoingAhead) }
     }
 
+    /// One row throughout a request, from the first step to the reply in history.
+    public struct Message: Equatable, Sendable {
+        public enum State: Equatable, Sendable {
+            case working, countdown, ended(Pill.Assist.Ending), saved
+        }
+
+        public let text: String
+        public let state: State
+    }
+
     /// The request under way, for the chat while it runs.
     public struct Live: Equatable, Sendable {
+        public let id: Int
         public var request: String
         public var steps: [String]
 
-        public init(request: String, steps: [String]) {
+        public init(id: Int, request: String, steps: [String]) {
+            self.id = id
             self.request = request
             self.steps = steps
         }
@@ -91,7 +134,9 @@ public enum Chat {
         }
         if let live {
             turns.append(
-                Turn(id: "live", day: label(for: now), request: live.request, steps: live.steps, reply: nil, live: true)
+                Turn(
+                    id: "\(live.id)", day: label(for: now), request: live.request, steps: live.steps, reply: nil,
+                    live: true)
             )
         }
         return turns
