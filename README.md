@@ -98,7 +98,7 @@ the default. Cohere Nano (a 570 MB download, only if you pick it) keeps up bette
 talk fast. Parakeet Ultra is there on trial.
 
 **Cleanup, if you want it.** Off by default. In **Settings → Cleanup**, choose Apple
-Intelligence where available, download Qwen3 (about 926 MB), or connect a provider.
+Intelligence where available, download Gemma 4 E2B (about 3.6 GB), or connect a provider.
 You can also [use your ChatGPT plan](docs/guide.md#providers-and-cleanup)
 without an API key. If the reply is slow or changes a number, a "without" or a
 file name, Morse pastes what you said instead.
@@ -183,7 +183,8 @@ just check   # everything GitHub checks on a pull request
 The project signs with Savi's Apple Development team by default. To run your own build, set
 `DEVELOPMENT_TEAM` in `project.yml` to yours; without an identity, `just check --unsigned`
 does a compile-only build. For daily use, `just install` puts a Release build in
-/Applications: Debug transcribes 2 to 4 times slower.
+/Applications as "Morse Dev", a separate app from the downloaded Morse: Debug transcribes 2 to
+4 times slower.
 
 [docs/development.md](docs/development.md) has every recipe and how a dictation moves
 through the code. [AGENTS.md](AGENTS.md) has the rules, and most of the code is written by
@@ -214,8 +215,10 @@ Morse runs on other people's models and code:
 - [Parakeet](https://huggingface.co/FluidInference/bark-3.0-coreml) speech models in
   FluidInference's Core ML builds (CC-BY-4.0), run through
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache-2.0).
-- [Qwen3 1.7B](https://huggingface.co/Qwen/Qwen3-1.7B-MLX-4bit), run locally through
-  [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for optional cleanup and spoken questions.
+- [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) (Apache-2.0), in
+  [mlx-community's 4-bit build](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit), run locally
+  through [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for optional cleanup and spoken
+  questions.
 - [Cohere Transcribe Nano](https://huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit)
   (Apache-2.0), run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).

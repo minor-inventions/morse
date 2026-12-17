@@ -30,7 +30,7 @@ public enum LocalAsset: Hashable, Sendable {
         switch self {
         case .speech: "Speech to text"
         case .text(.apple): "Cleanup"
-        case .text(.qwen): "Cleanup and Assistant"
+        case .text(.downloaded): "Cleanup and Assistant"
         case .voice: "Voice"
         case .decider: "Assistant decisions"
         }
@@ -42,7 +42,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .speech(let model):
             guard let pin = ParakeetSpeech.pinning(model)?.pinned else { return [] }
             return [(pin, KokoroVoice.models.appending(path: pin.folder))]
-        case .text(.qwen): return [Self.own(.qwen)]
+        case .text(.downloaded): return [Self.own(TextWeights.standard.pinned)]
         case .text(.apple): return []
         case .voice(.kokoro): return KokoroVoice.pins
         case .decider: return [Self.own(.decider)]
@@ -70,7 +70,7 @@ public enum LocalAsset: Hashable, Sendable {
             } else {
                 try await ParakeetSpeech.download(model) { progress($0.fraction) }
             }
-        case .text(.qwen): try await text.download(progress: progress)
+        case .text(.downloaded): try await text.download(progress: progress)
         case .text(.apple): throw CleanupError.localUnavailable
         case .voice(.kokoro): try await KokoroVoice.download()
         case .decider: try await DownloadedDecider.download(progress: progress)
@@ -85,7 +85,7 @@ extension ProviderChoice {
         case .speech(let model): return .speech(model == .ultra ? .multilingual : model)
         case .voice(let voice): return .voice(voice)
         case .localCleanup(let model): return .text(model)
-        case .assistant(let selection) where selection.connection == .onDevice: return .text(.qwen)
+        case .assistant(let selection) where selection.connection == .onDevice: return .text(.downloaded)
         default: return nil
         }
     }
@@ -136,12 +136,43 @@ public final class LocalLibrary {
 
     typealias Loader = @Sendable (LocalAsset, @escaping @Sendable (Double) -> Void) async throws -> Void
     private let fetch: Loader
+    private let replacing: @Sendable () -> Bool
 
     public convenience init(text: DownloadedText) {
-        self.init { asset, progress in try await asset.fetch(text: text, progress: progress) }
+        self.init(replacing: { text.needsReplacing }) { asset, progress in
+            try await asset.fetch(text: text, progress: progress)
+        }
     }
 
-    init(fetch: @escaping Loader) { self.fetch = fetch }
+    init(replacing: @escaping @Sendable () -> Bool = { false }, fetch: @escaping Loader) {
+        self.replacing = replacing
+        self.fetch = fetch
+    }
+
+    /// A Mac still cleaning with Qwen3 1.7B, the model Gemma 4 E2B replaced, downloads E2B
+    /// in the background; Qwen3 keeps working until E2B loads, then it's removed. Only while
+    /// cleanup or the assistant uses it. A failed try waits for the next launch, for up to
+    /// `replaceTries` launches (a full disk or a metered connection would fail every time); a
+    /// Cancel stops it for good. Local models can still download it either way.
+    @discardableResult
+    public func replaceDownloadedText(inUse: Bool, defaults: UserDefaults) -> Task<Void, Never>? {
+        let asset = LocalAsset.text(.downloaded)
+        let tries = defaults.integer(forKey: Self.replaceAttempts)
+        guard inUse, replacing(), !defaults.bool(forKey: Self.keepReplaced), tries < Self.replaceTries,
+            let job = download(asset)
+        else { return nil }
+        defaults.set(tries + 1, forKey: Self.replaceAttempts)
+        return Task {
+            await job.value
+            if !ready.contains(asset), failure != asset { defaults.set(true, forKey: Self.keepReplaced) }
+        }
+    }
+
+    /// Preferences keys: the user cancelled the download that replaces Qwen3, and how many
+    /// launches have started it.
+    static let keepReplaced = "keepQwen3"
+    static let replaceAttempts = "replaceQwen3Attempts"
+    static let replaceTries = 3
 
     public func refresh() async {
         await refresh { Set(LocalAsset.all.filter(\.installed)) }

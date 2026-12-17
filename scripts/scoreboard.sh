@@ -13,7 +13,7 @@
 #              a reply out. Key: MORSE_CLEANUP_KEY, else the Keychain (macOS asks once).
 #   --live     also `just live-test-release`: release → paste on the skip and cleanup paths,
 #              cold start, memory, idle CPU and energy. Takes over the keyboard for about
-#              six minutes: only when the Mac is free. Then puts /Applications/Morse.app back.
+#              six minutes: only when the Mac is free. Then puts /Applications/Morse Dev.app back.
 #   --model    the speech model, by its Settings id (default parakeet-clean). Rows for
 #              another model say which, and are checked against its budgets ("models" in
 #              budgets.json). --live measures whatever model the app has picked: pick it first.
@@ -79,12 +79,12 @@ step "fast+names" just eval --model "$model" --set evals/fast.json --project . -
 
 if [[ $live == 1 ]]; then
     installed_running=0
-    pgrep -qf '^/Applications/Morse.app/' && installed_running=1
+    pgrep -qf '^/Applications/Morse Dev.app/' && installed_running=1
     step live just live-test-release --mode hold --runs 20 --cleanup --idle 60 --json "$PWD/$out/live.json"
     # live-test quits Morse and leaves its test build running. If the installed app was
     # running before, put it back, under the same lock the recipes use.
     if [[ $installed_running == 1 ]]; then
-        scripts/app-lock.sh bash -c 'pkill -x Morse || true; sleep 1; open /Applications/Morse.app'
+        scripts/app-lock.sh bash -c 'pkill -x "Morse Dev" || true; sleep 1; open "/Applications/Morse Dev.app"'
     fi
 fi
 

@@ -26,7 +26,7 @@ struct AssistantSwitchRow: View {
                     Text("Assistant").fixedSize()
                     Spacer(minLength: 0)
                     Text(value).lineLimit(1).truncationMode(.middle).foregroundStyle(Look.quiet)
-                    Image(systemName: "chevron.right").font(Look.caption).foregroundStyle(Look.quiet)
+                    Image(systemName: "chevron.down").font(Look.caption).foregroundStyle(Look.quiet)
                 }
                 .padding(.horizontal, Look.Row.inset).frame(height: Look.Row.compact)
                 .background(

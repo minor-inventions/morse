@@ -2,7 +2,9 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 derived := ".build/xcode"
-app := derived + "/Build/Products/Debug/Morse.app"
+# Builds made here are "Morse Dev" (fyi.savi.morse.dev); only scripts/release.sh builds "Morse".
+app_name := "Morse Dev"
+app := derived + "/Build/Products/Debug/" + app_name + ".app"
 # Use the committed Package.resolved as is. Without this, xcodebuild rewrites its
 # originHash and every branch carries a Package.resolved change.
 xcflags := "-onlyUsePackageVersionsFromResolvedFile -quiet"
@@ -98,9 +100,10 @@ live-test-release *args: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -derivedDataPath .build/xcode-live {{xcflags}} build SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
     swiftc -o .build/live-test scripts/live-test/*.swift
-    scripts/app-lock.sh .build/live-test ".build/xcode-live/Build/Products/Release/Morse.app" {{args}}
+    scripts/app-lock.sh .build/live-test ".build/xcode-live/Build/Products/Release/{{app_name}}.app" {{args}}
 
-# Build an optimized (Release) Morse and put it in /Applications, replacing the one there.
+# Build an optimized (Release) Morse Dev and put it in /Applications as "Morse Dev.app",
+# replacing the one there. A downloaded Morse.app beside it is left alone (opening one quits the other).
 # Debug builds transcribe 2-4x slower: what you use every day should come from here.
 # With a check host: built there once, installed there and on this Mac (the same build);
 # a Mac that doesn't answer is skipped. `--here` builds and installs on this Mac only.
@@ -116,7 +119,7 @@ _install-app app *args:
     scripts/app-lock.sh {{args}} scripts/install-app.sh "{{app}}"
 
 _install-here *args: _install-build
-    scripts/app-lock.sh {{args}} scripts/install-app.sh .build/xcode-release/Build/Products/Release/Morse.app
+    scripts/app-lock.sh {{args}} scripts/install-app.sh ".build/xcode-release/Build/Products/Release/{{app_name}}.app"
 
 # Rehearse a beta build on this Mac: the same build, signature checks, DMG and signed feed,
 # with your Apple Development identity and a throwaway update key, in .build/release/<version>/.
@@ -177,8 +180,9 @@ marks-film folder *args:
 # Downloads ~400 MB once. `just eval --all` prints every prompt.
 # `just eval --project .` adds this repo's names, as when Claude Code works here.
 # `just eval --mine` scores your own recordings (`just record-evals`) instead.
-# `--local-cleanup qwen3.5-2b|gemma4-e4b|gemma4-e2b` downloads a cleanup model the app doesn't offer
-# and scores it against Qwen3 (`qwen`) or Apple's (`apple`): docs/research/cleanup-models.md.
+# `--local-cleanup gemma4-e2b|apple` scores the app's local cleanup models;
+# `qwen|qwen3.5-2b|gemma4-e4b` downloads one the app doesn't offer, to compare:
+# docs/research/cleanup-models.md.
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
@@ -222,7 +226,7 @@ record-evals *args:
 # asks OpenAI Decisions. `--provider openai|anthropic[:model]` (OPENAI_API_KEY,
 # ANTHROPIC_API_KEY) or `chatgpt:<model>` (Morse's ChatGPT sign-in), `--app <name>`, `--turns
 # N`. Needs Screen Recording and Accessibility for the terminal. Step timings, never words:
-# ~/Library/Application Support/Morse/agent-steps.jsonl.
+# agent-steps.jsonl in ~/Library/Application Support/Morse Dev (Morse until Morse Dev has run here).
 [positional-arguments]
 do *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet morse-do "$@"
@@ -231,6 +235,6 @@ do *args:
 format:
     swift format --in-place --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
 
-# Stream Morse's logs
+# Stream Morse's logs: Morse and Morse Dev share the subsystem; the process name tells them apart.
 logs:
     log stream --level debug --style compact --predicate 'subsystem == "fyi.savi.morse"'

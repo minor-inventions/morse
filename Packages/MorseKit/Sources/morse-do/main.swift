@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 import MorseDo
 import MorseModels
 
@@ -17,8 +18,8 @@ import MorseModels
 // `--provider openai|anthropic[:model]` (default: openai:gpt-6-luna, or anthropic with only
 // its key set), `--app <name or bundle ID>` to work in a running app that isn't in front,
 // `--turns N` (1 to 20) to look again after a turn without `done` (default 1 for a dry run, 10 live), `--log <full
-// path>` to add the timings to a file of yours (default: ~/Library/Application Support/Morse/
-// agent-steps.jsonl, moved to .old past 1 MB), `--no-log`.
+// path>` to add the timings to a file of yours (default: agent-steps.jsonl in ~/Library/Application
+// Support/Morse Dev, or Morse until Morse Dev has run here; moved to .old past 1 MB), `--no-log`.
 // The screen picture, the app's controls and the task go to the planner's provider. Timings
 // keep names and milliseconds only.
 
@@ -49,7 +50,7 @@ let task = options.task
         return Planners.anthropic(model: choice.model ?? CleanupModel.claudeHaiku.id, key: key)
     case .chatgpt:
         guard let model = choice.model else { fail("Name the plan's model: --provider chatgpt:<model>.") }
-        let defaults = UserDefaults(suiteName: "fyi.savi.morse")
+        let defaults = UserDefaults(suiteName: AppIdentity.current.bundleID)
         guard let account = defaults.flatMap(AssistantSettings.savedChatGPTID(in:)) else {
             fail("Sign in with ChatGPT in Morse's Settings and pick it for the assistant first.")
         }

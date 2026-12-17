@@ -1,0 +1,88 @@
+import Foundation
+
+/// Which Morse this is. Downloads (betas and stable, Developer ID) are "Morse",
+/// `fyi.savi.morse`. Builds made on a Mac (`just run`, `just install`, Apple Development) are
+/// "Morse Dev", `fyi.savi.morse.dev`. macOS keeps each privacy grant for one bundle id and one
+/// signature, so sharing an id made each build take the other's Accessibility switch
+/// (ADR 0088). Each keeps its own settings, Keychain items and folder; models are shared.
+public struct AppIdentity: Equatable, Sendable {
+    public let bundleID: String
+    /// The app's name, and its folder's in Application Support.
+    public let name: String
+
+    public static let release = AppIdentity(bundleID: "fyi.savi.morse", name: "Morse")
+    public static let dev = AppIdentity(bundleID: "fyi.savi.morse.dev", name: "Morse Dev")
+
+    /// The app's own bundle id decides. Tools run from the repo (`morse-eval`, `morse-do`,
+    /// tests) have none: they read Morse Dev's settings and keys once it has run on this Mac.
+    public static func of(bundleID: String?, devHasRun: Bool) -> AppIdentity {
+        switch bundleID {
+        case release.bundleID: release
+        case dev.bundleID: dev
+        default: devHasRun ? dev : release
+        }
+    }
+
+    public static let current = of(
+        bundleID: Bundle.main.bundleIdentifier,
+        devHasRun: UserDefaults.standard.persistentDomain(forName: dev.bundleID) != nil)
+
+    public var isDev: Bool { self == .dev }
+    /// The copy this one quits when it starts, so only one answers the shortcuts.
+    public var other: AppIdentity { isDev ? .release : .dev }
+    /// `~/Library/Application Support/Morse` or `…/Morse Dev`: history, words, logs.
+    public var folder: URL { URL.applicationSupportDirectory.appending(path: name, directoryHint: .isDirectory) }
+    /// API keys and ChatGPT sign-ins. Never shared: macOS would ask to let the other
+    /// signature read them, and a ChatGPT refresh token works only once.
+    public var keychainService: String { "\(bundleID).cleanup" }
+}
+
+extension AppIdentity {
+    /// What Morse Dev's first start copied: a count of settings and the files' names.
+    public struct Adopted: Equatable, Sendable {
+        public let settings: Int
+        public let files: [String]
+        public init(settings: Int, files: [String]) {
+            self.settings = settings
+            self.files = files
+        }
+    }
+
+    static let adoptedKey = "adoptedFromMorse"
+    /// History and words. Keychain items never: Settings asks for keys again.
+    static let adoptedFiles = ["history.json", "words.txt", "learned.txt"]
+
+    /// Morse Dev's first start: settings from `release` (Morse's preferences) and history and
+    /// words from Morse's folder, once, so switching loses nothing. Never overwrites what
+    /// Morse Dev already has, nor copies `skipping` (settings about this copy's own grants).
+    /// Nil when there's nothing to do: Morse itself, or done before.
+    @discardableResult
+    public func adoptRelease(
+        _ release: [String: Any]?, into defaults: UserDefaults, skipping: Set<String> = [],
+        from: URL = AppIdentity.release.folder, to: URL? = nil
+    ) -> Adopted? {
+        guard isDev, !defaults.bool(forKey: Self.adoptedKey) else { return nil }
+        let to = to ?? folder
+        var settings = 0
+        // Sparkle's bookkeeping (SU…) belongs to the copy that updates.
+        for (key, value) in release ?? [:] where !key.hasPrefix("SU") && !skipping.contains(key) {
+            guard defaults.object(forKey: key) == nil else { continue }
+            defaults.set(value, forKey: key)
+            settings += 1
+        }
+        var files: [String] = []
+        let manager = FileManager.default
+        for name in Self.adoptedFiles {
+            let source = from.appending(path: name)
+            let target = to.appending(path: name)
+            guard manager.fileExists(atPath: source.path), !manager.fileExists(atPath: target.path) else { continue }
+            let owner: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+            guard (try? manager.createDirectory(at: to, withIntermediateDirectories: true, attributes: owner)) != nil,
+                (try? manager.copyItem(at: source, to: target)) != nil
+            else { continue }
+            files.append(name)
+        }
+        defaults.set(true, forKey: Self.adoptedKey)
+        return Adopted(settings: settings, files: files)
+    }
+}

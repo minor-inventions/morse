@@ -233,11 +233,14 @@ SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingConten
 FluidAudio). Morse also pins each repo to one commit and checks every file
 against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`, and
 the voice's in `PinnedModel+VoiceHashes.swift`: Kokoro).
-The optional Qwen3 1.7B download uses the same checks. Morse verifies the four files
-from `Qwen/Qwen3-1.7B-MLX-4bit` before loading them from disk. So does the optional decision
-model (about 9.1 GB, only on request): nine files of Perplexity's own release,
-`perplexity-ai/pplx-decider-flash-v1.3` at a pinned commit (`PinnedModel+Hashes.swift`), whose
-shard hashes also match the release's own manifest. It reads the screen's picture and text on
+The Gemma 4 E2B download (on request, or by itself where cleanup or the assistant still
+uses Qwen3) uses the same checks. Morse verifies the six files
+from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release, at a
+pinned commit (`PinnedModel+Hashes.swift`) before loading them from disk, and checks Qwen3 1.7B,
+which it replaces, the same way until E2B has loaded and Qwen3 is deleted. The optional
+decision model (about 9.1 GB, only on request) is checked the same way: nine files of
+Perplexity's own release, `perplexity-ai/pplx-decider-flash-v1.3` at a pinned commit
+(`PinnedModel+Hashes.swift`), whose shard hashes also match the release's own manifest. It reads the screen's picture and text on
 the Mac and sends nothing anywhere. Apple Intelligence
 uses the system model. Neither local text engine sends text to a remote server.
 Downloaded weights can be shared. Model context is new for each request.

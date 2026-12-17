@@ -43,9 +43,21 @@ struct AssistantModelField: View {
                     Button("Load models") { loading = true }.reviewButton().disabled(loading)
                     if loading { ProgressView().controlSize(.small) }
                     if let models = settings.catalogs[source], !models.isEmpty {
-                        Menu("Choose…") {
-                            ForEach(models) { entry in Button(entry.name) { model = entry.id } }
+                        PaperPicker(
+                            title: "Choose a model", rows: models.map { .choice(id: $0.id, name: $0.name) },
+                            current: model, search: PaperSearch(prompt: "Search models", noun: "models")
+                        ) { pick in
+                            if case .choice(let id) = pick { model = id }
+                        } label: { open in
+                            PaperTrigger(open: open) {
+                                HStack(spacing: Look.Space.x6) {
+                                    Text("Choose…").font(Look.bodyMedium)
+                                    Image(systemName: "chevron.down").font(Look.caption).foregroundStyle(Look.quiet)
+                                }
+                                .foregroundStyle(Look.ink)
+                            }
                         }
+                        .accessibilityLabel("Choose a model")
                     }
                 }
                 .task(id: loading) {

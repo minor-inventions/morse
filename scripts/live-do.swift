@@ -86,7 +86,9 @@ try AVAudioFile(forWriting: clip, settings: file.processingFormat.settings).writ
 let seconds = Double(end) / file.processingFormat.sampleRate
 
 // Morse, in live-test mode, once its speech model is ready.
-shell("/usr/bin/pkill", ["-x", "Morse"])
+// Builds made here are Morse Dev (ADR 0088): the process is named from the bundle.
+let process = Bundle(path: app)?.object(forInfoDictionaryKey: "CFBundleExecutable") as? String ?? "Morse Dev"
+shell("/usr/bin/pkill", ["-x", process])
 sleep(ms: 1000)
 let launched = Date()
 shell("/usr/bin/open", ["--env", "MORSE_LIVE_TEST=1", app])

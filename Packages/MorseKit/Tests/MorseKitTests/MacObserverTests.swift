@@ -21,6 +21,7 @@ import Testing
         @Test("Morse and its helpers are never read or captured")
         func morse() {
             #expect(ScreenPrivacy.isMorse("fyi.savi.morse") && ScreenPrivacy.isMorse("fyi.savi.morse.live-test"))
+            #expect(ScreenPrivacy.isMorse("fyi.savi.morse.dev"))
             #expect(!ScreenPrivacy.isMorse("fyi.savi.morsel") && !ScreenPrivacy.isMorse(nil))
         }
 
