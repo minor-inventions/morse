@@ -80,16 +80,16 @@ extension ProviderTests {
     @Test("Changing the destination bumps the revision even after switching back")
     @MainActor func pendingQuestion() {
         let settings = test.providers.assistant
-        settings.brain = .local
+        settings.cloud = .openAI
+        settings.brain = .cloud
         let original = settings.selection
         let revision = settings.selectionRevision
         var changed: [Bool] = []
         settings.onSelectionChange = { changed.append($0) }
         settings.localVoice = .kokoro
-        settings.cloud = .anthropic
         #expect(settings.selectionRevision == revision)
-        settings.brain = .cloud
-        settings.brain = .local
+        settings.cloud = .anthropic
+        settings.cloud = .openAI
         #expect(settings.selection == original)
         #expect(settings.selectionRevision != revision)
         #expect(changed == [false, false])

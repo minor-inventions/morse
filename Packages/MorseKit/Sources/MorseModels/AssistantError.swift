@@ -2,14 +2,14 @@ import Foundation
 
 /// Why the assistant's model gave nothing. Do it says which, never what was asked.
 public enum AssistantError: Error, Sendable, Equatable {
-    /// No model picked, no address, or no key saved for the provider.
+    /// No model picked, or no key saved for the provider.
     case notSetUp(String)
     case badKey
-    /// The provider doesn't know the model, or the address is wrong (404).
+    /// The provider doesn't know the model (404).
     case badModel
     case busy
     case offline
-    /// Nothing answered: the local server isn't running, or the address is wrong.
+    /// Nothing answered.
     case unreachable
     case timeout
     case refused

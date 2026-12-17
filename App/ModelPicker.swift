@@ -108,17 +108,13 @@ struct ModelPicker: View {
             PlanCatalogControls(settings: settings, id: id, empty: choices.isEmpty)
         } else if item != .onDevice {
             HStack(spacing: Look.Space.x12) {
-                if item == .local {
-                    Button("Server and model…") { navigation.push(.editor(task, item)) }.settingsLink()
-                } else if case .api(let provider) = item, settings.canUse(provider),
+                if case .api(let provider) = item, settings.canUse(provider),
                     task == .assistant || provider.api == .openAIChat
                 {
                     Button("Enter model ID…") { navigation.push(.editor(task, item)) }.settingsLink()
                 }
-                if item != .local {
-                    Button(choices.isEmpty ? "Connect…" : "Manage…") { navigation.push(.connection(item)) }
-                        .settingsLink()
-                }
+                Button(choices.isEmpty ? "Connect…" : "Manage…") { navigation.push(.connection(item)) }
+                    .settingsLink()
             }.padding(.top, Look.Space.x8)
         }
     }

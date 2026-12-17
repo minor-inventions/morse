@@ -120,7 +120,6 @@ extension ProviderSettingsTests {
         #expect(!settings.canUse(.other))
         try settings.saveKey("second", for: .api(.other))
         #expect(!settings.selectCleanup(.other, model: "model", address: original))
-        #expect(ProviderSettings.local(original) == nil)
         #expect(!cleanup.enabled && assistant.selection == nil)
     }
 }
@@ -214,21 +213,6 @@ extension ProviderSettingsTests {
 }
 
 extension ProviderSettingsTests {
-    @Test("Draft server discovery never changes the working server’s status")
-    func serverDraft() async throws {
-        let settings = test.providers
-        let assistant = settings.assistant
-        let original = try #require(settings.connection(.local))
-        let selection = ModelSelection(connection: original, modelID: "first")
-        #expect(settings.select(selection))
-        let draft = try #require(ProviderSettings.local("http://localhost:11434/v1"))
-        await #expect(throws: AssistantError.offline) {
-            try await settings.load(draft) { throw AssistantError.offline }
-        }
-        #expect(settings.problem(.local) == nil)
-        #expect(assistant.selection == selection)
-    }
-
     @Test("An invalid custom cleanup server is visible on its default")
     func invalidServer() {
         let settings = test.providers

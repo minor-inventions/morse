@@ -29,7 +29,6 @@ struct SelectionReview: Equatable {
                 switch selected.connection {
                 case .openAI, .anthropic: lines.append("Usage is billed to this API key.")
                 case .chatGPT: lines.append("Requests use this account’s plan or credits.")
-                case .local, .onDevice: break
                 }
             }
         case .cleanup(let provider, _, let address):
@@ -54,11 +53,7 @@ struct SelectionReview: Equatable {
 extension AppModel {
     /// What Do it sends to `choice`, for the review before it's used.
     func access(for choice: ModelSelection) -> String {
-        switch choice.connection {
-        case .chatGPT, .openAI, .anthropic:
-            "While a request runs, sends what you asked, a picture of the screen and the app’s controls."
-        case .local, .onDevice: "Doing things on your Mac needs ChatGPT, OpenAI or Anthropic."
-        }
+        "While a request runs, sends what you asked, a picture of the screen and the app’s controls."
     }
 
     func current(_ task: ProviderTask) -> ProviderChoice {

@@ -26,8 +26,7 @@ public enum LocalAsset: Hashable, Sendable {
     public var tasks: String {
         switch self {
         case .speech: "Speech to text"
-        case .text(.apple): "Cleanup"
-        case .text(.downloaded): "Cleanup and Assistant"
+        case .text: "Cleanup"
         case .voice: "Voice"
         }
     }
@@ -79,7 +78,6 @@ extension ProviderChoice {
         case .speech(let model): return .speech(model == .ultra ? .multilingual : model)
         case .voice(let voice): return .voice(voice)
         case .localCleanup(let model): return .text(model)
-        case .assistant(let selection) where selection.connection == .onDevice: return .text(.downloaded)
         default: return nil
         }
     }

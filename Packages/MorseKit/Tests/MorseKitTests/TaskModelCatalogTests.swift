@@ -18,7 +18,6 @@ import Testing
         #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
         #expect(settings.items(for: .speech) == [.onDevice])
         #expect(!settings.items(for: .cleanup).contains(.api(.ollama)))
-        #expect(!settings.items(for: .assistant).contains(.local))
         // Do it can't plan with the downloaded model, so the assistant never offers it.
         #expect(!settings.items(for: .assistant).contains(.onDevice))
         #expect(settings.options(.onDevice, for: .assistant).isEmpty)
@@ -31,7 +30,7 @@ import Testing
         #expect(settings.addable(for: .speech).isEmpty)
         #expect(settings.addable(for: .voice).isEmpty)
         #expect(settings.addable(for: .cleanup).contains(.api(.openAI)))
-        #expect(settings.addable(for: .assistant).contains(.local))
+        #expect(Set(settings.addable(for: .assistant)) == [.chatGPT(nil), .api(.openAI), .api(.anthropic)])
         #expect(!settings.addable(for: nil).contains(.onDevice))
     }
 

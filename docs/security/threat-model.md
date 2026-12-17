@@ -237,7 +237,7 @@ SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingConten
 FluidAudio). Morse also pins each repo to one commit and checks every file
 against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`, and
 the voice's in `PinnedModel+VoiceHashes.swift`: Kokoro).
-The Gemma 4 E2B download (on request, or by itself where cleanup or the assistant still
+The Gemma 4 E2B download (on request, or by itself where cleanup still
 uses Qwen3) uses the same checks. Morse verifies the six files
 from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release, at a
 pinned commit (`PinnedModel+Hashes.swift`) before loading them from disk, and checks Qwen3 1.7B,
@@ -491,9 +491,8 @@ key they set) records a request; Morse then looks at the screen and acts on the 
 
 **Risks.**
 - *Keys and redirects.* OpenAI and Anthropic API keys reuse cleanup's Keychain items.
-  Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. A local
-  server must use a loopback address and gets no credentials. Loading models uses only
-  the chosen connection and sends no request or screen.
+  Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. Loading
+  models uses only the chosen connection and sends no request or screen.
 - *ChatGPT sign-in*. A temporary listener
   bound to IPv4 loopback receives the browser redirect. A different local app could
   try to inject a callback. Morse checks the request target, host and random state,

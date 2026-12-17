@@ -92,14 +92,20 @@ import Testing
         }
     }
 
-    @Test("A server on this Mac can't plan: Do it says which models can")
-    func local() {
-        settings.brain = .local
-        #expect(settings.selection != nil)
-        #expect(
-            throws: AssistantError.notSetUp(
-                "Doing things on your Mac needs ChatGPT, OpenAI or Anthropic as the assistant's model.")
-        ) { try settings.makePlanner() }
+    @Test(
+        "A saved server on this Mac or downloaded model, which can't plan, reopens off and keeps its preferences",
+        arguments: ["local", "onDevice", "paused.local", "paused.onDevice"])
+    func cutLocalBrain(_ saved: String) throws {
+        try test.providers.saveKey("sk-openai", for: .api(.openAI))
+        test.defaults.set(saved, forKey: "assistantBrain")
+        test.defaults.set("http://127.0.0.1:8080/v1", forKey: "assistantLocalAddress")
+        test.defaults.set("qwen", forKey: "assistantLocalModel")
+        let reopened = test.reopen().assistant
+        #expect(reopened.brain == .off && !reopened.isOn)
+        #expect(reopened.selection == nil && reopened.pausedSelection == nil)
+        #expect(throws: AssistantError.self) { try reopened.makePlanner() }
+        #expect(test.defaults.string(forKey: "assistantBrain") == saved)
+        #expect(test.defaults.string(forKey: "assistantLocalModel") == "qwen")
     }
 }
 

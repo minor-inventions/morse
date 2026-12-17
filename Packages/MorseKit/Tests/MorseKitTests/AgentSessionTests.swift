@@ -137,9 +137,6 @@ private final class Ran: CommandExecutor, Sendable {
         try keys.setKey("sk-test", for: try #require(CleanupProvider.openAI.keyAccount))
         _ = try providers.planner(for: openAI)
         #expect(throws: AssistantError.self) {
-            try providers.planner(for: ModelSelection(connection: .onDevice, modelID: "qwen"))
-        }
-        #expect(throws: AssistantError.self) {
             try providers.planner(for: ModelSelection(connection: .openAI, modelID: " "))
         }
     }
