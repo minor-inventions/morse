@@ -362,7 +362,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             return NSApp.windows.lazy.compactMap { find($0.contentView) }.first
         }
 
-        func save(_ window: NSWindow, to url: URL) { window.snapshotSave(to: url) }
+        private func save(_ window: NSWindow, to url: URL) { window.snapshotSave(to: url) }
     }
 
     extension View {
