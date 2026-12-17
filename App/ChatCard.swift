@@ -16,11 +16,13 @@ struct ChatBubbles: View {
     @State private var unfolded: Set<String> = []
 
     var body: some View {
+        // A countdown can change while every turn stays the same. Give ForEach the current value.
+        let currentPill = model.stage.pill
         let locked = !composing && !(model.canExpand && model.expansion.open != nil)
         ScrollView {
             VStack(spacing: Look.Space.x24) {
                 ForEach(model.chat) { turn in
-                    let current = turn.id == model.chat.last?.id ? model.stage.pill : nil
+                    let current = turn.id == model.chat.last?.id ? currentPill : nil
                     TurnView(
                         turn: turn, unfolded: unfolded.contains(turn.id), answers: answering ? turn.choices : [],
                         message: turn.message(during: current), model: model
