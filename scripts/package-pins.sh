@@ -7,6 +7,13 @@
 # (check-stage).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+# For the rebuild warning, compare a commit using exactly the same fingerprint.
+if (( $# )); then
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    git archive "$1" Packages/MorseKit/Package.{resolved,swift} project.yml | tar -x -C "$tmp"
+    cd "$tmp"
+fi
 {
     cat Packages/MorseKit/Package.resolved
     tr -d '\n' <Packages/MorseKit/Package.swift | grep -oE '\.(package|product)\([^)]*\)' || true

@@ -51,7 +51,7 @@ jobs:
           # The network guard and the ADR check compare the change with origin/main.
           fetch-depth: 0
           persist-credentials: false
-      # Static compiles nothing, so it skips the Metal toolchain.
+      # The static checks' C fixtures need Clang but no Metal toolchain.
       - run: scripts/ci-setup.sh --no-metal
       - env:
           SCRIPT_TESTS: ${{ needs.changes.outputs.scripts }}

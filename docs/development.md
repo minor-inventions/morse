@@ -44,6 +44,11 @@ with every file's time set by its git history so unchanged code isn't rebuilt
 `Morse*` or `morse-*`; a change to the third-party packages or the products we use of them
 (`scripts/package-pins.sh`) builds everything again, keeping only the package downloads.
 
+The test and build job summaries report which object files survived the build. **Warm** means
+CI reused both package and Morse objects. **Our code only** means only package objects
+survived. **Everything** means no package objects survived. An unexpected full rebuild
+raises a warning. Failed stages report **incomplete**.
+
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
 launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
 your own build, set `DEVELOPMENT_TEAM` in `project.yml` to your team and use a matching
