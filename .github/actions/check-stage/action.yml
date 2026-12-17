@@ -14,8 +14,9 @@ inputs:
     default: "false"
   skip-if-warm:
     description: >-
-      "true" skips the stage when main already has a build of the same packages and targets:
-      warm.yml, once newer code reached main, leaves a build only of other ones to be replaced
+      "true" skips the stage when main already has a build of the same packages and targets.
+      warm.yml sets it once newer code reached main, so a stage that is behind builds only
+      when main has no build of its packages and targets
     default: "false"
 outputs:
   ran:

@@ -5,8 +5,8 @@ name: Warm caches
 # only what changed (.github/actions/check-stage). Not a check: nothing waits for it, and it
 # never gates a merge or a beta. One runs at a time, one stage after the other; a burst of
 # pushes warms the last. A stage that gets a Mac only after newer code reached main leaves it
-# to that push's run, unless main has no build of the same packages and targets yet: the
-# checks would build those from scratch until one comes.
+# to that push's run, unless main has no build of the same packages and targets yet: until one
+# comes, the checks build our own code again, or everything.
 on:
   push:
     branches: [main]
