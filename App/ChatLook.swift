@@ -11,8 +11,9 @@ enum ChatLook: String {
     case glass
     /// As `glass`, with the clearer Liquid Glass: more of what's behind shows, less blurred.
     case clear
-    /// One Liquid Glass sheet behind the whole conversation and the card, from the panel's
-    /// bottom edge up, its top edge feathered; the bubbles keep their dark glass on it.
+    /// One Liquid Glass sheet behind the whole conversation and the card, from below the
+    /// panel's bottom edge up, wider than the card, its top and sides feathered; the bubbles
+    /// keep their dark glass on it.
     case sheet
 
     static var current: ChatLook {
@@ -29,36 +30,44 @@ enum ChatLook: String {
     var glassBubbles: Bool { self == .glass || self == .clear }
 }
 
-/// One Liquid Glass sheet, as wide as the panel and as tall as the chat and the card together,
-/// down to the panel's bottom edge, in the Mac's own appearance: square at the bottom, so the blur starts there
-/// with no clear strip under the card, and faded in over its top `fade` points so it has no
-/// hard top edge.
+/// One Liquid Glass sheet behind the conversation and the card, in the Mac's own appearance.
+/// It runs past the panel's bottom edge, so the window cuts it off there: the blur starts at
+/// the very bottom, under the card, with no strip or rim. Its top fades in over `fade` points
+/// and its sides over `side`, so neither shows an edge; the bottom never fades.
 struct ChatGlassSheet: View {
+    /// From the chat's top to the panel's bottom edge, as wide as the panel.
     let size: CGSize
     static let fade: CGFloat = 64
-    static let radius: CGFloat = 28
+    /// Wide enough that the blur is whole 28 pt past the card's sides, then thins out to the
+    /// panel's edge 60 pt out.
+    static let side: CGFloat = 32
+    /// How far it runs past the panel's bottom edge, out of sight.
+    static let below: CGFloat = 24
 
     var body: some View {
         if #available(macOS 26, *) {
+            let height = size.height + Self.below
             Color.clear
-                .frame(width: size.width, height: size.height)
-                .glassEffect(.regular, in: Self.shape)
+                .frame(width: size.width, height: height)
+                .glassEffect(.regular, in: Rectangle())
                 .environment(\.appearsActive, true)
                 .environment(\.colorScheme, Self.scheme)
                 .mask {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0),
-                            .init(color: .black, location: min(Self.fade / max(size.height, 1), 1)),
-                            .init(color: .black, location: 1),
-                        ], startPoint: .top, endPoint: .bottom)
+                    feather(Self.fade / height, from: .top, to: .bottom, both: false)
+                        .mask(feather(Self.side / size.width, from: .leading, to: .trailing, both: true))
                 }
         }
     }
 
-    private static let shape = UnevenRoundedRectangle(
-        topLeadingRadius: radius, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: radius,
-        style: .continuous)
+    /// Clear at `from`, solid after `part` of the way; at both ends when `both`.
+    private func feather(_ part: CGFloat, from: UnitPoint, to: UnitPoint, both: Bool) -> LinearGradient {
+        let part = min(part, 0.5)
+        let end: [Gradient.Stop] =
+            both ? [.init(color: .black, location: 1 - part), .init(color: .clear, location: 1)] : []
+        return LinearGradient(
+            stops: [.init(color: .clear, location: 0), .init(color: .black, location: part)] + end,
+            startPoint: from, endPoint: to)
+    }
 
     @MainActor private static var scheme: ColorScheme {
         HazeLayer.appearance?.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
