@@ -31,6 +31,13 @@ public protocol TargetReader: Sendable {
     func hit(at point: CGPoint) async -> ScreenReader.Hit?
     /// Where keys sent to the app with `pid` go.
     func focus(pid: Int32) async -> ScreenReader.Hit?
+    /// The text in the field that has focus in the app with `pid`, or nil when it can't be read
+    /// (or is a password field, never read).
+    func text(pid: Int32) async -> String?
+}
+
+extension TargetReader {
+    public func text(pid: Int32) async -> String? { nil }
 }
 
 /// Accessibility on this Mac, through the same window list input uses.
@@ -52,6 +59,8 @@ public struct MacTargets: TargetReader {
     }
 
     public func focus(pid: Int32) async -> ScreenReader.Hit? { ScreenReader.focus(pid: pid) }
+
+    public func text(pid: Int32) async -> String? { ScreenReader.focusedText(pid: pid) }
 }
 
 /// Stands before the executor: asks whether a step could send, delete or pay, and if so has it
@@ -267,6 +276,8 @@ public struct GatedExecutor: CommandExecutor {
     public let gate: SafetyGate
     /// True when the countdown ran out, false when the user stopped it.
     public let confirm: @Sendable (Confirmation) async -> Bool
+    /// The run's last typing, checked before its next step.
+    let readBack = ReadBack()
 
     public init(
         _ inner: any CommandExecutor, gate: SafetyGate, confirm: @escaping @Sendable (Confirmation) async -> Bool
@@ -286,6 +297,7 @@ public struct GatedExecutor: CommandExecutor {
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         let clock = ContinuousClock()
         let checking = clock.now
+        if inner.isLive { try await readBack.check(before: command, reading: gate.targets) }
         let verdict = await gate.check(command, on: observation)
         GateClock.current?.checked(clock.now - checking)
         if case .confirm(let confirmation) = verdict {
@@ -296,6 +308,8 @@ public struct GatedExecutor: CommandExecutor {
         }
         // Stopped while the gate or the countdown waited: nothing is posted.
         try Task.checkCancellation()
-        return try await inner.perform(command, on: observation)
+        let effect = try await inner.perform(command, on: observation)
+        readBack.ran(command, pid: observation.pid)
+        return effect
     }
 }

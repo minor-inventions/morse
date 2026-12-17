@@ -118,4 +118,19 @@ extension ScreenReader {
             secure ? "" : string(focused, kAXTitleAttribute) ?? string(focused, kAXDescriptionAttribute) ?? ""
         return Hit(role: secure ? kAXSecureTextFieldSubrole : role, label: label, window: window, pid: pid)
     }
+
+    /// The text in the focused element of the app with `pid`, untrimmed, or nil when it has
+    /// none Accessibility can read. A password field's is never read.
+    public static func focusedText(pid: Int32) -> String? {
+        guard AXIsProcessTrusted(), pid != getpid() else { return nil }
+        let app = quick(AXUIElementCreateApplication(pid), within: 0.25)
+        guard let focused = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.25) }),
+            let (_, secure) = kind(of: focused), !secure
+        else { return nil }
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(focused, kAXValueAttribute as CFString, &value) == .success else {
+            return nil
+        }
+        return value as? String
+    }
 }
