@@ -134,7 +134,7 @@ final class Events: Sendable {
             ])
     }
 
-    @Test("A reply cut off mid-line throws, and its half-written last line never runs")
+    @Test("A reply cut off mid-line ends its turn after the steps that ran; its half-written last line never runs")
     func cutOff() async throws {
         let planner = ScriptedPlanner { _ in
             AsyncThrowingStream { output in
@@ -144,7 +144,7 @@ final class Events: Sendable {
         }
         let events = Events()
         let run = AgentRun(task: "search", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
-        await #expect(throws: AssistantError.cutOff) { try await run.run(events.add) }
+        #expect(try await run.run(events.add) == .outOfTurns)
         #expect(
             events.all.filter { $0.hasPrefix("ran") } == [
                 "ran press cmd+l → would press key code 37 (l) with command held"
@@ -269,12 +269,13 @@ final class Events: Sendable {
         }
     }
 
-    @Test("A turn with no command it could run ends the run")
+    @Test("A reply with no command it could run is asked again once, with a note; twice ends the run")
     func nothing() async throws {
-        let run = AgentRun(
-            task: "go", planner: ScriptedPlanner(pieces: ["I can't do that.\n"]), observer: FixedObserver(),
-            executor: DryRunExecutor())
+        let planner = ScriptedPlanner(pieces: ["I can't do that.\n"])
+        let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
         await #expect(throws: AgentError.nothingPlanned) { try await run.run { _ in } }
+        let asked = planner.asked.withLock { $0 }
+        #expect(asked.count == 2 && asked[1].text.contains("your reply had no command"))
     }
 
     @Test("An empty reply after earlier steps finishes the run")
@@ -295,7 +296,7 @@ final class Events: Sendable {
 
     @Test("An empty reply after steps that were only refused isn't a finish")
     func emptyAfterRefused() async throws {
-        let replies = Mutex(["click 2000 10\n", ""])
+        let replies = Mutex(["click 2000 10\n", "", ""])
         let planner = ScriptedPlanner { _ in
             let reply = replies.withLock { $0.removeFirst() }
             return AsyncThrowingStream { output in

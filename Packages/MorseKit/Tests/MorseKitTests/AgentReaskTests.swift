@@ -1,0 +1,45 @@
+import Foundation
+import MorseModels
+import Synchronization
+import Testing
+
+@testable import MorseDo
+
+/// A reply with nothing to run is asked again once, as the Skydive clones do, instead of
+/// failing the request.
+@Suite struct AgentReaskTests {
+    @Test("An empty reply is asked again without using up a turn, and the run goes on")
+    func emptyFirst() async throws {
+        let replies = Mutex(["", "open gmail.com\ndone\n"])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                if !reply.isEmpty { output.yield(reply) }
+                output.finish()
+            }
+        }
+        let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
+        #expect(try await run.run { _ in } == .done(nil))
+        #expect(planner.asked.withLock { $0 }.count == 2)
+    }
+
+    @Test("A reply cut off before any step ran is asked again once; a server's refusal never is")
+    func cutBeforeSteps() async throws {
+        let failures = Mutex<[any Error]>([AssistantError.server(502), AssistantError.cutOff])
+        let planner = ScriptedPlanner { _ in
+            let failure = failures.withLock { $0.isEmpty ? nil : $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                if let failure { return output.finish(throwing: failure) }
+                output.yield("done\n")
+                output.finish()
+            }
+        }
+        let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
+        // Asked once again after the 502, then the cut-off reply ends the run.
+        await #expect(throws: AssistantError.cutOff) { try await run.run { _ in } }
+        #expect(planner.asked.withLock { $0 }.count == 2)
+        let badKey = ScriptedPlanner { _ in AsyncThrowingStream { $0.finish(throwing: AssistantError.badKey) } }
+        let refused = AgentRun(task: "go", planner: badKey, observer: FixedObserver(), executor: DryRunExecutor())
+        await #expect(throws: AssistantError.badKey) { try await refused.run { _ in } }
+    }
+}
