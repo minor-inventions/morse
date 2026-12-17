@@ -59,6 +59,17 @@ public struct AgentRun: Sendable {
 
     public func run(_ report: @escaping @Sendable (Event) -> Void) async throws -> Ending {
         var state = State(run: self, report: report)
+        do {
+            let ending = try await run(&state)
+            state.mark(.ended)
+            return ending
+        } catch {
+            state.mark(.ended)
+            throw error
+        }
+    }
+
+    private func run(_ state: inout State) async throws -> Ending {
         if released != nil { state.mark(.transcribed) }
         // Once a run, a reply with nothing to run (empty, all junk, or cut off before any
         // step ran) is asked again, with a note, without using up a turn.
@@ -250,9 +261,11 @@ public struct AgentRun: Sendable {
             Int((duration / .milliseconds(1)).rounded())
         }
 
-        /// Reports the event and keeps its timing, both stamped with the same moment.
-        func record(_ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, _ event: (Int) -> Event) {
-            let at = self.at
+        /// Reports the event and keeps its timing, both stamped with the same moment: `at`, or now.
+        func record(
+            _ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, at: Int? = nil, _ event: (Int) -> Event
+        ) {
+            let at = at ?? self.at
             let happened = event(at)
             report(happened)
             run.trace?.add(happened)
@@ -303,9 +316,10 @@ public struct AgentRun: Sendable {
                     let effect = try await GateClock.$current.withValue(gate) {
                         try await run.executor.perform(command, on: observation)
                     }
+                    // Measured before any timing is written, so a slow disk doesn't count.
+                    let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
                     marks(gate, verb: command.verb)
-                    let took = Self.ms(clock.now - starting - gate.held)
-                    record(.command, verb: command.verb, took: took) {
+                    record(.command, verb: command.verb, took: took, at: finished) {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
                     remember(run.executor.isLive ? text : text + " (dry run: not performed)")
@@ -316,6 +330,10 @@ public struct AgentRun: Sendable {
                     remember(text + " (refused: \(refusal.reason))")
                     // The lines after it may count on it (a focus, then typing): look again.
                     return .lookAgain
+                } catch {
+                    // Esc during the countdown: the gate's times still count.
+                    marks(gate, verb: command.verb)
+                    throw error
                 }
                 performed += 1
                 tally.performed += 1
