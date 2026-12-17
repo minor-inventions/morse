@@ -64,10 +64,17 @@ public struct AgentRun: Sendable {
         // step ran) is asked again, with a note, without using up a turn.
         var reasked = false
         var turn = 0
+        // What the last look saw, when steps ran on it since: the next look waits for the screen.
+        var acted: Sight?
         while turn < turns {
             try Task.checkCancellation()
             turn += 1
             state.turn = turn
+            if let acted {
+                let settling = state.clock.now
+                await observer.settle(after: acted)
+                state.mark(.settle, took: State.ms(state.clock.now - settling))
+            }
             let looking = state.clock.now
             let observation = try await observer.observe()
             try Task.checkCancellation()
@@ -81,6 +88,7 @@ public struct AgentRun: Sendable {
                     task: task, observation: observation, steps: state.steps, reachesBehind: executor.reachesBehind),
                 frame: observation.frame)
             let reply = try await read(request, on: observation, state: &state)
+            acted = reply.tally.performed > 0 && executor.isLive ? observation : nil
             if case .finished(let summary) = reply.outcome { return .done(summary) }
             state.record(.reply) { [turn] in .replyEnded(turn: turn, at: $0) }
             let tally = reply.tally

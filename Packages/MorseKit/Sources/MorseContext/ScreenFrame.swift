@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import ImageIO
 import ScreenCaptureKit
 
 /// A downscaled picture of one whole display, for a computer-use planner. Captured once per
@@ -27,6 +28,17 @@ public struct ScreenFrame: Sendable {
     public static func capture(showing point: CGPoint?, longestSide: Int = ScreenFrame.longestSide) async
         -> ScreenFrame?
     {
+        guard let (image, display) = await shot(showing: point, longestSide: longestSide, cursor: true),
+            !Task.isCancelled,
+            let jpeg = NSBitmapImageRep(cgImage: image).representation(
+                using: .jpeg, properties: [.compressionFactor: 0.7])
+        else { return nil }
+        return ScreenFrame(jpeg: jpeg, pixels: CGSize(width: image.width, height: image.height), display: display)
+    }
+
+    /// The display (as `capture` picks it) as a picture `longestSide` pixels across, and its
+    /// place in global points.
+    static func shot(showing point: CGPoint?, longestSide: Int, cursor: Bool) async -> (CGImage, CGRect)? {
         guard ScreenPicture.isAllowed, !Task.isCancelled,
             let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         else { return nil }
@@ -42,14 +54,63 @@ public struct ScreenFrame: Sendable {
         let configuration = SCStreamConfiguration()
         configuration.width = max(1, Int((display.frame.width * scale).rounded()))
         configuration.height = max(1, Int((display.frame.height * scale).rounded()))
-        configuration.showsCursor = true
+        configuration.showsCursor = cursor
         guard !Task.isCancelled,
-            let image = try? await SCScreenshotManager.captureImage(
-                contentFilter: filter, configuration: configuration),
-            let jpeg = NSBitmapImageRep(cgImage: image).representation(
-                using: .jpeg, properties: [.compressionFactor: 0.7])
+            let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
         else { return nil }
-        return ScreenFrame(
-            jpeg: jpeg, pixels: CGSize(width: image.width, height: image.height), display: display.frame)
+        return (image, display.frame)
+    }
+}
+
+/// A glance at the screen, for telling whether it's still changing: a tiny grey picture,
+/// never kept or sent anywhere. The Skydive clones all wait this way, by comparing frames,
+/// rather than for a fixed time.
+public struct Glance: Sendable, Equatable {
+    /// Grey levels, `width` across.
+    public let levels: [UInt8]
+    public static let width = 64
+
+    public init(levels: [UInt8]) {
+        self.levels = levels
+    }
+
+    /// The display showing `point`, now. Nil without Screen Recording.
+    public static func take(showing point: CGPoint?) async -> Glance? {
+        guard let (image, _) = await ScreenFrame.shot(showing: point, longestSide: 256, cursor: false) else { return nil }
+        return Glance(image)
+    }
+
+    /// A picture Morse already has (a turn's JPEG), glanced at the same way.
+    public init?(jpeg: Data) {
+        guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return nil }
+        self.init(image)
+    }
+
+    init?(_ image: CGImage) {
+        let width = Self.width
+        let height = max(1, Int((Double(image.height) * Double(width) / Double(max(1, image.width))).rounded()))
+        var levels = [UInt8](repeating: 0, count: width * height)
+        let drawn = levels.withUnsafeMutableBytes { bytes -> Bool in
+            guard
+                let context = CGContext(
+                    data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            else { return false }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        self.levels = levels
+    }
+
+    /// Whether more than a speck changed: a blinking caret or a ticking clock doesn't count,
+    /// nor the blur between a JPEG and a fresh capture.
+    public func differs(from other: Glance) -> Bool {
+        guard levels.count == other.levels.count else { return true }
+        let moved = zip(levels, other.levels).filter { abs(Int($0) - Int($1)) > 24 }.count
+        return moved * 200 > levels.count
     }
 }

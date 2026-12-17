@@ -37,6 +37,10 @@ public final class LookAhead: Observer {
         await observer.follow(target)
     }
 
+    public func settle(after seen: Sight) async {
+        await observer.settle(after: seen)
+    }
+
     /// The take ended without a request: the early look is dropped.
     public func cancel() {
         first.withLock { task in
