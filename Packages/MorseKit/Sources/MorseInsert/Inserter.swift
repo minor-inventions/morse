@@ -140,6 +140,8 @@ public enum Inserter {
         board.writeObjects([item])
     }
 
+    private static let log = Log.make("paste")
+
     private static func pressCommandV(for target: PasteTarget) -> PasteTarget.Decision {
         let source = CGEventSource(stateID: .hidSystemState)
         let keyV = PasteKey.current
@@ -150,9 +152,25 @@ public enum Inserter {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: keyV, keyDown: down)
             event?.flags = .maskCommand
+            if down, let event { log.info("\(sent(event, to: pid), privacy: .public)") }
             event?.postToPid(pid)
         }
         return decision
+    }
+
+    /// What the ⌘V carried, for `just live-test` when nothing lands: key code, flags, the
+    /// character the layout gives that key (never anything the user said) and the keyboard's
+    /// own modifiers. TextEdit once beeped at Morse's ⌘V for hours while a probe's pasted.
+    static func sent(_ event: CGEvent, to pid: Int32) -> String {
+        var length = 0
+        var characters = [UniChar](repeating: 0, count: 4)
+        event.keyboardGetUnicodeString(
+            maxStringLength: characters.count, actualStringLength: &length, unicodeString: &characters)
+        let types = String(utf16CodeUnits: characters, count: length)
+        let key = event.getIntegerValueField(.keyboardEventKeycode)
+        let flags = String(event.flags.rawValue, radix: 16)
+        let held = String(CGEventSource.flagsState(.hidSystemState).rawValue, radix: 16)
+        return "pressed ⌘V: key \(key), flags 0x\(flags), types \"\(types)\", to pid \(pid), keyboard holds 0x\(held)"
     }
 
     static func snapshot(_ board: NSPasteboard) -> [[NSPasteboard.PasteboardType: Data]] {
