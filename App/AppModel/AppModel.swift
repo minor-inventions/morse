@@ -155,9 +155,6 @@ final class AppModel {
     var chatOpen = false
     /// A request sent from the card is running: the chat stays up above the pill.
     var chatFollowsRun = false
-    /// One soft blur behind the chat, while Sree compares it with none: no switch in
-    /// Settings, `defaults write` only.
-    static let chatBackdropKey = "chatBackdrop"
     /// The panel beside System Settings while a permission is asked for.
     let privacyHelper = PrivacyHelper()
     /// Feeds the pill's voice level while listening.

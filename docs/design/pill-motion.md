@@ -120,7 +120,8 @@ words in place.
 Clicked with an assistant picked, the faint mark grows into the card (400 × 104 pt, the
 ease-out at 200 ms): the same shape, its ends rounding into 26 pt corners once it's taller
 than a capsule (`PillShape`). The chat fades in above it as separate glass bubbles, one turn per
-request, 24 pt apart, the oldest fading out at the top. A run's steps are small chips that
+request, 24 pt apart, the oldest fading out at the top. Nothing is drawn behind the bubbles; their
+glass is tinted darker than the pill's so they read alone over a white page or a dark terminal. A run's steps are small chips that
 fold into one when it ends. A request sent from the card keeps the chat up while it runs. Esc shrinks it back to the mark. A request sent from the card
 changes shape into the assistant's line.
 

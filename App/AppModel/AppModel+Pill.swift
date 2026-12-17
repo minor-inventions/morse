@@ -31,7 +31,6 @@ extension AppModel {
         // A request sent from the card keeps the chat up while it runs and ends.
         if chatFollowsRun, !doing.visible { chatFollowsRun = false }
         pill.showsChat = chatOpen || chatFollowsRun
-        pill.backdrop = AppDefaults.shared.bool(forKey: Self.chatBackdropKey)
         if pill.showsChat {
             pill.chat = Chat.turns(history: recent.entries, live: chatFollowsRun ? doing.live : nil)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey

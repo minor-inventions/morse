@@ -96,12 +96,12 @@ private struct CardButton: ButtonStyle {
 /// The conversation above the card: one turn per request, with room between turns; your
 /// words on the right, Morse's on the left, and the steps it took as small chips that fold
 /// into one once the run ends (but for any step a countdown let through). The oldest fade
-/// out at the top. With `backdrop`, one soft blur sits behind the whole column.
+/// out at the top. Nothing sits behind the column: each bubble is dark enough to read on its
+/// own, over a white page or a dark terminal.
 struct ChatBubbles: View {
     let turns: [Chat.Turn]
     /// The card is open: a folded run's chip opens on click.
     let interactive: Bool
-    let backdrop: Bool
     @State private var unfolded: Set<String> = []
 
     var body: some View {
@@ -117,19 +117,18 @@ struct ChatBubbles: View {
             .frame(width: CardInset.size.width)
             .padding(.horizontal, Look.Space.x24)
             .padding(.vertical, Look.Space.x16)
-            .background { if backdrop { ChatBackdrop() } }
         }
         .frame(width: CardInset.chatWidth, height: CardInset.chatHeight, alignment: .bottom)
         // The top fades out, so the conversation reads as going back in time. The mask reaches
-        // past the sides and under the card, so the backdrop's feather and the bubbles'
-        // shadows run out softly there rather than stopping at a line.
+        // past the sides and under the card, so the bubbles' shadows run out softly there
+        // rather than stopping at a line.
         .mask {
             LinearGradient(
                 stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .top,
                 endPoint: .bottom
             )
-            .padding(.horizontal, -CardInset.backdropSpread)
-            .padding(.bottom, -CardInset.backdropSpread)
+            .padding(.horizontal, -CardInset.shadowRoom)
+            .padding(.bottom, -CardInset.shadowRoom)
         }
         .environment(\.colorScheme, .dark)
         .allowsHitTesting(interactive)
@@ -231,36 +230,10 @@ private struct Bubble: View {
     }
 }
 
-/// One soft blur behind the whole conversation, feathered at its edges so there's no hard
-/// rectangle: the bubbles read over a busy page. Drawn once; the mask never animates. With
-/// Reduce Transparency or Increase Contrast, a solid ink panel instead.
-private struct ChatBackdrop: View {
-    @Environment(\.solidAssistantControls) private var solid
-
-    var body: some View {
-        Group {
-            if solid {
-                Rectangle().fill(Look.capsule)
-            } else {
-                Rectangle().fill(.regularMaterial)
-            }
-        }
-        .mask {
-            RoundedRectangle(cornerRadius: CardInset.backdropRadius, style: .continuous)
-                .padding(CardInset.backdropSpread)
-                .blur(radius: CardInset.backdropFeather)
-        }
-        // Laid out `backdropSpread` past the column on every side, where its feather has run
-        // out, with the rounded edge on the column's.
-        .padding(-CardInset.backdropSpread)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
 extension View {
-    /// The pill's dark glass on another shape: the chat's bubbles. `quiet`: a lighter tint,
-    /// for what should recede (steps, the day).
+    /// The pill's dark glass on another shape: the chat's bubbles, tinted darker than the pill
+    /// so their words read over a busy page with nothing behind them. `quiet`: a lighter
+    /// tint, for what should recede (steps, the day).
     func pillGlass<S: InsettableShape>(in shape: S, quiet: Bool = false) -> some View {
         modifier(PillGlass(shape: shape, quiet: quiet))
     }
@@ -276,12 +249,12 @@ private struct PillGlass<S: InsettableShape>: ViewModifier {
             content.background(Look.capsule, in: shape)
         } else if #available(macOS 26, *) {
             content
-                .background(Color.black.opacity(quiet ? 0.36 : 0.58), in: shape.inset(by: 1))
+                .background(Color.black.opacity(quiet ? 0.5 : 0.78), in: shape.inset(by: 1))
                 .glassEffect(.regular, in: shape)
                 .environment(\.appearsActive, true)
         } else {
             content
-                .background(Look.capsule.opacity(quiet ? 0.7 : 0.9), in: shape)
+                .background(Look.capsule.opacity(quiet ? 0.8 : 0.95), in: shape)
                 .background(.thinMaterial, in: shape)
         }
     }
@@ -292,14 +265,12 @@ private struct PillGlass<S: InsettableShape>: ViewModifier {
 private enum CardInset {
     static let size = CGSize(width: 400, height: 104)
     static let buttonHeight: CGFloat = 26
-    /// The card's width and the backdrop's room on either side.
+    /// The card's width and room on either side for the bubbles' shadows.
     static let chatWidth: CGFloat = 448
     static let chatHeight: CGFloat = 360
     static let bubbleWidth: CGFloat = 280
     static let bubbleRadius: CGFloat = 18
-    static let backdropRadius: CGFloat = 32
-    static let backdropFeather: CGFloat = 12
-    /// How far the backdrop runs past the column: three feathers, where it has faded to
-    /// nothing, and as far as the panel's 520 pt leaves on either side of the chat.
-    static let backdropSpread: CGFloat = 36
+    /// How far the fade's mask runs past the column, so no shadow is cut: as far as the
+    /// panel's 520 pt leaves on either side of the chat.
+    static let shadowRoom: CGFloat = 36
 }

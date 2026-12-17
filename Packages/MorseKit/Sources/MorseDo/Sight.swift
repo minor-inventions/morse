@@ -112,6 +112,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .noApp(let name): "No app named \(name) is open"
         case .stopped: "Stopped"
         case .inputUnconfirmed: "Cua Driver stopped answering"
+        case .plannerStopped: "The planner stopped replying"
         }
     }
 

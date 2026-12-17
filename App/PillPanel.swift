@@ -38,8 +38,6 @@ final class PillPanel {
         var chat: [Chat.Turn] = []
         /// The chat shows: the card is open, or a request sent from it runs.
         var showsChat = false
-        /// One soft blur behind the conversation (being compared; `chatBackdrop` default).
-        var backdrop = false
         /// What's written in the card.
         var draft = ""
         /// The dictation key, named in the mic's tooltip.
@@ -139,10 +137,6 @@ final class PillPanel {
     var showsChat: Bool {
         get { model.showsChat }
         set { if model.showsChat != newValue { model.showsChat = newValue } }
-    }
-    var backdrop: Bool {
-        get { model.backdrop }
-        set { if model.backdrop != newValue { model.backdrop = newValue } }
     }
 
     /// The dictation key, for the mic's tooltip.

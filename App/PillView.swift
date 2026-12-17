@@ -18,7 +18,7 @@ struct PillView: View {
             if model.showsChat {
                 // The conversation floats above the card (or the run sent from it), older
                 // turns fading out at the top.
-                ChatBubbles(turns: model.chat, interactive: card, backdrop: model.backdrop)
+                ChatBubbles(turns: model.chat, interactive: card)
                     .padding(.bottom, Look.Space.x4)
                     .transition(.opacity.animation(model.motion.content.animation))
             }

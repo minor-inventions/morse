@@ -61,6 +61,7 @@ import Testing
     func shortFailures() {
         let errors: [AgentError] = [
             .privateScreen, .nothingPlanned, .runaway, .noApp("Microsoft Excel"), .stopped, .inputUnconfirmed,
+            .plannerStopped,
         ]
         for error in errors {
             #expect(error.line.count <= 45, "\(error.name): \(error.line)")
