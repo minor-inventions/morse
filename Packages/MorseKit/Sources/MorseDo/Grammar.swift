@@ -67,13 +67,13 @@ extension AgentCommand {
             let ms = try arguments.integer()
             guard (0...longestWait).contains(ms) else { throw LineError("wait is 0 to \(longestWait) ms") }
             command = .wait(ms)
-        case "say": command = try .say(arguments.quoted("say"))
+        case "say": command = try .say(plain(arguments.quoted("say")))
         case "point", "circle", "highlight", "arrow":
             command = try .show(GuideMark.read(first.lowercased(), &arguments))
         case "done":
             // `done` ends the run and posts nothing, so stray text after it (a model's trailing
             // token) doesn't keep a finished task from finishing. Only a quoted summary is kept.
-            let summary = arguments.optionalQuoted()
+            let summary = arguments.optionalQuoted().map(plain)
             arguments = Arguments(ArraySlice<Token>())
             command = .done(summary)
         default:
@@ -83,6 +83,12 @@ extension AgentCommand {
         }
         guard arguments.isEmpty else { throw LineError("too many arguments") }
         return command
+    }
+
+    /// What Morse says, as plain words: the card and the voice show Markdown's `**bold**`,
+    /// `__bold__` and `` `code` `` marks as they are, so they're taken out.
+    static func plain(_ text: String) -> String {
+        ["**", "__", "`"].reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
     }
 
     /// Whether a line that couldn't be read was meant as a step: it starts with a command's name

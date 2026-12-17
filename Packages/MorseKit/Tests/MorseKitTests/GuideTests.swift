@@ -117,6 +117,16 @@ import Testing
         #expect(events.all.contains { $0.hasPrefix("refused circle #2: held back: open changed the screen") })
     }
 
+    @Test("What Morse says comes through as plain words, without Markdown's marks")
+    func plainWords() throws {
+        #expect(
+            try AgentCommand.parse(#"done "Click the **B** button, or press `⌘B`.""#)
+                == .done("Click the B button, or press ⌘B."))
+        #expect(try AgentCommand.parse(#"say "Use __Share__ at the top""#) == .say("Use Share at the top"))
+        #expect(try AgentCommand.parse(#"say "5 * 3 is 15""#) == .say("5 * 3 is 15"))
+        #expect(PlannerPrompt.instructions.contains("no Markdown"))
+    }
+
     @Test("The planner is told to show rather than do when asked how")
     func prompt() {
         #expect(PlannerPrompt.instructions.contains("how to do something"))
