@@ -151,22 +151,28 @@ public final class LocalLibrary {
 
     /// A Mac still cleaning with Qwen3 1.7B, the model Gemma 4 E2B replaced, downloads E2B
     /// in the background; Qwen3 keeps working until E2B loads, then it's removed. Only while
-    /// cleanup or the assistant uses it. A failed try waits for the next launch; a Cancel
-    /// stops it for good, and Local models can still download it.
+    /// cleanup or the assistant uses it. A failed try waits for the next launch, for up to
+    /// `replaceTries` launches (a full disk or a metered connection would fail every time); a
+    /// Cancel stops it for good. Local models can still download it either way.
     @discardableResult
     public func replaceDownloadedText(inUse: Bool, defaults: UserDefaults) -> Task<Void, Never>? {
         let asset = LocalAsset.text(.downloaded)
-        guard inUse, replacing(), !defaults.bool(forKey: Self.keepReplaced), let job = download(asset) else {
-            return nil
-        }
+        let tries = defaults.integer(forKey: Self.replaceAttempts)
+        guard inUse, replacing(), !defaults.bool(forKey: Self.keepReplaced), tries < Self.replaceTries,
+            let job = download(asset)
+        else { return nil }
+        defaults.set(tries + 1, forKey: Self.replaceAttempts)
         return Task {
             await job.value
             if !ready.contains(asset), failure != asset { defaults.set(true, forKey: Self.keepReplaced) }
         }
     }
 
-    /// Preferences key: the user cancelled the download that replaces Qwen3.
+    /// Preferences keys: the user cancelled the download that replaces Qwen3, and how many
+    /// launches have started it.
     static let keepReplaced = "keepQwen3"
+    static let replaceAttempts = "replaceQwen3Attempts"
+    static let replaceTries = 3
 
     public func refresh() async {
         await refresh { Set(LocalAsset.all.filter(\.installed)) }

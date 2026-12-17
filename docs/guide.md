@@ -176,8 +176,8 @@ cleanup where macOS makes it available. Gemma 4 E2B (about 3.6 GB) handles clean
 and spoken questions without screen access. Neither needs Ollama or LM Studio. If cleanup
 or the assistant still uses Qwen3 1.7B from an earlier Morse, Morse downloads Gemma 4 E2B in
 the background when it starts, keeps using Qwen3 until E2B opens, then deletes Qwen3. A
-failed download tries again next launch; cancel it in Local models and it won't start by
-itself again. If neither uses Qwen3, Morse deletes it once.
+failed download tries again at the next two launches; cancel it in Local models and it
+won't start by itself again. Either way, Local models can still download it. If neither uses Qwen3, Morse deletes it once.
 Local cleanup can leave spoken corrections in place. If an edit drops the
 replacement or rewrites the sentence, Morse keeps the original dictation.
 

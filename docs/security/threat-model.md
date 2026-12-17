@@ -236,7 +236,7 @@ the voice's in `PinnedModel+VoiceHashes.swift`: Kokoro).
 The Gemma 4 E2B download (on request, or by itself where cleanup or the assistant still
 uses Qwen3) uses the same checks. Morse verifies the six files
 from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release, at a
-pinned commit (`TextWeights.swift`) before loading them from disk, and checks Qwen3 1.7B,
+pinned commit (`PinnedModel+Hashes.swift`) before loading them from disk, and checks Qwen3 1.7B,
 which it replaces, the same way until E2B has loaded and Qwen3 is deleted. The optional
 decision model (about 9.1 GB, only on request) is checked the same way: nine files of
 Perplexity's own release, `perplexity-ai/pplx-decider-flash-v1.3` at a pinned commit

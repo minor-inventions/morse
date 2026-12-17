@@ -178,7 +178,8 @@ that the old check let through is not on this set; it is in `LocalTextTests`.
 Gemma 4 E2B, chosen on these numbers: E4B's accuracy and self-corrections at about half its
 time, download and memory. It cleans with the same instructions and worked examples, and
 answers spoken questions too. A Mac whose cleanup or assistant still uses Qwen3 downloads E2B
-once and deletes Qwen3 when E2B loads (`DownloadedText`, `LocalLibrary.replaceDownloadedText`).
+in the background (up to three launches if it fails) and deletes Qwen3 when E2B loads
+(`DownloadedText`, `LocalLibrary.replaceDownloadedText`).
 
 The cost is the first cleanup after 90 s idle, when the weights load again and every file's
 hash is checked. Measured 2026-12-16 on the same M1 Pro (load average 6.6–8.9), the eval's
