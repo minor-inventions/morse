@@ -294,8 +294,8 @@ answer leaves the pill; Esc or a new request clears it at once.
 **Typing instead.** With an assistant picked, click the pill: it opens into a glass card
 with a message field at the bottom and, above it, your recent requests, the steps Morse took
 (folded into one; click to see each) and its replies. A request sent from the card keeps the
-card in view while it runs. A pulsing dot marks what Morse is doing or saying at the bottom
-of the conversation. Its reply appears in the same place. Click it to write a follow-up.
+card in view while it runs. The last message shows what Morse is doing or saying in softer
+text. Its reply appears in the same place in white. Click it to write a follow-up.
 Type a request and press Return, or dictate into the card (its mic, or ⌥Space), and Morse
 carries it out like a spoken one. While composing, Esc or a click elsewhere closes the card.
 Right-click it to clear the chat. In the pill a

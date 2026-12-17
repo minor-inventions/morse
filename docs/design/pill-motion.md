@@ -130,10 +130,11 @@ white text on the left, a run's steps as small chips that fold into one when it 
 newest turn sits by the composer; older ones scroll away under the card's top edge, with no
 fade. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
 
-A request sent from the card keeps it up. The last row shows the step or what Morse says,
-with a pulsing dot in the margin (steady with Reduce Motion). It wraps to two lines and keeps
-the newest words in view. The countdown and its Cancel and Now buttons appear in that row.
-The reply takes its place on the same margin, in full. A click on it brings back the composer.
+A request sent from the card keeps it up. The last row shows the step or what Morse says
+in the same type and position as a reply, 8 pt below the steps. The softer text shimmers
+gently while Morse works and stays still with Reduce Motion. It wraps to two lines and
+keeps the newest words in view. The countdown and its Cancel and Now buttons appear in
+that row. The full reply appears in white in the same place. Click it to bring back the composer.
 What Morse says never becomes a step chip. Its closing words, or the last thing it said,
 become the reply. A request from the shortcut still uses the pill on its own.
 

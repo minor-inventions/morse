@@ -167,7 +167,7 @@ private struct PillButton: ButtonStyle {
 }
 
 /// Working: a white dot that beats once a second.
-struct Beat: View {
+private struct Beat: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {

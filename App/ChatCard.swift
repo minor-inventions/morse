@@ -29,7 +29,6 @@ struct ChatBubbles: View {
                 }
             }
             .frame(width: ChatCardGlass.textWidth)
-            .frame(width: ChatCardGlass.width)
             .padding(.vertical, Look.Space.x16)
             .frame(minHeight: CardInset.chatHeight, alignment: .bottom)
         }
@@ -80,14 +79,15 @@ private struct TurnView: View {
     /// Live, each step as it happens. Ended, one chip for all of them (click to unfold), and
     /// any step a countdown let through on its own line, so it stays in sight.
     @ViewBuilder private var steps: some View {
-        if turn.live || unfolded || turn.steps.count == 1 {
+        let chips = turn.chips(above: message)
+        if !chips.isEmpty && (turn.live || unfolded || chips.count == 1) {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
-                ForEach(Array(turn.chips(above: message).enumerated()), id: \.offset) { _, step in
+                ForEach(Array(chips.enumerated()), id: \.offset) { _, step in
                     Chip(text: step, risky: StepWords.isGoingAhead(step))
                 }
             }
             .onTapGesture { if !turn.live && turn.steps.count > 1 { toggle() } }
-        } else if !turn.steps.isEmpty {
+        } else if !chips.isEmpty {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
                 Button(action: toggle) { Chip(text: Chat.folded(turn.steps.count), risky: false) }
                     .buttonStyle(.plain)
@@ -174,11 +174,11 @@ private struct Request: View {
     }
 }
 
-/// The newest row takes the place of the run strip. Keep the text on the same margin
-/// when the dot goes away and the answer arrives.
+/// Progress and the answer share a single reply row. Only the ink changes as work ends.
 private struct MessageRow: View {
     let message: Chat.Message
     let model: PillPanel.Model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -202,41 +202,44 @@ private struct MessageRow: View {
     private var words: some View {
         let working = message.state == .working
         let ended: Bool = if case .ended = message.state { true } else { false }
-        return HStack(alignment: .top, spacing: Look.Space.x4) {
-            // Keep the mark inside the scroll view, outside the two-line text clip.
-            mark.font(Look.detailLabel)
-                .frame(width: Look.Space.x12, height: Look.Space.x20)
-            // Measure at most two lines while running. Keep the latest words in view and
-            // give VoiceOver and the saved answer the whole message.
-            Text(message.text)
-                .lineLimit(working ? 2 : nil)
-                .fixedSize(horizontal: false, vertical: true)
-                .hidden()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .bottomLeading) {
-                    Text(message.text).fixedSize(horizontal: false, vertical: true)
+        // Measure at most two lines while running. The visible text keeps the latest
+        // words in view without an ellipsis. VoiceOver always gets the whole message.
+        return Text(message.text)
+            .lineLimit(working ? 2 : nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .bottomLeading) {
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: !working || reduceMotion)) { context in
+                    Text(message.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(ink(at: context.date))
                 }
-                .font(Look.reading)
-                .foregroundStyle(CardVoices.morseInk)
-                .clipped()
-        }
-        .padding(.leading, -Look.Space.x16)
-        .contentShape(Rectangle())
-        .onTapGesture { if ended { model.click() } }
-        .allowsHitTesting(ended)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(working ? "Morse is working: \(message.text)" : message.text)
-        .accessibilityAddTraits(ended ? .isButton : [])
-        .accessibilityHint(ended ? "Opens the chat" : "")
+            }
+            .font(Look.reading)
+            .clipped()
+            .contentShape(Rectangle())
+            .onTapGesture { if ended { model.click() } }
+            .allowsHitTesting(ended)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(working ? "Morse is working: \(message.text)" : message.text)
+            .accessibilityAddTraits(ended ? .isButton : [])
+            .accessibilityHint(ended ? "Opens the chat" : "")
     }
 
-    @ViewBuilder private var mark: some View {
-        switch message.state {
-        case .working: Beat()
-        case .ended(.failed): Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Look.danger)
-        case .ended(.stopped): Image(systemName: "stop.circle.fill").foregroundStyle(Look.capsuleInk)
-        default: Color.clear
-        }
+    private func ink(at date: Date) -> AnyShapeStyle {
+        let primary = CardVoices.morseInk
+        guard message.state == .working else { return AnyShapeStyle(primary) }
+        let secondary = primary.opacity(0.7)
+        guard !reduceMotion else { return AnyShapeStyle(secondary) }
+        // The highlight starts and ends beyond the text so the repeat is invisible.
+        let phase = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
+        let center = phase * 1.8 - 0.4
+        return AnyShapeStyle(
+            LinearGradient(
+                colors: [secondary, primary.opacity(0.92), secondary],
+                startPoint: UnitPoint(x: center - 0.35, y: 0.5),
+                endPoint: UnitPoint(x: center + 0.35, y: 0.5)))
     }
 }
 

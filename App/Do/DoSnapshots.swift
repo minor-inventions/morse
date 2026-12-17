@@ -61,6 +61,10 @@
                 let live = Chat.Live(
                     id: recent.nextID, request: "Tell Priya I'll be there at 1",
                     steps: ["Opening mail.google.com", "Clicking", "Typing “see you at 1”"])
+                // Hold the words and the chip above them constant to compare the two baselines.
+                let pair = Chat.Live(
+                    id: recent.nextID, request: "When is my next meeting?", steps: ["Opening Calendar"])
+                let answer = "Your next meeting is the design sync with Priya at 11 tomorrow morning."
                 pill.dictationKey = "⌥Space"
                 pill.showsChat = true
                 for (name, shown, running) in [
@@ -69,12 +73,21 @@
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
                     ("chat-countdown", .assistant(.confirming(target: "Send", remaining: 3)), true),
                     ("chat-finished", .assistant(.ended(.done, "Sent to Priya.", speaking: false)), false),
+                    (
+                        "chat-two-lines", .assistant(.saying(step: "Opening Calendar", words: answer, speaking: true)),
+                        true
+                    ),
+                    ("chat-two-lines-finished", .assistant(.ended(.done, answer, speaking: false)), false),
                     ("chat-asks", Pill.chat(.ready), false),
                 ] {
                     var history = recent
                     var offered: Chat.Choices?
+                    let request = name.hasPrefix("chat-two-lines") ? pair : live
                     if case .assistant(.ended(_, let reply, _)) = shown {
-                        history.add(live.request, app: "Mail", answer: reply, steps: live.steps + ["Going ahead: Send"])
+                        let sent = name == "chat-finished"
+                        history.add(
+                            request.request, app: sent ? "Mail" : "Calendar", answer: reply,
+                            steps: request.steps + (sent ? ["Going ahead: Send"] : []))
                     }
                     if name == "chat-asks" {
                         history.add("Email Priya the notes", app: "", at: .now, answer: "Which Priya?", steps: [])
@@ -82,10 +95,14 @@
                             Chat.Choices(entry: $0.id, answers: ["Priya Raman", "Priya Shah"])
                         }
                     }
-                    pill.chat = Chat.turns(history: history.entries, live: running ? live : nil, choices: offered)
+                    pill.chat = Chat.turns(history: history.entries, live: running ? request : nil, choices: offered)
                     let panel = snapshotPill(shown, level: 0.6)
                     try? await Task.sleep(for: .milliseconds(500))
                     save(panel, "pill-\(name)\(look)")
+                    if name == "chat-two-lines" {
+                        try? await Task.sleep(for: .milliseconds(600))
+                        save(panel, "pill-chat-two-lines-later\(look)")
+                    }
                 }
                 pill.showsChat = false
             }
