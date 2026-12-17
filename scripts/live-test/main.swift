@@ -1,17 +1,11 @@
 // Live dictation test, no voice needed: `just live-test`.
 //
-// Relaunches the Debug build of Morse with MORSE_LIVE_TEST=1, then for each run:
-// names a `say` recording for Morse to play in place of the mic, holds the
-// dictation key (a synthetic Left ⌥) or taps it for hands-free, lets go the
-// moment the sentence ends, and watches TextEdit (or the app named by --app) until
-// the text lands, then checks what the clipboard holds.
-// Everything from the key to the paste is the real app: the trigger, Recorder,
-// the pipeline and ⌘V. Only the mic is swapped for the recording, chunked the
-// way a mic hands audio over.
+// Relaunches Morse with MORSE_LIVE_TEST=1. A `say` recording feeds the real
+// dictation pipeline in mic-sized chunks. The runner holds or taps Left ⌥,
+// releases it as speech ends, then checks the target field and clipboard.
 //
-// Prints what landed, whether the ending survived, and key release → text in
-// the app as seen from outside, where Morse sorted the app (terminal, editor, chat or
-// prose) and whether it saw a password field, then Morse's own trace per span.
+// Reports what landed, whether the ending survived, release-to-paste time,
+// the app category, password-field detection and Morse's timing trace.
 //
 // Needs: Morse's key set to Left ⌥ (checked), and Accessibility for whatever runs this.
 //
