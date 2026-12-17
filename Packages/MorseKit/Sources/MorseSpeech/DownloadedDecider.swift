@@ -133,8 +133,8 @@ public actor DownloadedDecider: LocalDecisionEngine {
         _ = try? await waitForSharedModelWork(load())
     }
 
-    /// Waits out a load or a pass under way, and starts none after: quitting while MLX works
-    /// on the GPU crashes it.
+    /// Waits out a load or a pass under way, and starts no load after (quit cancels its run
+    /// first, so no pass follows): quitting while MLX works on the GPU crashes it.
     public func drain() async {
         quitting = true
         _ = await loading?.task.result
