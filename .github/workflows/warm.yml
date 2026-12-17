@@ -2,8 +2,9 @@ name: Warm caches
 # After every push to main that changes code: run the checks' tests and app build, our own
 # code compiled from scratch over the last warm build's third-party one, and save the result,
 # so the checks on a pull request or in the merge queue start from main as it is and compile
-# only what changed (.github/actions/check-stage). Not a check: nothing waits for it, and it
-# never gates a merge or a beta. One runs at a time, one stage after the other; a burst of
+# only what changed (.github/actions/check-stage). A failure opens an issue because the
+# incremental checks may have missed it. Merges and betas don't wait for this run.
+# One runs at a time, one stage after the other; a burst of
 # pushes warms the last. A stage that gets a Mac only after newer code reached main leaves it
 # to that push's run, unless main has no build of the same packages and targets yet: until one
 # comes, the checks build our own code again, or everything.
@@ -76,3 +77,20 @@ jobs:
               --jq 'group_by(.key | split("-")[1]) | map(sort_by(.createdAt) | reverse | .[1:][]) | .[] | "\(.id) \(.key)"' |
               while read -r id key; do echo "dropping $key"; gh cache delete --repo "$GITHUB_REPOSITORY" "$id"; done
           done
+
+  alert:
+    needs: [warm, prune]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Report the failed warm run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          gh api "repos/$GITHUB_REPOSITORY/issues" --jq .html_url \
+            -f title="Warm caches failed on $GITHUB_REF_NAME at ${GITHUB_SHA:0:8}" \
+            -f body="[Inspect the failed run]($run) for $GITHUB_SHA. If the clean build or tests failed, the incremental checks may have missed a regression. Betas publish independently."
