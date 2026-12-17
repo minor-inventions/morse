@@ -199,7 +199,8 @@ final class Target {
         }
         guard pid == app.processIdentifier else {
             let front = NSRunningApplication(processIdentifier: pid)
-            return "\(name) isn't in front (keys go to \(front?.bundleIdentifier ?? "process \(pid)"))"
+            let to = pid == 0 ? "no app" : front?.bundleIdentifier ?? "process \(pid)"
+            return "\(name) isn't in front (keys go to \(to))"
         }
         let key = attribute(ui, kAXFocusedWindowAttribute)
         guard let key, let window = window(), CFEqual(key, window) else {
