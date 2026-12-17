@@ -162,9 +162,11 @@ enum Look {
             /// The companion after this week's line: 2 cells on, 5 cells wide, looking back.
             static let companionGap = 2
             static let companionCells = 5
+            /// The menu bar's strip: this week's line in the popover, as the board draws it.
+            static let stripCell: CGFloat = 3
+            static let stripLine: CGFloat = 16
         }
-        /// The Insights page: SF Mono 14 on a 14 × 20 grid (a cell is one character), printed on
-        /// paper in light and on the terminal's warmer ground in dark, this page only.
+        /// The Insights page: SF Mono 14 on a 14 × 20 grid, paper in light, the terminal in dark.
         enum Page {
             static let cell: CGFloat = 8.4
             static let row: CGFloat = 20

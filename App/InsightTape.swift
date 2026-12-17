@@ -16,6 +16,10 @@ struct TapeScale {
     static let page = TapeScale(
         cell: Look.Print.Page.cell, line: Look.Print.Page.row, thickness: Look.Print.Page.thickness,
         companionGap: Look.Print.Tape.companionGap, companionCells: Look.Print.Page.companionCells)
+    /// The menu bar popover's strip: this week's line, no companion.
+    static let strip = TapeScale(
+        cell: Look.Print.Tape.stripCell, line: Look.Print.Tape.stripLine, thickness: Look.Print.Tape.thickness,
+        companionGap: 0, companionCells: 0)
 
     /// Where the companion starts after a line `cells` long.
     func companionStart(after cells: Int) -> CGFloat { CGFloat(cells + companionGap) * cell }
