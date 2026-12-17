@@ -116,6 +116,16 @@ public struct DailyTotals: Codable, Equatable, Sendable {
         return days.filter { $0.date >= first && $0.date <= last }
     }
 
+    /// The first day with words.
+    var firstTalked: Day? { days.first { $0.words > 0 } }
+
+    /// "2027-01-15" back into the start of that day.
+    static func date(_ key: String, calendar: Calendar) -> Date? {
+        let numbers = key.split(separator: "-").compactMap { Int($0) }
+        guard numbers.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: numbers[0], month: numbers[1], day: numbers[2]))
+    }
+
     static func key(_ date: Date, calendar: Calendar) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
