@@ -51,7 +51,7 @@ public final class SpeechModels {
 
         /// Opening has run past `slowOpen`: macOS is compiling the model for the Neural
         /// Engine again, after a macOS update or once it cleared its caches for space
-        /// (about a minute and a half on an M1 Pro). A download in progress stays one.
+        /// (about two minutes on an M1 Pro). A download in progress stays one.
         mutating func openingIsSlow() {
             if stage == .opening { stage = .preparing }
         }

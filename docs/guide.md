@@ -15,7 +15,7 @@ the menu bar. The dot beside it changes to sound bars while Morse listens, three
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
-macOS then compiles the model for your Mac's Neural Engine: about a minute and a half
+macOS then compiles the model for your Mac's Neural Engine: up to two minutes
 on an M1 Pro. It compiles it again after a macOS update, or after it clears caches to free
 space on a nearly full disk, and the pill says "Preparing the speech model" until you can
 dictate. Updating Morse usually doesn't repeat this step.
