@@ -297,7 +297,14 @@ public struct GatedExecutor: CommandExecutor {
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         let clock = ContinuousClock()
         let checking = clock.now
-        if inner.isLive { try await readBack.check(before: command, reading: gate.targets) }
+        if inner.isLive {
+            do {
+                try await readBack.check(before: command, reading: gate.targets)
+            } catch {
+                GateClock.current?.checked(clock.now - checking)
+                throw error
+            }
+        }
         let verdict = await gate.check(command, on: observation)
         GateClock.current?.checked(clock.now - checking)
         if case .confirm(let confirmation) = verdict {
@@ -309,7 +316,7 @@ public struct GatedExecutor: CommandExecutor {
         // Stopped while the gate or the countdown waited: nothing is posted.
         try Task.checkCancellation()
         let effect = try await inner.perform(command, on: observation)
-        readBack.ran(command, pid: observation.pid)
+        readBack.ran(command, pid: observation.pid, effect: effect)
         return effect
     }
 }

@@ -5,17 +5,20 @@ import Synchronization
 /// somewhere else (another field, a page's shortcuts) stop the run there, and the planner
 /// looks again, instead of the next step (a Return, a Send) acting on what it thinks it typed.
 ///
-/// Only plain typing is checked, once: text with a line break or tab already acted on its own,
-/// a field set by number checks itself, and a field Accessibility can't read (or a password
-/// field, never read) is taken at its word.
+/// Typing is checked once, plain or into a field by number when it went in as keys: text with a
+/// line break or tab already acted on its own, a field set whole by number checks itself, and a
+/// field Accessibility can't read (or a password field, never read) is taken at its word.
 final class ReadBack: Sendable {
     private let typed = Mutex<(pid: Int32, text: String)?>(nil)
 
-    /// After `command` ran in the app with `pid`.
-    func ran(_ command: AgentCommand, pid: Int32?) {
+    /// After `command` ran in the app with `pid`, with `effect` what the executor said it did.
+    func ran(_ command: AgentCommand, pid: Int32?, effect: String) {
         typed.withLock { typed in
             switch command {
-            case .type(let text) where !text.contains(where: { $0.isNewline || $0 == "\t" }):
+            case .type(let text) where Self.plainly(text):
+                typed = pid.map { ($0, text) }
+            // `MacExecutor` types into an empty field by number as keys, after focusing it.
+            case .typeInto(_, let text) where Self.plainly(text) && effect.hasPrefix("typed "):
                 typed = pid.map { ($0, text) }
             case .wait, .say: break
             default: typed = nil
@@ -35,14 +38,26 @@ final class ReadBack: Sendable {
         throw StepRefusal("the text Morse typed isn't in the field that has focus, so it stopped there")
     }
 
-    /// Whether `value` holds `text`, with case and runs of spaces set aside: fields capitalize,
-    /// and web pages turn spaces into non-breaking ones.
+    /// Text with no line break or tab, which act on their own.
+    static func plainly(_ text: String) -> Bool {
+        !text.contains(where: { $0.isNewline || $0 == "\t" })
+    }
+
+    /// Whether `value` holds `text`, with case, runs of spaces and curly quotes set aside:
+    /// fields capitalize and turn quotes curly, and web pages turn spaces into non-breaking ones.
     static func holds(_ value: String, _ text: String) -> Bool {
         let wanted = plain(text)
         return wanted.isEmpty || plain(value).contains(wanted)
     }
 
     private static func plain(_ text: String) -> String {
-        text.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        let straight = text.map { character -> Character in
+            switch character {
+            case "\u{2018}", "\u{2019}": "'"
+            case "\u{201C}", "\u{201D}": "\""
+            default: character
+            }
+        }
+        return String(straight).lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 }
